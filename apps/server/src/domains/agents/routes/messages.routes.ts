@@ -9,7 +9,7 @@ import { enqueue, drainQueue } from "../service/messageQueue.js"
 import { clearConversation, isClearCommand } from "../service/clearConversation.js"
 import { loadToolCallTrees } from "../service/toolCallTree.js"
 import { parseSharedFiles } from "../service/sharedFiles.js"
-import { isAgentRunning, injectUserMessage } from "../../agent-runner/agent-runner.service.js"
+import { isAgentRunning, injectUserMessage, endLingeringTurn } from "../../agent-runner/agent-runner.service.js"
 import type { QueuedMessage } from "../agents.types.js"
 import * as path from "node:path"
 
@@ -134,6 +134,12 @@ async function sendMessageHandler(
     reply.code(202)
     return { status: "injected" }
   }
+
+  // A CLI that already answered but stays alive for a Monitor or background
+  // Bash task cannot take the message, and it never exits on its own, so the
+  // queued message would wait forever. End it (as the End turn button does);
+  // the resumed session picks the background tasks up again.
+  await endLingeringTurn(id)
 
   enqueue(id, opts)
   drainQueue(id)

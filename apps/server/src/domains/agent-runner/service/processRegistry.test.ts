@@ -12,7 +12,7 @@ import type { ProviderAdapter } from "../../providers/providers.types.js"
 import { runAgent } from "../agent-runner.service.js"
 import { spawn } from "node:child_process"
 import { setPendingQuestion, clearPendingQuestion } from "../../../askStore.js"
-import { countBusyTurns, endTurn, resolveModelAlias, runningProcesses, stopAllRunningTurns, stopAgent, takeStopReason, type RunningTurn } from "./processRegistry.js"
+import { countBusyTurns, endLingeringTurn, endTurn, isTurnLingering, resolveModelAlias, trackTurn, runningProcesses, stopAllRunningTurns, stopAgent, takeStopReason, type RunningTurn } from "./processRegistry.js"
 
 const SERVER_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..")
 const FAKE_BIN = path.join(SERVER_ROOT, "test", "fixtures", "fake-claude.mjs")
@@ -260,5 +260,63 @@ describe("countBusyTurns", () => {
   it("is zero when every running turn is waiting on a question", () => {
     for (const id of ids) setPendingQuestion(id, `req-${id}`, `tu-${id}`, [{ question: "Which?" }])
     expect(countBusyTurns()).toBe(0)
+  })
+})
+
+describe("endLingeringTurn", () => {
+  const agentId = "agent-lingering"
+  afterEach(() => { runningProcesses.delete(agentId) })
+
+  // A CLI stand-in that keeps running after its stdin closes, like a Claude
+  // CLI held open by a Monitor task after its final result.
+  function spawnTurn(cmd: string[] = ["sleep", "30"]): { proc: ReturnType<typeof spawn>, exited: Promise<string | null> } {
+    const proc = spawn(cmd[0]!, cmd.slice(1), { stdio: ["pipe", "ignore", "ignore"] })
+    runningProcesses.set(agentId, proc)
+    const exited = new Promise<string | null>((resolve) => proc.on("exit", (_code, signal) => {
+      // finalize clears the registry on exit
+      runningProcesses.delete(agentId)
+      resolve(signal)
+    }))
+    trackTurn(agentId, exited.then(() => {}))
+    return { proc, exited }
+  }
+
+  it("leaves a turn alone while its stdin is still open", async () => {
+    const { proc, exited } = spawnTurn()
+    expect(isTurnLingering(agentId)).toBe(false)
+    expect(await endLingeringTurn(agentId)).toBe(false)
+    expect(proc.exitCode).toBeNull()
+    expect(proc.signalCode).toBeNull()
+    proc.kill("SIGKILL")
+    await exited
+  })
+
+  it("ends a turn whose stdin was closed after its result and waits for it to finalize", async () => {
+    const { proc } = spawnTurn()
+    proc.stdin!.end()
+    expect(isTurnLingering(agentId)).toBe(true)
+    expect(await endLingeringTurn(agentId, 100)).toBe(true)
+    expect(proc.signalCode).toBe("SIGTERM")
+    expect(runningProcesses.has(agentId)).toBe(false)
+  })
+
+  it("does not terminate a CLI that exits on its own within the grace period", async () => {
+    // Exits as soon as stdin closes, like a CLI after a normal result.
+    const { proc } = spawnTurn(["sh", "-c", "cat >/dev/null"])
+    proc.stdin!.end()
+    expect(await endLingeringTurn(agentId)).toBe(true)
+    expect(proc.signalCode).toBeNull()
+    expect(proc.exitCode).toBe(0)
+    expect(runningProcesses.has(agentId)).toBe(false)
+  })
+
+  it("is false for a turn without a stdin pipe or a pid", async () => {
+    runningProcesses.set(agentId, { kill: () => true })
+    expect(isTurnLingering(agentId)).toBe(false)
+    expect(await endLingeringTurn(agentId)).toBe(false)
+  })
+
+  it("is false when the agent has no running turn", async () => {
+    expect(await endLingeringTurn("nobody")).toBe(false)
   })
 })

@@ -29,6 +29,8 @@ export {
   countBusyTurns,
   stopAgent,
   endTurn,
+  isTurnLingering,
+  endLingeringTurn,
   stopAllRunningTurns,
   resetStreamingFlags,
   resolveModelAlias,

@@ -124,6 +124,43 @@ export function endTurn(agentId: string): boolean {
   return true
 }
 
+/**
+ * True when the agent's CLI already emitted its final `result` (the runner
+ * closed its stdin) but is still alive, typically because a Monitor or
+ * background Bash task keeps it running. Such a turn can no longer take an
+ * injected message.
+ */
+export function isTurnLingering(agentId: string): boolean {
+  const proc = runningProcesses.get(agentId)
+  return !!proc?.pid && !!proc.stdin && proc.stdin.writableEnded
+}
+
+/**
+ * End a lingering turn (see `isTurnLingering`) and wait, bounded, for it to
+ * finalize so the next turn can start. A CLI that closed stdin on a normal
+ * `result` exits within milliseconds, so it first gets `graceMs` to exit on
+ * its own and is only terminated if it is still alive after that. Returns
+ * false when the turn was not lingering, leaving it untouched.
+ */
+export async function endLingeringTurn(agentId: string, graceMs = 1500, timeoutMs = 6000): Promise<boolean> {
+  if (!isTurnLingering(agentId)) return false
+  const proc = runningProcesses.get(agentId)
+  const turn = turnPromises.get(agentId)
+  if (turn) await settleWithin(turn, graceMs)
+  if (runningProcesses.get(agentId) !== proc) return true
+  if (!endTurn(agentId)) return false
+  logger.info({ agentId }, "[runner] ended lingering turn so a new message can start the next one")
+  if (turn) await settleWithin(turn, timeoutMs)
+  return true
+}
+
+function settleWithin(turn: Promise<void>, ms: number): Promise<void> {
+  return Promise.race([
+    turn.catch(() => {}),
+    new Promise<void>((resolve) => setTimeout(resolve, ms).unref()),
+  ])
+}
+
 function cleanupOrphanedProcesses(agentId: string): void {
   try {
     const agent = db.select().from(agentsTable).where(eq(agentsTable.id, agentId)).get()

@@ -2,6 +2,8 @@
 
 The application frame that hosts feature domains. Read the root `CLAUDE.md` and `apps/web/CLAUDE.md` first.
 
+**What's new notes:** every user-facing change (and every release, beta or production) must add a note to `apps/web/src/domains/whats-new/releaseNotes.ts`, with a screenshot in `apps/web/public/whats-new/` when the UI changes. Rules: root CLAUDE.md "What's New Notes".
+
 ## What app-shell IS
 
 The chrome around the product: top-level layout, sidebar (header + nav + agent list + footer), error boundary, command palette, banners, onboarding flow, and global dialogs that any route can summon (feedback, keyboard shortcuts, help menu).

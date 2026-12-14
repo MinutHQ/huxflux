@@ -23,6 +23,7 @@ None. Operates on the current branch.
 2. Read diff overview: `git diff origin/main..HEAD --stat`.
 3. Read full diff if under ~500 lines, otherwise sample by area.
 4. Read `.github/PULL_REQUEST_TEMPLATE.md` for the structural skeleton.
+4a. If the branch has a `feat:` or user-visible `fix:` commit, check `apps/web/src/domains/whats-new/releaseNotes.ts` gained a note (and, for UI changes, a screenshot in `apps/web/public/whats-new/`). If not, stop and add it first. See the root CLAUDE.md "What's New Notes".
 5. Compose the description following the rules below.
 6. Output as a fenced `gh pr create` command using HEREDOC.
 7. Tell the user to push first, then run the command. Do NOT push or run `gh` yourself.

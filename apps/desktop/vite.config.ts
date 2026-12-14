@@ -2,8 +2,13 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
+import { readFileSync } from 'fs'
 
 const webRoot = path.resolve(__dirname, '../web')
+
+// The release workflow writes the release version into tauri.conf.json before
+// building, so it is the version of this bundle.
+const appVersion: string = JSON.parse(readFileSync(path.resolve(__dirname, 'src-tauri/tauri.conf.json'), 'utf8')).version
 
 // The desktop app has no JS source of its own — it uses apps/web as its
 // frontend. This config points Vite at the web app's root so that
@@ -11,6 +16,9 @@ const webRoot = path.resolve(__dirname, '../web')
 export default defineConfig({
   root: webRoot,
   plugins: [react(), tailwindcss()],
+  define: {
+    'import.meta.env.VITE_HUXFLUX_VERSION': JSON.stringify(appVersion),
+  },
   resolve: {
     alias: {
       "@": path.resolve(webRoot, 'src'),

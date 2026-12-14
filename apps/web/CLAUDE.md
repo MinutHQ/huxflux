@@ -4,6 +4,8 @@ Vite + React 19 + TypeScript + TanStack Router/Query. The primary client.
 
 Read the root CLAUDE.md first. This file only documents what's specific to the web app.
 
+**What's new notes:** every user-facing change (and every release, beta or production) must add a note to `apps/web/src/domains/whats-new/releaseNotes.ts`, with a screenshot in `apps/web/public/whats-new/` when the UI changes. Rules: root CLAUDE.md "What's New Notes".
+
 ## Layout
 
 ```

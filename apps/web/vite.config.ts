@@ -2,10 +2,18 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
+import { readFileSync } from 'fs'
+
+// The release workflow writes the release version into the server's package.json
+// before building the web UI, so it is the version of this bundle.
+const appVersion: string = JSON.parse(readFileSync(path.resolve(__dirname, '../server/package.json'), 'utf8')).version
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: {
+    'import.meta.env.VITE_HUXFLUX_VERSION': JSON.stringify(appVersion),
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

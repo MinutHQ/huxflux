@@ -429,3 +429,7 @@ export {
   type FileReadResult,
 } from "./domains/file-changes/file-changes.types.js"
 export { getMediaType, type MediaKind, type MediaType } from "./domains/file-changes/mediaType.js"
+
+// ── whats-new ────────────────────────────────────────────────────────────────
+export { selectUnseenNotes, sortNewestFirst } from "./domains/whats-new/selectUnseenNotes.js"
+export type { WhatsNewNote, WhatsNewScreenshot, UnseenNotesResult } from "./domains/whats-new/whats-new.types.js"

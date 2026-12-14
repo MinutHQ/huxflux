@@ -231,13 +231,23 @@ All commits use conventional commit format. The type prefix determines automatic
 
 **Release flow:**
 1. Work on feature branches, merge PRs into `beta`.
-2. When ready to test: "Release Beta" workflow dispatch bumps version and publishes to npm `@beta` tag + GitHub pre-release.
+2. When ready to test: check the What's new notes cover every user-facing change since the last tag (see "What's New Notes" below), then the "Release Beta" workflow dispatch bumps version and publishes to npm `@beta` tag + GitHub pre-release.
 3. Test on real machines.
-4. When stable: merge `beta` into `main`. CI stages the npm `@latest` release (a maintainer approves it with `npm stage approve`) and publishes the GitHub release.
+4. When stable: check the What's new notes again, then merge `beta` into `main`. CI stages the npm `@latest` release (a maintainer approves it with `npm stage approve`) and publishes the GitHub release.
 
 Both release workflows publish the server to npmjs and to GitHub Packages. The npmjs side uses trusted publishing (OIDC), so there is no npm token: npmjs authorises it from the workflow's identity, which includes the workflow's **filename**. Renaming `release-beta.yml` or `release-production.yml` breaks publishing until the trusted publisher is re-registered on npmjs. Beta publishes directly; production is stage-only, so a stable version is not installable from npmjs until a maintainer approves it.
 
 Agents should always branch from and PR into `beta`, never `main`.
+
+## What's New Notes (required for every release)
+
+After an update, the app opens a What's new dialog listing the user-facing changes the user has not seen yet. Its content is `apps/web/src/domains/whats-new/releaseNotes.ts`. Shipping a version (beta or production) without notes for its user-facing changes is not allowed.
+
+- **Every `feat:` and every user-visible `fix:` adds a note in the same PR.** Add it at the top of `releaseNotes`: a new unique `id` slug (never rename or reuse one), today's `date`, a short `title`, and a `body` of one to three plain sentences written for users (no file names, no code).
+- **Changes to the UI need a screenshot.** Run the app, capture the changed screen, save it as `apps/web/public/whats-new/<id>.png` (PNG, about 1200 px wide, cropped to the relevant area), and set `screenshot: { src: "/whats-new/<id>.png", alt: "..." }`. Look at the image before committing it. Changes that do not alter the UI get a `body` only.
+- **Before shipping a version** (dispatching "Release Beta" or merging `beta` into `main`), list the `feat:`/`fix:` commits since the last release tag (`git log $(git tag -l 'v*' | sort -V | tail -1)..origin/beta --oneline`) and check each user-facing one has a note. Add any missing notes, with screenshots, in a PR to `beta` and merge it before releasing.
+- Internal changes (`refactor:`, `chore:`, `docs:`, `test:`, invisible fixes) get no note.
+- Notes are tracked by id, so a beta user does not see a note again when production ships it. Do not copy notes per version.
 
 ## Contributor Workflow (agentic)
 
@@ -245,7 +255,7 @@ Every contribution comes from an agentic coder. The required workflow:
 
 1. Start from a task description (chat, ticket, issue). Run `/kickoff` to establish shared understanding before writing any code. See "Working With Humans" above.
 2. Open or update the relevant CLAUDE.md or domain README if the scope changes the contract.
-3. Build the change inside the appropriate domain. Use `/scaffold-domain` or `/scaffold-component` when starting fresh.
+3. Build the change inside the appropriate domain. Use `/scaffold-domain` or `/scaffold-component` when starting fresh. If it is user-facing, add a What's new note (with a screenshot for UI changes). See "What's New Notes" above.
 4. Run the quality gates locally before opening the PR: structural (`check-domains`, `check-migrations`) plus `typecheck`, `lint`, `build`, `test`. All must exit 0. See "Quality Gate Commands" above.
 5. Use `/commit` to produce a conventional-commit message from the staged diff. Do not commit after every fix during a session; commit once at the end.
 6. Open the PR with `/pr-description`. It reads the branch's commits plus diff vs `beta`, fills `.github/PULL_REQUEST_TEMPLATE.md`, and outputs a `gh pr create` command. Do not push or run `gh` without explicit user approval (see global Push Policy).

@@ -1,6 +1,6 @@
 import React from "react"
 import { AnchoredPopover } from "@huxflux/ui"
-import { IconBook, IconKeyboard, IconMessageCircle } from "@tabler/icons-react"
+import { IconBook, IconKeyboard, IconMessageCircle, IconSparkles } from "@tabler/icons-react"
 import { openExternal } from "@/lib/platform"
 
 interface HelpPopoverProps {
@@ -12,9 +12,9 @@ interface HelpPopoverProps {
 }
 
 /**
- * Help menu anchored to the question-mark button in the footer. Three actions:
+ * Help menu anchored to the question-mark button in the footer. Actions:
  * send feedback (when the server enables it), open the keyboard-shortcuts
- * dialog, and open the docs site in a new tab.
+ * dialog, reopen the What's new dialog, and open the docs site in a new tab.
  */
 export function HelpPopover({ feedbackEnabled, onFeedback, onClose, onShowShortcuts, anchorRef }: HelpPopoverProps) {
   return (
@@ -42,6 +42,13 @@ export function HelpPopover({ feedbackEnabled, onFeedback, onClose, onShowShortc
         >
           <IconKeyboard size={13} className="text-muted-foreground shrink-0" />
           Keyboard shortcuts
+        </button>
+        <button
+          onClick={() => { window.dispatchEvent(new CustomEvent("huxflux:open-whats-new")); onClose() }}
+          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-accent/60 transition-colors text-left text-[12px] text-foreground"
+        >
+          <IconSparkles size={13} className="text-muted-foreground shrink-0" />
+          What's new
         </button>
         <button
           onClick={() => { openExternal("https://huxflux-docs.netlify.app/docs"); onClose() }}

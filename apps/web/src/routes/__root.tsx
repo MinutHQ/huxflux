@@ -5,6 +5,7 @@ import { toast, Toaster } from "sonner"
 import { CommandPalette } from "@/app-shell/CommandPalette"
 import { DisconnectedBanner } from "@/app-shell/banners/DisconnectedBanner"
 import { UpdateBanner } from "@/app-shell/banners/UpdateBanner"
+import { WhatsNewDialog } from "@/domains/whats-new/WhatsNewDialog"
 import { useAgents, parseConnectionString, getServers, setActiveServerId, addServer, updateServer, connectBackgroundServer, serverWsUrl } from "@huxflux/shared"
 import { useServers } from "@/hooks/useServers"
 import { useUpdater } from "@/hooks/useUpdater"
@@ -212,6 +213,7 @@ function RootComponent() {
         agents={agents}
         onSelectAgent={(id) => navigate({ to: "/agent/$agentId", params: { agentId: id } })}
       />
+      <WhatsNewDialog />
       <DisconnectedBanner />
       {isTauri && update && (
         <UpdateBanner

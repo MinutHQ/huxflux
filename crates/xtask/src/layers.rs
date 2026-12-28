@@ -29,9 +29,11 @@ pub(crate) const FEATURES: &[&str] =
 
 /// These run on a user's machine and must never pull in hub code.
 const RUNNER_SIDE: &[(&str, &[&str])] = &[
-    ("git", &["kernel", "protocol"]),
+    ("vcs", &["kernel", "protocol"]),
+    ("git", &["kernel", "protocol", "vcs"]),
+    ("watcher", &["kernel", "protocol"]),
     ("harness", &["kernel", "protocol"]),
-    ("runner", &["kernel", "protocol", "git", "harness"]),
+    ("runner", &["kernel", "protocol", "vcs", "git", "watcher", "harness"]),
 ];
 
 /// Entry points and test crates, which may use anything.

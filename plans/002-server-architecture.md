@@ -61,7 +61,9 @@ crates/
   projects/          Projects, membership, leader wake-ups
   connections/       Outside agents and services: A2A, requests, triggers
   hub/               Wiring only: builds features, mounts routes, lists services
-  git/               Git operations. Used by the runner.
+  vcs/               The standard for version control, and plain folders. Used by the runner.
+  git/               Git, following that standard
+  watcher/           Says which files changed. Knows nothing about version control.
   harness/           Adapters for Claude Code, Codex and ACP agents. Used by the runner.
   runner/            Runner process
   cli/               The `huxflux` binary
@@ -79,7 +81,7 @@ A crate may depend only on crates to its left:
 kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← pulls ← tasks ← projects ← connections ← hub
 ```
 
-`runner`, `harness` and `git` depend on `kernel` and `protocol`, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
+`runner`, `harness`, `vcs`, `git` and `watcher` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
 
 When a lower feature must cause something in a higher one, it publishes an event. `agents` does not know that projects exist. `projects` listens for "turn finished" and wakes the leader.
 
@@ -277,16 +279,70 @@ They share three causes: the same fact kept in several places, important state k
 
 ### Changed files
 
-- The watcher only says "something changed". One function reads the full state from Git, so a missed or repeated signal cannot leave a wrong list.
+**What it costs today,** measured on Linux with 50,000 source files, 60,000 files in `node_modules` and 400 changed files:
+
+| | Today | New design |
+|---|---|---|
+| OS watches for one workspace | 123,218, close to this machine's limit of 128,402 for all programs | 2,566 folders to watch |
+| Starting the watcher | The server stops for 1.2 s, and uses 271 MB | Off the main threads |
+| Git's part of a refresh after one file changes | 75 ms, a scan of everything | 14 ms, that file only |
+| 20 workspaces refreshing at once | 559 ms | Limited to a few at a time |
+
+The last column shows measured counts and Git commands, not a finished watcher. macOS watches a whole tree with one stream, so its watch count is not a problem there. The full scan is the same everywhere.
+
+**Watching** (`watcher` crate, runs on the runner, knows nothing about Git):
+
+- On Linux it watches folders, not files, and never enters ignored folders. On macOS and Windows it uses one recursive watch per workspace and drops ignored paths immediately.
+- What is ignored comes from the version control adapter, not from a fixed list of names. Today a tracked folder called `build` is never noticed.
+- A new folder is read once after its watch starts, because files may have appeared before it.
+- A workspace is watched only while a client shows it. Otherwise the list is read when needed, such as at the end of a turn.
+- It also watches what the adapter names, such as Git's own folder, so commits and branch changes are seen.
+
+**Refreshing:**
+
+- Only the changed paths are read again. Everything is read at the start, when the base, branch or ignore rules change, when the OS reports lost events, or when very many paths changed.
 - It refreshes after a short pause, and at least every second while changes continue.
-- It also watches the workspace's Git folder, so commits and branch changes are seen.
-- If the watcher fails or overflows, it restarts and reads everything again.
-- A file is identified by its path, and the list is replaced in one transaction.
+- One refresh runs per workspace at a time and a few per machine. Requests made meanwhile are combined.
+- A full read runs now and then as a safety check. If it differs from the list, that is logged as a bug.
+- **A failed read is an error, never an empty list.** The last known list stays, marked as out of date. Today an error looks like "no changes".
+- If the OS runs out of watches, the workspace is read every few seconds and the user is told how to raise the limit.
+- Clients get what changed, not the whole list each time. A file is identified by its path.
 
-### Git
+**Budgets,** checked in CI on a generated repository of this size: a change is shown within 500 ms, 20 watched workspaces stay under 100 MB, and nothing blocks the runner for more than 10 ms.
 
-- All Git commands go through the `git` crate, with a time limit, and one at a time per workspace for commands that change it.
-- Results are read from Git's machine-readable output, separated by NUL characters, so unusual file names are safe.
+### Version control
+
+Git is the first of several. The `vcs` crate defines the standard and `git` implements it. The rest of the system uses only the standard.
+
+| Ours | Git | Others |
+|---|---|---|
+| **Workspace** | Worktree | Jujutsu workspace, Mercurial share, a copied folder |
+| **Revision** | Commit | Opaque text. Never parsed, compared or shortened outside the adapter. |
+| **Base** | Merge base with the start branch | What the work is compared with |
+| **Line** | Branch | Bookmark, topic, or nothing |
+| **Change** | Added, edited, deleted, renamed or conflicted path, with line counts | The same |
+
+```
+detect(folder)                          → is this ours?
+describe()                              → name, words to show, capabilities
+create_workspace / remove_workspace
+state(workspace)                        → revision, line, base, clean or not
+changes(workspace, base, paths?)        → changed files. Without paths: all of them
+diff(workspace, base, path) / read(revision, path)
+ignored(paths) / watch_also(workspace)
+save(workspace, message)                → new revision
+merge(workspace, revision)              → merged, or conflicts by path
+fetch / publish
+```
+
+- **Capabilities, not names:** `lines`, `save`, `merge`, `publish`, `isolated_workspaces`. No code outside an adapter asks "is this Git?".
+- **What is missing limits what is possible, and the user is told.** Without `merge`, a project can have only one worker changing files. Without `publish`, there are no pull requests.
+- **A plain folder is supported too,** with no history: changes are compared with a snapshot taken when the workspace was created. This suits work that isn't code.
+- **Git and plain folders are built first,** because two very different adapters show whether the standard is neutral. Jujutsu is next. All pass one shared test suite.
+- Built-in adapters are Rust code inside the runner, for speed. Others can be plugins that run next to the runner.
+- Every operation has a time limit. Operations that change a workspace run one at a time in it.
+- The Git adapter reads machine-readable output separated by NUL characters, so unusual file names are safe.
+- Version control and code host are separate: Git works with any code host or none.
 
 ### GitHub and other code hosts
 
@@ -305,7 +361,7 @@ One `huxflux` binary contains the hub, runner and CLI. It is published for macOS
 
 1. **Foundation:** `kernel`, `protocol`, `store`, `policy`, `machines`, `workspaces`, `agents`, a runner and the Claude adapter. One agent runs end to end and survives a hub restart. Performance budgets are met.
 2. **Projects:** `tasks` and `projects`, with a leader and workers.
-3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, GitHub and GitLab as code host plugins, outside agents over MCP (with Tasks and Events) and A2A.
+3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, Jujutsu, GitHub and GitLab as code host plugins, outside agents over MCP (with Tasks and Events) and A2A.
 4. **Cutover:** remaining features, importer, mobile port. Then `apps/server` is deleted.
 
 The repository rules in `CLAUDE.md` gain a Rust section in step 1, together with the checks that enforce it.

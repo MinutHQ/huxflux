@@ -28,7 +28,8 @@ Everything else is optional and has a default: tasks, gates, budgets and policie
 | **Harness** | The tool that runs an agent, such as Claude Code or Codex | Provider |
 | **Machine** | Where a runner lives: a laptop, a VM or a sandbox | Implicit |
 | **Sandbox** | A machine that Huxflux creates and removes on the user's cloud account | New |
-| **Workspace** | An agent's isolated checkout of a repository | Worktree, location |
+| **Workspace** | An agent's own folder to work in, usually an isolated checkout of a repository | Worktree, location |
+| **Version control** | How a workspace tracks changes: Git, another system or a plain folder | Git |
 | **Code host** | The service that holds a repository and its pull requests, such as GitHub or GitLab | GitHub |
 | **Pull request** | A proposed change on any code host, including a GitLab merge request | PR |
 | **Check** | An automated result for one commit, such as a test run | CI |
@@ -98,6 +99,8 @@ The leader is an agent with extra permissions, using the same commands as any cl
 **The leader may do tasks itself.** It assigns itself a task like anyone else and works in its own workspace.
 
 ## How work comes together
+
+This describes Git. Other version control works the same way where it can merge.
 
 1. The project has one integration branch per repository.
 2. Each worker works on its own branch, in its own workspace.

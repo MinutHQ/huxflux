@@ -254,6 +254,7 @@ The server part provides one or more of these:
 | **Code host** | Connects GitHub, GitLab or another host for repositories and pull requests |
 | **Integration** | Connects another service, such as Jira or Slack |
 | **Hook** | Reacts to events, or approves or refuses an action before it happens |
+| **Version control** | Adds a system other than Git. Runs next to the runner. |
 | **Harness** | Adds a coding agent that doesn't speak ACP. Runs next to the runner. |
 
 Agent tools need no plugin type, because any MCP server can be added to a project.
@@ -283,7 +284,7 @@ GitHub is one code host among several. Clients, agents and the rest of the hub s
 clients, agents ──▶ /v1/pulls, MCP tools ──▶ pulls (rules, saved state) ──▶ code host plugin ──▶ GitHub, GitLab, …
 ```
 
-**Plain Git stays plain Git.** Clone, fetch, push and branches work the same everywhere and don't go through the plugin, which only supplies short-lived access.
+**Version control is separate,** see [002](./002-server-architecture.md#version-control). Clone, fetch, push and branches don't go through a code host plugin, which only supplies short-lived access.
 
 #### The model
 
@@ -305,7 +306,7 @@ clients, agents ──▶ /v1/pulls, MCP tools ──▶ pulls (rules, saved sta
 ```
 describe()                      → name, words to show, capabilities
 match(remote_url)               → is this repository ours? Covers self-hosted addresses
-git_access(repository)          → short-lived access for Git
+access(repository)              → short-lived access for fetching and publishing
 list_pulls(repository, filter)
 get_pull(pull)                  → pull request, reviews, threads and checks, read together
 open_pull / update_pull / merge_pull(pull, expected_commit, method)

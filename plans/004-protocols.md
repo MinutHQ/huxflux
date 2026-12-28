@@ -12,7 +12,8 @@ We reuse a standard where one fits, and publish a small specification where none
 | Agent → hub | MCP | Standard |
 | Runner ⇄ harness | ACP, or a native adapter | Standard where it fits |
 | Hub ⇄ runner | Runner protocol | Ours |
-| Hub ⇄ plugin | Plugin protocol, JSON-RPC 2.0 over stdio | Ours, on a standard base |
+| Hub ⇄ plugin server part | Plugin protocol, JSON-RPC 2.0 over stdio | Ours, on a standard base |
+| App ⇄ plugin client part | Messages to an isolated frame, JSON-RPC 2.0 | Ours, on a standard base |
 
 All message types live in `crates/protocol`. OpenAPI, JSON Schema and the TypeScript client are generated from it.
 
@@ -76,7 +77,7 @@ Clients read the stream with `fetch`, which can send the token in a header. Toke
 
 ### Access
 
-Each client, agent, runner and plugin has its own token with its own permissions, and each can be revoked separately. A new device is paired with a short-lived code. An agent's token covers only its own project and role, and ends with the agent.
+Each client, agent, runner and plugin has its own token with its own permissions, and each can be revoked separately. A new device is paired with a short-lived code. An agent's token covers only itself, plus its project and role if it has one, and ends with the agent.
 
 ### Versions
 
@@ -86,11 +87,12 @@ Each client, agent, runner and plugin has its own token with its own permissions
 
 The hub is an MCP server for its agents. Tools map directly to commands, and an agent sees only the ones its role allows.
 
-| Everyone | Leader also |
+| Who | Tools |
 |---|---|
-| `get_my_task`, `report_progress`, `report_blocked`, `submit_task` | `get_project`, `create_task`, `update_task`, `assign_task` |
-| `ask_user`, `share_file` | `start_worker`, `message_worker`, `stop_worker` |
-| | `merge`, `open_pull_request`, `record_grant` |
+| Everyone | `ask_user`, `share_file` |
+| Worker on its own | `merge`, `open_pull_request`, `record_grant` |
+| Anyone with a task | `get_my_task`, `report_progress`, `report_blocked`, `submit_task` |
+| Leader | `get_project`, `create_task`, `update_task`, `assign_task`, `start_worker`, `message_worker`, `stop_worker`, `merge`, `open_pull_request`, `record_grant` |
 
 This replaces today's `<huxflux:…>` tags in the agent's text, where a failed request disappears silently. A tool call always returns a result or an error the agent can act on.
 
@@ -125,22 +127,35 @@ Each harness has an adapter in the runner that turns its output into our events:
 
 ## Plugins
 
-A plugin is a program in any language, with a manifest:
+A plugin is one package with one manifest. It has a **server part**, and may also have a **client part**:
+
+| Part | What it is | Where it runs |
+|---|---|---|
+| **Server** | A program in any language | Next to the hub, or next to the runner for a harness |
+| **Client** (optional) | A small web interface | Inside the web, desktop or mobile app |
+
+Both parts are installed, updated, approved and removed together, so their versions always match.
 
 ```toml
 id = "acme.sandbox"
 version = "1.2.0"
 protocol = 1
-command = ["./acme-sandbox"]
 
-[provides]
-sandbox = true
+[server]
+command = ["./acme-sandbox"]
+provides = ["sandbox"]
+
+[client]                          # leave out for a server-only plugin
+entry = "client/index.html"
+places = ["settings", "machine.panel"]
 
 [permissions]
 network = ["api.acme.dev"]
 secrets = ["ACME_API_KEY"]
 events = ["machine.*"]
 ```
+
+The server part provides one or more of these:
 
 | Type | What it does |
 |---|---|
@@ -156,6 +171,17 @@ Agent tools need no plugin type, because any MCP server can be added to a projec
 - A plugin that crashes is restarted with increasing delays. One that keeps crashing is turned off, and the user is told.
 - A hook that doesn't answer in time counts as a refusal if it guards an action. Otherwise it is skipped.
 - GitHub support is built as a plugin, to prove the protocol is good enough for real use.
+
+### Client parts
+
+- **The hub serves the files,** so every connected client gets the plugin without installing anything.
+- **It runs in an isolated frame.** It can't read the app's page, storage or access token. This is enforced, unlike the server part's operating system access.
+- **It talks to the app through messages,** using a small published package: call its own server part, read what the user is looking at, use the app's theme, and open or close itself.
+- **It can only call its own server part.** The server part calls the hub with the permissions the user approved, so there is one set of permissions to understand.
+- **It appears only in named places** that the app offers, such as a settings page or a panel beside an agent. A client ignores places it doesn't have, so custom clients can support some or none.
+- **The plugin must work without it.** A command-line client has no interface to show.
+
+The list of places depends on the web and desktop redesign and is agreed there. The manifest, isolation and messages are part of this specification.
 
 ### Sandbox plugins
 
@@ -177,4 +203,5 @@ list(tag)          → every machine we created
 - **gRPC:** harder to use from a browser or a script, and JSON is fast enough at our scale.
 - **A2A:** useful for agents from different organisations. It can be added as a plugin.
 - **WebAssembly plugins:** sandboxed, but plugin authors get fewer languages and libraries. Worth revisiting to solve the operating system access problem above.
-- **Interface plugins:** belong with the web and desktop redesign.
+- **Client-only plugins:** every plugin has a server part. That can be added later without changing the manifest.
+- **Client plugins that load code directly into the app:** more flexible, but a plugin could then read everything, and each app redesign would break it.

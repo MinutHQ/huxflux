@@ -1,0 +1,20 @@
+[package]
+name = "huxflux-kernel"
+description = "IDs, errors, and the service supervisor every other crate builds on"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+utoipa.workspace = true
+uuid.workspace = true

@@ -13,6 +13,15 @@ Run via the matching gate agent (`gate-typecheck`, `gate-build`, `gate-test`, `g
 - **Test:** `pnpm test` (Vitest, run targeted via the `gate-test` agent; never the full suite unless asked)
 - **Lint:** `pnpm lint` (eslint over the whole monorepo, plus `check-domains` and `check-migrations` structural checks)
 
+**Rust (`crates/`, the new server):** all four must pass, and CI runs them with warnings as errors.
+
+- `cargo fmt --all --check`
+- `cargo xtask` (crate layers, file size, file names, where SQL may live, no global state)
+- `cargo clippy --workspace --all-targets --locked -- -D warnings`
+- `cargo test --workspace --locked`
+
+CI also runs `cargo deny check` for vulnerabilities, licences and dependency sources.
+
 If a gate command stops working, fix it. Do not bypass it.
 
 ## When to test
@@ -47,6 +56,7 @@ apps/
   server/      Node + Fastify + Drizzle SQLite. The orchestrator backend.
   docs/        Next.js docs site. Content-driven, not domain-shaped.
   marketing/   Static HTML experiments. Not part of the build pipeline.
+crates/        The new server, in Rust. Replaces apps/server when ready. See plans/002-server-architecture.md.
 packages/
   shared/      Cross-platform types, hooks, API client, websocket logic.
   ui/          Headless / shadcn primitives. Used by web (and mobile where compatible).

@@ -1,0 +1,14 @@
+too-many-lines-threshold = 80
+too-many-arguments-threshold = 6
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+disallowed-methods = [
+  { path = "tokio::sync::mpsc::unbounded_channel", reason = "every queue needs a maximum size" },
+  { path = "std::sync::mpsc::channel", reason = "every queue needs a maximum size" },
+  { path = "std::thread::sleep", reason = "blocks a worker thread; use tokio::time::sleep" },
+  { path = "std::process::Command::new", reason = "blocks a worker thread; use tokio::process::Command" },
+  { path = "std::process::exit", reason = "skips cleanup; return an error from main" },
+  { path = "std::env::var", reason = "configuration is read once by the CLI and passed down" },
+]

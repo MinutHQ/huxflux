@@ -1,0 +1,123 @@
+//! Which crate may depend on which.
+
+use std::{collections::BTreeMap, path::Path};
+
+use anyhow::{Context, ensure};
+use serde_json::Value;
+
+/// A crate may depend only on crates earlier in this list.
+const HUB_SIDE: &[&str] = &[
+    "kernel",
+    "protocol",
+    "store",
+    "web",
+    "policy",
+    "plugins",
+    "machines",
+    "workspaces",
+    "agents",
+    "tasks",
+    "projects",
+    "hub",
+];
+
+/// These run on a user's machine and must never pull in hub code.
+const RUNNER_SIDE: &[(&str, &[&str])] = &[
+    ("git", &["kernel", "protocol"]),
+    ("harness", &["kernel", "protocol"]),
+    ("runner", &["kernel", "protocol", "git", "harness"]),
+];
+
+/// Entry points and test crates, which may use anything.
+const UNRESTRICTED: &[&str] = &["cli", "e2e", "xtask"];
+
+/// Crate name to the Huxflux crates it uses at runtime, without the `huxflux-` prefix.
+pub(crate) type Workspace = BTreeMap<String, Vec<String>>;
+
+#[expect(clippy::disallowed_methods, reason = "a short script has no worker threads to block")]
+pub(crate) fn read_workspace(root: &Path) -> anyhow::Result<Workspace> {
+    let output = std::process::Command::new(env!("CARGO"))
+        .args(["metadata", "--no-deps", "--format-version=1", "--locked"])
+        .current_dir(root)
+        .output()?;
+    ensure!(output.status.success(), "cargo metadata: {}", String::from_utf8_lossy(&output.stderr));
+    parse(&serde_json::from_slice(&output.stdout)?).context("unexpected cargo metadata format")
+}
+
+fn parse(metadata: &Value) -> Option<Workspace> {
+    let short = |value: &Value| Some(value.get("name")?.as_str()?.strip_prefix("huxflux-")?.to_owned());
+    metadata
+        .get("packages")?
+        .as_array()?
+        .iter()
+        .map(|package| {
+            let dependencies = package.get("dependencies")?.as_array()?;
+            let runtime = dependencies.iter().filter(|d| d.get("kind").is_some_and(Value::is_null));
+            Some((short(package)?, runtime.filter_map(short).collect()))
+        })
+        .collect()
+}
+
+pub(crate) fn check(workspace: &Workspace) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (name, dependencies) in workspace {
+        if UNRESTRICTED.contains(&name.as_str()) {
+            continue;
+        }
+        let Some(allowed) = allowed(name) else {
+            problems
+                .push(format!("crate `{name}` has no place in the layer list in crates/xtask/src/layers.rs"));
+            continue;
+        };
+        for dependency in dependencies.iter().filter(|d| !allowed.contains(&d.as_str())) {
+            problems.push(format!("crate `{name}` may not depend on `{dependency}`"));
+        }
+    }
+    problems
+}
+
+fn allowed(name: &str) -> Option<&'static [&'static str]> {
+    if let Some((_, allowed)) = RUNNER_SIDE.iter().find(|(krate, _)| *krate == name) {
+        return Some(allowed);
+    }
+    let position = HUB_SIDE.iter().position(|krate| *krate == name)?;
+    HUB_SIDE.get(..position)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn problems(name: &str, dependency: &str) -> usize {
+        check(&Workspace::from([(name.into(), vec![dependency.into()])])).len()
+    }
+
+    #[test]
+    fn dependencies_point_one_way() {
+        assert_eq!(problems("agents", "store"), 0);
+        assert_eq!(problems("store", "agents"), 1);
+        assert_eq!(problems("agents", "agents"), 1);
+    }
+
+    #[test]
+    fn runner_cannot_use_hub_code() {
+        assert_eq!(problems("runner", "harness"), 0);
+        assert_eq!(problems("runner", "store"), 1);
+        assert_eq!(problems("agents", "runner"), 1);
+    }
+
+    #[test]
+    fn new_crates_must_be_placed() {
+        assert_eq!(problems("mystery", "kernel"), 1);
+    }
+
+    #[test]
+    fn test_only_dependencies_are_ignored() {
+        let metadata = serde_json::json!({ "packages": [{ "name": "huxflux-store", "dependencies": [
+            { "name": "huxflux-kernel", "kind": null }, { "name": "huxflux-hub", "kind": "dev" },
+            { "name": "serde", "kind": null },
+        ]}]});
+        let expected = Workspace::from([("store".into(), vec!["kernel".into()])]);
+        assert_eq!(parse(&metadata), Some(expected));
+    }
+}

@@ -60,3 +60,6 @@ Thumbs.db
 # Temp reference docs
 *.docs.txt
 pierre-diffs-docs.txt
+
+# Rust build output
+/target/

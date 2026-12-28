@@ -4,14 +4,22 @@ Status: draft for review. Part of the server rewrite, see [002 — Architecture]
 
 These words are used the same way in code, the API, the interface and the docs.
 
+## The whole model
+
+1. **You create a worker and talk to it.** That is all most work needs.
+2. **When the work needs more hands, there is a project.** You create one, or a worker does. A worker that starts a project becomes its leader.
+3. **The leader starts more workers** and brings their work together.
+
+Everything else is optional and has a default: tasks, gates, budgets and policies can be ignored until they are useful. New features extend these three ideas instead of adding a new kind of agent.
+
 ## Terminology
 
 | Term | Meaning | Replaces today |
 |---|---|---|
-| **Project** | A goal, with its repositories, rules, budget, tasks and agents | New |
-| **Agent** | A persistent worker with its own conversation. May exist without a project. | Agent, thread agent, fork, task agent |
-| **Leader** | The role held by exactly one agent in an active project. Plans, delegates, and may do tasks itself. | New |
-| **Worker** | The role of every other agent in the project | New |
+| **Agent** | Has its own conversation, harness and workspace, and persists between turns | Agent, thread agent, fork, task agent |
+| **Worker** | An agent doing work, on its own or in a project. Every agent is a worker. | Agent |
+| **Project** | Optional. A goal that needs several workers, with its repositories, rules, budget and tasks | New |
+| **Leader** | The worker that also plans and delegates. An active project has exactly one. | New |
 | **Task** | A unit of work with a definition of done, dependencies and one assignee | Task |
 | **Turn** | One run of an agent, from the message that starts it until it stops | Turn, run |
 | **Harness** | The tool that runs an agent, such as Claude Code or Codex | Provider |
@@ -19,10 +27,21 @@ These words are used the same way in code, the API, the interface and the docs.
 | **Sandbox** | A machine that Huxflux creates and removes on the user's cloud account | New |
 | **Workspace** | An agent's isolated checkout of a repository | Worktree, location |
 | **Gate** | A condition for completing or merging a task: a command, a review or the user's approval | New |
-| **Policy** | What agents in a project may do | Permission mode, partly |
-| **Grant** | Extra permission the user gave the leader, usually in conversation | New |
+| **Policy** | What an agent may do, set per project or by the user's default | Permission mode, partly |
+| **Grant** | Extra permission the user gave a leader or a worker on its own, usually in conversation | New |
 
-Leader and worker are roles, not kinds of agent. There is one agent type in code. Child tabs, thread agents and forks become ordinary agents with a "started by" link.
+There is one agent type in code. Leader is a role on top of it, not another kind of agent. Child tabs, thread agents and forks become ordinary agents with a "started by" link.
+
+## A worker on its own
+
+**Most work needs no project.** The user creates a worker, picks a repository and writes a message. There is no leader, plan, task or integration branch to deal with.
+
+- The worker has its own workspace and branch, and the user decides what happens to the result.
+- The user can run as many separate workers as they like. They don't know about each other.
+- What it may do comes from the user's default policy, with the same levels as in a project. The user talks to it directly, so "If told" works the same way.
+- It may have gates, such as "tests must pass", without having a task.
+
+It can join a project later: the user adds it to an existing project, or promotes it to leader of a new one. Its conversation and workspace stay. Removing it from a project makes it a worker on its own again.
 
 ## Life of a project
 
@@ -35,7 +54,7 @@ draft ──start──▶ active ⇄ paused
 
 - **The user creates one:** they give a goal and repositories, and pick or create the leader.
 - **An agent creates one:** it calls the same command and becomes the leader. The project starts as a draft that the user confirms, unless the user has allowed agents to start projects.
-- **A chat becomes one:** the user promotes an existing agent. It keeps its conversation and becomes the leader.
+- **A worker becomes one:** the user promotes a worker that has been on its own. It keeps its conversation and becomes the leader.
 
 Pausing stops new turns and lets current ones finish. Cancelling stops them and keeps workspaces until the user removes them.
 
@@ -117,7 +136,7 @@ With "If told", ordinary conversation is enough:
 
 The leader records this as a grant. The hub accepts it only if:
 
-- it points to a message that the user really sent in this project, not a worker's message, a web page or a tool result
+- it points to a message that the user really sent to this agent or in this project, not a worker's message, a web page or a tool result
 - the policy level for that action is "If told"
 - it names the action, any conditions ("tests pass") and how long it lasts
 

@@ -24,6 +24,17 @@ Researched on 2026-12-28, to learn from others before building. **Read** means w
 - There are two projects called pi-rune. We could only read one.
 - Conductor was bought by Meta in November 2026. Reports disagree on whether the product continues.
 
+### Projects for artifacts only
+
+| Project | What it is | What it lacks for us |
+|---|---|---|
+| [Agent Artifact Protocol](https://github.com/deependras1110/agent-artifact-protocol) | A draft standard with schemas and tests, Apache 2.0. Strong on stored records, permissions and isolation. | Moving artifacts between servers, comments, kinds |
+| [Open Artifacts](https://github.com/open-artifacts-ai/open-artifacts) (open-artifacts.com) | A hosted and self-hosted product with sharing and comments, MIT | It is a product, not a standard |
+| [Open Artifacts](https://github.com/openartifactsai/open-artifacts) (was baoyu-design) | A local format and editors for nine kinds, Apache 2.0 | Teams, exchange between servers |
+| [Open Artifacts](https://github.com/emaxe/open-artifacts) (emaxe) | Self-hosted pages for agents, MIT | The same |
+
+Read in their own documentation. This is why we design a small protocol for exchange, see [007](./007-open-artifacts-protocol.md).
+
 ## What this means for us
 
 **T3 Code is the closest.** It already has several things we planned: many agents behind adapters, remote machines, delegation between agents, an MCP server for outside agents, MCP Events, and workflows that survive a restart. These alone don't set Huxflux apart.

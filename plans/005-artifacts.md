@@ -2,6 +2,8 @@
 
 An artifact is **something an agent makes for people to look at, use or review**: a document, a small web app, a 3D model, a recording, or a running iOS simulator. What we learned from similar systems is in [006](./006-similar-systems.md).
 
+**Stored artifacts follow an open protocol,** described in [007](./007-open-artifacts-protocol.md), so that other systems can show, create and exchange them. This document covers what is specific to Huxflux.
+
 ## The model
 
 | Term | Meaning |
@@ -49,7 +51,7 @@ artifact_check(id)                                what a person would see: pictu
 
 ## Storage
 
-- Files are stored by the hash of their content in the hub's data folder, never in the database. The same file is stored once.
+- Files are stored by the hash of their content in the hub's data folder, never in the database. The same file is stored once. These are the hashes the protocol uses.
 - A file is fully written before the version that uses it is saved. A crash can leave an unused file, never a version with a missing one.
 - Unused files are removed later by a cleanup that first checks no version uses them.
 - Uploads go in parts and can continue after a lost connection. There is a size limit per artifact and in total, and both can be changed.
@@ -61,6 +63,7 @@ artifact_check(id)                                what a person would see: pictu
 
 1. **Isolated origin.** Files are served separately from the API, with a policy that gives the page an origin of its own. It can't read the app, its storage or its access token. An address works only for a signed-in client, for one artifact, for a short time.
 2. **No network by default.** An artifact lists the hosts it needs and the user approves them. Private and local addresses are never allowed. Common libraries are bundled with Huxflux, so most artifacts need no network and work offline.
+   A content policy alone doesn't stop everything: a page can still use WebRTC, and a browser may contact an address before refusing it. We use the newer `Connection-Allowlist` header where a browser has it. Where it is missing, the user is told, and pages that hold sensitive data aren't run without their consent.
 3. **One way out.** A page can only send messages to the app, which can refuse.
 4. **An artifact never speaks as the user.** A message from one is labelled as such. It can't create a grant, answer a question or approve a gate.
 5. **Limits** on size, number of messages and running time. A page that hangs doesn't hang the app.
@@ -128,18 +131,17 @@ server = ["check", "preview"]         # optional
 
 ## API
 
+Stored artifacts use the [protocol's API](./007-open-artifacts-protocol.md#server-api), for our own clients too. Huxflux adds only what the protocol doesn't cover:
+
 ```
-GET    /v1/artifacts?agent=…&project=…&kind=…
-POST   /v1/artifacts                         create, with uploaded files
-GET    /v1/artifacts/{id}
-POST   /v1/artifacts/{id}/versions           names the version it is based on
+GET    /v1/artifacts?agent=…&project=…       find artifacts by who made them
 POST   /v1/artifacts/{id}/view               a short-lived address to show it
 GET    /v1/artifacts/{id}/export             a zip file that works on its own
-GET    /v1/artifacts/{id}/comments           and POST
 POST   /v1/artifacts/{id}/live               start, stop, take control
 WS     /v1/artifacts/{id}/stream             video and input
 GET    /v1/kinds                             kinds, viewers and what this hub can run
-DELETE /v1/artifacts/{id}
+GET    /v1/artifact-servers                  connected servers. Also POST and DELETE.
+POST   /v1/artifacts/{id}/push               to a connected server
 ```
 
 - Events: `artifact.created`, `artifact.versioned`, `artifact.commented`, `artifact.live_changed`, `artifact.removed`.
@@ -149,17 +151,18 @@ DELETE /v1/artifacts/{id}
 
 ## Sharing
 
-An artifact is private to the hub's user. Exporting is always possible. Links for people without access are **not in the first version.** When added, only a person can create one, never an agent.
+Huxflux has one user, so it doesn't share artifacts itself. The user pushes one to a connected server that has teams and access control, and shares it there. Exporting is always possible.
 
 ## Where it lives
 
 - **`artifacts`** is a feature crate after `agents`. It owns artifacts, versions, comments, kinds and the state of live sessions. `pulls` and `tasks` may use it.
+- **`openartifacts`** holds the protocol: packages, hashes and messages. It uses no other Huxflux crate, so it can move to a repository of its own.
 - **File storage** is part of `store`, because messages have attachments too.
 - **`live`** runs on the runner's side. It starts helpers and passes on video and input, and knows nothing about specific kinds.
 
 ## Tests
 
-- A page can't read the app, its token or another artifact, can't reach a host that wasn't approved, and can't reach a local address. Tested in a real browser.
+- A page can't read the app, its token or another artifact, can't reach a host that wasn't approved, and can't reach a local address, also not through WebRTC. Tested in each supported browser.
 - Two updates based on the same version: one is saved, the other is refused, nothing is lost.
 - The hub is killed at each step of saving a version. No version ever has a missing file.
 - Cleanup during an upload never removes a file that is about to be used.
@@ -169,7 +172,8 @@ An artifact is private to the hub's user. Exporting is always possible. Links fo
 
 ## Order
 
-1. File storage, `markdown`, `html`, `image`, `file`, versions and the isolated frame.
+1. Protocol packages, file storage, `markdown`, `html`, `image`, `file`, versions and the isolated frame.
 2. `model`, `video`, `pdf`, `table`, comments, captures and evidence for tasks.
 3. `web` and `simulator` for iOS, then Android.
-4. Kinds from plugins. The built-in kinds use the same declaration from step 1, so this only opens it up.
+4. Connected servers: show, push and pull.
+5. Kinds from plugins. The built-in kinds use the same declaration from step 1, so this only opens it up.

@@ -7,6 +7,8 @@ use serde_json::Value;
 
 /// A crate may depend only on crates earlier in this list.
 const HUB_SIDE: &[&str] = &[
+    // An open protocol that others use too, so it may not depend on anything of ours.
+    "openartifacts",
     "kernel",
     "protocol",
     "store",

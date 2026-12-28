@@ -48,6 +48,7 @@ On a single machine, `huxflux` starts the hub and a runner as two processes. Res
 
 ```
 crates/
+  openartifacts/     The artifact protocol. Uses no other crate here. See 007.
   kernel/            IDs, clock, error type, Service trait and supervisor
   protocol/          Public wire types. No logic. Source of OpenAPI, JSON Schema and the TS client.
   store/             SQLite connection, single writer, event log, migration runner
@@ -80,7 +81,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← artifacts ← pulls ← tasks ← projects ← connections ← hub
+openartifacts ← kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← artifacts ← pulls ← tasks ← projects ← connections ← hub
 ```
 
 `runner`, `harness`, `vcs`, `git`, `watcher` and `live` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.

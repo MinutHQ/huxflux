@@ -1,0 +1,168 @@
+# Open Artifacts protocol
+
+**Working name.** "Open Artifacts" is already used by several projects, so the name must change before anything is published. See [Before we publish](#before-we-publish).
+
+An open protocol for artifacts made by agents: how one is described, shown, stored, and moved between systems. Any server and any client can use it. Huxflux is one of them, and the general agent system is another.
+
+```
+          Huxflux                                      General agent system
+  one user, on their machine                         many teams, hosted
+ ┌───────────────────────────┐    connect, push     ┌───────────────────────────┐
+ │ agents make artifacts     │ ───────────────────▶ │ agents make artifacts     │
+ │ shows its own and theirs  │ ◀─────────────────── │ shares them with people   │
+ └───────────────────────────┘    list, show, pull  └───────────────────────────┘
+       server and client                                  server and client
+```
+
+## Principles
+
+1. **Neutral.** Nothing in it mentions Huxflux, agents' turns or projects.
+2. **Small core, optional features.** A server that only lists and returns artifacts already conforms.
+3. **Sharing belongs to the server that holds the artifact.** The protocol doesn't define teams, roles or public links.
+4. **Reuse standards:** HTTP, JSON, SHA-256, OAuth as MCP uses it, and MCP Apps for messages from a page.
+5. **An artifact still opens without its server.** It is a folder of files with a description.
+
+## The parts
+
+| Part | Defines | Required |
+|---|---|---|
+| **Package** | The files and description of one version | Yes |
+| **Server API** | List, read, push, comment, follow changes | Reading: yes. The rest: optional. |
+| **Page** | How a page is isolated and talks to the app around it | For clients that show pages |
+
+## Package
+
+A version is a set of files and one manifest:
+
+```json
+{
+  "format": 1,
+  "kind": "html",
+  "title": "Sales overview",
+  "entry": "index.html",
+  "files": [
+    { "path": "index.html", "type": "text/html", "size": 5120, "sha256": "9f2c…" },
+    { "path": "app.js", "type": "text/javascript", "size": 20480, "sha256": "41ab…" }
+  ],
+  "text": "Sales per region, October to December.",
+  "preview": "preview.png",
+  "network": [],
+  "madeBy": { "name": "Report agent" }
+}
+```
+
+- **A version's ID is the SHA-256 of its manifest's exact bytes.** The manifest holds the hash of every file, so the ID proves the whole content. The same version has the same ID on every server.
+- Versions never change. A new one names the version it is based on when it is pushed.
+- `text` is required, so agents, command-line clients and screen readers always get something. `preview` is optional.
+- `network` lists hosts the page wants to reach. It is a request, not a permission.
+- `madeBy` is a claim, and is shown as one.
+- Paths are relative and never contain `..`. Unknown fields are kept, not refused.
+
+### Kinds
+
+Core kinds are `markdown`, `html`, `model`, `image`, `video`, `pdf`, `table` and `file`. Others have a domain name in reverse, such as `com.acme.molecule`.
+
+**A custom kind can bring its own viewer** as files in the package. Another system can then show it without installing anything, in the same isolated frame as any page. A client that has a better viewer may use that. If neither exists, it shows `preview` and `text`.
+
+## Server API
+
+A server describes itself at `/.well-known/open-artifacts`: its name, address, protocol versions, limits, sign-in method and features.
+
+```
+Core
+GET  /spaces                                 places this person can use
+GET  /artifacts?space=…&cursor=…
+GET  /artifacts/{id}                         title, current version, access, links
+GET  /artifacts/{id}/versions
+GET  /artifacts/{id}/versions/{version}      the manifest
+GET  /artifacts/{id}/files/{sha256}
+
+push
+POST /uploads                                which of these hashes are missing?
+PUT  /uploads/{sha256}                       in parts, can be continued
+POST /artifacts                              create in a space
+POST /artifacts/{id}/versions                manifest and the version it is based on
+
+comments
+GET  /artifacts/{id}/comments                and POST
+
+events
+GET  /events?after=…                         a stream, or ask now and then
+
+DELETE /artifacts/{id}                       optional
+```
+
+- **A space** is wherever a server keeps artifacts: a team, a folder or a project. The protocol gives it only an ID and a name. This keeps multi-tenancy inside the server that has it.
+- **`access`** says what this person can do (`read`, `comment`, `write`) and who can see it, as `private`, `shared` or `public`. A `manage_url` opens the server's own sharing page.
+- **An artifact that a person may not see looks as if it doesn't exist.**
+- **A push** sends only missing files. It is refused with `conflict` if the current version isn't the one it is based on. Sending the same push twice creates one version.
+- **A server says a file is present only if this person already has access to it or has uploaded it.** Otherwise anyone could find out whether another team has a certain file.
+- **Errors are standard:** `not_signed_in`, `not_allowed`, `not_found`, `conflict`, `invalid`, `too_large`, `rate_limited`, `unsupported`.
+
+### Sign-in
+
+OAuth 2.1 with PKCE, found the same way as in MCP authorization, with the scopes `read`, `comment` and `write`. An access token is for one server and is never sent to another.
+
+## Between two servers
+
+**Every artifact has one home.** Copies elsewhere remember where they came from. There is no automatic two-way sync, because that would need merging.
+
+| Action | What happens |
+|---|---|
+| **Show** | The artifact stays at its home. The client reads it from there, and files may be kept locally by hash. |
+| **Push** | Creates an artifact in a space on the other server, or adds a version to one pushed earlier |
+| **Pull** | Makes a local copy that an agent can continue on |
+
+- The pushing side remembers the link: which artifact there, and the last version it pushed. This is like a remote in Git.
+- If the artifact also changed there, the push is refused. The person then chooses: pull their version, or push as a new artifact.
+- Only versions move. Comments, access and live sessions stay where they are.
+- **Only one side must be reachable.** Huxflux on a laptop always starts the connection.
+
+## Page
+
+- **Isolation:** the page gets an origin of its own and no network, except hosts that the person approved.
+- **Messages:** MCP Apps, with a few additions for artifacts.
+- A page that needs data from its home server asks the app. The app's server makes the call as the signed-in person. **The page and the client never see the token for the other server.**
+- A page must open without any of these messages.
+
+## Shared data in a page
+
+Polls, trackers and forms with several users need stored records. This is an optional feature named `data`, **not in the first version**. The [Agent Artifact Protocol](https://github.com/deependras1110/agent-artifact-protocol) draft has a careful design for this part. We start from it, with credit, instead of inventing another.
+
+Records always live at the artifact's home and are never part of a version.
+
+## With MCP and A2A
+
+- **MCP:** a server can also offer artifacts as MCP tools and resources, so that agents need no special client.
+- **A2A:** an A2A result can hold a reference to an artifact: server, ID and version. A general agent that asks Huxflux for work gets the result this way, and the reverse.
+
+## How Huxflux uses it
+
+- **Its own clients use this API for stored artifacts,** so it is tested every day and any Open Artifacts client can connect to Huxflux.
+- The user connects another server once, in settings. Its artifacts then appear beside local ones, marked with where they live.
+- All remote files are checked against their hash and shown in Huxflux's own isolated frame. A connected server is trusted to hold its artifacts, not to run code outside the frame.
+- **Pushing is a policy action,** because content leaves the machine. The default is Ask, and the question shows the files and the destination. Making something public is only done by a person, on the other server.
+- Which space a project pushes to can be set per project.
+- If the other server is unreachable, artifacts opened before still open. A waiting push is saved and tried again, and is safe to repeat.
+- Live sessions stay in Huxflux. A recording or picture of one can be pushed.
+
+## Proving it is neutral
+
+- **Two independent servers** before version 1: Huxflux, and the general agent system in its own language.
+- **One public test suite** that checks any server or client through its API. It covers interrupted uploads, wrong hashes, two pushes at once, access to another tenant's artifacts, and pages that try to escape.
+- A small example server that keeps artifacts in a folder, so others can start in minutes.
+- The library has no dependency on other Huxflux code. `cargo xtask` checks this.
+
+## Before we publish
+
+1. **Name.** npm's `openartifacts` is taken, and at least four products use the name. We need one that is free.
+2. **Licence.** An open standard needs an open licence. We recommend Apache 2.0 for the specification, schemas, test suite, example server and libraries. Huxflux's own licence doesn't change.
+3. **Working with others.** The Agent Artifact Protocol has similar aims and covers one server well. We cover moving artifacts between servers. Combining them may be better than having two, so we should talk to its author before version 1.
+
+## Order
+
+1. Package and hashes, used by Huxflux's own storage from the start.
+2. Core API and push, with the test suite and example server.
+3. The general agent system connects. Show, push and pull work in both directions.
+4. Comments and events, then `data`.
+5. Name, licence and publication. Version 1 only after both systems have used it for real work.

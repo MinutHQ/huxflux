@@ -4,7 +4,6 @@ use std::{fs, path::Path};
 
 const MAX_LINES: usize = 400;
 const VAGUE_NAMES: &[&str] = &["utils", "util", "helpers", "common", "misc", "types", "shutdown", "manager"];
-const SQL_FILES: &[&str] = &["store"];
 const SQL_CALLS: &[&str] = &[".execute(", ".prepare(", ".prepare_cached(", ".query_row(", ".execute_batch("];
 const GLOBAL_STATE: &[&str] = &["static mut ", "LazyLock<", "OnceLock<", "OnceCell<", "thread_local!"];
 
@@ -37,27 +36,47 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
     if lines > MAX_LINES {
         problems.push(format!("{path}: {lines} lines, the maximum is {MAX_LINES}. Split it"));
     }
-    if VAGUE_NAMES.contains(&name) {
+    let feature = feature_file(path);
+    let own_name =
+        feature.and_then(|(feature, _)| name.strip_prefix(feature)?.strip_prefix('_')).unwrap_or(name);
+    if VAGUE_NAMES.contains(&own_name) {
         problems.push(format!("{path}: name the file after what it owns, not `{name}`"));
     }
     if path.starts_with("crates/xtask/") || path.contains("/tests/") {
         return problems;
     }
+    if let Some((feature, file)) = feature
+        && !is_well_placed(feature, file)
+    {
+        problems
+            .push(format!("{path}: expected lib.rs, {feature}_<what it does>.rs or commands/<action>.rs"));
+    }
     let production = text.split("#[cfg(test)]").next().unwrap_or_default();
-    let feature = path.starts_with("crates/features/");
     for (index, line) in production.lines().enumerate() {
         if line.trim_start().starts_with("//") {
             continue;
         }
         let at = index + 1;
-        if feature && !SQL_FILES.contains(&name) && SQL_CALLS.iter().any(|call| line.contains(call)) {
-            problems.push(format!("{path}:{at}: SQL belongs in the feature's store.rs"));
+        if feature.is_some() && own_name != "store" && SQL_CALLS.iter().any(|call| line.contains(call)) {
+            problems.push(format!("{path}:{at}: SQL belongs in the feature's <feature>_store.rs"));
         }
         if GLOBAL_STATE.iter().any(|global| line.contains(global)) {
             problems.push(format!("{path}:{at}: no global state. Let a service own it and pass it in"));
         }
     }
     problems
+}
+
+/// Splits `crates/features/tasks/src/commands/create.rs` into `tasks` and `commands/create.rs`.
+fn feature_file(path: &str) -> Option<(&str, &str)> {
+    path.strip_prefix("crates/features/")?.split_once("/src/")
+}
+
+fn is_well_placed(feature: &str, file: &str) -> bool {
+    match file.split_once('/') {
+        None => file == "lib.rs" || file.strip_prefix(feature).is_some_and(|rest| rest.starts_with('_')),
+        Some((folder, action)) => folder == "commands" && !action.contains('/'),
+    }
 }
 
 #[cfg(test)]
@@ -70,8 +89,19 @@ mod tests {
     fn sql_stays_in_the_store() {
         let sql = "fn f() { tx.execute(\"DELETE FROM agents\", []); }";
         assert_eq!(check_file("crates/features/agents/src/commands/stop.rs", sql).len(), 1);
-        assert_eq!(check_file("crates/features/agents/src/store.rs", sql), NONE);
+        assert_eq!(check_file("crates/features/agents/src/agents_store.rs", sql), NONE);
         assert_eq!(check_file("crates/features/agents/tests/stop.rs", sql), NONE);
+    }
+
+    #[test]
+    fn feature_files_carry_the_feature_name() {
+        let problems = |file: &str| check_file(&format!("crates/features/tasks/src/{file}"), "").len();
+        for file in ["lib.rs", "tasks_store.rs", "commands/create.rs"] {
+            assert_eq!(problems(file), 0, "{file}");
+        }
+        for file in ["store.rs", "agents_store.rs", "api/http.rs", "commands/a/b.rs", "tasks_utils.rs"] {
+            assert_eq!(problems(file), 1, "{file}");
+        }
     }
 
     #[test]

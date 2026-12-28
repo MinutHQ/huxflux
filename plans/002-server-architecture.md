@@ -90,32 +90,32 @@ Every feature crate looks the same, so a contributor who knows one knows all.
 ```
 features/tasks/
   Cargo.toml
-  README.md            What it owns, its public surface, the events it emits
-  migrations/          Only this feature's tables
+  README.md              What it owns, its public surface, the events it emits
+  migrations/            Only this feature's tables
   src/
-    lib.rs             Public surface. Nothing else is reachable from outside.
-    model.rs           Types and rules. Pure: no database, clock or async.
-    commands/          One file per action: create.rs, assign.rs, complete.rs
-    queries.rs         Reads
-    store.rs           The only file with SQL
-    reactions.rs       What it does when other features' events arrive
-    api/
-      http.rs          Request → command → response
-      mcp.rs           The same commands as agent tools
-  tests/               Through the public surface, on a real SQLite file
+    lib.rs               Public surface. Nothing else is reachable from outside.
+    tasks_model.rs       Types and rules. Pure: no database, clock or async.
+    tasks_queries.rs     Reads, through tasks_store.rs
+    tasks_store.rs       The only file with SQL
+    tasks_reactions.rs   What it does when other features' events arrive
+    tasks_http.rs        Request → command → response
+    tasks_mcp.rs         The same commands as agent tools
+    commands/            One file per action: create.rs, assign.rs, complete.rs
+  tests/                 Through the public surface, on a real SQLite file
 ```
 
 A command always follows the same steps:
 
-1. Load what it needs through `store.rs`.
+1. Load what it needs through the feature's store file.
 2. Ask `policy` whether the caller may do this.
-3. Call a pure function in `model.rs` that returns the changes, or an error.
+3. Call a pure function in the model file that returns the changes, or an error.
 4. Save the changes and their events in one transaction.
 
 HTTP, agent tools and plugins all call the same command. **An agent cannot reach a path that skips the permission check, because there isn't one.**
 
 ### Naming
 
+- **Files in a feature start with its name:** `tasks_store.rs`, not `store.rs`, so a file is recognisable in search results, tabs and errors. Rust module names cannot contain hyphens, hence the underscore. The exceptions are `lib.rs`, which Cargo expects, and files in `commands/`, which the folder already describes.
 - Name files after what they own or do: `assign.rs`, not `helpers.rs`. No `utils`, `common`, `misc` or `types` files.
 - Nothing sits loose at a crate root except `lib.rs` or `main.rs` and the files listed above.
 - If something doesn't fit a feature, that is a design question, not a reason for a new root file.
@@ -196,13 +196,13 @@ An untuned Rust test of the bare loop saved about 75,000 events per second from 
 | Only allowed dependencies between crates | CI check on `Cargo.toml` |
 | No `unsafe`, `unwrap` or `panic!` outside tests | Workspace lints |
 | No blocking calls or unbounded queues | Clippy disallowed-methods list |
-| SQL only in `store.rs` and `migrations/` | CI check |
+| SQL only in `<feature>_store.rs` and `migrations/` | CI check |
 | Public protocol changes are deliberate | CI compares the generated schema with the committed one |
 | Dependency licences and known vulnerabilities | `cargo deny` |
 
 ## Testing
 
-- **Rules** in `model.rs`: fast unit tests with no setup.
+- **Rules** in the model file: fast unit tests with no setup.
 - **Features**: through their public surface on real SQLite.
 - **Whole system**: a real hub and runner with a fake harness that replays recorded sessions, extending today's fake-Claude approach.
 - **Failure tests**: kill the hub or runner at chosen moments, then check that nothing is lost or done twice.

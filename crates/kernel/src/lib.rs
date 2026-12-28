@@ -6,7 +6,7 @@ mod service;
 
 pub use error::{Error, ErrorKind, Result};
 pub use ids::{
-    AgentId, CommandId, EntryId, MachineId, ParseIdError, RepositoryId, RequestId, SpoolId, TokenId, TurnId,
-    WorkspaceId,
+    AgentId, CommandId, EntryId, GrantId, MachineId, ParseIdError, ProjectId, RepositoryId, RequestId,
+    SpoolId, TokenId, TurnId, WorkspaceId,
 };
 pub use service::{Service, Supervisor};

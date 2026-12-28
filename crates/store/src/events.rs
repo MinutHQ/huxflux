@@ -22,9 +22,9 @@ pub enum Replay {
     Reset,
 }
 
-pub(crate) fn insert(connection: &Connection, new: NewEvent) -> Result<Event> {
+pub(crate) fn insert(connection: &Connection, now: Timestamp, new: NewEvent) -> Result<Event> {
     let NewEvent { topic, kind, actor, data } = new;
-    let at_ms = Timestamp::now().as_millisecond();
+    let at_ms = now.as_millisecond();
     let seq = connection
         .prepare_cached(
             "INSERT INTO events (at_ms, topic, kind, actor, data) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING seq",

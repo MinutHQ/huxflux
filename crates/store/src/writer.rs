@@ -4,6 +4,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use huxflux_kernel::{Error, Result};
 use huxflux_protocol::Event;
+use jiff::Timestamp;
 use rusqlite::Connection;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
@@ -15,6 +16,7 @@ const MAX_BATCH: usize = 256;
 /// An open transaction.
 pub struct Tx<'a> {
     connection: &'a Connection,
+    now: Timestamp,
     events: Vec<Event>,
 }
 
@@ -23,9 +25,14 @@ impl Tx<'_> {
         self.connection
     }
 
+    /// The time of this change. The same for all of its rows and events.
+    pub fn now(&self) -> Timestamp {
+        self.now
+    }
+
     /// Records an event with the change it describes. Subscribers see it once both are saved.
     pub fn publish(&mut self, event: NewEvent) -> Result<()> {
-        self.events.push(events::insert(self.connection, event)?);
+        self.events.push(events::insert(self.connection, self.now, event)?);
         Ok(())
     }
 }
@@ -101,11 +108,12 @@ fn run_batch(
         return Ok(());
     }
     connection.execute_batch("BEGIN IMMEDIATE")?;
-    let mut tx = Tx { connection, events: Vec::new() };
+    let mut tx = Tx { connection, now: Timestamp::now(), events: Vec::new() };
     let mut replies = Vec::with_capacity(jobs.len());
     for job in jobs {
         let events_before = tx.events.len();
         connection.execute_batch("SAVEPOINT job")?;
+        tx.now = Timestamp::now();
         let outcome = job(&mut tx);
         if !outcome.keep {
             connection.execute_batch("ROLLBACK TO job")?;

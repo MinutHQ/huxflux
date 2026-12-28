@@ -148,7 +148,7 @@ Records always live at the artifact's home and are never part of a version.
 
 ## Proving it is neutral
 
-- **Two independent servers** before version 1: Huxflux, and the general agent system in its own language.
+- **Two independent servers** before version 1: Huxflux in Rust, and the general agent system in TypeScript.
 - **One public test suite** that checks any server or client through its API. It covers interrupted uploads, wrong hashes, two pushes at once, access to another tenant's artifacts, and pages that try to escape.
 - A small example server that keeps artifacts in a folder, so others can start in minutes.
 - The library has no dependency on other Huxflux code. `cargo xtask` checks this.
@@ -156,13 +156,28 @@ Records always live at the artifact's home and are never part of a version.
 ## Before we publish
 
 1. **Name.** npm's `openartifacts` is taken, and at least four products use the name. We need one that is free.
-2. **Licence.** An open standard needs an open licence. We recommend Apache 2.0 for the specification, schemas, test suite, example server and libraries. Huxflux's own licence doesn't change.
+2. **Licence: decided.** The specification, schemas, test suite, example server and libraries use Apache 2.0. Huxflux's own licence doesn't change.
 3. **Working with others.** The Agent Artifact Protocol has similar aims and covers one server well. We cover moving artifacts between servers. Combining them may be better than having two, so we should talk to its author before version 1.
+
+The general agent system is written in TypeScript and has no artifacts yet, so it can build on this protocol from the start. Nothing needs to be migrated.
+
+## Libraries
+
+JSON Schemas are the source. The types in every language are generated from them, and CI fails if they differ.
+
+| Library | For | Contains |
+|---|---|---|
+| Rust crate | Huxflux | Types, hashing, client, server rules |
+| TypeScript package | The general agent system and any web app | Types, hashing, client, server rules, and the isolated frame for showing pages |
+| Test suite | Any server | A command that takes a server's address and a token |
+
+- **The TypeScript server part is a set of functions on standard `Request` and `Response`,** so it works in any framework. The system supplies three things: who the person is, where files go and where rows go. Tenants and roles stay in its own code.
+- Both libraries run the same examples and the same test suite, so they can't drift apart.
 
 ## Order
 
 1. Package and hashes, used by Huxflux's own storage from the start.
-2. Core API and push, with the test suite and example server.
+2. Core API and push, with the TypeScript package, test suite and example server.
 3. The general agent system connects. Show, push and pull work in both directions.
 4. Comments and events, then `data`.
 5. Name, licence and publication. Version 1 only after both systems have used it for real work.

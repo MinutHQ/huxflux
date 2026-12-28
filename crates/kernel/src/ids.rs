@@ -84,6 +84,9 @@ ids! {
     EntryId = "ent";
     /// A question or approval an agent is waiting on.
     RequestId = "req";
+    ProjectId = "prj";
+    /// Extra permission the user gave an agent in conversation.
+    GrantId = "grt";
     MachineId = "mch";
     RepositoryId = "rep";
     WorkspaceId = "wsp";

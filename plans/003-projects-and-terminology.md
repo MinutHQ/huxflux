@@ -138,6 +138,8 @@ Three presets, and each action can be changed:
 | Open a pull request | Ask | If told | Always |
 | Merge into the main branch | Ask | If told | Always |
 | Create a paid sandbox | Ask | If told | Always |
+| Start a project | Ask | Ask | Always |
+| Push an artifact to another server | Ask | Ask | If told |
 | Go over the budget | Ask | Ask | Ask |
 | Change the policy | Never | Never | Never |
 
@@ -152,11 +154,18 @@ The leader records this as a grant. The hub accepts it only if:
 
 - it points to a message that the user really sent to this agent or in this project, not a message from a worker or an outside agent, a web page or a tool result
 - the policy level for that action is "If told"
+- the message is newer than the last time that permission was taken back, so an agent can't use an old message to undo the user's undo
 - it names the action, any conditions ("tests pass") and how long it lasts
 
 The hub can prove who wrote the message. It cannot prove that the leader understood it correctly. That is why the policy sets the outer limit, and why every grant appears in the conversation with an undo button. Conditions that name a gate are checked by the hub.
 
+A grant belongs to one agent, in one project or on its own. It doesn't pass to workers or to a new leader. It ends when the policy level is no longer "If told".
+
 The reverse needs no check: when the user says "stop merging" or "ask me first", the leader can always reduce its own permissions.
+
+### Asking
+
+With "Ask", or "If told" without a grant, the hub saves a question for the user and the agent waits. The answer counts once, for exactly what was asked: approving the merge of one commit doesn't approve the next one.
 
 ### Limits the hub always enforces
 

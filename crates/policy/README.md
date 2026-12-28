@@ -1,0 +1,21 @@
+# policy
+
+Decides what agents may do. The rules are explained in [003](../../plans/003-projects-and-terminology.md#what-a-leader-may-do-without-asking).
+
+**Owns:** levels per action (default, project, agent), grants from conversation, and questions to the user. Tables start with `policy_`.
+
+**Public surface**
+
+| Item | What it does |
+|---|---|
+| `authorize` | May this agent do exactly this now? Asks the user if needed. Must run in the same transaction as the action. |
+| `record_grant`, `revoke_grant` | Permission the user gave in conversation, and taking it back |
+| `set_level`, `apply_preset` | Change the policy. An agent can only make its own stricter. |
+| `answer_request` | The user's answer to a question |
+| `level_for`, `levels_for`, `active_grants`, `waiting_requests` | Reads |
+
+**Events:** `policy.changed`, `grant.recorded`, `grant.revoked`, `approval.requested`, `approval.answered`, `approval.closed`.
+
+**The caller must provide the truth.** `Subject`, `Evidence` and `passed_gates` have to come from the hub's own records, never from what an agent claims.
+
+**Not here yet:** budgets and limits. They come with projects, which measure use.

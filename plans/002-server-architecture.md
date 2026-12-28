@@ -56,6 +56,7 @@ crates/
   machines/          Runners, sandboxes, enrolment
   workspaces/        Repositories and checkouts, as the hub sees them
   agents/            Agents, conversations, turns
+  pulls/             Pull requests, reviews and checks, for any code host
   tasks/             Tasks, dependencies, gates
   projects/          Projects, membership, leader wake-ups
   connections/       Outside agents and services: A2A, requests, triggers
@@ -75,7 +76,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← tasks ← projects ← connections ← hub
+kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← pulls ← tasks ← projects ← connections ← hub
 ```
 
 `runner`, `harness` and `git` depend on `kernel` and `protocol`, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
@@ -287,7 +288,9 @@ They share three causes: the same fact kept in several places, important state k
 - All Git commands go through the `git` crate, with a time limit, and one at a time per workspace for commands that change it.
 - Results are read from Git's machine-readable output, separated by NUL characters, so unusual file names are safe.
 
-### GitHub
+### GitHub and other code hosts
+
+The rules below live in `pulls` and apply to every code host. The standard itself is in [004](./004-protocols.md#code-hosts).
 
 - What was seen and what was delivered are saved, so a restart neither repeats nor skips anything.
 - Something is marked delivered only after the agent's message is saved, in the same transaction.
@@ -302,7 +305,7 @@ One `huxflux` binary contains the hub, runner and CLI. It is published for macOS
 
 1. **Foundation:** `kernel`, `protocol`, `store`, `policy`, `machines`, `workspaces`, `agents`, a runner and the Claude adapter. One agent runs end to end and survives a hub restart. Performance budgets are met.
 2. **Projects:** `tasks` and `projects`, with a leader and workers.
-3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, GitHub as a plugin, outside agents over MCP (with Tasks and Events) and A2A.
+3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, GitHub and GitLab as code host plugins, outside agents over MCP (with Tasks and Events) and A2A.
 4. **Cutover:** remaining features, importer, mobile port. Then `apps/server` is deleted.
 
 The repository rules in `CLAUDE.md` gain a Rust section in step 1, together with the checks that enforce it.

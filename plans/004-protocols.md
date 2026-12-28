@@ -251,7 +251,8 @@ The server part provides one or more of these:
 | Type | What it does |
 |---|---|
 | **Sandbox** | Creates, connects to, stops and removes machines on a cloud provider |
-| **Integration** | Connects a service such as GitHub, Jira or Slack |
+| **Code host** | Connects GitHub, GitLab or another host for repositories and pull requests |
+| **Integration** | Connects another service, such as Jira or Slack |
 | **Hook** | Reacts to events, or approves or refuses an action before it happens |
 | **Harness** | Adds a coding agent that doesn't speak ACP. Runs next to the runner. |
 
@@ -261,7 +262,7 @@ Agent tools need no plugin type, because any MCP server can be added to a projec
 - **Hub permissions are enforced. Operating system access is not, in the first version:** a plugin runs as the user and could ignore its declared network list. The install screen must say this clearly.
 - A plugin that crashes is restarted with increasing delays. One that keeps crashing is turned off, and the user is told.
 - A hook that doesn't answer in time counts as a refusal if it guards an action. Otherwise it is skipped.
-- GitHub support is built as a plugin, to prove the protocol is good enough for real use.
+- GitHub support is built as a plugin and ships with Huxflux, to prove the protocol is good enough for real use.
 
 ### Client parts
 
@@ -273,6 +274,74 @@ Agent tools need no plugin type, because any MCP server can be added to a projec
 - **The plugin must work without it.** A command-line client has no interface to show.
 
 The list of places depends on the web and desktop redesign and is agreed there. The manifest, isolation and messages are part of this specification.
+
+### Code hosts
+
+GitHub is one code host among several. Clients, agents and the rest of the hub see only our own model. A new host is a new plugin, with no change to the hub, the API or the apps.
+
+```
+clients, agents ──▶ /v1/pulls, MCP tools ──▶ pulls (rules, saved state) ──▶ code host plugin ──▶ GitHub, GitLab, …
+```
+
+**Plain Git stays plain Git.** Clone, fetch, push and branches work the same everywhere and don't go through the plugin, which only supplies short-lived access.
+
+#### The model
+
+| Ours | Values | GitHub | GitLab |
+|---|---|---|---|
+| **Pull request** | `draft`, `open`, `merged`, `closed` | Pull request | Merge request |
+| **Mergeable** | `yes`, `no` with reasons, `unknown` | Mergeable state | Merge status |
+| **Reasons** | `conflicts`, `checks_failing`, `checks_pending`, `review_needed`, `changes_requested`, `threads_open`, `behind`, `not_allowed`, `other` | Several fields | Several fields |
+| **Review** | `approved`, `changes_requested`, `commented`, `dismissed` | Review | Approval |
+| **Thread** | Comments, `open` or `resolved`, and an optional file and line | Review thread | Discussion |
+| **Check** | `pending`, `passed`, `failed`, `cancelled`, `skipped`, always for one commit | Check run, commit status | Pipeline job |
+
+- Every item has our ID, the host's own ID as opaque text, and a link to open it there.
+- An unknown value from a host becomes `other` or `unknown` with the host's text to show the user. It is never guessed.
+- A plugin may add host-specific details for display. Hub rules and official apps never make decisions from them.
+
+#### What a plugin implements
+
+```
+describe()                      → name, words to show, capabilities
+match(remote_url)               → is this repository ours? Covers self-hosted addresses
+git_access(repository)          → short-lived access for Git
+list_pulls(repository, filter)
+get_pull(pull)                  → pull request, reviews, threads and checks, read together
+open_pull / update_pull / merge_pull(pull, expected_commit, method)
+add_comment / reply / resolve_thread / submit_review
+changes(repository, cursor)     → what changed since, next cursor, when to ask again
+webhook(headers, body)          → optional. Verifies the call and says what changed
+```
+
+- **Capabilities, not names.** Hosts differ, so a plugin declares what it supports: `request_changes`, `resolve_threads`, `draft`, `merge_methods`, `rerun_checks`, `webhooks`. Clients hide what is missing. No code outside a plugin asks "is this GitHub?".
+- **The host's own words are shown.** `describe` supplies them, so a GitLab user reads "merge request". The API always says `pull`.
+- **A change is only a hint.** The hub then calls `get_pull` and compares it with what it saved, so a missed or repeated webhook does no harm. Polling and webhooks behave the same.
+- **`merge_pull` names the commit** that was reviewed. If the branch has moved, the merge is refused.
+- **Errors are standard:** `not_found`, `not_signed_in`, `not_allowed`, `rate_limited` with a time to retry, `conflict`, `unsupported`, `unavailable`.
+- **The rules stay in the hub:** what counts as new, what the agent is told, retries, limits and permissions. A plugin only translates, so every host gets the same tested behaviour.
+
+#### Client API
+
+```
+GET  /v1/pulls?repository=…&state=open
+GET  /v1/pulls/{id}
+POST /v1/pulls                          open one
+POST /v1/pulls/{id}/merge
+POST /v1/pulls/{id}/reviews
+POST /v1/pulls/{id}/comments
+POST /v1/threads/{id}/reply
+POST /v1/threads/{id}/resolve
+GET  /v1/code-hosts                     names, words and capabilities
+```
+
+#### Proving it is neutral
+
+One implementation can't show that a standard is neutral. **GitHub and GitLab are built before the plugin protocol is declared stable.** Both pass the same published test suite, which covers renamed branches, forks, a new commit during a merge, rate limits, repeated webhooks and missing permissions.
+
+Bitbucket, Azure DevOps and Forgejo are checked against the model on paper before then, so that gaps show up early.
+
+Issue trackers such as Jira and Linear follow the same pattern later, with a model of their own.
 
 ### Sandbox plugins
 

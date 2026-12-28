@@ -29,6 +29,9 @@ Everything else is optional and has a default: tasks, gates, budgets and policie
 | **Machine** | Where a runner lives: a laptop, a VM or a sandbox | Implicit |
 | **Sandbox** | A machine that Huxflux creates and removes on the user's cloud account | New |
 | **Workspace** | An agent's isolated checkout of a repository | Worktree, location |
+| **Code host** | The service that holds a repository and its pull requests, such as GitHub or GitLab | GitHub |
+| **Pull request** | A proposed change on any code host, including a GitLab merge request | PR |
+| **Check** | An automated result for one commit, such as a test run | CI |
 | **Gate** | A condition for completing or merging a task: a command, a review or the user's approval | New |
 | **Policy** | What an agent may do, set per project or by the user's default | Permission mode, partly |
 | **Grant** | Extra permission the user gave a leader or a worker on its own, usually in conversation | New |

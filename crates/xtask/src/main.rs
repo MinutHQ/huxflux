@@ -4,6 +4,7 @@
 
 mod layers;
 mod sources;
+mod tested;
 
 use std::{path::Path, process::ExitCode};
 
@@ -12,6 +13,7 @@ fn main() -> anyhow::Result<ExitCode> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?;
     let mut problems = layers::check(&layers::read_workspace(&root)?);
     problems.extend(sources::check(&root)?);
+    problems.extend(tested::check(&root)?);
     if problems.is_empty() {
         println!("Structure checks passed.");
         return Ok(ExitCode::SUCCESS);

@@ -233,11 +233,66 @@ An untuned Rust test of the bare loop saved about 75,000 events per second from 
 
 ## Testing
 
-- **Rules** in the model file: fast unit tests with no setup.
-- **Features**: through their public surface on real SQLite.
-- **Whole system**: a real hub and runner with a fake harness that replays recorded sessions, extending today's fake-Claude approach.
-- **Failure tests**: kill the hub or runner at chosen moments, then check that nothing is lost or done twice.
+- **Rules** in the model file: fast unit tests with no setup, covering every state and every event in it. `cargo xtask` rejects a model file without tests.
+- **Commands:** each has an integration test through the feature's public surface, on real SQLite. `cargo xtask` rejects `commands/assign.rs` without `tests/assign.rs`.
+- **Git and files:** real repositories and a real file system in a temporary folder. Never a stand-in for Git.
+- **GitHub and other services:** a local HTTP server that replays recorded responses, including rate limits, errors and slow or repeated replies.
+- **Whole system:** a real hub and runner with a fake harness that replays recorded sessions.
+- **Failure tests:** kill the hub or runner at chosen moments, then check that nothing is lost or done twice.
+- **Order tests:** generate random sequences of events, such as message, stop, crash, finish and reconnect, and check rules that must always hold.
 - **Conformance suites** for runners and plugins, published so that others can test theirs.
+
+Tests control the clock and wait for a condition. They never sleep for a fixed time. A bug fix starts with a test that fails without it.
+
+## Areas that must not repeat today's bugs
+
+File watching, Git, GitHub, "is it working?" and message queueing have been unreliable from the start. On 2026-12-28 we wrote six tests for behaviour a user would expect from today's server, and all six failed:
+
+| Expected | What happens today | Cause |
+|---|---|---|
+| A turn started just after Stop is still known as running | The server forgets it 5 seconds later | A leftover timer identifies the agent, not the turn |
+| A queued message is sent when the current turn ends | It waits forever if the queue did not start that turn | Only the queue's own turns continue the queue |
+| Changes appear while an agent is writing files | Nothing appears until writing pauses | The delay restarts on every change, with no maximum |
+| `a/b.txt` and `a-b.txt` both show as changed | One is missing | Both get the same database ID |
+| The agent is told when its fix fails the same check again | It is told only the first time | Only the outcome is compared, not which commit it was for |
+| A review comment is delivered again after a failure | It is lost | It is marked as seen before it is delivered |
+
+They share three causes: the same fact kept in several places, important state kept only in memory, and actions marked as done before they are. Each design below removes the cause, and each row above becomes a test in the new server.
+
+### Is it working?
+
+- The state of a turn is one value: `queued`, `starting`, `working`, `waiting_for_user`, `stopping`, or ended as `finished`, `failed` or `stopped`.
+- An agent is working if it has a turn that has not ended. This is always derived, never saved as a second flag, and no client works it out for itself.
+- One pure function decides every change: current state and event in, new state out. Impossible changes are errors, not ignored.
+- Every message from a runner names the turn, so a late message or timer about an old turn cannot affect a new one.
+- A runner that disconnects does not mean "stopped". The agent is shown as unreachable until the runner reports what is running.
+
+### Queued messages
+
+- A message is saved before the client is told it was accepted. A restart cannot lose it.
+- Its state is `waiting`, `delivered` or `cancelled`, and it stays `waiting` until the runner confirms it.
+- When a turn ends, for any reason and whoever started it, the same transaction starts the next one if messages are waiting.
+- Order is kept per agent, and a repeated send with the same key is accepted once.
+
+### Changed files
+
+- The watcher only says "something changed". One function reads the full state from Git, so a missed or repeated signal cannot leave a wrong list.
+- It refreshes after a short pause, and at least every second while changes continue.
+- It also watches the workspace's Git folder, so commits and branch changes are seen.
+- If the watcher fails or overflows, it restarts and reads everything again.
+- A file is identified by its path, and the list is replaced in one transaction.
+
+### Git
+
+- All Git commands go through the `git` crate, with a time limit, and one at a time per workspace for commands that change it.
+- Results are read from Git's machine-readable output, separated by NUL characters, so unusual file names are safe.
+
+### GitHub
+
+- What was seen and what was delivered are saved, so a restart neither repeats nor skips anything.
+- Something is marked delivered only after the agent's message is saved, in the same transaction.
+- A check result belongs to a commit. The same failure on a new commit is news.
+- "Rate limited" and "not allowed" are different errors. The first waits, the second tells the user.
 
 ## Packaging
 

@@ -2,6 +2,8 @@
 
 use std::{fs, path::Path};
 
+use crate::layers::FEATURES;
+
 const MAX_LINES: usize = 400;
 const VAGUE_NAMES: &[&str] = &["utils", "util", "helpers", "common", "misc", "types", "shutdown", "manager"];
 const SQL_CALLS: &[&str] = &[".execute(", ".prepare(", ".prepare_cached(", ".query_row(", ".execute_batch("];
@@ -60,6 +62,18 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
         if feature.is_some() && own_name != "store" && SQL_CALLS.iter().any(|call| line.contains(call)) {
             problems.push(format!("{path}:{at}: SQL belongs in the feature's <feature>_store.rs"));
         }
+        if let Some((feature, _)) = feature {
+            let code = line.trim_start();
+            if code.starts_with("pub mod ") {
+                problems.push(format!("{path}:{at}: keep modules private and list what is public in lib.rs"));
+            }
+            if code.starts_with("pub use huxflux_") {
+                problems.push(format!("{path}:{at}: don't pass on another crate's items"));
+            }
+            if code.starts_with("pub use ") && code.contains(&format!("{feature}_store")) {
+                problems.push(format!("{path}:{at}: a feature's store is never public"));
+            }
+        }
         if GLOBAL_STATE.iter().any(|global| line.contains(global)) {
             problems.push(format!("{path}:{at}: no global state. Let a service own it and pass it in"));
         }
@@ -67,9 +81,9 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
     problems
 }
 
-/// Splits `crates/features/tasks/src/commands/create.rs` into `tasks` and `commands/create.rs`.
+/// Splits `crates/tasks/src/commands/create.rs` into `tasks` and `commands/create.rs`.
 fn feature_file(path: &str) -> Option<(&str, &str)> {
-    path.strip_prefix("crates/features/")?.split_once("/src/")
+    path.strip_prefix("crates/")?.split_once("/src/").filter(|(name, _)| FEATURES.contains(name))
 }
 
 fn is_well_placed(feature: &str, file: &str) -> bool {
@@ -88,20 +102,29 @@ mod tests {
     #[test]
     fn sql_stays_in_the_store() {
         let sql = "fn f() { tx.execute(\"DELETE FROM agents\", []); }";
-        assert_eq!(check_file("crates/features/agents/src/commands/stop.rs", sql).len(), 1);
-        assert_eq!(check_file("crates/features/agents/src/agents_store.rs", sql), NONE);
-        assert_eq!(check_file("crates/features/agents/tests/stop.rs", sql), NONE);
+        assert_eq!(check_file("crates/agents/src/commands/stop.rs", sql).len(), 1);
+        assert_eq!(check_file("crates/agents/src/agents_store.rs", sql), NONE);
+        assert_eq!(check_file("crates/agents/tests/stop.rs", sql), NONE);
     }
 
     #[test]
     fn feature_files_carry_the_feature_name() {
-        let problems = |file: &str| check_file(&format!("crates/features/tasks/src/{file}"), "").len();
+        let problems = |file: &str| check_file(&format!("crates/tasks/src/{file}"), "").len();
         for file in ["lib.rs", "tasks_store.rs", "commands/create.rs"] {
             assert_eq!(problems(file), 0, "{file}");
         }
         for file in ["store.rs", "agents_store.rs", "api/http.rs", "commands/a/b.rs", "tasks_utils.rs"] {
             assert_eq!(problems(file), 1, "{file}");
         }
+    }
+
+    #[test]
+    fn features_have_one_front_door() {
+        let problems = |line: &str| check_file("crates/tasks/src/lib.rs", line).len();
+        assert_eq!(problems("mod tasks_store;\npub use tasks_model::Task;"), 0);
+        assert_eq!(problems("pub mod tasks_model;"), 1);
+        assert_eq!(problems("pub use huxflux_agents::Agent;"), 1);
+        assert_eq!(problems("pub use tasks_store::insert;"), 1);
     }
 
     #[test]

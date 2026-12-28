@@ -51,15 +51,14 @@ crates/
   kernel/            IDs, clock, error type, Service trait and supervisor
   protocol/          Public wire types. No logic. Source of OpenAPI, JSON Schema and the TS client.
   store/             SQLite connection, single writer, event log, migration runner
-  features/
-    policy/          Permissions, grants, budgets, approvals
-    plugins/         Plugin processes and their capabilities
-    machines/        Runners, sandboxes, enrolment
-    workspaces/      Repositories and checkouts, as the hub sees them
-    agents/          Agents, conversations, turns
-    tasks/           Tasks, dependencies, gates
-    projects/        Projects, membership, leader wake-ups
-    connections/     Outside agents and services: A2A, requests, triggers
+  policy/            Permissions, grants, budgets, approvals
+  plugins/           Plugin processes and their capabilities
+  machines/          Runners, sandboxes, enrolment
+  workspaces/        Repositories and checkouts, as the hub sees them
+  agents/            Agents, conversations, turns
+  tasks/             Tasks, dependencies, gates
+  projects/          Projects, membership, leader wake-ups
+  connections/       Outside agents and services: A2A, requests, triggers
   hub/               Wiring only: builds features, mounts routes, lists services
   git/               Git operations. Used by the runner.
   harness/           Adapters for Claude Code, Codex and ACP agents. Used by the runner.
@@ -83,12 +82,44 @@ kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces
 
 When a lower feature must cause something in a higher one, it publishes an event. `agents` does not know that projects exist. `projects` listens for "turn finished" and wakes the leader.
 
+Rules that keep the split useful:
+
+- All crates sit directly under `crates/`, with no grouping folders.
+- A crate is created when it is built, never empty in advance.
+- A feature gets its own crate only if it owns data and has its own rules. Otherwise it goes inside an existing one.
+- After step 1 we review the split and measure build times. Crates that always change together are merged.
+
+### Imports between features
+
+| Rule | Enforced by |
+|---|---|
+| Import only from crates to the left in the order above | `cargo xtask` |
+| Import from the crate root: `use huxflux_agents::start_turn;`. Modules in a feature are private and `lib.rs` lists what is public. | Compiler, and `cargo xtask` rejects `pub mod` |
+| Commands, queries, types and events may be public. The store, SQL and table names may not. | `cargo xtask` for the store, review for the rest |
+| Don't pass on another feature's items with `pub use`. Import them from their owner. | `cargo xtask` |
+| No `use something::*` | Clippy |
+| IDs come from `kernel` and public message types from `protocol`, so two features can share them without depending on each other | Review |
+
+**When one action spans two features,** the feature to the right calls the other's command and passes its open transaction, so both changes are saved or neither is:
+
+```rust
+use huxflux_agents::create_agent;
+
+let agent = create_agent(tx, caller, new_agent)?;
+```
+
+**When a feature must cause something to its right,** it publishes an event and does not know who listens.
+
+**Queries never join another feature's tables.** Ask the owner through its public query, which accepts a list of IDs so that a list page doesn't cause one query per row.
+
+Inside a crate, use `crate::tasks_store`. Tests may depend on any crate.
+
 ### The shape of a feature
 
 Every feature crate looks the same, so a contributor who knows one knows all.
 
 ```
-features/tasks/
+crates/tasks/
   Cargo.toml
   README.md              What it owns, its public surface, the events it emits
   migrations/            Only this feature's tables

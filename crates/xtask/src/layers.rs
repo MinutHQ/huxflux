@@ -22,6 +22,10 @@ const HUB_SIDE: &[&str] = &[
     "hub",
 ];
 
+/// Crates that own data and rules, and follow the feature layout.
+pub(crate) const FEATURES: &[&str] =
+    &["policy", "plugins", "machines", "workspaces", "agents", "tasks", "projects", "connections"];
+
 /// These run on a user's machine and must never pull in hub code.
 const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("git", &["kernel", "protocol"]),

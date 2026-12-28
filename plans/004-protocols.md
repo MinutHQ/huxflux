@@ -11,6 +11,8 @@ We reuse a standard where one fits, and publish a small specification where none
 | Terminal ⇄ client | WebSocket | Standard format |
 | Our agents → hub | MCP | Standard |
 | Outside agent or assistant → hub | MCP, to use Huxflux as a tool | Standard |
+| Work that outlives one MCP call | MCP Tasks extension | Standard |
+| Something happened, in either direction | MCP Events extension | Standard, in beta |
 | Outside agent ⇄ our agents | A2A, to hand over work and talk about it | Standard |
 | Runner ⇄ harness | ACP, or a native adapter | Standard where it fits |
 | Hub ⇄ runner | Runner protocol | Ours |
@@ -112,6 +114,53 @@ It works in both directions: our agents can use an outside agent's MCP tools, an
 ### MCP for outside agents
 
 The same MCP server and commands as for our own agents, with a different set of tools: list and read projects and workers, start a worker, send a message, read a result.
+
+### MCP Tasks: work that takes a while
+
+Starting a worker can take minutes or hours, so the call returns a handle instead of waiting. We use the official [Tasks extension](https://modelcontextprotocol.io/extensions/tasks/overview).
+
+| MCP task | Huxflux |
+|---|---|
+| `working` | The worker or project is busy |
+| `input_required` | An agent asked the caller a question. The answer arrives through `tasks/update`. |
+| `completed`, `failed`, `cancelled` | The request ended, with its result or error |
+
+- The handle is saved before we reply, so it survives a restart of either side.
+- An MCP task and an A2A task are two views of the same record: one request to a worker or a leader. It is not a project **Task**, and the code calls it a *request* to avoid mixing them up.
+- An approval that belongs to the hub's user is never sent to the caller as a question. The task stays `working` and says what it is waiting for.
+- **Clients without this extension** get the request's ID at once, and a `get_request` tool to follow it.
+- **As a client, too:** when a worker calls a slow tool on another MCP server, the hub follows the task. The worker's turn can end, and it is woken with the result.
+
+### MCP Events: when something happens
+
+We use the official [Events extension](https://modelcontextprotocol.io/extensions/events/overview) in both directions. It is in beta, so it sits behind one module and is pinned to a known version.
+
+**Outwards:** outside agents subscribe to what happens here.
+
+- Offered: `request.finished`, `request.needs_input`, `project.completed`, `project.blocked`, `pull_request.opened`. This is a small, stable list, not our whole internal event stream.
+- They come from the hub's event log, whose number is the resume position. A subscriber that was away catches up. If the events have been pruned, it is told that some were skipped.
+- Access is checked when subscribing and again at each delivery.
+- Our own apps keep using `/v1/events`, which carries everything.
+
+**Inwards:** something happens elsewhere and wakes a worker. This is a **trigger**:
+
+> When a customer case is tagged "bug" → start a worker in the app repository with this instruction.
+
+- A trigger names the MCP server, the event with its filters, the instruction, and either a new worker, an existing one or a project's leader.
+- **The user creates or approves every trigger.** The instruction comes from the user. The event's content is only information, like a tool result, and can't create a grant.
+- Each trigger has its own policy, budget and maximum runs per hour. Events that arrive close together are delivered in one turn.
+- Events may be delivered twice, so the hub ignores an event ID it has already handled for that trigger.
+
+**Delivery:** we offer and accept all three modes in the extension. A hub on a laptop can't be reached from outside, so it polls or holds a stream open. Webhooks are for hubs with a public address, are signed, and are never sent to private network addresses.
+
+### Which one to use
+
+| Need | Use |
+|---|---|
+| One quick answer or action | MCP tool |
+| Start work and come back for the result | MCP Tasks |
+| Be told when something happens that you didn't start | MCP Events |
+| Hand work to an agent and discuss it over several rounds | A2A |
 
 ### A2A
 

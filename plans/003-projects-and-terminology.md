@@ -21,6 +21,8 @@ Everything else is optional and has a default: tasks, gates, budgets and policie
 | **Project** | Optional. A goal that needs several workers, with its repositories, rules, budget and tasks | New |
 | **Leader** | The worker that also plans and delegates. An active project has exactly one. | New |
 | **Outside agent** | An agent that lives in another system and works with Huxflux over MCP or A2A. Not one of our workers. | New |
+| **Request** | One piece of work asked for by an outside agent, followed over MCP Tasks or A2A | New |
+| **Trigger** | An outside event that starts or wakes a worker, with an instruction the user approved | Automation, partly |
 | **Task** | A unit of work with a definition of done, dependencies and one assignee | Task |
 | **Turn** | One run of an agent, from the message that starts it until it stops | Turn, run |
 | **Harness** | The tool that runs an agent, such as Claude Code or Codex | Provider |

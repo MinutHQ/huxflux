@@ -18,7 +18,7 @@ const HUB_SIDE: &[&str] = &[
     "agents",
     "tasks",
     "projects",
-    "a2a",
+    "connections",
     "hub",
 ];
 

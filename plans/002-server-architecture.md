@@ -59,7 +59,7 @@ crates/
     agents/          Agents, conversations, turns
     tasks/           Tasks, dependencies, gates
     projects/        Projects, membership, leader wake-ups
-    a2a/             Connections to outside agents, in both directions
+    connections/     Outside agents and services: A2A, requests, triggers
   hub/               Wiring only: builds features, mounts routes, lists services
   git/               Git operations. Used by the runner.
   harness/           Adapters for Claude Code, Codex and ACP agents. Used by the runner.
@@ -76,7 +76,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← tasks ← projects ← a2a ← hub
+kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← tasks ← projects ← connections ← hub
 ```
 
 `runner`, `harness` and `git` depend on `kernel` and `protocol`, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
@@ -216,13 +216,14 @@ One `huxflux` binary contains the hub, runner and CLI. It is published for macOS
 
 1. **Foundation:** `kernel`, `protocol`, `store`, `policy`, `machines`, `workspaces`, `agents`, a runner and the Claude adapter. One agent runs end to end and survives a hub restart. Performance budgets are met.
 2. **Projects:** `tasks` and `projects`, with a leader and workers.
-3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, GitHub as a plugin, outside agents over MCP and A2A.
+3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, GitHub as a plugin, outside agents over MCP (with Tasks and Events) and A2A.
 4. **Cutover:** remaining features, importer, mobile port. Then `apps/server` is deleted.
 
 The repository rules in `CLAUDE.md` gain a Rust section in step 1, together with the checks that enforce it.
 
 ## Open risks
 
+- **MCP Events is in beta** and may still break. We isolate it in one module, and nothing in steps 1 and 2 depends on it.
 - **Reaching sandboxes from a laptop behind a home network.** The runner protocol lets either side start the connection. Step 1 tests both.
 - **Claude Code changes its output format.** Only its adapter in `harness` knows the format, and recorded sessions catch differences.
 - **Two servers in one repository until cutover.** `apps/server` gets fixes only, so nothing is built twice.

@@ -56,6 +56,7 @@ crates/
   machines/          Runners, sandboxes, enrolment
   workspaces/        Repositories and checkouts, as the hub sees them
   agents/            Agents, conversations, turns
+  artifacts/         Things agents make for people, stored or live. See 005.
   pulls/             Pull requests, reviews and checks, for any code host
   tasks/             Tasks, dependencies, gates
   projects/          Projects, membership, leader wake-ups
@@ -63,6 +64,7 @@ crates/
   hub/               Wiring only: builds features, mounts routes, lists services
   vcs/               The standard for version control, and plain folders. Used by the runner.
   git/               Git, following that standard
+  live/              Passes on video and input of simulators and other live artifacts
   watcher/           Says which files changed. Knows nothing about version control.
   harness/           Adapters for Claude Code, Codex and ACP agents. Used by the runner.
   runner/            Runner process
@@ -78,10 +80,10 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← pulls ← tasks ← projects ← connections ← hub
+kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← artifacts ← pulls ← tasks ← projects ← connections ← hub
 ```
 
-`runner`, `harness`, `vcs`, `git` and `watcher` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
+`runner`, `harness`, `vcs`, `git`, `watcher` and `live` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
 
 When a lower feature must cause something in a higher one, it publishes an event. `agents` does not know that projects exist. `projects` listens for "turn finished" and wakes the leader.
 
@@ -360,8 +362,9 @@ One `huxflux` binary contains the hub, runner and CLI. It is published for macOS
 ## Build order
 
 1. **Foundation:** `kernel`, `protocol`, `store`, `policy`, `machines`, `workspaces`, `agents`, a runner and the Claude adapter. One agent runs end to end and survives a hub restart. Performance budgets are met.
-2. **Projects:** `tasks` and `projects`, with a leader and workers.
-3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, Jujutsu, GitHub and GitLab as code host plugins, outside agents over MCP (with Tasks and Events) and A2A.
+   Then `artifacts` with documents and web pages, which needs only agents.
+2. **Projects:** `tasks` and `projects`, with a leader and workers. Artifacts as evidence for tasks.
+3. **Extension:** live artifacts with the iOS simulator, `plugins` including new artifact kinds, the first cloud sandbox provider, Codex and ACP agents, Jujutsu, GitHub and GitLab as code host plugins, outside agents over MCP (with Tasks and Events) and A2A.
 4. **Cutover:** remaining features, importer, mobile port. Then `apps/server` is deleted.
 
 The repository rules in `CLAUDE.md` gain a Rust section in step 1, together with the checks that enforce it.

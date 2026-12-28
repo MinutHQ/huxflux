@@ -17,7 +17,7 @@ We reuse a standard where one fits, and publish a small specification where none
 | Runner ⇄ harness | ACP, or a native adapter | Standard where it fits |
 | Hub ⇄ runner | Runner protocol | Ours |
 | Hub ⇄ plugin server part | Plugin protocol, JSON-RPC 2.0 over stdio | Ours, on a standard base |
-| App ⇄ plugin client part | Messages to an isolated frame, JSON-RPC 2.0 | Ours, on a standard base |
+| App ⇄ artifact or plugin client part | [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) messages to an isolated frame | Standard, with our additions |
 
 All message types live in `crates/protocol`. OpenAPI, JSON Schema and the TypeScript client are generated from it.
 
@@ -253,6 +253,7 @@ The server part provides one or more of these:
 | **Sandbox** | Creates, connects to, stops and removes machines on a cloud provider |
 | **Code host** | Connects GitHub, GitLab or another host for repositories and pull requests |
 | **Integration** | Connects another service, such as Jira or Slack |
+| **Artifact kind** | Adds a kind of artifact and how it is shown. See [005](./005-artifacts.md#custom-kinds). |
 | **Hook** | Reacts to events, or approves or refuses an action before it happens |
 | **Version control** | Adds a system other than Git. Runs next to the runner. |
 | **Harness** | Adds a coding agent that doesn't speak ACP. Runs next to the runner. |
@@ -269,7 +270,7 @@ Agent tools need no plugin type, because any MCP server can be added to a projec
 
 - **The hub serves the files,** so every connected client gets the plugin without installing anything.
 - **It runs in an isolated frame.** It can't read the app's page, storage or access token. This is enforced, unlike the server part's operating system access.
-- **It talks to the app through messages,** using a small published package: call its own server part, read what the user is looking at, use the app's theme, and open or close itself.
+- **It talks to the app through MCP Apps messages,** the same as [artifacts](./005-artifacts.md#messages-between-a-page-and-the-app), using a small published package: call its own server part, read what the user is looking at, use the app's theme, and open or close itself.
 - **It can only call its own server part.** The server part calls the hub with the permissions the user approved, so there is one set of permissions to understand.
 - **It appears only in named places** that the app offers, such as a settings page or a panel beside an agent. A client ignores places it doesn't have, so custom clients can support some or none.
 - **The plugin must work without it.** A command-line client has no interface to show.

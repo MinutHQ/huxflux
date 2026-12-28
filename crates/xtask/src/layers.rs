@@ -16,6 +16,7 @@ const HUB_SIDE: &[&str] = &[
     "machines",
     "workspaces",
     "agents",
+    "artifacts",
     "pulls",
     "tasks",
     "projects",
@@ -24,16 +25,27 @@ const HUB_SIDE: &[&str] = &[
 ];
 
 /// Crates that own data and rules, and follow the feature layout.
-pub(crate) const FEATURES: &[&str] =
-    &["policy", "plugins", "machines", "workspaces", "agents", "pulls", "tasks", "projects", "connections"];
+pub(crate) const FEATURES: &[&str] = &[
+    "policy",
+    "plugins",
+    "machines",
+    "workspaces",
+    "agents",
+    "artifacts",
+    "pulls",
+    "tasks",
+    "projects",
+    "connections",
+];
 
 /// These run on a user's machine and must never pull in hub code.
 const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("vcs", &["kernel", "protocol"]),
     ("git", &["kernel", "protocol", "vcs"]),
     ("watcher", &["kernel", "protocol"]),
+    ("live", &["kernel", "protocol"]),
     ("harness", &["kernel", "protocol"]),
-    ("runner", &["kernel", "protocol", "vcs", "git", "watcher", "harness"]),
+    ("runner", &["kernel", "protocol", "vcs", "git", "watcher", "live", "harness"]),
 ];
 
 /// Entry points and test crates, which may use anything.

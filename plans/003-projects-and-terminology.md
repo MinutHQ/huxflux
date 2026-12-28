@@ -29,6 +29,9 @@ Everything else is optional and has a default: tasks, gates, budgets and policie
 | **Machine** | Where a runner lives: a laptop, a VM or a sandbox | Implicit |
 | **Sandbox** | A machine that Huxflux creates and removes on the user's cloud account | New |
 | **Workspace** | An agent's own folder to work in, usually an isolated checkout of a repository | Worktree, location |
+| **Artifact** | Something an agent makes for people to look at, use or review. See [005](./005-artifacts.md). | Output, canvas |
+| **Kind** | What an artifact is and how it is shown, such as Markdown or an iOS simulator | Artifact type |
+| **Live session** | A running artifact that people watch and control, such as a simulator | Preview |
 | **Version control** | How a workspace tracks changes: Git, another system or a plain folder | Git |
 | **Code host** | The service that holds a repository and its pull requests, such as GitHub or GitLab | GitHub |
 | **Pull request** | A proposed change on any code host, including a GitLab merge request | PR |

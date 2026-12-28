@@ -20,6 +20,7 @@ Everything else is optional and has a default: tasks, gates, budgets and policie
 | **Worker** | An agent doing work, on its own or in a project. Every agent is a worker. | Agent |
 | **Project** | Optional. A goal that needs several workers, with its repositories, rules, budget and tasks | New |
 | **Leader** | The worker that also plans and delegates. An active project has exactly one. | New |
+| **Outside agent** | An agent that lives in another system and works with Huxflux over MCP or A2A. Not one of our workers. | New |
 | **Task** | A unit of work with a definition of done, dependencies and one assignee | Task |
 | **Turn** | One run of an agent, from the message that starts it until it stops | Turn, run |
 | **Harness** | The tool that runs an agent, such as Claude Code or Codex | Provider |
@@ -136,7 +137,7 @@ With "If told", ordinary conversation is enough:
 
 The leader records this as a grant. The hub accepts it only if:
 
-- it points to a message that the user really sent to this agent or in this project, not a worker's message, a web page or a tool result
+- it points to a message that the user really sent to this agent or in this project, not a message from a worker or an outside agent, a web page or a tool result
 - the policy level for that action is "If told"
 - it names the action, any conditions ("tests pass") and how long it lasts
 

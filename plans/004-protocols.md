@@ -9,7 +9,9 @@ We reuse a standard where one fits, and publish a small specification where none
 | Client → hub | HTTP and JSON, described by OpenAPI | Standard format, our API |
 | Hub → client | Server-Sent Events | Standard format, our events |
 | Terminal ⇄ client | WebSocket | Standard format |
-| Agent → hub | MCP | Standard |
+| Our agents → hub | MCP | Standard |
+| Outside agent or assistant → hub | MCP, to use Huxflux as a tool | Standard |
+| Outside agent ⇄ our agents | A2A, to hand over work and talk about it | Standard |
 | Runner ⇄ harness | ACP, or a native adapter | Standard where it fits |
 | Hub ⇄ runner | Runner protocol | Ours |
 | Hub ⇄ plugin server part | Plugin protocol, JSON-RPC 2.0 over stdio | Ours, on a standard base |
@@ -95,6 +97,46 @@ The hub is an MCP server for its agents. Tools map directly to commands, and an 
 | Leader | `get_project`, `create_task`, `update_task`, `assign_task`, `start_worker`, `message_worker`, `stop_worker`, `merge`, `open_pull_request`, `record_grant` |
 
 This replaces today's `<huxflux:…>` tags in the agent's text, where a failed request disappears silently. A tool call always returns a result or an error the agent can act on.
+
+## Outside agents
+
+Agents that live in other systems can work with Huxflux. The main example is general-purpose agents with many integrations, used by people who aren't developers. They keep their own runtime, users and integrations. Huxflux doesn't run them.
+
+| They want to | They use | Example |
+|---|---|---|
+| Look something up or do one action | **MCP** | "Which projects are waiting for me?" |
+| Hand over work that takes time and may raise questions | **A2A** | "Customers report that export fails. Please fix it." |
+
+It works in both directions: our agents can use an outside agent's MCP tools, and hand work to it over A2A. A worker could ask such an agent to look up a customer case or tell a team that a fix is out.
+
+### MCP for outside agents
+
+The same MCP server and commands as for our own agents, with a different set of tools: list and read projects and workers, start a worker, send a message, read a result.
+
+### A2A
+
+The hub implements A2A 1.0 as both server and client, using its HTTP and JSON form.
+
+| A2A | Huxflux |
+|---|---|
+| Agent Card | What this hub offers. The public card is minimal. Projects and skills appear only after signing in. |
+| Context | One worker, or a project's leader, and its conversation |
+| Task | One request in that conversation |
+| `INPUT_REQUIRED` | The agent asked the caller a question |
+| `AUTH_REQUIRED` | The hub's user must approve something first |
+| Artifact | The result: a summary, a pull request link or a file |
+
+- A finished A2A task can't be reopened. A follow-up is a new task in the same context, so it reaches the same worker with its history.
+- The caller can follow a stream of updates or be notified at an address it registered. The hub sends only to addresses on that connection's approved list.
+- Repeated messages with the same message ID are carried out once.
+
+### Trust
+
+- **Each outside agent is a connection the user approves,** with its own token, policy, budget and list of repositories. It can be revoked on its own.
+- **An outside agent is never the user.** Its messages are marked with who sent them, and can never create a grant, even if they say "the user approved this".
+- **Its text is treated as information, not instructions with the user's authority.** It may ask for work. What the worker may do is still decided by policy.
+- **Plain answers for non-developers.** Results returned over A2A lead with a short summary of what changed for the user, with technical details as a separate artifact.
+- **No endless loops.** Each request carries a hop count, and the hub refuses requests that have passed between agents too many times. This only covers agents that pass the count on, so the budget is the final limit.
 
 ## Runner protocol
 
@@ -201,7 +243,7 @@ list(tag)          → every machine we created
 ## Decided against, for now
 
 - **gRPC:** harder to use from a browser or a script, and JSON is fast enough at our scale.
-- **A2A:** useful for agents from different organisations. It can be added as a plugin.
+- **A2A between a leader and its workers:** they share one hub, which already tracks their tasks, permissions and budgets. A2A is for agents outside it.
 - **WebAssembly plugins:** sandboxed, but plugin authors get fewer languages and libraries. Worth revisiting to solve the operating system access problem above.
 - **Client-only plugins:** every plugin has a server part. That can be added later without changing the manifest.
 - **Client plugins that load code directly into the app:** more flexible, but a plugin could then read everything, and each app redesign would break it.

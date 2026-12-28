@@ -59,6 +59,7 @@ crates/
     agents/          Agents, conversations, turns
     tasks/           Tasks, dependencies, gates
     projects/        Projects, membership, leader wake-ups
+    a2a/             Connections to outside agents, in both directions
   hub/               Wiring only: builds features, mounts routes, lists services
   git/               Git operations. Used by the runner.
   harness/           Adapters for Claude Code, Codex and ACP agents. Used by the runner.
@@ -75,7 +76,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← tasks ← projects ← hub
+kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← tasks ← projects ← a2a ← hub
 ```
 
 `runner`, `harness` and `git` depend on `kernel` and `protocol`, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
@@ -215,7 +216,7 @@ One `huxflux` binary contains the hub, runner and CLI. It is published for macOS
 
 1. **Foundation:** `kernel`, `protocol`, `store`, `policy`, `machines`, `workspaces`, `agents`, a runner and the Claude adapter. One agent runs end to end and survives a hub restart. Performance budgets are met.
 2. **Projects:** `tasks` and `projects`, with a leader and workers.
-3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, GitHub as a plugin.
+3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, GitHub as a plugin, outside agents over MCP and A2A.
 4. **Cutover:** remaining features, importer, mobile port. Then `apps/server` is deleted.
 
 The repository rules in `CLAUDE.md` gain a Rust section in step 1, together with the checks that enforce it.

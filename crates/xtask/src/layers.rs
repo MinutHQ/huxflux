@@ -18,6 +18,7 @@ const HUB_SIDE: &[&str] = &[
     "agents",
     "tasks",
     "projects",
+    "a2a",
     "hub",
 ];
 
@@ -34,7 +35,6 @@ const UNRESTRICTED: &[&str] = &["cli", "e2e", "xtask"];
 /// Crate name to the Huxflux crates it uses at runtime, without the `huxflux-` prefix.
 pub(crate) type Workspace = BTreeMap<String, Vec<String>>;
 
-#[expect(clippy::disallowed_methods, reason = "a short script has no worker threads to block")]
 pub(crate) fn read_workspace(root: &Path) -> anyhow::Result<Workspace> {
     let output = std::process::Command::new(env!("CARGO"))
         .args(["metadata", "--no-deps", "--format-version=1", "--locked"])

@@ -1,5 +1,7 @@
 //! `cargo xtask` checks the structure rules in plans/002-server-architecture.md.
 
+#![expect(clippy::disallowed_methods, reason = "a short script has no worker threads to block")]
+
 mod layers;
 mod sources;
 

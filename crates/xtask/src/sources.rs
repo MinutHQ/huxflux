@@ -3,8 +3,8 @@
 use std::{fs, path::Path};
 
 const MAX_LINES: usize = 400;
-const VAGUE_NAMES: &[&str] = &["utils", "util", "helpers", "common", "misc", "shutdown", "manager"];
-const SQL_FILES: &[&str] = &["store", "queries"];
+const VAGUE_NAMES: &[&str] = &["utils", "util", "helpers", "common", "misc", "types", "shutdown", "manager"];
+const SQL_FILES: &[&str] = &["store"];
 const SQL_CALLS: &[&str] = &[".execute(", ".prepare(", ".prepare_cached(", ".query_row(", ".execute_batch("];
 const GLOBAL_STATE: &[&str] = &["static mut ", "LazyLock<", "OnceLock<", "OnceCell<", "thread_local!"];
 
@@ -51,7 +51,7 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
         }
         let at = index + 1;
         if feature && !SQL_FILES.contains(&name) && SQL_CALLS.iter().any(|call| line.contains(call)) {
-            problems.push(format!("{path}:{at}: SQL belongs in the feature's store.rs or queries.rs"));
+            problems.push(format!("{path}:{at}: SQL belongs in the feature's store.rs"));
         }
         if GLOBAL_STATE.iter().any(|global| line.contains(global)) {
             problems.push(format!("{path}:{at}: no global state. Let a service own it and pass it in"));

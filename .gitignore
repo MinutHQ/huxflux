@@ -63,3 +63,7 @@ pierre-diffs-docs.txt
 
 # Rust build output
 /target/
+
+# Downloaded by `vale sync`
+.vale/.vale-config/
+.vale/config/

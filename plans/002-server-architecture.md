@@ -152,7 +152,7 @@ HTTP, agent tools and plugins all call the same command. **An agent cannot reach
 
 ### Comments
 
-Most code needs none. A comment gives what the code can't: a reason, a trap, or a rule callers must follow. It never repeats a name or describes the next line. `cargo xtask` rejects more than three comment lines in a row, dividers and commented-out code. Whether a comment is useful is checked in review.
+Most code needs none. A comment gives what the code can't: a reason, a trap, or a rule callers must follow. It never repeats a name or describes the next line. `cargo xtask` rejects more than three comment lines in a row, dividers and commented-out code. Vale rejects comments over 40 words and filler words, and suggests removing narration and history. Whether a comment repeats the code is checked in review.
 
 ### Naming
 
@@ -240,6 +240,7 @@ An untuned Rust test of the bare loop saved about 75,000 events per second from 
 | SQL only in `<feature>_store.rs` and `migrations/` | CI check |
 | Public protocol changes are deliberate | CI compares the generated schema with the committed one |
 | Dependency licences and known vulnerabilities | `cargo deny` |
+| Wordy comments | Vale, with our own rules in `.vale/Huxflux/` |
 
 ## Testing
 

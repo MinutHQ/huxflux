@@ -1,0 +1,12 @@
+extends: existence
+message: "'%s' describes the code. Say why, or delete the comment."
+level: suggestion
+scope: comment
+ignorecase: true
+tokens:
+  - 'this (function|method|class|component|hook|file|module|struct|enum|variable|constant|test)'
+  - '(here|now|first|then|next|finally),? we'
+  - "(we|let's) (now|then|first|also)"
+  - 'helper (function|method|to|for|that)'
+  - '(is )?(used|responsible) (to|for)'
+  - 'step \d'

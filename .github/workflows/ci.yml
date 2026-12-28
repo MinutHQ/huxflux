@@ -82,6 +82,17 @@ jobs:
       - name: Structure
         run: cargo xtask
 
+      - name: Comments
+        env:
+          VALE_VERSION: 3.33.2
+          VALE_SHA256: ef04b950da574cc8eda6bc51293e49efae84026a6a8df7928a7f8ca0333af706
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/vale.tar.gz" "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          echo "$VALE_SHA256  $RUNNER_TEMP/vale.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/vale.tar.gz" -C "$RUNNER_TEMP" vale
+          "$RUNNER_TEMP/vale" sync
+          "$RUNNER_TEMP/vale" --no-skip crates
+
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked
 

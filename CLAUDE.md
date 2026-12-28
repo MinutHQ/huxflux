@@ -22,7 +22,7 @@ Run via the matching gate agent (`gate-typecheck`, `gate-build`, `gate-test`, `g
 
 Business logic comes with unit and integration tests in the same change. For turns, queued messages, changed files, Git and GitHub, first read "Areas that must not repeat today's bugs" in `plans/002-server-architecture.md`. Every bug fix starts with a test that fails without it.
 
-CI also runs `cargo deny check` for vulnerabilities, licences and dependency sources.
+CI also runs `cargo deny check` for vulnerabilities, licences and dependency sources, and [Vale](https://github.com/vale-cli/vale) on comments: `vale sync` once, then `vale --no-skip crates`. Its rules are in `.vale/Huxflux/`.
 
 If a gate command stops working, fix it. Do not bypass it.
 
@@ -138,7 +138,7 @@ Most of these are eslint-enforced (`no-restricted-syntax`, `no-restricted-import
 
 ## Comments
 
-Most code needs none. Write one only for what the code can't say: a reason, a trap, or a rule callers must follow. Never repeat a name, describe the next line, or tell the history of a change. If code needs explaining, first try a better name. In `crates/`, `cargo xtask` rejects more than three comment lines in a row, dividers and commented-out code.
+Most code needs none. Write one only for what the code can't say: a reason, a trap, or a rule callers must follow. Never repeat a name, describe the next line, or tell the history of a change. If code needs explaining, first try a better name. In `crates/`, `cargo xtask` rejects more than three comment lines in a row, dividers and commented-out code, and Vale rejects comments over 40 words and filler such as "note that". Vale's suggestions don't block: read them and use judgement.
 
 ## Naming Conventions
 

@@ -1,0 +1,26 @@
+[package]
+name = "huxflux-store"
+description = "SQLite: one batching writer, snapshot reads, the event log and migrations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+huxflux-kernel.workspace = true
+huxflux-protocol.workspace = true
+jiff.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

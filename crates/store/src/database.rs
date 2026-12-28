@@ -1,0 +1,152 @@
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
+
+use anyhow::Context;
+use huxflux_kernel::{Error, ErrorKind, Result, Service};
+use huxflux_protocol::Event;
+use rusqlite::{Connection, OpenFlags};
+use tokio::sync::{Semaphore, broadcast, mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
+
+use crate::{
+    events::{self, Replay},
+    migrations::{self, Migration},
+    writer::{self, Message, Tx},
+};
+
+/// Writers wait when this many jobs are queued.
+const WRITE_QUEUE: usize = 1024;
+/// A subscriber this many events behind is told so, and catches up with `events_after`.
+const LIVE_EVENTS: usize = 4096;
+const READERS: usize = 4;
+
+/// A handle to the database. Cheap to clone.
+#[derive(Clone)]
+pub struct Store {
+    queue: mpsc::Sender<Message>,
+    published: broadcast::Sender<Event>,
+    readers: Arc<Readers>,
+}
+
+/// Owns the writer. Must be running for `Store::write` to finish.
+pub struct StoreService {
+    connection: Connection,
+    queue: mpsc::Receiver<Message>,
+    /// Weak, so that this service does not keep its own queue open.
+    stop: mpsc::WeakSender<Message>,
+    published: broadcast::Sender<Event>,
+}
+
+struct Readers {
+    path: PathBuf,
+    permits: Semaphore,
+    idle: Mutex<Vec<Connection>>,
+}
+
+impl Store {
+    /// Opens or creates the database and applies `migrations`. Blocks, so call it before serving requests.
+    pub fn open(path: &Path, migrations: &[Migration]) -> anyhow::Result<(Self, StoreService)> {
+        let mut connection = Connection::open(path).with_context(|| format!("open {}", path.display()))?;
+        connection.pragma_update(None, "journal_mode", "WAL")?;
+        // Survives a crash of the machine, not only of the hub. Batching pays for it.
+        connection.pragma_update(None, "synchronous", "FULL")?;
+        connection.pragma_update(None, "foreign_keys", true)?;
+        connection.busy_timeout(Duration::from_secs(5))?;
+        migrations::run(&mut connection, migrations)?;
+
+        let (sender, queue) = mpsc::channel(WRITE_QUEUE);
+        let (published, _) = broadcast::channel(LIVE_EVENTS);
+        let service =
+            StoreService { connection, queue, stop: sender.downgrade(), published: published.clone() };
+        let readers =
+            Readers { path: path.to_owned(), permits: Semaphore::new(READERS), idle: Mutex::default() };
+        Ok((Self { queue: sender, published, readers: Arc::new(readers) }, service))
+    }
+
+    /// Runs `work` in a transaction and returns once it is saved. An error undoes everything `work` did.
+    pub async fn write<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut Tx<'_>) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        let (reply, result) = oneshot::channel();
+        self.queue.send(Message::Job(writer::job(work, reply))).await.map_err(|_| stopping())?;
+        result.await.map_err(|_| stopping())?
+    }
+
+    /// Runs `work` on a snapshot that later writes do not change.
+    pub async fn read<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        let _permit = self.readers.permits.acquire().await?;
+        let readers = Arc::clone(&self.readers);
+        tokio::task::spawn_blocking(move || {
+            let mut connection = readers.take()?;
+            let snapshot = connection.transaction()?;
+            let result = work(&snapshot);
+            snapshot.finish()?;
+            readers.put_back(connection);
+            result
+        })
+        .await?
+    }
+
+    /// Saved events after `seen`, at most `limit` of them.
+    pub async fn events_after(&self, seen: u64, limit: u32) -> Result<Replay> {
+        self.read(move |connection| events::after(connection, seen, limit)).await
+    }
+
+    /// New events as they are saved. Subscribe first, then replay, to leave no gap.
+    pub fn subscribe(&self) -> broadcast::Receiver<Event> {
+        self.published.subscribe()
+    }
+
+    /// Removes events older than this Unix time in milliseconds. Returns how many.
+    pub async fn prune_events(&self, before_ms: i64) -> Result<usize> {
+        self.write(move |tx| events::prune(tx.connection(), before_ms)).await
+    }
+}
+
+fn stopping() -> Error {
+    Error::new(ErrorKind::Internal, "stopping", "The hub is stopping. Try again in a moment.")
+}
+
+impl Readers {
+    fn take(&self) -> Result<Connection> {
+        if let Some(connection) = self.idle.lock().unwrap_or_else(PoisonError::into_inner).pop() {
+            return Ok(connection);
+        }
+        let connection = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        connection.busy_timeout(Duration::from_secs(5))?;
+        Ok(connection)
+    }
+
+    fn put_back(&self, connection: Connection) {
+        self.idle.lock().unwrap_or_else(PoisonError::into_inner).push(connection);
+    }
+}
+
+#[async_trait::async_trait]
+impl Service for StoreService {
+    fn name(&self) -> &'static str {
+        "store"
+    }
+
+    async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
+        let Self { connection, mut queue, stop: sender, published } = *self;
+        let mut writer =
+            tokio::task::spawn_blocking(move || writer::run(&connection, &mut queue, &published));
+        tokio::select! {
+            result = &mut writer => return result?,
+            () = stop.cancelled() => {}
+        }
+        if let Some(sender) = sender.upgrade() {
+            // Fails only when the writer has already ended.
+            sender.send(Message::Stop).await.ok();
+        }
+        writer.await?
+    }
+}

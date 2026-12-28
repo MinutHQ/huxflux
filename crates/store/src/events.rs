@@ -1,0 +1,86 @@
+use huxflux_kernel::Result;
+use huxflux_protocol::Event;
+use jiff::Timestamp;
+use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::Value;
+
+/// An event before it has a number.
+#[derive(Clone, Debug)]
+pub struct NewEvent {
+    pub topic: String,
+    pub kind: &'static str,
+    pub actor: Option<String>,
+    pub data: Value,
+}
+
+/// What a client that was away needs to do.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Replay {
+    /// The events it missed, oldest first. Empty when it is up to date.
+    Events(Vec<Event>),
+    /// Some of the events it missed are gone, so it must load its data again.
+    Reset,
+}
+
+pub(crate) fn insert(connection: &Connection, new: NewEvent) -> Result<Event> {
+    let NewEvent { topic, kind, actor, data } = new;
+    let at_ms = Timestamp::now().as_millisecond();
+    let seq = connection
+        .prepare_cached(
+            "INSERT INTO events (at_ms, topic, kind, actor, data) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING seq",
+        )?
+        .query_row(params![at_ms, topic, kind, actor, data.to_string()], |row| row.get(0))?;
+    Ok(Event { seq, at_ms, topic, kind: kind.to_owned(), actor, data })
+}
+
+/// The number of the newest event in this snapshot, even if that event has been pruned.
+pub fn current_seq(connection: &Connection) -> Result<u64> {
+    let seq = connection
+        .prepare_cached("SELECT seq FROM sqlite_sequence WHERE name = 'events'")?
+        .query_row([], |row| row.get(0))
+        .optional()?;
+    Ok(seq.unwrap_or(0))
+}
+
+pub(crate) fn after(connection: &Connection, seen: u64, limit: u32) -> Result<Replay> {
+    let newest = current_seq(connection)?;
+    if seen == newest {
+        return Ok(Replay::Events(Vec::new()));
+    }
+    let oldest: Option<u64> = connection.query_row("SELECT min(seq) FROM events", [], |row| row.get(0))?;
+    // `seen > newest` means the client followed another database, such as before a restore.
+    if seen > newest || oldest.is_none_or(|oldest| oldest > seen + 1) {
+        return Ok(Replay::Reset);
+    }
+    let mut statement = connection.prepare_cached(
+        "SELECT seq, at_ms, topic, kind, actor, data FROM events WHERE seq > ?1 ORDER BY seq LIMIT ?2",
+    )?;
+    let rows = statement.query_map(params![seen, limit], |row| {
+        let data: String = row.get(5)?;
+        let event = Event {
+            seq: row.get(0)?,
+            at_ms: row.get(1)?,
+            topic: row.get(2)?,
+            kind: row.get(3)?,
+            actor: row.get(4)?,
+            data: Value::Null,
+        };
+        Ok((event, data))
+    })?;
+    let mut events = Vec::new();
+    for row in rows {
+        let (event, data) = row?;
+        events.push(Event { data: serde_json::from_str(&data)?, ..event });
+    }
+    Ok(Replay::Events(events))
+}
+
+pub(crate) fn prune(connection: &Connection, before_ms: i64) -> Result<usize> {
+    // Only a run of the oldest events may go, so that what is left has no hole in it.
+    let removed = connection.execute(
+        "DELETE FROM events WHERE seq < coalesce(
+            (SELECT min(seq) FROM events WHERE at_ms >= ?1), (SELECT max(seq) + 1 FROM events))",
+        [before_ms],
+    )?;
+    Ok(removed)
+}

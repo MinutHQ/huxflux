@@ -1,0 +1,156 @@
+//! The store through its public surface, on a real database file.
+
+#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
+
+use std::{path::Path, time::Duration};
+
+use huxflux_kernel::{Error, Result, Supervisor};
+use huxflux_store::{Migration, NewEvent, Replay, Store, Tx, current_seq};
+use tempfile::TempDir;
+use tokio::{sync::oneshot, task::JoinHandle};
+
+const NOTES: Migration =
+    Migration { feature: "notes", version: 1, sql: "CREATE TABLE notes (text TEXT NOT NULL UNIQUE) STRICT;" };
+
+struct Running {
+    store: Store,
+    stop: oneshot::Sender<()>,
+    supervisor: JoinHandle<anyhow::Result<()>>,
+}
+
+fn start(directory: &Path) -> Running {
+    let (store, service) = Store::open(&directory.join("hub.db"), &[NOTES]).unwrap();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let supervisor = Supervisor::new(Duration::from_secs(5)).with(service);
+    let supervisor = tokio::spawn(supervisor.run(async { stopped.await.unwrap() }));
+    Running { store, stop, supervisor }
+}
+
+fn add(tx: &mut Tx<'_>, text: &str) -> Result<()> {
+    tx.connection().execute("INSERT INTO notes (text) VALUES (?1)", [text])?;
+    let data = serde_json::json!({ "text": text });
+    tx.publish(NewEvent { topic: "notes".into(), kind: "note.added", actor: None, data })
+}
+
+async fn notes(store: &Store) -> Vec<String> {
+    let read = |connection: &rusqlite::Connection| {
+        let mut statement = connection.prepare("SELECT text FROM notes ORDER BY text")?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    };
+    store.read(read).await.unwrap()
+}
+
+async fn replayed(store: &Store, seen: u64) -> Vec<u64> {
+    match store.events_after(seen, 1000).await.unwrap() {
+        Replay::Events(events) => events.iter().map(|event| event.seq).collect(),
+        Replay::Reset => panic!("unexpected reset"),
+    }
+}
+
+#[tokio::test]
+async fn a_failed_write_leaves_no_data_and_no_event() {
+    let directory = TempDir::new().unwrap();
+    let Running { store, .. } = start(directory.path());
+    let mut live = store.subscribe();
+
+    let failed = store.write(|tx| {
+        add(tx, "undone")?;
+        Err::<(), _>(Error::invalid("no", "no"))
+    });
+    let panicked = store.write(|tx| {
+        add(tx, "undone too")?;
+        panic!("bug");
+        #[expect(unreachable_code, reason = "gives the closure its type")]
+        Ok(())
+    });
+    let saved = store.write(|tx| add(tx, "kept"));
+    let (failed, panicked, saved) = tokio::join!(failed, panicked, saved);
+
+    assert_eq!(failed.unwrap_err().code(), "no");
+    assert_eq!(panicked.unwrap_err().code(), "internal");
+    saved.unwrap();
+    assert_eq!(notes(&store).await, ["kept"]);
+    assert_eq!(live.recv().await.unwrap().data["text"], "kept");
+    assert!(live.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn concurrent_writes_are_all_saved_and_numbered_in_order() {
+    let directory = TempDir::new().unwrap();
+    let Running { store, .. } = start(directory.path());
+    let mut live = store.subscribe();
+    let writes: Vec<_> = (0..500)
+        .map(|i| {
+            let store = store.clone();
+            tokio::spawn(async move { store.write(move |tx| add(tx, &i.to_string())).await })
+        })
+        .collect();
+    for write in writes {
+        write.await.unwrap().unwrap();
+    }
+
+    assert_eq!(notes(&store).await.len(), 500);
+    let expected: Vec<u64> = (1..=500).collect();
+    assert_eq!(replayed(&store, 0).await, expected);
+    for seq in expected {
+        assert_eq!(live.recv().await.unwrap().seq, seq);
+    }
+    assert_eq!(store.read(current_seq).await.unwrap(), 500);
+}
+
+#[tokio::test]
+async fn stopping_saves_what_was_queued_and_a_restart_continues() {
+    let directory = TempDir::new().unwrap();
+    let Running { store, stop, supervisor } = start(directory.path());
+    let queued: Vec<_> = (0..100)
+        .map(|i| {
+            let store = store.clone();
+            tokio::spawn(async move { store.write(move |tx| add(tx, &i.to_string())).await })
+        })
+        .collect();
+    tokio::task::yield_now().await;
+    stop.send(()).unwrap();
+    supervisor.await.unwrap().unwrap();
+    let mut saved = 0;
+    for write in queued {
+        match write.await.unwrap() {
+            Ok(()) => saved += 1,
+            Err(error) => assert_eq!(error.code(), "stopping"),
+        }
+    }
+    assert_eq!(store.write(|tx| add(tx, "late")).await.unwrap_err().code(), "stopping");
+
+    let Running { store, .. } = start(directory.path());
+    assert_eq!(notes(&store).await.len(), saved, "every confirmed write, and no other, survives");
+    store.write(|tx| add(tx, "after restart")).await.unwrap();
+    assert_eq!(replayed(&store, 0).await.len(), saved + 1);
+}
+
+#[tokio::test]
+async fn a_client_that_missed_pruned_events_is_told_to_reset() {
+    let directory = TempDir::new().unwrap();
+    let Running { store, .. } = start(directory.path());
+    for text in ["a", "b", "c"] {
+        store.write(move |tx| add(tx, text)).await.unwrap();
+    }
+    assert_eq!(replayed(&store, 1).await, [2, 3]);
+    assert_eq!(store.events_after(9, 10).await.unwrap(), Replay::Reset);
+
+    assert_eq!(store.prune_events(i64::MAX).await.unwrap(), 3);
+    assert_eq!(store.events_after(1, 10).await.unwrap(), Replay::Reset);
+    assert_eq!(store.events_after(3, 10).await.unwrap(), Replay::Events(Vec::new()));
+
+    store.write(|tx| add(tx, "d")).await.unwrap();
+    assert_eq!(replayed(&store, 3).await, [4], "numbers are never reused");
+}
+
+#[tokio::test]
+async fn an_edited_migration_is_refused() {
+    let directory = TempDir::new().unwrap();
+    let path = directory.path().join("hub.db");
+    drop(Store::open(&path, &[NOTES]).unwrap());
+    let edited = Migration { sql: "CREATE TABLE notes (body TEXT) STRICT;", ..NOTES };
+    let error = Store::open(&path, &[edited]).err().unwrap();
+    assert_eq!(format!("{error:#}"), "migration notes 1: was changed after it had been applied");
+}

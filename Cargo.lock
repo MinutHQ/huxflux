@@ -285,6 +285,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-testkit"
+version = "0.0.0"
+dependencies = [
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-store",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "huxflux-workspaces"
+version = "0.0.0"
+dependencies = [
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-store",
+ "huxflux-testkit",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "utoipa",
+]
+
+[[package]]
 name = "huxflux-xtask"
 version = "0.0.0"
 dependencies = [

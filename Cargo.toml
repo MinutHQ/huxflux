@@ -13,8 +13,10 @@ license-file = "README.md"
 [workspace.dependencies]
 huxflux-kernel = { path = "crates/kernel" }
 huxflux-protocol = { path = "crates/protocol" }
+huxflux-machines = { path = "crates/machines" }
 huxflux-policy = { path = "crates/policy" }
 huxflux-store = { path = "crates/store" }
+huxflux-testkit = { path = "crates/testkit" }
 
 anyhow = "1"
 async-trait = "0.1"

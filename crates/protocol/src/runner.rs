@@ -1,5 +1,5 @@
-use huxflux_kernel::{AgentId, CommandId, SpoolId, TurnId};
-use serde::{Deserialize, Serialize};
+use huxflux_kernel::{CommandId, Error, Result, SpoolId};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 pub const PROTOCOL_VERSION: u32 = 1;
 
@@ -26,17 +26,6 @@ pub struct Hello {
     pub newest_event: u64,
     #[serde(default)]
     pub capabilities: Vec<String>,
-    #[serde(default)]
-    pub running: Vec<RunningAgent>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RunningAgent {
-    pub agent: AgentId,
-    /// Which placement of the agent this is. An older one must be stopped.
-    pub lease: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub turn: Option<TurnId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -49,6 +38,14 @@ pub struct RunnerEvent {
     pub command: Option<CommandId>,
     #[serde(default)]
     pub data: serde_json::Value,
+}
+
+impl RunnerEvent {
+    /// Fails with an error that skips the event, because sending it again would not help.
+    pub fn content<T: DeserializeOwned>(&self) -> Result<T> {
+        T::deserialize(&self.data)
+            .map_err(|error| Error::invalid("invalid_event", format!("{}: {error}", self.kind)))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

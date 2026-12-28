@@ -2,9 +2,16 @@
 
 mod event;
 mod runner;
+mod runner_work;
 
 pub use event::Event;
 pub use runner::{
     COMMAND_DONE, COMMAND_FAILED, Hello, HubMessage, PROTOCOL_VERSION, RunnerCommand, RunnerEvent,
-    RunnerMessage, RunningAgent,
+    RunnerMessage,
+};
+pub use runner_work::{
+    ANSWER, Failure, GiveAnswer, Input, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, REMOVE_WORKSPACE,
+    RUNNING, RemoveWorkspace, RepositorySource, Running, SEND_INPUT, START_TURN, STOP_TURN, SendInput,
+    StartTurn, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TurnAsked, TurnEnded, TurnEntry, TurnStarted,
+    WorkspacePrepared,
 };

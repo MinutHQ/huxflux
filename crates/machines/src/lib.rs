@@ -20,7 +20,7 @@ pub use commands::{
     remove_machine::remove_machine, send_command::send_command,
 };
 pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};
-pub use machines_model::{Connected, Machine, PairingCode};
+pub use machines_model::{Machine, PairingCode};
 pub use machines_queries::{authenticate, machines};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {

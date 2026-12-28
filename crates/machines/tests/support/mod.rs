@@ -4,8 +4,8 @@ use std::{path::Path, sync::Arc, time::Duration};
 
 use huxflux_kernel::{Error, MachineId, Result, SpoolId, Supervisor};
 use huxflux_machines::{
-    Channel, Connected, Ended, Listener, MIGRATIONS, Machine, Timing, create_pairing_code, machines,
-    pair_machine, serve_runner,
+    Channel, Ended, Listener, MIGRATIONS, Machine, Timing, create_pairing_code, machines, pair_machine,
+    serve_runner,
 };
 use huxflux_policy::Caller;
 use huxflux_protocol::{Hello, HubMessage, PROTOCOL_VERSION, RunnerEvent, RunnerMessage};
@@ -21,13 +21,6 @@ const SEEN: Migration =
 pub(crate) struct Recorder;
 
 impl Listener for Recorder {
-    fn connected(&self, tx: &mut Tx<'_>, connected: &Connected) -> Result<()> {
-        let kind =
-            format!("connected, lost: {}, running: {}", connected.events_lost, connected.running.len());
-        tx.connection().execute("INSERT INTO test_seen VALUES (0, ?1)", [kind])?;
-        Ok(())
-    }
-
     fn received(&self, tx: &mut Tx<'_>, _: MachineId, event: &RunnerEvent) -> Result<()> {
         tx.connection().execute("INSERT INTO test_seen VALUES (?1, ?2)", (event.seq, &event.kind))?;
         match event.kind.as_str() {
@@ -78,13 +71,8 @@ impl Hub {
         self.store.read(machines).await.unwrap().pop().unwrap()
     }
 
-    /// Everything the listener saved, except connections.
     pub(crate) async fn seen(&self) -> Vec<u64> {
-        self.rows("SELECT seq FROM test_seen WHERE seq > 0 ORDER BY rowid").await
-    }
-
-    pub(crate) async fn connections(&self) -> Vec<String> {
-        self.rows("SELECT kind FROM test_seen WHERE seq = 0 ORDER BY rowid").await
+        self.rows("SELECT seq FROM test_seen ORDER BY rowid").await
     }
 
     pub(crate) async fn rows<T: rusqlite::types::FromSql + Send + 'static>(
@@ -107,15 +95,11 @@ impl Hub {
     }
 
     pub(crate) fn open(&self, machine: MachineId) -> Link {
-        self.open_with(Recorder, machine)
-    }
-
-    pub(crate) fn open_with(&self, listener: impl Listener, machine: MachineId) -> Link {
         let (sender, incoming) = mpsc::channel(64);
         let (outgoing, receiver) = mpsc::channel(64);
         let served = tokio::spawn(serve_runner(
             self.store.clone(),
-            Arc::new(listener),
+            Arc::new(Recorder),
             machine,
             Channel { incoming, outgoing },
             self.timing,
@@ -161,14 +145,7 @@ impl Link {
 }
 
 pub(crate) fn hello(spool: SpoolId, newest_event: u64) -> Hello {
-    Hello {
-        protocol: PROTOCOL_VERSION,
-        version: "1.2.3".into(),
-        spool,
-        newest_event,
-        capabilities: vec![],
-        running: vec![],
-    }
+    Hello { protocol: PROTOCOL_VERSION, version: "1.2.3".into(), spool, newest_event, capabilities: vec![] }
 }
 
 pub(crate) fn event(seq: u64, kind: &str) -> RunnerMessage {

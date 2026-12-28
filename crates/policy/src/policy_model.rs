@@ -30,14 +30,14 @@ pub enum Caller {
 }
 
 impl Caller {
-    pub(crate) fn require_user(self) -> Result<()> {
+    pub fn require_user(self) -> Result<()> {
         match self {
             Self::User => Ok(()),
             Self::Agent(_) => Err(Error::denied("user_only", "Only the user can do this.")),
         }
     }
 
-    pub(crate) fn name(self) -> String {
+    pub fn name(self) -> String {
         match self {
             Self::User => "user".into(),
             Self::Agent(subject) => subject.agent.to_string(),
@@ -177,6 +177,14 @@ pub enum Decision {
     Declined,
     WaitingForGates(Vec<String>),
     WaitingForUser(RequestId),
+}
+
+/// The result of an action that may need permission. A question to the user is saved, so this isn't an error.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[must_use]
+pub enum Attempted<T> {
+    Done(T),
+    NotAllowed(Decision),
 }
 
 #[derive(Debug, PartialEq, Eq)]

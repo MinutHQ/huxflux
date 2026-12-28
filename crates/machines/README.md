@@ -18,4 +18,4 @@ Runners: pairing, their connection, and the commands and events that travel over
 
 **Events:** `machine.paired`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.command_queued`, `machine.event_skipped`.
 
-**Not here yet:** the WebSocket itself and limiting pairing attempts, which come with the hub's API, and cloud sandboxes. Leases are checked by `agents`, which owns where an agent runs.
+**Not here yet:** the WebSocket itself and limiting pairing attempts, which come with the hub's API, and cloud sandboxes.

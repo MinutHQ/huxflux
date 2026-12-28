@@ -1,0 +1,152 @@
+use std::str::FromStr;
+
+use huxflux_kernel::{CommandId, MachineId, RepositoryId, Result, WorkspaceId};
+use huxflux_protocol::Failure;
+use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
+
+use crate::workspaces_model::{Repository, Workspace, WorkspaceState};
+
+fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
+    row: &Row<'_>,
+    column: &str,
+) -> rusqlite::Result<Option<T>> {
+    let text: Option<String> = row.get(column)?;
+    text.map(|text| text.parse())
+        .transpose()
+        .map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error)))
+}
+
+fn required<T>(value: Option<T>, column: &str) -> rusqlite::Result<T> {
+    value.ok_or_else(|| rusqlite::Error::InvalidColumnName(format!("{column} is missing or unknown")))
+}
+
+fn repository(row: &Row<'_>) -> rusqlite::Result<Repository> {
+    Ok(Repository { id: required(parsed(row, "id")?, "id")?, name: row.get("name")?, url: row.get("url")? })
+}
+
+fn workspace_row(row: &Row<'_>) -> rusqlite::Result<Workspace> {
+    let state: String = row.get("state")?;
+    let state = WorkspaceState::ALL.into_iter().find(|known| known.as_str() == state);
+    let (code, message): (Option<String>, Option<String>) =
+        (row.get("failure_code")?, row.get("failure_message")?);
+    Ok(Workspace {
+        id: required(parsed(row, "id")?, "id")?,
+        machine: required(parsed(row, "machine")?, "machine")?,
+        repository: parsed(row, "repository")?,
+        line: row.get("line")?,
+        base: row.get("base")?,
+        state: required(state, "state")?,
+        folder: row.get("folder")?,
+        failure: code.zip(message).map(|(code, message)| Failure { code, message }),
+    })
+}
+
+pub(crate) fn repositories(connection: &Connection) -> Result<Vec<Repository>> {
+    let mut statement =
+        connection.prepare_cached("SELECT * FROM workspaces_repositories ORDER BY name, id")?;
+    let repositories = statement.query_map([], repository)?.collect::<rusqlite::Result<_>>()?;
+    Ok(repositories)
+}
+
+pub(crate) fn repository_by_id(connection: &Connection, id: RepositoryId) -> Result<Option<Repository>> {
+    let found = connection
+        .prepare_cached("SELECT * FROM workspaces_repositories WHERE id = ?1")?
+        .query_row([id.to_string()], repository)
+        .optional()?;
+    Ok(found)
+}
+
+pub(crate) fn url_is_known(connection: &Connection, url: &str) -> Result<bool> {
+    Ok(connection.prepare_cached("SELECT 1 FROM workspaces_repositories WHERE url = ?1")?.exists([url])?)
+}
+
+pub(crate) fn add_repository(connection: &Connection, repository: &Repository) -> Result<()> {
+    connection.execute(
+        "INSERT INTO workspaces_repositories (id, name, url) VALUES (?1, ?2, ?3)",
+        params![repository.id.to_string(), repository.name, repository.url],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn folder(
+    connection: &Connection,
+    repository: RepositoryId,
+    machine: MachineId,
+) -> Result<Option<String>> {
+    let folder = connection
+        .prepare_cached(
+            "SELECT folder FROM workspaces_repository_folders WHERE repository = ?1 AND machine = ?2",
+        )?
+        .query_row([repository.to_string(), machine.to_string()], |row| row.get(0))
+        .optional()?;
+    Ok(folder)
+}
+
+pub(crate) fn save_folder(
+    connection: &Connection,
+    repository: RepositoryId,
+    machine: MachineId,
+    folder: &str,
+) -> Result<()> {
+    connection.execute(
+        "INSERT INTO workspaces_repository_folders (repository, machine, folder) VALUES (?1, ?2, ?3)
+         ON CONFLICT DO UPDATE SET folder = excluded.folder",
+        [&repository.to_string(), &machine.to_string(), folder],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn workspace(connection: &Connection, id: WorkspaceId) -> Result<Option<Workspace>> {
+    let found = connection
+        .prepare_cached("SELECT * FROM workspaces WHERE id = ?1")?
+        .query_row([id.to_string()], workspace_row)
+        .optional()?;
+    Ok(found)
+}
+
+pub(crate) fn waiting_for(
+    connection: &Connection,
+    machine: MachineId,
+    command: CommandId,
+) -> Result<Option<Workspace>> {
+    let found = connection
+        .prepare_cached("SELECT * FROM workspaces WHERE command = ?1 AND machine = ?2")?
+        .query_row([command.to_string(), machine.to_string()], workspace_row)
+        .optional()?;
+    Ok(found)
+}
+
+pub(crate) fn line_is_used(connection: &Connection, repository: RepositoryId, line: &str) -> Result<bool> {
+    let used = connection
+        .prepare_cached(
+            "SELECT 1 FROM workspaces WHERE repository = ?1 AND line = ?2 AND state <> 'removed'",
+        )?
+        .exists([&repository.to_string(), line])?;
+    Ok(used)
+}
+
+/// `command` is the one it now waits for.
+pub(crate) fn save(connection: &Connection, workspace: &Workspace, command: Option<CommandId>) -> Result<()> {
+    let failure = workspace.failure.as_ref();
+    connection.execute(
+        "INSERT INTO workspaces
+         (id, machine, repository, line, base, state, command, folder, failure_code, failure_message)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+         ON CONFLICT (id) DO UPDATE SET state = excluded.state, command = excluded.command,
+         folder = excluded.folder, failure_code = excluded.failure_code,
+         failure_message = excluded.failure_message",
+        params![
+            workspace.id.to_string(),
+            workspace.machine.to_string(),
+            workspace.repository.map(|id| id.to_string()),
+            workspace.line,
+            workspace.base,
+            workspace.state.as_str(),
+            command.map(|id| id.to_string()),
+            workspace.folder,
+            failure.map(|failure| &failure.code),
+            failure.map(|failure| &failure.message),
+        ],
+    )?;
+    Ok(())
+}

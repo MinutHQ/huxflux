@@ -1,6 +1,5 @@
 use huxflux_kernel::{Error, MachineId, Result, SpoolId};
-use huxflux_policy::Caller;
-use huxflux_protocol::{Hello, PROTOCOL_VERSION, RunningAgent};
+use huxflux_protocol::{Hello, PROTOCOL_VERSION};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -21,15 +20,6 @@ pub struct Machine {
 pub struct PairingCode {
     pub code: String,
     pub expires_at_ms: i64,
-}
-
-/// What a runner reports when it connects.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Connected {
-    pub machine: MachineId,
-    pub running: Vec<RunningAgent>,
-    /// Events may be missing, so compare with `running` instead of waiting for them.
-    pub events_lost: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,13 +51,6 @@ pub(crate) fn check_protocol(hello: &Hello) -> Result<()> {
     ))
 }
 
-pub(crate) fn check_user(caller: Caller) -> Result<()> {
-    match caller {
-        Caller::User => Ok(()),
-        Caller::Agent(_) => Err(Error::denied("user_only", "Only the user can add or remove machines.")),
-    }
-}
-
 pub(crate) fn check_name(name: &str) -> Result<&str> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > MAX_NAME {
@@ -87,7 +70,6 @@ mod tests {
             spool,
             newest_event,
             capabilities: vec![],
-            running: vec![],
         }
     }
 

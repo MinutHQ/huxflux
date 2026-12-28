@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use huxflux_kernel::{Error, ErrorKind, MachineId, Result};
-use huxflux_protocol::{Event, Hello, HubMessage, RunnerEvent, RunnerMessage};
+use huxflux_protocol::{Event, HubMessage, RunnerEvent, RunnerMessage};
 use huxflux_store::{Store, Tx};
 use tokio::{
     sync::{broadcast::error::RecvError, mpsc},
@@ -11,11 +11,10 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     commands::{
-        connect::{Opened, connect},
+        connect::connect,
         disconnect::disconnect,
         receive_events::{CONNECTION_ENDED, receive_events, skip_event},
     },
-    machines_model::Connected,
     machines_store,
 };
 
@@ -24,7 +23,6 @@ const COMMANDS_AT_ONCE: u32 = 100;
 
 /// Reacts to runners in the same transaction that marks their message as received.
 pub trait Listener: Send + Sync + 'static {
-    fn connected(&self, tx: &mut Tx<'_>, connected: &Connected) -> Result<()>;
     /// An error that isn't internal skips this event for good.
     fn received(&self, tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result<()>;
 }
@@ -93,7 +91,7 @@ pub async fn serve_runner(
     };
     // Before connecting, so that no command falls between reading the queue and listening.
     let events = store.subscribe();
-    let opened = match open(&store, &listener, machine, hello).await {
+    let opened = match store.write(move |tx| connect(tx, machine, &hello)).await {
         Ok(opened) => opened,
         Err(error) if error.kind() == ErrorKind::Internal => return Err(error),
         Err(error) => {
@@ -108,16 +106,6 @@ pub async fn serve_runner(
     let ended = session.run(incoming, events, opened.last_event, stop).await;
     store.write(move |tx| disconnect(tx, machine, connection)).await?;
     ended
-}
-
-async fn open(
-    store: &Store,
-    listener: &Arc<dyn Listener>,
-    machine: MachineId,
-    hello: Hello,
-) -> Result<Opened> {
-    let listener = Arc::clone(listener);
-    store.write(move |tx| connect(tx, listener.as_ref(), machine, hello)).await
 }
 
 impl Session {

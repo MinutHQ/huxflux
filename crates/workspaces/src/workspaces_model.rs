@@ -1,0 +1,209 @@
+use huxflux_kernel::{Error, MachineId, RepositoryId, Result, WorkspaceId};
+use huxflux_protocol::Failure;
+use serde::Serialize;
+use utoipa::ToSchema;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Repository {
+    pub id: RepositoryId,
+    pub name: String,
+    pub url: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkspaceState {
+    Preparing,
+    Ready,
+    Failed,
+    Removing,
+    Removed,
+}
+
+impl WorkspaceState {
+    pub(crate) const ALL: [Self; 5] =
+        [Self::Preparing, Self::Ready, Self::Failed, Self::Removing, Self::Removed];
+
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Preparing => "preparing",
+            Self::Ready => "ready",
+            Self::Failed => "failed",
+            Self::Removing => "removing",
+            Self::Removed => "removed",
+        }
+    }
+
+    pub(crate) const fn event(self) -> &'static str {
+        match self {
+            Self::Preparing => "workspace.created",
+            Self::Ready => "workspace.ready",
+            Self::Failed => "workspace.failed",
+            Self::Removing => "workspace.removing",
+            Self::Removed => "workspace.removed",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Workspace {
+    pub id: WorkspaceId,
+    pub machine: MachineId,
+    pub repository: Option<RepositoryId>,
+    pub line: Option<String>,
+    pub base: Option<String>,
+    pub state: WorkspaceState,
+    /// Known once it has been ready.
+    pub folder: Option<String>,
+    /// Why it could not be prepared or removed.
+    pub failure: Option<Failure>,
+}
+
+/// Without a repository, it is an empty folder.
+#[derive(Clone, Debug, Default)]
+pub struct NewWorkspace {
+    pub repository: Option<RepositoryId>,
+    pub line: Option<String>,
+    pub base: Option<String>,
+}
+
+/// The runner's answer to the last command about this workspace.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Reply {
+    Prepared { folder: String },
+    Removed,
+    Failed(Failure),
+}
+
+pub(crate) fn after_reply(workspace: &Workspace, reply: Reply) -> Result<Workspace> {
+    use WorkspaceState::{Failed, Preparing, Ready, Removed, Removing};
+    let current = workspace.clone();
+    Ok(match (workspace.state, reply) {
+        (Preparing, Reply::Prepared { folder }) => {
+            Workspace { state: Ready, folder: Some(folder), failure: None, ..current }
+        }
+        (Preparing, Reply::Failed(failure)) => Workspace { state: Failed, failure: Some(failure), ..current },
+        (Removing, Reply::Removed) => Workspace { state: Removed, failure: None, ..current },
+        // Still there, for example because it has changes that would be lost.
+        (Removing, Reply::Failed(failure)) => {
+            let state = if workspace.folder.is_some() { Ready } else { Failed };
+            Workspace { state, failure: Some(failure), ..current }
+        }
+        (state, _) => {
+            let text = format!("A workspace that is {} can't change like this.", state.as_str());
+            return Err(Error::conflict("unexpected_reply", text));
+        }
+    })
+}
+
+pub(crate) fn check_name(name: &str) -> Result<&str> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err(Error::invalid("invalid_name", "Use a name of 1 to 100 characters."));
+    }
+    Ok(name)
+}
+
+/// The address is passed to version control tools, some of which run commands for unusual addresses.
+pub(crate) fn check_url(url: &str) -> Result<&str> {
+    let url = url.trim();
+    let invalid = || Error::invalid("invalid_url", "Use an https:// or ssh:// address, or user@host:path.");
+    if url.starts_with('-') || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(invalid());
+    }
+    let Some((scheme, rest)) = url.split_once("://") else {
+        let is_ssh = url.split_once(':').is_some_and(|(host, path)| {
+            !path.is_empty() && !path.starts_with(':') && host.contains('@') && !host.contains('/')
+        });
+        return if is_ssh { Ok(url) } else { Err(invalid()) };
+    };
+    let host = rest.split('/').next().unwrap_or_default();
+    if !["https", "http", "ssh"].contains(&scheme) || host.is_empty() || host.starts_with('-') {
+        return Err(invalid());
+    }
+    if scheme != "ssh" && host.contains('@') {
+        return Err(Error::invalid("password_in_url", "Remove the user name or password from the address."));
+    }
+    Ok(url)
+}
+
+pub(crate) fn check_folder(folder: &str) -> Result<&str> {
+    let is_windows = folder.as_bytes().get(1..3).is_some_and(|start| start == b":\\" || start == b":/");
+    if folder.starts_with('/') || is_windows {
+        return Ok(folder);
+    }
+    Err(Error::invalid("invalid_folder", "Use the full path of the folder."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workspace(state: WorkspaceState, folder: Option<&str>) -> Workspace {
+        Workspace {
+            id: WorkspaceId::generate(),
+            machine: MachineId::generate(),
+            repository: None,
+            line: None,
+            base: None,
+            state,
+            folder: folder.map(Into::into),
+            failure: None,
+        }
+    }
+
+    #[test]
+    fn every_state_and_reply_is_decided() {
+        use WorkspaceState::{Failed, Preparing, Ready, Removed, Removing};
+        let replies = || {
+            let failure = Failure { code: "unsaved_changes".into(), message: String::new() };
+            [Reply::Prepared { folder: "/w".into() }, Reply::Removed, Reply::Failed(failure)]
+        };
+        let table = [
+            (Preparing, None, [Some(Ready), None, Some(Failed)]),
+            (Removing, Some("/w"), [None, Some(Removed), Some(Ready)]),
+            (Removing, None, [None, Some(Removed), Some(Failed)]),
+            (Ready, Some("/w"), [None; 3]),
+            (Failed, None, [None; 3]),
+            (Removed, None, [None; 3]),
+        ];
+        for (state, folder, expected) in table {
+            for (reply, expected) in replies().into_iter().zip(expected) {
+                let next = after_reply(&workspace(state, folder), reply.clone()).ok();
+                assert_eq!(next.map(|next| next.state), expected, "{state:?} {folder:?} {reply:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn only_plain_addresses_without_passwords_are_accepted() {
+        for good in ["https://example.com/a/b.git", "ssh://git@example.com/a", "git@example.com:a/b.git"] {
+            assert_eq!(check_url(good).ok(), Some(good));
+        }
+        for bad in [
+            "",
+            "--upload-pack=x",
+            "ext::sh -c x",
+            "ext::sh",
+            "file:///etc",
+            "/home/me/repo",
+            "https://",
+            "ssh://-oProxyCommand=x/a",
+            "a@b::x",
+        ] {
+            assert_eq!(check_url(bad).map_err(|error| error.code()), Err("invalid_url"), "{bad}");
+        }
+        let secret = check_url("https://me:token@example.com/a");
+        assert_eq!(secret.map_err(|error| error.code()), Err("password_in_url"));
+    }
+
+    #[test]
+    fn folders_need_a_full_path() {
+        for good in ["/home/me/app", "C:\\code\\app", "C:/code"] {
+            assert!(check_folder(good).is_ok(), "{good}");
+        }
+        for bad in ["", "app", "./app", "~/app", "å:"] {
+            assert!(check_folder(bad).is_err(), "{bad}");
+        }
+    }
+}

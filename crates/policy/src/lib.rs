@@ -19,7 +19,8 @@ pub use commands::{
 };
 pub use policy_levels::{Action, Level, Preset, Scope};
 pub use policy_model::{
-    Answer, Attempt, Author, Caller, Decision, Evidence, Grant, Request, RequestState, Subject, Terms,
+    Answer, Attempt, Attempted, Author, Caller, Decision, Evidence, Grant, Request, RequestState, Subject,
+    Terms,
 };
 pub use policy_queries::{active_grants, level_for, levels_for, waiting_requests};
 

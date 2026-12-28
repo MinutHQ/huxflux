@@ -193,10 +193,10 @@ The hub implements A2A 1.0 as both server and client, using its HTTP and JSON fo
 JSON messages over one WebSocket. **Either side may open it:** a runner on a VM calls the hub, while a hub on a laptop calls a runner inside a sandbox. After the first exchange both cases are identical.
 
 ```
-runner → hub   hello       protocol version, buffer ID, newest event, capabilities, running agents
+runner → hub   hello       protocol version, buffer ID, newest event, capabilities
 hub → runner   welcome     last event received
-hub → runner   command     id, kind, content (with the lease)
-runner → hub   event       sequence number, kind, content (with the lease), command it answers
+hub → runner   command     id, kind, content
+runner → hub   event       sequence number, kind, content, command it answers
 hub → runner   ack         events saved up to this number
 both           ping / pong
 ```
@@ -205,8 +205,8 @@ Commands: `prepare_workspace`, `start_turn`, `send_input`, `answer`, `stop_turn`
 
 - **Nothing is lost.** The runner writes events to disk and keeps them until the hub confirms they are saved.
 - **Nothing is done twice.** Commands have IDs, and are sent again after every reconnect until the runner reports `command.done` or `command.failed`. The runner remembers a command until the hub has acknowledged that report. The hub saves what an event causes and its number together, so an event sent twice counts once.
-- **Only one machine runs an agent.** Each placement has a lease number. If an agent moves and its old machine returns, messages with the old lease are refused and that copy is stopped.
-- **Reconnecting is a comparison.** The runner reports what is really running, and the hub corrects its records. If the buffer was lost, the hub is told so and relies on that report.
+- **Only one machine runs a turn.** Every message about a turn names it, and a turn belongs to one machine. If an agent moves, its old turn has ended, so late messages about it are refused and that copy is stopped.
+- **Reconnecting is a comparison.** The runner's first event lists the turns that are really running. It comes in order with the other events, so "the end hasn't arrived yet" can't be mistaken for "it died". The hub ends turns that are gone and stops turns it doesn't know.
 - **The newest connection wins.** If a machine connects twice, messages from the older connection are refused.
 - **One bad event doesn't block the rest.** An event the hub can't accept is skipped and recorded. If the hub itself fails, the event is kept and sent again.
 - **Disk is limited.** If a long disconnection fills the buffer, streamed text is dropped first. After that the runner pauses its agents.

@@ -1,0 +1,26 @@
+//! Repositories, and the folders agents work in, as the hub sees them.
+
+mod commands {
+    pub(crate) mod add_repository;
+    pub(crate) mod create_workspace;
+    pub(crate) mod remove_workspace;
+    pub(crate) mod set_repository_folder;
+}
+mod workspaces_model;
+mod workspaces_queries;
+mod workspaces_reactions;
+mod workspaces_store;
+
+pub use commands::{
+    add_repository::add_repository, create_workspace::create_workspace, remove_workspace::remove_workspace,
+    set_repository_folder::set_repository_folder,
+};
+pub use workspaces_model::{NewWorkspace, Repository, Workspace, WorkspaceState};
+pub use workspaces_queries::{repositories, workspace};
+pub use workspaces_reactions::react;
+
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
+    feature: "workspaces",
+    version: 1,
+    sql: include_str!("../migrations/0001_workspaces.sql"),
+}];

@@ -1,0 +1,30 @@
+//! Runners: pairing, their connection, and the commands and events that travel over it.
+
+mod commands {
+    pub(crate) mod connect;
+    pub(crate) mod create_pairing_code;
+    pub(crate) mod disconnect;
+    pub(crate) mod pair_machine;
+    pub(crate) mod receive_events;
+    pub(crate) mod remove_machine;
+    pub(crate) mod send_command;
+}
+mod machines_connection;
+mod machines_model;
+mod machines_queries;
+mod machines_secrets;
+mod machines_store;
+
+pub use commands::{
+    create_pairing_code::create_pairing_code, disconnect::disconnect_all, pair_machine::pair_machine,
+    remove_machine::remove_machine, send_command::send_command,
+};
+pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};
+pub use machines_model::{Connected, Machine, PairingCode};
+pub use machines_queries::{authenticate, machines};
+
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
+    feature: "machines",
+    version: 1,
+    sql: include_str!("../migrations/0001_machines.sql"),
+}];

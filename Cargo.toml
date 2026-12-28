@@ -13,11 +13,13 @@ license-file = "README.md"
 [workspace.dependencies]
 huxflux-kernel = { path = "crates/kernel" }
 huxflux-protocol = { path = "crates/protocol" }
+huxflux-policy = { path = "crates/policy" }
 huxflux-store = { path = "crates/store" }
 
 anyhow = "1"
 async-trait = "0.1"
 fastrand = "2"
+getrandom = "0.4"
 jiff = "0.2"
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
 serde = { version = "1", features = ["derive"] }

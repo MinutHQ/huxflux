@@ -220,6 +220,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-machines"
+version = "0.0.0"
+dependencies = [
+ "fastrand",
+ "getrandom",
+ "huxflux-kernel",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-store",
+ "jiff",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "utoipa",
+]
+
+[[package]]
 name = "huxflux-policy"
 version = "0.0.0"
 dependencies = [
@@ -240,6 +261,7 @@ dependencies = [
 name = "huxflux-protocol"
 version = "0.0.0"
 dependencies = [
+ "huxflux-kernel",
  "serde",
  "serde_json",
  "utoipa",

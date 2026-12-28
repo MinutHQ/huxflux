@@ -1,0 +1,173 @@
+use huxflux_kernel::{CommandId, MachineId, Result, SpoolId};
+use huxflux_protocol::RunnerCommand;
+use jiff::Timestamp;
+use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
+
+use crate::machines_model::Machine;
+
+pub(crate) struct Link {
+    pub(crate) connected: bool,
+    pub(crate) connection: u64,
+    pub(crate) spool: Option<SpoolId>,
+    pub(crate) last_event: u64,
+}
+
+fn broken(error: impl std::error::Error + Send + Sync + 'static) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
+}
+
+fn machine(row: &Row<'_>) -> rusqlite::Result<Machine> {
+    Ok(Machine {
+        id: row.get::<_, String>("id")?.parse().map_err(broken)?,
+        name: row.get("name")?,
+        connected: row.get("connected")?,
+        last_seen_at_ms: row.get("last_seen_at_ms")?,
+        version: row.get("version")?,
+    })
+}
+
+pub(crate) fn machines(connection: &Connection) -> Result<Vec<Machine>> {
+    let mut statement = connection.prepare_cached("SELECT * FROM machines ORDER BY id")?;
+    let machines = statement.query_map([], machine)?.collect::<rusqlite::Result<_>>()?;
+    Ok(machines)
+}
+
+pub(crate) fn machine_with_token(connection: &Connection, token_hash: &str) -> Result<Option<Machine>> {
+    let found = connection
+        .prepare_cached("SELECT * FROM machines WHERE token_hash = ?1")?
+        .query_row([token_hash], machine)
+        .optional()?;
+    Ok(found)
+}
+
+pub(crate) fn add_machine(
+    connection: &Connection,
+    id: MachineId,
+    name: &str,
+    token_hash: &str,
+    now: Timestamp,
+) -> Result<()> {
+    connection.execute(
+        "INSERT INTO machines (id, name, token_hash, created_at_ms) VALUES (?1, ?2, ?3, ?4)",
+        params![id.to_string(), name, token_hash, now.as_millisecond()],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn remove_machine(connection: &Connection, id: MachineId) -> Result<bool> {
+    Ok(connection.execute("DELETE FROM machines WHERE id = ?1", [id.to_string()])? > 0)
+}
+
+pub(crate) fn add_code(connection: &Connection, code_hash: &str, expires_at_ms: i64) -> Result<()> {
+    connection.execute(
+        "INSERT INTO machines_pairing_codes (code_hash, expires_at_ms) VALUES (?1, ?2)",
+        params![code_hash, expires_at_ms],
+    )?;
+    Ok(())
+}
+
+/// Also forgets every expired code.
+pub(crate) fn use_code(connection: &Connection, code_hash: &str, now: Timestamp) -> Result<bool> {
+    connection
+        .execute("DELETE FROM machines_pairing_codes WHERE expires_at_ms <= ?1", [now.as_millisecond()])?;
+    Ok(connection.execute("DELETE FROM machines_pairing_codes WHERE code_hash = ?1", [code_hash])? > 0)
+}
+
+pub(crate) fn link(connection: &Connection, id: MachineId) -> Result<Option<Link>> {
+    let link = connection
+        .prepare_cached("SELECT connected, connection, spool, last_event FROM machines WHERE id = ?1")?
+        .query_row([id.to_string()], |row| {
+            let spool: Option<String> = row.get("spool")?;
+            Ok(Link {
+                connected: row.get("connected")?,
+                connection: row.get("connection")?,
+                spool: spool.map(|spool| spool.parse()).transpose().map_err(broken)?,
+                last_event: row.get("last_event")?,
+            })
+        })
+        .optional()?;
+    Ok(link)
+}
+
+pub(crate) fn save_connected(
+    connection: &Connection,
+    id: MachineId,
+    link: &Link,
+    version: &str,
+    now: Timestamp,
+) -> Result<()> {
+    connection.execute(
+        "UPDATE machines SET connected = ?2, connection = ?3, spool = ?4, last_event = ?5, version = ?6,
+         last_seen_at_ms = ?7 WHERE id = ?1",
+        params![
+            id.to_string(),
+            link.connected,
+            link.connection,
+            link.spool.map(|spool| spool.to_string()),
+            link.last_event,
+            version,
+            now.as_millisecond()
+        ],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn save_disconnected(connection: &Connection, id: MachineId, now: Timestamp) -> Result<()> {
+    connection.execute(
+        "UPDATE machines SET connected = 0, last_seen_at_ms = ?2 WHERE id = ?1",
+        params![id.to_string(), now.as_millisecond()],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn save_last_event(connection: &Connection, id: MachineId, seq: u64) -> Result<()> {
+    connection
+        .prepare_cached("UPDATE machines SET last_event = ?2 WHERE id = ?1")?
+        .execute(params![id.to_string(), seq])?;
+    Ok(())
+}
+
+pub(crate) fn add_command(
+    connection: &Connection,
+    machine: MachineId,
+    command: &RunnerCommand,
+) -> Result<()> {
+    connection.execute(
+        "INSERT INTO machines_commands (id, machine, kind, data) VALUES (?1, ?2, ?3, ?4)",
+        params![command.id.to_string(), machine.to_string(), command.kind, command.data.to_string()],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn finish_command(connection: &Connection, machine: MachineId, id: CommandId) -> Result<()> {
+    connection.execute(
+        "DELETE FROM machines_commands WHERE id = ?1 AND machine = ?2",
+        params![id.to_string(), machine.to_string()],
+    )?;
+    Ok(())
+}
+
+/// Each with its position.
+pub(crate) fn waiting_commands(
+    connection: &Connection,
+    machine: MachineId,
+    after: u64,
+    limit: u32,
+) -> Result<Vec<(u64, RunnerCommand)>> {
+    let commands = connection
+        .prepare_cached(
+            "SELECT position, id, kind, data FROM machines_commands
+             WHERE machine = ?1 AND position > ?2 ORDER BY position LIMIT ?3",
+        )?
+        .query_map(params![machine.to_string(), after, limit], |row| {
+            let data: String = row.get("data")?;
+            let command = RunnerCommand {
+                id: row.get::<_, String>("id")?.parse().map_err(broken)?,
+                kind: row.get("kind")?,
+                data: serde_json::from_str(&data).map_err(broken)?,
+            };
+            Ok((row.get("position")?, command))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(commands)
+}

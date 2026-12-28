@@ -1,0 +1,227 @@
+# 002 — Server rewrite: architecture and code structure
+
+Status: draft for review. No server code is written until this is agreed.
+Read with [003 — Projects and terminology](./003-projects-and-terminology.md) and [004 — Protocols](./004-protocols.md).
+
+## Decisions already made
+
+- The server is rewritten in Rust, in this repository. The licence does not change.
+- Clean break: a new API with no compatibility layer, plus a one-time importer for existing data.
+- One user, many machines, including cloud sandboxes on the user's own accounts. Every record has an owner, so teams can be added later.
+
+## What we are fixing
+
+Measured in `apps/server/src` on 2026-12-28, tests excluded. Dependencies include type-only imports.
+
+| Finding | Cause |
+|---|---|
+| 9 of 18 domains are in one dependency cycle (`agent-runner`, `agents`, `automations`, `git`, `pull-requests`, `repos`, `settings`, `tasks`, `ws`) | Boundaries are lint rules about folders. Nothing checks direction. |
+| 23 route files import the database, although the rules forbid it | The database is a global that anything can import. |
+| About 65 module-level mutable variables, maps and sets | State has no owner, so nobody knows who cleans it up. |
+| 21 files sit loose at the root, such as `shutdown.ts`, `askStore.ts`, `system-routes.ts` | There is no rule for where cross-cutting code goes. |
+
+`shutdown.ts` shows all four at once. It imports from four domains, queries the database, kills processes, handles signals and keeps its own globals. Every new background feature has to remember to edit it.
+
+**The principle for the rewrite: if a rule matters, the compiler or CI enforces it.** A rule that exists only in a document will be broken.
+
+## Processes
+
+```
+Clients ──HTTP + events──▶ Hub ──plugin protocol──▶ Plugins
+                            │
+                      runner protocol
+                            │
+              ┌─────────────┼──────────────┐
+           Runner        Runner         Runner
+          (laptop)        (VM)      (cloud sandbox)
+              │
+     Claude Code, Codex, …
+```
+
+- **Hub:** the only owner of durable state. It decides, schedules and serves the API. It never starts an agent process or touches a checkout.
+- **Runner:** owns agent processes, checkouts and terminals on one machine. It makes no product decisions. It keeps working while the hub is away and delivers what it buffered on reconnect.
+- **Plugins:** separate processes that can be killed without harming the hub.
+
+On a single machine, `huxflux` starts the hub and a runner as two processes. Restarting or updating the hub does not touch running agents. A runner updates only when its agents are idle.
+
+## Repository layout
+
+```
+crates/
+  kernel/            IDs, clock, error type, Service trait and supervisor
+  protocol/          Public wire types. No logic. Source of OpenAPI, JSON Schema and the TS client.
+  store/             SQLite connection, single writer, event log, migration runner
+  features/
+    policy/          Permissions, grants, budgets, approvals
+    plugins/         Plugin processes and their capabilities
+    machines/        Runners, sandboxes, enrolment
+    workspaces/      Repositories and checkouts, as the hub sees them
+    agents/          Agents, conversations, turns
+    tasks/           Tasks, dependencies, gates
+    projects/        Projects, membership, leader wake-ups
+  hub/               Wiring only: builds features, mounts routes, lists services
+  git/               Git operations. Used by the runner.
+  harness/           Adapters for Claude Code, Codex and ACP agents. Used by the runner.
+  runner/            Runner process
+  cli/               The `huxflux` binary
+  testkit/           Fake harness, fake runner, temporary store. Dev-dependency only.
+apps/server/         Today's server. Fixes only. Deleted at cutover.
+```
+
+### Why one crate per feature
+
+Rust modules in one crate may depend on each other in circles, which is how we got here. **Crates cannot.** A circular dependency does not compile, so direction is guaranteed. Private items are also really private: another feature cannot reach a crate's SQL or internals.
+
+A crate may depend only on crates to its left:
+
+```
+kernel ← protocol ← store ← policy ← plugins ← machines ← workspaces ← agents ← tasks ← projects ← hub
+```
+
+`runner`, `harness` and `git` depend on `kernel` and `protocol`, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
+
+When a lower feature must cause something in a higher one, it publishes an event. `agents` does not know that projects exist. `projects` listens for "turn finished" and wakes the leader.
+
+### The shape of a feature
+
+Every feature crate looks the same, so a contributor who knows one knows all.
+
+```
+features/tasks/
+  Cargo.toml
+  README.md            What it owns, its public surface, the events it emits
+  migrations/          Only this feature's tables
+  src/
+    lib.rs             Public surface. Nothing else is reachable from outside.
+    model.rs           Types and rules. Pure: no database, clock or async.
+    commands/          One file per action: create.rs, assign.rs, complete.rs
+    queries.rs         Reads
+    store.rs           The only file with SQL
+    reactions.rs       What it does when other features' events arrive
+    api/
+      http.rs          Request → command → response
+      mcp.rs           The same commands as agent tools
+  tests/               Through the public surface, on a real SQLite file
+```
+
+A command always follows the same steps:
+
+1. Load what it needs through `store.rs`.
+2. Ask `policy` whether the caller may do this.
+3. Call a pure function in `model.rs` that returns the changes, or an error.
+4. Save the changes and their events in one transaction.
+
+HTTP, agent tools and plugins all call the same command. **An agent cannot reach a path that skips the permission check, because there isn't one.**
+
+### Naming
+
+- Name files after what they own or do: `assign.rs`, not `helpers.rs`. No `utils`, `common`, `misc` or `types` files.
+- Nothing sits loose at a crate root except `lib.rs` or `main.rs` and the files listed above.
+- If something doesn't fit a feature, that is a design question, not a reason for a new root file.
+
+## Replacing `shutdown.ts`: owned lifecycles
+
+There is no shutdown module. Whatever starts something also stops it.
+
+Every long-running part implements one trait:
+
+```rust
+#[async_trait]
+pub trait Service: Send + 'static {
+    fn name(&self) -> &'static str;
+    /// Runs until `stop` fires, then cleans up its own resources and returns.
+    async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()>;
+}
+```
+
+The hub's `main` only lists them, in dependency order:
+
+```rust
+Supervisor::new(grace)
+    .with(store)
+    .with(machines)
+    .with(plugins)
+    .with(api)
+    .run(stop_signal())
+    .await
+```
+
+- Services stop in reverse order, so the store is still open while the others finish.
+- Each service has its own time limit. One that hangs is abandoned and named in the log, and the rest still stop cleanly.
+- If a service fails or panics, the others stop cleanly and the process exits with that error.
+- Adding a background feature means adding one line. No other file learns how to clean it up.
+
+A prototype of this supervisor passes tests for ordering, a hung service, a failure and a panic.
+
+The same idea applies to state. There are no global variables: each service owns its state and receives what it needs as arguments. Tests can therefore run several hubs side by side.
+
+## Data
+
+SQLite, with one writer.
+
+- **Tables hold current state.** Every change also adds a numbered event to an event log in the same transaction. State and events cannot disagree, and we avoid rebuilding state from old events.
+- **All writes go through one task that groups them into batches.** In a synthetic test, batching cut a Node version of the event-saving loop from about 50 s to 5.4 s for 500,000 events.
+- **Reads** use separate connections and never wait for the writer.
+- **Text being streamed is not saved piece by piece.** It goes to connected clients immediately, and is saved when the block finishes, with a checkpoint every few seconds.
+- **Each feature owns its tables.** Another feature's data is read through its public queries. This replaces today's `agents` table, whose columns include pull requests, tasks, monitoring and a proxy setting.
+- **Old events are pruned.** A client that asks for a pruned event is told to reload.
+
+## Concurrency
+
+- **Runner:** one task per agent owns that agent's process and state. Nothing else touches it, so it needs no locks, and a failure stays with that agent.
+- **Hub:** requests run in parallel, and only the writer is serial.
+- **Every queue has a maximum size.** A slow client is disconnected and catches up from its last event, rather than growing the hub's memory. A slow writer slows the runner down.
+- **An idle agent costs a database row.** It has no process, timer or watcher.
+
+## Performance budgets
+
+These are targets, not measurements. Step 1 has to prove them on 4 cores and CI tracks them afterwards.
+
+| Budget | Target |
+|---|---|
+| Agents streaming at once on one hub | 200 |
+| Runner event to client, 99th percentile | under 100 ms |
+| Hub memory at that load | under 150 MB |
+| Hub start to first request served | under 300 ms |
+| Events lost across a hub restart | 0 |
+
+An untuned Rust test of the bare loop saved about 75,000 events per second from 200 simulated agents, using 22 MB. The real hub does more work per event.
+
+## Enforced quality rules
+
+| Rule | Enforced by |
+|---|---|
+| Features cannot form cycles or reach internals | Compiler |
+| Only allowed dependencies between crates | CI check on `Cargo.toml` |
+| No `unsafe`, `unwrap` or `panic!` outside tests | Workspace lints |
+| No blocking calls or unbounded queues | Clippy disallowed-methods list |
+| SQL only in `store.rs` and `migrations/` | CI check |
+| Public protocol changes are deliberate | CI compares the generated schema with the committed one |
+| Dependency licences and known vulnerabilities | `cargo deny` |
+
+## Testing
+
+- **Rules** in `model.rs`: fast unit tests with no setup.
+- **Features**: through their public surface on real SQLite.
+- **Whole system**: a real hub and runner with a fake harness that replays recorded sessions, extending today's fake-Claude approach.
+- **Failure tests**: kill the hub or runner at chosen moments, then check that nothing is lost or done twice.
+- **Conformance suites** for runners and plugins, published so that others can test theirs.
+
+## Packaging
+
+One `huxflux` binary contains the hub, runner and CLI. It is published for macOS (Apple silicon and Intel), Linux (x64 and arm64) and through the existing npm package, so `npm install` keeps working. The desktop app bundles the same binary.
+
+## Build order
+
+1. **Foundation:** `kernel`, `protocol`, `store`, `policy`, `machines`, `workspaces`, `agents`, a runner and the Claude adapter. One agent runs end to end and survives a hub restart. Performance budgets are met.
+2. **Projects:** `tasks` and `projects`, with a leader and workers.
+3. **Extension:** `plugins`, the first cloud sandbox provider, Codex and ACP agents, GitHub as a plugin.
+4. **Cutover:** remaining features, importer, mobile port. Then `apps/server` is deleted.
+
+The repository rules in `CLAUDE.md` gain a Rust section in step 1, together with the checks that enforce it.
+
+## Open risks
+
+- **Reaching sandboxes from a laptop behind a home network.** The runner protocol lets either side start the connection. Step 1 tests both.
+- **Claude Code changes its output format.** Only its adapter in `harness` knows the format, and recorded sessions catch differences.
+- **Two servers in one repository until cutover.** `apps/server` gets fixes only, so nothing is built twice.

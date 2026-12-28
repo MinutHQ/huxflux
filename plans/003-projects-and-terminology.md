@@ -1,0 +1,148 @@
+# 003 — Projects and terminology
+
+Status: draft for review. Part of the server rewrite, see [002 — Architecture](./002-server-architecture.md).
+
+These words are used the same way in code, the API, the interface and the docs.
+
+## Terminology
+
+| Term | Meaning | Replaces today |
+|---|---|---|
+| **Project** | A goal, with its repositories, rules, budget, tasks and agents | New |
+| **Agent** | A persistent worker with its own conversation. May exist without a project. | Agent, thread agent, fork, task agent |
+| **Leader** | The role held by exactly one agent in an active project. Plans, delegates, and may do tasks itself. | New |
+| **Worker** | The role of every other agent in the project | New |
+| **Task** | A unit of work with a definition of done, dependencies and one assignee | Task |
+| **Turn** | One run of an agent, from the message that starts it until it stops | Turn, run |
+| **Harness** | The tool that runs an agent, such as Claude Code or Codex | Provider |
+| **Machine** | Where a runner lives: a laptop, a VM or a sandbox | Implicit |
+| **Sandbox** | A machine that Huxflux creates and removes on the user's cloud account | New |
+| **Workspace** | An agent's isolated checkout of a repository | Worktree, location |
+| **Gate** | A condition for completing or merging a task: a command, a review or the user's approval | New |
+| **Policy** | What agents in a project may do | Permission mode, partly |
+| **Grant** | Extra permission the user gave the leader, usually in conversation | New |
+
+Leader and worker are roles, not kinds of agent. There is one agent type in code. Child tabs, thread agents and forks become ordinary agents with a "started by" link.
+
+## Life of a project
+
+```
+draft ──start──▶ active ⇄ paused
+                   │
+                   ├──▶ completed
+                   └──▶ cancelled
+```
+
+- **The user creates one:** they give a goal and repositories, and pick or create the leader.
+- **An agent creates one:** it calls the same command and becomes the leader. The project starts as a draft that the user confirms, unless the user has allowed agents to start projects.
+- **A chat becomes one:** the user promotes an existing agent. It keeps its conversation and becomes the leader.
+
+Pausing stops new turns and lets current ones finish. Cancelling stops them and keeps workspaces until the user removes them.
+
+## Life of a task
+
+```
+planned ──▶ ready ──▶ working ──▶ checking ──▶ done
+                        ▲  │          │
+                        │  ▼          │
+                      blocked         │
+                        ▲             │
+                        └── failed gate returns to working
+```
+
+- A task becomes `ready` when the tasks it depends on are done.
+- `checking` runs the gates. The hub starts them on the worker's machine and records the result, so a worker cannot declare its own work done. A review gate can be given to the leader, another agent or the user.
+- `blocked` always has a reason and names who can unblock it: the leader or the user.
+
+## How the leader works
+
+The leader is an agent with extra permissions, using the same commands as any client:
+
+- plan, change and assign tasks
+- start, message and stop workers
+- read workers' results and changes
+- ask the user a question
+- merge finished work
+
+**It is woken by events and never polls.** The hub starts a leader turn when a worker finishes, a gate fails, something blocks, a budget runs low or the user writes. Events that arrive close together are delivered in one turn, so ten workers finishing at once do not cost ten turns.
+
+**The hub owns the plan.** Goal, tasks, decisions and results are stored in the project, not only in the leader's conversation. If the leader fails or runs out of context, another agent can take over from the project's state. The user can also change the leader at any time.
+
+**Workers see their task, not the whole project.** A worker gets the goal, its own task, the results it depends on and the project rules. It reports to the leader through its task. In the first version workers cannot start other workers.
+
+**The leader may do tasks itself.** It assigns itself a task like anyone else and works in its own workspace.
+
+## How work comes together
+
+1. The project has one integration branch per repository.
+2. Each worker works on its own branch, in its own workspace.
+3. When a task's gates pass, its branch is merged into the integration branch, one at a time.
+4. A conflict goes back to the worker as part of the same task.
+5. Branches move between machines through the repository's Git remote.
+6. The integration branch reaches the main branch under the project's policy.
+
+## What a leader may do without asking
+
+This depends on the project and on what the user has told the leader. Two things decide it together.
+
+### 1. The project's policy
+
+Each action has one of four levels:
+
+| Level | Meaning |
+|---|---|
+| **Never** | Not possible, whatever anyone says in chat |
+| **Ask** | The user approves each time |
+| **If told** | Allowed once the user has said so in the conversation |
+| **Always** | No question asked |
+
+Three presets, and each action can be changed:
+
+| Action | Supervised | Collaborative (default) | Autonomous |
+|---|---|---|---|
+| Start workers, within limits | Ask | Always | Always |
+| Merge into the integration branch | Ask | Always | Always |
+| Open a pull request | Ask | If told | Always |
+| Merge into the main branch | Ask | If told | Always |
+| Create a paid sandbox | Ask | If told | Always |
+| Go over the budget | Ask | Ask | Ask |
+| Change the policy | Never | Never | Never |
+
+### 2. What the user says to the leader
+
+With "If told", ordinary conversation is enough:
+
+> **User:** Looks good. Merge things to main yourself when the tests are green.
+> **Leader:** Got it. I'll merge to main when tests pass, for this project.
+
+The leader records this as a grant. The hub accepts it only if:
+
+- it points to a message that the user really sent in this project, not a worker's message, a web page or a tool result
+- the policy level for that action is "If told"
+- it names the action, any conditions ("tests pass") and how long it lasts
+
+The hub can prove who wrote the message. It cannot prove that the leader understood it correctly. That is why the policy sets the outer limit, and why every grant appears in the conversation with an undo button. Conditions that name a gate are checked by the hub.
+
+The reverse needs no check: when the user says "stop merging" or "ask me first", the leader can always reduce its own permissions.
+
+### Limits the hub always enforces
+
+Maximum workers, running at once and in total; budget in money, tokens or time; and which repositories, machines and harnesses may be used. At a limit, the project waits and the user is asked.
+
+## Worked example
+
+> "Add dark mode to the web and mobile apps."
+
+1. The user starts a project with two repositories. An agent becomes the leader.
+2. The leader reads the code and creates four tasks: colour tokens, web, mobile and screenshots. Web and mobile depend on tokens.
+3. It takes the tokens task itself, since the rest depend on it.
+4. When tokens is done, the hub makes web and mobile ready. The leader starts two workers, one of them in a cloud sandbox because the user asked for that.
+5. The mobile tests fail. The task returns to its worker without waking the leader.
+6. Both finish. The hub merges them into the integration branch and wakes the leader once.
+7. The user has said "open the PR when you're happy", so the leader opens it and reports back.
+
+## Not in the first version
+
+- Workers that start workers
+- Several leaders, or projects inside projects
+- Sharing a project between people

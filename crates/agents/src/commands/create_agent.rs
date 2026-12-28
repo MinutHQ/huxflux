@@ -1,0 +1,51 @@
+use huxflux_kernel::{AgentId, Result};
+use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, authorize};
+use huxflux_store::{NewEvent, Tx};
+use huxflux_workspaces::{NewWorkspace, create_workspace};
+
+use crate::{
+    agents_model::{AgentRecord, NewAgent, check_new},
+    agents_store,
+};
+
+pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<Attempted<AgentId>> {
+    check_new(&new)?;
+    let place = new.repository.map_or_else(|| "an empty folder".into(), |id| id.to_string());
+    let attempt = Attempt {
+        action: Action::StartWorker,
+        target: format!("{} on {} in {place} from {:?}: {}", new.harness, new.machine, new.base, new.name),
+        summary: format!("Start the worker \"{}\" with {}.", new.name.trim(), new.harness),
+        passed_gates: Vec::new(),
+    };
+    match authorize(tx, caller, attempt)? {
+        Decision::Allowed => {}
+        decision => return Ok(Attempted::NotAllowed(decision)),
+    }
+
+    let id = AgentId::generate();
+    let text = id.to_string();
+    let short = text.get(text.len().saturating_sub(8)..).unwrap_or(&text);
+    let line = new.repository.map(|_| format!("huxflux/{short}"));
+    let workspace = NewWorkspace { repository: new.repository, line, base: new.base };
+    let workspace = create_workspace(tx, new.machine, workspace)?;
+    let agent = AgentRecord {
+        id,
+        name: new.name.trim().to_owned(),
+        harness: new.harness,
+        machine: new.machine,
+        workspace,
+        started_by: match caller {
+            Caller::User => None,
+            Caller::Agent(subject) => Some(subject.agent),
+        },
+        session: None,
+    };
+    agents_store::add_agent(tx.connection(), &agent)?;
+    tx.publish(NewEvent {
+        topic: format!("agent:{id}"),
+        kind: "agent.created",
+        actor: Some(caller.name()),
+        data: serde_json::json!({ "name": agent.name, "started_by": agent.started_by }),
+    })?;
+    Ok(Attempted::Done(id))
+}

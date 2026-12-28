@@ -17,6 +17,7 @@ huxflux-machines = { path = "crates/machines" }
 huxflux-policy = { path = "crates/policy" }
 huxflux-store = { path = "crates/store" }
 huxflux-testkit = { path = "crates/testkit" }
+huxflux-workspaces = { path = "crates/workspaces" }
 
 anyhow = "1"
 async-trait = "0.1"

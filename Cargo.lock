@@ -207,6 +207,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-agents"
+version = "0.0.0"
+dependencies = [
+ "fastrand",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-workspaces",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "utoipa",
+]
+
+[[package]]
 name = "huxflux-kernel"
 version = "0.0.0"
 dependencies = [

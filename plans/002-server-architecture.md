@@ -281,7 +281,8 @@ They share three causes: the same fact kept in several places, important state k
 ### Queued messages
 
 - A message is saved before the client is told it was accepted. A restart cannot lose it.
-- Its state is `waiting`, `delivered` or `cancelled`, and it stays `waiting` until the runner confirms it.
+- Its state is `waiting`, `delivered`, `cancelled` or `failed`, and it stays `waiting` until the runner confirms it.
+- If a turn fails before the agent received the message that started it, that message is `failed` and is not tried again. Other messages stay in the queue, and the next one starts a new turn.
 - When a turn ends, for any reason and whoever started it, the same transaction starts the next one if messages are waiting.
 - Order is kept per agent, and a repeated send with the same key is accepted once.
 

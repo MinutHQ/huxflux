@@ -18,9 +18,7 @@ pub(crate) fn receive_events(
         if event.seq <= last {
             continue;
         }
-        if let (Some(command), COMMAND_DONE | COMMAND_FAILED) = (event.command, event.kind.as_str()) {
-            machines_store::finish_command(tx.connection(), machine, command)?;
-        }
+        finish_command(tx, machine, event)?;
         listener.received(tx, machine, event)?;
         last = event.seq;
     }
@@ -42,6 +40,7 @@ pub(crate) fn skip_event(
     if event.seq <= last {
         return Ok(last);
     }
+    finish_command(tx, machine, event)?;
     machines_store::save_last_event(tx.connection(), machine, event.seq)?;
     tx.publish(NewEvent {
         topic: format!("machine:{machine}"),
@@ -50,6 +49,15 @@ pub(crate) fn skip_event(
         data: serde_json::json!({ "seq": event.seq, "kind": event.kind, "reason": reason }),
     })?;
     Ok(event.seq)
+}
+
+fn finish_command(tx: &Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result<()> {
+    match (event.command, event.kind.as_str()) {
+        (Some(command), COMMAND_DONE | COMMAND_FAILED) => {
+            machines_store::finish_command(tx.connection(), machine, command)
+        }
+        _ => Ok(()),
+    }
 }
 
 fn last_event(tx: &Tx<'_>, machine: MachineId, connection: u64) -> Result<u64> {

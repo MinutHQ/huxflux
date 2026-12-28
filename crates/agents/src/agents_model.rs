@@ -1,0 +1,247 @@
+use huxflux_kernel::{
+    AgentId, EntryId, Error, MachineId, RepositoryId, RequestId, Result, TurnId, WorkspaceId,
+};
+use huxflux_policy::Caller;
+use huxflux_protocol::Failure;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use utoipa::ToSchema;
+
+use crate::agents_turn::TurnState;
+
+/// What an agent is doing. Clients show this and never work it out themselves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Activity {
+    Idle,
+    /// Waits for its workspace.
+    Queued,
+    Starting,
+    Working,
+    WaitingForUser,
+    Stopping,
+    /// It has a turn, but its machine isn't connected, so the turn may still be running.
+    Unreachable,
+}
+
+pub(crate) const fn activity(turn: Option<TurnState>, connected: bool) -> Activity {
+    match turn {
+        None | Some(TurnState::Finished | TurnState::Failed | TurnState::Stopped) => Activity::Idle,
+        Some(_) if !connected => Activity::Unreachable,
+        Some(TurnState::Queued) => Activity::Queued,
+        Some(TurnState::Starting) => Activity::Starting,
+        Some(TurnState::Working) => Activity::Working,
+        Some(TurnState::WaitingForUser) => Activity::WaitingForUser,
+        Some(TurnState::Stopping) => Activity::Stopping,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Agent {
+    pub id: AgentId,
+    pub name: String,
+    pub harness: String,
+    pub machine: MachineId,
+    pub workspace: WorkspaceId,
+    /// Missing when the user started it.
+    pub started_by: Option<AgentId>,
+    pub activity: Activity,
+    /// Messages that no turn has received yet.
+    pub waiting_messages: u32,
+}
+
+#[derive(Clone, Debug, Deserialize, ToSchema)]
+pub struct NewAgent {
+    pub name: String,
+    pub harness: String,
+    pub machine: MachineId,
+    /// Without one, the agent gets an empty folder.
+    pub repository: Option<RepositoryId>,
+    pub base: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Delivery {
+    #[default]
+    NextTurn,
+    /// Into the turn that is running. Without one, or if it ends first, the message starts the next turn.
+    ThisTurn,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
+pub struct NewMessage {
+    pub text: String,
+    #[serde(default)]
+    pub delivery: Delivery,
+    /// Sending again with the same key does nothing.
+    pub key: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MessageState {
+    /// Not confirmed by the machine yet.
+    Waiting,
+    Delivered,
+    Cancelled,
+    /// Its turn failed before the agent received it.
+    Failed,
+}
+
+impl MessageState {
+    pub(crate) const ALL: [Self; 4] = [Self::Waiting, Self::Delivered, Self::Cancelled, Self::Failed];
+
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Delivered => "delivered",
+            Self::Cancelled => "cancelled",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Message {
+    pub id: EntryId,
+    pub agent: AgentId,
+    /// Missing when it is from the user.
+    pub author: Option<AgentId>,
+    pub text: String,
+    pub state: MessageState,
+    pub sent_at_ms: i64,
+    /// The turn it is on its way to.
+    pub turn: Option<TurnId>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
+pub struct Question {
+    pub id: RequestId,
+    pub turn: TurnId,
+    pub content: Value,
+    pub answer: Option<Value>,
+}
+
+/// One item in the transcript.
+#[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
+pub struct Entry {
+    /// Load older entries with this.
+    pub position: u64,
+    pub id: EntryId,
+    pub turn: TurnId,
+    /// `message` for a message to the agent. Other kinds come from the harness.
+    pub kind: String,
+    pub content: Value,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct AgentRecord {
+    pub(crate) id: AgentId,
+    pub(crate) name: String,
+    pub(crate) harness: String,
+    pub(crate) machine: MachineId,
+    pub(crate) workspace: WorkspaceId,
+    pub(crate) started_by: Option<AgentId>,
+    pub(crate) session: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Turn {
+    pub(crate) id: TurnId,
+    pub(crate) agent: AgentId,
+    pub(crate) message: EntryId,
+    pub(crate) state: TurnState,
+    /// The machine said that it started.
+    pub(crate) confirmed: bool,
+    pub(crate) failure: Option<Failure>,
+}
+
+/// An agent may talk to the agents it started and to the one that started it.
+pub(crate) fn check_can_message(
+    caller: Caller,
+    agent: &AgentRecord,
+    caller_started_by: Option<AgentId>,
+) -> Result<()> {
+    match caller {
+        Caller::User => Ok(()),
+        Caller::Agent(subject)
+            if agent.started_by == Some(subject.agent) || caller_started_by == Some(agent.id) =>
+        {
+            Ok(())
+        }
+        Caller::Agent(_) => Err(out_of_reach()),
+    }
+}
+
+pub(crate) fn check_can_stop(caller: Caller, agent: &AgentRecord) -> Result<()> {
+    match caller {
+        Caller::User => Ok(()),
+        Caller::Agent(subject) if agent.started_by == Some(subject.agent) => Ok(()),
+        Caller::Agent(_) => Err(out_of_reach()),
+    }
+}
+
+/// The same as for an agent that doesn't exist, so that nothing is given away.
+fn out_of_reach() -> Error {
+    agent_not_found()
+}
+
+pub(crate) fn agent_not_found() -> Error {
+    Error::not_found("agent_not_found", "There is no such agent.")
+}
+
+pub(crate) fn check_new(new: &NewAgent) -> Result<()> {
+    let name = new.name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err(Error::invalid("invalid_name", "Use a name of 1 to 100 characters."));
+    }
+    Ok(())
+}
+
+pub(crate) fn check_text(text: &str) -> Result<()> {
+    if text.trim().is_empty() {
+        return Err(Error::invalid("empty_message", "Write a message first."));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use huxflux_policy::Subject;
+
+    use super::*;
+
+    #[test]
+    fn an_agent_is_working_exactly_while_it_has_a_turn() {
+        for state in TurnState::ALL {
+            assert_eq!(activity(Some(state), true) == Activity::Idle, state.has_ended(), "{state:?}");
+            let offline = if state.has_ended() { Activity::Idle } else { Activity::Unreachable };
+            assert_eq!(activity(Some(state), false), offline, "{state:?}");
+        }
+        assert_eq!(activity(None, false), Activity::Idle);
+    }
+
+    #[test]
+    fn agents_reach_only_those_they_started_and_their_starter() {
+        let record = |started_by| AgentRecord {
+            id: AgentId::generate(),
+            name: String::new(),
+            harness: String::new(),
+            machine: MachineId::generate(),
+            workspace: WorkspaceId::generate(),
+            started_by,
+            session: None,
+        };
+        let caller = |agent: &AgentRecord| Caller::Agent(Subject { agent: agent.id, project: None });
+        let parent = record(None);
+        let (child, sibling) = (record(Some(parent.id)), record(Some(parent.id)));
+
+        assert!(check_can_message(caller(&parent), &child, None).is_ok());
+        assert!(check_can_message(caller(&child), &parent, child.started_by).is_ok());
+        assert!(check_can_message(caller(&child), &sibling, child.started_by).is_err());
+        assert!(check_can_stop(caller(&parent), &child).is_ok());
+        assert!(check_can_stop(caller(&child), &parent).is_err());
+        assert!(check_can_stop(Caller::User, &child).is_ok());
+    }
+}

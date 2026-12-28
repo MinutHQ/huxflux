@@ -1,0 +1,60 @@
+use huxflux_kernel::{AgentId, MachineId, Result};
+use rusqlite::Connection;
+
+use crate::{
+    agents_model::{Agent, AgentRecord, Entry, Message, Question, activity, agent_not_found},
+    agents_store,
+};
+
+pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
+    let record = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
+    describe(connection, record, &connected_machines(connection)?)
+}
+
+pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {
+    let connected = connected_machines(connection)?;
+    let records = agents_store::agents(connection)?;
+    records.into_iter().map(|record| describe(connection, record, &connected)).collect()
+}
+
+/// In the order in which they will be sent.
+pub fn waiting_messages(connection: &Connection, agent: AgentId) -> Result<Vec<Message>> {
+    agents_store::waiting_messages(connection, agent)
+}
+
+pub fn open_questions(connection: &Connection, agent: AgentId) -> Result<Vec<Question>> {
+    match agents_store::active_turn(connection, agent)? {
+        Some(turn) => agents_store::open_questions(connection, turn.id),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// Newest first. Pass the last `position` as `before` to load older entries.
+pub fn transcript(
+    connection: &Connection,
+    agent: AgentId,
+    before: Option<u64>,
+    limit: u32,
+) -> Result<Vec<Entry>> {
+    agents_store::entries(connection, agent, before, limit)
+}
+
+fn connected_machines(connection: &Connection) -> Result<Vec<MachineId>> {
+    let machines = huxflux_machines::machines(connection)?;
+    Ok(machines.into_iter().filter(|machine| machine.connected).map(|machine| machine.id).collect())
+}
+
+fn describe(connection: &Connection, record: AgentRecord, connected: &[MachineId]) -> Result<Agent> {
+    let turn = agents_store::active_turn(connection, record.id)?;
+    let waiting = agents_store::waiting_messages(connection, record.id)?.len();
+    Ok(Agent {
+        activity: activity(turn.map(|turn| turn.state), connected.contains(&record.machine)),
+        waiting_messages: u32::try_from(waiting).unwrap_or(u32::MAX),
+        id: record.id,
+        name: record.name,
+        harness: record.harness,
+        machine: record.machine,
+        workspace: record.workspace,
+        started_by: record.started_by,
+    })
+}

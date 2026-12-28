@@ -150,6 +150,10 @@ A command always follows the same steps:
 
 HTTP, agent tools and plugins all call the same command. **An agent cannot reach a path that skips the permission check, because there isn't one.**
 
+### Comments
+
+Most code needs none. A comment gives what the code can't: a reason, a trap, or a rule callers must follow. It never repeats a name or describes the next line. `cargo xtask` rejects more than three comment lines in a row, dividers and commented-out code. Whether a comment is useful is checked in review.
+
 ### Naming
 
 - **Files in a feature start with its name:** `tasks_store.rs`, not `store.rs`, so a file is recognisable in search results, tabs and errors. Rust module names cannot contain hyphens, hence the underscore. The exceptions are `lib.rs`, which Cargo expects, and files in `commands/`, which the folder already describes.

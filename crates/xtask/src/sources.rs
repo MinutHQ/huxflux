@@ -5,6 +5,7 @@ use std::{fs, path::Path};
 use crate::layers::FEATURES;
 
 const MAX_LINES: usize = 400;
+const MAX_COMMENT_LINES: usize = 3;
 const VAGUE_NAMES: &[&str] = &["utils", "util", "helpers", "common", "misc", "types", "shutdown", "manager"];
 const SQL_CALLS: &[&str] = &[".execute(", ".prepare(", ".prepare_cached(", ".query_row(", ".execute_batch("];
 const GLOBAL_STATE: &[&str] = &["static mut ", "LazyLock<", "OnceLock<", "OnceCell<", "thread_local!"];
@@ -44,6 +45,7 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
     if VAGUE_NAMES.contains(&own_name) {
         problems.push(format!("{path}: name the file after what it owns, not `{name}`"));
     }
+    problems.extend(check_comments(path, text));
     if path.starts_with("crates/xtask/") || path.contains("/tests/") {
         return problems;
     }
@@ -76,6 +78,30 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
         }
         if GLOBAL_STATE.iter().any(|global| line.contains(global)) {
             problems.push(format!("{path}:{at}: no global state. Let a service own it and pass it in"));
+        }
+    }
+    problems
+}
+
+fn check_comments(path: &str, text: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut length = 0;
+    for (index, line) in text.lines().enumerate() {
+        let at = index + 1;
+        let Some(comment) = line.trim_start().strip_prefix("//") else {
+            length = 0;
+            continue;
+        };
+        length += 1;
+        let words = comment.trim_start_matches(['/', '!']).trim();
+        if length == MAX_COMMENT_LINES + 1 {
+            problems.push(format!("{path}:{at}: over {MAX_COMMENT_LINES} comment lines. Say why, briefly"));
+        }
+        if words.len() > 2 && words.chars().all(|c| "-=*#─".contains(c)) {
+            problems.push(format!("{path}:{at}: no divider comments. Split the file instead"));
+        }
+        if !comment.starts_with(['/', '!']) && words.ends_with([';', '{', '}']) {
+            problems.push(format!("{path}:{at}: delete code instead of commenting it out"));
         }
     }
     problems
@@ -132,6 +158,15 @@ mod tests {
         assert_eq!(check_file("crates/hub/src/app.rs", "static X: OnceLock<u8> = OnceLock::new();").len(), 1);
         assert_eq!(check_file("crates/hub/src/shutdown.rs", "").len(), 1);
         assert_eq!(check_file("crates/hub/src/app.rs", &"\n".repeat(401)).len(), 1);
+    }
+
+    #[test]
+    fn comments_are_short_and_hold_no_code() {
+        let problems = |text: &str| check_file("crates/hub/src/app.rs", text).len();
+        assert_eq!(problems("// one\n// two\n// three\nfn f() {}\n// four"), 0);
+        assert_eq!(problems("/// one\n/// two\n/// three\n/// four\n/// five"), 1);
+        assert_eq!(problems("// --------"), 1);
+        assert_eq!(problems("// start(agent);"), 1);
     }
 
     #[test]

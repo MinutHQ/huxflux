@@ -16,7 +16,7 @@ CREATE TABLE policy_grants (
     once INTEGER NOT NULL,
     expires_at_ms INTEGER,
     created_at_ms INTEGER NOT NULL,
-    -- Set when it was used up or taken back. Never cleared.
+    -- Used up or taken back.
     ended_at_ms INTEGER,
     taken_back INTEGER NOT NULL DEFAULT 0,
     -- One message gives a permission at most once, so taking it back is final.

@@ -82,7 +82,6 @@ ids! {
     TurnId = "trn";
     /// One item in an agent's transcript.
     EntryId = "ent";
-    /// A question or approval an agent is waiting on.
     RequestId = "req";
     ProjectId = "prj";
     /// Extra permission the user gave an agent in conversation.

@@ -8,7 +8,6 @@ use crate::{
     policy_store,
 };
 
-/// The level that applies to this agent now.
 pub fn level_for(connection: &Connection, subject: Subject, action: Action) -> Result<Level> {
     let level = |scope| policy_store::level(connection, scope, action);
     let project = subject.project.map(|project| level(Scope::Project(project))).transpose()?.flatten();
@@ -25,7 +24,6 @@ pub fn active_grants(connection: &Connection, agent: AgentId, now: Timestamp) ->
     Ok(grants)
 }
 
-/// Questions the user has not answered yet, oldest first.
 pub fn waiting_requests(connection: &Connection) -> Result<Vec<Request>> {
     policy_store::waiting_requests(connection)
 }

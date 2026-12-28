@@ -6,7 +6,6 @@ use crate::{
     policy_store,
 };
 
-/// Takes a grant back. The user can do this to any, an agent only to its own.
 pub fn revoke_grant(tx: &mut Tx<'_>, caller: Caller, id: GrantId) -> Result<()> {
     let grant = policy_store::grant(tx.connection(), id)?
         .filter(|grant| match caller {

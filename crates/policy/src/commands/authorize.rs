@@ -7,8 +7,7 @@ use crate::{
     policy_store,
 };
 
-/// Decides whether the caller may do this now. Call it in the same transaction as the action itself,
-/// because it uses up approvals and single-use grants. Asks the user if that is what the policy says.
+/// Call this in the same transaction as the action itself: it uses up approvals and single-use grants.
 pub fn authorize(tx: &mut Tx<'_>, caller: Caller, attempt: Attempt) -> Result<Decision> {
     let Caller::Agent(subject) = caller else {
         return Ok(Decision::Allowed);

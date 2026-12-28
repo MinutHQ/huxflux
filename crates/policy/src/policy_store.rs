@@ -1,5 +1,3 @@
-//! The only file with SQL.
-
 use std::{fmt::Display, str::FromStr};
 
 use huxflux_kernel::{AgentId, EntryId, GrantId, RequestId, Result};
@@ -27,7 +25,6 @@ fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     text.parse().map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error)))
 }
 
-/// Reads one of the enums that have a fixed text.
 fn named<T: Copy>(
     row: &Row<'_>,
     column: &str,
@@ -61,7 +58,6 @@ pub(crate) fn level(connection: &Connection, scope: Scope, action: Action) -> Re
     Ok(level)
 }
 
-/// Without a level, the scope no longer decides about this action.
 pub(crate) fn save_level(
     connection: &Connection,
     scope: Scope,
@@ -218,7 +214,6 @@ pub(crate) fn request(connection: &Connection, id: RequestId) -> Result<Option<R
     Ok(request)
 }
 
-/// The question about exactly this, unless it is closed.
 pub(crate) fn open_request(
     connection: &Connection,
     subject: Subject,

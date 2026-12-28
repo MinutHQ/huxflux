@@ -7,7 +7,6 @@ use crate::{
     policy_model::Caller,
 };
 
-/// Sets every action to the preset's level.
 pub fn apply_preset(tx: &mut Tx<'_>, caller: Caller, scope: Scope, preset: Preset) -> Result<()> {
     caller.require_user()?;
     if matches!(scope, Scope::Agent(_)) {

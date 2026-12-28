@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-/// Something that happened and was saved. Clients resume from the last `seq` they saw.
+/// Clients resume from the last `seq` they saw.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct Event {
     /// Always increases. Gaps are possible and mean nothing.

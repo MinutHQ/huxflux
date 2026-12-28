@@ -2,7 +2,6 @@ use std::fmt;
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
-/// Broad category of a failure. Decides the HTTP status.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorKind {
     Invalid,
@@ -13,12 +12,8 @@ pub enum ErrorKind {
     Internal,
 }
 
-/// The one error type features return.
-///
-/// Expected failures have a stable `code` that clients may match on. Any other
-/// error becomes `Internal` through `?`; its cause is logged, never sent out.
-/// Like `anyhow::Error`, this does not implement `std::error::Error`, which is
-/// what allows that blanket conversion.
+/// Clients may match on `code`. Any other error becomes `Internal` through `?`; its cause is logged, never
+/// sent out. Not a `std::error::Error`, because that would rule out the blanket conversion.
 pub struct Error {
     kind: ErrorKind,
     code: &'static str,

@@ -6,7 +6,7 @@ use crate::{
     policy_store,
 };
 
-/// Saves the user's answer. The agent uses it by trying the same thing again.
+/// The agent uses the answer by trying the same thing again.
 pub fn answer_request(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: Answer) -> Result<()> {
     caller.require_user()?;
     let request = policy_store::request(tx.connection(), id)?

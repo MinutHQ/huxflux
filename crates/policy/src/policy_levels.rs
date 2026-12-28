@@ -24,7 +24,6 @@ macro_rules! text_enum {
 pub(crate) use text_enum;
 
 text_enum! {
-    /// Something an agent may need permission for.
     Action {
         StartWorker = "start_worker",
         StartProject = "start_project",
@@ -38,11 +37,9 @@ text_enum! {
 }
 
 text_enum! {
-    /// How freely an agent may do something. Ordered from strict to free.
+    /// Ordered from strict to free.
     Level {
-        /// Not possible, whatever anyone says in chat.
         Never = "never",
-        /// The user approves each time.
         Ask = "ask",
         /// Allowed once the user has said so in the conversation.
         IfTold = "if_told",
@@ -76,7 +73,6 @@ impl Preset {
     }
 }
 
-/// Where a level is set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
     Default,
@@ -86,7 +82,6 @@ pub enum Scope {
     Agent(AgentId),
 }
 
-/// The level that applies, from those set in each scope.
 pub(crate) fn effective(
     action: Action,
     default: Option<Level>,

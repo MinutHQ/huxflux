@@ -17,7 +17,6 @@ text_enum! {
     }
 }
 
-/// An agent, and the project it is working in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Subject {
     pub agent: AgentId,
@@ -46,7 +45,7 @@ impl Caller {
     }
 }
 
-/// Who wrote a message. Only the user's own words can give permission.
+/// Only the user's own words can give permission.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Author {
     User,
@@ -56,23 +55,20 @@ pub enum Author {
     Event,
 }
 
-/// The message a grant is based on, as the hub saved it. Never taken from what the agent says about it.
+/// Read from the hub's own records, never from what the agent claims.
 #[derive(Clone, Copy, Debug)]
 pub struct Evidence {
     pub message: EntryId,
     pub author: Author,
-    /// Where the message was sent.
     pub sent_to: Subject,
     pub sent_at: Timestamp,
 }
 
-/// What the agent understood the user to allow.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Terms {
     /// Gates that must have passed, such as `tests`.
     #[serde(default)]
     pub gates: Vec<String>,
-    /// Ends after one use.
     #[serde(default)]
     pub once: bool,
     /// Unix time in milliseconds. Without it, the grant lasts until it is taken back.
@@ -103,7 +99,6 @@ impl Grant {
     }
 }
 
-/// Whether this message lets the agent have a grant.
 pub(crate) fn check_evidence(
     subject: Subject,
     level: Level,
@@ -145,13 +140,11 @@ pub(crate) fn check_evidence(
     Ok(())
 }
 
-/// One thing an agent wants to do now.
 #[derive(Clone, Debug)]
 pub struct Attempt {
     pub action: Action,
     /// Exactly what it is about, such as a pull request and its commit. An approval covers only this.
     pub target: String,
-    /// What the user reads when asked.
     pub summary: String,
     pub passed_gates: Vec<String>,
 }
@@ -175,22 +168,17 @@ pub enum Answer {
     Decline,
 }
 
-/// The result of asking for permission.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use]
 pub enum Decision {
     Allowed,
-    /// The policy says never.
     Denied,
     /// The user said no to exactly this.
     Declined,
-    /// The user allowed it on conditions that are not met yet.
     WaitingForGates(Vec<String>),
-    /// The user has been asked.
     WaitingForUser(RequestId),
 }
 
-/// The decision before anything is saved.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Verdict<'a> {
     Allowed { by: Option<&'a Grant> },

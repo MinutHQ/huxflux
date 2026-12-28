@@ -8,7 +8,7 @@ use crate::{
     policy_store,
 };
 
-/// Records what the user allowed in conversation. `evidence` must come from the hub's own copy of the message.
+/// `evidence` must come from the hub's own copy of the message.
 pub fn record_grant(
     tx: &mut Tx<'_>,
     subject: Subject,

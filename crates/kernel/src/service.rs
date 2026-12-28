@@ -6,11 +6,9 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-/// A long-running part that owns its state and cleans up after itself.
 #[async_trait::async_trait]
 pub trait Service: Send + 'static {
     fn name(&self) -> &'static str;
-    /// Runs until `stop` fires, then cleans up its own resources and returns.
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()>;
 }
 
@@ -21,9 +19,7 @@ struct Running {
     abort: AbortHandle,
 }
 
-/// Starts services together and stops them one by one, in reverse order.
-///
-/// If one exits early, fails or panics, the others are stopped and the error is returned.
+/// Starts services together and stops them in reverse order, also when one of them fails.
 pub struct Supervisor {
     grace: Duration,
     services: Vec<Box<dyn Service>>,
@@ -34,7 +30,7 @@ impl Supervisor {
     pub fn new(grace: Duration) -> Self {
         Self { grace, services: Vec::new() }
     }
-    /// Add in dependency order. Services stop in the reverse order.
+    /// Add in dependency order.
     #[must_use]
     pub fn with(mut self, service: impl Service) -> Self {
         self.services.push(Box::new(service));

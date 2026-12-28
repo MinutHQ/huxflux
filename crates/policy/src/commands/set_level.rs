@@ -9,9 +9,8 @@ use crate::{
     policy_store,
 };
 
-/// Changes how freely something may be done. `None` removes what was set in this scope.
-/// An agent may only make its own permissions stricter. If the user says "ask me first", `IfTold` lets
-/// them allow it again in conversation, while `Ask` can only be undone in the settings.
+/// `None` removes what was set in this scope. When the user says "ask me first", an agent should choose
+/// `IfTold`: they can allow it again in conversation, while `Ask` can only be undone in the settings.
 pub fn set_level(
     tx: &mut Tx<'_>,
     caller: Caller,
@@ -49,8 +48,7 @@ pub(crate) fn save(
     end_grants_without_if_told(tx, caller, action)
 }
 
-/// A grant lives only while the level is "if told". Otherwise an old one could come back to life
-/// when the level is changed again.
+/// Otherwise an old grant would come back to life when the level is changed again.
 fn end_grants_without_if_told(tx: &mut Tx<'_>, caller: Caller, action: Action) -> Result<()> {
     for grant in policy_store::open_grants(tx.connection(), Some(action))? {
         let subject = Subject { agent: grant.agent, project: grant.project };

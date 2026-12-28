@@ -136,6 +136,10 @@ Most of these are eslint-enforced (`no-restricted-syntax`, `no-restricted-import
 - **Dark mode:** `dark` class lives on `<html>` (set in `index.html`). Never in CSS.
 - **Buttons:** `variant` + `size` props from the radix-nova preset. Common sizes: `icon-xs`, `icon-sm`, `sm`, `default`. Common variants: `ghost`, `outline`, `default`.
 
+## Comments
+
+Most code needs none. Write one only for what the code can't say: a reason, a trap, or a rule callers must follow. Never repeat a name, describe the next line, or tell the history of a change. If code needs explaining, first try a better name. In `crates/`, `cargo xtask` rejects more than three comment lines in a row, dividers and commented-out code.
+
 ## Naming Conventions
 
 These conventions are already consistent across the codebase. Follow them so they stay that way.

@@ -23,7 +23,6 @@ const WRITE_QUEUE: usize = 1024;
 const LIVE_EVENTS: usize = 4096;
 const READERS: usize = 4;
 
-/// A handle to the database. Cheap to clone.
 #[derive(Clone)]
 pub struct Store {
     queue: mpsc::Sender<Message>,
@@ -94,7 +93,6 @@ impl Store {
         .await?
     }
 
-    /// Saved events after `seen`, at most `limit` of them.
     pub async fn events_after(&self, seen: u64, limit: u32) -> Result<Replay> {
         self.read(move |connection| events::after(connection, seen, limit)).await
     }
@@ -104,7 +102,6 @@ impl Store {
         self.published.subscribe()
     }
 
-    /// Removes events older than this Unix time in milliseconds. Returns how many.
     pub async fn prune_events(&self, before_ms: i64) -> Result<usize> {
         self.write(move |tx| events::prune(tx.connection(), before_ms)).await
     }

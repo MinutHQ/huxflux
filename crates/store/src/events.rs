@@ -4,7 +4,6 @@ use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
-/// An event before it has a number.
 #[derive(Clone, Debug)]
 pub struct NewEvent {
     pub topic: String,
@@ -13,7 +12,6 @@ pub struct NewEvent {
     pub data: Value,
 }
 
-/// What a client that was away needs to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Replay {
     /// The events it missed, oldest first. Empty when it is up to date.

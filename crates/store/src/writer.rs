@@ -13,7 +13,6 @@ use crate::events::{self, NewEvent};
 /// How many waiting jobs share one transaction. Saving to disk is the slow part, so sharing it is fast.
 const MAX_BATCH: usize = 256;
 
-/// An open transaction.
 pub struct Tx<'a> {
     connection: &'a Connection,
     now: Timestamp,
@@ -25,12 +24,12 @@ impl Tx<'_> {
         self.connection
     }
 
-    /// The time of this change. The same for all of its rows and events.
+    /// The same for all rows and events of this change.
     pub fn now(&self) -> Timestamp {
         self.now
     }
 
-    /// Records an event with the change it describes. Subscribers see it once both are saved.
+    /// Subscribers see the event once it and the change are saved.
     pub fn publish(&mut self, event: NewEvent) -> Result<()> {
         self.events.push(events::insert(self.connection, self.now, event)?);
         Ok(())

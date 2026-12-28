@@ -50,7 +50,6 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("runner", &["kernel", "protocol", "vcs", "git", "watcher", "live", "harness"]),
 ];
 
-/// Entry points and test crates, which may use anything.
 const UNRESTRICTED: &[&str] = &["cli", "e2e", "xtask"];
 
 /// Crate name to the Huxflux crates it uses at runtime, without the `huxflux-` prefix.

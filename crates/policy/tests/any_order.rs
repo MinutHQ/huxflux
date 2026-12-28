@@ -20,10 +20,8 @@ use support::{Hub, hub, in_project, lasting, once, said_to};
 const ACTION: Action = Action::MergeMain;
 const TARGETS: [&str; 2] = ["one", "two"];
 
-/// What the user has allowed, kept separately from the code under test.
 struct Expected {
     level: Level,
-    /// Grants and whether they end after one use.
     grants: Vec<(GrantId, bool)>,
     questions: HashMap<&'static str, (RequestId, Option<Answer>)>,
 }

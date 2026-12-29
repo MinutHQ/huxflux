@@ -1,4 +1,8 @@
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    env::join_paths,
+    path::{Path, PathBuf},
+};
 
 use huxflux_kernel::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -15,6 +19,62 @@ pub struct Harness {
     pub arguments: Vec<String>,
     #[serde(default)]
     pub environment: BTreeMap<String, String>,
+    /// The agent itself, if `program` only translates for it. We never install it.
+    #[serde(default)]
+    pub uses: Option<Uses>,
+    /// The agent's own command for signing in. Huxflux never sees the credentials.
+    #[serde(default)]
+    pub sign_in: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Uses {
+    pub program: String,
+    /// The environment variable that tells the translator where the agent is.
+    pub variable: String,
+}
+
+impl Harness {
+    /// Ready to start with what is installed in these folders. `None` if the agent isn't there.
+    pub async fn installed(&self, folders: &[PathBuf]) -> Result<Option<Self>> {
+        let mut ready = self.clone();
+        let agent = self.uses.as_ref().map_or(&self.program, |uses| &uses.program);
+        let Some(agent) = find(agent, folders).await else { return Ok(None) };
+        match &self.uses {
+            Some(uses) => {
+                ready.environment.insert(uses.variable.clone(), agent);
+                if let Some(program) = find(&self.program, folders).await {
+                    ready.program = program;
+                }
+            }
+            None => ready.program = agent,
+        }
+        // Many of these are scripts that look for their interpreter there.
+        let path = join_paths(folders)?.to_string_lossy().into_owned();
+        ready.environment.entry("PATH".into()).or_insert(path);
+        Ok(Some(ready))
+    }
+}
+
+async fn find(program: &str, folders: &[PathBuf]) -> Option<String> {
+    for folder in folders {
+        // Joining a full path gives that path.
+        let path = folder.join(program);
+        if can_run(&path).await {
+            return path.to_str().map(ToOwned::to_owned);
+        }
+    }
+    None
+}
+
+async fn can_run(path: &Path) -> bool {
+    let Ok(data) = tokio::fs::metadata(path).await else { return false };
+    #[cfg(unix)]
+    let is_allowed = std::os::unix::fs::PermissionsExt::mode(&data.permissions()) & 0o111 != 0;
+    #[cfg(not(unix))]
+    let is_allowed = true;
+    data.is_file() && is_allowed
 }
 
 /// The harnesses on this machine.
@@ -49,6 +109,15 @@ impl Harnesses {
         })
     }
 
+    /// Those whose agent is installed in one of these folders, ready to start.
+    pub async fn installed(&self, folders: &[PathBuf]) -> Result<Vec<Harness>> {
+        let mut found = Vec::new();
+        for harness in self.all() {
+            found.extend(harness.installed(folders).await?);
+        }
+        Ok(found)
+    }
+
     pub fn all(&self) -> impl Iterator<Item = &Harness> {
         self.0.values()
     }
@@ -67,6 +136,9 @@ mod tests {
         for harness in harnesses.all().filter(|harness| harness.program == "npx") {
             let package = harness.arguments.last().unwrap();
             assert!(package.trim_start_matches('@').contains('@'), "{package}");
+            // Otherwise the translator would download its own copy of the agent.
+            assert_eq!(harness.environment["npm_config_omit"], "optional");
+            assert!(harness.uses.is_some());
         }
     }
 

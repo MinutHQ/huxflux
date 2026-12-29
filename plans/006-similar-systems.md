@@ -17,6 +17,7 @@ Researched on 2026-12-28, to learn from others before building. **Read** means w
 | [Codex app](https://openai.com/index/codex-for-almost-everything/) | OpenAI's agent app | Previews of PDFs, spreadsheets, slides and documents. [iOS simulator](https://github.com/openai/plugins/tree/main/plugins/build-ios-apps) through a plugin. | Plugins | Reported |
 | [Cursor](https://cursor.com/changelog/02-24-26) | Editor and cloud agents | Videos, screenshots and logs that show the work | | Reported |
 | [Antigravity](https://antigravity.google/docs/artifacts/) | Google's agent app | Plans, walkthroughs, screenshots and recordings that people comment on | | Reported |
+| [Capy](https://docs.capy.ai/captains) | Hosted agents in cloud machines. A Captain runs a crew of threads. | | API, automations | Reported |
 | Conductor | Mac app for parallel agents | | | Reported |
 | [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) | Board for many agents | Browser preview | | Read: it is closing down |
 
@@ -47,6 +48,20 @@ Where our plan differs from what we read there:
 | **Customizing** | Replace the frontend or keep a fork | Plugins with server and client parts, so a fork is rarely needed |
 | **Artifact kinds** | Fixed: HTML and devices | Plugins can add kinds |
 | **Outside agents** | MCP | MCP, with Tasks and Events, and A2A |
+
+**Capy is the model for projects.** Its Captain is close to our leader. We could not open its documentation from here, so this comes from search results about it on 2026-12-29:
+
+| | Capy | Huxflux |
+|---|---|---|
+| **Who leads** | A Captain, advised to be one per project | The leader, exactly one per project |
+| **Waking up** | Once for several threads that finish close together | The same |
+| **What it remembers** | Its plan and rules, in its own Drive | The hub holds the plan, so another agent can take over |
+| **Limits** | Money with a hard stop, machines running at once, allowed models | Money, tokens or time; workers; machines and harnesses. **Allowed models are missing.** |
+| **Before spending** | One proposal with goal, limit and crew, approved by the user | Separate questions. **One proposal is better.** |
+| **What needs the user** | One "Needs you" list | Saved questions. **One list for all projects is missing.** |
+| **Where it runs** | Its cloud | The user's machines and their own cloud |
+
+The bold points are proposals for [003](./003-projects-and-terminology.md), not decisions yet.
 
 "Differs" means we found nothing about it in the pages we read, not that it is impossible there.
 

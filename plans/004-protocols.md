@@ -215,21 +215,28 @@ Commands: `prepare_workspace`, `start_turn`, `send_input`, `answer`, `stop_turn`
 
 Every harness is a program that speaks **ACP v1** over its input and output, whether it is built in, added by the user or part of a plugin. The runner has one ACP client and knows nothing about any particular harness.
 
-A harness is four lines of data: a name, a title, a program and its arguments.
+A harness is a small entry of data. Only the name, title and program are required.
 
 ```json
-{ "name": "claude", "title": "Claude Code", "program": "npx", "arguments": ["--yes", "@agentclientprotocol/claude-agent-acp@0.120.1"] }
+{
+  "name": "claude", "title": "Claude", "sign_in": "claude auth login",
+  "uses": { "program": "claude", "variable": "CLAUDE_CODE_EXECUTABLE" },
+  "program": "npx", "arguments": ["--yes", "@agentclientprotocol/claude-agent-acp@0.120.1"]
+}
 ```
 
-| Harness | How it speaks ACP | Sign-in, models and effort |
+| Harness | How it speaks ACP | Needs on the machine |
 |---|---|---|
-| **Claude Code** | The ACP project's adapter, which uses the Agent SDK | From the adapter |
-| **Codex** | The ACP project's adapter, which uses the Codex app server | From the adapter |
-| **Pi** | `pi-acp`, made by a third party | From the adapter |
-| **Antigravity** | Built in: `agy acp` | From the program |
-| **Gemini** | Built in: `gemini --acp` | From the program |
+| **Claude** | The ACP project's adapter, which uses the Agent SDK | `claude` |
+| **Codex** | The ACP project's adapter, which uses the Codex app server | `codex` |
+| **Pi** | `pi-acp`, made by a third party | `pi` |
+| **Antigravity** | Built in: `agy acp` | `agy` |
+| **Gemini** | Built in: `gemini --acp` | `gemini` |
 
-- **To add one,** add those four lines to the settings, or put them in a plugin. An agent that doesn't speak ACP needs a small program that translates. No Rust is needed for either.
+- **Nothing is bundled.** The runner looks for these programs on its machine or sandbox and offers only what it finds. An adapter is downloaded when its agent is first used, without the agent's own copy.
+- **The machine's sign-in is used,** so a subscription works and no API key is needed. Huxflux never reads, copies or stores credentials. If the agent isn't signed in, the app shows the command and can open a terminal for it, also in a sandbox.
+- **Claude subscriptions:** Anthropic [allows](https://code.claude.com/docs/en/legal-and-compliance) people to sign in to an unmodified Claude Code with their own plan, but tells products built on the Agent SDK to use API keys unless approved. We ask Anthropic before release. If the answer is no, only this entry changes.
+- **To add one,** add an entry to the settings, or put them in a plugin. An agent that doesn't speak ACP needs a small program that translates. No Rust is needed for either.
 - **Versions are exact,** so an adapter's new release can't change behaviour until we have tested it.
 - **What a harness can do** is read from its answers. Nothing checks its name.
 - **Models, effort and permission modes** are settings that the harness lists itself. Huxflux keeps no list of models.

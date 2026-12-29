@@ -48,6 +48,7 @@ enum Waiting {
 #[derive(Clone)]
 pub(crate) struct Connection {
     title: String,
+    sign_in: Option<String>,
     writer: mpsc::Sender<String>,
     waiting: Arc<Mutex<Requests>>,
     last_problem: Arc<Mutex<String>>,
@@ -56,6 +57,7 @@ pub(crate) struct Connection {
 /// Doesn't keep the program running.
 pub(crate) struct WeakConnection {
     title: String,
+    sign_in: Option<String>,
     writer: mpsc::WeakSender<String>,
     waiting: Arc<Mutex<Requests>>,
     last_problem: Arc<Mutex<String>>,
@@ -65,6 +67,7 @@ impl WeakConnection {
     pub(crate) fn upgrade(&self) -> Option<Connection> {
         Some(Connection {
             title: self.title.clone(),
+            sign_in: self.sign_in.clone(),
             writer: self.writer.upgrade()?,
             waiting: Arc::clone(&self.waiting),
             last_problem: Arc::clone(&self.last_problem),
@@ -110,6 +113,7 @@ impl Connection {
         let (sender, incoming) = mpsc::channel(QUEUE);
         let connection = Self {
             title: harness.title.clone(),
+            sign_in: harness.sign_in.clone(),
             writer,
             waiting: Arc::default(),
             last_problem: Arc::default(),
@@ -128,6 +132,7 @@ impl Connection {
     pub(crate) fn downgrade(&self) -> WeakConnection {
         WeakConnection {
             title: self.title.clone(),
+            sign_in: self.sign_in.clone(),
             writer: self.writer.downgrade(),
             waiting: Arc::clone(&self.waiting),
             last_problem: Arc::clone(&self.last_problem),
@@ -187,7 +192,8 @@ impl Connection {
 
     pub(crate) fn explain(&self, problem: &Problem) -> Error {
         if problem.code == SIGN_IN_REQUIRED {
-            let text = format!("Sign in to {} on this machine first.", self.title);
+            let how = self.sign_in.as_ref().map(|command| format!(" Run `{command}` there."));
+            let text = format!("Sign in to {} on its machine first.{}", self.title, how.unwrap_or_default());
             return Error::conflict("sign_in_required", text);
         }
         Error::conflict("harness_failed", format!("{} said: {}", self.title, problem.message))

@@ -8,6 +8,6 @@ mod harness_session;
 mod harness_settings;
 mod harness_transcript;
 
-pub use harness_definition::{Harness, Harnesses};
+pub use harness_definition::{Harness, Harnesses, Uses};
 pub use harness_session::{Added, Session, Start};
 pub use harness_transcript::{Ended, Output};

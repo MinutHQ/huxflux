@@ -1,32 +1,71 @@
 [
   {
     "name": "claude",
-    "title": "Claude Code",
+    "title": "Claude",
+    "sign_in": "claude auth login",
+    "uses": {
+      "program": "claude",
+      "variable": "CLAUDE_CODE_EXECUTABLE"
+    },
     "program": "npx",
-    "arguments": ["--yes", "@agentclientprotocol/claude-agent-acp@0.120.1"]
+    "arguments": [
+      "--yes",
+      "@agentclientprotocol/claude-agent-acp@0.120.1"
+    ],
+    "environment": {
+      "npm_config_omit": "optional"
+    }
   },
   {
     "name": "codex",
     "title": "Codex",
+    "sign_in": "codex login",
+    "uses": {
+      "program": "codex",
+      "variable": "CODEX_PATH"
+    },
     "program": "npx",
-    "arguments": ["--yes", "@agentclientprotocol/codex-acp@2.18.0"]
+    "arguments": [
+      "--yes",
+      "@agentclientprotocol/codex-acp@2.18.0"
+    ],
+    "environment": {
+      "npm_config_omit": "optional"
+    }
   },
   {
     "name": "pi",
     "title": "Pi",
+    "sign_in": "pi",
+    "uses": {
+      "program": "pi",
+      "variable": "PI_ACP_PI_COMMAND"
+    },
     "program": "npx",
-    "arguments": ["--yes", "pi-acp@0.0.36"]
+    "arguments": [
+      "--yes",
+      "pi-acp@0.0.36"
+    ],
+    "environment": {
+      "npm_config_omit": "optional"
+    }
   },
   {
     "name": "antigravity",
     "title": "Antigravity",
+    "sign_in": "agy",
     "program": "agy",
-    "arguments": ["acp"]
+    "arguments": [
+      "acp"
+    ]
   },
   {
     "name": "gemini",
     "title": "Gemini",
+    "sign_in": "gemini",
     "program": "gemini",
-    "arguments": ["--acp"]
+    "arguments": [
+      "--acp"
+    ]
   }
 ]

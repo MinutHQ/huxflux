@@ -2,7 +2,7 @@
 
 Runs coding agents. Every harness is a program that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) version 1 over its input and output. Nothing else in Huxflux knows which one is in use.
 
-**Public surface:** `Harness`, `Harnesses`, `Session`, `Start`, `Added`, `Output`, `Ended`.
+**Public surface:** `Harness`, `Uses`, `Harnesses`, `Session`, `Start`, `Added`, `Output`, `Ended`.
 
 ## Add a harness
 
@@ -12,7 +12,13 @@ Add an entry to `src/harnesses.json`. Plugins and the user's settings use the sa
 { "name": "mine", "title": "My agent", "program": "my-agent", "arguments": ["acp"] }
 ```
 
-If the agent doesn't speak ACP, write a small program that translates, in any language. The [official libraries](https://agentclientprotocol.com) do most of the work.
+If the agent doesn't speak ACP, `program` is a small translator, in any language, and `uses` names the agent. The [official libraries](https://agentclientprotocol.com) do most of the work.
+
+## Agents come from the machine
+
+- Huxflux ships no agents and installs none. `Harnesses::installed` finds those on the machine or in the sandbox, and only they are offered.
+- A translator is downloaded when its agent is first used, without the copy of the agent it normally brings.
+- The agent signs in with its own command (`sign_in`) and keeps its own credentials. Huxflux never reads, copies or stores them, and needs no API key.
 
 ## How it works
 
@@ -22,6 +28,7 @@ If the agent doesn't speak ACP, write a small program that translates, in any la
 
 ## Quirks
 
+- An API key in the environment, such as `ANTHROPIC_API_KEY`, can win over a subscription, as in a terminal.
 - ACP has no way yet to add a message to a running turn. The adapters for Claude, Codex and Pi share an extension, `_session/steering`. Without it, messages wait for the next turn.
 - An agent that can only load a conversation sends all of it again. That is thrown away.
 - `testkit` has a fake agent whose messages are scripts. It runs as a real program.

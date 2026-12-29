@@ -27,6 +27,8 @@ fn fake(quirks: &str) -> Harness {
         program: std::env::current_exe().unwrap().to_str().unwrap().into(),
         arguments: ARGUMENTS.map(Into::into).into(),
         environment: BTreeMap::from([(SWITCH.into(), quirks.into())]),
+        uses: None,
+        sign_in: Some("fake login".into()),
     }
 }
 
@@ -305,7 +307,9 @@ async fn settings_are_found_by_id_or_category() {
 #[tokio::test]
 async fn an_agent_that_cannot_start_says_why() {
     let options = || in_folder(&std::env::temp_dir());
-    assert_eq!(refused("signed-out", options()).await.code(), "sign_in_required");
+    let error = refused("signed-out", options()).await;
+    assert_eq!(error.code(), "sign_in_required");
+    assert_eq!(error.message(), "Sign in to Fake on its machine first. Run `fake login` there.");
     assert_eq!(refused("too-new", options()).await.code(), "harness_too_new");
     let missing = Harness { program: "huxflux-no-such-program".into(), ..fake("") };
     let error = Session::start(&missing, options()).await.err().unwrap();

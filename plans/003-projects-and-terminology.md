@@ -40,6 +40,8 @@ Everything else is optional and has a default: tasks, gates, budgets and policie
 | **Check** | An automated result for one commit, such as a test run | CI |
 | **Gate** | A condition for completing or merging a task: a command, a review or the user's approval | New |
 | **Policy** | What an agent may do, set per project or by the user's default | Permission mode, partly |
+| **Proposal** | What a leader wants to do in a project: goal, tasks, workers and limits. The user approves it as a whole. | New |
+| **Needs you** | The one list of everything that waits for the user | New |
 | **Grant** | Extra permission the user gave a leader or a worker on its own, usually in conversation | New |
 
 There is one agent type in code. Leader is a role on top of it, not another kind of agent. Child tabs, thread agents and forks become ordinary agents with a "started by" link.
@@ -69,6 +71,15 @@ draft ──start──▶ active ⇄ paused
 - **A worker becomes one:** the user promotes a worker that has been on its own. It keeps its conversation and becomes the leader.
 
 Pausing stops new turns and lets current ones finish. Cancelling stops them and keeps workspaces until the user removes them.
+
+### One proposal before the work starts
+
+The leader reads what it needs, then proposes the goal, the tasks, how many workers, which models, and a budget. The user approves it, changes it or answers in conversation.
+
+- **Approving starts the project** and sets its limits. Within them, the leader doesn't ask again to start workers.
+- **It is one question, not many.** Supervised and Collaborative projects need it. Autonomous projects start without one if the limits are already set.
+- **More than was approved needs a new proposal,** showing only what changes.
+- **Merging, pull requests and other actions** still follow the policy below.
 
 ## Life of a task
 
@@ -133,7 +144,7 @@ Three presets, and each action can be changed:
 
 | Action | Supervised | Collaborative (default) | Autonomous |
 |---|---|---|---|
-| Start workers, within limits | Ask | Always | Always |
+| Start workers, within the approved limits | Always | Always | Always |
 | Merge into the integration branch | Ask | Always | Always |
 | Open a pull request | Ask | If told | Always |
 | Merge into the main branch | Ask | If told | Always |
@@ -167,9 +178,11 @@ The reverse needs no check: when the user says "stop merging" or "ask me first",
 
 With "Ask", or "If told" without a grant, the hub saves a question for the user and the agent waits. The answer counts once, for exactly what was asked: approving the merge of one commit doesn't approve the next one.
 
+Everything that waits for the user is in **one list, "Needs you"**, across all projects and separate workers: proposals, questions, approvals, blocked tasks and agents that need signing in. Each can be answered there. It is a view of what the hub has already saved, so it can't disagree with the project or the conversation.
+
 ### Limits the hub always enforces
 
-Maximum workers, running at once and in total; budget in money, tokens or time; and which repositories, machines and harnesses may be used. At a limit, the project waits and the user is asked.
+Maximum workers, running at once and in total; budget in money, tokens or time; and which repositories, machines, harnesses and models may be used. At a limit, the project waits and the user is asked.
 
 ## Worked example
 

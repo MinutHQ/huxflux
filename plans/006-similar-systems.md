@@ -56,12 +56,10 @@ Where our plan differs from what we read there:
 | **Who leads** | A Captain, advised to be one per project | The leader, exactly one per project |
 | **Waking up** | Once for several threads that finish close together | The same |
 | **What it remembers** | Its plan and rules, in its own Drive | The hub holds the plan, so another agent can take over |
-| **Limits** | Money with a hard stop, machines running at once, allowed models | Money, tokens or time; workers; machines and harnesses. **Allowed models are missing.** |
-| **Before spending** | One proposal with goal, limit and crew, approved by the user | Separate questions. **One proposal is better.** |
-| **What needs the user** | One "Needs you" list | Saved questions. **One list for all projects is missing.** |
+| **Limits** | Money with a hard stop, machines running at once, allowed models | Money, tokens or time; workers; machines, harnesses and models |
+| **Before spending** | One proposal with goal, limit and crew, approved by the user | The same, taken from Capy |
+| **What needs the user** | One "Needs you" list | The same, across all projects and separate workers |
 | **Where it runs** | Its cloud | The user's machines and their own cloud |
-
-The bold points are proposals for [003](./003-projects-and-terminology.md), not decisions yet.
 
 "Differs" means we found nothing about it in the pages we read, not that it is impossible there.
 

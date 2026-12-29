@@ -14,7 +14,7 @@ We reuse a standard where one fits, and publish a small specification where none
 | Work that outlives one MCP call | MCP Tasks extension | Standard |
 | Something happened, in either direction | MCP Events extension | Standard, in beta |
 | Outside agent ⇄ our agents | A2A, to hand over work and talk about it | Standard |
-| Runner ⇄ harness | ACP, or a native adapter | Standard where it fits |
+| Runner ⇄ harness | ACP v1 over stdio | Standard, with one shared extension |
 | Hub ⇄ runner | Runner protocol | Ours |
 | Hub ⇄ plugin server part | Plugin protocol, JSON-RPC 2.0 over stdio | Ours, on a standard base |
 | Artifacts, between any server and client | [Open Artifacts](./007-open-artifacts-protocol.md) (working name) | Ours, made to be used by others |
@@ -213,10 +213,29 @@ Commands: `prepare_workspace`, `start_turn`, `send_input`, `answer`, `stop_turn`
 
 ## Harnesses
 
-Each harness has an adapter in the runner that turns its output into our events: text, thinking, tool call, tool result, question, usage and end of turn. The adapter also declares what the harness supports. No other code checks which harness is in use.
+Every harness is a program that speaks **ACP v1** over its input and output, whether it is built in, added by the user or part of a plugin. The runner has one ACP client and knows nothing about any particular harness.
 
-- **Claude Code:** a native adapter over its JSON streaming mode, because questions, messages sent mid-turn and background work depend on it.
-- **ACP agents:** one adapter covers any agent that speaks ACP v1. ACP v2 is in [preview](https://agentclientprotocol.com/announcements/acp-v2-preview) and is adopted once stable.
+A harness is four lines of data: a name, a title, a program and its arguments.
+
+```json
+{ "name": "claude", "title": "Claude Code", "program": "npx", "arguments": ["--yes", "@agentclientprotocol/claude-agent-acp@0.120.1"] }
+```
+
+| Harness | How it speaks ACP | Sign-in, models and effort |
+|---|---|---|
+| **Claude Code** | The ACP project's adapter, which uses the Agent SDK | From the adapter |
+| **Codex** | The ACP project's adapter, which uses the Codex app server | From the adapter |
+| **Pi** | `pi-acp`, made by a third party | From the adapter |
+| **Antigravity** | Built in: `agy acp` | From the program |
+| **Gemini** | Built in: `gemini --acp` | From the program |
+
+- **To add one,** add those four lines to the settings, or put them in a plugin. An agent that doesn't speak ACP needs a small program that translates. No Rust is needed for either.
+- **Versions are exact,** so an adapter's new release can't change behaviour until we have tested it.
+- **What a harness can do** is read from its answers. Nothing checks its name.
+- **Models, effort and permission modes** are settings that the harness lists itself. Huxflux keeps no list of models.
+- **One addition to ACP:** a message for the running turn uses `_session/steering`, which the adapters for Claude, Codex and Pi already share. Without it, the message waits for the next turn.
+- **Idle programs are ended** and the conversation is resumed when the next message arrives. An idle Claude session takes about 250 MB and Pi about 140 MB, so 200 of them would not fit on most machines.
+- **ACP v2** is in [preview](https://agentclientprotocol.com/announcements/acp-v2-preview) and is adopted once stable. The adapters for Claude and Codex already speak both.
 - **ACP is not used between hub and runner:** its [only defined transport is stdio](https://agentclientprotocol.com/protocol/v2/transports), and it has no concept of machines, leases or replay.
 
 ## Plugins
@@ -259,7 +278,7 @@ The server part provides one or more of these:
 | **Artifact kind** | Adds a kind of artifact and how it is shown. See [005](./005-artifacts.md#custom-kinds). |
 | **Hook** | Reacts to events, or approves or refuses an action before it happens |
 | **Version control** | Adds a system other than Git. Runs next to the runner. |
-| **Harness** | Adds a coding agent that doesn't speak ACP. Runs next to the runner. |
+| **Harness** | Adds a coding agent: a program that speaks ACP. Runs next to the runner. |
 
 Agent tools need no plugin type, because any MCP server can be added to a project.
 

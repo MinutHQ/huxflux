@@ -67,7 +67,7 @@ crates/
   git/               Git, following that standard
   live/              Passes on video and input of simulators and other live artifacts
   watcher/           Says which files changed. Knows nothing about version control.
-  harness/           Adapters for Claude Code, Codex and ACP agents. Used by the runner.
+  harness/           Runs coding agents over ACP. Which ones there are is data. Used by the runner.
   runner/            Runner process
   cli/               The `huxflux` binary
   testkit/           Fake harness, fake runner, temporary store. Dev-dependency only.
@@ -372,7 +372,7 @@ One `huxflux` binary contains the hub, runner and CLI. It is published for macOS
 
 ## Build order
 
-1. **Foundation:** `kernel`, `protocol`, `store`, `policy`, `machines`, `workspaces`, `agents`, a runner and the Claude adapter. One agent runs end to end and survives a hub restart. Performance budgets are met.
+1. **Foundation:** `kernel`, `protocol`, `store`, `policy`, `machines`, `workspaces`, `agents`, a runner and the harnesses. One agent runs end to end and survives a hub restart. Performance budgets are met.
    Then `artifacts` with documents and web pages, which needs only agents.
 2. **Projects:** `tasks` and `projects`, with a leader and workers. Artifacts as evidence for tasks.
 3. **Extension:** live artifacts with the iOS simulator, `plugins` including new artifact kinds, the first cloud sandbox provider, Codex and ACP agents, Jujutsu, GitHub and GitLab as code host plugins, outside agents over MCP (with Tasks and Events) and A2A.
@@ -384,5 +384,5 @@ The repository rules in `CLAUDE.md` gain a Rust section in step 1, together with
 
 - **MCP Events is in beta** and may still break. We isolate it in one module, and nothing in steps 1 and 2 depends on it.
 - **Reaching sandboxes from a laptop behind a home network.** The runner protocol lets either side start the connection. Step 1 tests both.
-- **Claude Code changes its output format.** Only its adapter in `harness` knows the format, and recorded sessions catch differences.
+- **We depend on adapters made by others** for Claude Code, Codex and Pi. Their versions are exact, the first two are run by the ACP project, and any of them can be replaced by changing one entry.
 - **Two servers in one repository until cutover.** `apps/server` gets fixes only, so nothing is built twice.

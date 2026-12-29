@@ -1,0 +1,32 @@
+[
+  {
+    "name": "claude",
+    "title": "Claude Code",
+    "program": "npx",
+    "arguments": ["--yes", "@agentclientprotocol/claude-agent-acp@0.120.1"]
+  },
+  {
+    "name": "codex",
+    "title": "Codex",
+    "program": "npx",
+    "arguments": ["--yes", "@agentclientprotocol/codex-acp@2.18.0"]
+  },
+  {
+    "name": "pi",
+    "title": "Pi",
+    "program": "npx",
+    "arguments": ["--yes", "pi-acp@0.0.36"]
+  },
+  {
+    "name": "antigravity",
+    "title": "Antigravity",
+    "program": "agy",
+    "arguments": ["acp"]
+  },
+  {
+    "name": "gemini",
+    "title": "Gemini",
+    "program": "gemini",
+    "arguments": ["--acp"]
+  }
+]

@@ -1,0 +1,27 @@
+# harness
+
+Runs coding agents. Every harness is a program that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) version 1 over its input and output. Nothing else in Huxflux knows which one is in use.
+
+**Public surface:** `Harness`, `Harnesses`, `Session`, `Start`, `Added`, `Output`, `Ended`.
+
+## Add a harness
+
+Add an entry to `src/harnesses.json`. Plugins and the user's settings use the same format, and an entry with a known name replaces that one.
+
+```json
+{ "name": "mine", "title": "My agent", "program": "my-agent", "arguments": ["acp"] }
+```
+
+If the agent doesn't speak ACP, write a small program that translates, in any language. The [official libraries](https://agentclientprotocol.com) do most of the work.
+
+## How it works
+
+- One program runs one conversation. It ends when the `Session` is dropped, and is killed if it doesn't.
+- Models, effort and permission modes come from the agent as settings, so there is no list of models here.
+- What the agent can do is read from its first answer, never from its name.
+
+## Quirks
+
+- ACP has no way yet to add a message to a running turn. The adapters for Claude, Codex and Pi share an extension, `_session/steering`. Without it, messages wait for the next turn.
+- An agent that can only load a conversation sends all of it again. That is thrown away.
+- `testkit` has a fake agent whose messages are scripts. It runs as a real program.

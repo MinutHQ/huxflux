@@ -7,6 +7,7 @@
     reason = "a failed test should stop here"
 )]
 
+pub mod fake_agent;
 mod hub;
 mod runner;
 pub mod version_control;

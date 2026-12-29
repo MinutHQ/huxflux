@@ -1,0 +1,264 @@
+//! Messages to and from one agent program, as lines of JSON.
+
+use std::{
+    collections::HashMap,
+    io,
+    path::Path,
+    process::Stdio,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
+
+use huxflux_kernel::{Error, Result};
+use serde_json::{Value, json};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    process::{Child, ChildStderr, ChildStdin, ChildStdout, Command},
+    sync::{mpsc, oneshot},
+    task::JoinHandle,
+    time::timeout,
+};
+
+use crate::{
+    acp_messages::{Message, Problem, SIGN_IN_REQUIRED},
+    harness_definition::Harness,
+};
+
+const QUEUE: usize = 64;
+/// How long a program may take to end by itself before it is killed.
+const GOODBYE: Duration = Duration::from_secs(5);
+const STUCK: Duration = Duration::from_secs(30);
+const LAST_WORDS: Duration = Duration::from_secs(1);
+
+type Answer = std::result::Result<Value, Problem>;
+
+/// What the agent sends on its own, or in answer to `start_request`. In the order it was sent.
+#[derive(Debug)]
+pub(crate) enum Incoming {
+    Request { id: Value, method: String, params: Value },
+    Notice { method: String, params: Value },
+    Answer(Answer),
+}
+
+enum Waiting {
+    Caller(oneshot::Sender<Answer>),
+    InOrder,
+}
+
+#[derive(Clone)]
+pub(crate) struct Connection {
+    title: String,
+    writer: mpsc::Sender<String>,
+    waiting: Arc<Mutex<Requests>>,
+    last_problem: Arc<Mutex<String>>,
+}
+
+/// Doesn't keep the program running.
+pub(crate) struct WeakConnection {
+    title: String,
+    writer: mpsc::WeakSender<String>,
+    waiting: Arc<Mutex<Requests>>,
+    last_problem: Arc<Mutex<String>>,
+}
+
+impl WeakConnection {
+    pub(crate) fn upgrade(&self) -> Option<Connection> {
+        Some(Connection {
+            title: self.title.clone(),
+            writer: self.writer.upgrade()?,
+            waiting: Arc::clone(&self.waiting),
+            last_problem: Arc::clone(&self.last_problem),
+        })
+    }
+}
+
+#[derive(Default)]
+struct Requests {
+    next: u64,
+    closed: bool,
+    open: HashMap<u64, Waiting>,
+}
+
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Connection {
+    /// The program ends when the connection and all its copies are dropped.
+    pub(crate) fn open(harness: &Harness, folder: &Path) -> Result<(Self, mpsc::Receiver<Incoming>)> {
+        let mut child = Command::new(&harness.program)
+            .args(&harness.arguments)
+            .envs(&harness.environment)
+            .current_dir(folder)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::NotFound if folder.is_dir() => {
+                    let text =
+                        format!("{} needs {}, which is not installed.", harness.title, harness.program);
+                    Error::not_found("harness_missing", text)
+                }
+                io::ErrorKind::NotFound => {
+                    Error::not_found("workspace_missing", "The workspace's folder is gone.")
+                }
+                _ => error.into(),
+            })?;
+        let (writer, lines) = mpsc::channel(QUEUE);
+        let (sender, incoming) = mpsc::channel(QUEUE);
+        let connection = Self {
+            title: harness.title.clone(),
+            writer,
+            waiting: Arc::default(),
+            last_problem: Arc::default(),
+        };
+        let (Some(input), Some(output), Some(problems)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            return Err(Error::internal(io::Error::other("the program has no input or output")));
+        };
+        tokio::spawn(write_lines(input, lines, child));
+        let problems = tokio::spawn(remember_last(problems, Arc::clone(&connection.last_problem)));
+        tokio::spawn(read_messages(output, problems, Arc::clone(&connection.waiting), sender));
+        Ok((connection, incoming))
+    }
+
+    pub(crate) fn downgrade(&self) -> WeakConnection {
+        WeakConnection {
+            title: self.title.clone(),
+            writer: self.writer.downgrade(),
+            waiting: Arc::clone(&self.waiting),
+            last_problem: Arc::clone(&self.last_problem),
+        }
+    }
+
+    pub(crate) async fn request(&self, method: &str, params: Value, limit: Duration) -> Result<Value> {
+        let (sender, answer) = oneshot::channel();
+        self.send_request(method, &params, Waiting::Caller(sender)).await?;
+        match timeout(limit, answer).await {
+            Ok(Ok(Ok(result))) => Ok(result),
+            Ok(Ok(Err(problem))) => Err(self.explain(&problem)),
+            Ok(Err(_)) => Err(self.ended()),
+            Err(_) => {
+                let text = format!("{} did not answer in time.", self.title);
+                Err(Error::conflict("took_too_long", text))
+            }
+        }
+    }
+
+    /// The answer arrives as `Incoming::Answer`, after everything that was sent before it.
+    pub(crate) async fn start_request(&self, method: &str, params: Value) -> Result<()> {
+        self.send_request(method, &params, Waiting::InOrder).await
+    }
+
+    async fn send_request(&self, method: &str, params: &Value, waiting: Waiting) -> Result<()> {
+        let id = {
+            let mut requests = lock(&self.waiting);
+            if requests.closed {
+                drop(requests);
+                return Err(self.ended());
+            }
+            requests.next += 1;
+            let id = requests.next;
+            requests.open.insert(id, waiting);
+            id
+        };
+        self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })).await
+    }
+
+    pub(crate) async fn notify(&self, method: &str, params: Value) -> Result<()> {
+        self.send(&json!({ "jsonrpc": "2.0", "method": method, "params": params })).await
+    }
+
+    pub(crate) async fn answer(&self, id: &Value, result: Value) -> Result<()> {
+        self.send(&json!({ "jsonrpc": "2.0", "id": id, "result": result })).await
+    }
+
+    pub(crate) async fn refuse(&self, id: &Value, code: i64, message: &str) -> Result<()> {
+        let error = json!({ "code": code, "message": message });
+        self.send(&json!({ "jsonrpc": "2.0", "id": id, "error": error })).await
+    }
+
+    async fn send(&self, message: &Value) -> Result<()> {
+        self.writer.send(format!("{message}\n")).await.map_err(|_| self.ended())
+    }
+
+    pub(crate) fn explain(&self, problem: &Problem) -> Error {
+        if problem.code == SIGN_IN_REQUIRED {
+            let text = format!("Sign in to {} on this machine first.", self.title);
+            return Error::conflict("sign_in_required", text);
+        }
+        Error::conflict("harness_failed", format!("{} said: {}", self.title, problem.message))
+    }
+
+    pub(crate) fn ended(&self) -> Error {
+        let last = lock(&self.last_problem).clone();
+        let text = format!("{} stopped working. {last}", self.title);
+        Error::conflict("harness_ended", text.trim_end())
+    }
+}
+
+/// Owns the program. When nobody can send any more, its input is closed, which tells it to end.
+async fn write_lines(mut input: ChildStdin, mut lines: mpsc::Receiver<String>, mut child: Child) {
+    while let Some(line) = lines.recv().await {
+        // A program that has stopped reading must not keep us from ending it.
+        if !matches!(timeout(STUCK, input.write_all(line.as_bytes())).await, Ok(Ok(()))) {
+            break;
+        }
+    }
+    drop(input);
+    lines.close();
+    // If it is still running after this, it is killed when `child` is dropped.
+    drop(timeout(GOODBYE, child.wait()).await);
+}
+
+async fn read_messages(
+    output: ChildStdout,
+    problems: JoinHandle<()>,
+    waiting: Arc<Mutex<Requests>>,
+    sender: mpsc::Sender<Incoming>,
+) {
+    let mut lines = BufReader::new(output).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        // Some programs print other things too, such as a notice about an update.
+        let Ok(message) = serde_json::from_str::<Message>(&line) else { continue };
+        let incoming = match (message.method, message.id) {
+            (Some(method), Some(id)) => Incoming::Request { id, method, params: message.params },
+            (Some(method), None) => Incoming::Notice { method, params: message.params },
+            (None, id) => {
+                let answer = message.error.map_or(Ok(message.result), Err);
+                let id = id.as_ref().and_then(Value::as_u64);
+                let request = id.and_then(|id| lock(&waiting).open.remove(&id));
+                match request {
+                    Some(Waiting::InOrder) => Incoming::Answer(answer),
+                    Some(Waiting::Caller(caller)) => {
+                        // The caller may have given up.
+                        drop(caller.send(answer));
+                        continue;
+                    }
+                    None => continue,
+                }
+            }
+        };
+        if sender.send(incoming).await.is_err() {
+            break;
+        }
+    }
+    // What it printed last may explain why it ended.
+    drop(timeout(LAST_WORDS, problems).await);
+    // Everyone still waiting is told that no answer will come.
+    let mut requests = lock(&waiting);
+    requests.closed = true;
+    requests.open.clear();
+}
+
+async fn remember_last(problems: ChildStderr, last: Arc<Mutex<String>>) {
+    let mut lines = BufReader::new(problems).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        if !line.trim().is_empty() {
+            line.trim().clone_into(&mut lock(&last));
+        }
+    }
+}

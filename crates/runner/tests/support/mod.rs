@@ -1,0 +1,218 @@
+//! A real hub and a real runner. Only the agent is fake, and it runs as a real program.
+
+#![allow(dead_code, reason = "each test file uses its own part")]
+
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+use huxflux_agents::{
+    Activity, AgentsListener, Delivery, Entry, NewAgent, NewMessage, agent, create_agent, send_message,
+    transcript,
+};
+use huxflux_harness::{Harness, Harnesses};
+use huxflux_kernel::{AgentId, EntryId, MachineId, Result, Supervisor};
+use huxflux_policy::{Attempted, Caller};
+use huxflux_runner::{Channel, Ended, Runner, Setup, Timing};
+use huxflux_testkit::{
+    Hub,
+    fake_agent::{ARGUMENTS, SWITCH},
+};
+use tempfile::TempDir;
+use tokio::{
+    process::Command,
+    task::JoinHandle,
+    time::{sleep, timeout},
+};
+use tokio_util::sync::CancellationToken;
+
+pub(crate) const SOON: Duration = Duration::from_secs(20);
+
+fn fake(name: &str, quirks: &str) -> Harness {
+    Harness {
+        name: name.into(),
+        title: "Fake".into(),
+        program: std::env::current_exe().unwrap().to_str().unwrap().into(),
+        arguments: ARGUMENTS.map(Into::into).into(),
+        environment: BTreeMap::from([(SWITCH.into(), quirks.into())]),
+        uses: None,
+        install: None,
+        sign_in: Some("fake login".into()),
+    }
+}
+
+pub(crate) fn setup(home: &Path, quirks: &str) -> Setup {
+    let missing =
+        Harness { program: "not-here".into(), install: Some("get it".into()), ..fake("missing", "") };
+    let mut harnesses = Harnesses::built_in().unwrap();
+    harnesses.add(&serde_json::to_string(&[fake("fake", quirks), missing]).unwrap()).unwrap();
+    // So that the tests don't depend on what this computer has.
+    let path = vec![home.join("no-programs")];
+    Setup { grace: Duration::from_millis(500), ..Setup::new(home.join("huxflux"), path, harnesses) }
+}
+
+pub(crate) struct Process {
+    pub(crate) runner: Runner,
+    stop: CancellationToken,
+    service: JoinHandle<anyhow::Result<()>>,
+}
+
+impl Process {
+    pub(crate) fn start(setup: Setup) -> Self {
+        let (runner, service) = Runner::open(setup).unwrap();
+        let stop = CancellationToken::new();
+        let stopped = stop.clone().cancelled_owned();
+        let service = tokio::spawn(Supervisor::new(SOON).with(service).run(stopped));
+        Self { runner, stop, service }
+    }
+
+    pub(crate) async fn end(self) {
+        self.stop.cancel();
+        drop(self.runner);
+        self.service.await.unwrap().unwrap();
+    }
+}
+
+pub(crate) struct Machine {
+    pub(crate) hub: Hub,
+    pub(crate) id: MachineId,
+    pub(crate) files: TempDir,
+    setup: Setup,
+    process: Option<Process>,
+    connection: JoinHandle<Result<Ended>>,
+}
+
+impl Machine {
+    pub(crate) async fn start(quirks: &str, change: impl FnOnce(&mut Setup)) -> Self {
+        let migrations = [
+            huxflux_policy::MIGRATIONS,
+            huxflux_machines::MIGRATIONS,
+            huxflux_workspaces::MIGRATIONS,
+            huxflux_agents::MIGRATIONS,
+        ];
+        let hub = huxflux_testkit::hub(&migrations, AgentsListener);
+        let id = hub.pair().await;
+        let files = TempDir::new().unwrap();
+        let mut setup = setup(files.path(), quirks);
+        change(&mut setup);
+        let process = Process::start(setup.clone());
+        let connection = connect(&hub, id, &process.runner);
+        Self { hub, id, files, setup, process: Some(process), connection }
+    }
+
+    pub(crate) async fn cut(&mut self) {
+        self.connection.abort();
+        (&mut self.connection).await.unwrap_err();
+    }
+
+    pub(crate) fn reconnect(&mut self) {
+        self.connection = connect(&self.hub, self.id, &self.process.as_ref().unwrap().runner);
+    }
+
+    /// As if the runner or its machine had stopped and started again.
+    pub(crate) async fn restart(&mut self) {
+        self.cut().await;
+        self.process.take().unwrap().end().await;
+        self.process = Some(Process::start(self.setup.clone()));
+        self.reconnect();
+    }
+
+    pub(crate) async fn try_create(&self, new: NewAgent) -> AgentId {
+        match self.hub.write(move |tx| create_agent(tx, Caller::User, new)).await.unwrap() {
+            Attempted::Done(id) => id,
+            Attempted::NotAllowed(decision) => panic!("{decision:?}"),
+        }
+    }
+
+    pub(crate) fn new_agent(&self) -> NewAgent {
+        NewAgent {
+            name: "worker".into(),
+            harness: "fake".into(),
+            machine: self.id,
+            repository: None,
+            base: None,
+            direct: false,
+        }
+    }
+
+    pub(crate) async fn agent(&self) -> AgentId {
+        self.try_create(self.new_agent()).await
+    }
+
+    pub(crate) async fn send(&self, to: AgentId, text: &str, delivery: Delivery) -> EntryId {
+        let new = NewMessage { text: text.into(), delivery, key: None };
+        self.hub.write(move |tx| send_message(tx, Caller::User, to, new)).await.unwrap()
+    }
+
+    pub(crate) async fn say(&self, to: AgentId, text: &str) -> EntryId {
+        self.send(to, text, Delivery::NextTurn).await
+    }
+
+    pub(crate) async fn activity(&self, id: AgentId) -> Activity {
+        self.hub.read(move |connection| agent(connection, id)).await.activity
+    }
+
+    pub(crate) async fn until_activity(&self, id: AgentId, wanted: Activity) {
+        let waiting = async {
+            while self.activity(id).await != wanted {
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+        assert!(timeout(SOON, waiting).await.is_ok(), "{:?}, not {wanted:?}", self.activity(id).await);
+    }
+
+    /// Oldest first.
+    pub(crate) async fn transcript(&self, id: AgentId) -> Vec<Entry> {
+        let mut entries = self.hub.read(move |connection| transcript(connection, id, None, 1000)).await;
+        entries.reverse();
+        entries
+    }
+
+    pub(crate) async fn texts(&self, id: AgentId) -> Vec<String> {
+        let entries = self.transcript(id).await;
+        entries.iter().map(|entry| entry.content["text"].as_str().unwrap_or("-").to_owned()).collect()
+    }
+
+    pub(crate) async fn until_texts(&self, id: AgentId, wanted: &[&str]) {
+        let waiting = async {
+            while self.texts(id).await != wanted {
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+        assert!(timeout(SOON, waiting).await.is_ok(), "{:?}, not {wanted:?}", self.texts(id).await);
+    }
+
+    /// How the newest turn ended, with the reason if it failed.
+    pub(crate) async fn outcome(&self, id: AgentId) -> (String, Option<String>) {
+        self.until_activity(id, Activity::Idle).await;
+        let sql = "SELECT state, failure_code FROM agents_turns WHERE agent = ?1 ORDER BY id DESC LIMIT 1";
+        let read = move |connection: &rusqlite::Connection| {
+            Ok(connection.query_row(sql, [id.to_string()], |row| Ok((row.get(0)?, row.get(1)?)))?)
+        };
+        self.hub.read(read).await
+    }
+}
+
+fn connect(hub: &Hub, machine: MachineId, runner: &Runner) -> JoinHandle<Result<Ended>> {
+    let (outgoing, incoming) = hub.open(machine);
+    let runner = runner.clone();
+    tokio::spawn(async move { runner.serve(Channel { incoming, outgoing }, Timing::default()).await })
+}
+
+pub(crate) async fn git(folder: &Path, arguments: &[&str]) -> String {
+    let who = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
+    let output = Command::new("git").current_dir(folder).args(who).args(arguments).output().await.unwrap();
+    assert!(output.status.success(), "{arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8(output.stdout).unwrap().trim_end().to_owned()
+}
+
+pub(crate) async fn repository(at: PathBuf) -> PathBuf {
+    tokio::fs::create_dir_all(&at).await.unwrap();
+    git(&at, &["init", "--quiet", "--initial-branch=main"]).await;
+    tokio::fs::write(at.join("a.txt"), "a\n").await.unwrap();
+    git(&at, &["add", "--all"]).await;
+    git(&at, &["commit", "--quiet", "--message", "first"]).await;
+    at
+}

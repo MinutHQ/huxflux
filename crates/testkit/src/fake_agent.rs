@@ -115,6 +115,9 @@ impl Agent {
         let (id, params) = (&message["id"], &message["params"]);
         match message["method"].as_str().unwrap_or_default() {
             "initialize" => {
+                if self.has("slow-start") {
+                    sleep(Duration::from_secs(60));
+                }
                 let mut sessions = json!({});
                 if !self.has("no-resume") {
                     sessions["resume"] = json!({});

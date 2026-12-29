@@ -18,8 +18,8 @@ pub fn react(tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result
     let reply = if event.kind == COMMAND_FAILED {
         Reply::Failed(event.content()?)
     } else if workspace.state == WorkspaceState::Preparing {
-        let WorkspacePrepared { folder } = event.content()?;
-        Reply::Prepared { folder }
+        let WorkspacePrepared { folder, line } = event.content()?;
+        Reply::Prepared { folder, line }
     } else {
         Reply::Removed
     };

@@ -30,7 +30,7 @@ pub struct Hello {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RunnerEvent {
-    /// Always increases. A gap means the runner dropped streamed text to save disk space.
+    /// Always increases.
     pub seq: u64,
     pub kind: String,
     /// The command this is the result of.

@@ -2,7 +2,7 @@ use std::{path::Path, sync::Arc};
 
 use huxflux_kernel::{Error, Result};
 
-use crate::VersionControl;
+use crate::{Capability, VersionControl};
 
 /// The systems on this machine. The first that recognises a folder wins.
 #[derive(Clone)]
@@ -20,6 +20,15 @@ impl Systems {
             }
         }
         Err(Error::not_found("repository_missing", format!("There is no folder at {}.", folder.display())))
+    }
+
+    /// With the first system that can. None of them can tell from the address alone.
+    pub async fn download(&self, url: &str, folder: &Path) -> Result<()> {
+        let system =
+            self.0.iter().find(|system| system.can(Capability::Download)).ok_or_else(|| {
+                Error::conflict("not_supported", "This machine can't download repositories.")
+            })?;
+        system.download(url, folder).await
     }
 
     pub fn named(&self, name: &str) -> Result<Arc<dyn VersionControl>> {

@@ -13,10 +13,14 @@ pub const ANSWER: &str = "answer";
 pub const STOP_TURN: &str = "stop_turn";
 
 pub const TURN_ENTRY: &str = "turn.entry";
+pub const TURN_TEXT: &str = "turn.text";
 pub const TURN_ASKED: &str = "turn.asked";
+pub const TURN_WITHDRAWN: &str = "turn.withdrawn";
 pub const TURN_ENDED: &str = "turn.ended";
-/// Must be the first event after the runner starts or connects.
+/// Sent after every connect, before anything that happens later.
 pub const RUNNING: &str = "runner.running";
+/// Which agents this machine has. Sent after every connect.
+pub const HARNESSES: &str = "runner.harnesses";
 
 /// Content of a `command.failed` event.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -48,6 +52,9 @@ pub struct RepositorySource {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkspacePrepared {
     pub folder: String,
+    /// The line it is on, such as a branch.
+    #[serde(default)]
+    pub line: Option<String>,
 }
 
 /// Succeeds if there is nothing to remove. Fails if changes would be lost and `discard_changes` is false.
@@ -57,7 +64,7 @@ pub struct RemoveWorkspace {
     pub discard_changes: bool,
 }
 
-/// Done once the harness has accepted the message.
+/// Done once the harness is ready. If the message then can't be given to it, the turn ends as failed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StartTurn {
     pub turn: TurnId,
@@ -101,6 +108,7 @@ pub struct StopTurn {
     pub turn: TurnId,
 }
 
+/// An item for the transcript. One with a known ID replaces that one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnEntry {
     pub turn: TurnId,
@@ -109,11 +117,26 @@ pub struct TurnEntry {
     pub content: Value,
 }
 
+/// More text at the end of the `text` in an item.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TurnText {
+    pub turn: TurnId,
+    pub id: EntryId,
+    pub text: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnAsked {
     pub turn: TurnId,
     pub question: RequestId,
     pub content: Value,
+}
+
+/// The agent no longer needs the answer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TurnWithdrawn {
+    pub turn: TurnId,
+    pub question: RequestId,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,6 +151,22 @@ pub enum Outcome {
     Finished,
     Stopped,
     Failed(Failure),
+}
+
+/// Content of `runner.harnesses`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KnownHarnesses {
+    pub harnesses: Vec<KnownHarness>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct KnownHarness {
+    pub name: String,
+    pub title: String,
+    pub installed: bool,
+    /// Commands for the user to run in a terminal on that machine.
+    pub install: Option<String>,
+    pub sign_in: Option<String>,
 }
 
 /// Content of `runner.running`: every turn that is running at this point in the event stream.

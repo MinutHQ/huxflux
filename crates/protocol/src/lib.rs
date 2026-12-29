@@ -10,8 +10,8 @@ pub use runner::{
     RunnerMessage,
 };
 pub use runner_work::{
-    ANSWER, Failure, GiveAnswer, Input, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, REMOVE_WORKSPACE,
-    RUNNING, RemoveWorkspace, RepositorySource, Running, SEND_INPUT, START_TURN, STOP_TURN, SendInput,
-    StartTurn, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TurnAsked, TurnEnded, TurnEntry, TurnStarted,
-    WorkspacePrepared,
+    ANSWER, Failure, GiveAnswer, HARNESSES, Input, KnownHarness, KnownHarnesses, Outcome, PREPARE_WORKSPACE,
+    PrepareWorkspace, REMOVE_WORKSPACE, RUNNING, RemoveWorkspace, RepositorySource, Running, SEND_INPUT,
+    START_TURN, STOP_TURN, SendInput, StartTurn, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT,
+    TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn, WorkspacePrepared,
 };

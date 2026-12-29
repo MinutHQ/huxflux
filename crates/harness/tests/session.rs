@@ -28,6 +28,7 @@ fn fake(quirks: &str) -> Harness {
         arguments: ARGUMENTS.map(Into::into).into(),
         environment: BTreeMap::from([(SWITCH.into(), quirks.into())]),
         uses: None,
+        install: None,
         sign_in: Some("fake login".into()),
     }
 }

@@ -61,4 +61,13 @@ CREATE TABLE agents_entries (
     content TEXT
 ) STRICT;
 
+-- Text that arrived after its entry. Adding a row is cheap, however long the text gets.
+CREATE TABLE agents_entry_text (
+    position INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry TEXT NOT NULL REFERENCES agents_entries (id) ON DELETE CASCADE,
+    text TEXT NOT NULL
+) STRICT;
+
+CREATE INDEX agents_entry_text_in_order ON agents_entry_text (entry, position);
+
 CREATE INDEX agents_entries_in_order ON agents_entries (agent, position);

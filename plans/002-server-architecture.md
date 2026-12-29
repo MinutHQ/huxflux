@@ -204,7 +204,7 @@ SQLite, with one writer.
 - **Tables hold current state.** Every change also adds a numbered event to an event log in the same transaction. State and events cannot disagree, and we avoid rebuilding state from old events.
 - **All writes go through one task that groups them into batches.** In a synthetic test, batching cut a Node version of the event-saving loop from about 50 s to 5.4 s for 500,000 events.
 - **Reads** use separate connections and never wait for the writer.
-- **Text being streamed is not saved piece by piece.** It goes to connected clients immediately, and is saved when the block finishes, with a checkpoint every few seconds.
+- **Text being streamed is added piece by piece,** as new rows, so a long text doesn't make each piece slower. Pieces that wait together are joined into one.
 - **Each feature owns its tables.** Another feature's data is read through its public queries. This replaces today's `agents` table, whose columns include pull requests, tasks, monitoring and a proxy setting.
 - **Old events are pruned.** A client that asks for a pruned event is told to reload.
 

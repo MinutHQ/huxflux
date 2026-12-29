@@ -142,7 +142,7 @@ pub(crate) fn save(connection: &Connection, workspace: &Workspace, command: Opti
         "INSERT INTO workspaces
          (id, machine, repository, line, base, state, command, folder, failure_code, failure_message, used_folder)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-         ON CONFLICT (id) DO UPDATE SET state = excluded.state, command = excluded.command,
+         ON CONFLICT (id) DO UPDATE SET line = excluded.line, state = excluded.state, command = excluded.command,
          folder = excluded.folder, failure_code = excluded.failure_code,
          failure_message = excluded.failure_message",
         params![

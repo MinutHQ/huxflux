@@ -5,7 +5,7 @@ mod support;
 use huxflux_agents::{Activity, answer_question, open_questions};
 use huxflux_kernel::{RequestId, TurnId};
 use huxflux_policy::Caller;
-use huxflux_protocol::{ANSWER, GiveAnswer, Outcome, TURN_ASKED, TurnAsked};
+use huxflux_protocol::{ANSWER, GiveAnswer, Outcome, TURN_ASKED, TURN_WITHDRAWN, TurnAsked, TurnWithdrawn};
 use huxflux_testkit::{Hub, Runner};
 use serde_json::json;
 use support::{activity, as_agent, end, hub, working_agent};
@@ -50,4 +50,29 @@ async fn a_question_from_an_ended_turn_is_closed() {
     end(&mut runner, turn, Outcome::Finished).await;
     assert_eq!(answer(&hub, question, "a").await, Err("turn_ended"));
     assert_eq!(hub.read(move |connection| open_questions(connection, agent)).await, []);
+}
+
+#[tokio::test]
+async fn the_agent_can_take_its_question_back() {
+    let hub = hub();
+    let (agent, mut runner, turn) = working_agent(&hub).await;
+    let (first, second) = (ask(&mut runner, turn).await, ask(&mut runner, turn).await);
+    let withdraw = |question| TurnWithdrawn { turn, question };
+    runner.say(TURN_WITHDRAWN, &withdraw(first)).await;
+    assert_eq!(activity(&hub, agent).await, Activity::WaitingForUser);
+    assert_eq!(answer(&hub, first, "a").await, Err("already_answered"));
+    runner.say(TURN_WITHDRAWN, &withdraw(second)).await;
+    runner.say(TURN_WITHDRAWN, &withdraw(second)).await;
+    assert_eq!(activity(&hub, agent).await, Activity::Working);
+}
+
+#[tokio::test]
+async fn an_answer_stays_when_the_agent_takes_the_question_back_too_late() {
+    let hub = hub();
+    let (agent, mut runner, turn) = working_agent(&hub).await;
+    let question = ask(&mut runner, turn).await;
+    assert_eq!(answer(&hub, question, "a").await, Ok(()));
+    runner.say(TURN_WITHDRAWN, &TurnWithdrawn { turn, question }).await;
+    assert_eq!(answer(&hub, question, "a").await, Ok(()), "still the same answer");
+    assert_eq!(activity(&hub, agent).await, Activity::Working);
 }

@@ -313,6 +313,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-runner"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "huxflux-agents",
+ "huxflux-git",
+ "huxflux-harness",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-testkit",
+ "huxflux-vcs",
+ "huxflux-workspaces",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "huxflux-store"
 version = "0.0.0"
 dependencies = [

@@ -1,0 +1,48 @@
+# runner
+
+Runs agents and their workspaces on one machine: a laptop, a server or a sandbox. It decides nothing about the product, and agents keep working while the hub is away.
+
+**Owns:** agent programs, workspace folders, and the buffer of events that the hub may not have saved yet.
+
+**Public surface**
+
+| Item | What it does |
+|---|---|
+| `Setup` | Where the runner keeps its files, which agents there are, and limits |
+| `Runner::open` | Opens the buffer. Its `BufferService` must be running. |
+| `Runner::serve` | Talks to the hub over one `Channel` until that connection ends |
+
+## How it fits together
+
+```
+hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ runner_agent (one task per agent)
+           ▲                              └─▶ runner_workspaces      │
+           └──────────────── runner_buffer (on disk) ◀───────────────┘
+```
+
+## Rules
+
+- **Everything the hub hears comes from the buffer,** in order. An event is deleted only when the hub has saved it.
+- **A command is done once.** The hub repeats commands. One that is being worked on, or whose result is in the buffer, is ignored.
+- **A turn is reported as started before the agent gets the message.** A crash between the two loses the turn, but can't make the agent do the work twice.
+- **The list of running turns is made by the buffer itself,** so it always fits the events around it.
+- **Stopping never waits in a queue.** An agent that doesn't stop in time has its program ended.
+- **Idle programs are ended** and the conversation continues in a new one.
+- **A full buffer pauses agents.** Nothing is dropped.
+- **An agent is looked up each time it is started,** so one that was just installed works at once.
+- The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
+
+## Files
+
+`Setup::home` holds `runner.db`, `workspaces/`, `repositories/` that were downloaded, and `notes/` of the version control systems. Only one runner can use it.
+
+## Tests
+
+They use a real hub, real Git and a fake agent that runs as a real program. In `tests/connection.rs` the test plays the hub, message by message.
+
+## Not here yet
+
+- A setup step per repository, such as installing dependencies.
+- Sending the model, effort and usage to the hub.
+- Terminals, which installing and signing in to agents need.
+- Programs that an agent started and left behind.

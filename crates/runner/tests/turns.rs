@@ -1,0 +1,225 @@
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a failed test should stop here"
+)]
+
+mod support;
+
+use std::time::Duration;
+
+use huxflux_agents::{Activity, Delivery, answer_question, open_questions, stop_agent};
+use huxflux_kernel::AgentId;
+use huxflux_policy::Caller;
+use serde_json::json;
+use support::Machine;
+
+huxflux_testkit::fake_agent!();
+
+fn ended(state: &str, reason: Option<&str>) -> (String, Option<String>) {
+    (state.into(), reason.map(Into::into))
+}
+
+async fn stop(machine: &Machine, agent: AgentId) {
+    machine.hub.write(move |tx| stop_agent(tx, Caller::User, agent)).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_message_becomes_a_turn_and_its_text_is_complete() {
+    let machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "flood 500\nsay !").await;
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    let expected = "x".repeat(500) + "!";
+    assert_eq!(machine.texts(agent).await, ["flood 500\nsay !", &expected]);
+}
+
+#[tokio::test]
+async fn an_updated_tool_call_stays_one_entry() {
+    let machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    let call = r#"update {"sessionUpdate":"tool_call","toolCallId":"1","title":"Read","status":"pending"}"#;
+    let done = r#"update {"sessionUpdate":"tool_call_update","toolCallId":"1","status":"completed"}"#;
+    machine.say(agent, &format!("{call}\n{done}")).await;
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    let entries = machine.transcript(agent).await;
+    assert_eq!(entries.len(), 2);
+    assert_eq!(
+        (&entries[1].content["title"], &entries[1].content["status"]),
+        (&json!("Read"), &json!("completed"))
+    );
+}
+
+#[tokio::test]
+async fn agents_continue_while_the_hub_is_away() {
+    let mut machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "say before\nwait\nflood 300").await;
+    machine.until_texts(agent, &["say before\nwait\nflood 300", "before"]).await;
+    machine.cut().await;
+    machine.until_activity(agent, Activity::Unreachable).await;
+    // It waits in the hub, and reaches the running turn after reconnecting.
+    machine.send(agent, "go", Delivery::ThisTurn).await;
+    machine.reconnect();
+    machine.until_activity(agent, Activity::Working).await;
+    machine.cut().await;
+    machine.reconnect();
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    let mut texts = machine.texts(agent).await;
+    texts.retain(|text| text != "go");
+    assert_eq!(texts[1..].concat(), "beforeheard go".to_owned() + &"x".repeat(300));
+}
+
+#[tokio::test]
+async fn a_turn_that_dies_with_the_runner_is_reported_and_the_queue_continues() {
+    let mut machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "say one\nwait").await;
+    machine.until_texts(agent, &["say one\nwait", "one"]).await;
+    machine.say(agent, "say two").await;
+    machine.restart().await;
+    machine.until_texts(agent, &["say one\nwait", "one", "say two", "two"]).await;
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+}
+
+#[tokio::test]
+async fn a_turn_stops_when_asked() {
+    let machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "wait").await;
+    machine.until_activity(agent, Activity::Working).await;
+    stop(&machine, agent).await;
+    assert_eq!(machine.outcome(agent).await, ended("stopped", None));
+}
+
+#[tokio::test]
+async fn an_agent_that_ignores_stop_is_ended() {
+    let machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "say busy\nhang").await;
+    machine.until_texts(agent, &["say busy\nhang", "busy"]).await;
+    stop(&machine, agent).await;
+    assert_eq!(machine.outcome(agent).await, ended("stopped", None));
+    machine.say(agent, "say again").await;
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+}
+
+#[tokio::test]
+async fn an_agent_can_be_stopped_while_it_starts() {
+    let machine = Machine::start("slow-start", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "say never").await;
+    machine.until_activity(agent, Activity::Starting).await;
+    stop(&machine, agent).await;
+    assert_eq!(machine.outcome(agent).await, ended("stopped", None));
+}
+
+#[tokio::test]
+async fn a_program_is_used_again_until_it_was_idle_for_long() {
+    // This agent can't continue a conversation after its program has ended.
+    let machine = Machine::start("no-resume", |_| {}).await;
+    let agent = machine.agent().await;
+    for _ in 0..2 {
+        machine.say(agent, "say hi").await;
+        assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    }
+
+    let machine = Machine::start("no-resume", |setup| setup.idle = Duration::ZERO).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "say hi").await;
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    machine.say(agent, "say hi").await;
+    assert_eq!(machine.outcome(agent).await, ended("failed", Some("session_lost")));
+}
+
+#[tokio::test]
+async fn a_conversation_continues_after_its_program_was_ended() {
+    let machine = Machine::start("", |setup| setup.idle = Duration::ZERO).await;
+    let agent = machine.agent().await;
+    for _ in 0..3 {
+        machine.say(agent, "say hi").await;
+        assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    }
+}
+
+#[tokio::test]
+async fn questions_reach_the_user_and_answers_the_agent() {
+    let machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "ask Delete it?").await;
+    machine.until_activity(agent, Activity::WaitingForUser).await;
+    let question = machine.hub.read(move |connection| open_questions(connection, agent)).await.remove(0);
+    assert_eq!(question.content["tool_call"]["title"], "Delete it?");
+    let answer = json!({ "choice": "yes" });
+    machine.hub.write(move |tx| answer_question(tx, Caller::User, question.id, answer)).await.unwrap();
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    assert!(machine.texts(agent).await[1].contains("\"optionId\":\"yes\""));
+}
+
+#[tokio::test]
+async fn a_withdrawn_question_no_longer_waits_for_the_user() {
+    let machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "withdraw Delete it?\nsay never mind\nwait").await;
+    machine.until_texts(agent, &["withdraw Delete it?\nsay never mind\nwait", "never mind"]).await;
+    assert_eq!(machine.activity(agent).await, Activity::Working);
+}
+
+#[tokio::test]
+async fn failures_say_what_to_do() {
+    let machine = Machine::start("signed-out", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "say hi").await;
+    assert_eq!(machine.outcome(agent).await, ended("failed", Some("sign_in_required")));
+    for (harness, reason) in [("missing", "harness_missing"), ("nobody", "unknown_harness")] {
+        let agent = machine
+            .try_create(huxflux_agents::NewAgent { harness: harness.into(), ..machine.new_agent() })
+            .await;
+        machine.say(agent, "say hi").await;
+        assert_eq!(machine.outcome(agent).await, ended("failed", Some(reason)));
+    }
+}
+
+#[tokio::test]
+async fn a_crash_ends_only_that_agents_turn() {
+    let machine = Machine::start("", |_| {}).await;
+    let (one, other) = (machine.agent().await, machine.agent().await);
+    machine.say(other, "wait").await;
+    machine.until_activity(other, Activity::Working).await;
+    machine.say(one, "crash out of memory").await;
+    assert_eq!(machine.outcome(one).await, ended("failed", Some("harness_ended")));
+    assert_eq!(machine.activity(other).await, Activity::Working);
+    machine.say(one, "say back").await;
+    assert_eq!(machine.outcome(one).await, ended("finished", None));
+}
+
+#[tokio::test]
+async fn a_full_buffer_pauses_agents_and_loses_nothing() {
+    let mut machine = Machine::start("", |setup| setup.max_buffer = 2000).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "say a\nwait\nflood 20000").await;
+    machine.until_texts(agent, &["say a\nwait\nflood 20000", "a"]).await;
+    machine.send(agent, "go", Delivery::ThisTurn).await;
+    machine.cut().await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    machine.reconnect();
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    let text = machine.texts(agent).await.concat();
+    assert_eq!(text.chars().filter(|letter| *letter == 'x').count(), 20_000);
+}
+
+#[tokio::test]
+async fn many_agents_work_at_once() {
+    let machine = Machine::start("", |_| {}).await;
+    let mut agents = Vec::new();
+    for _ in 0..12 {
+        let agent = machine.agent().await;
+        machine.say(agent, "flood 200\nsay done").await;
+        agents.push(agent);
+    }
+    for agent in agents {
+        assert_eq!(machine.outcome(agent).await, ended("finished", None));
+        assert!(machine.texts(agent).await[1].ends_with("xdone"));
+    }
+}

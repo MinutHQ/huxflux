@@ -2,6 +2,7 @@
   {
     "name": "claude",
     "title": "Claude",
+    "install": "curl -fsSL https://claude.ai/install.sh | bash",
     "sign_in": "claude auth login",
     "uses": {
       "program": "claude",
@@ -19,6 +20,7 @@
   {
     "name": "codex",
     "title": "Codex",
+    "install": "npm install -g @openai/codex",
     "sign_in": "codex login",
     "uses": {
       "program": "codex",
@@ -36,6 +38,7 @@
   {
     "name": "pi",
     "title": "Pi",
+    "install": "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
     "sign_in": "pi",
     "uses": {
       "program": "pi",
@@ -62,6 +65,7 @@
   {
     "name": "gemini",
     "title": "Gemini",
+    "install": "npm install -g @google/gemini-cli",
     "sign_in": "gemini",
     "program": "gemini",
     "arguments": [

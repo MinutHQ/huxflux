@@ -22,7 +22,7 @@ async fn unsaved_work_is_kept_until_the_user_discards_it() {
     let id = create(&hub, machine, on_line(repository, "a")).await.unwrap();
     let mut runner = hub.connect(machine).await;
     let (prepare, _) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
-    runner.done(prepare, &WorkspacePrepared { folder: "/w/1".into() }).await;
+    runner.done(prepare, &WorkspacePrepared { folder: "/w/1".into(), line: None }).await;
     let refused = hub.write(move |tx| remove_workspace(tx, an_agent(), id, true)).await;
     assert_eq!(refused.unwrap_err().code(), "user_only");
 
@@ -51,7 +51,7 @@ async fn it_can_be_removed_while_it_is_being_prepared() {
     remove(&hub, id, false).await;
     let mut runner = hub.connect(machine).await;
     let (prepare, _) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
-    runner.done(prepare, &WorkspacePrepared { folder: "/w/1".into() }).await;
+    runner.done(prepare, &WorkspacePrepared { folder: "/w/1".into(), line: None }).await;
     assert_eq!(load(&hub, id).await.state, WorkspaceState::Removing);
     let (command, _) = runner.expect::<RemoveWorkspace>(REMOVE_WORKSPACE).await;
     runner.done(command, &()).await;

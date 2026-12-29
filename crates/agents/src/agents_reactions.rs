@@ -2,7 +2,8 @@ use huxflux_kernel::{CommandId, Error, MachineId, Result, TurnId};
 use huxflux_machines::{Listener, send_command};
 use huxflux_protocol::{
     COMMAND_DONE, COMMAND_FAILED, Failure, Outcome, RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn,
-    TURN_ASKED, TURN_ENDED, TURN_ENTRY, TurnAsked, TurnEnded, TurnEntry, TurnStarted,
+    TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry,
+    TurnStarted, TurnText, TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
 
@@ -10,7 +11,7 @@ use crate::{
     agents_flow::{change_turn, deliver, start_next, workspace_changed},
     agents_model::{Question, Turn},
     agents_store,
-    agents_turn::Change,
+    agents_turn::{Change, TurnState},
 };
 
 /// Handles everything runners report about workspaces and agents.
@@ -24,6 +25,8 @@ impl Listener for AgentsListener {
         match (event.kind.as_str(), event.command) {
             (COMMAND_DONE | COMMAND_FAILED, Some(command)) => command_ended(tx, machine, command, event),
             (TURN_ENTRY, _) => add_entry(tx, machine, &event.content()?),
+            (TURN_TEXT, _) => add_text(tx, machine, &event.content()?),
+            (TURN_WITHDRAWN, _) => withdrawn(tx, machine, &event.content()?),
             (TURN_ASKED, _) => asked(tx, machine, event.content()?),
             (TURN_ENDED, _) => ended(tx, machine, event.content()?),
             (RUNNING, _) => compare(tx, machine, &event.content()?),
@@ -71,15 +74,59 @@ fn started(tx: &mut Tx<'_>, turn: &Turn, started: &TurnStarted) -> Result<()> {
 fn add_entry(tx: &mut Tx<'_>, machine: MachineId, entry: &TurnEntry) -> Result<()> {
     let turn = active(tx, machine, entry.turn)?;
     let content = Some(&entry.content);
-    if !agents_store::add_entry(tx.connection(), turn.agent, turn.id, entry.id, &entry.kind, content)? {
-        return Err(duplicate());
-    }
+    let kind =
+        if agents_store::add_entry(tx.connection(), turn.agent, turn.id, entry.id, &entry.kind, content)? {
+            "entry.added"
+        } else if agents_store::replace_entry(
+            tx.connection(),
+            turn.id,
+            entry.id,
+            &entry.kind,
+            &entry.content,
+        )? {
+            "entry.changed"
+        } else {
+            return Err(duplicate());
+        };
     tx.publish(NewEvent {
         topic: format!("agent:{}", turn.agent),
-        kind: "entry.added",
+        kind,
         actor: None,
         data: serde_json::to_value(entry)?,
     })
+}
+
+fn add_text(tx: &mut Tx<'_>, machine: MachineId, more: &TurnText) -> Result<()> {
+    let turn = active(tx, machine, more.turn)?;
+    if !agents_store::add_text(tx.connection(), turn.id, more.id, &more.text)? {
+        return Err(Error::not_found("entry_not_found", "This turn has no such text."));
+    }
+    tx.publish(NewEvent {
+        topic: format!("agent:{}", turn.agent),
+        kind: "entry.text",
+        actor: None,
+        data: serde_json::to_value(more)?,
+    })
+}
+
+fn withdrawn(tx: &mut Tx<'_>, machine: MachineId, withdrawn: &TurnWithdrawn) -> Result<()> {
+    let turn = active(tx, machine, withdrawn.turn)?;
+    let question = agents_store::question(tx.connection(), withdrawn.question)?;
+    if question.is_none_or(|question| question.turn != turn.id || question.answer.is_some()) {
+        return Ok(());
+    }
+    agents_store::save_answer(tx.connection(), withdrawn.question, &serde_json::Value::Null)?;
+    tx.publish(NewEvent {
+        topic: format!("agent:{}", turn.agent),
+        kind: "question.withdrawn",
+        actor: None,
+        data: serde_json::json!({ "id": withdrawn.question }),
+    })?;
+    if turn.state != TurnState::WaitingForUser {
+        return Ok(());
+    }
+    let more_open = !agents_store::open_questions(tx.connection(), turn.id)?.is_empty();
+    change_turn(tx, &turn, Change::Answered { more_open }, None)
 }
 
 fn asked(tx: &mut Tx<'_>, machine: MachineId, asked: TurnAsked) -> Result<()> {

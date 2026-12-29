@@ -16,7 +16,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `AgentsListener` | Handles what runners report about workspaces and agents |
 | `agent`, `agents`, `waiting_messages`, `open_questions`, `transcript` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `question.asked`, `question.answered`.
+**Events**, all about `agent:<id>`: `agent.created`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`.
 
 ## Rules
 

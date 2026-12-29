@@ -17,7 +17,7 @@ async fn install(folder: &Path, program: &str, mode: u32) -> String {
 async fn only_installed_agents_are_offered() {
     let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let folders = [first.path().join("missing"), first.path().into(), second.path().into()];
-    let harnesses = Harnesses::built_in().unwrap();
+    let mut harnesses = Harnesses::built_in().unwrap();
     assert_eq!(harnesses.installed(&folders).await.unwrap(), []);
 
     let npx = install(second.path(), "npx", 0o755).await;
@@ -34,4 +34,11 @@ async fn only_installed_agents_are_offered() {
     assert_eq!(found[1].program, npx);
     assert_eq!(found[1].environment["CLAUDE_CODE_EXECUTABLE"], claude);
     assert!(found[1].environment["PATH"].contains(second.path().to_str().unwrap()));
+
+    let elsewhere = tempfile::tempdir().unwrap();
+    let codex = install(elsewhere.path(), "my-codex", 0o755).await;
+    harnesses.set_program("codex", Path::new(&codex)).unwrap();
+    let found = harnesses.named("codex").unwrap().installed(&folders).await.unwrap().unwrap();
+    assert_eq!((found.program, &found.environment["CODEX_PATH"]), (npx, &codex));
+    harnesses.set_program("agy", Path::new("/x")).unwrap_err();
 }

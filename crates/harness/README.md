@@ -16,7 +16,7 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 
 ## Agents come from the machine
 
-- Huxflux ships no agents and installs none. `Harnesses::installed` finds those on the machine or in the sandbox, and only they are offered.
+- Huxflux ships no agents. `install` is the official command, and runs only when the user asks. `Harnesses::installed` finds those on the machine or in the sandbox, and only they are offered. `Harnesses::set_program` is for one that is somewhere else.
 - A translator is downloaded when its agent is first used, without the copy of the agent it normally brings.
 - The agent signs in with its own command (`sign_in`) and keeps its own credentials. Huxflux never reads, copies or stores them, and needs no API key.
 

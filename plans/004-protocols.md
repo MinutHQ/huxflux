@@ -209,7 +209,8 @@ Commands: `prepare_workspace`, `start_turn`, `send_input`, `answer`, `stop_turn`
 - **Reconnecting is a comparison.** The runner's first event lists the turns that are really running. It comes in order with the other events, so "the end hasn't arrived yet" can't be mistaken for "it died". The hub ends turns that are gone and stops turns it doesn't know.
 - **The newest connection wins.** If a machine connects twice, messages from the older connection are refused.
 - **One bad event doesn't block the rest.** An event the hub can't accept is skipped and recorded. If the hub itself fails, the event is kept and sent again.
-- **Disk is limited.** If a long disconnection fills the buffer, streamed text is dropped first. After that the runner pauses its agents.
+- **Disk is limited.** If a long disconnection fills the buffer, the runner pauses its agents. Nothing is dropped.
+- **Text is sent in pieces** that are added to an entry. Pieces that wait together are joined.
 
 ## Harnesses
 
@@ -219,7 +220,8 @@ A harness is a small entry of data. Only the name, title and program are require
 
 ```json
 {
-  "name": "claude", "title": "Claude", "sign_in": "claude auth login",
+  "name": "claude", "title": "Claude",
+  "install": "curl -fsSL https://claude.ai/install.sh | bash", "sign_in": "claude auth login",
   "uses": { "program": "claude", "variable": "CLAUDE_CODE_EXECUTABLE" },
   "program": "npx", "arguments": ["--yes", "@agentclientprotocol/claude-agent-acp@0.120.1"]
 }
@@ -233,7 +235,10 @@ A harness is a small entry of data. Only the name, title and program are require
 | **Antigravity** | Built in: `agy acp` | `agy` |
 | **Gemini** | Built in: `gemini --acp` | `gemini` |
 
-- **Nothing is bundled.** The runner looks for these programs on its machine or sandbox and offers only what it finds. An adapter is downloaded when its agent is first used, without the agent's own copy.
+- **Nothing is bundled.** The runner looks for these programs on its machine or sandbox and offers what it finds. The user can set the path of one it misses. An adapter is downloaded when its agent is first used, without the agent's own copy.
+- **"Set up" installs a missing agent.** It runs the official command in a terminal the user can see, followed by the agent's own sign-in. Nothing is installed without that click.
+- **In a sandbox,** the agents the user chose are installed when the sandbox is created.
+- **More agents come from the [ACP registry](https://github.com/agentclientprotocol/registry).** The user picks one, and it becomes an entry like the built-in ones.
 - **The machine's sign-in is used,** so a subscription works and no API key is needed. Huxflux never reads, copies or stores credentials. If the agent isn't signed in, the app shows the command and can open a terminal for it, also in a sandbox.
 - **Claude subscriptions:** Anthropic [allows](https://code.claude.com/docs/en/legal-and-compliance) people to sign in to an unmodified Claude Code with their own plan, but tells products built on the Agent SDK to use API keys unless approved. We ask Anthropic before release. If the answer is no, only this entry changes.
 - **To add one,** add an entry to the settings, or put them in a plugin. An agent that doesn't speak ACP needs a small program that translates. No Rust is needed for either.

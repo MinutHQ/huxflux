@@ -117,6 +117,12 @@ impl Runner {
 }
 
 impl crate::Hub {
+    /// A connection for a real runner. Dropping both ends cuts it.
+    pub fn open(&self, machine: MachineId) -> (mpsc::Sender<RunnerMessage>, mpsc::Receiver<HubMessage>) {
+        let link = self.link(machine);
+        (link.sender, link.receiver)
+    }
+
     fn link(&self, machine: MachineId) -> Link {
         Link::open(self.store.clone(), self.listener(), machine)
     }

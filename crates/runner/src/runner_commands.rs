@@ -1,0 +1,231 @@
+use std::{
+    collections::{BTreeMap, HashSet},
+    path::PathBuf,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
+
+use anyhow::Context;
+use huxflux_harness::{Harness, Harnesses};
+use huxflux_kernel::{CommandId, Error, ErrorKind, Result};
+use huxflux_protocol::{
+    ANSWER, Failure, GiveAnswer, HARNESSES, KnownHarness, KnownHarnesses, PREPARE_WORKSPACE,
+    REMOVE_WORKSPACE, RemoveWorkspace, RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
+};
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
+
+use crate::{
+    runner_agents::{Agents, Job},
+    runner_buffer::{Buffer, BufferService, Write},
+    runner_workspaces::Workspaces,
+};
+
+#[derive(Clone, Debug)]
+pub struct Setup {
+    /// For the runner's own files and the workspaces it makes.
+    pub home: PathBuf,
+    /// Folders to look for programs in, as in `PATH`.
+    pub path: Vec<PathBuf>,
+    pub harnesses: Harnesses,
+    /// Where an agent is, by harness name, if it isn't in `path`.
+    pub programs: BTreeMap<String, PathBuf>,
+    /// An agent's program is ended after this long without work. Its conversation continues later.
+    pub idle: Duration,
+    /// How long an agent gets to stop before its program is ended.
+    pub grace: Duration,
+    /// Agents pause when about this much waits for the hub, in bytes.
+    pub max_buffer: u64,
+    pub version: String,
+}
+
+impl Setup {
+    pub fn new(home: PathBuf, path: Vec<PathBuf>, harnesses: Harnesses) -> Self {
+        Self {
+            home,
+            path,
+            harnesses,
+            programs: BTreeMap::new(),
+            idle: Duration::from_secs(600),
+            grace: Duration::from_secs(10),
+            max_buffer: 256 * 1024 * 1024,
+            version: env!("CARGO_PKG_VERSION").into(),
+        }
+    }
+}
+
+/// Everything on this machine. Its agents end when the last copy is dropped.
+#[derive(Clone)]
+pub struct Runner {
+    tools: Arc<Tools>,
+    agents: Arc<Agents>,
+    workspaces: Arc<Workspaces>,
+}
+
+pub(crate) struct Tools {
+    pub(crate) buffer: Buffer,
+    pub(crate) setup: Setup,
+    /// Commands whose result is not saved yet.
+    working_on: Mutex<HashSet<CommandId>>,
+}
+
+pub(crate) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
+    value.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Tools {
+    pub(crate) async fn reply(&self, command: CommandId, result: Result<impl Serialize>) -> Result<()> {
+        let result = match result {
+            Ok(value) => Ok(serde_json::to_value(value)?),
+            Err(error) => Err(failure(&error)),
+        };
+        self.buffer.add(Write::Reply { command, result }).await?;
+        self.done(command).await
+    }
+
+    /// The result must have been given to the buffer.
+    pub(crate) async fn done(&self, command: CommandId) -> Result<()> {
+        // From here on, the saved result says that it is done.
+        self.buffer.ask(|_| Ok(())).await?;
+        lock(&self.working_on).remove(&command);
+        Ok(())
+    }
+
+    /// Looked up each time, so an agent installed a moment ago can be used.
+    pub(crate) async fn harness(&self, name: &str) -> Result<Harness> {
+        let harness = self.setup.harnesses.named(name)?;
+        harness.installed(&self.setup.path).await?.ok_or_else(|| {
+            let how = harness.install.as_ref().map(|command| format!(" Run `{command}` there."));
+            let text = format!("Install {} on its machine first.{}", harness.title, how.unwrap_or_default());
+            Error::not_found("harness_missing", text)
+        })
+    }
+}
+
+/// The cause is included, because this machine and the hub belong to the same user.
+pub(crate) fn failure(error: &Error) -> Failure {
+    let message = match error.kind() {
+        ErrorKind::Internal => format!("Something went wrong on the machine. {error}"),
+        _ => error.message().into(),
+    };
+    Failure { code: error.code().into(), message }
+}
+
+impl Runner {
+    /// Blocks for a moment, so call it at the start.
+    pub fn open(mut setup: Setup) -> anyhow::Result<(Self, BufferService)> {
+        for (name, program) in &setup.programs {
+            setup.harnesses.set_program(name, program).map_err(|error| anyhow::anyhow!("{error}"))?;
+        }
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .create(&setup.home)
+            .context("create the runner's folder")?;
+        let (buffer, service) = Buffer::open(&setup.home.join("runner.db"), setup.max_buffer)?;
+        let tools = Arc::new(Tools { buffer, setup, working_on: Mutex::default() });
+        let runner = Self {
+            agents: Arc::new(Agents::new(Arc::clone(&tools))),
+            workspaces: Arc::new(Workspaces::new(Arc::clone(&tools))),
+            tools,
+        };
+        Ok((runner, service))
+    }
+
+    pub(crate) fn buffer(&self) -> &Buffer {
+        &self.tools.buffer
+    }
+
+    pub(crate) fn version(&self) -> &str {
+        &self.tools.setup.version
+    }
+
+    pub(crate) async fn report_harnesses(&self) -> Result<()> {
+        let mut harnesses = Vec::new();
+        for harness in self.tools.setup.harnesses.all() {
+            harnesses.push(KnownHarness {
+                name: harness.name.clone(),
+                title: harness.title.clone(),
+                installed: harness.installed(&self.tools.setup.path).await?.is_some(),
+                install: harness.install.clone(),
+                sign_in: harness.sign_in.clone(),
+            });
+        }
+        let data = serde_json::to_value(KnownHarnesses { harnesses })?;
+        self.tools.buffer.add(Write::Event { kind: HARNESSES, data }).await
+    }
+
+    /// Starts the work and returns. The hub repeats commands until it has the result, so known ones are ignored.
+    pub(crate) async fn receive(&self, command: RunnerCommand) -> Result<()> {
+        let id = command.id;
+        // In this order, because a finished command moves from here to the buffer.
+        if lock(&self.tools.working_on).contains(&id) {
+            return Ok(());
+        }
+        if self.tools.buffer.ask(move |connection| crate::runner_store::has_answered(connection, id)).await? {
+            return Ok(());
+        }
+        lock(&self.tools.working_on).insert(id);
+        match self.start(command).await {
+            Ok(()) => Ok(()),
+            Err(error) => self.tools.reply(id, Err::<(), _>(error)).await,
+        }
+    }
+
+    async fn start(&self, RunnerCommand { id, kind, data }: RunnerCommand) -> Result<()> {
+        match kind.as_str() {
+            PREPARE_WORKSPACE => {
+                let (prepare, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
+                self.in_background(id, async move { workspaces.prepare(prepare).await });
+            }
+            REMOVE_WORKSPACE => {
+                let remove: RemoveWorkspace = content(&kind, data)?;
+                let runner = self.clone();
+                self.in_background(id, async move { runner.remove_workspace(remove).await });
+            }
+            START_TURN => self.agents.start(id, content(&kind, data)?)?,
+            SEND_INPUT => {
+                let SendInput { turn, message } = content(&kind, data)?;
+                self.agents.pass(turn, Job::Input { command: id, turn, text: message.text })?;
+            }
+            ANSWER => {
+                let GiveAnswer { turn, question, answer } = content(&kind, data)?;
+                self.agents.pass(turn, Job::Answer { command: id, turn, question, answer })?;
+            }
+            STOP_TURN => {
+                let StopTurn { turn } = content(&kind, data)?;
+                self.agents.stop(turn)?;
+                self.tools.reply(id, Ok(())).await?;
+            }
+            _ => {
+                let text = format!("This runner is too old for \"{kind}\". Update it.");
+                return Err(Error::invalid("unknown_command", text));
+            }
+        }
+        Ok(())
+    }
+
+    async fn remove_workspace(&self, remove: RemoveWorkspace) -> Result<()> {
+        if let Some(known) = self.workspaces.known(remove.workspace).await? {
+            self.agents.leave(&known.folder)?;
+        }
+        self.workspaces.remove(remove).await
+    }
+
+    fn in_background<T: Serialize + Send>(
+        &self,
+        command: CommandId,
+        work: impl Future<Output = Result<T>> + Send + 'static,
+    ) {
+        let tools = Arc::clone(&self.tools);
+        tokio::spawn(async move {
+            let result = work.await;
+            // Fails only when the runner is stopping. The hub then sends the command again later.
+            tools.reply(command, result).await.ok();
+        });
+    }
+}
+
+fn content<T: DeserializeOwned>(kind: &str, data: Value) -> Result<T> {
+    serde_json::from_value(data)
+        .map_err(|error| Error::invalid("invalid_command", format!("{kind}: {error}")))
+}

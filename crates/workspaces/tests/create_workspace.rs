@@ -17,8 +17,10 @@ async fn it_is_ready_once_the_machine_says_so() {
     assert_eq!((prepare.workspace, prepare.line.as_deref()), (id, Some("fix-login")));
     assert_eq!(load(&hub, id).await.state, WorkspaceState::Preparing);
 
-    runner.done(command, &WorkspacePrepared { folder: "/w/1".into() }).await;
+    let prepared = WorkspacePrepared { folder: "/w/1".into(), line: Some("me/fix-login".into()) };
+    runner.done(command, &prepared).await;
     let ready = load(&hub, id).await;
+    assert_eq!(ready.line.as_deref(), Some("me/fix-login"), "the machine knows best");
     assert_eq!((ready.state, ready.folder.as_deref()), (WorkspaceState::Ready, Some("/w/1")));
     let topic = format!("workspace:{id}");
     assert_eq!(hub.events_about(&topic).await, ["workspace.created", "workspace.ready"]);
@@ -45,7 +47,7 @@ async fn another_machine_cannot_answer_for_it() {
     let id = create(&hub, machine, NewWorkspace::default()).await.unwrap();
     let mut runner = hub.connect(machine).await;
     let (command, _) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
-    hub.connect(other).await.done(command, &WorkspacePrepared { folder: "/evil".into() }).await;
+    hub.connect(other).await.done(command, &WorkspacePrepared { folder: "/evil".into(), line: None }).await;
     assert_eq!(load(&hub, id).await.state, WorkspaceState::Preparing);
 }
 

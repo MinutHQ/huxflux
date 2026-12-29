@@ -326,6 +326,34 @@ pub(crate) fn save_answer(connection: &Connection, id: RequestId, answer: &Value
     Ok(())
 }
 
+/// False if this turn has no such entry.
+pub(crate) fn replace_entry(
+    connection: &Connection,
+    turn: TurnId,
+    id: EntryId,
+    kind: &str,
+    content: &Value,
+) -> Result<bool> {
+    let sql = "UPDATE agents_entries SET content = ?3
+               WHERE id = ?1 AND turn = ?2 AND kind = ?4 AND content IS NOT NULL";
+    let changed =
+        connection.execute(sql, [&id.to_string(), &turn.to_string(), &content.to_string(), kind])?;
+    if changed > 0 {
+        connection.execute("DELETE FROM agents_entry_text WHERE entry = ?1", [id.to_string()])?;
+    }
+    Ok(changed > 0)
+}
+
+/// False if this turn has no such entry with text.
+pub(crate) fn add_text(connection: &Connection, turn: TurnId, id: EntryId, text: &str) -> Result<bool> {
+    let added = connection.execute(
+        "INSERT INTO agents_entry_text (entry, text) SELECT id, ?3 FROM agents_entries
+         WHERE id = ?1 AND turn = ?2 AND json_type(content, '$.text') = 'text'",
+        [&id.to_string(), &turn.to_string(), text],
+    )?;
+    Ok(added > 0)
+}
+
 /// False if the ID was used before.
 pub(crate) fn add_entry(
     connection: &Connection,
@@ -351,7 +379,13 @@ pub(crate) fn entries(
     limit: u32,
 ) -> Result<Vec<Entry>> {
     let sql = "SELECT e.position, e.id, e.turn, e.kind,
-               coalesce(e.content, json_object('text', m.text, 'author', m.author)) AS content
+               coalesce(
+                   (SELECT json_set(e.content, '$.text',
+                       json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))
+                    FROM agents_entry_text t WHERE t.entry = e.id HAVING count(*) > 0),
+                   e.content,
+                   json_object('text', m.text, 'author', m.author)
+               ) AS content
                FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id
                WHERE e.agent = ?1 AND (?2 IS NULL OR e.position < ?2) ORDER BY e.position DESC LIMIT ?3";
     many(connection, sql, params![agent.to_string(), before, limit], |row| {

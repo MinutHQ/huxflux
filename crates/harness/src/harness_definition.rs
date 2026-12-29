@@ -22,6 +22,9 @@ pub struct Harness {
     /// The agent itself, if `program` only translates for it. We never install it.
     #[serde(default)]
     pub uses: Option<Uses>,
+    /// The official way to install the agent. Only the user runs it.
+    #[serde(default)]
+    pub install: Option<String>,
     /// The agent's own command for signing in. Huxflux never sees the credentials.
     #[serde(default)]
     pub sign_in: Option<String>,
@@ -103,10 +106,19 @@ impl Harnesses {
         Ok(())
     }
 
+    /// For an agent that is installed somewhere else than expected.
+    pub fn set_program(&mut self, name: &str, program: &Path) -> Result<()> {
+        let program = program.to_str().ok_or_else(|| {
+            Error::invalid("invalid_harness", format!("The path of {name} isn't valid text."))
+        })?;
+        let harness = self.0.get_mut(name).ok_or_else(|| unknown(name))?;
+        let agent = harness.uses.as_mut().map_or(&mut harness.program, |uses| &mut uses.program);
+        program.clone_into(agent);
+        Ok(())
+    }
+
     pub fn named(&self, name: &str) -> Result<&Harness> {
-        self.0.get(name).ok_or_else(|| {
-            Error::not_found("unknown_harness", format!("This machine has no agent called {name}."))
-        })
+        self.0.get(name).ok_or_else(|| unknown(name))
     }
 
     /// Those whose agent is installed in one of these folders, ready to start.
@@ -121,6 +133,10 @@ impl Harnesses {
     pub fn all(&self) -> impl Iterator<Item = &Harness> {
         self.0.values()
     }
+}
+
+fn unknown(name: &str) -> Error {
+    Error::not_found("unknown_harness", format!("This machine has no agent called {name}."))
 }
 
 #[cfg(test)]

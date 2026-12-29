@@ -4,7 +4,9 @@ mod support;
 
 use huxflux_agents::{Activity, transcript};
 use huxflux_kernel::EntryId;
-use huxflux_protocol::{Outcome, RUNNING, Running, STOP_TURN, StopTurn, TURN_ENTRY, TurnEntry, TurnStarted};
+use huxflux_protocol::{
+    Outcome, RUNNING, Running, STOP_TURN, StopTurn, TURN_ENTRY, TURN_TEXT, TurnEntry, TurnStarted, TurnText,
+};
 use serde_json::json;
 use support::{activity, end, hub, load, message_state, next_start, ready_agent, say, start, working_agent};
 
@@ -55,20 +57,30 @@ async fn a_turn_the_hub_has_ended_is_stopped_on_the_machine() {
 async fn output_is_kept_in_order_and_the_conversation_continues() {
     let hub = hub();
     let (agent, mut runner, turn) = working_agent(&hub).await;
-    let entry = |id, text: &str| TurnEntry { turn, id, kind: "text".into(), content: json!(text) };
-    let (a, b) = (EntryId::generate(), EntryId::generate());
-    // The second "a" repeats an ID. It is skipped and must not block "b".
-    for entry in [entry(a, "a"), entry(a, "again"), entry(b, "b")] {
-        runner.say(TURN_ENTRY, &entry).await;
+    let first = hub.read(move |connection| transcript(connection, agent, None, 1)).await[0].id;
+    let entry =
+        |id, text: &str| TurnEntry { turn, id, kind: "text".into(), content: json!({ "text": text }) };
+    let (a, b, unknown) = (EntryId::generate(), EntryId::generate(), EntryId::generate());
+    let more = |id, text: &str| TurnText { turn, id, text: text.into() };
+    runner.say(TURN_ENTRY, &entry(a, "wrong")).await;
+    runner.say(TURN_TEXT, &more(a, " text")).await;
+    runner.say(TURN_ENTRY, &entry(a, "a")).await;
+    runner.say(TURN_ENTRY, &entry(first, "the user's message can't be replaced")).await;
+    runner.say(TURN_TEXT, &more(unknown, "skipped")).await;
+    runner.say(TURN_ENTRY, &entry(b, "b")).await;
+    for text in [" and", " more \"b\""] {
+        runner.say(TURN_TEXT, &more(b, text)).await;
     }
     end(&mut runner, turn, Outcome::Finished).await;
     runner.say(TURN_ENTRY, &entry(EntryId::generate(), "too late")).await;
 
     let newest = hub.read(move |connection| transcript(connection, agent, None, 2)).await;
-    assert_eq!(newest.iter().map(|entry| &entry.content).collect::<Vec<_>>(), [&json!("b"), &json!("a")]);
+    let texts: Vec<_> = newest.iter().map(|entry| entry.content["text"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["b and more \"b\"", "a"]);
     let before = newest.last().map(|entry| entry.position);
     let older = hub.read(move |connection| transcript(connection, agent, before, 10)).await;
-    assert_eq!(older.len(), 1, "only the first message");
+    let older: Vec<_> = older.iter().map(|entry| &entry.content["text"]).collect();
+    assert_eq!(older, ["first"]);
 
     say(&hub, agent, "more").await;
     let (_, next) = next_start(&mut runner).await;

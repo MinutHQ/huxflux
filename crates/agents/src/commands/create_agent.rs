@@ -10,6 +10,9 @@ use crate::{
 
 pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<Attempted<AgentId>> {
     check_new(&new)?;
+    if new.direct {
+        caller.require_user()?;
+    }
     let place = new.repository.map_or_else(|| "an empty folder".into(), |id| id.to_string());
     let attempt = Attempt {
         action: Action::StartWorker,
@@ -25,8 +28,8 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
     let id = AgentId::generate();
     let text = id.to_string();
     let short = text.get(text.len().saturating_sub(8)..).unwrap_or(&text);
-    let line = new.repository.map(|_| format!("huxflux/{short}"));
-    let workspace = NewWorkspace { repository: new.repository, line, base: new.base };
+    let line = new.repository.filter(|_| !new.direct).map(|_| format!("huxflux/{short}"));
+    let workspace = NewWorkspace { repository: new.repository, line, base: new.base, direct: new.direct };
     let workspace = create_workspace(tx, new.machine, workspace)?;
     let agent = AgentRecord {
         id,

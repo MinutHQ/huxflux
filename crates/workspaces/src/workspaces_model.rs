@@ -52,6 +52,8 @@ pub struct Workspace {
     pub repository: Option<RepositoryId>,
     pub line: Option<String>,
     pub base: Option<String>,
+    /// The user's own folder, if it works directly in that. Nothing in it is ever removed.
+    pub used_folder: Option<String>,
     pub state: WorkspaceState,
     /// Known once it has been ready.
     pub folder: Option<String>,
@@ -65,6 +67,8 @@ pub struct NewWorkspace {
     pub repository: Option<RepositoryId>,
     pub line: Option<String>,
     pub base: Option<String>,
+    /// Work in the repository's folder on the machine, on the line that is open there.
+    pub direct: bool,
 }
 
 /// The runner's answer to the last command about this workspace.
@@ -130,7 +134,9 @@ pub(crate) fn check_url(url: &str) -> Result<&str> {
 pub(crate) fn check_folder(folder: &str) -> Result<&str> {
     let is_windows = folder.as_bytes().get(1..3).is_some_and(|start| start == b":\\" || start == b":/");
     if folder.starts_with('/') || is_windows {
-        return Ok(folder);
+        // So that one folder is not saved in two ways.
+        let trimmed = folder.trim_end_matches('/');
+        return Ok(if trimmed.is_empty() { folder } else { trimmed });
     }
     Err(Error::invalid("invalid_folder", "Use the full path of the folder."))
 }
@@ -146,6 +152,7 @@ mod tests {
             repository: None,
             line: None,
             base: None,
+            used_folder: None,
             state,
             folder: folder.map(Into::into),
             failure: None,
@@ -202,6 +209,7 @@ mod tests {
         for good in ["/home/me/app", "C:\\code\\app", "C:/code"] {
             assert!(check_folder(good).is_ok(), "{good}");
         }
+        assert_eq!(check_folder("/home/me/app//").ok(), Some("/home/me/app"));
         for bad in ["", "app", "./app", "~/app", "å:"] {
             assert!(check_folder(bad).is_err(), "{bad}");
         }

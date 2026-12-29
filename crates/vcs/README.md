@@ -23,5 +23,6 @@ If a system can't follow the standard, change the standard and check that the ot
 
 - A failed read is an error, never "no changes".
 - Work that would be lost is `unsaved_changes`, unless the user chose to discard it.
+- The user's own folder is used as it is and never deleted. A folder may be deleted only if the notes say that we made it.
 - A `Revision` means something only to the system it came from.
 - Creating and removing can be repeated after a crash.

@@ -10,7 +10,7 @@ use tokio::fs;
 use crate::{
     git_changes::changes,
     git_command::{LOCAL, NETWORK, ask, git},
-    git_workspace::{create, remove, state},
+    git_workspace::{create, remove, state, use_folder},
 };
 
 pub struct Git;
@@ -61,6 +61,14 @@ impl VersionControl for Git {
             return Err(Error::not_found("repository_missing", text));
         }
         create(workspace, new).await
+    }
+
+    async fn use_folder(&self, workspace: &Workspace) -> Result<()> {
+        if !self.detect(&workspace.folder).await? {
+            let text = format!("There is no Git repository at {}.", workspace.folder.display());
+            return Err(Error::not_found("repository_missing", text));
+        }
+        use_folder(workspace).await
     }
 
     async fn remove_workspace(&self, workspace: &Workspace, discard_changes: bool) -> Result<()> {

@@ -43,16 +43,40 @@ impl VersionControl for PlainFolder {
             let text = format!("There is no folder at {}.", new.repository.display());
             return Err(Error::not_found("repository_missing", text));
         }
-        // What an interrupted attempt left behind.
-        remove(&workspace.folder).await?;
-        remove(&start(workspace)).await?;
+        if fs::try_exists(own(workspace)).await? {
+            // What an interrupted attempt left behind.
+            remove(&workspace.folder).await?;
+            remove(&start(workspace)).await?;
+        } else if fs::try_exists(&workspace.folder).await? {
+            return Err(Error::conflict("folder_exists", "There already is a folder at this place."));
+        }
+        fs::create_dir_all(&workspace.notes).await?;
+        fs::write(own(workspace), "").await?;
         let (from, start, folder) = (new.repository.clone(), start(workspace), workspace.folder.clone());
         blocking(move || copy(&from, &start).and_then(|()| copy(&start, &folder))).await?;
         fs::write(ready(workspace), "").await?;
         Ok(())
     }
 
+    async fn use_folder(&self, workspace: &Workspace) -> Result<()> {
+        if fs::try_exists(ready(workspace)).await? {
+            return Ok(());
+        }
+        if !self.detect(&workspace.folder).await? {
+            let text = format!("There is no folder at {}.", workspace.folder.display());
+            return Err(Error::not_found("repository_missing", text));
+        }
+        remove(&start(workspace)).await?;
+        let (folder, start) = (workspace.folder.clone(), start(workspace));
+        blocking(move || copy(&folder, &start)).await?;
+        fs::write(ready(workspace), "").await?;
+        Ok(())
+    }
+
     async fn remove_workspace(&self, workspace: &Workspace, discard_changes: bool) -> Result<()> {
+        if !fs::try_exists(own(workspace)).await? {
+            return remove(&workspace.notes).await;
+        }
         let is_there = fs::try_exists(&workspace.folder).await? && fs::try_exists(ready(workspace)).await?;
         if is_there && !discard_changes && !self.state(workspace).await?.clean {
             return Err(Error::conflict("unsaved_changes", "The folder has changes that would be lost."));
@@ -87,6 +111,11 @@ impl VersionControl for PlainFolder {
 
 fn start(workspace: &Workspace) -> PathBuf {
     workspace.notes.join(START)
+}
+
+/// Only with this may the folder be deleted. Without it, the folder is the user's.
+fn own(workspace: &Workspace) -> PathBuf {
+    workspace.notes.join("own")
 }
 
 fn ready(workspace: &Workspace) -> PathBuf {

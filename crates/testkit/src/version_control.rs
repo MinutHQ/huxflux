@@ -170,6 +170,36 @@ pub async fn a_missing_repository_is_an_error<S: VersionControl>(place: Place<S>
     assert_eq!(missing.unwrap_err().code(), "repository_missing");
 }
 
+pub async fn the_users_own_folder_can_be_used_and_is_never_deleted<S: VersionControl>(place: Place<S>) {
+    let mut workspace = place.workspace("a");
+    workspace.folder.clone_from(&place.repository);
+    place.system.use_folder(&workspace).await.unwrap();
+    assert_eq!(place.changes(&workspace).await, []);
+    write(&workspace.folder, "new.txt", "work").await;
+    place.system.use_folder(&workspace).await.unwrap();
+    let added = [change("new.txt", ChangeKind::Added, 1, 0)];
+    assert_eq!(place.changes(&workspace).await, added);
+
+    for discard_changes in [false, true] {
+        place.system.remove_workspace(&workspace, discard_changes).await.unwrap();
+        assert!(!workspace.notes.exists());
+        assert_eq!(fs::read_to_string(workspace.folder.join("new.txt")).await.unwrap(), "work");
+        place.system.use_folder(&workspace).await.unwrap();
+    }
+    place.system.remove_workspace(&workspace, true).await.unwrap();
+    fs::remove_dir_all(&workspace.folder).await.unwrap();
+    let missing = place.system.use_folder(&workspace).await;
+    assert_eq!(missing.unwrap_err().code(), "repository_missing");
+}
+
+pub async fn a_folder_that_is_already_there_is_never_replaced<S: VersionControl>(place: Place<S>) {
+    let workspace = place.workspace("a");
+    write(&workspace.folder, "mine.txt", "x").await;
+    assert_eq!(place.try_create("a").await.unwrap_err().code(), "folder_exists");
+    place.system.remove_workspace(&workspace, true).await.unwrap();
+    assert!(workspace.folder.join("mine.txt").exists());
+}
+
 /// Takes a function that makes a `Place`.
 #[macro_export]
 macro_rules! version_control_suite {
@@ -183,6 +213,8 @@ macro_rules! version_control_suite {
             creating_it_again_changes_nothing,
             a_missing_workspace_is_an_error,
             a_missing_repository_is_an_error,
+            the_users_own_folder_can_be_used_and_is_never_deleted,
+            a_folder_that_is_already_there_is_never_replaced,
         );
     };
     ($place:path: $($name:ident,)*) => {

@@ -2,8 +2,9 @@
 
 mod support;
 
+use huxflux_policy::Caller;
 use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace, WorkspacePrepared};
-use huxflux_workspaces::{NewWorkspace, WorkspaceState};
+use huxflux_workspaces::{NewWorkspace, WorkspaceState, remove_workspace, set_repository_folder};
 use support::{create, hub, load, on_line, repository};
 
 #[tokio::test]
@@ -56,4 +57,40 @@ async fn two_agents_never_share_a_line() {
     let taken = create(&hub, machine, on_line(repository, "a")).await;
     assert_eq!(taken.unwrap_err().code(), "line_in_use");
     create(&hub, machine, on_line(repository, "b")).await.unwrap();
+}
+
+#[tokio::test]
+async fn one_worker_at_a_time_works_directly_in_the_users_folder() {
+    let hub = hub();
+    let (machine, sandbox, repository) = (hub.pair().await, hub.pair().await, repository(&hub).await);
+    let folder = "/home/me/app/";
+    hub.write(move |tx| set_repository_folder(tx, Caller::User, repository, machine, folder)).await.unwrap();
+    let direct = || NewWorkspace { repository: Some(repository), direct: true, ..NewWorkspace::default() };
+    let nowhere = create(&hub, sandbox, direct()).await;
+    assert_eq!(nowhere.unwrap_err().code(), "no_folder_on_machine");
+
+    let id = create(&hub, machine, direct()).await.unwrap();
+    assert_eq!(load(&hub, id).await.used_folder.as_deref(), Some("/home/me/app"));
+    assert_eq!(create(&hub, machine, direct()).await.unwrap_err().code(), "folder_in_use");
+    create(&hub, machine, on_line(repository, "a")).await.unwrap();
+
+    let mut runner = hub.connect(machine).await;
+    let (_, prepare) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
+    assert!(prepare.direct);
+    runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
+    hub.write(move |tx| remove_workspace(tx, Caller::User, id, false)).await.unwrap();
+    let (remove, _) = runner.expect::<serde_json::Value>(huxflux_protocol::REMOVE_WORKSPACE).await;
+    runner.done(remove, &()).await;
+    create(&hub, machine, direct()).await.unwrap();
+}
+
+#[tokio::test]
+async fn working_directly_uses_what_is_open_in_the_folder() {
+    let hub = hub();
+    let (machine, repository) = (hub.pair().await, repository(&hub).await);
+    let with_line = NewWorkspace { direct: true, ..on_line(repository, "a") };
+    let without_repository = NewWorkspace { direct: true, ..NewWorkspace::default() };
+    for new in [with_line, without_repository] {
+        assert_eq!(create(&hub, machine, new).await.unwrap_err().code(), "invalid_direct");
+    }
 }

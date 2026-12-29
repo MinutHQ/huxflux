@@ -101,6 +101,23 @@ async fn renames_conflicts_and_ignored_files() {
 }
 
 #[tokio::test]
+async fn in_the_users_folder_everything_since_the_start_is_shown() {
+    let place = place().await;
+    write(&place.repository, "edit.txt", "the user was busy\n").await;
+    let workspace = Workspace { folder: place.repository.clone(), notes: place.workspace("a").notes };
+    Git.use_folder(&workspace).await.unwrap();
+    let edited = change("edit.txt", ChangeKind::Edited, 1, 3);
+    assert_eq!(place.changes(&workspace).await, std::slice::from_ref(&edited));
+    write(&workspace.folder, "new.txt", "x\n").await;
+    commit_all(&workspace.folder).await;
+    assert_eq!(place.changes(&workspace).await, [edited, change("new.txt", ChangeKind::Added, 1, 0)]);
+    let state = Git.state(&workspace).await.unwrap();
+    assert_eq!((state.line.as_deref(), state.clean), (Some("main"), true));
+    Git.remove_workspace(&workspace, true).await.unwrap();
+    assert_eq!(git(&workspace.folder, &["branch", "--show-current"]).await, "main");
+}
+
+#[tokio::test]
 async fn very_many_paths_can_be_asked_for() {
     let place = place().await;
     let workspace = place.create("a").await;

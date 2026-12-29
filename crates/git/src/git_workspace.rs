@@ -13,6 +13,8 @@ use crate::{
 /// Saved before the workspace is made, so an interrupted attempt can be cleaned up.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Notes {
+    /// False if the folder is the user's. Then it is never deleted.
+    own: bool,
     repository: PathBuf,
     /// Made for this workspace.
     line: Option<String>,
@@ -33,13 +35,16 @@ pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<
             return Ok(());
         }
         undo(workspace, &notes).await?;
+    } else if fs::try_exists(&workspace.folder).await? {
+        return Err(Error::conflict("folder_exists", "There already is a folder at this place."));
     }
     let repository = &new.repository;
     if let Some(line) = &new.line {
         check_line(repository, line).await?;
     }
     let start = find_start(repository, new.base.as_deref()).await?;
-    let notes = Notes { repository: repository.clone(), line: new.line.clone(), start, ready: false };
+    let notes =
+        Notes { own: true, repository: repository.clone(), line: new.line.clone(), start, ready: false };
     save_notes(workspace, &notes).await?;
 
     let folder = workspace.folder.to_string_lossy();
@@ -58,10 +63,23 @@ pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<
     save_notes(workspace, &Notes { ready: true, ..notes }).await
 }
 
+pub(crate) async fn use_folder(workspace: &Workspace) -> Result<()> {
+    if read_notes(workspace).await?.is_some() {
+        return Ok(());
+    }
+    let commit = commit(&workspace.folder, "HEAD").await?.ok_or_else(|| no_start("HEAD"))?;
+    let start = Start { branch: None, commit };
+    let notes = Notes { own: false, repository: workspace.folder.clone(), line: None, start, ready: true };
+    save_notes(workspace, &notes).await
+}
+
 pub(crate) async fn remove(workspace: &Workspace, discard_changes: bool) -> Result<()> {
     let Some(notes) = read_notes(workspace).await? else {
         return Ok(());
     };
+    if !notes.own {
+        return delete(&workspace.notes).await;
+    }
     let is_there = fs::try_exists(workspace.folder.join(".git")).await?;
     if is_there && notes.ready && !discard_changes && has_unsaved(&workspace.folder).await? {
         let text = "The workspace has changes or commits that would be lost.";
@@ -122,6 +140,9 @@ async fn has_unsaved(folder: &Path) -> Result<bool> {
 
 /// Removes the folder, and the branch if nothing was committed to it.
 async fn undo(workspace: &Workspace, notes: &Notes) -> Result<()> {
+    if !notes.own {
+        return Ok(());
+    }
     let folder = workspace.folder.to_string_lossy();
     delete(&workspace.folder).await?;
     let known = git(&notes.repository, &["worktree", "list", "--porcelain", "-z"], LOCAL).await?;

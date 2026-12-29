@@ -58,6 +58,9 @@ pub struct NewAgent {
     /// Without one, the agent gets an empty folder.
     pub repository: Option<RepositoryId>,
     pub base: Option<String>,
+    /// Work in the user's own folder instead of a new one. Only the user can choose this.
+    #[serde(default)]
+    pub direct: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]

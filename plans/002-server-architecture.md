@@ -335,7 +335,7 @@ Git is the first of several. The `vcs` crate defines the standard and `git` impl
 detect(folder)                          → is this ours?
 describe()                              → name, words to show, capabilities
 download(address, folder) / fetch(repository)
-create_workspace / remove_workspace
+create_workspace / use_folder / remove_workspace
 state(workspace)                        → revision, line, base, clean or not
 changes(workspace, base, paths?)        → changed files. Without paths: all of them
 diff(workspace, base, path) / read(revision, path)
@@ -347,6 +347,7 @@ publish
 
 - **Capabilities, not names:** `lines`, `download`, and later `save`, `merge` and `publish`. No code outside an adapter asks "is this Git?".
 - **What is missing limits what is possible, and the user is told.** Without `merge`, a project can have only one worker changing files. Without `publish`, there are no pull requests.
+- **A worker can also work directly in the user's own folder,** if the user chooses that. It uses the branch and changes that are there, only one worker at a time can do it, and the folder is never deleted. Workers started by an agent always get their own workspace. A sandbox has no such folder.
 - **A plain folder is supported too,** with no history: changes are compared with a snapshot taken when the workspace was created. This suits work that isn't code.
 - **Git and plain folders are built first,** because two very different adapters show whether the standard is neutral. Jujutsu is next. All pass one shared test suite.
 - Built-in adapters are Rust code inside the runner, for speed. Others can be plugins that run next to the runner.

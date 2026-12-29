@@ -27,7 +27,12 @@ pub(crate) async fn repository(hub: &Hub) -> RepositoryId {
 }
 
 pub(crate) fn on_line(repository: RepositoryId, line: &str) -> NewWorkspace {
-    NewWorkspace { repository: Some(repository), line: Some(line.into()), base: Some("main".into()) }
+    NewWorkspace {
+        repository: Some(repository),
+        line: Some(line.into()),
+        base: Some("main".into()),
+        direct: false,
+    }
 }
 
 pub(crate) async fn create(hub: &Hub, machine: MachineId, new: NewWorkspace) -> Result<WorkspaceId> {

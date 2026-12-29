@@ -32,6 +32,8 @@ pub struct PrepareWorkspace {
     pub repository: Option<RepositorySource>,
     pub line: Option<String>,
     pub base: Option<String>,
+    /// Work in the repository's folder on this machine instead of a new one. It has no `line` or `base`.
+    pub direct: bool,
 }
 
 /// Has a `folder`, a `url` or both. An existing folder on the machine is preferred.

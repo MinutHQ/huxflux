@@ -5,7 +5,7 @@ mod support;
 use huxflux_agents::{Activity, agents, create_agent};
 use huxflux_policy::{Action, Attempted, Caller, Decision, Level, Scope, set_level};
 use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace};
-use huxflux_workspaces::add_repository;
+use huxflux_workspaces::{add_repository, set_repository_folder};
 use support::{as_agent, create, hub, load, new_agent};
 
 #[tokio::test]
@@ -50,4 +50,23 @@ async fn an_agent_may_start_workers_if_the_policy_allows_it() {
     assert!(matches!(attempt().await.unwrap(), Attempted::NotAllowed(Decision::WaitingForUser(_))));
     assert_eq!(hub.read(agents).await.len(), 2);
     assert_eq!(hub.read(huxflux_policy::waiting_requests).await.len(), 1, "the question is saved");
+}
+
+#[tokio::test]
+async fn only_the_user_lets_a_worker_into_their_own_folder() {
+    let hub = hub();
+    let machine = hub.pair().await;
+    let leader = create(&hub, Caller::User, machine).await;
+    let repository = hub.write(|tx| add_repository(tx, Caller::User, "app", None)).await.unwrap();
+    hub.write(move |tx| set_repository_folder(tx, Caller::User, repository, machine, "/app")).await.unwrap();
+    let start = |caller| {
+        let new = huxflux_agents::NewAgent {
+            repository: Some(repository),
+            direct: true,
+            ..new_agent(machine, "x")
+        };
+        hub.write(move |tx| create_agent(tx, caller, new))
+    };
+    assert_eq!(start(as_agent(leader)).await.unwrap_err().code(), "user_only");
+    assert!(matches!(start(Caller::User).await.unwrap(), Attempted::Done(_)));
 }

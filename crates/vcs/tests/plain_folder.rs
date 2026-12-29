@@ -17,6 +17,7 @@ async fn an_interrupted_copy_starts_over() {
     let workspace = place.workspace("a");
     write(&workspace.folder, "half.txt", "x").await;
     write(&workspace.notes, "start/half.txt", "x").await;
+    write(&workspace.notes, "own", "").await;
     place.create("a").await;
     assert_eq!(place.changes(&workspace).await, []);
     assert!(!workspace.folder.join("half.txt").exists());

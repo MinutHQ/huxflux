@@ -16,4 +16,4 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 
 **Events:** `repository.added`, `repository.folder_set`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.removing`, `workspace.removed`.
 
-**Rules:** two workspaces in one repository are never on the same line. A reply counts only if it answers the latest command about that workspace, from its own machine.
+**Rules:** a worker can work directly in the user's own folder, one at a time. That needs a folder on that machine, so it never applies in a sandbox. Two workspaces in one repository are never on the same line. A reply counts only if it answers the latest command about that workspace, from its own machine.

@@ -24,10 +24,14 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Download))
     }
 
+    /// Fails with `folder_exists` if something else is already at `workspace.folder`.
     /// Repeating it after an interruption finishes the job. If it had finished, nothing changes.
     async fn create_workspace(&self, workspace: &Workspace, new: &NewWorkspace) -> Result<()>;
 
-    /// Fails with `unsaved_changes` if work would be lost, unless `discard_changes` is true.
+    /// Makes the user's own folder at `workspace.folder` a workspace, as it is now. Changes nothing in it.
+    async fn use_folder(&self, workspace: &Workspace) -> Result<()>;
+
+    /// A folder from `use_folder` is kept as it is. Otherwise, fails with `unsaved_changes` if work would be lost, unless `discard_changes` is true.
     /// Succeeds if there is nothing to remove.
     async fn remove_workspace(&self, workspace: &Workspace, discard_changes: bool) -> Result<()>;
 
@@ -70,12 +74,12 @@ pub enum Capability {
     Download,
 }
 
-/// Where a workspace is. Both folders are chosen by the caller and belong to this workspace only.
+/// Where a workspace is.
 #[derive(Clone, Debug)]
 pub struct Workspace {
     /// What the agent works in.
     pub folder: PathBuf,
-    /// For the system's own notes.
+    /// For the system's own notes. Belongs to this workspace only.
     pub notes: PathBuf,
 }
 

@@ -11,7 +11,12 @@ use crate::{
 
 /// Part of starting an agent, so the caller must already have asked `policy` about that.
 pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) -> Result<WorkspaceId> {
-    let NewWorkspace { repository, line, base } = new;
+    let NewWorkspace { repository, line, base, direct } = new;
+    if direct && (repository.is_none() || line.is_some() || base.is_some()) {
+        let text =
+            "Working directly in a folder needs a repository, and uses the version that is open there.";
+        return Err(Error::invalid("invalid_direct", text));
+    }
     let source = match repository {
         None => None,
         Some(id) => {
@@ -25,14 +30,20 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
             Some(RepositorySource { id, url: known.url, folder })
         }
     };
+    let used_folder = if direct { Some(folder_to_use(tx, machine, source.as_ref())?) } else { None };
     if let (Some(repository), Some(line)) = (repository, &line)
         && workspaces_store::line_is_used(tx.connection(), repository, line)?
     {
         return Err(Error::conflict("line_in_use", format!("Another workspace is already on {line}.")));
     }
     let id = WorkspaceId::generate();
-    let prepare =
-        PrepareWorkspace { workspace: id, repository: source, line: line.clone(), base: base.clone() };
+    let prepare = PrepareWorkspace {
+        workspace: id,
+        repository: source,
+        line: line.clone(),
+        base: base.clone(),
+        direct,
+    };
     let command = send_command(tx, machine, PREPARE_WORKSPACE, serde_json::to_value(prepare)?)?;
     let workspace = Workspace {
         id,
@@ -40,10 +51,22 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
         repository,
         line,
         base,
+        used_folder,
         state: WorkspaceState::Preparing,
         folder: None,
         failure: None,
     };
     save_and_publish(tx, &workspace, Some(command))?;
     Ok(id)
+}
+
+fn folder_to_use(tx: &Tx<'_>, machine: MachineId, source: Option<&RepositorySource>) -> Result<String> {
+    let folder = source.and_then(|source| source.folder.clone()).ok_or_else(|| {
+        Error::conflict("no_folder_on_machine", "This repository has no folder on this machine to work in.")
+    })?;
+    if workspaces_store::folder_is_used(tx.connection(), machine, &folder)? {
+        let text = "Another worker already works in this folder. Remove it first, or start this one on its own branch.";
+        return Err(Error::conflict("folder_in_use", text));
+    }
+    Ok(folder)
 }

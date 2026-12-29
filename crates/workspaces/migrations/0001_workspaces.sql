@@ -18,6 +18,8 @@ CREATE TABLE workspaces (
     repository TEXT REFERENCES workspaces_repositories (id),
     line TEXT,
     base TEXT,
+    -- The user's own folder, if it works directly in that.
+    used_folder TEXT,
     state TEXT NOT NULL,
     -- The only command whose result still matters.
     command TEXT UNIQUE,
@@ -25,5 +27,7 @@ CREATE TABLE workspaces (
     failure_code TEXT,
     failure_message TEXT
 ) STRICT;
+
+CREATE UNIQUE INDEX workspaces_folder_in_use ON workspaces (machine, used_folder) WHERE state <> 'removed';
 
 CREATE UNIQUE INDEX workspaces_line_in_use ON workspaces (repository, line) WHERE state <> 'removed';

@@ -26,7 +26,14 @@ pub(crate) fn as_agent(agent: AgentId) -> Caller {
 }
 
 pub(crate) fn new_agent(machine: MachineId, name: &str) -> NewAgent {
-    NewAgent { name: name.into(), harness: "claude".into(), machine, repository: None, base: None }
+    NewAgent {
+        name: name.into(),
+        harness: "claude".into(),
+        machine,
+        repository: None,
+        base: None,
+        direct: false,
+    }
 }
 
 pub(crate) async fn create(hub: &Hub, caller: Caller, machine: MachineId) -> AgentId {

@@ -35,6 +35,7 @@ fn workspace_row(row: &Row<'_>) -> rusqlite::Result<Workspace> {
         repository: parsed(row, "repository")?,
         line: row.get("line")?,
         base: row.get("base")?,
+        used_folder: row.get("used_folder")?,
         state: required(state, "state")?,
         folder: row.get("folder")?,
         failure: code.zip(message).map(|(code, message)| Failure { code, message }),
@@ -125,13 +126,22 @@ pub(crate) fn line_is_used(connection: &Connection, repository: RepositoryId, li
     Ok(used)
 }
 
+pub(crate) fn folder_is_used(connection: &Connection, machine: MachineId, folder: &str) -> Result<bool> {
+    let used = connection
+        .prepare_cached(
+            "SELECT 1 FROM workspaces WHERE machine = ?1 AND used_folder = ?2 AND state <> 'removed'",
+        )?
+        .exists([&machine.to_string(), folder])?;
+    Ok(used)
+}
+
 /// `command` is the one it now waits for.
 pub(crate) fn save(connection: &Connection, workspace: &Workspace, command: Option<CommandId>) -> Result<()> {
     let failure = workspace.failure.as_ref();
     connection.execute(
         "INSERT INTO workspaces
-         (id, machine, repository, line, base, state, command, folder, failure_code, failure_message)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+         (id, machine, repository, line, base, state, command, folder, failure_code, failure_message, used_folder)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
          ON CONFLICT (id) DO UPDATE SET state = excluded.state, command = excluded.command,
          folder = excluded.folder, failure_code = excluded.failure_code,
          failure_message = excluded.failure_message",
@@ -146,6 +156,7 @@ pub(crate) fn save(connection: &Connection, workspace: &Workspace, command: Opti
             workspace.folder,
             failure.map(|failure| &failure.code),
             failure.map(|failure| &failure.message),
+            workspace.used_folder,
         ],
     )?;
     Ok(())

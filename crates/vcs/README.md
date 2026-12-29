@@ -1,0 +1,27 @@
+# vcs
+
+The standard for version control, and plain folders. The runner uses only this, so it never needs to know whether something is Git.
+
+**Public surface**
+
+| Item | What it is |
+|---|---|
+| `VersionControl` | What a system must be able to do: download, fetch, create and remove workspaces, state and changes |
+| `Capability` | What a system can do beyond that. Ask for this instead of for its name. |
+| `Systems` | The systems on this machine. Finds the right one for a folder. |
+| `PlainFolder` | A folder without version control, compared with a copy made at the start |
+
+## Adding a system
+
+1. Make a crate like [`git`](../git) that implements `VersionControl`.
+2. Use the shared tests: `version_control_suite!(place)`, where `place` makes a repository with the files it is given.
+3. Add it to the list in the runner, before `PlainFolder`, which accepts every folder.
+
+If a system can't follow the standard, change the standard and check that the others still make sense. Don't work around it in the runner.
+
+## Rules
+
+- A failed read is an error, never "no changes".
+- Work that would be lost is `unsaved_changes`, unless the user chose to discard it.
+- A `Revision` means something only to the system it came from.
+- Creating and removing can be repeated after a crash.

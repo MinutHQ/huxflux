@@ -1,4 +1,4 @@
-//! A temporary hub and a fake runner that talks to it over the real connection code.
+//! A temporary hub, a fake runner that talks to it over the real connection code, and shared test suites.
 #![expect(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -9,6 +9,7 @@
 
 mod hub;
 mod runner;
+pub mod version_control;
 
 pub use hub::{Hub, hub};
 pub use runner::Runner;

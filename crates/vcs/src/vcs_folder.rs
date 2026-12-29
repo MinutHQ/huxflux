@@ -1,0 +1,108 @@
+use std::{
+    io,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+use async_trait::async_trait;
+use huxflux_kernel::{Error, Result};
+use tokio::{fs, task::spawn_blocking, time::timeout};
+
+use crate::{
+    Change, Description, NewWorkspace, Revision, State, VersionControl, Workspace,
+    vcs_tree::{compare, copy},
+};
+
+/// A folder without version control. A copy made at the start is what changes are compared with.
+pub struct PlainFolder;
+
+const START: &str = "start";
+const LIMIT: Duration = Duration::from_secs(300);
+
+#[async_trait]
+impl VersionControl for PlainFolder {
+    fn describe(&self) -> Description {
+        Description { name: "folder", title: "Plain folder", line_word: None, capabilities: &[] }
+    }
+
+    async fn detect(&self, folder: &Path) -> Result<bool> {
+        Ok(fs::metadata(folder).await.is_ok_and(|found| found.is_dir()))
+    }
+
+    async fn create_workspace(&self, workspace: &Workspace, new: &NewWorkspace) -> Result<()> {
+        if new.base.is_some() {
+            return Err(Error::conflict(
+                "not_supported",
+                "A plain folder has only one version to start from.",
+            ));
+        }
+        if fs::try_exists(ready(workspace)).await? {
+            return Ok(());
+        }
+        if !self.detect(&new.repository).await? {
+            let text = format!("There is no folder at {}.", new.repository.display());
+            return Err(Error::not_found("repository_missing", text));
+        }
+        // What an interrupted attempt left behind.
+        remove(&workspace.folder).await?;
+        remove(&start(workspace)).await?;
+        let (from, start, folder) = (new.repository.clone(), start(workspace), workspace.folder.clone());
+        blocking(move || copy(&from, &start).and_then(|()| copy(&start, &folder))).await?;
+        fs::write(ready(workspace), "").await?;
+        Ok(())
+    }
+
+    async fn remove_workspace(&self, workspace: &Workspace, discard_changes: bool) -> Result<()> {
+        let is_there = fs::try_exists(&workspace.folder).await? && fs::try_exists(ready(workspace)).await?;
+        if is_there && !discard_changes && !self.state(workspace).await?.clean {
+            return Err(Error::conflict("unsaved_changes", "The folder has changes that would be lost."));
+        }
+        remove(&workspace.folder).await?;
+        remove(&workspace.notes).await
+    }
+
+    async fn state(&self, workspace: &Workspace) -> Result<State> {
+        let start = Revision(START.into());
+        let clean = self.changes(workspace, &start, None).await?.is_empty();
+        Ok(State { revision: start.clone(), base: start, line: None, clean })
+    }
+
+    async fn changes(
+        &self,
+        workspace: &Workspace,
+        base: &Revision,
+        paths: Option<&[String]>,
+    ) -> Result<Vec<Change>> {
+        if base.0 != START {
+            return Err(Error::not_found("unknown_revision", "A plain folder keeps only its first version."));
+        }
+        if !fs::try_exists(&workspace.folder).await? {
+            return Err(Error::not_found("workspace_missing", "The workspace's folder is gone."));
+        }
+        let (start, folder, paths) =
+            (start(workspace), workspace.folder.clone(), paths.map(<[String]>::to_vec));
+        blocking(move || compare(&start, &folder, paths.as_deref())).await
+    }
+}
+
+fn start(workspace: &Workspace) -> PathBuf {
+    workspace.notes.join(START)
+}
+
+fn ready(workspace: &Workspace) -> PathBuf {
+    workspace.notes.join("ready")
+}
+
+async fn remove(folder: &Path) -> Result<()> {
+    match fs::remove_dir_all(folder).await {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> io::Result<T> + Send + 'static) -> Result<T> {
+    let done = timeout(LIMIT, spawn_blocking(work)).await;
+    let done =
+        done.map_err(|_| Error::conflict("took_too_long", "The folder is too large to copy or compare."))?;
+    Ok(done??)
+}

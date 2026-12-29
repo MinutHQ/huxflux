@@ -1,0 +1,108 @@
+use std::{io, path::Path};
+
+use async_trait::async_trait;
+use huxflux_kernel::{Error, Result};
+use huxflux_vcs::{
+    Capability, Change, Description, NewWorkspace, Revision, State, VersionControl, Workspace,
+};
+use tokio::fs;
+
+use crate::{
+    git_changes::changes,
+    git_command::{LOCAL, NETWORK, ask, git},
+    git_workspace::{create, remove, state},
+};
+
+pub struct Git;
+
+#[async_trait]
+impl VersionControl for Git {
+    fn describe(&self) -> Description {
+        Description {
+            name: "git",
+            title: "Git",
+            line_word: Some("branch"),
+            capabilities: &[Capability::Lines, Capability::Download],
+        }
+    }
+
+    async fn detect(&self, folder: &Path) -> Result<bool> {
+        Ok(fs::try_exists(folder.join(".git")).await?)
+    }
+
+    async fn download(&self, url: &str, folder: &Path) -> Result<()> {
+        let (Some(parent), Some(name)) = (folder.parent(), folder.file_name()) else {
+            return Err(Error::invalid("invalid_folder", "Choose a folder to download to."));
+        };
+        fs::create_dir_all(parent).await?;
+        // Moved into place when it is complete, so half a copy is never used.
+        let unfinished = parent.join(format!("{}.unfinished", name.to_string_lossy()));
+        delete(&unfinished).await?;
+        let target = unfinished.to_string_lossy();
+        let answer = ask(parent, &["clone", "--no-checkout", "--quiet", "--", url, &target], NETWORK).await?;
+        if !answer.succeeded {
+            return Err(unreachable(&answer.problem));
+        }
+        fs::rename(&unfinished, folder).await?;
+        Ok(())
+    }
+
+    async fn fetch(&self, repository: &Path) -> Result<()> {
+        if git(repository, &["remote"], LOCAL).await?.text().lines().all(|remote| remote != "origin") {
+            return Ok(());
+        }
+        let answer = ask(repository, &["fetch", "--quiet", "--prune", "origin"], NETWORK).await?;
+        if answer.succeeded { Ok(()) } else { Err(unreachable(&answer.problem)) }
+    }
+
+    async fn create_workspace(&self, workspace: &Workspace, new: &NewWorkspace) -> Result<()> {
+        if !self.detect(&new.repository).await? {
+            let text = format!("There is no Git repository at {}.", new.repository.display());
+            return Err(Error::not_found("repository_missing", text));
+        }
+        create(workspace, new).await
+    }
+
+    async fn remove_workspace(&self, workspace: &Workspace, discard_changes: bool) -> Result<()> {
+        remove(workspace, discard_changes).await
+    }
+
+    async fn state(&self, workspace: &Workspace) -> Result<State> {
+        self.check(workspace).await?;
+        state(workspace).await
+    }
+
+    async fn changes(
+        &self,
+        workspace: &Workspace,
+        base: &Revision,
+        paths: Option<&[String]>,
+    ) -> Result<Vec<Change>> {
+        self.check(workspace).await?;
+        if base.0.is_empty() || !base.0.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(Error::invalid("unknown_revision", "This is not a Git commit."));
+        }
+        changes(&workspace.folder, &base.0, paths).await
+    }
+}
+
+impl Git {
+    /// Without this, Git would look for a repository in the folders above and answer about that one.
+    async fn check(&self, workspace: &Workspace) -> Result<()> {
+        if self.detect(&workspace.folder).await? {
+            return Ok(());
+        }
+        Err(Error::not_found("workspace_missing", "The workspace's folder is gone or no longer uses Git."))
+    }
+}
+
+pub(crate) async fn delete(folder: &Path) -> Result<()> {
+    match fs::remove_dir_all(folder).await {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
+fn unreachable(problem: &str) -> Error {
+    Error::conflict("repository_unreachable", format!("The repository could not be downloaded. {problem}"))
+}

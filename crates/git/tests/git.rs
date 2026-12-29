@@ -1,0 +1,270 @@
+#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
+
+use std::path::{Path, PathBuf};
+
+use huxflux_git::Git;
+use huxflux_testkit::{
+    version_control::{Place, change, write},
+    version_control_suite,
+};
+use huxflux_vcs::{ChangeKind, NewWorkspace, PlainFolder, Systems, VersionControl, Workspace};
+use tokio::{fs, process::Command};
+
+async fn git(folder: &Path, arguments: &[&str]) -> String {
+    let output = Command::new("git").current_dir(folder).args(arguments).output().await.unwrap();
+    assert!(output.status.success(), "{arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8(output.stdout).unwrap().trim_end().to_owned()
+}
+
+async fn commit_all(folder: &Path) -> String {
+    git(folder, &["add", "--all"]).await;
+    let who = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
+    let commit = ["commit", "--quiet", "--allow-empty", "--message", "work"];
+    git(folder, &[&who[..], &commit].concat()).await;
+    git(folder, &["rev-parse", "HEAD"]).await
+}
+
+async fn make(folder: PathBuf) {
+    git(&folder, &["init", "--quiet", "--initial-branch=main"]).await;
+    commit_all(&folder).await;
+}
+
+async fn place() -> Place<Git> {
+    Place::new(Git, make).await
+}
+
+fn from(repository: &Path, line: &str, base: Option<&str>) -> NewWorkspace {
+    let line = Some(line.to_owned());
+    NewWorkspace { repository: repository.to_owned(), line, base: base.map(Into::into) }
+}
+
+/// A copy of the repository, as if it had been downloaded.
+async fn downloaded(place: &Place<Git>) -> PathBuf {
+    let copy = place.repository.with_file_name("copy");
+    Git.download(&place.repository.to_string_lossy(), &copy).await.unwrap();
+    copy
+}
+
+async fn head(workspace: &Workspace) -> String {
+    git(&workspace.folder, &["rev-parse", "HEAD"]).await
+}
+
+version_control_suite!(place);
+
+#[tokio::test]
+async fn commits_count_as_changes_until_they_are_in_the_base() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    write(&workspace.folder, "new.txt", "x\n").await;
+    let saved = commit_all(&workspace.folder).await;
+    let state = Git.state(&workspace).await.unwrap();
+    assert!(state.clean);
+    assert_eq!(state.revision.0, saved);
+    let added = [change("new.txt", ChangeKind::Added, 1, 0)];
+    assert_eq!(place.changes(&workspace).await, added);
+
+    // The base branch moves on, and the work is updated with it.
+    write(&place.repository, "theirs.txt", "y\n").await;
+    let theirs = commit_all(&place.repository).await;
+    assert_eq!(place.changes(&workspace).await, added);
+    let who = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+    git(&workspace.folder, &[&who[..], &["merge", "--quiet", "--no-edit", "main"]].concat()).await;
+    assert_eq!(Git.state(&workspace).await.unwrap().base.0, theirs);
+    assert_eq!(place.changes(&workspace).await, added);
+}
+
+#[tokio::test]
+async fn renames_conflicts_and_ignored_files() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    let folder = &workspace.folder;
+    write(folder, ".gitignore", "out/\n").await;
+    write(folder, "out/result", "x").await;
+    git(folder, &["mv", "keep.txt", "kept.txt"]).await;
+    git(folder, &["rm", "--quiet", "--cached", "docs/delete.txt"]).await;
+    let changes = place.changes(&workspace).await;
+    let kinds: Vec<_> = changes.iter().map(|change| (change.path.as_str(), &change.kind)).collect();
+    let renamed = ChangeKind::Renamed { from: "keep.txt".into() };
+    let edited = &ChangeKind::Edited;
+    let expected = [(".gitignore", &ChangeKind::Added), ("docs/delete.txt", edited), ("kept.txt", &renamed)];
+    assert_eq!(kinds, expected);
+
+    write(folder, "edit.txt", "mine\n").await;
+    commit_all(folder).await;
+    write(&place.repository, "edit.txt", "theirs\n").await;
+    commit_all(&place.repository).await;
+    let merge = Command::new("git").current_dir(folder).args(["merge", "main"]).output().await.unwrap();
+    assert!(!merge.status.success());
+    let changes = place.changes(&workspace).await;
+    let conflicts = changes.iter().filter(|change| change.kind == ChangeKind::Conflicted);
+    assert_eq!(conflicts.map(|change| change.path.as_str()).collect::<Vec<_>>(), ["edit.txt"]);
+}
+
+#[tokio::test]
+async fn very_many_paths_can_be_asked_for() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    write(&workspace.folder, "n-1.txt", "x").await;
+    write(&workspace.folder, "other.txt", "x").await;
+    let base = Git.state(&workspace).await.unwrap().base;
+    let paths: Vec<String> = (0..50_000).map(|n| format!("n-{n}.txt")).collect();
+    let found = Git.changes(&workspace, &base, Some(&paths)).await.unwrap();
+    assert_eq!(found, [change("n-1.txt", ChangeKind::Added, 1, 0)]);
+}
+
+#[tokio::test]
+async fn a_branch_is_kept_only_if_it_has_commits() {
+    let place = place().await;
+    let (unused, used) = (place.create("unused").await, place.create("used").await);
+    write(&used.folder, "new.txt", "x").await;
+    let saved = commit_all(&used.folder).await;
+    for workspace in [unused, used] {
+        Git.remove_workspace(&workspace, false).await.unwrap();
+    }
+    let branches = git(&place.repository, &["for-each-ref", "--format=%(refname:short)", "refs/heads"]).await;
+    assert_eq!(branches, "huxflux/used\nmain");
+    assert_eq!(git(&place.repository, &["rev-parse", "huxflux/used"]).await, saved);
+}
+
+#[tokio::test]
+async fn commits_that_no_branch_has_are_unsaved_work() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    git(&workspace.folder, &["checkout", "--quiet", "--detach"]).await;
+    commit_all(&workspace.folder).await;
+    assert_eq!(Git.state(&workspace).await.unwrap().line, None);
+    let refused = Git.remove_workspace(&workspace, false).await;
+    assert_eq!(refused.unwrap_err().code(), "unsaved_changes");
+}
+
+#[tokio::test]
+async fn an_existing_branch_is_never_taken_over() {
+    let place = place().await;
+    git(&place.repository, &["branch", "huxflux/a"]).await;
+    let refused = place.try_create("a").await;
+    assert_eq!(refused.unwrap_err().code(), "line_exists");
+    // Cleaning up after the refusal must not remove it either.
+    Git.remove_workspace(&place.workspace("a"), true).await.unwrap();
+    git(&place.repository, &["rev-parse", "huxflux/a"]).await;
+    for line in ["-b", "a..b", "a b", ""] {
+        let new = from(&place.repository, line, None);
+        let refused = Git.create_workspace(&place.workspace("b"), &new).await;
+        assert_eq!(refused.unwrap_err().code(), "invalid_line", "{line}");
+    }
+}
+
+#[tokio::test]
+async fn an_interrupted_creation_is_finished_the_next_time() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    let notes = workspace.notes.join("git.json");
+    let interrupted = fs::read_to_string(&notes).await.unwrap().replace("\"ready\":true", "\"ready\":false");
+    fs::write(&notes, &interrupted).await.unwrap();
+    fs::remove_file(workspace.folder.join("keep.txt")).await.unwrap();
+    fs::remove_file(workspace.folder.join(".git")).await.unwrap();
+    place.create("a").await;
+    assert_eq!(place.changes(&workspace).await, []);
+
+    // Interrupted before Git had done anything.
+    Git.remove_workspace(&workspace, false).await.unwrap();
+    write(&workspace.notes, "git.json", &interrupted).await;
+    place.create("a").await;
+    assert_eq!(place.changes(&workspace).await, []);
+}
+
+#[tokio::test]
+async fn many_workspaces_can_be_created_at_once() {
+    let place = place().await;
+    let names: Vec<String> = (0..12).map(|n| format!("w{n}")).collect();
+    let (a, b) = names.split_at(6);
+    let create = async |names: &[String]| {
+        for name in names {
+            place.create(name).await;
+        }
+    };
+    let (c, d) = a.split_at(3);
+    tokio::join!(create(c), create(d), create(b));
+    for name in &names {
+        assert_eq!(place.changes(&place.workspace(name)).await, [], "{name}");
+    }
+}
+
+#[tokio::test]
+async fn work_starts_from_the_newest_version_of_the_base() {
+    let place = place().await;
+    let copy = downloaded(&place).await;
+    write(&place.repository, "theirs.txt", "x").await;
+    let theirs = commit_all(&place.repository).await;
+    Git.fetch(&copy).await.unwrap();
+    let a = place.workspace("a");
+    Git.create_workspace(&a, &from(&copy, "a", None)).await.unwrap();
+    assert_eq!(head(&a).await, theirs, "not the local branch, which is older");
+
+    git(&copy, &["reset", "--quiet", "--hard", "origin/main"]).await;
+    let ours = commit_all(&copy).await;
+    let b = place.workspace("b");
+    Git.create_workspace(&b, &from(&copy, "b", Some("main"))).await.unwrap();
+    assert_eq!(head(&b).await, ours, "local commits are included");
+
+    let c = place.workspace("c");
+    Git.create_workspace(&c, &from(&copy, "c", Some(&theirs))).await.unwrap();
+    assert_eq!(head(&c).await, theirs);
+    let missing = Git.create_workspace(&place.workspace("d"), &from(&copy, "d", Some("nope"))).await;
+    assert_eq!(missing.unwrap_err().code(), "base_missing");
+}
+
+#[tokio::test]
+async fn a_repository_that_cannot_be_reached_leaves_nothing_behind() {
+    let place = place().await;
+    let copy = place.repository.with_file_name("copy");
+    let missing = Git.download("/nowhere/at/all", &copy).await;
+    assert_eq!(missing.unwrap_err().code(), "repository_unreachable");
+    let mut left = fs::read_dir(copy.parent().unwrap()).await.unwrap();
+    assert_eq!(left.next_entry().await.unwrap().unwrap().file_name(), "repository");
+    assert!(left.next_entry().await.unwrap().is_none());
+
+    // The runner crashed during an earlier attempt.
+    write(&copy.with_file_name("copy.unfinished"), "half", "x").await;
+    let copy = downloaded(&place).await;
+    assert!(!copy.with_file_name("copy.unfinished").exists());
+    assert!(!copy.join("half").exists());
+    fs::rename(&place.repository, place.repository.with_file_name("moved")).await.unwrap();
+    assert_eq!(Git.fetch(&copy).await.unwrap_err().code(), "repository_unreachable");
+    Git.create_workspace(&place.workspace("a"), &from(&copy, "a", None)).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_repository_without_commits_has_nothing_to_start_from() {
+    let place = place().await;
+    let empty = place.repository.with_file_name("empty");
+    fs::create_dir(&empty).await.unwrap();
+    git(&empty, &["init", "--quiet"]).await;
+    Git.fetch(&empty).await.unwrap();
+    let refused = Git.create_workspace(&place.workspace("a"), &from(&empty, "a", None)).await;
+    assert_eq!(refused.unwrap_err().code(), "base_missing");
+}
+
+/// The folder above is a repository too, and Git would happily use that one.
+#[tokio::test]
+async fn it_never_answers_about_another_repository() {
+    let place = place().await;
+    let folder = place.repository.join("inside");
+    let workspace = Workspace { folder: folder.clone(), notes: place.workspace("a").notes };
+    Git.create_workspace(&workspace, &from(&place.repository, "a", None)).await.unwrap();
+    fs::remove_file(folder.join(".git")).await.unwrap();
+    assert_eq!(Git.state(&workspace).await.unwrap_err().code(), "workspace_missing");
+    assert!(!Git.detect(&place.repository.join("docs")).await.unwrap());
+}
+
+#[tokio::test]
+async fn the_right_system_is_found_for_a_folder() {
+    let place = place().await;
+    let systems = Systems::new(vec![std::sync::Arc::new(Git), std::sync::Arc::new(PlainFolder)]);
+    for (folder, name) in [(place.repository.clone(), "git"), (place.repository.join("docs"), "folder")] {
+        assert_eq!(systems.detect(&folder).await.unwrap().describe().name, name);
+        assert_eq!(systems.named(name).unwrap().describe().name, name);
+    }
+    let missing = systems.detect(&place.repository.join("nope")).await;
+    assert_eq!(missing.err().unwrap().code(), "repository_missing");
+    assert_eq!(systems.named("svn").err().unwrap().code(), "unknown_version_control");
+}

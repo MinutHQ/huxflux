@@ -334,6 +334,7 @@ Git is the first of several. The `vcs` crate defines the standard and `git` impl
 ```
 detect(folder)                          → is this ours?
 describe()                              → name, words to show, capabilities
+download(address, folder) / fetch(repository)
 create_workspace / remove_workspace
 state(workspace)                        → revision, line, base, clean or not
 changes(workspace, base, paths?)        → changed files. Without paths: all of them
@@ -341,14 +342,16 @@ diff(workspace, base, path) / read(revision, path)
 ignored(paths) / watch_also(workspace)
 save(workspace, message)                → new revision
 merge(workspace, revision)              → merged, or conflicts by path
-fetch / publish
+publish
 ```
 
-- **Capabilities, not names:** `lines`, `save`, `merge`, `publish`, `isolated_workspaces`. No code outside an adapter asks "is this Git?".
+- **Capabilities, not names:** `lines`, `download`, and later `save`, `merge` and `publish`. No code outside an adapter asks "is this Git?".
 - **What is missing limits what is possible, and the user is told.** Without `merge`, a project can have only one worker changing files. Without `publish`, there are no pull requests.
 - **A plain folder is supported too,** with no history: changes are compared with a snapshot taken when the workspace was created. This suits work that isn't code.
 - **Git and plain folders are built first,** because two very different adapters show whether the standard is neutral. Jujutsu is next. All pass one shared test suite.
 - Built-in adapters are Rust code inside the runner, for speed. Others can be plugins that run next to the runner.
+- **An address does not say which system it is for.** Git is used unless the repository names another one, which `workspaces` will save when a second downloadable system is added.
+- The first part of the standard is built: everything up to `changes`. The rest is added together with the feature that uses it.
 - Every operation has a time limit. Operations that change a workspace run one at a time in it.
 - The Git adapter reads machine-readable output separated by NUL characters, so unusual file names are safe.
 - Version control and code host are separate: Git works with any code host or none.

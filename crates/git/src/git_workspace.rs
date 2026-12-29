@@ -1,0 +1,208 @@
+use std::path::{Path, PathBuf};
+
+use huxflux_kernel::{Error, Result};
+use huxflux_vcs::{NewWorkspace, Revision, State, Workspace};
+use serde::{Deserialize, Serialize};
+use tokio::fs;
+
+use crate::{
+    git_command::{COPY_FILES, LOCAL, ask, commit, failed, git},
+    git_system::delete,
+};
+
+/// Saved before the workspace is made, so an interrupted attempt can be cleaned up.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct Notes {
+    repository: PathBuf,
+    /// Made for this workspace.
+    line: Option<String>,
+    start: Start,
+    ready: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct Start {
+    /// The branch it started from. When the work is updated with it, the base moves along.
+    branch: Option<String>,
+    commit: String,
+}
+
+pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<()> {
+    if let Some(notes) = read_notes(workspace).await? {
+        if notes.ready {
+            return Ok(());
+        }
+        undo(workspace, &notes).await?;
+    }
+    let repository = &new.repository;
+    if let Some(line) = &new.line {
+        check_line(repository, line).await?;
+    }
+    let start = find_start(repository, new.base.as_deref()).await?;
+    let notes = Notes { repository: repository.clone(), line: new.line.clone(), start, ready: false };
+    save_notes(workspace, &notes).await?;
+
+    let folder = workspace.folder.to_string_lossy();
+    let mut add = vec!["worktree", "add", "--quiet", "--no-track"];
+    match &new.line {
+        Some(line) => add.extend(["-b", line]),
+        None => add.push("--detach"),
+    }
+    add.extend(["--", &folder, &notes.start.commit]);
+    let answer = ask(repository, &add, COPY_FILES).await?;
+    if !answer.succeeded {
+        undo(workspace, &notes).await?;
+        delete(&workspace.notes).await?;
+        return Err(failed(&answer));
+    }
+    save_notes(workspace, &Notes { ready: true, ..notes }).await
+}
+
+pub(crate) async fn remove(workspace: &Workspace, discard_changes: bool) -> Result<()> {
+    let Some(notes) = read_notes(workspace).await? else {
+        return Ok(());
+    };
+    let is_there = fs::try_exists(workspace.folder.join(".git")).await?;
+    if is_there && notes.ready && !discard_changes && has_unsaved(&workspace.folder).await? {
+        let text = "The workspace has changes or commits that would be lost.";
+        return Err(Error::conflict("unsaved_changes", text));
+    }
+    if fs::try_exists(&notes.repository).await? {
+        undo(workspace, &notes).await?;
+    } else {
+        delete(&workspace.folder).await?;
+    }
+    delete(&workspace.notes).await
+}
+
+pub(crate) async fn state(workspace: &Workspace) -> Result<State> {
+    let notes = read_notes(workspace)
+        .await?
+        .ok_or_else(|| Error::not_found("workspace_missing", "This workspace was not created here."))?;
+    let folder = &workspace.folder;
+    let status = status(folder).await?;
+    let revision = status.commit.unwrap_or_else(|| notes.start.commit.clone());
+    let from = notes.start.branch.as_deref().unwrap_or(&notes.start.commit);
+    // Fails if that branch is gone or shares no history. Then the first commit is the best answer.
+    let shared = ask(folder, &["merge-base", &revision, from], LOCAL).await?;
+    let base = if shared.succeeded { shared.text() } else { notes.start.commit };
+    Ok(State { revision: Revision(revision), base: Revision(base), line: status.line, clean: status.clean })
+}
+
+struct Status {
+    commit: Option<String>,
+    line: Option<String>,
+    clean: bool,
+}
+
+async fn status(folder: &Path) -> Result<Status> {
+    let arguments = ["status", "--porcelain=v2", "--branch", "--untracked-files=normal", "-z"];
+    let answer = git(folder, &arguments, LOCAL).await?;
+    let mut status = Status { commit: None, line: None, clean: true };
+    for part in String::from_utf8_lossy(&answer.output).split_terminator('\0') {
+        if let Some(oid) = part.strip_prefix("# branch.oid ") {
+            status.commit = (oid != "(initial)").then(|| oid.to_owned());
+        } else if let Some(head) = part.strip_prefix("# branch.head ") {
+            status.line = (head != "(detached)").then(|| head.to_owned());
+        } else if !part.starts_with("# ") {
+            status.clean = false;
+        }
+    }
+    Ok(status)
+}
+
+/// Files that aren't committed, or commits that no branch or tag leads to.
+async fn has_unsaved(folder: &Path) -> Result<bool> {
+    if !status(folder).await?.clean {
+        return Ok(true);
+    }
+    let only_here = ["rev-list", "--max-count=1", "HEAD", "--not", "--branches", "--tags", "--remotes"];
+    Ok(!git(folder, &only_here, LOCAL).await?.output.is_empty())
+}
+
+/// Removes the folder, and the branch if nothing was committed to it.
+async fn undo(workspace: &Workspace, notes: &Notes) -> Result<()> {
+    let folder = workspace.folder.to_string_lossy();
+    delete(&workspace.folder).await?;
+    let known = git(&notes.repository, &["worktree", "list", "--porcelain", "-z"], LOCAL).await?;
+    let entry = format!("worktree {folder}");
+    if String::from_utf8_lossy(&known.output).split('\0').any(|line| line == entry) {
+        git(&notes.repository, &["worktree", "remove", "--force", "--force", "--", &folder], LOCAL).await?;
+    }
+    if let Some(line) = &notes.line {
+        let branch = format!("refs/heads/{line}");
+        if commit(&notes.repository, &branch).await?.as_ref() == Some(&notes.start.commit) {
+            git(&notes.repository, &["update-ref", "-d", &branch, &notes.start.commit], LOCAL).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn check_line(repository: &Path, line: &str) -> Result<()> {
+    let branch = format!("refs/heads/{line}");
+    if line.starts_with('-') || !ask(repository, &["check-ref-format", &branch], LOCAL).await?.succeeded {
+        return Err(Error::invalid("invalid_line", format!("{line} is not a valid branch name.")));
+    }
+    if commit(repository, &branch).await?.is_some() {
+        return Err(Error::conflict("line_exists", format!("There already is a branch {line}.")));
+    }
+    Ok(())
+}
+
+async fn find_start(repository: &Path, base: Option<&str>) -> Result<Start> {
+    let name = match base {
+        Some(base) => base.to_owned(),
+        None => main_branch(repository).await?,
+    };
+    let (remote, local) = (format!("refs/remotes/origin/{name}"), format!("refs/heads/{name}"));
+    let found = (commit(repository, &remote).await?, commit(repository, &local).await?);
+    let (branch, commit) = match found {
+        (Some(theirs), Some(ours)) => {
+            // Local work that isn't pushed is included, but an old local branch is not used.
+            let ahead = ask(repository, &["merge-base", "--is-ancestor", &theirs, &ours], LOCAL).await?;
+            if ahead.succeeded { (Some(local), ours) } else { (Some(remote), theirs) }
+        }
+        (Some(theirs), None) => (Some(remote), theirs),
+        (None, Some(ours)) => (Some(local), ours),
+        (None, None) => {
+            let other = commit(repository, &name).await?;
+            (None, other.ok_or_else(|| no_start(&name))?)
+        }
+    };
+    Ok(Start { branch, commit })
+}
+
+async fn main_branch(repository: &Path) -> Result<String> {
+    for (head, prefix) in [("refs/remotes/origin/HEAD", "refs/remotes/origin/"), ("HEAD", "refs/heads/")] {
+        let answer = ask(repository, &["symbolic-ref", "--quiet", head], LOCAL).await?;
+        if let Some(name) = answer.text().strip_prefix(prefix) {
+            return Ok(name.to_owned());
+        }
+    }
+    Ok("HEAD".into())
+}
+
+fn no_start(name: &str) -> Error {
+    Error::not_found("base_missing", format!("The repository has no commits on {name}."))
+}
+
+fn notes_file(workspace: &Workspace) -> PathBuf {
+    workspace.notes.join("git.json")
+}
+
+async fn read_notes(workspace: &Workspace) -> Result<Option<Notes>> {
+    let file = notes_file(workspace);
+    if !fs::try_exists(&file).await? {
+        return Ok(None);
+    }
+    Ok(Some(serde_json::from_slice(&fs::read(file).await?)?))
+}
+
+async fn save_notes(workspace: &Workspace, notes: &Notes) -> Result<()> {
+    fs::create_dir_all(&workspace.notes).await?;
+    // Replaced in one step, so it is never half written.
+    let new = workspace.notes.join("git.json.new");
+    fs::write(&new, serde_json::to_vec(notes)?).await?;
+    fs::rename(new, notes_file(workspace)).await?;
+    Ok(())
+}

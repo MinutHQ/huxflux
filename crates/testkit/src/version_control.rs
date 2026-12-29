@@ -1,0 +1,194 @@
+//! What every system for version control must do. Call `version_control_suite!` in the system's tests.
+
+use std::path::{Path, PathBuf};
+
+use huxflux_kernel::Result;
+use huxflux_vcs::{Capability, Change, ChangeKind, Lines, NewWorkspace, VersionControl, Workspace};
+use tempfile::TempDir;
+use tokio::fs;
+
+pub struct Place<S> {
+    pub system: S,
+    pub repository: PathBuf,
+    top: TempDir,
+}
+
+/// Odd, but allowed. Some of them break programs that split on spaces or lines.
+const NAMES: [&str; 5] = [":!odd.txt", "src/a b.txt", "-dash.txt", "å \"quote\".txt", "new\nline.txt"];
+
+impl<S: VersionControl> Place<S> {
+    /// `save` turns the files in a folder into a repository.
+    pub async fn new<F: Future<Output = ()>>(system: S, save: impl FnOnce(PathBuf) -> F) -> Self {
+        let top = TempDir::new().unwrap();
+        let repository = top.path().canonicalize().unwrap().join("repository");
+        write(&repository, "keep.txt", "one\ntwo\n").await;
+        write(&repository, "edit.txt", "one\ntwo\nthree\n").await;
+        write(&repository, "docs/delete.txt", "gone\n").await;
+        save(repository.clone()).await;
+        Self { system, repository, top }
+    }
+
+    pub fn workspace(&self, name: &str) -> Workspace {
+        let place = self.top.path().canonicalize().unwrap().join("workspaces").join(name);
+        Workspace { folder: place.join("files"), notes: place.join("notes") }
+    }
+
+    pub async fn try_create(&self, name: &str) -> Result<Workspace> {
+        let workspace = self.workspace(name);
+        let new = NewWorkspace {
+            repository: self.repository.clone(),
+            line: Some(format!("huxflux/{name}")),
+            base: None,
+        };
+        self.system.create_workspace(&workspace, &new).await?;
+        Ok(workspace)
+    }
+
+    pub async fn create(&self, name: &str) -> Workspace {
+        self.try_create(name).await.unwrap()
+    }
+
+    pub async fn changes(&self, workspace: &Workspace) -> Vec<Change> {
+        let base = self.system.state(workspace).await.unwrap().base;
+        self.system.changes(workspace, &base, None).await.unwrap()
+    }
+}
+
+pub async fn write(folder: &Path, path: &str, content: impl AsRef<[u8]>) {
+    let file = folder.join(path);
+    fs::create_dir_all(file.parent().unwrap()).await.unwrap();
+    fs::write(file, content).await.unwrap();
+}
+
+pub fn change(path: &str, kind: ChangeKind, added: u64, removed: u64) -> Change {
+    Change { path: path.into(), kind, lines: Some(Lines { added, removed }) }
+}
+
+pub async fn a_new_workspace_has_the_files_and_no_changes<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("a").await;
+    assert_eq!(fs::read_to_string(workspace.folder.join("keep.txt")).await.unwrap(), "one\ntwo\n");
+    let state = place.system.state(&workspace).await.unwrap();
+    assert!(state.clean);
+    assert_eq!(state.revision, state.base);
+    let line = place.system.can(Capability::Lines).then(|| "huxflux/a".to_owned());
+    assert_eq!(state.line, line);
+    assert_eq!(place.changes(&workspace).await, []);
+}
+
+pub async fn changes_have_their_kind_and_lines<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("a").await;
+    write(&workspace.folder, "edit.txt", "one\n2\nthree\nfour\n").await;
+    fs::remove_file(workspace.folder.join("docs/delete.txt")).await.unwrap();
+    write(&workspace.folder, "keep.txt", "one\nTWO\n").await;
+    write(&workspace.folder, "image.png", b"PNG\0\0").await;
+    write(&workspace.folder, "empty.txt", "").await;
+    let mut expected = vec![
+        change("edit.txt", ChangeKind::Edited, 2, 1),
+        change("keep.txt", ChangeKind::Edited, 1, 1),
+        change("docs/delete.txt", ChangeKind::Deleted, 0, 1),
+        change("empty.txt", ChangeKind::Added, 0, 0),
+        Change { path: "image.png".into(), kind: ChangeKind::Added, lines: None },
+    ];
+    for name in NAMES {
+        write(&workspace.folder, name, "x\ny").await;
+        expected.push(change(name, ChangeKind::Added, 2, 0));
+    }
+    expected.sort_by(|a, b| a.path.cmp(&b.path));
+    assert_eq!(place.changes(&workspace).await, expected);
+    assert!(!place.system.state(&workspace).await.unwrap().clean);
+}
+
+pub async fn only_the_paths_asked_for_are_read<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("a").await;
+    for name in NAMES.into_iter().chain(["src/b.txt", "src2/c.txt", "edit.txt"]) {
+        write(&workspace.folder, name, "x\n").await;
+    }
+    let base = place.system.state(&workspace).await.unwrap().base;
+    let ask = async |paths: &[&str]| {
+        let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
+        let found = place.system.changes(&workspace, &base, Some(&paths)).await.unwrap();
+        found.into_iter().map(|change| change.path).collect::<Vec<_>>()
+    };
+    assert_eq!(ask(&["src"]).await, ["src/a b.txt", "src/b.txt"]);
+    assert_eq!(ask(&["edit.txt", "keep.txt", "missing.txt"]).await, ["edit.txt"]);
+    assert_eq!(ask(&["*.txt"]).await, Vec::<String>::new(), "a name, not a pattern");
+    assert_eq!(ask(&[]).await, Vec::<String>::new());
+    let mut names = NAMES.to_vec();
+    names.sort_unstable();
+    assert_eq!(ask(&names).await, names);
+}
+
+pub async fn workspaces_do_not_affect_each_other<S: VersionControl>(place: Place<S>) {
+    let (a, b) = (place.create("a").await, place.create("b").await);
+    write(&a.folder, "edit.txt", "changed").await;
+    assert_eq!(place.changes(&a).await.len(), 1);
+    assert_eq!(place.changes(&b).await, []);
+    let original = fs::read_to_string(place.repository.join("edit.txt")).await.unwrap();
+    assert_eq!(original, "one\ntwo\nthree\n");
+    place.system.remove_workspace(&a, true).await.unwrap();
+    assert!(place.system.state(&b).await.unwrap().clean);
+}
+
+pub async fn unsaved_work_is_never_lost_by_accident<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("a").await;
+    write(&workspace.folder, "new.txt", "work").await;
+    let refused = place.system.remove_workspace(&workspace, false).await;
+    assert_eq!(refused.unwrap_err().code(), "unsaved_changes");
+    assert!(workspace.folder.join("new.txt").exists());
+
+    place.system.remove_workspace(&workspace, true).await.unwrap();
+    assert!(!workspace.folder.exists());
+    assert!(!workspace.notes.exists());
+    place.system.remove_workspace(&workspace, false).await.unwrap();
+    place.create("a").await;
+}
+
+pub async fn creating_it_again_changes_nothing<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("a").await;
+    write(&workspace.folder, "new.txt", "work").await;
+    place.create("a").await;
+    assert_eq!(place.changes(&workspace).await, [change("new.txt", ChangeKind::Added, 1, 0)]);
+}
+
+/// Showing "no changes" when the files can't be read has misled people before.
+pub async fn a_missing_workspace_is_an_error<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("a").await;
+    let base = place.system.state(&workspace).await.unwrap().base;
+    fs::remove_dir_all(&workspace.folder).await.unwrap();
+    assert_eq!(place.system.state(&workspace).await.unwrap_err().code(), "workspace_missing");
+    let changes = place.system.changes(&workspace, &base, None).await;
+    assert_eq!(changes.unwrap_err().code(), "workspace_missing");
+    place.system.remove_workspace(&workspace, false).await.unwrap();
+    place.create("a").await;
+}
+
+pub async fn a_missing_repository_is_an_error<S: VersionControl>(place: Place<S>) {
+    assert!(place.system.detect(&place.repository).await.unwrap());
+    fs::remove_dir_all(&place.repository).await.unwrap();
+    assert!(!place.system.detect(&place.repository).await.unwrap());
+    let missing = place.try_create("a").await;
+    assert_eq!(missing.unwrap_err().code(), "repository_missing");
+}
+
+/// Takes a function that makes a `Place`.
+#[macro_export]
+macro_rules! version_control_suite {
+    ($place:path) => {
+        $crate::version_control_suite!($place:
+            a_new_workspace_has_the_files_and_no_changes,
+            changes_have_their_kind_and_lines,
+            only_the_paths_asked_for_are_read,
+            workspaces_do_not_affect_each_other,
+            unsaved_work_is_never_lost_by_accident,
+            creating_it_again_changes_nothing,
+            a_missing_workspace_is_an_error,
+            a_missing_repository_is_an_error,
+        );
+    };
+    ($place:path: $($name:ident,)*) => {
+        $(#[tokio::test]
+        async fn $name() {
+            $crate::version_control::$name($place().await).await;
+        })*
+    };
+}

@@ -1,6 +1,6 @@
 [package]
 name = "huxflux-testkit"
-description = "A temporary hub and a fake runner. Dev-dependency only"
+description = "A temporary hub, a fake runner and shared test suites. Dev-dependency only"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,9 +16,10 @@ huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-protocol.workspace = true
 huxflux-store.workspace = true
+huxflux-vcs.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["fs"] }
 tokio-util.workspace = true

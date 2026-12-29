@@ -1,0 +1,174 @@
+use std::path::{Path, PathBuf};
+
+use async_trait::async_trait;
+use huxflux_kernel::{Error, Result};
+use serde::{Deserialize, Serialize};
+
+/// A system for version control. Every system must pass the suite in `testkit::version_control`.
+///
+/// A failed read is an error, never an empty answer. Every operation ends within a time limit.
+#[async_trait]
+pub trait VersionControl: Send + Sync + 'static {
+    fn describe(&self) -> Description;
+
+    /// Is this the top folder of a repository of this system?
+    async fn detect(&self, folder: &Path) -> Result<bool>;
+
+    /// After a failure, there is nothing at `folder`.
+    async fn download(&self, _url: &str, _folder: &Path) -> Result<()> {
+        Err(self.missing(Capability::Download))
+    }
+
+    /// Gets what is new at the address that the repository came from, if any.
+    async fn fetch(&self, _repository: &Path) -> Result<()> {
+        Err(self.missing(Capability::Download))
+    }
+
+    /// Repeating it after an interruption finishes the job. If it had finished, nothing changes.
+    async fn create_workspace(&self, workspace: &Workspace, new: &NewWorkspace) -> Result<()>;
+
+    /// Fails with `unsaved_changes` if work would be lost, unless `discard_changes` is true.
+    /// Succeeds if there is nothing to remove.
+    async fn remove_workspace(&self, workspace: &Workspace, discard_changes: bool) -> Result<()>;
+
+    async fn state(&self, workspace: &Workspace) -> Result<State>;
+
+    /// How the files differ from `base`, sorted by path. `paths` are files or folders to limit it to.
+    async fn changes(
+        &self,
+        workspace: &Workspace,
+        base: &Revision,
+        paths: Option<&[String]>,
+    ) -> Result<Vec<Change>>;
+
+    fn can(&self, capability: Capability) -> bool {
+        self.describe().capabilities.contains(&capability)
+    }
+
+    fn missing(&self, capability: Capability) -> Error {
+        let text = format!("{} can't do this: {capability:?}.", self.describe().title);
+        Error::conflict("not_supported", text)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Description {
+    /// Used in settings and saved data, so it never changes.
+    pub name: &'static str,
+    pub title: &'static str,
+    /// What users of this system call a line, such as "branch".
+    pub line_word: Option<&'static str>,
+    pub capabilities: &'static [Capability],
+}
+
+/// Ask for these instead of asking which system it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Capability {
+    /// Work can have a name of its own, such as a branch.
+    Lines,
+    Download,
+}
+
+/// Where a workspace is. Both folders are chosen by the caller and belong to this workspace only.
+#[derive(Clone, Debug)]
+pub struct Workspace {
+    /// What the agent works in.
+    pub folder: PathBuf,
+    /// For the system's own notes.
+    pub notes: PathBuf,
+}
+
+#[derive(Clone, Debug)]
+pub struct NewWorkspace {
+    pub repository: PathBuf,
+    /// Ignored by systems without lines. `state` tells what was used.
+    pub line: Option<String>,
+    /// Where to start: a line or a revision. By default, the repository's main line.
+    pub base: Option<String>,
+}
+
+/// Has a meaning only to the system it came from.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Revision(pub String);
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct State {
+    /// The newest saved revision.
+    pub revision: Revision,
+    /// What this work is compared with.
+    pub base: Revision,
+    pub line: Option<String>,
+    /// Everything is saved.
+    pub clean: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Change {
+    /// From the top of the workspace, with `/` between folders.
+    pub path: String,
+    #[serde(flatten)]
+    pub kind: ChangeKind,
+    /// Missing for files that aren't text or are very large.
+    pub lines: Option<Lines>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChangeKind {
+    Added,
+    Edited,
+    Deleted,
+    Renamed { from: String },
+    Conflicted,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Lines {
+    pub added: u64,
+    pub removed: u64,
+}
+
+/// `None` if it isn't text.
+pub fn count_lines(content: &[u8]) -> Option<u64> {
+    if content.iter().take(8000).any(|byte| *byte == 0) {
+        return None;
+    }
+    if content.is_empty() {
+        return Some(0);
+    }
+    let lines = content.strip_suffix(b"\n").unwrap_or(content).split(|byte| *byte == b'\n').count();
+    u64::try_from(lines).ok()
+}
+
+/// Is `path` one of these files, or inside one of these folders?
+pub fn is_within(path: &str, places: &[String]) -> bool {
+    places.iter().any(|place| {
+        path.strip_prefix(place.trim_end_matches('/'))
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lines_are_counted_like_an_editor_shows_them() {
+        for (content, lines) in [("", 0), ("a", 1), ("a\n", 1), ("a\nb", 2), ("\n\n", 2)] {
+            assert_eq!(count_lines(content.as_bytes()), Some(lines), "{content:?}");
+        }
+        assert_eq!(count_lines(b"PNG\0\n"), None);
+    }
+
+    #[test]
+    fn a_folder_contains_only_what_is_in_it() {
+        let places = ["src/".to_owned(), "a.txt".to_owned()];
+        for (path, expected) in
+            [("src/x", true), ("src", true), ("src2/x", false), ("a.txt", true), ("a.txt2", false)]
+        {
+            assert_eq!(is_within(path, &places), expected, "{path}");
+        }
+    }
+}

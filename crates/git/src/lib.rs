@@ -1,0 +1,8 @@
+//! Git, following the version control standard in `vcs`.
+
+mod git_changes;
+mod git_command;
+mod git_system;
+mod git_workspace;
+
+pub use git_system::Git;

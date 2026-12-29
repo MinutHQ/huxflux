@@ -28,7 +28,7 @@ Everything else is optional and has a default: tasks, gates, budgets and policie
 | **Harness** | The tool that runs an agent, such as Claude Code or Codex | Provider |
 | **Machine** | Where a runner lives: a laptop, a VM or a sandbox | Implicit |
 | **Sandbox** | A machine that Huxflux creates and removes on the user's cloud account | New |
-| **Workspace** | An agent's own folder to work in, usually an isolated checkout of a repository | Worktree, location |
+| **Workspace** | An agent's own folder to work in, usually an isolated checkout of a repository. Used in the API and code. Apps show its branch, or its folder if it has no branch. | Worktree, location |
 | **Artifact** | Something an agent makes for people to look at, use or review. See [005](./005-artifacts.md). | Output, canvas |
 | **Home** | The server an artifact belongs to. It decides who can see it. | New |
 | **Push** | Sending an artifact to another server | New |

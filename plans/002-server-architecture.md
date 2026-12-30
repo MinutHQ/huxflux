@@ -458,6 +458,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 | **Safe places to run** | Restricted process, credentials set up once, local sandbox with Docker. See [008](./008-access-and-sandboxes.md). |
 | **Working in a workspace** | File browser, terminal, setup script, app preview, buttons to commit, push and open a pull request |
 | **Tokens** | Tokens per turn with the part from the cache, and usage per account |
+| **Browser control** | Agents test in a browser on their machine, which every client can watch. See [009](./009-browser-control.md). |
 | **Artifacts** | Documents and web pages, then evidence for tasks |
 | **Extension** | Plugins, more code hosts, microVMs, cloud sandboxes, live artifacts, outside agents, Slack, agents that review pull requests |
 | **Cutover** | Importer, mobile port. Then `apps/server` is deleted. |
@@ -470,6 +471,8 @@ Projects need nothing from the other two tracks. They meet when a project publis
 - **A copy of a chat is a new worker.** It has the conversation until any point, its own workspace and, if the user wants, the files of that moment. It doesn't get the task, the queue or permissions that the user wrote to the original. It never writes into the original's session.
 - **The relay can't read anything.** Traffic is encrypted between the app and the hub, also when the app is a [page in a browser](../crates/remote/README.md#a-browser). The official one is hosted like today's proxy. Anyone can host their own, and a private network such as Tailscale works without one.
 - **The hub manages [notifications](./004-protocols.md#notifications),** also for phones. Their text is encrypted for the device.
+
+**Clients:** the desktop app and the phone app. Huxflux in a normal browser is left out for now, and the hub doesn't bundle the web app as today's server does. Its API serves any client, and [relay-client](../packages/relay-client/README.md) already connects web pages, so it can come back when it is needed.
 
 **Not carried over:** Headroom, Wrapped, server icon generation and feedback. Voice belongs in the apps.
 

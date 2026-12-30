@@ -41,6 +41,16 @@ impl Who {
         self.must(task, self.manages(task) || self.works_on(task))
     }
 
+    /// Starting a worker there is up to the policy.
+    pub(crate) fn must_choose_repositories(self) -> Result<()> {
+        match self {
+            Self::User | Self::Agent { leads: true, .. } => Ok(()),
+            Self::Agent { .. } => {
+                Err(Error::denied("leaders_only", "Only leaders can choose another repository."))
+            }
+        }
+    }
+
     fn must(self, task: &TaskRecord, may: bool) -> Result<()> {
         match may {
             true => Ok(()),
@@ -77,6 +87,7 @@ mod tests {
                 title: "x".into(),
                 text: String::new(),
                 repository,
+                choice: None,
                 depends_on: BTreeSet::new(),
                 gates: Vec::new(),
                 stage: Stage::Working,

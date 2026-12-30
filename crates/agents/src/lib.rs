@@ -42,6 +42,7 @@ mod commands {
     pub(crate) mod answer_question;
     pub(crate) mod cancel_message;
     pub(crate) mod change_harness;
+    pub(crate) mod change_repository;
     pub(crate) mod choose_for_worker;
     pub(crate) mod copy_agent;
     pub(crate) mod create_agent;
@@ -81,11 +82,11 @@ pub use agents_usage_service::UsageService;
 pub use agents_versions::{Point, Version};
 pub use commands::{
     answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
-    cancel_message::cancel_message, change_harness::change_harness, choose_for_worker::choose_for_worker,
-    copy_agent::copy_agent, create_agent::create_agent, fetch_file::fetch_file, go_back::go_back,
-    open_version::open_version, rename_agent::rename_agent, send_message::send_message,
-    set_choices::set_choices, set_limits::set_limits, set_naming::set_naming, set_settings::set_settings,
-    stop_agent::stop_agent, tell_agent::tell_agent,
+    cancel_message::cancel_message, change_harness::change_harness, change_repository::change_repository,
+    choose_for_worker::choose_for_worker, copy_agent::copy_agent, create_agent::create_agent,
+    fetch_file::fetch_file, go_back::go_back, open_version::open_version, rename_agent::rename_agent,
+    send_message::send_message, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
+    set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[

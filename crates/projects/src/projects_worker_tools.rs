@@ -7,7 +7,7 @@ use huxflux_agents::{
 use huxflux_kernel::{AgentId, Error, Result};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_store::Tx;
-use huxflux_tasks::{Assignee, NewWorker, assign_task, task, task_with_number};
+use huxflux_tasks::{Assignee, NewWorker, assign_task, repository_named, task, task_with_number};
 use huxflux_tools::{Definition, Tool};
 use huxflux_workspaces::workspace;
 use serde::Deserialize;
@@ -39,6 +39,7 @@ pub(crate) struct StartWorker;
 #[serde(deny_unknown_fields)]
 struct Started {
     task: Option<u32>,
+    repository: Option<String>,
     name: Option<String>,
     message: Option<String>,
     harness: Option<String>,
@@ -51,6 +52,7 @@ impl Tool for StartWorker {
     fn definition(&self) -> Definition {
         let properties = json!({
             "task": { "type": "integer", "description": "Number of the task it works on" },
+            "repository": text("Name of the one to work in, if not your own or the task's"),
             "name": text("Without a task: a short name"),
             "message": text("Without a task: everything it needs to know"),
             "harness": text("What it runs on. `get_project` lists what there is."),
@@ -67,7 +69,10 @@ impl Tool for StartWorker {
         let (project, subject) = led_by(tx.connection(), caller)?;
         let own = agent(tx.connection(), subject.agent)?;
         let machine = own.machine;
-        let Started { task: number, name, message, harness, model, effort, reason } = read(&arguments)?;
+        let Started { task: number, repository, name, message, harness, model, effort, reason } =
+            read(&arguments)?;
+        let named = |name: &str| repository_named(tx.connection(), name);
+        let repository = repository.as_deref().map(named).transpose()?;
         let wanted = wanted(harness, model, effort, reason.as_deref())?;
         let asked = wanted.as_ref().map(|(wanted, _)| wanted.clone()).unwrap_or_default();
         let choice = choice_for(tx.connection(), subject.agent, asked)?;
@@ -79,17 +84,17 @@ impl Tool for StartWorker {
                     let text = "What it builds on is still being merged. You are told when that is done.";
                     return Err(Error::conflict("not_merged_yet", text));
                 }
-                let new = NewWorker { harness, machine, base: None, settings, access: None };
+                let new = NewWorker { harness, machine, repository, base: None, settings, access: None };
                 assign_task(tx, caller, id, Assignee::New(new))?
             }
             (None, name, Some(text)) => {
-                let place = workspace(tx.connection(), own.workspace)?;
+                let place = workspace(tx.connection(), own.workspace)?.and_then(|place| place.repository);
                 let new = NewAgent {
                     name,
                     message: Some(NewMessage { text, ..NewMessage::default() }),
                     harness,
                     machine,
-                    repository: place.and_then(|place| place.repository),
+                    repository: repository.or(place),
                     base: None,
                     project: Some(project.id),
                     direct: false,

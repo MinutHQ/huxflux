@@ -21,6 +21,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `set_limits`, `check_room` | How many workers of a project work at once, how many tokens it may use, and if it is paused |
 | `limits`, `tokens_of_project`, `busy_workers` | The limits, and what is used of them |
 | `turn_result`, `user_message` | How the last turn of an agent went, and proof that the user wrote something |
+| `change_repository` | Moves one that started in the wrong repository, as long as it has no changes. It keeps its conversation. |
 | `change_harness` | Continues with another coding agent from the next turn |
 | `choose_for_worker` | A leader chooses the harness, model and effort of a worker, with a reason |
 | `set_choices`, `choices`, `choices_in` | Which harnesses and models leaders can choose, the default and the user's advice, for everything or one project |

@@ -15,6 +15,7 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 | `finish_task`, `close_task`, `reopen_task` | The user says it is done, it won't be done, it is open again |
 | `return_task` | Done work can't be used as it is, such as after a conflict, so its worker goes on |
 | `set_project_gates`, `project_gates` | The gates of tasks in a project that have none of their own |
+| `undecided`, `settle_repository` | Tasks that wait for a repository, and what [placement](../placement) found |
 | `undo_change` | Puts back the title, text, repository, dependencies or gates |
 | `tasks`, `finished_tasks`, `task` | The board, older tasks and one task in full |
 | `passed_gates` | The gates that passed for exactly one revision, as the policy needs them |
@@ -34,6 +35,9 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 - **Tasks without gates have those of their project.** The user sets them once, and they count from the next check on.
 - **Only the user chooses gates.** They run on the worker's machine, outside any limits of the agent.
 - **A failed gate is a message to the worker.** After five failures in a row, or if the gates can't run, the task is blocked instead.
+- **Nobody starts in a guess.** If the hub only found a likely repository, whoever assigns the task has to name it. What follows from a fact or what the user chose needs no name.
+- **Another text, another choice:** the hub looks again, unless the user chose. An answer about the old text is ignored.
+- **The user can move a worker** to another repository until there are changes. Only leaders choose repositories besides the user.
 - **Late results do nothing.** A check that the task has left is `stopped`.
 - **A block names who solves it:** the leader in a project, otherwise the user. A worker can end only its own.
 - **Who may do what** is in `tasks_access.rs`. A task that an agent can't see seems not to exist.

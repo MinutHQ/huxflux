@@ -39,11 +39,7 @@ async fn an_agents_task_stays_in_its_own_place_and_starts_nobody() {
         settings: std::collections::BTreeMap::default(),
     };
     let Ok(Attempted::Done(agent)) = run(&hub, move |tx| create_agent(tx, User, new)).await else { panic!() };
-    let elsewhere = NewTask {
-        project: Some(ProjectId::generate()),
-        repository: Some(repository(&hub).await),
-        ..titled("found a bug")
-    };
+    let elsewhere = NewTask { project: Some(ProjectId::generate()), ..titled("found a bug") };
     let copy = elsewhere.clone();
     let alone = run(&hub, move |tx| create_task(tx, as_agent(agent), copy)).await.unwrap();
     let task = load(&hub, alone).await.task;
@@ -54,6 +50,13 @@ async fn an_agents_task_stays_in_its_own_place_and_starts_nobody() {
     let member = join(&hub, agent, Role::Worker, project).await;
     let inside = run(&hub, move |tx| create_task(tx, member, elsewhere)).await.unwrap();
     assert_eq!(load(&hub, inside).await.task.project, Some(project));
+
+    let other = NewTask { repository: Some(repository(&hub).await), ..titled("for another one") };
+    let (wanted, copy) = (other.repository, other.clone());
+    assert_eq!(run(&hub, move |tx| create_task(tx, member, copy)).await, Err("leaders_only"));
+    let leader = join(&hub, agent, Role::Leader, project).await;
+    let split = run(&hub, move |tx| create_task(tx, leader, other)).await.unwrap();
+    assert_eq!(load(&hub, split).await.task.repository, wanted);
 
     let gated = NewTask { gates: vec![command("tests")], ..titled("x") };
     assert_eq!(run(&hub, move |tx| create_task(tx, member, gated)).await, Err("user_only"));

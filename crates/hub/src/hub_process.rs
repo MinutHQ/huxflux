@@ -4,10 +4,12 @@ use anyhow::Context;
 use huxflux_access::Attempts;
 use huxflux_agents::{AgentsListener, UsageService, is_active};
 use huxflux_attention::AttentionService;
+use huxflux_decisions::Deciders;
 use huxflux_files::{Files, Limits};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Timing, disconnect_all};
 use huxflux_notifications::{NotificationsService, Ways};
+use huxflux_placement::PlacementService;
 use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
 use huxflux_remote::Remote;
@@ -62,6 +64,7 @@ impl Hub {
             huxflux_policy::MIGRATIONS,
             huxflux_profiles::MIGRATIONS,
             huxflux_access::MIGRATIONS,
+            huxflux_decisions::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_files::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
@@ -83,7 +86,13 @@ impl Hub {
         let failed = |error: huxflux_kernel::Error| anyhow::anyhow!("{error}");
         let key = hub_home::key(&settings.home, "remote-key", Identity::generate).await?;
         let remote = Remote::new(Identity::new(&key).map_err(failed)?, Arc::clone(&attempts));
-        let parts = Parts { hosts: CodeHosts::default(), ways: Ways::default(), remote, attempts };
+        let parts = Parts {
+            hosts: CodeHosts::default(),
+            ways: Ways::default(),
+            deciders: Deciders::default(),
+            remote,
+            attempts,
+        };
         Ok(Self {
             settings,
             address,
@@ -123,6 +132,13 @@ impl Hub {
         self
     }
 
+    /// Who can choose between options, once the user has connected one.
+    #[must_use]
+    pub fn with_deciders(mut self, deciders: Deciders) -> Self {
+        self.parts.deciders = deciders;
+        self
+    }
+
     pub async fn run(self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
         let api = Api {
             web: Web::new(self.store.clone()),
@@ -136,12 +152,14 @@ impl Hub {
         let usage = UsageService { store: self.store.clone() };
         let pulls = PullsService { store: self.store.clone(), hosts: self.parts.hosts };
         let notifications = NotificationsService { store: self.store.clone(), ways: self.parts.ways };
+        let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
             .with(Upkeep { store: self.store, files: self.files })
             .with(pulls)
             .with(projects)
+            .with(placement)
             .with(attention)
             .with(notifications)
             .with(usage)

@@ -1,11 +1,12 @@
 use huxflux_agents::{NewAgent, agent, check_room, create_agent, is_active};
-use huxflux_kernel::{AgentId, Error, Result, TaskId};
+use huxflux_kernel::{AgentId, Error, RepositoryId, Result, TaskId};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_store::Tx;
 use huxflux_tools::{Role, role, set_role};
 use huxflux_workspaces::workspace;
 
 use crate::{
+    tasks_choice::{RepositoryChoice, check_settled},
     tasks_flow::{change, find, stepped, tell, who},
     tasks_model::{Assignee, Fields, NewWorker, TaskRecord},
     tasks_state::Step,
@@ -20,13 +21,15 @@ pub fn assign_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, to: Assignee) ->
     if !tasks_store::waits_for(tx.connection(), id)?.is_empty() {
         return Err(Error::conflict("task_not_ready", "The task waits for others that aren't done yet."));
     }
+    let (repository, choice) = place(tx, caller, &task, &to)?;
+    let fields = Fields { repository, choice, ..fields };
     let worker = match to {
         Assignee::Agent { agent } => {
-            check_fits(tx, &task, agent)?;
+            check_fits(tx, &task, repository, agent)?;
             check_room(tx.connection(), task.project, Some(agent))?;
             agent
         }
-        Assignee::New(new) => match create_agent(tx, caller, described(&task, new))? {
+        Assignee::New(new) => match create_agent(tx, caller, described(&task, repository, new))? {
             Attempted::Done(id) => id,
             refused @ Attempted::NotAllowed(_) => return Ok(refused),
         },
@@ -44,13 +47,38 @@ pub fn assign_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, to: Assignee) ->
     Ok(Attempted::Done(worker))
 }
 
-fn described(task: &TaskRecord, new: NewWorker) -> NewAgent {
+/// Where it will be worked on, and how that was chosen.
+fn place(
+    tx: &Tx<'_>,
+    caller: Caller,
+    task: &TaskRecord,
+    to: &Assignee,
+) -> Result<(Option<RepositoryId>, Option<RepositoryChoice>)> {
+    let Fields { repository, choice, .. } = &task.fields;
+    let chosen_by = if caller == Caller::User { Some(RepositoryChoice::ByUser) } else { None };
+    match to {
+        Assignee::New(NewWorker { repository: Some(named), .. }) => Ok((Some(*named), chosen_by)),
+        Assignee::New(_) => {
+            check_settled(choice.as_ref())?;
+            Ok((*repository, choice.clone()))
+        }
+        // Whoever chooses this agent chooses its repository too.
+        Assignee::Agent { agent: id } if check_settled(choice.as_ref()).is_err() => {
+            let place = workspace(tx.connection(), agent(tx.connection(), *id)?.workspace)?;
+            let repository = place.and_then(|place| place.repository);
+            Ok((repository, chosen_by.filter(|_| repository.is_some())))
+        }
+        Assignee::Agent { .. } => Ok((*repository, choice.clone())),
+    }
+}
+
+fn described(task: &TaskRecord, repository: Option<RepositoryId>, new: NewWorker) -> NewAgent {
     NewAgent {
         name: Some(task.fields.title.clone()),
         message: None,
         harness: new.harness,
         machine: new.machine,
-        repository: task.fields.repository,
+        repository,
         base: new.base,
         project: task.project,
         direct: false,
@@ -59,7 +87,12 @@ fn described(task: &TaskRecord, new: NewWorker) -> NewAgent {
     }
 }
 
-fn check_fits(tx: &Tx<'_>, task: &TaskRecord, worker: AgentId) -> Result<()> {
+fn check_fits(
+    tx: &Tx<'_>,
+    task: &TaskRecord,
+    repository: Option<RepositoryId>,
+    worker: AgentId,
+) -> Result<()> {
     let known = agent(tx.connection(), worker)?;
     if !is_active(tx.connection(), worker)? {
         return Err(Error::conflict("no_workspace", "The agent has no workspace to work in."));
@@ -72,7 +105,7 @@ fn check_fits(tx: &Tx<'_>, task: &TaskRecord, worker: AgentId) -> Result<()> {
         return Err(Error::conflict("other_project", "The agent belongs to another project."));
     }
     let place = workspace(tx.connection(), known.workspace)?.and_then(|place| place.repository);
-    if task.fields.repository.is_some() && place != task.fields.repository {
+    if repository.is_some() && place != repository {
         return Err(Error::conflict("other_repository", "The agent works in another repository."));
     }
     Ok(())

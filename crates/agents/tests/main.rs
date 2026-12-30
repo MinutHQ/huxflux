@@ -9,6 +9,7 @@ mod answer_question;
 mod any_order;
 mod cancel_message;
 mod change_harness;
+mod change_repository;
 mod choose_for_worker;
 mod copy_agent;
 mod create_agent;

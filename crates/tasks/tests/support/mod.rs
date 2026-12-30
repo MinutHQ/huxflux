@@ -110,6 +110,7 @@ pub(crate) fn new_worker(machine: MachineId) -> Assignee {
     Assignee::New(NewWorker {
         harness: "claude".into(),
         machine,
+        repository: None,
         base: None,
         settings: BTreeMap::new(),
         access: None,

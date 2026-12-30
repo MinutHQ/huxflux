@@ -52,6 +52,15 @@ pub(crate) fn agent(connection: &Connection, id: AgentId) -> Result<Option<Agent
     one(connection, &format!("{AGENT} WHERE a.id = ?1"), [id.to_string()], agent_row)
 }
 
+/// No harness can continue a session in another folder, so each of them starts anew.
+pub(crate) fn move_to(connection: &Connection, id: AgentId, workspace: WorkspaceId) -> Result<()> {
+    let sql = "UPDATE agents SET workspace = ?2 WHERE id = ?1";
+    connection.execute(sql, [id.to_string(), workspace.to_string()])?;
+    let sql = "UPDATE agents_harnesses SET session = NULL, fork_at = NULL, seen = 0, tokens = NULL WHERE agent = ?1";
+    connection.execute(sql, [id.to_string()])?;
+    Ok(())
+}
+
 pub(crate) fn agents(connection: &Connection) -> Result<Vec<AgentRecord>> {
     many(connection, &format!("{AGENT} ORDER BY a.id"), [], agent_row)
 }
@@ -82,6 +91,12 @@ pub(crate) fn newest_turn(connection: &Connection, agent: AgentId) -> Result<Opt
     let sql = "SELECT * FROM agents_turns WHERE agent = ?1 AND hidden = 0 AND copied = 0
                ORDER BY id DESC LIMIT 1";
     one(connection, sql, [agent.to_string()], turn_row)
+}
+
+/// Whether any turn was ever sent to a machine, so the agent knows of its folder.
+pub(crate) fn has_worked(connection: &Connection, agent: AgentId) -> Result<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM agents_turns WHERE agent = ?1 AND start_command IS NOT NULL)";
+    Ok(connection.query_row(sql, [agent.to_string()], |row| row.get(0))?)
 }
 
 pub(crate) fn last_turns(connection: &Connection) -> Result<Vec<Turn>> {

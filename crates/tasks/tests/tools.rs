@@ -2,9 +2,12 @@ use crate::support::{Player, as_agent, command, create, gates_done, hub, join, l
 use huxflux_kernel::ProjectId;
 use huxflux_policy::{Action, Attempted, Caller, Decision, Level, Scope, set_level};
 use huxflux_protocol::{RUN_GATES, RunGates};
-use huxflux_tasks::{NewTask, TaskState, tools};
+use huxflux_tasks::{
+    NewTask, RepositoryChoice, RepositoryOption, TaskState, settle_repository, tools, undecided,
+};
 use huxflux_testkit::Hub;
 use huxflux_tools::Role;
+use huxflux_workspaces::add_repository;
 use serde_json::{Value, json};
 
 async fn attempt(
@@ -140,4 +143,39 @@ async fn an_agent_without_a_task_has_to_say_which_one() {
     run(&hub, move |tx| huxflux_tasks::finish_task(tx, Caller::User, id)).await.unwrap();
     assert_eq!(save(&hub, agent, json!({ "state": "finished" })).await, Err("no_own_task"));
     assert_eq!(list(&hub, agent, json!({})).await, "There are no tasks.");
+}
+
+#[tokio::test]
+async fn a_leader_picks_a_repository_from_the_short_list() {
+    let hub = hub();
+    let project = ProjectId::generate();
+    let new = NewTask { project: Some(project), ..titled("Lead") };
+    let player = Player::on(&hub, create(&hub, new).await).await;
+    let leader = join(&hub, player.agent, Role::Leader, project).await;
+    let add = |name: &'static str, url: &'static str| {
+        run(&hub, move |tx| add_repository(tx, Caller::User, name, Some(url)))
+    };
+    let web = add("web", "https://example.com/acme/web.git").await.unwrap();
+    let api = add("api", "https://example.com/acme/api").await.unwrap();
+    let other = add("web", "https://example.com/other/web.git").await.unwrap();
+    let new = NewTask { project: Some(project), choose_repository: true, ..titled("Slow") };
+    let id = create(&hub, new).await;
+    assert!(list(&hub, leader, json!({})).await.contains("#2 ready: Slow (its repository is being chosen)"));
+    let option = |repository| RepositoryOption { repository, percent: None };
+    let choice = RepositoryChoice::Ask { options: vec![option(api), option(web)] };
+    let asked = hub.read(undecided).await.remove(0);
+    run(&hub, move |tx| settle_repository(tx, &asked, None, Some(choice))).await.unwrap();
+    let listed = list(&hub, leader, json!({})).await;
+    assert!(listed.contains("#2 ready: Slow (needs a `repository`, such as api, web)"), "{listed}");
+    assert_eq!(load(&hub, id).await.task.needs_attention, None, "the leader takes care of it");
+
+    let save_in = async |name: &str| save(&hub, leader, json!({ "task": 2, "repository": name })).await;
+    assert_eq!(save_in("web").await, Err("several_repositories"));
+    assert_eq!(save_in("ap").await, Err("unknown_repository"));
+    assert_eq!(save_in("me/web").await, Err("unknown_repository"));
+    save_in("other/web").await.unwrap();
+    assert_eq!(load(&hub, id).await.task.repository, Some(other));
+    save_in("api").await.unwrap();
+    let task = load(&hub, id).await.task;
+    assert_eq!((task.repository, task.repository_choice), (Some(api), None), "not a choice of the user");
 }

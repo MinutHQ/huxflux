@@ -56,3 +56,35 @@ async fn the_board_works_over_http() {
     assert_eq!(client.get(&format!("/v1/tasks?project={other}")).await.1, json!([]));
     assert_eq!(client.get("/v1/tasks").await.1[0]["id"], second);
 }
+
+#[tokio::test]
+async fn a_task_finds_its_repository_and_no_answer_has_the_key_of_the_decider() {
+    let home = hub().await;
+    let repository = async |name: &str| {
+        let url = format!("https://example.com/acme/{name}.git");
+        home.client.post("/v1/repositories", &json!({ "name": name, "url": url })).await["id"].take()
+    };
+    let (web, _) = (repository("web").await, repository("api").await);
+    let new = json!({ "title": "Look at https://example.com/acme/web/issues/1", "choose_repository": true });
+    let id = home.client.post("/v1/tasks", &new).await["id"].take();
+    let address = format!("/v1/tasks/{}", id.as_str().unwrap());
+    let found = async {
+        loop {
+            let task = home.client.get(&address).await.1;
+            if task["repository_choice"]["state"] != "waiting" {
+                return task;
+            }
+            tokio::task::yield_now().await;
+        }
+    };
+    let task = tokio::time::timeout(crate::support::SOON, found).await.unwrap();
+    assert_eq!((&task["repository"], &task["repository_choice"]["state"]), (&web, &json!("known")));
+    let choice = home.client.post("/v1/repository-choices", &json!({ "text": "Is web slow?" })).await;
+    assert_eq!((&choice["repository"], &choice["choice"]["state"]), (&web, &json!("likely")));
+
+    // Nothing is sent to it, because it is only connected.
+    home.client.post("/v1/decider", &json!({ "decider": "jev", "key": "very-secret" })).await;
+    let decider = home.client.get("/v1/decider").await.1;
+    assert_eq!(decider["connection"]["has_key"], json!(true));
+    assert!(!decider.to_string().contains("very-secret"));
+}

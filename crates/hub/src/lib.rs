@@ -2,6 +2,7 @@
 
 mod hub_api;
 mod hub_code_hosts;
+mod hub_deciders;
 mod hub_events;
 mod hub_home;
 mod hub_process;
@@ -10,6 +11,7 @@ mod hub_ways;
 
 pub use hub_api::openapi;
 pub use hub_code_hosts::built_in_code_hosts;
+pub use hub_deciders::built_in_deciders;
 pub use hub_home::local_token_file;
 pub use hub_process::{Hub, Settings};
 pub use hub_ways::built_in_ways;

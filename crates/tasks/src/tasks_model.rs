@@ -14,6 +14,7 @@ use utoipa::ToSchema;
 use crate::{
     tasks_attention::Attention,
     tasks_checks::Check,
+    tasks_choice::RepositoryChoice,
     tasks_state::{Stage, TaskState},
 };
 
@@ -56,6 +57,8 @@ pub(crate) struct Fields {
     pub(crate) title: String,
     pub(crate) text: String,
     pub(crate) repository: Option<RepositoryId>,
+    #[serde(default)]
+    pub(crate) choice: Option<RepositoryChoice>,
     pub(crate) depends_on: BTreeSet<TaskId>,
     pub(crate) gates: Vec<Gate>,
     pub(crate) stage: Stage,
@@ -82,6 +85,9 @@ pub struct NewTask {
     pub project: Option<ProjectId>,
     /// Where a new worker for this task works. Without one, it gets an empty folder.
     pub repository: Option<RepositoryId>,
+    /// Let the hub find the repository. See `repository_choice` of the task for what it found.
+    #[serde(default)]
+    pub choose_repository: bool,
     /// It is ready once these are done.
     #[serde(default)]
     pub depends_on: BTreeSet<TaskId>,
@@ -92,11 +98,11 @@ pub struct NewTask {
 }
 
 /// What is missing stays as it is.
-#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct TaskChange {
     pub title: Option<String>,
     pub text: Option<String>,
-    /// Only before a worker has started.
+    /// While a worker is on it, only the user can change it, and only before there are changes.
     pub repository: Option<RepositoryId>,
     /// Replaces the whole list.
     pub depends_on: Option<BTreeSet<TaskId>>,
@@ -118,6 +124,8 @@ pub enum Assignee {
 pub struct NewWorker {
     pub harness: String,
     pub machine: MachineId,
+    /// Needed if the hub isn't sure. Otherwise the one of the task is used.
+    pub repository: Option<RepositoryId>,
     /// Where its line starts, such as a branch.
     pub base: Option<String>,
     /// Values for the harness, as when starting an agent.
@@ -147,6 +155,8 @@ pub struct Task {
     pub title: String,
     pub project: Option<ProjectId>,
     pub repository: Option<RepositoryId>,
+    /// How it was chosen, or why it wasn't yet.
+    pub repository_choice: Option<RepositoryChoice>,
     pub state: TaskState,
     pub blocked: Option<Blocked>,
     pub needs_attention: Option<Attention>,

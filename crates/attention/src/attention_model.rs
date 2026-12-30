@@ -27,6 +27,8 @@ pub enum Kind {
     Failed,
     /// Only the user can let a task go on.
     Blocked,
+    /// The hub can't tell in which repository a task belongs.
+    Repository,
     /// Finished work waits for the user's review.
     Review,
     /// A task or project doesn't go on by itself, such as when its worker or leader was removed.
@@ -36,7 +38,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Approval,
         Self::Question,
         Self::Proposal,
@@ -45,6 +47,7 @@ impl Kind {
         Self::TokensUsedUp,
         Self::Failed,
         Self::Blocked,
+        Self::Repository,
         Self::Review,
         Self::Stuck,
         Self::PullRequest,
@@ -60,6 +63,7 @@ impl Kind {
             Self::UsageLimit => "usage_limit",
             Self::Failed => "failed",
             Self::Blocked => "blocked",
+            Self::Repository => "repository",
             Self::Review => "review",
             Self::Stuck => "stuck",
             Self::PullRequest => "pull_request",

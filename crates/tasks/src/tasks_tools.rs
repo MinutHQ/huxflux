@@ -3,10 +3,11 @@
 use std::{collections::BTreeSet, fmt::Write as _};
 
 use huxflux_agents::{Wanted, agent, choice_for};
-use huxflux_kernel::{Error, Result, TaskId};
+use huxflux_kernel::{Error, RepositoryId, Result, TaskId};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_store::Tx;
 use huxflux_tools::{Definition, Role, Tool};
+use huxflux_workspaces::{Repository, repositories};
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -17,6 +18,7 @@ use crate::{
         close_task::close_task, comment_task::comment_task, continue_task::continue_task,
         create_task::create_task, order_task::order_task, reopen_task::reopen_task,
     },
+    tasks_choice::{RepositoryChoice, RepositoryOption},
     tasks_flow::{find, who},
     tasks_model::{Assignee, NewTask, NewWorker, Task, TaskChange, task_not_found},
     tasks_queries::{asking, describe, task},
@@ -64,6 +66,7 @@ struct Saved {
     state: Option<Move>,
     comment: Option<String>,
     assign: Option<String>,
+    repository: Option<String>,
 }
 
 fn read<'a, T: Deserialize<'a>>(arguments: &'a Value) -> Result<T> {
@@ -105,6 +108,44 @@ impl Tool for ListTasks {
     }
 }
 
+/// Agents use names. With an owner in front, it is the end of the address.
+pub fn repository_named(connection: &Connection, name: &str) -> Result<RepositoryId> {
+    let all = repositories(connection)?;
+    let is_it = |known: &&Repository| {
+        let around = known.url.as_deref().and_then(|url| url.rsplit_once(name));
+        let ends = |after: &str| after.is_empty() || after.starts_with('.');
+        let has_it = around.is_some_and(|(before, after)| before.ends_with(['/', ':']) && ends(after));
+        known.name == name || (name.contains('/') && has_it)
+    };
+    let mut found = all.iter().filter(is_it);
+    match (found.next(), found.next()) {
+        (Some(one), None) => Ok(one.id),
+        (Some(_), Some(_)) => {
+            Err(Error::invalid("several_repositories", "Several have this name. Put the owner in front."))
+        }
+        _ => {
+            let names: Vec<_> = all.iter().map(|known| known.name.as_str()).collect();
+            Err(Error::invalid("unknown_repository", format!("There are these: {}.", names.join(", "))))
+        }
+    }
+}
+
+/// What a leader has to know before it assigns the task.
+fn choice_note(connection: &Connection, choice: &RepositoryChoice) -> Result<Option<String>> {
+    let (what, options) = match choice {
+        RepositoryChoice::Waiting => return Ok(Some("its repository is being chosen".into())),
+        RepositoryChoice::Likely { options, .. } => {
+            ("confirm its `repository`, probably the first of", options)
+        }
+        RepositoryChoice::Ask { options } => ("needs a `repository`, such as", options),
+        RepositoryChoice::Known { .. } | RepositoryChoice::ByUser => return Ok(None),
+    };
+    let all = repositories(connection)?;
+    let name = |option: &RepositoryOption| all.iter().find(|known| known.id == option.repository);
+    let names: Vec<_> = options.iter().filter_map(name).take(3).map(|known| known.name.as_str()).collect();
+    Ok(Some(format!("{what} {}", names.join(", "))))
+}
+
 /// `#4 planned: Write the docs (after #2, #3)`
 fn line(connection: &Connection, task: &Task, own: bool) -> Result<String> {
     let mut notes = Vec::new();
@@ -119,6 +160,11 @@ fn line(connection: &Connection, task: &Task, own: bool) -> Result<String> {
             numbers.push(format!("#{}", find(connection, *id)?.number));
         }
         notes.push(format!("after {}", numbers.join(", ")));
+    }
+    if task.worker.is_none()
+        && let Some(choice) = &task.repository_choice
+    {
+        notes.extend(choice_note(connection, choice)?);
     }
     if let Some(blocked) = &task.blocked {
         notes.push(blocked.reason.clone());
@@ -175,7 +221,8 @@ impl Tool for SaveTask {
                 "state": { "enum": ["finished", "blocked", "working", "closed", "open"] },
                 "comment": text("A remark. With `blocked`, what you need. With `working`, the solution."),
                 "before": { "type": "integer", "description": "Leaders: move it before this task" },
-                "assign": text("Leaders: `new`, `me` or a worker's ID. Alone, without other changes."),
+                "repository": text("Leaders: name of the one it belongs in"),
+                "assign": text("Leaders: `new`, `me` or a worker's ID. Alone, or with `repository`."),
             }}),
             roles: Role::ALL.into(),
         }
@@ -195,17 +242,23 @@ impl Tool for SaveTask {
             ),
             None => None,
         };
+        let repository =
+            saved.repository.as_deref().map(|name| repository_named(tx.connection(), name)).transpose()?;
         let id = match (saved.task, saved.title.take()) {
             (None, Some(title)) => {
                 let text = saved.text.take().unwrap_or_default();
                 let depends_on = after.unwrap_or_default();
-                create_task(tx, caller, NewTask { title, text, depends_on, ..NewTask::default() })?
+                create_task(
+                    tx,
+                    caller,
+                    NewTask { title, text, repository, depends_on, ..NewTask::default() },
+                )?
             }
             (number, title) => {
                 let id = target(tx.connection(), caller, number)?;
-                let change =
-                    TaskChange { title, text: saved.text.take(), depends_on: after, ..TaskChange::default() };
-                if change.title.is_some() || change.text.is_some() || change.depends_on.is_some() {
+                let text = saved.text.take();
+                let change = TaskChange { title, text, repository, depends_on: after, gates: None };
+                if change != TaskChange::default() {
                     change_task(tx, caller, id, change)?;
                 }
                 id
@@ -263,12 +316,15 @@ fn assign(tx: &mut Tx<'_>, caller: Caller, saved: &Saved) -> Result<Attempted<St
     let to = match saved.assign.as_deref().unwrap_or_default() {
         "me" => Assignee::Agent { agent: subject.agent },
         "new" => {
+            let repository = saved.repository.as_deref();
+            let repository = repository.map(|name| repository_named(tx.connection(), name)).transpose()?;
             let own = agent(tx.connection(), subject.agent)?;
             let choice = choice_for(tx.connection(), subject.agent, Wanted::default())?;
             let settings = choice.settings();
             Assignee::New(NewWorker {
                 harness: choice.harness,
                 machine: own.machine,
+                repository,
                 base: None,
                 settings,
                 access: None,

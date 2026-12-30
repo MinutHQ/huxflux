@@ -147,3 +147,12 @@ pub(crate) fn take_move(
     }
     Ok(found)
 }
+
+/// Sessions and files belong to a folder. In another one, only what was said is left of earlier moments.
+pub(crate) fn forget_places(connection: &Connection, agent: AgentId) -> Result<()> {
+    let turns = "UPDATE agents_turns SET saved = 0, session = NULL, cursor = NULL WHERE agent = ?1";
+    connection.execute(turns, [agent.to_string()])?;
+    let versions = "UPDATE agents_versions SET saved = 0, sessions = '{}' WHERE agent = ?1";
+    connection.execute(versions, [agent.to_string()])?;
+    Ok(())
+}

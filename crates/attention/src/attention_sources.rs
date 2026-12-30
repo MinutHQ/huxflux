@@ -98,6 +98,9 @@ fn work(connection: &Connection) -> Result<Vec<Need>> {
             }
             Some(Attention::WorkerGone) => (Kind::Stuck, "Its worker was removed.".into(), "/assign"),
             Some(Attention::NeverReady) => (Kind::Stuck, "It waits for a task that was closed.".into(), ""),
+            Some(Attention::Repository) => {
+                (Kind::Repository, "Choose the repository it belongs in.".into(), "")
+            }
             // The agent's own question or request is in the list already.
             Some(Attention::Question | Attention::Approval) | None => continue,
         };

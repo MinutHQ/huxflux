@@ -838,6 +838,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-decisions"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "huxflux-kernel",
+ "huxflux-policy",
+ "huxflux-store",
+ "huxflux-web",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
 name = "huxflux-files"
 version = "0.0.0"
 dependencies = [
@@ -934,11 +954,14 @@ dependencies = [
  "huxflux-access",
  "huxflux-agents",
  "huxflux-attention",
+ "huxflux-decisions",
  "huxflux-files",
  "huxflux-github",
+ "huxflux-jev",
  "huxflux-kernel",
  "huxflux-machines",
  "huxflux-notifications",
+ "huxflux-placement",
  "huxflux-policy",
  "huxflux-profiles",
  "huxflux-projects",
@@ -972,6 +995,21 @@ name = "huxflux-hux"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "huxflux-jev"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "huxflux-decisions",
+ "huxflux-kernel",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
 ]
 
 [[package]]
@@ -1046,6 +1084,35 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
+name = "huxflux-placement"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-decisions",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-store",
+ "huxflux-tasks",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "rusqlite",
+ "serde",
  "tokio",
  "tokio-util",
  "tracing",

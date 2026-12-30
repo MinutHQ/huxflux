@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::{Extension, Json, Router, extract::DefaultBodyLimit, middleware::from_fn_with_state};
 use huxflux_access::{Attempts, require_client};
+use huxflux_decisions::Deciders;
 use huxflux_files::Files;
 use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Timing};
@@ -56,6 +57,8 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_pulls::routes())
         .merge(huxflux_tasks::routes())
         .merge(huxflux_projects::routes())
+        .merge(huxflux_decisions::routes())
+        .merge(huxflux_placement::routes())
         .merge(huxflux_attention::routes())
         .merge(huxflux_notifications::routes())
         .merge(huxflux_remote::routes())
@@ -97,6 +100,7 @@ pub fn openapi() -> anyhow::Result<String> {
 pub(crate) struct Parts {
     pub(crate) hosts: CodeHosts,
     pub(crate) ways: Ways,
+    pub(crate) deciders: Deciders,
     pub(crate) remote: Remote,
     /// Wrong pairing codes, wherever they come from.
     pub(crate) attempts: Arc<Attempts>,
@@ -127,6 +131,7 @@ pub(crate) fn routes(
         .method_not_allowed_fallback(wrong_method)
         .layer(Extension(parts.hosts))
         .layer(Extension(parts.ways))
+        .layer(Extension(parts.deciders))
         .layer(Extension(parts.remote))
         .layer(Extension(parts.attempts))
         .layer(Extension(Viewers::default()))

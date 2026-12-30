@@ -8,6 +8,8 @@ use rusqlite::Connection;
 
 use crate::{
     tasks_attention::{WorkerNow, needs_attention},
+    tasks_choice::{Confirmed, RepositoryChoice, Undecided},
+    tasks_choice_store,
     tasks_flow::find,
     tasks_model::{Gate, Task, TaskDetails, TaskRecord, Worker, task_not_found},
     tasks_state::{TaskState, state},
@@ -51,6 +53,16 @@ pub fn task(connection: &Connection, id: TaskId) -> Result<TaskDetails> {
         changes: tasks_store::changes(connection, id)?,
         task: describe(connection, record, &asking(connection)?)?,
     })
+}
+
+/// Those for which the hub still has to look for a repository, oldest first.
+pub fn undecided(connection: &Connection) -> Result<Vec<Undecided>> {
+    tasks_choice_store::undecided(connection)
+}
+
+/// What the user chose for earlier tasks, newest first.
+pub fn confirmed_repositories(connection: &Connection) -> Result<Vec<Confirmed>> {
+    tasks_choice_store::confirmed_repositories(connection)
 }
 
 /// The unfinished task that the agent works on.
@@ -100,6 +112,8 @@ pub(crate) fn describe(
         activity: worker.activity,
         asks_permission: asking.contains(&worker.agent),
     });
+    // In a project, its leader chooses.
+    let asks = record.project.is_none() && matches!(record.fields.choice, Some(RepositoryChoice::Ask { .. }));
     let blocked = record.fields.blocked;
     let checked = check.as_ref().map(|check| check.state);
     Ok(Task {
@@ -108,8 +122,9 @@ pub(crate) fn describe(
         title: record.fields.title,
         project: record.project,
         repository: record.fields.repository,
+        repository_choice: record.fields.choice,
         state,
-        needs_attention: needs_attention(state, blocked.as_ref(), checked, now, never_ready),
+        needs_attention: needs_attention(state, blocked.as_ref(), checked, now, never_ready, asks),
         blocked,
         worker,
         depends_on: record.fields.depends_on,

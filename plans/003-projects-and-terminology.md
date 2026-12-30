@@ -216,11 +216,11 @@ The user can leave the repository out. The first rule that gives one answer wins
 3. A **decider** picks from the repositories the user allows, with a probability for each.
 4. The user picks. The likeliest are listed first.
 
-- Sure enough: it is chosen, shown with the reason, and can be changed. Otherwise the user is asked. Without the user present, the task waits in "Needs you".
+- An address or the project's only repository is certain. A name in the text, earlier choices and the decider only make one likely. It is shown with the reason, and whoever starts the worker confirms it by naming it. Otherwise the user is asked. Without the user present, the task waits in "Needs you".
 - In a project, the leader chooses and can split a task over several repositories.
 - A worker never starts in a guessed repository without showing it. Changing it before there are changes makes a new workspace.
 - **A decider is a plugin:** a text, a question and options in, probabilities out. Kev and Jev speak the same API, so one plugin takes an address and an optional key: the user's own Kev, or Jev with an API key. Nothing is bundled.
-- **Measure first:** earlier chats in today's Huxflux say which repository each message belonged to. The importer can make a private test set from them, on the user's machine. The limit for "sure enough" comes from that.
+- **Measure first:** earlier chats in today's Huxflux say which repository each message belonged to. The importer can make a private test set from them, on the user's machine. The limit for "sure enough" comes from that. Until then it is 90%, and the user can change it.
 
 ## Several pull requests per worker
 

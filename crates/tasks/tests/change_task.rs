@@ -1,6 +1,8 @@
-use crate::support::{Player, User, after, command, create, hub, join, load, repository, run, titled};
+use crate::support::{
+    Player, User, after, command, create, hub, join, load, repository, run, titled, workspace_of,
+};
 use huxflux_kernel::{ProjectId, TaskId};
-use huxflux_tasks::{NewTask, TaskChange, TaskState, change_task};
+use huxflux_tasks::{NewTask, TaskChange, TaskState, change_task, close_task};
 use huxflux_tools::Role;
 
 fn renamed(title: &str) -> TaskChange {
@@ -54,7 +56,23 @@ async fn a_worker_is_told_about_new_text_but_keeps_its_place() {
     assert!(player.is_left_alone().await, "gates are no news for the worker");
     run(&hub, move |tx| change_task(tx, User, id, renamed("new"))).await.unwrap();
     assert!(player.hear().await.starts_with("Your task was changed. It is now:\n\nnew"));
+}
+
+#[tokio::test]
+async fn a_worker_in_the_wrong_repository_can_be_moved_until_the_task_is_over() {
+    let hub = hub();
     let place = TaskChange { repository: Some(repository(&hub).await), ..TaskChange::default() };
+    let id = create(&hub, titled("a")).await;
+    let mut player = Player::on(&hub, id).await;
+    let old = workspace_of(&hub, player.agent).await;
+    player.runner.pending().await;
+    let again = place.clone();
+    run(&hub, move |tx| change_task(tx, User, id, again)).await.unwrap();
+    assert_ne!(workspace_of(&hub, player.agent).await, old);
+    assert_eq!(load(&hub, id).await.task.repository, place.repository);
+
+    let id = create(&hub, titled("b")).await;
+    run(&hub, move |tx| close_task(tx, User, id)).await.unwrap();
     assert_eq!(run(&hub, move |tx| change_task(tx, User, id, place)).await, Err("already_started"));
 }
 

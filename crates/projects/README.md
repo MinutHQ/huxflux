@@ -34,4 +34,4 @@ A goal with a leader, limits and workers, and how their finished work comes toge
 
 ## Not here yet
 
-Choosing a repository, limits on money and time, merging the project's line into the main one as a step of its own, and lines that move between machines: all workers in one repository have to be on one machine.
+Limits on money and time, merging the project's line into the main one as a step of its own, and lines that move between machines: all workers in one repository have to be on one machine.

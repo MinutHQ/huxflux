@@ -5,8 +5,11 @@ use serde_json::{Map, Value};
 
 use crate::tasks_model::Fields;
 
+/// Follows from the others, so it never keeps them from being put back.
+const CHOICE: &str = "choice";
+
 /// The user can undo changes to these. For the others there are commands, such as reopening.
-const CONTENT: [&str; 5] = ["title", "text", "repository", "depends_on", "gates"];
+const CONTENT: [&str; 6] = ["title", "text", "repository", CHOICE, "depends_on", "gates"];
 
 /// Only what differs, as it was and as it is.
 pub(crate) fn difference(
@@ -26,7 +29,7 @@ pub(crate) fn can_undo(before: &Map<String, Value>) -> bool {
 /// Puts the old values back, unless they were changed again since.
 pub(crate) fn undone(now: &Fields, before: Map<String, Value>, after: &Map<String, Value>) -> Result<Fields> {
     let mut fields = as_map(now)?;
-    if after.iter().any(|(name, value)| fields.get(name) != Some(value)) {
+    if after.iter().any(|(name, value)| name != CHOICE && fields.get(name) != Some(value)) {
         return Err(Error::conflict("changed_since", "This was changed again since then."));
     }
     fields.extend(before);
@@ -52,6 +55,7 @@ mod tests {
             title: title.into(),
             text: text.into(),
             repository: None,
+            choice: None,
             depends_on: BTreeSet::new(),
             gates: Vec::new(),
             stage: Stage::Open,

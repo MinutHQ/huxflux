@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::{
     tasks_checks::{Check, CheckState},
+    tasks_flow::HUB,
     tasks_history::can_undo,
     tasks_model::{Comment, Fields, Gate, TaskEdit, TaskRecord},
     tasks_state::Stage,
@@ -47,7 +48,7 @@ fn one_of<T: Copy>(text: &str, all: &[T], name: fn(T) -> &'static str) -> rusqli
     all.iter().copied().find(|value| name(*value) == text).ok_or_else(unknown)
 }
 
-fn many<T>(
+pub(crate) fn many<T>(
     connection: &Connection,
     sql: &str,
     values: impl Params,
@@ -58,8 +59,9 @@ fn many<T>(
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-fn task_row(row: &Row<'_>) -> rusqlite::Result<TaskRecord> {
+pub(crate) fn task_row(row: &Row<'_>) -> rusqlite::Result<TaskRecord> {
     let blocked: Option<String> = row.get("blocked")?;
+    let choice: Option<String> = row.get("choice")?;
     let needs: Option<String> = row.get("needs")?;
     Ok(TaskRecord {
         id: id(&row.get::<_, String>("id")?)?,
@@ -71,6 +73,7 @@ fn task_row(row: &Row<'_>) -> rusqlite::Result<TaskRecord> {
             title: row.get("title")?,
             text: row.get("text")?,
             repository: optional(row, "repository")?,
+            choice: choice.map(|text| serde_json::from_str(&text)).transpose().map_err(broken)?,
             depends_on: needs
                 .iter()
                 .flat_map(|all| all.split(','))
@@ -84,7 +87,7 @@ fn task_row(row: &Row<'_>) -> rusqlite::Result<TaskRecord> {
     })
 }
 
-const TASK: &str =
+pub(crate) const TASK: &str =
     "SELECT t.*, (SELECT group_concat(d.needs) FROM tasks_dependencies d WHERE d.task = t.id) AS needs
      FROM tasks t";
 
@@ -138,7 +141,7 @@ pub(crate) fn save_fields(connection: &Connection, task: &TaskRecord) -> Result<
     let (id, fields) = (task.id.to_string(), &task.fields);
     connection.execute(
         "UPDATE tasks SET title = ?2, text = ?3, repository = ?4, gates = ?5, stage = ?6, worker = ?7,
-         blocked = ?8 WHERE id = ?1",
+         blocked = ?8, choice = ?9 WHERE id = ?1",
         params![
             id,
             fields.title,
@@ -148,6 +151,7 @@ pub(crate) fn save_fields(connection: &Connection, task: &TaskRecord) -> Result<
             fields.stage.as_str(),
             fields.worker.map(|id| id.to_string()),
             fields.blocked.as_ref().map(serde_json::to_string).transpose()?,
+            fields.choice.as_ref().map(serde_json::to_string).transpose()?,
         ],
     )?;
     connection.execute("DELETE FROM tasks_dependencies WHERE task = ?1", [&id])?;
@@ -300,10 +304,11 @@ pub(crate) fn comments(connection: &Connection, task: TaskId) -> Result<Vec<Comm
 
 fn change_row(row: &Row<'_>) -> rusqlite::Result<TaskEdit> {
     let before: Map<String, Value> = json(row, "before")?;
+    let made_by: String = row.get("made_by")?;
     Ok(TaskEdit {
         id: id(&row.get::<_, String>("id")?)?,
-        by: row.get("made_by")?,
-        can_undo: can_undo(&before),
+        can_undo: made_by != HUB && can_undo(&before),
+        by: made_by,
         before,
         after: json(row, "after")?,
         at_ms: row.get("created_at_ms")?,

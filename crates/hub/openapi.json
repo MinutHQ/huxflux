@@ -719,6 +719,48 @@
         }
       }
     },
+    "/v1/agents/{id}/repository": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Move an agent that started in the wrong repository. Refused if it has changes there already.",
+        "operationId": "move_to_repository",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveToRepository"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/settings": {
       "get": {
         "tags": [
@@ -1418,6 +1460,116 @@
         ],
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/decider": {
+      "get": {
+        "tags": [
+          "decisions"
+        ],
+        "summary": "Get the deciders that can be connected, and the one that is.",
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_DeciderOverview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "decisions"
+        ],
+        "summary": "Let a small model make decisions, such as in which repository a task belongs. It gets the task's text.",
+        "operationId": "connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDeciderConnection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "decisions"
+        ],
+        "summary": "Make no more decisions, and forget the key.",
+        "operationId": "disconnect",
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/decider/test": {
+      "post": {
+        "tags": [
+          "decisions"
+        ],
+        "summary": "Ask it something simple. The answer has the `problem`, if there is one.",
+        "operationId": "test",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_DeciderOverview"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -3179,6 +3331,46 @@
         }
       }
     },
+    "/v1/repository-choices": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Find the repository that a message belongs in, before starting a worker with it. Starts nothing.",
+        "operationId": "choose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Looking"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Placed"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/task-changes/{id}/undo": {
       "post": {
         "tags": [
@@ -4384,6 +4576,11 @@
           }
         }
       },
+      "ApiKey": {
+        "type": "string",
+        "format": "password",
+        "description": "A key that the user gave the hub for a service. It can't be serialized, so no answer or event can have it."
+      },
       "Assignee": {
         "oneOf": [
           {
@@ -4468,7 +4665,8 @@
           "approval",
           "worker_stopped",
           "worker_gone",
-          "never_ready"
+          "never_ready",
+          "repository"
         ]
       },
       "Blocked": {
@@ -5205,6 +5403,97 @@
         "type": "string",
         "pattern": "^crd_[0-9a-f]{32}$"
       },
+      "DeciderConnection": {
+        "type": "object",
+        "description": "What the user set up. Never has the key.",
+        "required": [
+          "decider",
+          "has_key",
+          "sure_enough"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decider": {
+            "type": "string"
+          },
+          "has_key": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it couldn't answer the last time."
+          },
+          "sure_enough": {
+            "type": "number",
+            "format": "double",
+            "description": "From this probability on, its answer is used without asking the user."
+          }
+        }
+      },
+      "DeciderInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "needs_address",
+          "needs_key"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "needs_address": {
+            "type": "boolean",
+            "description": "The user runs it, so the hub has to know where."
+          },
+          "needs_key": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeciderOverview": {
+        "type": "object",
+        "required": [
+          "deciders"
+        ],
+        "properties": {
+          "connection": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DeciderConnection",
+                "description": "Without one, no decisions are made and the user is asked."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deciders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeciderInfo"
+            },
+            "description": "Those that can be connected."
+          }
+        }
+      },
       "Delivery": {
         "type": "string",
         "enum": [
@@ -5678,6 +5967,28 @@
           }
         }
       },
+      "Looking": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "What the worker will be asked."
+          }
+        }
+      },
       "Machine": {
         "type": "object",
         "required": [
@@ -6005,6 +6316,17 @@
           }
         ]
       },
+      "MoveToRepository": {
+        "type": "object",
+        "required": [
+          "repository"
+        ],
+        "properties": {
+          "repository": {
+            "$ref": "#/components/schemas/RepositoryId"
+          }
+        }
+      },
       "NameSource": {
         "type": "string",
         "description": "Where an agent's name came from. It is never guessed from how the name looks.",
@@ -6179,6 +6501,7 @@
           "tokens_used_up",
           "failed",
           "blocked",
+          "repository",
           "review",
           "stuck",
           "pull_request"
@@ -6384,6 +6707,50 @@
             }
           }
         ]
+      },
+      "NewDeciderConnection": {
+        "type": "object",
+        "required": [
+          "decider"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for one that you run yourself."
+          },
+          "decider": {
+            "type": "string",
+            "description": "The `id` of one of the deciders that the hub knows."
+          },
+          "key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ApiKey",
+                "description": "Without it, the saved one stays if the decider and its address stay the same. Never returned."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sure_enough": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "From 0.5 to 1. The default is 0.9."
+          }
+        }
       },
       "NewFolder": {
         "type": "object",
@@ -6622,6 +6989,10 @@
           "title"
         ],
         "properties": {
+          "choose_repository": {
+            "type": "boolean",
+            "description": "Let the hub find the repository. See `repository_choice` of the task for what it found."
+          },
           "depends_on": {
             "type": "array",
             "items": {
@@ -6697,6 +7068,17 @@
           },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId",
+                "description": "Needed if the hub isn't sure. Otherwise the one of the task is used."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "settings": {
             "type": "object",
@@ -7008,6 +7390,32 @@
           "item": {
             "type": "string",
             "description": "From the `held` of the pull request."
+          }
+        }
+      },
+      "Placed": {
+        "type": "object",
+        "properties": {
+          "choice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryChoice",
+                "description": "Missing if there are no repositories."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -8306,9 +8714,130 @@
           }
         }
       },
+      "RepositoryChoice": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The hub is still looking for the right one.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Follows from something that is known, so a worker can start there.",
+            "required": [
+              "because",
+              "state"
+            ],
+            "properties": {
+              "because": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "known"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Only a guess. A worker starts there once someone has seen it, and names it when assigning the task.",
+            "required": [
+              "because",
+              "options",
+              "state"
+            ],
+            "properties": {
+              "because": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RepositoryOption"
+                }
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "likely"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Someone has to choose. The most likely come first.",
+            "required": [
+              "options",
+              "state"
+            ],
+            "properties": {
+              "options": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RepositoryOption"
+                }
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ask"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The user chose it.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "by_user"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "RepositoryId": {
         "type": "string",
         "pattern": "^rep_[0-9a-f]{32}$"
+      },
+      "RepositoryOption": {
+        "type": "object",
+        "required": [
+          "repository"
+        ],
+        "properties": {
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How likely it is. Missing if nobody could tell.",
+            "minimum": 0
+          },
+          "repository": {
+            "$ref": "#/components/schemas/RepositoryId"
+          }
+        }
       },
       "Request": {
         "type": "object",
@@ -8753,6 +9282,48 @@
                 ],
                 "description": "Advice for leaders, such as \"Codex for backend, a cheap model for docs\". Nothing enforces it.",
                 "default": null
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_DeciderOverview": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "deciders"
+            ],
+            "properties": {
+              "connection": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DeciderConnection",
+                    "description": "Without one, no decisions are made and the user is asked."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "deciders": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DeciderInfo"
+                },
+                "description": "Those that can be connected."
               }
             }
           },
@@ -10691,6 +11262,17 @@
                     }
                   ]
                 },
+                "repository_choice": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RepositoryChoice",
+                      "description": "How it was chosen, or why it wasn't yet."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "state": {
                   "$ref": "#/components/schemas/TaskState"
                 },
@@ -11148,6 +11730,17 @@
               }
             ]
           },
+          "repository_choice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryChoice",
+                "description": "How it was chosen, or why it wasn't yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/TaskState"
           },
@@ -11203,7 +11796,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/RepositoryId",
-                "description": "Only before a worker has started."
+                "description": "While a worker is on it, only the user can change it, and only before there are changes."
               },
               {
                 "type": "null"

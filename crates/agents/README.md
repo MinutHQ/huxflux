@@ -11,7 +11,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `create_agent` | Starts a worker with its own workspace, and with its first message if there is one. For an agent, the policy decides. |
 | `send_message` | Saves a message for the next turn, or puts it into the running one |
 | `cancel_message` | Takes a message out of the queue |
-| `stop_agent` | Ends the current turn |
+| `stop_agent` | Ends the current turn, or gives up what a usage limit interrupted |
 | `answer_question` | The user's answer to a question from the agent |
 | `answer_approval` | Allows or refuses what an agent asked permission for, and tells the agent |
 | `fetch_file` | Gets a file from the agent's machine for the user, without asking the agent |
@@ -23,10 +23,12 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `last_reply`, `user_message` | What an agent said last, and proof that the user wrote something |
 | `change_harness` | Continues with another coding agent from the next turn |
 | `switch_cost` | How much a harness would have to read again after such a change |
+| `answer_limit` | At a usage limit: wait, stop waiting or try now |
+| `UsageService` | Continues agents when their limit resets |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
 | `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `naming`, `is_active` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`.
 
 ## Rules
 
@@ -60,6 +62,16 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - If a turn fails before the agent says anything, the handover may be lost, so it is sent again.
 - `switch_cost` adds the length that the harness itself reported and an estimate for the handover, at four bytes per token. It doesn't include the harness's own instructions, and nothing is known about the price.
 - A command of the harness, such as `/compact`, doesn't work in the first message after a change, because the handover comes before it.
+
+## Usage limits
+
+- When the user's plan with a harness is used up, the turn fails, the queue waits and the user is asked. Files that begin with `agents_usage` have this. `agents_limits` is about projects.
+- **Wait:** it continues by itself, a minute after the time that the harness gave. That time can be missing. Then the user can't choose this, and nothing is guessed.
+- **Another harness:** `change_harness` continues at once.
+- **Give up:** `stop_agent`. The next message in the queue starts.
+- If the agent had done nothing in the turn yet, it gets the same message again. Otherwise the hub writes "Continue.", so that nothing is done twice.
+- What was interrupted is one row. Removing it and starting the turn are one transaction, so it continues once, also after a restart of the hub.
+- If the limit is reached again, the user is asked again.
 
 ## Names
 

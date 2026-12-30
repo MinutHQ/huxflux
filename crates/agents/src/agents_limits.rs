@@ -6,7 +6,7 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{agents_limits_store, agents_queries::is_active, agents_store};
+use crate::{agents_limits_store, agents_queries::is_active, agents_store, agents_usage_store};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Limits {
@@ -54,7 +54,8 @@ pub fn busy_workers(connection: &Connection, project: ProjectId) -> Result<Vec<A
 fn is_busy(connection: &Connection, agent: AgentId, role: Role) -> Result<bool> {
     let has_work = role == Role::WorkerWithTask
         || agents_store::active_turn(connection, agent)?.is_some()
-        || agents_store::next_in_queue(connection, agent)?.is_some();
+        || agents_store::next_in_queue(connection, agent)?.is_some()
+        || agents_usage_store::limit(connection, agent)?.is_some();
     Ok(role != Role::Leader && has_work && is_active(connection, agent)?)
 }
 

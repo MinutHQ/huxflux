@@ -20,7 +20,7 @@ use tokio::{
 };
 
 use crate::{
-    acp_messages::{Message, Problem, SIGN_IN_REQUIRED},
+    acp_messages::{Message, Problem, SIGN_IN_REQUIRED, USAGE_LIMIT},
     harness_definition::Harness,
 };
 
@@ -226,6 +226,10 @@ impl Connection {
             let how = self.sign_in.as_ref().map(|command| format!(" Run `{command}` there."));
             let text = format!("Sign in to {} on its machine first.{}", self.title, how.unwrap_or_default());
             return Error::conflict("sign_in_required", text);
+        }
+        if problem.code == USAGE_LIMIT {
+            let text = format!("The usage limit of {} is reached. It said: {}", self.title, problem.message);
+            return Error::conflict("usage_limit", text);
         }
         Error::conflict("harness_failed", format!("{} said: {}", self.title, problem.message))
     }

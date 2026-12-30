@@ -55,7 +55,7 @@ pub fn run_if_asked() {
     }
 }
 
-struct Agent {
+pub(crate) struct Agent {
     input: StdinLock<'static>,
     quirks: String,
     requests: u64,
@@ -103,7 +103,7 @@ impl Agent {
         Some(serde_json::from_str(&line).unwrap())
     }
 
-    fn send(message: &Value) {
+    pub(crate) fn send(message: &Value) {
         writeln!(stdout(), "{message}").unwrap();
     }
 
@@ -291,6 +291,7 @@ impl Agent {
                 }
                 "end" => return self.end(&json!({ "stopReason": rest })),
                 "fail" => return Self::fail(&self.running.take().unwrap(), -32603, rest),
+                "limit" => return fake_abilities::limit(&self.running.take().unwrap(), rest),
                 "crash" => {
                     fake_tools::crash(rest);
                 }

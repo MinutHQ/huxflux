@@ -21,8 +21,13 @@ mod agents_rows;
 mod agents_sessions;
 mod agents_store;
 mod agents_turn;
+mod agents_usage;
+mod agents_usage_flow;
+mod agents_usage_service;
+mod agents_usage_store;
 mod commands {
     pub(crate) mod answer_approval;
+    pub(crate) mod answer_limit;
     pub(crate) mod answer_question;
     pub(crate) mod cancel_message;
     pub(crate) mod change_harness;
@@ -51,11 +56,13 @@ pub use agents_queries::{
 pub use agents_reactions::AgentsListener;
 pub use agents_sessions::SwitchCost;
 pub use agents_turn::TurnState;
+pub use agents_usage::{LimitChoice, USAGE_LIMIT, UsageLimit};
+pub use agents_usage_service::UsageService;
 pub use commands::{
-    answer_approval::answer_approval, answer_question::answer_question, cancel_message::cancel_message,
-    change_harness::change_harness, create_agent::create_agent, fetch_file::fetch_file,
-    rename_agent::rename_agent, send_message::send_message, set_limits::set_limits, set_naming::set_naming,
-    set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
+    answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
+    cancel_message::cancel_message, change_harness::change_harness, create_agent::create_agent,
+    fetch_file::fetch_file, rename_agent::rename_agent, send_message::send_message, set_limits::set_limits,
+    set_naming::set_naming, set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -103,5 +110,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 9,
         sql: include_str!("../migrations/0009_last_turns.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 10,
+        sql: include_str!("../migrations/0010_usage_limits.sql"),
     },
 ];

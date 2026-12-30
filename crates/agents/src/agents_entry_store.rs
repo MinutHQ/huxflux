@@ -5,7 +5,7 @@ use rusqlite::{Connection, params};
 use serde_json::Value;
 
 use crate::{
-    agents_model::Entry,
+    agents_model::{Entry, Turn},
     agents_rows::entry_row,
     agents_store::{many, one},
 };
@@ -67,22 +67,28 @@ const ENTRY: &str = "SELECT e.position, e.id, e.turn, e.kind,
     ) AS content
     FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id";
 
-/// What came after the entry at `after`, oldest first. Leaves out one turn.
+/// What came after the entry at `after`, oldest first. Leaves out what the turn itself is about.
 pub(crate) fn entries_since(
     connection: &Connection,
     agent: AgentId,
     after: u64,
-    except: Option<TurnId>,
+    except: Option<&Turn>,
 ) -> Result<Vec<Entry>> {
-    let sql =
-        format!("{ENTRY} WHERE e.agent = ?1 AND e.position > ?2 AND e.turn IS NOT ?3 ORDER BY e.position");
-    many(connection, &sql, params![agent.to_string(), after, except.map(|id| id.to_string())], entry_row)
+    let sql = format!(
+        "{ENTRY} WHERE e.agent = ?1 AND e.position > ?2 AND e.turn IS NOT ?3 AND e.id IS NOT ?4
+         ORDER BY e.position"
+    );
+    let (turn, message) =
+        (except.map(|turn| turn.id.to_string()), except.map(|turn| turn.message.to_string()));
+    many(connection, &sql, params![agent.to_string(), after, turn, message], entry_row)
 }
 
-/// The position of the newest entry, or 0.
-pub(crate) fn newest(connection: &Connection, agent: AgentId) -> Result<u64> {
-    let sql = "SELECT coalesce(max(position), 0) AS newest FROM agents_entries WHERE agent = ?1";
-    let newest = one(connection, sql, [agent.to_string()], |row| row.get("newest"))?;
+/// The position of the newest entry that a handover can have, or 0. Leaves out one message.
+pub(crate) fn newest(connection: &Connection, agent: AgentId, except: Option<EntryId>) -> Result<u64> {
+    let sql = "SELECT coalesce(max(position), 0) AS newest FROM agents_entries
+               WHERE agent = ?1 AND id IS NOT ?2 AND kind NOT IN ('notice', 'thinking')";
+    let params = params![agent.to_string(), except.map(|id| id.to_string())];
+    let newest = one(connection, sql, params, |row| row.get("newest"))?;
     Ok(newest.unwrap_or_default())
 }
 

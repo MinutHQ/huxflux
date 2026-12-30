@@ -646,6 +646,8 @@ dependencies = [
 name = "huxflux-agents"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
+ "async-trait",
  "axum",
  "base64 0.22.1",
  "fastrand",
@@ -660,12 +662,15 @@ dependencies = [
  "huxflux-tools",
  "huxflux-web",
  "huxflux-workspaces",
+ "jiff",
  "reqwest",
  "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-util",
+ "tracing",
  "utoipa",
  "utoipa-axum",
 ]
@@ -807,6 +812,7 @@ dependencies = [
  "base64 0.22.1",
  "huxflux-kernel",
  "huxflux-testkit",
+ "jiff",
  "serde",
  "serde_json",
  "tempfile",

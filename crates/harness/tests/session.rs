@@ -263,6 +263,19 @@ async fn stopping_ends_the_turn_and_its_questions() {
 }
 
 #[tokio::test]
+async fn a_usage_limit_says_when_it_resets_if_the_agent_knows() {
+    let mut talk = talk("").await;
+    for (script, expected) in [("limit 1970-01-01T00:00:02Z", Some(2000)), ("limit", None)] {
+        talk.session.prompt(script).await.unwrap();
+        let ended = talk.rest().await.1;
+        let Ended::UsageLimit { error, resets_at_ms } = ended else { panic!("{ended:?}") };
+        assert_eq!((error.code(), resets_at_ms), ("usage_limit", expected));
+        assert_eq!(error.message(), "The usage limit of Fake is reached. It said: Quota exceeded");
+    }
+    assert_eq!(talk.finish("say back again").await, "back again");
+}
+
+#[tokio::test]
 async fn failures_are_explained() {
     let mut talk = talk("").await;
     let cases = [

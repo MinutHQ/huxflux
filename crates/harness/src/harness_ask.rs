@@ -55,7 +55,7 @@ pub async fn ask(harness: &Harness, folder: PathBuf, model: Option<&str>, questi
             // It has nothing to ask for, and nobody is there to answer.
             Output::Asked { .. } => session.stop().await?,
             Output::Ended(Ended::Finished) => return Ok(answer),
-            Output::Ended(Ended::Failed(error)) => return Err(error),
+            Output::Ended(Ended::Failed(error) | Ended::UsageLimit { error, .. }) => return Err(error),
             Output::Ended(Ended::Stopped) => break,
             _ => {}
         }

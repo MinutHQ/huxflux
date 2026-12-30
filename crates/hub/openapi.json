@@ -643,6 +643,48 @@
         }
       }
     },
+    "/v1/agents/{id}/usage-limit": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Choose what an agent does that a usage limit holds up. Changing its harness continues it at once.",
+        "operationId": "choose_at_limit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerLimit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/approvals": {
       "get": {
         "tags": [
@@ -2955,6 +2997,8 @@
           "working",
           "waiting_for_user",
           "stopping",
+          "usage_limit",
+          "waiting_for_reset",
           "unreachable"
         ]
       },
@@ -3042,6 +3086,17 @@
             "$ref": "#/components/schemas/Tokens",
             "description": "What it used so far, as far as the harness says."
           },
+          "usage_limit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageLimit",
+                "description": "Set while one holds it up."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "waiting_messages": {
             "type": "integer",
             "format": "int32",
@@ -3103,6 +3158,17 @@
           "approve",
           "decline"
         ]
+      },
+      "AnswerLimit": {
+        "type": "object",
+        "required": [
+          "choice"
+        ],
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/LimitChoice"
+          }
+        }
       },
       "Assignee": {
         "oneOf": [
@@ -4101,6 +4167,15 @@
           "Always"
         ]
       },
+      "LimitChoice": {
+        "type": "string",
+        "description": "To use another harness instead, change it. To give up the interrupted work, stop the agent.",
+        "enum": [
+          "wait",
+          "stop_waiting",
+          "try_now"
+        ]
+      },
       "Lines": {
         "type": "object",
         "required": [
@@ -4608,6 +4683,7 @@
           "approval",
           "question",
           "sign_in",
+          "usage_limit",
           "failed",
           "blocked",
           "review",
@@ -6031,6 +6107,17 @@
                 "$ref": "#/components/schemas/Tokens",
                 "description": "What it used so far, as far as the harness says."
               },
+              "usage_limit": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UsageLimit",
+                    "description": "Set while one holds it up."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "waiting_messages": {
                 "type": "integer",
                 "format": "int32",
@@ -6456,6 +6543,17 @@
                 "tokens": {
                   "$ref": "#/components/schemas/Tokens",
                   "description": "What it used so far, as far as the harness says."
+                },
+                "usage_limit": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UsageLimit",
+                      "description": "Set while one holds it up."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "waiting_messages": {
                   "type": "integer",
@@ -8166,6 +8264,36 @@
             "type": "integer",
             "description": "The most bytes to send in one part.",
             "minimum": 0
+          }
+        }
+      },
+      "UsageLimit": {
+        "type": "object",
+        "description": "Messages stay in the queue until it is over.",
+        "required": [
+          "turn",
+          "harness",
+          "waiting"
+        ],
+        "properties": {
+          "harness": {
+            "type": "string"
+          },
+          "resets_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing if the harness didn't say. Then nobody knows, and it can't continue by itself."
+          },
+          "turn": {
+            "$ref": "#/components/schemas/TurnId",
+            "description": "The turn that it interrupted."
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "The user chose to wait. Otherwise the user is asked."
           }
         }
       },

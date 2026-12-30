@@ -317,6 +317,12 @@ pub enum Outcome {
     Finished,
     Stopped,
     Failed(Failure),
+    /// The user's plan with the harness is used up.
+    UsageLimit {
+        message: String,
+        /// Missing if the harness didn't say.
+        resets_at_ms: Option<i64>,
+    },
 }
 
 /// Content of `runner.harnesses`.

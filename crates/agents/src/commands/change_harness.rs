@@ -7,10 +7,11 @@ use huxflux_store::{NewEvent, Tx};
 use serde_json::Value;
 
 use crate::{
-    agents_harness_store, agents_model::agent_not_found, agents_store, commands::set_settings::set_settings,
+    agents_harness_store, agents_model::agent_not_found, agents_store, agents_usage_flow::continue_work,
+    commands::set_settings::set_settings,
 };
 
-/// From the next turn on. One that runs goes on as it is. Settings belong to a harness, so those of the other one
+/// From the next turn on, which starts at once if a usage limit interrupted the last one. One that runs goes on as it is. Settings belong to a harness, so those of the other one
 /// stay as they were.
 pub fn change_harness(
     tx: &mut Tx<'_>,
@@ -21,7 +22,8 @@ pub fn change_harness(
 ) -> Result<()> {
     caller.require_user()?;
     let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
-    if harness != agent.harness {
+    let is_other = harness != agent.harness;
+    if is_other {
         let machines = machines(tx.connection())?;
         let known = machines.iter().find(|machine| machine.id == agent.machine);
         // A machine that never connected hasn't said what it has.
@@ -40,5 +42,6 @@ pub fn change_harness(
             data: serde_json::json!({ "harness": harness }),
         })?;
     }
-    set_settings(tx, caller, id, settings)
+    set_settings(tx, caller, id, settings)?;
+    if is_other { continue_work(tx, id) } else { Ok(()) }
 }

@@ -23,6 +23,8 @@ use crate::{
     agents_sessions::HarnessSession,
     agents_store,
     agents_turn::{Change, TurnState},
+    agents_usage::USAGE_LIMIT,
+    agents_usage_flow::turn_failed,
 };
 
 /// Handles everything runners report about workspaces and agents.
@@ -69,7 +71,7 @@ fn command_ended(tx: &mut Tx<'_>, machine: MachineId, command: CommandId, event:
         return if done {
             started(tx, &turn, &event.content()?)
         } else {
-            change_turn(tx, &turn, Change::Failed, Some(event.content()?))
+            turn_failed(tx, &turn, event.content()?, None)
         };
     }
     if let Some(turn) = agents_store::turn_stopped_by(tx.connection(), machine, command)? {
@@ -199,7 +201,10 @@ fn ended(tx: &mut Tx<'_>, machine: MachineId, ended: TurnEnded) -> Result<()> {
     match ended.outcome {
         Outcome::Finished => change_turn(tx, &turn, Change::Finished, None),
         Outcome::Stopped => change_turn(tx, &turn, Change::Stopped, None),
-        Outcome::Failed(failure) => change_turn(tx, &turn, Change::Failed, Some(failure)),
+        Outcome::Failed(failure) => turn_failed(tx, &turn, failure, None),
+        Outcome::UsageLimit { message, resets_at_ms } => {
+            turn_failed(tx, &turn, Failure { code: USAGE_LIMIT.into(), message }, resets_at_ms)
+        }
     }
 }
 

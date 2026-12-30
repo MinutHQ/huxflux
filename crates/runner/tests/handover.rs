@@ -2,11 +2,30 @@ use std::collections::BTreeMap;
 
 use crate::{
     files::{send, upload, with_files_and},
-    support::fake,
+    support::{Machine, fake},
 };
-use huxflux_agents::{Delivery, change_harness, switch_cost};
+use huxflux_agents::{
+    Activity, Delivery, LimitChoice, UsageService, answer_limit, change_harness, switch_cost,
+};
 use huxflux_policy::Caller;
 use tokio::fs;
+
+#[tokio::test]
+async fn a_usage_limit_reaches_the_user_with_its_time() {
+    let machine = Machine::start("reads-prose", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "say Half done.\nlimit 1970-01-01T00:00:02Z").await;
+    machine.until_activity(agent, Activity::UsageLimit).await;
+    let limit = async || {
+        let read = move |connection: &rusqlite::Connection| huxflux_agents::agent(connection, agent);
+        machine.hub.read(read).await.usage_limit
+    };
+    assert_eq!(limit().await.unwrap().resets_at_ms, Some(2000));
+    machine.hub.write(move |tx| answer_limit(tx, Caller::User, agent, LimitChoice::Wait)).await.unwrap();
+    UsageService { store: machine.hub.store.clone() }.step().await.unwrap();
+    assert_eq!(machine.outcome(agent).await, ("finished".into(), None));
+    assert_eq!(limit().await, None);
+}
 
 #[tokio::test]
 async fn another_agent_reads_the_whole_conversation_and_can_open_the_rest() {

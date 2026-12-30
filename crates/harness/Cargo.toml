@@ -16,6 +16,7 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+jiff.workspace = true
 base64.workspace = true
 huxflux-kernel.workspace = true
 serde.workspace = true

@@ -273,6 +273,9 @@ impl Agent {
                         Ended::Finished => Outcome::Finished,
                         Ended::Stopped => Outcome::Stopped,
                         Ended::Failed(error) => Outcome::Failed(failure(&error)),
+                        Ended::UsageLimit { error, resets_at_ms } => {
+                            Outcome::UsageLimit { message: error.message().into(), resets_at_ms }
+                        }
                     })
                     .await;
             }

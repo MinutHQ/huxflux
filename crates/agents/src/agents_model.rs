@@ -14,6 +14,7 @@ use crate::{
     agents_limits::Tokens,
     agents_naming::{NameSource, NamingUse},
     agents_turn::TurnState,
+    agents_usage::UsageLimit,
 };
 
 pub(crate) const MAX_FILES: usize = 20;
@@ -30,12 +31,18 @@ pub enum Activity {
     Working,
     WaitingForUser,
     Stopping,
+    /// Its harness has no usage left, and the user hasn't chosen what to do.
+    UsageLimit,
+    /// It continues by itself when the usage limit resets.
+    WaitingForReset,
     /// It has a turn, but its machine isn't connected, so the turn may still be running.
     Unreachable,
 }
 
-pub(crate) const fn activity(turn: Option<TurnState>, connected: bool) -> Activity {
+pub(crate) fn activity(turn: Option<TurnState>, limit: Option<&UsageLimit>, connected: bool) -> Activity {
     match turn {
+        None if limit.is_some_and(|limit| limit.waiting) => Activity::WaitingForReset,
+        None if limit.is_some() => Activity::UsageLimit,
         None | Some(TurnState::Finished | TurnState::Failed | TurnState::Stopped) => Activity::Idle,
         Some(_) if !connected => Activity::Unreachable,
         Some(TurnState::Queued) => Activity::Queued,
@@ -58,6 +65,8 @@ pub struct Agent {
     /// Missing when the user started it.
     pub started_by: Option<AgentId>,
     pub activity: Activity,
+    /// Set while one holds it up.
+    pub usage_limit: Option<UsageLimit>,
     /// Messages that no turn has received yet.
     pub waiting_messages: u32,
     pub project: Option<ProjectId>,
@@ -301,11 +310,11 @@ mod tests {
     #[test]
     fn an_agent_is_working_exactly_while_it_has_a_turn() {
         for state in TurnState::ALL {
-            assert_eq!(activity(Some(state), true) == Activity::Idle, state.has_ended(), "{state:?}");
+            assert_eq!(activity(Some(state), None, true) == Activity::Idle, state.has_ended(), "{state:?}");
             let offline = if state.has_ended() { Activity::Idle } else { Activity::Unreachable };
-            assert_eq!(activity(Some(state), false), offline, "{state:?}");
+            assert_eq!(activity(Some(state), None, false), offline, "{state:?}");
         }
-        assert_eq!(activity(None, false), Activity::Idle);
+        assert_eq!(activity(None, None, false), Activity::Idle);
     }
 
     #[test]

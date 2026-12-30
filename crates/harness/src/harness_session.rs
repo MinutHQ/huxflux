@@ -11,7 +11,7 @@ use tokio::sync::mpsc;
 
 use crate::{
     acp_connection::{Answer, Connection, Incoming, WeakConnection, lock},
-    acp_messages::{Abilities, STEER, UNKNOWN_METHOD, VERSION, abilities, initialize},
+    acp_messages::{Abilities, STEER, UNKNOWN_METHOD, USAGE_LIMIT, VERSION, abilities, initialize},
     harness_definition::Harness,
     harness_message::Message,
     harness_opening::{START, Start, open},
@@ -245,6 +245,10 @@ impl Reader {
                 }
                 Incoming::TurnEnded(answer) => Some(self.turn_ended(match answer {
                     Ok(result) => how_it_ended(&result),
+                    Err(problem) if problem.code == USAGE_LIMIT => Ended::UsageLimit {
+                        error: connection.explain(&problem),
+                        resets_at_ms: problem.resets_at_ms(),
+                    },
                     Err(problem) => Ended::Failed(connection.explain(&problem)),
                 })),
             };
@@ -277,7 +281,11 @@ impl Reader {
         shared.in_turn = false;
         shared.questions.clear();
         // Some agents report an error when they are stopped.
-        let ended = if shared.stopping && matches!(ended, Ended::Failed(_)) { Ended::Stopped } else { ended };
+        let ended = if shared.stopping && matches!(ended, Ended::Failed(_) | Ended::UsageLimit { .. }) {
+            Ended::Stopped
+        } else {
+            ended
+        };
         Output::Ended(ended)
     }
 

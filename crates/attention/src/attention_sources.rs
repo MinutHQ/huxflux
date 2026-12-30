@@ -1,6 +1,6 @@
 //! Where the list comes from. To add a source, write a function that reads its feature and add it to `SOURCES`.
 
-use huxflux_agents::{TurnState, agents, is_active, last_turns, open_questions};
+use huxflux_agents::{TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions};
 use huxflux_kernel::Result;
 use huxflux_policy::waiting_requests;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
@@ -13,7 +13,8 @@ use crate::attention_model::{Kind, Need, asked};
 /// Reads what waits for the user. Every need needs a key that no other source uses.
 type Source = fn(&Connection) -> Result<Vec<Need>>;
 
-pub(crate) const SOURCES: &[Source] = &[approvals, questions, failures, work, sign_ins, pull_requests];
+pub(crate) const SOURCES: &[Source] =
+    &[approvals, questions, usage_limits, failures, work, sign_ins, pull_requests];
 
 fn approvals(connection: &Connection) -> Result<Vec<Need>> {
     let need = |request: huxflux_policy::Request| Need {
@@ -37,12 +38,39 @@ fn questions(connection: &Connection) -> Result<Vec<Need>> {
     Ok(needs)
 }
 
+fn usage_limits(connection: &Connection) -> Result<Vec<Need>> {
+    let mut needs = Vec::new();
+    for agent in agents(connection)? {
+        // One that waits continues by itself.
+        let Some(limit) = agent.usage_limit.filter(|limit| !limit.waiting) else { continue };
+        let more = match limit.resets_at_ms {
+            Some(_) => "Wait until it resets, or use another coding agent.",
+            None => "It isn't known when it resets. Try again later, or use another coding agent.",
+        };
+        needs.push(Need {
+            agent: Some(agent.id),
+            answer_at: Some(format!("/v1/agents/{}/usage-limit", agent.id)),
+            ..Need::new(
+                Kind::UsageLimit,
+                limit.turn.to_string(),
+                "",
+                format!("The usage limit of {} is reached. {more}", limit.harness),
+            )
+        });
+    }
+    Ok(needs)
+}
+
 fn failures(connection: &Connection) -> Result<Vec<Need>> {
     let mut needs = Vec::new();
     for last in last_turns(connection)? {
         let is_led = matches!(role(connection, last.agent)?, (Role::Worker | Role::WorkerWithTask, Some(_)));
         // In a project, the leader takes care of its workers.
         if last.state != TurnState::Failed || is_led {
+            continue;
+        }
+        // The user was asked about it, and has chosen.
+        if last.failure.as_ref().is_some_and(|failure| failure.code == USAGE_LIMIT) {
             continue;
         }
         let text = last.failure.map_or_else(|| "Its turn failed.".into(), |failure| failure.message);

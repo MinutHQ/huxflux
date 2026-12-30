@@ -40,6 +40,11 @@ pub enum Ended {
     Finished,
     Stopped,
     Failed(Error),
+    /// The user's plan is used up. The time is missing if the harness didn't say when it resets.
+    UsageLimit {
+        error: Error,
+        resets_at_ms: Option<i64>,
+    },
 }
 
 /// Not in ACP's stable part yet. Harnesses send it because we say that we read it.

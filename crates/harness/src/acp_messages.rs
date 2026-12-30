@@ -1,10 +1,12 @@
 //! The parts of ACP version 1 that we use. Fields we don't know are ignored.
 
+use jiff::Timestamp;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 pub(crate) const VERSION: u64 = 1;
 pub(crate) const SIGN_IN_REQUIRED: i64 = -32000;
+pub(crate) const USAGE_LIMIT: i64 = -32003;
 pub(crate) const UNKNOWN_METHOD: i64 = -32601;
 
 /// Adds a message to the running turn. Not in ACP yet, but the adapters for Claude, Codex and Pi share it.
@@ -25,6 +27,16 @@ pub(crate) struct Message {
 pub(crate) struct Problem {
     pub(crate) code: i64,
     pub(crate) message: String,
+    #[serde(default)]
+    pub(crate) data: Value,
+}
+
+impl Problem {
+    /// When a usage limit is over, if the harness says so.
+    pub(crate) fn resets_at_ms(&self) -> Option<i64> {
+        let at: Timestamp = self.data.get("resetsAt")?.as_str()?.parse().ok()?;
+        Some(at.as_millisecond())
+    }
 }
 
 pub(crate) fn initialize() -> Value {
@@ -70,6 +82,19 @@ pub(crate) fn abilities(answer: &Value) -> Abilities {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_end_of_a_usage_limit_is_read_and_never_guessed() {
+        let resets = |error: Value| serde_json::from_value::<Problem>(error).unwrap().resets_at_ms();
+        let with = |data: Value| resets(json!({ "code": -32003, "message": "", "data": data }));
+        assert_eq!(with(json!({ "resetsAt": "1970-01-01T00:00:02Z", "meterId": "five_hour" })), Some(2000));
+        assert_eq!(with(json!({ "resetsAt": "1970-01-01T01:00:02+01:00" })), Some(2000));
+        for unknown in [json!({}), json!(null), json!({ "resetsAt": null }), json!({ "resetsAt": "at 5 pm" })]
+        {
+            assert_eq!(with(unknown), None);
+        }
+        assert_eq!(resets(json!({ "code": -32003, "message": "" })), None);
+    }
 
     #[test]
     fn abilities_are_read_from_real_answers() {

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use crate::support::{end, hub, load, ready_agent, send};
 use huxflux_agents::{
-    Activity, Delivery, answer_question, cancel_message, change_harness, open_questions, stop_agent,
-    waiting_messages,
+    Activity, Delivery, LimitChoice, UsageService, answer_limit, answer_question, cancel_message,
+    change_harness, open_questions, stop_agent, waiting_messages,
 };
 use huxflux_kernel::{AgentId, CommandId, RequestId, TurnId};
 use huxflux_policy::Caller;
@@ -23,6 +23,10 @@ struct Machine {
     handled: HashSet<CommandId>,
     /// What the harness got to read.
     received: Vec<String>,
+    /// The message that the running turn is about.
+    first: String,
+    /// What a usage limit interrupted. It is tried again, unless the user gives it up.
+    interrupted: HashSet<String>,
 }
 
 fn content<T: serde::de::DeserializeOwned>(command: RunnerCommand) -> T {
@@ -46,6 +50,7 @@ impl Machine {
             START_TURN => {
                 let start: StartTurn = content(command);
                 assert_eq!(self.turn.replace(start.turn), None, "two turns at once");
+                self.first.clone_from(&start.message.text);
                 self.received.push(start.message.text);
                 self.runner.done(id, &TurnStarted { session: None }).await;
             }
@@ -78,6 +83,14 @@ impl Machine {
         }
     }
 
+    async fn reach_limit(&mut self, resets_at_ms: Option<i64>) {
+        if self.turn.is_some() {
+            self.received.retain(|text| *text != self.first);
+            self.interrupted.insert(self.first.clone());
+            self.end(Outcome::UsageLimit { message: String::new(), resets_at_ms }).await;
+        }
+    }
+
     async fn ask(&mut self) {
         if let Some(turn) = self.turn {
             let asked = TurnAsked { turn, question: RequestId::generate(), content: true.into() };
@@ -95,7 +108,7 @@ async fn check(hub: &Hub, agent: AgentId, machine: &Machine, trace: &str) {
 }
 
 async fn user_acts(hub: &Hub, agent: AgentId, random: &mut fastrand::Rng, sent: &mut Vec<String>) {
-    match random.u8(..9) {
+    match random.u8(..11) {
         0..=3 => {
             let delivery = if random.bool() { Delivery::NextTurn } else { Delivery::ThisTurn };
             let mark = if delivery == Delivery::NextTurn { "next" } else { "this" };
@@ -117,6 +130,12 @@ async fn user_acts(hub: &Hub, agent: AgentId, random: &mut fastrand::Rng, sent: 
                 hub.write(move |tx| cancel_message(tx, Caller::User, message.id)).await.unwrap();
             }
         }
+        7 | 8 => {
+            let choice = if random.bool() { LimitChoice::Wait } else { LimitChoice::TryNow };
+            // Often there is no limit to choose for.
+            drop(hub.write(move |tx| answer_limit(tx, Caller::User, agent, choice)).await);
+            UsageService { store: hub.store.clone() }.step().await.unwrap();
+        }
         _ => {
             let open = hub.read(move |connection| open_questions(connection, agent)).await;
             if let Some(question) = open.into_iter().next()
@@ -134,11 +153,18 @@ async fn play(seed: u64) {
     let mut random = fastrand::Rng::with_seed(seed);
     let hub = hub();
     let (agent, runner) = ready_agent(&hub).await;
-    let mut machine =
-        Machine { runner, turn: None, todo: VecDeque::new(), handled: HashSet::new(), received: vec![] };
+    let mut machine = Machine {
+        runner,
+        turn: None,
+        todo: VecDeque::new(),
+        handled: HashSet::new(),
+        received: vec![],
+        first: String::new(),
+        interrupted: HashSet::new(),
+    };
     let (mut sent, mut trace) = (Vec::new(), format!("seed {seed}:"));
     for _ in 0..50 {
-        let step = random.u8(..14);
+        let step = random.u8(..16);
         trace.push_str(&step.to_string());
         trace.push(' ');
         match step {
@@ -147,6 +173,7 @@ async fn play(seed: u64) {
             9 | 10 => machine.end(Outcome::Finished).await,
             11 => machine.ask().await,
             12 => machine.reconnect(&hub).await,
+            13 => machine.reach_limit(random.bool().then_some(0)).await,
             _ => {
                 machine.turn = None;
                 machine.reconnect(&hub).await;
@@ -159,6 +186,9 @@ async fn play(seed: u64) {
         if load(&hub, agent).await.activity == Activity::Idle {
             break;
         }
+        let try_now =
+            move |tx: &mut huxflux_store::Tx<'_>| answer_limit(tx, Caller::User, agent, LimitChoice::TryNow);
+        drop(hub.write(try_now).await);
         machine.work(true).await;
         machine.end(Outcome::Finished).await;
     }
@@ -173,7 +203,8 @@ async fn play(seed: u64) {
     for text in &sent {
         let times = machine.received.iter().filter(|received| *received == text).count();
         let state = states.get(text).map(String::as_str);
-        let expected = if times == 1 { &["delivered"][..] } else { &["cancelled", "failed"] };
+        let given_up = machine.interrupted.contains(text) && times == 0;
+        let expected = if times == 1 || given_up { &["delivered"][..] } else { &["cancelled", "failed"] };
         assert!(
             times <= 1 && state.is_some_and(|state| expected.contains(&state)),
             "{text} {times} {state:?} {trace}"

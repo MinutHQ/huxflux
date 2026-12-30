@@ -17,6 +17,8 @@ pub enum Kind {
     Question,
     /// Something needs the user to sign in again.
     SignIn,
+    /// A harness has no usage left. Its agent can wait or use another one.
+    UsageLimit,
     /// An agent's turn failed, and nothing happened since.
     Failed,
     /// Only the user can let a task go on.
@@ -30,10 +32,11 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Approval,
         Self::Question,
         Self::SignIn,
+        Self::UsageLimit,
         Self::Failed,
         Self::Blocked,
         Self::Review,
@@ -46,6 +49,7 @@ impl Kind {
             Self::Approval => "approval",
             Self::Question => "question",
             Self::SignIn => "sign_in",
+            Self::UsageLimit => "usage_limit",
             Self::Failed => "failed",
             Self::Blocked => "blocked",
             Self::Review => "review",

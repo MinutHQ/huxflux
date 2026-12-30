@@ -1,3 +1,4 @@
+use crate::fake_agent::Agent;
 use serde_json::{Map, Value, json};
 
 /// What the fake agent says that it can do.
@@ -34,4 +35,12 @@ pub(crate) fn settings(model: &str, mode: &str, fast: bool) -> Value {
           "currentValue": model, "options": models },
         { "id": "fast", "name": "Fast", "type": "boolean", "currentValue": fast },
     ])
+}
+
+/// The user's plan is used up, until this time if there is one.
+pub(crate) fn limit(id: &Value, resets_at: &str) {
+    let resets_at = Some(resets_at).filter(|at| !at.is_empty());
+    let data = json!({ "errorKind": "rate_limit", "resetsAt": resets_at });
+    Agent::send(&json!({ "jsonrpc": "2.0", "id": id,
+        "error": { "code": -32003, "message": "Quota exceeded", "data": data } }));
 }

@@ -10,11 +10,20 @@ use huxflux_protocol::{
     Outcome, PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, TURN_ENDED, TurnEnded, TurnStarted,
     WorkspacePrepared,
 };
+use huxflux_store::{Clock, Migration};
 use huxflux_testkit::{Hub, Runner};
 use huxflux_tools::{Role, set_role};
 
 pub(crate) fn hub() -> Hub {
-    let migrations = [
+    hub_at(Clock::default())
+}
+
+pub(crate) fn hub_at(clock: Clock) -> Hub {
+    huxflux_testkit::hub_with_clock(&[&migrations()], |files| AgentsListener::new(files.clone()), clock)
+}
+
+pub(crate) fn migrations() -> Vec<Migration> {
+    let all = [
         huxflux_policy::MIGRATIONS,
         huxflux_access::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
@@ -23,7 +32,7 @@ pub(crate) fn hub() -> Hub {
         huxflux_tools::MIGRATIONS,
         huxflux_agents::MIGRATIONS,
     ];
-    huxflux_testkit::hub_with_files(&migrations, |files| AgentsListener::new(files.clone()))
+    all.concat()
 }
 
 pub(crate) fn as_agent(agent: AgentId) -> Caller {

@@ -16,10 +16,12 @@ use crate::{
     agents_model::{Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings},
     agents_naming_http, agents_queries,
     agents_sessions::SwitchCost,
+    agents_usage::LimitChoice,
     commands::{
-        answer_approval::answer_approval, answer_question::answer_question, cancel_message::cancel_message,
-        change_harness::change_harness, create_agent::create_agent, fetch_file::fetch_file,
-        send_message::send_message, set_settings::set_settings, stop_agent::stop_agent,
+        answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
+        cancel_message::cancel_message, change_harness::change_harness, create_agent::create_agent,
+        fetch_file::fetch_file, send_message::send_message, set_settings::set_settings,
+        stop_agent::stop_agent,
     },
 };
 
@@ -33,6 +35,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(stop))
         .routes(routes!(get_settings, change_settings))
         .routes(routes!(get_switch_cost, switch_harness))
+        .routes(routes!(choose_at_limit))
         .routes(routes!(get_transcript))
         .routes(routes!(get_files, fetch))
         .routes(routes!(get_queue))
@@ -93,6 +96,11 @@ struct SwitchHarness {
     /// For this harness, by ID or category, such as `model`. What was chosen for it before stays.
     #[serde(default)]
     settings: BTreeMap<String, Option<Value>>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct AnswerLimit {
+    choice: LimitChoice,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -231,6 +239,18 @@ async fn switch_harness(
     Body(new, command): Body<SwitchHarness>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| change_harness(tx, caller, id, &new.harness, new.settings)).await
+}
+
+/// Choose what an agent does that a usage limit holds up. Changing its harness continues it at once.
+#[utoipa::path(post, path = "/v1/agents/{id}/usage-limit", tag = "agents", params(("id" = AgentId, Path)),
+    request_body = AnswerLimit, responses((status = 204)))]
+async fn choose_at_limit(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<AgentId>,
+    Body(answer, command): Body<AnswerLimit>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| answer_limit(tx, caller, id, answer.choice)).await
 }
 
 /// Get what was said and done, newest first.

@@ -15,7 +15,7 @@ use crate::{
     agents_naming::Naming,
     agents_naming_store,
     agents_sessions::SwitchCost,
-    agents_store,
+    agents_store, agents_usage_store,
 };
 
 pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
@@ -78,7 +78,7 @@ pub(crate) fn handover(connection: &Connection, machine: MachineId, turn: TurnId
         .filter(|turn| turn.handover && !turn.state.has_ended())
         .ok_or_else(|| Error::not_found("no_handover", "There is nothing to hand over for this turn."))?;
     let known = agents_harness_store::session(connection, turn.agent, &turn.harness)?;
-    let entries = agents_entry_store::entries_since(connection, turn.agent, known.seen, Some(turn.id))?;
+    let entries = agents_entry_store::entries_since(connection, turn.agent, known.seen, Some(&turn))?;
     Ok(agents_handover::handover(&entries, MAX_HANDOVER))
 }
 
@@ -146,8 +146,14 @@ fn describe(connection: &Connection, record: AgentRecord, connected: &[MachineId
     let turn = agents_store::active_turn(connection, record.id)?;
     let waiting = agents_store::waiting_messages(connection, record.id)?.len();
     let (role, project) = role(connection, record.id)?;
+    let usage_limit = agents_usage_store::limit(connection, record.id)?;
     Ok(Agent {
-        activity: activity(turn.map(|turn| turn.state), connected.contains(&record.machine)),
+        activity: activity(
+            turn.map(|turn| turn.state),
+            usage_limit.as_ref(),
+            connected.contains(&record.machine),
+        ),
+        usage_limit,
         waiting_messages: u32::try_from(waiting).unwrap_or(u32::MAX),
         project,
         leads: role == Role::Leader,

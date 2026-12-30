@@ -16,6 +16,7 @@ use crate::{
     agents_sessions::TurnResult,
     agents_store,
     agents_turn::{Change, TurnState, next},
+    agents_usage_store,
 };
 
 /// Saves a new message and sends it on its way.
@@ -72,9 +73,9 @@ pub(crate) fn change_turn(
     Ok(())
 }
 
-/// Starts a turn with the next message in the queue, unless one is active or its project has to wait.
+/// Starts a turn with the next message in the queue, unless one is active or it has to wait for something else.
 pub(crate) fn start_next(tx: &mut Tx<'_>, agent: AgentId) -> Result<()> {
-    if is_held(tx.connection(), agent)? {
+    if is_held(tx.connection(), agent)? || agents_usage_store::limit(tx.connection(), agent)?.is_some() {
         return Ok(());
     }
     let agent = agents_store::agent(tx.connection(), agent)?.ok_or_else(agent_not_found)?;
@@ -82,21 +83,26 @@ pub(crate) fn start_next(tx: &mut Tx<'_>, agent: AgentId) -> Result<()> {
         let Some(message) = agents_store::next_in_queue(tx.connection(), agent.id)? else {
             return Ok(());
         };
-        let turn = Turn {
-            id: TurnId::generate(),
-            agent: agent.id,
-            message: message.id,
-            state: TurnState::Queued,
-            confirmed: false,
-            harness: String::new(),
-            handover: false,
-            failure: None,
-        };
-        save_and_publish(tx, &turn)?;
-        agents_store::send_into(tx.connection(), message.id, turn.id, None)?;
-        send_when_ready(tx, &agent, &turn)?;
+        start_turn(tx, &agent, &message)?;
     }
     Ok(())
+}
+
+/// Only without an active turn.
+pub(crate) fn start_turn(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message) -> Result<()> {
+    let turn = Turn {
+        id: TurnId::generate(),
+        agent: agent.id,
+        message: message.id,
+        state: TurnState::Queued,
+        confirmed: false,
+        harness: String::new(),
+        handover: false,
+        failure: None,
+    };
+    save_and_publish(tx, &turn)?;
+    agents_store::send_into(tx.connection(), message.id, turn.id, None)?;
+    send_when_ready(tx, agent, &turn)
 }
 
 /// Sends a queued turn to the machine, or ends it if its workspace will never be ready.
@@ -120,7 +126,8 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
     let message = agents_store::message(tx.connection(), turn.message)?
         .ok_or_else(|| Error::not_found("message_not_found", "The turn's message is missing."))?;
     let known = agents_harness_store::session(tx.connection(), agent.id, &agent.harness)?.opened();
-    let handover = known.needs_handover(agents_entry_store::newest(tx.connection(), agent.id)?);
+    let handover =
+        known.needs_handover(agents_entry_store::newest(tx.connection(), agent.id, Some(turn.message))?);
     agents_harness_store::save_session(tx.connection(), agent.id, &agent.harness, &known)?;
     let start = StartTurn {
         turn: turn.id,
@@ -212,7 +219,7 @@ fn remember(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
         finished: turn.state == TurnState::Finished,
         replied: agents_entry_store::has_reply(tx.connection(), turn.id)?,
     };
-    let newest = agents_entry_store::newest(tx.connection(), turn.agent)?;
+    let newest = agents_entry_store::newest(tx.connection(), turn.agent, None)?;
     let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
     agents_harness_store::save_session(
         tx.connection(),

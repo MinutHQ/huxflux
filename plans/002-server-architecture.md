@@ -259,6 +259,22 @@ An untuned Rust test of the bare loop saved about 75,000 events per second from 
 
 Tests control the clock and wait for a condition. They never sleep for a fixed time. A bug fix starts with a test that fails without it.
 
+### Keeping them fast
+
+| When | What runs | Target on 4 cores |
+|---|---|---|
+| While working on a feature | That crate | 10 seconds, with the build |
+| Before a push | Everything | 1 minute after a small change |
+| Pull request | Everything, and all other checks | 3 minutes |
+| Every night | Many more random orders, planted bugs, performance budgets, macOS | No limit |
+
+- **One test program per crate.** Linking many small programs takes longer than running them.
+- **Tests from all crates run at the same time.** Each has its own folder, database and port, so none waits for another.
+- **Most tests cover rules,** which need no setup. A test with real processes is for what only processes can show.
+- **Random orders use few seeds on a pull request** and many at night. A seed that fails becomes a test of its own.
+- **No test may take more than 5 seconds.** The runner stops it and the check fails.
+- **A test that fails now and then is a bug.** It isn't repeated until it passes.
+
 ## Areas that must not repeat today's bugs
 
 File watching, Git, GitHub, "is it working?" and message queueing have been unreliable from the start. On 2026-12-28 we wrote six tests for behaviour a user would expect from today's server, and all six failed:
@@ -414,17 +430,58 @@ One `huxflux` binary contains the hub, runner and CLI. It is published for macOS
 
 ## Build order
 
-1. **Foundation:** `kernel`, `protocol`, `store`, `policy`, `machines`, `workspaces`, `agents`, a runner and the harnesses. One agent runs end to end and survives a hub restart. Performance budgets are met.
-   Then `artifacts` with documents and web pages, which needs only agents.
-2. **Projects:** `tasks` and `projects`, with a leader and workers. Artifacts as evidence for tasks.
-3. **Extension:** live artifacts with the iOS simulator, `plugins` including new artifact kinds, the first cloud sandbox provider, Codex and ACP agents, Jujutsu, GitHub and GitLab as code host plugins, outside agents over MCP (with Tasks and Events) and A2A.
-4. **Cutover:** remaining features, importer, mobile port. Then `apps/server` is deleted.
+Agreed on 2026-12-30. Each step is usable by itself, with tests and an API.
+
+| Step | What |
+|---|---|
+| 1. **Foundation** (done) | One agent runs end to end, with a queue and live updates, and survives a hub restart |
+| 2. **Permissions** (done) | Rules, approvals, tools for agents, and the model, effort and permission mode of each agent |
+| 3. **Fast tests** | See [Testing](#testing). It comes first because every later step waits for them. |
+
+Then three tracks at the same time, so that projects come as early as possible:
+
+| Track | In this order |
+|---|---|
+| **Projects** | Changed files and merging, tasks and the board, a leader and workers, repository choice, issue trackers (Linear and Jira) |
+| **Conversations** | `hux`, files in messages, names, control of a conversation: change harness, copy a chat, go back to an earlier point |
+| **Pull requests** | Every line and pull request of a worker, with checks and reviews. GitHub first, with polling that stays within its limit. |
+
+Projects need nothing from the other two tracks. They meet when a project publishes its result.
+
+| Later | What |
+|---|---|
+| **Away from the computer** | "Needs you", phone notifications, remote access through a relay |
+| **Safe places to run** | Restricted process, credentials set up once, local sandbox with Docker. See [008](./008-access-and-sandboxes.md). |
+| **Working in a workspace** | File browser, terminal, setup script, app preview, buttons to commit, push and open a pull request |
+| **Tokens** | Tokens per turn with the part from the cache, and usage per account |
+| **Artifacts** | Documents and web pages, then evidence for tasks |
+| **Extension** | Plugins, more code hosts, microVMs, cloud sandboxes, live artifacts, outside agents, Slack, agents that review pull requests |
+| **Cutover** | Importer, mobile port. Then `apps/server` is deleted. |
+| **Automation** | Schedules and triggers |
+
+"Needs you", remote access and control of a conversation are core, not plugins.
+
+- **At a usage limit the user is asked:** change harness, or wait. If they wait, the message stays queued and the worker continues by itself when the limit resets. The time comes from the harness. If it gives none, the user is told and continues by hand.
+- **Going back never loses work.** The state before it is saved first, so it can be undone. Ignored files are left alone.
+- **The relay can't read anything.** Traffic is encrypted between the app and the hub. The official one is hosted like today's proxy. Anyone can host their own, and a private network such as Tailscale works without one.
+- **A notification says only that something needs the user.** The app fetches the content from the hub.
+
+**Not carried over:** Headroom, Wrapped, server icon generation and feedback. Voice belongs in the apps.
+
+### Token efficiency without a compression proxy
+
+Headroom changed what was sent to the model. Huxflux never does that. It saves tokens by adding little and keeping the cache working, see [what we add to a conversation](./004-protocols.md#what-we-add-to-a-conversation).
+
+- Tests check the size of our tool definitions, and that nothing already sent is changed.
+- Tokens per turn are recorded, so an increase shows up.
+- A copied chat keeps the same start where the harness supports it, so the cache can be reused.
+- Images are made smaller to the size the model uses before they are sent, and the original is kept.
 
 The repository rules in `CLAUDE.md` gain a Rust section in step 1, together with the checks that enforce it.
 
 ## Open risks
 
-- **MCP Events is in beta** and may still break. We isolate it in one module, and nothing in steps 1 and 2 depends on it.
-- **Reaching sandboxes from a laptop behind a home network.** The runner protocol lets either side start the connection. Step 1 tests both.
+- **MCP Events is in beta** and may still break. We isolate it in one module, and nothing before the extension step depends on it.
+- **Reaching sandboxes from a laptop behind a home network.** The runner protocol lets either side start the connection. The runner tests both.
 - **We depend on adapters made by others** for Claude Code, Codex and Pi. Their versions are exact, the first two are run by the ACP project, and any of them can be replaced by changing one entry.
 - **Two servers in one repository until cutover.** `apps/server` gets fixes only, so nothing is built twice.

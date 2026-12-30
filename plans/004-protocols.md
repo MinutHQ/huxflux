@@ -101,9 +101,8 @@ The hub is an MCP server for its agents. Tools map directly to commands, and an 
 
 | Who | Tools |
 |---|---|
-| Every worker | `publish_artifact`, `read_artifact`, `start_project` |
-| Worker with a task | also `submit_task`, `report_blocked` |
-| Leader | also `get_project`, `create_task`, `update_task`, `assign_task`, `start_worker`, `message_worker`, `stop_worker`, `merge`, `record_grant` |
+| Every worker | `list_tasks`, `save_task`, `publish_artifact`, `read_artifact`, `start_project` |
+| Leader | also `get_project`, `start_worker`, `message_worker`, `stop_worker`, `merge`, `record_grant` |
 | Where the user turned on a plugin | also that plugin's tools |
 
 - **A tool's name and description tell the agent it exists.** No other instructions are added.
@@ -111,6 +110,7 @@ The hub is an MCP server for its agents. Tools map directly to commands, and an 
 - **Between workers there is no A2A.** An agent can only act through a tool, and the hub delivers the message.
 - **Questions use the harness's own question tool.** Without one, the agent asks in its reply.
 - **A task is the worker's first message,** and the hub sees progress itself, so neither needs a tool.
+- **`list_tasks` and `save_task` are the same for every role.** The hub checks [what each agent may change](./003-projects-and-terminology.md#agents-manage-tasks). The list of tools then changes less when a worker gets a task or becomes a leader, which protects the cache.
 - **Pull requests need no tool.** The agent uses what it knows, and the hub [finds them](./002-server-architecture.md#code-hosts-and-pull-requests). Apps have a button.
 - **A login on the machine is outside our rules.** An agent that can use the user's `gh` can also merge with it. `merge` and its policy cover only merges through Huxflux. The app says so, and recommends branch protection.
 
@@ -119,6 +119,21 @@ The hub is an MCP server for its agents. Tools map directly to commands, and an 
 - **When the user has to approve something,** the tool says so at once instead of waiting. The user's answer reaches the agent as a message, and it calls the tool again.
 
 This replaces today's `<huxflux:…>` tags in the agent's text, where a failed request disappears silently. A tool call always returns a result or an error the agent can act on.
+
+### Tools as commands
+
+Every agent tool is defined once and offered in two ways: over MCP, and as `huxflux` commands in the agent's shell. Plugin tools get both without extra work.
+
+- **An agent gets one of the two,** so it never sees two ways to do one job. The user can choose per harness. MCP is the default where the harness supports it, commands elsewhere.
+- **The same rules apply:** the agent's own key, the same permission checks and the same errors.
+- **How it finds the commands:** a short skill where the harness supports skills, otherwise one fixed line at the start. `huxflux --help` explains the rest when needed.
+- **Output is short text,** with `--json` for scripts. Errors say what to do next.
+- **An approval doesn't block the shell.** The command returns at once with an ID, and the agent is told when it is answered.
+- **The key is never in the environment,** where anything the agent starts could leak it. `hux` talks to the runner on the same machine, which knows the agent.
+- **The harness may ask before each shell command.** Where it can, Huxflux tells it that its own commands are allowed, since the hub already checks them.
+- **To measure before choosing the default:** tokens and success rate of both, per harness.
+- **It is a command of its own,** `hux`, not `huxflux`. `huxflux` only runs and manages the server: `hub`, `runner`, `pair`, `client`. People work with tasks and workers through the API, a client or MCP. A command line client for people would be a separate program, not planned now. `hux` has only the agent's tools, uses only the agent's key and never falls back to the user's login.
+- It ships in the same download and version as the runner, which puts it on the agent's path. The user doesn't install it, and a sandbox image needs nothing else.
 
 ### Overlapping tools
 
@@ -290,7 +305,7 @@ A harness is a small entry of data. Only the name, title and program are require
 - **"Set up" installs a missing agent.** It runs the official command in a terminal the user can see, followed by the agent's own sign-in. Nothing is installed without that click.
 - **In a sandbox,** the agents the user chose are installed when the sandbox is created.
 - **More agents come from the [ACP registry](https://github.com/agentclientprotocol/registry).** The user picks one, and it becomes an entry like the built-in ones.
-- **The machine's sign-in is used,** so a subscription works and no API key is needed. Huxflux never reads, copies or stores credentials. If the agent isn't signed in, the app shows the command and can open a terminal for it, also in a sandbox.
+- **The machine's sign-in is used,** so a subscription works and no API key is needed. Huxflux never reads, copies or stores that sign-in. Sandboxes share one, see [008](./008-access-and-sandboxes.md#credentials-set-up-once). If the agent isn't signed in, the app shows the command and can open a terminal for it, also in a sandbox.
 - **Claude subscriptions:** Anthropic [allows](https://code.claude.com/docs/en/legal-and-compliance) people to sign in to an unmodified Claude Code with their own plan, but tells products built on the Agent SDK to use API keys unless approved. We ask Anthropic before release. If the answer is no, only this entry changes.
 - **To add one,** add an entry to the settings, or put them in a plugin. An agent that doesn't speak ACP needs a small program that translates. No Rust is needed for either.
 - **Versions are exact,** so an adapter's new release can't change behaviour until we have tested it.

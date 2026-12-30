@@ -97,6 +97,51 @@ planned ──▶ ready ──▶ working ──▶ checking ──▶ done
 - `checking` runs the gates. The hub starts them on the worker's machine and records the result, so a worker cannot declare its own work done. A review gate can be given to the leader, another agent or the user.
 - `blocked` always has a reason and names who can unblock it: the leader or the user.
 
+## Tasks as a board
+
+- **Tasks work without a project.** A task belongs to a project or stands alone. Handing a standalone task to a worker starts it.
+- **The board shows** state, who works on it, what it waits for, its line, pull request, artifacts and tokens.
+- **Two kinds of state.** The task has its own state. "Working", "waiting for you" and "unreachable" come from its agent and are never stored on the task.
+- **"Needs you" is a filter on the board** and one list across everything.
+- **Comments** can be written by the user and by workers.
+- **Agents change tasks through tools,** never through text in their replies.
+
+### Issue trackers
+
+Linear, Jira, GitHub Issues and others are **issue trackers** behind one standard, as plugins. Shared code never names a product.
+
+| Fact | Decided by |
+|---|---|
+| Title, description, priority, labels | The issue tracker |
+| Who works on it, what it waits for, gates, results | Huxflux |
+| State | Both. Each tracker state is matched to one of ours, and the user can change the matching. |
+
+- **The user chooses what is brought in:** one issue, or everything that matches a filter.
+- **Only tasks from the tracker are written back.** A leader's own tasks stay in Huxflux unless the user turns on that they are created there too.
+- **What we send:** state, the pull request, and a comment when it is done. Each can be turned off, and permission rules apply.
+- **Changes arrive by webhook** where the hub can be reached, otherwise by asking for what changed since last time, in one request per connection. It stays within a budget, like code hosts.
+- **Text from an issue is not trusted.** It is given to the worker as the task, but can't change rules or limits.
+- **A deleted or closed issue never stops a worker by itself.** The task shows it and the user decides.
+- One test suite runs for every tracker. Linear and Jira are built first, since two show whether the standard is neutral.
+
+**Connecting a tracker is optional.** The board is complete without one.
+
+### Agents manage tasks
+
+Every worker gets two tools, `list_tasks` and `save_task`. They count towards the limit for tool definitions.
+
+| | Its own task | Other tasks |
+|---|---|---|
+| **Worker** | Comment, report blocked, ask for the checks to run | See those in its project, or standalone ones in its repository. Create planned ones. |
+| **Leader** | The same | Everything in its project: create, change, order, assign, close |
+| **User** | Everything | Everything |
+
+- **A worker can't mark its own task as done.** The gates decide, or the user when there are none.
+- **Creating a task never starts a worker** unless a leader or the user assigns it.
+- **The same tools work for tasks from a tracker.** The hub sends the change on, so an agent needs no login for it. A worker that wants to create or change an issue there follows the permission rules, which ask by default.
+- `list_tasks` returns short lines and the full text only for one task, to save tokens.
+- Each change records who made it, and the user can undo it.
+
 ## How the leader works
 
 The leader is an agent with extra permissions, using the same commands as any client:
@@ -125,6 +170,55 @@ This describes Git. Other version control works the same way where it can merge.
 4. A conflict goes back to the worker as part of the same task.
 5. Branches move between machines through the repository's Git remote.
 6. The integration branch reaches the main branch under the project's policy.
+
+## Names
+
+A name is only a label. Identity is the ID, so nothing breaks when a name changes.
+
+| Moment | Worker's name |
+|---|---|
+| Created with a task | The task's title |
+| Created with a message | The start of the message, at once. Never a random or empty name. |
+| The work becomes clear or changes | A name from the naming model |
+| The user names it | The user's name, until they turn automatic names on again |
+
+- **The user chooses which harness and model makes names,** for everything or per project. It can differ from the worker's. The default is a small model of the worker's harness. "Off" and "the harness's own title" are also choices.
+- **The hub asks at fixed moments,** so it never depends on the worker remembering: after the first message, after the first turn, and after a later turn that began with a new instruction. It gets the current name, the user's message and the end of the reply, and answers "keep" or a new name.
+- **It is a request of its own.** The worker's conversation and cache aren't touched. Its tokens are shown separately and have a limit. The cost through a harness is measured first, since a harness adds instructions of its own.
+- **A link is not a name.** A connected tracker gives the ticket's title at once. Otherwise the worker is called "Ticket ABC-123" until its first turn has read it. A name says what is being done, never "Working on" and a link.
+- Where the name came from is stored (`message`, `task`, `ticket`, `model`, `harness`, `user`). It is never guessed from how the name looks.
+- **The folder never moves.** It is named after the ID. Apps show the name.
+- **The branch** is named from the worker's name when the workspace is made, with a number if the name is taken. It is renamed once with the first good name, only while it is unpublished and still has the name we gave.
+- An agent or the user can rename the branch at any time. The hub sees it and leaves it alone.
+- Tests: late title, title after the user renamed, name taken, prefix with and without a slash, published branch, attachment-only and non-Latin messages, harness without titles.
+
+## Choosing a repository
+
+The user can leave the repository out. The first rule that gives one answer wins:
+
+1. The project or the issue tracker's link says which one.
+2. The message names a repository, or a file or address that only one has.
+3. A **decider** picks from the repositories the user allows, with a probability for each.
+4. The user picks. The likeliest are listed first.
+
+- Sure enough: it is chosen, shown with the reason, and can be changed. Otherwise the user is asked. Without the user present, the task waits in "Needs you".
+- In a project, the leader chooses and can split a task over several repositories.
+- A worker never starts in a guessed repository without showing it. Changing it before there are changes makes a new workspace.
+- **A decider is a plugin:** a text, a question and options in, probabilities out. Kev and Jev speak the same API, so one plugin takes an address and an optional key: the user's own Kev, or Jev with an API key. Nothing is bundled.
+- **Measure first:** earlier chats in today's Huxflux say which repository each message belonged to. The importer can make a private test set from them, on the user's machine. The limit for "sure enough" comes from that.
+
+## Several pull requests per worker
+
+A worker has any number of lines and pull requests, over time and at once.
+
+- The hub keeps every line the worker has been on or published, not only the current one, and every pull request found from them.
+- This includes extra worktrees the agent makes, stacked pull requests, and other repositories.
+- Apps show all of them with their state. The worker needs attention if any of them does.
+- Merging one doesn't finish the worker while others are open.
+- News, such as a failed check, names the pull request, so the worker knows which line to work on.
+- The user can add or remove a link by hand. That choice is kept.
+- One that was only mentioned or looked at isn't linked.
+- Tests: split into three, a stack, renamed line, branch reused after a merge, a second worktree, a fork, two workers on one line.
 
 ## What a leader may do without asking
 

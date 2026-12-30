@@ -11,6 +11,7 @@ mod answer_request;
 mod any_order;
 mod apply_preset;
 mod authorize;
+mod copy_levels;
 mod record_grant;
 mod revoke_grant;
 mod set_level;

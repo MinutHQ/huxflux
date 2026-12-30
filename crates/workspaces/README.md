@@ -12,6 +12,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `create_workspace` | Starts preparing one. Part of starting an agent, which is where permission is checked. |
 | `remove_workspace` | Unsaved changes are kept unless the user discards them |
 | `rename_line` | Names the line after the work, once and only while it is unpublished |
+| `set_project_line`, `project_line`, `project_lines` | Where the finished work of a project comes together in each repository |
 | `merge_work`, `merges` | Put the work into another line, and how that ended |
 | `changed_files`, `read_changes` | The list as last reported, and asking the machine to read it again |
 | `Viewers` | Which workspaces apps show. Machines watch files only for those. |
@@ -23,6 +24,8 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 
 **Changed files:** `workspace.changes` has only the difference: `files` to add or replace by path, and `gone`. `failure` means that the list is out of date, `delayed` that the machine looks only every few seconds. An app that goes away is remembered for ten seconds, so connecting again costs nothing. Those from before a restart of the hub are forgotten.
 
-**Merging:** the policy decides, as `merge_main` until projects say which line is theirs. An agent names the exact revision, so an approval never covers later work. One merge per workspace at a time. A conflict changes nothing and lists the files.
+**Merging:** the policy decides, as `merge_integration` for the line of the agent's own project and as `merge_main` for every other line. An agent names the exact revision, so an approval never covers later work. One merge per workspace at a time. A conflict changes nothing and lists the files.
+
+**The line of a project** begins with the first work that is merged into it. Later work in the project starts from there. It is on the machine of that first merge, and work on other machines can't be merged into it yet.
 
 **Rules:** a worker can work directly in the user's own folder, one at a time. That needs a folder on that machine, so it never applies in a sandbox. A new workspace never gets a line that another one in the repository is on. It gets a number instead. After that, the line is whatever the machine reports. Lines and published work are only added, never removed, because the machine forgets them when a branch is deleted. A reply counts only if it answers the latest command about that workspace, from its own machine.

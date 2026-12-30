@@ -89,6 +89,8 @@ pub(crate) enum Step {
     Finish,
     Close,
     Reopen,
+    /// Done, but its work needs changes before it can be used.
+    Return,
 }
 
 pub(crate) const fn next(stage: Stage, step: Step) -> Option<Stage> {
@@ -96,7 +98,8 @@ pub(crate) const fn next(stage: Stage, step: Step) -> Option<Stage> {
     match (step, stage) {
         (Step::Assign, Open | Working | Blocked | Checking)
         | (Step::Fail, Checking)
-        | (Step::Continue, Blocked) => Some(Working),
+        | (Step::Continue, Blocked)
+        | (Step::Return, Done) => Some(Working),
         (Step::Check, Working) => Some(Checking),
         (Step::Block, Working | Checking) => Some(Blocked),
         (Step::Pass, Checking) | (Step::Finish, Open | Working | Blocked | Checking) => Some(Done),
@@ -123,6 +126,7 @@ mod tests {
             (Step::Finish, [Some(Done), Some(Done), Some(Done), Some(Done), None, None]),
             (Step::Close, [Some(Closed), Some(Closed), Some(Closed), Some(Closed), None, None]),
             (Step::Reopen, [None, None, None, None, Some(Open), Some(Open)]),
+            (Step::Return, [None, None, None, None, Some(Working), None]),
         ];
         for (step, expected) in table {
             assert_eq!(Stage::ALL.map(|stage| next(stage, step)), expected, "{step:?}");

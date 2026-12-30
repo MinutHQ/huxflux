@@ -12,6 +12,7 @@ mod commands {
     pub(crate) mod finish_task;
     pub(crate) mod order_task;
     pub(crate) mod reopen_task;
+    pub(crate) mod return_task;
     pub(crate) mod review_task;
     pub(crate) mod undo_change;
 }
@@ -32,7 +33,7 @@ pub use commands::{
     assign_task::assign_task, block_task::block_task, change_task::change_task, check_task::check_task,
     close_task::close_task, comment_task::comment_task, continue_task::continue_task,
     create_task::create_task, finish_task::finish_task, order_task::order_task, reopen_task::reopen_task,
-    review_task::review_task, undo_change::undo_change,
+    return_task::return_task, review_task::review_task, undo_change::undo_change,
 };
 pub use tasks_attention::Attention;
 pub use tasks_checks::{Check, CheckState};
@@ -41,7 +42,7 @@ pub use tasks_model::{
     Assignee, Blocked, Comment, Gate, NewTask, NewWorker, Task, TaskChange, TaskDetails, TaskEdit, Unblocker,
     Worker,
 };
-pub use tasks_queries::{Filter, finished_tasks, passed_gates, task, tasks};
+pub use tasks_queries::{Filter, finished_tasks, passed_gates, task, task_of, task_with_number, tasks};
 pub use tasks_reactions::TasksListener;
 pub use tasks_state::TaskState;
 pub use tasks_tools::tools;

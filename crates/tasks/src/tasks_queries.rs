@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use crate::{
     tasks_attention::{WorkerNow, needs_attention},
     tasks_flow::find,
-    tasks_model::{Task, TaskDetails, TaskRecord, Worker},
+    tasks_model::{Task, TaskDetails, TaskRecord, Worker, task_not_found},
     tasks_state::{TaskState, state},
     tasks_store,
 };
@@ -51,6 +51,19 @@ pub fn task(connection: &Connection, id: TaskId) -> Result<TaskDetails> {
         changes: tasks_store::changes(connection, id)?,
         task: describe(connection, record, &asking(connection)?)?,
     })
+}
+
+/// The unfinished task that the agent works on.
+pub fn task_of(connection: &Connection, agent: AgentId) -> Result<Option<TaskId>> {
+    Ok(tasks_store::task_of(connection, agent)?.map(|task| task.id))
+}
+
+/// Agents use numbers. A task of another project isn't found.
+pub fn task_with_number(connection: &Connection, project: ProjectId, number: u32) -> Result<TaskId> {
+    tasks_store::task_with_number(connection, number)?
+        .filter(|task| task.project == Some(project))
+        .map(|task| task.id)
+        .ok_or_else(task_not_found)
 }
 
 /// The names of the gates that passed for exactly this work, as the policy needs them.

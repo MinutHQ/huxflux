@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use huxflux_kernel::{
-    AgentId, EntryId, Error, FetchId, FileHash, MachineId, RepositoryId, RequestId, Result, TurnId,
-    WorkspaceId,
+    AgentId, EntryId, Error, FetchId, FileHash, MachineId, ProjectId, RepositoryId, RequestId, Result,
+    TurnId, WorkspaceId,
 };
 use huxflux_policy::Caller;
 use huxflux_protocol::{Attachment, Failure};
@@ -11,6 +11,7 @@ use serde_json::Value;
 use utoipa::ToSchema;
 
 use crate::{
+    agents_limits::Tokens,
     agents_naming::{NameSource, NamingUse},
     agents_turn::TurnState,
 };
@@ -59,6 +60,11 @@ pub struct Agent {
     pub activity: Activity,
     /// Messages that no turn has received yet.
     pub waiting_messages: u32,
+    pub project: Option<ProjectId>,
+    /// Whether it leads that project.
+    pub leads: bool,
+    /// What it used so far, as far as the harness says.
+    pub tokens: Tokens,
 }
 
 #[derive(Clone, Debug, Deserialize, ToSchema)]
@@ -72,6 +78,8 @@ pub struct NewAgent {
     /// Without one, the agent gets an empty folder.
     pub repository: Option<RepositoryId>,
     pub base: Option<String>,
+    /// An agent always starts others in its own project.
+    pub project: Option<ProjectId>,
     /// Work in the user's own folder instead of a new one. Only the user can choose this.
     #[serde(default)]
     pub direct: bool,
@@ -217,16 +225,17 @@ pub(crate) struct Turn {
     pub(crate) failure: Option<Failure>,
 }
 
-/// An agent may talk to the agents it started and to the one that started it.
+/// An agent may talk to the agents it started or `leads`, and to the one that started it.
 pub(crate) fn check_can_message(
     caller: Caller,
     agent: &AgentRecord,
     caller_started_by: Option<AgentId>,
+    leads: bool,
 ) -> Result<()> {
     match caller {
         Caller::User => Ok(()),
         Caller::Agent(subject)
-            if agent.started_by == Some(subject.agent) || caller_started_by == Some(agent.id) =>
+            if leads || agent.started_by == Some(subject.agent) || caller_started_by == Some(agent.id) =>
         {
             Ok(())
         }
@@ -234,10 +243,10 @@ pub(crate) fn check_can_message(
     }
 }
 
-pub(crate) fn check_can_stop(caller: Caller, agent: &AgentRecord) -> Result<()> {
+pub(crate) fn check_can_stop(caller: Caller, agent: &AgentRecord, leads: bool) -> Result<()> {
     match caller {
         Caller::User => Ok(()),
-        Caller::Agent(subject) if agent.started_by == Some(subject.agent) => Ok(()),
+        Caller::Agent(subject) if leads || agent.started_by == Some(subject.agent) => Ok(()),
         Caller::Agent(_) => Err(out_of_reach()),
     }
 }
@@ -319,11 +328,13 @@ mod tests {
         let parent = record(None);
         let (child, sibling) = (record(Some(parent.id)), record(Some(parent.id)));
 
-        assert!(check_can_message(caller(&parent), &child, None).is_ok());
-        assert!(check_can_message(caller(&child), &parent, child.started_by).is_ok());
-        assert!(check_can_message(caller(&child), &sibling, child.started_by).is_err());
-        assert!(check_can_stop(caller(&parent), &child).is_ok());
-        assert!(check_can_stop(caller(&child), &parent).is_err());
-        assert!(check_can_stop(Caller::User, &child).is_ok());
+        assert!(check_can_message(caller(&parent), &child, None, false).is_ok());
+        assert!(check_can_message(caller(&child), &parent, child.started_by, false).is_ok());
+        assert!(check_can_message(caller(&child), &sibling, child.started_by, false).is_err());
+        assert!(check_can_message(caller(&child), &sibling, child.started_by, true).is_ok());
+        assert!(check_can_stop(caller(&parent), &child, false).is_ok());
+        assert!(check_can_stop(caller(&child), &parent, false).is_err());
+        assert!(check_can_stop(caller(&child), &parent, true).is_ok());
+        assert!(check_can_stop(Caller::User, &child, false).is_ok());
     }
 }

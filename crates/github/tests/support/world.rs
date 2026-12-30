@@ -64,6 +64,7 @@ impl World {
             machine: self.machine,
             repository: None,
             base: None,
+            project: None,
             direct: false,
             settings: BTreeMap::new(),
         };

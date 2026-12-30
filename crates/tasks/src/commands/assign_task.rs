@@ -1,4 +1,4 @@
-use huxflux_agents::{NewAgent, agent, create_agent, is_active};
+use huxflux_agents::{NewAgent, agent, check_room, create_agent, is_active};
 use huxflux_kernel::{AgentId, Error, Result, TaskId};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_store::Tx;
@@ -23,6 +23,7 @@ pub fn assign_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, to: Assignee) ->
     let worker = match to {
         Assignee::Agent { agent } => {
             check_fits(tx, &task, agent)?;
+            check_room(tx.connection(), task.project, Some(agent))?;
             agent
         }
         Assignee::New(new) => match create_agent(tx, caller, described(&task, new))? {
@@ -51,6 +52,7 @@ fn described(task: &TaskRecord, new: NewWorker) -> NewAgent {
         machine: new.machine,
         repository: task.fields.repository,
         base: new.base,
+        project: task.project,
         direct: false,
         settings: new.settings,
     }

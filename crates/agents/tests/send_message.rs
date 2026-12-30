@@ -1,6 +1,6 @@
 use crate::support::{
-    activity, as_agent, can_read, create, end, hub, load, message_state, next_start, prepare, ready_agent,
-    say, send, start, upload, working_agent,
+    activity, as_agent, can_read, create, end, hub, lead, load, message_state, next_start, prepare,
+    ready_agent, say, send, start, upload, working_agent,
 };
 use huxflux_agents::{
     Activity, Delivery, NewAttachment, NewMessage, cancel_message, send_message, stop_agent, transcript,
@@ -213,7 +213,7 @@ async fn a_message_with_a_file_that_is_not_here_is_not_sent() {
 async fn an_agent_sends_files_that_its_own_machine_uploaded() {
     let hub = hub();
     let (leader, _runner) = ready_agent(&hub).await;
-    let worker = create(&hub, as_agent(leader), hub.pair().await).await;
+    let worker = create(&hub, lead(&hub, leader).await, hub.pair().await).await;
     let machine = load(&hub, leader).await.machine;
     let hash = upload(&hub, b"plan", Who::Machine(machine)).await;
     let files = vec![NewAttachment { hash, name: "plan.md".into() }];
@@ -229,7 +229,7 @@ async fn agents_cannot_write_to_strangers() {
     let machine = hub.pair().await;
     let (leader, stranger) =
         (create(&hub, Caller::User, machine).await, create(&hub, Caller::User, machine).await);
-    let worker = create(&hub, as_agent(leader), machine).await;
+    let worker = create(&hub, lead(&hub, leader).await, machine).await;
     for (from, to, allowed) in [(leader, worker, true), (worker, leader, true), (stranger, worker, false)] {
         let sent = send(&hub, as_agent(from), to, "hi", Delivery::NextTurn).await;
         assert_eq!(sent.map_err(|error| error.code()).err(), (!allowed).then_some("agent_not_found"));

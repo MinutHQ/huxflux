@@ -1,6 +1,6 @@
 //! Names say what is being done, change at fixed moments, and never against the user.
 
-use crate::support::{as_agent, create, end, hub, load, new_agent, next_start, prepare, say, start};
+use crate::support::{as_agent, create, end, hub, lead, load, new_agent, next_start, prepare, say, start};
 use huxflux_agents::{
     NameSource, NamedBy, Naming, NewAgent, NewMessage, create_agent, rename_agent, set_naming, tell_agent,
 };
@@ -139,7 +139,7 @@ async fn only_the_user_names_agents_and_chooses_how() {
     let refused = hub.write(move |tx| rename_agent(tx, Caller::User, id, Some(" "))).await;
     assert_eq!(refused.unwrap_err().code(), "invalid_name");
     assert_eq!(name(&hub, id).await, is("worker", NameSource::User));
-    let named = create(&hub, as_agent(id), machine).await;
+    let named = create(&hub, lead(&hub, id).await, machine).await;
     assert_eq!(name(&hub, named).await, is("worker", NameSource::Task));
     let nameless = NewAgent { name: None, ..new_agent(machine, "") };
     let refused = hub.write(move |tx| create_agent(tx, Caller::User, nameless)).await;
@@ -151,10 +151,10 @@ async fn news_from_the_hub_never_gives_a_name() {
     let hub = hub();
     let machine = hub.pair().await;
     let first = create(&hub, Caller::User, machine).await;
-    let id = create(&hub, as_agent(first), machine).await;
+    let id = create(&hub, lead(&hub, first).await, machine).await;
     let news =
         move |tx: &mut huxflux_store::Tx<'_>| tell_agent(tx, id, "pull:1".into(), "A check failed".into());
-    assert!(hub.write(news).await.unwrap());
+    assert!(hub.write(news).await.unwrap().is_some());
     let mut runner = hub.connect(machine).await;
     prepare(&mut runner).await;
     prepare(&mut runner).await;

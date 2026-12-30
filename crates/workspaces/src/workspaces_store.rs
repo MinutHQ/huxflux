@@ -11,7 +11,7 @@ use crate::{
     workspaces_model::{Publication, Repository, Workspace, WorkspaceState},
 };
 
-fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
+pub(crate) fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
     column: &str,
 ) -> rusqlite::Result<Option<T>> {
@@ -21,7 +21,7 @@ fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
         .map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error)))
 }
 
-fn required<T>(value: Option<T>, column: &str) -> rusqlite::Result<T> {
+pub(crate) fn required<T>(value: Option<T>, column: &str) -> rusqlite::Result<T> {
     value.ok_or_else(|| rusqlite::Error::InvalidColumnName(format!("{column} is missing or unknown")))
 }
 

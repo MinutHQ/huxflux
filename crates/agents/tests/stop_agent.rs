@@ -1,5 +1,6 @@
 use crate::support::{
-    activity, as_agent, create, end, hub, message_state, next_start, ready_agent, say, start, working_agent,
+    activity, as_agent, create, end, hub, lead, message_state, next_start, ready_agent, say, start,
+    working_agent,
 };
 use huxflux_agents::{Activity, stop_agent};
 use huxflux_kernel::AgentId;
@@ -83,7 +84,7 @@ async fn an_agent_can_stop_only_what_it_started() {
     let hub = hub();
     let machine = hub.pair().await;
     let leader = create(&hub, Caller::User, machine).await;
-    let worker = create(&hub, as_agent(leader), machine).await;
+    let worker = create(&hub, lead(&hub, leader).await, machine).await;
     hub.write(move |tx| stop_agent(tx, as_agent(leader), worker)).await.unwrap();
     let upwards = hub.write(move |tx| stop_agent(tx, as_agent(worker), leader)).await;
     assert_eq!(upwards.unwrap_err().code(), "agent_not_found");

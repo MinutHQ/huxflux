@@ -1,4 +1,4 @@
-use huxflux_kernel::{Error, MachineId, RepositoryId, Result, WorkspaceId};
+use huxflux_kernel::{Error, MachineId, ProjectId, RepositoryId, Result, WorkspaceId};
 use huxflux_protocol::Failure;
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -64,6 +64,26 @@ pub struct Workspace {
     pub failure: Option<Failure>,
 }
 
+/// Where the finished work of a project comes together in one repository.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ProjectLine {
+    pub repository: RepositoryId,
+    pub line: String,
+    /// The one that has it. Missing until something was merged into it.
+    pub machine: Option<MachineId>,
+}
+
+impl ProjectLine {
+    /// Machines don't share lines yet, so work from elsewhere would make a second one with this name.
+    pub(crate) fn check_machine(&self, machine: MachineId) -> Result<()> {
+        if self.machine.is_none_or(|own| own == machine) {
+            return Ok(());
+        }
+        let text = "The project's work in this repository is on another machine. Use a worker there.";
+        Err(Error::conflict("line_elsewhere", text))
+    }
+}
+
 /// Everything that happened in a workspace so far, not only what is there now.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Work {
@@ -89,7 +109,9 @@ pub struct Publication {
 pub struct NewWorkspace {
     pub repository: Option<RepositoryId>,
     pub line: Option<String>,
+    /// Without one, work in a project starts from the project's own line, once it has one.
     pub base: Option<String>,
+    pub project: Option<ProjectId>,
     /// Work in the repository's folder on the machine, on the line that is open there.
     pub direct: bool,
 }

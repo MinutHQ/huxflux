@@ -18,10 +18,13 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `tell_agent` | Passes on news from the hub itself, such as a failed check |
 | `rename_agent`, `set_naming` | The user's own name for an agent, and how the others are named |
 | `set_settings` | Chooses the model, effort, permission mode and whatever else the harness offers. Only the user can. |
+| `set_limits`, `check_room` | How many workers of a project work at once, how many tokens it may use, and if it is paused |
+| `limits`, `tokens_of_project`, `busy_workers` | The limits, and what is used of them |
+| `last_reply`, `user_message` | What an agent said last, and proof that the user wrote something |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
 | `agent`, `agents`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `naming`, `is_active` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.file_changed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`.
 
 ## Rules
 
@@ -36,7 +39,16 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - A message that tells an agent the user's answer has `approval` set, and one with news has `about`. Both are from the hub, and must never count as the user's own words.
 - A message keeps its files, and gives the agent's machine access to them. It can also be only files.
 - Images that an agent shows are moved to the [file storage](../files). The transcript has their hash.
-- Agents can write to the agents they started and to the one that started them. They can stop only those they started.
+- Agents can write to the agents they started and to the one that started them. They can stop only those they started. A leader reaches everyone in its project.
+- Only leaders start agents. A started agent is a worker in the same project, and gets the leader's own rules.
+
+## Limits of a project
+
+- They are checked in the transaction that starts the work, so several starts at the same time can't exceed them.
+- A worker counts while it has a turn or a message that starts one. The leader doesn't count.
+- The number of workers limits what leaders start and write to, and what the user starts in the project. A message from the user to a worker always goes through.
+- While a project is paused or has used its tokens, no turn starts, for the leader either. Turns that run go on, and messages wait.
+- Tokens count for the project the agent was in at that time. Those read from the provider's prompt cache are counted apart and don't use up the limit.
 
 ## Names
 

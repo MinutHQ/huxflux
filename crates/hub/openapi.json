@@ -2650,7 +2650,9 @@
           "machine",
           "workspace",
           "activity",
-          "waiting_messages"
+          "waiting_messages",
+          "leads",
+          "tokens"
         ],
         "properties": {
           "activity": {
@@ -2661,6 +2663,10 @@
           },
           "id": {
             "$ref": "#/components/schemas/AgentId"
+          },
+          "leads": {
+            "type": "boolean",
+            "description": "Whether it leads that project."
           },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
@@ -2674,6 +2680,16 @@
           "naming": {
             "$ref": "#/components/schemas/NamingUse"
           },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "started_by": {
             "oneOf": [
               {
@@ -2684,6 +2700,10 @@
                 "type": "null"
               }
             ]
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/Tokens",
+            "description": "What it used so far, as far as the harness says."
           },
           "waiting_messages": {
             "type": "integer",
@@ -4179,6 +4199,17 @@
             ],
             "description": "Without one, it is named after its message, and gets a better name as the work goes on."
           },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId",
+                "description": "An agent always starts others in its own project."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "repository": {
             "oneOf": [
               {
@@ -5277,7 +5308,9 @@
               "machine",
               "workspace",
               "activity",
-              "waiting_messages"
+              "waiting_messages",
+              "leads",
+              "tokens"
             ],
             "properties": {
               "activity": {
@@ -5288,6 +5321,10 @@
               },
               "id": {
                 "$ref": "#/components/schemas/AgentId"
+              },
+              "leads": {
+                "type": "boolean",
+                "description": "Whether it leads that project."
               },
               "machine": {
                 "$ref": "#/components/schemas/MachineId"
@@ -5301,6 +5338,16 @@
               "naming": {
                 "$ref": "#/components/schemas/NamingUse"
               },
+              "project": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "started_by": {
                 "oneOf": [
                   {
@@ -5311,6 +5358,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "tokens": {
+                "$ref": "#/components/schemas/Tokens",
+                "description": "What it used so far, as far as the harness says."
               },
               "waiting_messages": {
                 "type": "integer",
@@ -5589,7 +5640,9 @@
                 "machine",
                 "workspace",
                 "activity",
-                "waiting_messages"
+                "waiting_messages",
+                "leads",
+                "tokens"
               ],
               "properties": {
                 "activity": {
@@ -5600,6 +5653,10 @@
                 },
                 "id": {
                   "$ref": "#/components/schemas/AgentId"
+                },
+                "leads": {
+                  "type": "boolean",
+                  "description": "Whether it leads that project."
                 },
                 "machine": {
                   "$ref": "#/components/schemas/MachineId"
@@ -5613,6 +5670,16 @@
                 "naming": {
                   "$ref": "#/components/schemas/NamingUse"
                 },
+                "project": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProjectId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "started_by": {
                   "oneOf": [
                     {
@@ -5623,6 +5690,10 @@
                       "type": "null"
                     }
                   ]
+                },
+                "tokens": {
+                  "$ref": "#/components/schemas/Tokens",
+                  "description": "What it used so far, as far as the harness says."
                 },
                 "waiting_messages": {
                   "type": "integer",
@@ -7106,6 +7177,26 @@
           },
           "once": {
             "type": "boolean"
+          }
+        }
+      },
+      "Tokens": {
+        "type": "object",
+        "required": [
+          "new",
+          "cached"
+        ],
+        "properties": {
+          "cached": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "new": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Without those read from the prompt cache.",
+            "minimum": 0
           }
         }
       },

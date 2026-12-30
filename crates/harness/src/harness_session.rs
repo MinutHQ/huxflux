@@ -16,7 +16,7 @@ use crate::{
     harness_message::Message,
     harness_opening::{START, Start, open},
     harness_question::OpenQuestion,
-    harness_transcript::{Ended, Output, Transcript},
+    harness_transcript::{Ended, Output, Transcript, tokens_of_another},
 };
 
 const SHORT: Duration = Duration::from_secs(30);
@@ -291,6 +291,7 @@ impl Reader {
                 }
                 output
             }
+            "session/update" => tokens_of_another(params.get("update")?),
             "$/cancel_request" => {
                 let request = params.get("requestId")?;
                 let mut shared = lock(&self.shared);

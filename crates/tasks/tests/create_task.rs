@@ -33,6 +33,7 @@ async fn an_agents_task_stays_in_its_own_place_and_starts_nobody() {
         machine,
         repository: Some(place),
         base: None,
+        project: None,
         direct: false,
         settings: std::collections::BTreeMap::default(),
     };

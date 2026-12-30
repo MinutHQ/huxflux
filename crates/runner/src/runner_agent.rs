@@ -12,7 +12,8 @@ use huxflux_harness::{Added, Ended, Message, Output, Session};
 use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
     AGENT_SETTINGS, AGENT_TITLE, AgentSettings, AgentTitle, Outcome, StartTurn, TURN_ASKED, TURN_ENTRY,
-    TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
+    TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnTokens,
+    TurnWithdrawn,
 };
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -243,6 +244,11 @@ impl Agent {
                     self.tools.reply(command, Ok(())).await?;
                 }
                 return Ok(());
+            }
+            Output::Tokens { new, cached } => {
+                let data = serde_json::to_value(TurnTokens { turn, new, cached })?;
+                // It ends a turn that costs too much, so it never waits for room.
+                return self.tools.buffer.add(Write::Event { kind: TURN_TOKENS, data }).await;
             }
             Output::Asked { question, content } => {
                 let data = serde_json::to_value(TurnAsked { turn, question, content })?;

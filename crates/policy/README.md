@@ -11,6 +11,7 @@ Decides what agents may do. The rules are explained in [003](../../plans/003-pro
 | `authorize` | May this agent do exactly this now? Asks the user if needed. Must run in the same transaction as the action. |
 | `record_grant`, `revoke_grant` | Permission the user gave in conversation, and taking it back |
 | `set_level`, `apply_preset` | Change the policy. An agent can only make its own stricter. |
+| `copy_levels` | A started agent may never do more than the one that started it. Grants stay with the agent the user gave them to. |
 | `answer_request` | The user's answer to a question. `agents` offers it as `answer_approval`, which also tells the agent. |
 | `level_for`, `levels_for`, `active_grants`, `waiting_requests` | Reads |
 
@@ -22,4 +23,4 @@ Decides what agents may do. The rules are explained in [003](../../plans/003-pro
 
 Policy doesn't know which agents and projects exist, so a level can be set for an ID that is never used.
 
-**Not here yet:** budgets and limits. They come with projects, which measure use.
+Limits on workers and tokens are in [agents](../agents), which every start goes through.

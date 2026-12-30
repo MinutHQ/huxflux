@@ -125,6 +125,11 @@ pub(crate) fn active_turn(connection: &Connection, agent: AgentId) -> Result<Opt
     )
 }
 
+pub(crate) fn newest_turn(connection: &Connection, agent: AgentId) -> Result<Option<Turn>> {
+    let sql = "SELECT * FROM agents_turns WHERE agent = ?1 ORDER BY id DESC LIMIT 1";
+    one(connection, sql, [agent.to_string()], turn_row)
+}
+
 pub(crate) fn active_turns_on(connection: &Connection, machine: MachineId) -> Result<Vec<Turn>> {
     let sql = format!("{TURN} WHERE a.machine = ?1 AND t.ended = 0 ORDER BY t.id");
     many(connection, &sql, [machine.to_string()], turn_row)
@@ -231,6 +236,12 @@ pub(crate) fn message_sent_by(
 pub(crate) fn waiting_messages(connection: &Connection, agent: AgentId) -> Result<Vec<Message>> {
     let sql = "SELECT * FROM agents_messages WHERE agent = ?1 AND state = 'waiting' ORDER BY position";
     many(connection, sql, [agent.to_string()], message_row)
+}
+
+pub(crate) fn user_message(connection: &Connection, agent: AgentId, words: &str) -> Result<Option<Message>> {
+    let sql = "SELECT * FROM agents_messages WHERE agent = ?1 AND instr(text, ?2) > 0 AND author IS NULL
+               AND approval IS NULL AND about IS NULL AND state = 'delivered' ORDER BY position DESC LIMIT 1";
+    one(connection, sql, [&agent.to_string(), words], message_row)
 }
 
 pub(crate) fn next_in_queue(connection: &Connection, agent: AgentId) -> Result<Option<Message>> {

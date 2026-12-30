@@ -9,6 +9,7 @@ use huxflux_tools::tool_names;
 use huxflux_workspaces::{Workspace, WorkspaceState, workspace};
 
 use crate::{
+    agents_limits::is_held,
     agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
     agents_naming_flow::{first_message, name_line, turn_ended},
     agents_store,
@@ -69,8 +70,11 @@ pub(crate) fn change_turn(
     Ok(())
 }
 
-/// Starts a turn with the next message in the queue, unless one is active.
+/// Starts a turn with the next message in the queue, unless one is active or its project has to wait.
 pub(crate) fn start_next(tx: &mut Tx<'_>, agent: AgentId) -> Result<()> {
+    if is_held(tx.connection(), agent)? {
+        return Ok(());
+    }
     let agent = agents_store::agent(tx.connection(), agent)?.ok_or_else(agent_not_found)?;
     while agents_store::active_turn(tx.connection(), agent.id)?.is_none() {
         let Some(message) = agents_store::next_in_queue(tx.connection(), agent.id)? else {
@@ -93,6 +97,9 @@ pub(crate) fn start_next(tx: &mut Tx<'_>, agent: AgentId) -> Result<()> {
 
 /// Sends a queued turn to the machine, or ends it if its workspace will never be ready.
 fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<()> {
+    if is_held(tx.connection(), agent.id)? {
+        return Ok(());
+    }
     let Workspace { state, folder, failure, .. } = workspace(tx.connection(), agent.workspace)?
         .ok_or_else(|| Error::not_found("workspace_not_found", "The agent's workspace is missing."))?;
     let folder = match (state, folder) {
@@ -129,6 +136,12 @@ pub(crate) fn workspace_changed(tx: &mut Tx<'_>, workspace: &Workspace) -> Resul
         return Ok(());
     };
     name_line(tx, &agent)?;
+    go_on(tx, agent.id)
+}
+
+/// What kept the agent waiting may be over.
+pub(crate) fn go_on(tx: &mut Tx<'_>, agent: AgentId) -> Result<()> {
+    let agent = agents_store::agent(tx.connection(), agent)?.ok_or_else(agent_not_found)?;
     if let Some(turn) = agents_store::active_turn(tx.connection(), agent.id)?
         && turn.state == TurnState::Queued
     {

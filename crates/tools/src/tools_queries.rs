@@ -14,6 +14,11 @@ pub fn role(connection: &Connection, agent: AgentId) -> Result<(Role, Option<Pro
     Ok(tools_store::membership(connection, agent)?.unwrap_or((Role::Worker, None)))
 }
 
+/// Everyone in the project, also those that have ended.
+pub fn members(connection: &Connection, project: ProjectId) -> Result<Vec<(AgentId, Role)>> {
+    tools_store::members(connection, project)
+}
+
 /// The names of the tools that an agent has now, in a fixed order.
 pub fn tool_names(connection: &Connection, agent: AgentId) -> Result<Vec<String>> {
     tools_store::offered(connection, role(connection, agent)?.0)

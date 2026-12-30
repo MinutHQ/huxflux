@@ -2,12 +2,14 @@ use huxflux_files::Who;
 use huxflux_kernel::{AgentId, EntryId, Error, Result};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
+use huxflux_tools::role;
 
 use crate::{
     agents_files::attach,
     agents_flow::add_message,
+    agents_limits::check_room,
     agents_model::{Message, MessageState, NewMessage, agent_not_found, check_can_message, check_content},
-    agents_queries::has_workspace,
+    agents_queries::{has_workspace, leads},
     agents_store,
 };
 
@@ -19,7 +21,8 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         Caller::Agent(subject) => Some(subject.agent),
     };
     let sender = author.map(|id| agents_store::agent(tx.connection(), id)).transpose()?.flatten();
-    check_can_message(caller, &agent, sender.as_ref().and_then(|sender| sender.started_by))?;
+    let leads = author.map(|author| leads(tx.connection(), author, to)).transpose()?.unwrap_or(false);
+    check_can_message(caller, &agent, sender.as_ref().and_then(|sender| sender.started_by), leads)?;
     check_content(&new.text, new.files.len())?;
     if let Some(key) = &new.key
         && let Some(sent) = agents_store::message_with_key(tx.connection(), to, key)?
@@ -34,6 +37,9 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
     }
     if !has_workspace(tx.connection(), &agent)? {
         return Err(Error::conflict("no_workspace", "The agent has no workspace to work in."));
+    }
+    if caller != Caller::User {
+        check_room(tx.connection(), role(tx.connection(), to)?.1, Some(to))?;
     }
 
     let id = EntryId::generate();

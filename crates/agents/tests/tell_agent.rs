@@ -8,7 +8,7 @@ use huxflux_workspaces::remove_workspace;
 use serde_json::json;
 
 async fn tell(hub: &Hub, agent: AgentId, text: &'static str) -> bool {
-    hub.write(move |tx| tell_agent(tx, agent, "thing:1".into(), text.into())).await.unwrap()
+    hub.write(move |tx| tell_agent(tx, agent, "thing:1".into(), text.into())).await.unwrap().is_some()
 }
 
 #[tokio::test]

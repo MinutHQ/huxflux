@@ -157,6 +157,7 @@ impl Machine {
             machine: self.id,
             repository: None,
             base: None,
+            project: None,
             direct: false,
             settings: BTreeMap::new(),
         }

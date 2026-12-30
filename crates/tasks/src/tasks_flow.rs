@@ -6,7 +6,7 @@ use huxflux_agents::{agent, tell_agent};
 use huxflux_kernel::{ChangeId, Error, Result, TaskId};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
-use huxflux_tools::{Role, role};
+use huxflux_tools::{Role, role, set_role};
 use huxflux_workspaces::workspace;
 use rusqlite::Connection;
 use serde_json::Map;
@@ -61,6 +61,12 @@ pub(crate) fn change(tx: &mut Tx<'_>, by: &str, task: &TaskRecord, fields: Field
     tasks_store::add_change(tx.connection(), task.id, &edit)?;
 
     let (was, is) = (task.fields.stage, changed.fields.stage);
+    if let Some(worker) = task.fields.worker.filter(|_| was.is_active())
+        && !(is.is_active() && changed.fields.worker == Some(worker))
+        && let (Role::WorkerWithTask, project) = role(tx.connection(), worker)?
+    {
+        set_role(tx, worker, Role::Worker, project)?;
+    }
     if was == Stage::Checking && is != Stage::Checking {
         stop_check(tx, task.id)?;
     }

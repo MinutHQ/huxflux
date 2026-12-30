@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use crate::support::{as_agent, create, end, hub, new_agent, next_start, ready_agent, say, working_agent};
+use crate::support::{
+    as_agent, create, end, hub, lead, new_agent, next_start, ready_agent, say, working_agent,
+};
 use huxflux_agents::{NewAgent, Settings, create_agent, set_settings, settings};
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
@@ -61,7 +63,7 @@ async fn an_agent_never_chooses_settings() {
         let new = NewAgent { settings, ..new_agent(machine, "x") };
         hub.write(move |tx| create_agent(tx, caller, new))
     };
-    assert_eq!(start(as_agent(agent)).await.unwrap_err().code(), "user_only");
+    assert_eq!(start(lead(&hub, agent).await).await.unwrap_err().code(), "user_only");
     assert!(start(Caller::User).await.is_ok());
     assert_eq!(chosen(&hub, agent).await, json!({}));
 }

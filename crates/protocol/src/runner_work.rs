@@ -23,6 +23,8 @@ pub const TURN_ENTRY: &str = "turn.entry";
 pub const TURN_TEXT: &str = "turn.text";
 pub const TURN_ASKED: &str = "turn.asked";
 pub const TURN_WITHDRAWN: &str = "turn.withdrawn";
+/// Tokens that the turn used since the last one of these.
+pub const TURN_TOKENS: &str = "turn.tokens";
 pub const TURN_ENDED: &str = "turn.ended";
 /// What a workspace is on now, such as a branch.
 pub const WORKSPACE_LINE: &str = "workspace.line";
@@ -255,6 +257,14 @@ pub struct TurnAsked {
 pub struct TurnWithdrawn {
     pub turn: TurnId,
     pub question: RequestId,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TurnTokens {
+    pub turn: TurnId,
+    /// Without those read from the prompt cache.
+    pub new: u64,
+    pub cached: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

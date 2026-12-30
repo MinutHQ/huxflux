@@ -6,7 +6,7 @@ use huxflux_store::{NewEvent, Tx};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::workspaces_store;
+use crate::{workspaces_lines_store, workspaces_store};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct NewMerge {
@@ -73,6 +73,12 @@ pub(crate) fn merge_ended(tx: &mut Tx<'_>, merge: Merge, event: &RunnerEvent) ->
         }
     };
     workspaces_store::save_merge(tx.connection(), &merge)?;
+    if merge.state == MergeState::Merged
+        && let Some(place) = workspaces_store::workspace(tx.connection(), merge.workspace)?
+        && let Some(repository) = place.repository
+    {
+        workspaces_lines_store::save_machine(tx.connection(), repository, &merge.into, place.machine)?;
+    }
     publish(tx, &merge, None)
 }
 

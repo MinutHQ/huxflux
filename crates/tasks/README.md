@@ -13,6 +13,7 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 | `check_task`, `review_task` | Work is reported finished, and the user's answer to it |
 | `block_task`, `continue_task` | It can't go on, and the solution |
 | `finish_task`, `close_task`, `reopen_task` | The user says it is done, it won't be done, it is open again |
+| `return_task` | Done work can't be used as it is, such as after a conflict, so its worker goes on |
 | `undo_change` | Puts back the title, text, repository, dependencies or gates |
 | `tasks`, `finished_tasks`, `task` | The board, older tasks and one task in full |
 | `passed_gates` | The gates that passed for exactly one revision, as the policy needs them |
@@ -25,7 +26,8 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 
 - **Every change goes through `change` in `tasks_flow.rs`,** and every step through `next` in `tasks_state.rs`. So nothing changes without history and an event.
 - **Never saved, always worked out:** whether an open task is ready, what its worker does, and whether the user is needed. Apps read a task again after an event about its worker (`agent:<id>`).
-- **A worker has one task at a time.** The database enforces it.
+- **A worker has one task at a time.** The database enforces it. Once the task has ended, it is an ordinary worker again, with fewer tools.
+- **The limits of a project** are checked by [agents](../agents) before a task is assigned.
 - **Only gates or the user make a task done.** Without gates, the user reviews the work.
 - **A check is about one revision.** Unsaved work isn't checked, and files that change meanwhile make the result worthless. Gates that change later apply to the next check.
 - **Only the user chooses gates.** They run on the worker's machine, outside any limits of the agent.

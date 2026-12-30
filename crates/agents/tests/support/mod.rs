@@ -11,6 +11,7 @@ use huxflux_protocol::{
     WorkspacePrepared,
 };
 use huxflux_testkit::{Hub, Runner};
+use huxflux_tools::{Role, set_role};
 
 pub(crate) fn hub() -> Hub {
     let migrations = [
@@ -29,6 +30,12 @@ pub(crate) fn as_agent(agent: AgentId) -> Caller {
     Caller::Agent(Subject { agent, project: None })
 }
 
+/// Only leaders can start others.
+pub(crate) async fn lead(hub: &Hub, agent: AgentId) -> Caller {
+    hub.write(move |tx| set_role(tx, agent, Role::Leader, None)).await.unwrap();
+    as_agent(agent)
+}
+
 pub(crate) fn new_agent(machine: MachineId, name: &str) -> NewAgent {
     NewAgent {
         name: Some(name.into()),
@@ -37,6 +44,7 @@ pub(crate) fn new_agent(machine: MachineId, name: &str) -> NewAgent {
         machine,
         repository: None,
         base: None,
+        project: None,
         direct: false,
         settings: BTreeMap::default(),
     }

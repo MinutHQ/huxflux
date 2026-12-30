@@ -9,5 +9,6 @@ mod published;
 mod read_changes;
 mod remove_workspace;
 mod rename_line;
+mod set_project_line;
 mod set_repository_folder;
 mod support;

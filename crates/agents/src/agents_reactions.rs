@@ -5,14 +5,17 @@ use huxflux_policy::Caller;
 use huxflux_protocol::{
     AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE, COMMAND_FAILED,
     Failure, Outcome, RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY,
-    TURN_TEXT, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
+    TURN_TEXT, TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText,
+    TurnTokens, TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
-use huxflux_tools::save_token;
+use huxflux_tools::{role, save_token};
 
 use crate::{
     agents_files::{fetched, store_images},
     agents_flow::{change_turn, deliver, start_next, workspace_changed},
+    agents_limits::Tokens,
+    agents_limits_store,
     agents_model::{Question, Turn, agent_not_found},
     agents_naming_flow::{answered, titled},
     agents_store,
@@ -42,6 +45,7 @@ impl Listener for AgentsListener {
             (TURN_TEXT, _) => add_text(tx, machine, &event.content()?),
             (TURN_WITHDRAWN, _) => withdrawn(tx, machine, &event.content()?),
             (TURN_ASKED, _) => asked(tx, machine, event.content()?),
+            (TURN_TOKENS, _) => tokens_used(tx, machine, &event.content()?),
             (TURN_ENDED, _) => ended(tx, machine, event.content()?),
             (AGENT_SETTINGS, _) => offered(tx, machine, &event.content()?),
             (AGENT_TITLE, _) => titled(tx, machine, &event.content()?),
@@ -163,6 +167,19 @@ fn asked(tx: &mut Tx<'_>, machine: MachineId, asked: TurnAsked) -> Result<()> {
         data: serde_json::to_value(&question)?,
     })?;
     change_turn(tx, &turn, Change::Asked, None)
+}
+
+fn tokens_used(tx: &mut Tx<'_>, machine: MachineId, more: &TurnTokens) -> Result<()> {
+    let turn = active(tx, machine, more.turn)?;
+    let (_, project) = role(tx.connection(), turn.agent)?;
+    let used = Tokens { new: more.new, cached: more.cached };
+    agents_limits_store::add_tokens(tx.connection(), turn.agent, project, used)?;
+    tx.publish(NewEvent {
+        topic: format!("agent:{}", turn.agent),
+        kind: "agent.tokens_used",
+        actor: None,
+        data: serde_json::json!({ "turn": turn.id, "project": project, "new": more.new, "cached": more.cached }),
+    })
 }
 
 fn ended(tx: &mut Tx<'_>, machine: MachineId, ended: TurnEnded) -> Result<()> {

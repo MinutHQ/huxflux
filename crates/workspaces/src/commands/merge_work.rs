@@ -1,10 +1,11 @@
 use huxflux_kernel::{Error, MergeId, Result, WorkspaceId};
 use huxflux_machines::send_command;
-use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, authorize};
+use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, Subject, authorize};
 use huxflux_protocol::MERGE;
 use huxflux_store::Tx;
 
 use crate::{
+    workspaces_lines_store,
     workspaces_merges::{Merge, MergeState, NewMerge, check_line, publish},
     workspaces_model::WorkspaceState,
     workspaces_store,
@@ -29,6 +30,15 @@ pub fn merge_work(
     if workspaces_store::is_merging(tx.connection(), id)? {
         return Err(Error::conflict("already_merging", "Wait until the last merge has ended."));
     }
+    let own = match (caller, workspace.repository) {
+        (Caller::Agent(Subject { project: Some(project), .. }), Some(repository)) => {
+            workspaces_lines_store::line(tx.connection(), project, repository)?.filter(|own| own.line == into)
+        }
+        _ => None,
+    };
+    if let Some(own) = &own {
+        own.check_machine(workspace.machine)?;
+    }
     let name = workspace.line.clone().unwrap_or_else(|| id.to_string());
     if caller != Caller::User {
         // An approval covers what the user saw, and not what is added later.
@@ -36,8 +46,8 @@ pub fn merge_work(
             .as_deref()
             .ok_or_else(|| Error::invalid("revision_missing", "Say exactly which revision to merge."))?;
         let attempt = Attempt {
-            // The strictest one, until a project says which line is its own.
-            action: Action::MergeMain,
+            // Any other line could be the main one, so it gets the strictest rule.
+            action: if own.is_some() { Action::MergeIntegration } else { Action::MergeMain },
             target: format!("{revision} of {id} into {into} from {start:?}"),
             summary: format!("Merge {name} into {into}."),
             passed_gates,
@@ -47,6 +57,8 @@ pub fn merge_work(
             decision => return Ok(Attempted::NotAllowed(decision)),
         }
     }
+    // If the project's line isn't there yet, it begins as exactly this work.
+    let start = start.or_else(|| own.and(revision.clone()));
     let content = huxflux_protocol::Merge {
         workspace: id,
         revision: revision.clone(),

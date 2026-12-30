@@ -18,11 +18,18 @@ pub use commands::{
 };
 pub use tools_http::routes;
 pub use tools_model::{Definition, Role};
-pub use tools_queries::{role, tool_names};
+pub use tools_queries::{members, role, tool_names};
 pub use tools_registry::{IsActive, Tool, Tools};
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "tools",
-    version: 1,
-    sql: include_str!("../migrations/0001_tools.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "tools",
+        version: 1,
+        sql: include_str!("../migrations/0001_tools.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "tools",
+        version: 2,
+        sql: include_str!("../migrations/0002_members.sql"),
+    },
+];

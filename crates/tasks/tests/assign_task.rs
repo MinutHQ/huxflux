@@ -2,7 +2,7 @@ use crate::support::{
     Player, User, after, as_agent, create, give, hub, join, load, new_worker, repository, run, titled,
     workspace_of,
 };
-use huxflux_agents::{Activity, agents};
+use huxflux_agents::{Activity, Limits, agents, set_limits};
 use huxflux_kernel::{AgentId, ProjectId};
 use huxflux_policy::{Action, Level, Scope, set_level};
 use huxflux_tasks::{Assignee, Attention, NewTask, TaskState, finish_task};
@@ -79,6 +79,27 @@ async fn an_agent_must_fit_the_task() {
     assert_eq!(give(&hub, User, theirs, to()).await, Err("no_workspace"));
     let nobody = Assignee::Agent { agent: AgentId::generate() };
     assert_eq!(give(&hub, User, theirs, nobody).await, Err("agent_not_found"));
+}
+
+#[tokio::test]
+async fn a_project_that_is_full_gives_out_no_more_tasks() {
+    let hub = hub();
+    let project = ProjectId::generate();
+    let ours = || NewTask { project: Some(project), ..titled("ours") };
+    let (first, second) = (create(&hub, ours()).await, create(&hub, ours()).await);
+    let alone = create(&hub, titled("alone")).await;
+    let idle = Player::on(&hub, alone).await.agent;
+    run(&hub, move |tx| finish_task(tx, User, alone)).await.unwrap();
+    let one = Limits { workers: Some(1), ..Limits::default() };
+    run(&hub, move |tx| set_limits(tx, project, one)).await.unwrap();
+    let machine = hub.pair().await;
+    let worker = give(&hub, User, first, new_worker(machine)).await.unwrap();
+    for to in [Assignee::Agent { agent: idle }, new_worker(machine)] {
+        assert_eq!(give(&hub, User, second, to).await, Err("project_full"));
+    }
+    // It works already, so it takes no place from others.
+    run(&hub, move |tx| finish_task(tx, User, first)).await.unwrap();
+    give(&hub, User, second, Assignee::Agent { agent: worker }).await.unwrap();
 }
 
 #[tokio::test]

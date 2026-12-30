@@ -4,6 +4,7 @@ mod commands {
     pub(crate) mod answer_request;
     pub(crate) mod apply_preset;
     pub(crate) mod authorize;
+    pub(crate) mod copy_levels;
     pub(crate) mod record_grant;
     pub(crate) mod revoke_grant;
     pub(crate) mod set_level;
@@ -16,7 +17,7 @@ mod policy_store;
 
 pub use commands::{
     answer_request::answer_request, apply_preset::apply_preset, authorize::authorize,
-    record_grant::record_grant, revoke_grant::revoke_grant, set_level::set_level,
+    copy_levels::copy_levels, record_grant::record_grant, revoke_grant::revoke_grant, set_level::set_level,
 };
 pub use policy_http::routes;
 pub use policy_levels::{Action, Level, Preset, Scope};

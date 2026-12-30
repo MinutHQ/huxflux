@@ -23,6 +23,17 @@ pub(crate) fn membership(
     Ok(connection.query_row(sql, [agent.to_string()], membership_row).optional()?)
 }
 
+pub(crate) fn members(connection: &Connection, project: ProjectId) -> Result<Vec<(AgentId, Role)>> {
+    let read = |row: &Row<'_>| {
+        let agent: String = row.get("agent")?;
+        Ok((agent.parse().map_err(broken)?, membership_row(row)?.0))
+    };
+    let sql = "SELECT agent, role, project FROM tools_agents WHERE project = ?1 ORDER BY agent";
+    let mut query = connection.prepare_cached(sql)?;
+    let found = query.query_map([project.to_string()], read)?;
+    Ok(found.collect::<rusqlite::Result<_>>()?)
+}
+
 pub(crate) fn save_membership(
     connection: &Connection,
     agent: AgentId,

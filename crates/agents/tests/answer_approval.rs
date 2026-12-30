@@ -6,6 +6,7 @@ use huxflux_policy::{
 };
 use huxflux_protocol::{Outcome, REMOVE_WORKSPACE, SEND_INPUT, SendInput};
 use huxflux_testkit::Hub;
+use huxflux_tools::{Role, set_role};
 use huxflux_workspaces::remove_workspace;
 use serde_json::{Value, json};
 
@@ -14,6 +15,7 @@ async fn attempt(hub: &Hub, agent: AgentId, machine: MachineId, name: &str) -> A
     let new = new_agent(machine, name);
     let work = hub.write(move |tx| {
         set_level(tx, Caller::User, Scope::Default, Action::StartWorker, Some(Level::Ask))?;
+        set_role(tx, agent, Role::Leader, None)?;
         create_agent(tx, as_agent(agent), new)
     });
     work.await.unwrap()

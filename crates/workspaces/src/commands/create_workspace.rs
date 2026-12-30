@@ -4,6 +4,7 @@ use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace, RepositorySource};
 use huxflux_store::Tx;
 
 use crate::{
+    workspaces_lines_store,
     workspaces_model::{NewWorkspace, Workspace, WorkspaceState},
     workspaces_reactions::save_and_publish,
     workspaces_store,
@@ -11,12 +12,25 @@ use crate::{
 
 /// Part of starting an agent, so the caller must already have asked `policy` about that.
 pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) -> Result<WorkspaceId> {
-    let NewWorkspace { repository, line, base, direct } = new;
+    let NewWorkspace { repository, line, base, project, direct } = new;
     if direct && (repository.is_none() || line.is_some() || base.is_some()) {
         let text =
             "Working directly in a folder needs a repository, and uses the version that is open there.";
         return Err(Error::invalid("invalid_direct", text));
     }
+    let own = match (project, repository) {
+        (Some(project), Some(repository)) if !direct => {
+            workspaces_lines_store::line(tx.connection(), project, repository)?
+        }
+        _ => None,
+    };
+    let base = match own {
+        Some(own) => {
+            own.check_machine(machine)?;
+            base.or_else(|| own.machine.map(|_| own.line))
+        }
+        None => base,
+    };
     let source = match repository {
         None => None,
         Some(id) => {

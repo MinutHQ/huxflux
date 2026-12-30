@@ -31,7 +31,10 @@ pub(crate) fn initialize() -> Value {
     json!({
         "protocolVersion": VERSION,
         "clientInfo": { "name": "huxflux", "title": "Huxflux", "version": env!("CARGO_PKG_VERSION") },
-        "clientCapabilities": { "elicitation": { "form": {} }, "session": { "configOptions": { "boolean": {} } } },
+        "clientCapabilities": {
+            "elicitation": { "form": {} },
+            "session": { "configOptions": { "boolean": {} }, "tokenUsage": {} },
+        },
     })
 }
 

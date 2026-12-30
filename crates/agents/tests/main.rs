@@ -11,6 +11,7 @@ mod fetch_file;
 mod reactions;
 mod rename_agent;
 mod send_message;
+mod set_limits;
 mod set_naming;
 mod set_settings;
 mod stop_agent;

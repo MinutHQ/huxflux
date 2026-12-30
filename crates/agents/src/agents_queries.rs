@@ -1,9 +1,10 @@
 use huxflux_kernel::{AgentId, MachineId, Result, WorkspaceId};
+use huxflux_tools::{Role, role};
 use huxflux_workspaces::{WorkspaceState, workspace};
 use rusqlite::Connection;
 
 use crate::{
-    agents_files_store,
+    agents_files_store, agents_limits_store,
     agents_model::{
         Agent, AgentFile, AgentRecord, Entry, Message, Question, Settings, activity, agent_not_found,
     },
@@ -60,6 +61,26 @@ pub fn waiting_messages(connection: &Connection, agent: AgentId) -> Result<Vec<M
     agents_store::waiting_messages(connection, agent)
 }
 
+/// The newest message to this agent that has exactly these words and that the user wrote.
+pub fn user_message(connection: &Connection, agent: AgentId, words: &str) -> Result<Option<Message>> {
+    agents_store::user_message(connection, agent, words)
+}
+
+/// The last thing that the agent said in its newest turn.
+pub fn last_reply(connection: &Connection, agent: AgentId) -> Result<Option<String>> {
+    match agents_store::newest_turn(connection, agent)? {
+        Some(turn) => agents_naming_store::reply_in(connection, turn.id),
+        None => Ok(None),
+    }
+}
+
+/// Whether this agent leads the project that the other one is in.
+pub(crate) fn leads(connection: &Connection, leader: AgentId, agent: AgentId) -> Result<bool> {
+    let (role, project) = role(connection, leader)?;
+    let (_, theirs) = huxflux_tools::role(connection, agent)?;
+    Ok(role == Role::Leader && project.is_some() && project == theirs)
+}
+
 /// The files that the user asked for, newest first.
 pub fn files(connection: &Connection, agent: AgentId) -> Result<Vec<AgentFile>> {
     agents_files_store::files_of(connection, agent)
@@ -90,9 +111,13 @@ fn connected_machines(connection: &Connection) -> Result<Vec<MachineId>> {
 fn describe(connection: &Connection, record: AgentRecord, connected: &[MachineId]) -> Result<Agent> {
     let turn = agents_store::active_turn(connection, record.id)?;
     let waiting = agents_store::waiting_messages(connection, record.id)?.len();
+    let (role, project) = role(connection, record.id)?;
     Ok(Agent {
         activity: activity(turn.map(|turn| turn.state), connected.contains(&record.machine)),
         waiting_messages: u32::try_from(waiting).unwrap_or(u32::MAX),
+        project,
+        leads: role == Role::Leader,
+        tokens: agents_limits_store::tokens_of_agent(connection, record.id)?,
         id: record.id,
         name: record.name,
         name_source: record.name_source,

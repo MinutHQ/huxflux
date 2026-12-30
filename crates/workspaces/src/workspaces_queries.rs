@@ -1,10 +1,11 @@
-use huxflux_kernel::{Result, WorkspaceId};
+use huxflux_kernel::{ProjectId, RepositoryId, Result, WorkspaceId};
 use rusqlite::Connection;
 
 use crate::{
     workspaces_changes::ChangedFiles,
+    workspaces_lines_store,
     workspaces_merges::Merge,
-    workspaces_model::{Repository, Work, Workspace},
+    workspaces_model::{ProjectLine, Repository, Work, Workspace},
     workspaces_store,
 };
 
@@ -36,6 +37,18 @@ pub fn changed_files(connection: &Connection, id: WorkspaceId) -> Result<Changed
 }
 
 /// Newest first.
+pub fn project_lines(connection: &Connection, project: ProjectId) -> Result<Vec<ProjectLine>> {
+    workspaces_lines_store::lines(connection, project)
+}
+
+pub fn project_line(
+    connection: &Connection,
+    project: ProjectId,
+    repository: RepositoryId,
+) -> Result<Option<ProjectLine>> {
+    workspaces_lines_store::line(connection, project, repository)
+}
+
 pub fn merges(connection: &Connection, id: WorkspaceId) -> Result<Vec<Merge>> {
     workspaces_store::merges(connection, id)
 }

@@ -1,4 +1,4 @@
-use crate::support::{as_agent, create, hub, load, new_agent};
+use crate::support::{as_agent, create, hub, lead, load, new_agent};
 use huxflux_agents::{Activity, agents, create_agent};
 use huxflux_policy::{Action, Attempted, Caller, Decision, Level, Scope, set_level};
 use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace};
@@ -33,7 +33,7 @@ async fn an_agent_may_start_workers_if_the_policy_allows_it() {
     let hub = hub();
     let machine = hub.pair().await;
     let leader = create(&hub, Caller::User, machine).await;
-    let worker = create(&hub, as_agent(leader), machine).await;
+    let worker = create(&hub, lead(&hub, leader).await, machine).await;
     assert_eq!(load(&hub, worker).await.started_by, Some(leader));
 
     let set = |level| {
@@ -63,6 +63,7 @@ async fn only_the_user_lets_a_worker_into_their_own_folder() {
         };
         hub.write(move |tx| create_agent(tx, caller, new))
     };
-    assert_eq!(start(as_agent(leader)).await.unwrap_err().code(), "user_only");
+    assert_eq!(start(as_agent(leader)).await.unwrap_err().code(), "leaders_only");
+    assert_eq!(start(lead(&hub, leader).await).await.unwrap_err().code(), "user_only");
     assert!(matches!(start(Caller::User).await.unwrap(), Attempted::Done(_)));
 }

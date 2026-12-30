@@ -1,7 +1,8 @@
 use std::{sync::Arc, time::Duration};
 
 use huxflux_pulls::{
-    Answer, Changes, CodeHost, Description, Details, FoundRepository, HostError, Request, Summary, Used,
+    Answer, Changes, CodeHost, Description, Details, FoundRepository, HostCapability, HostError,
+    HostErrorKind, NewPull, Request, Summary, Used,
 };
 use huxflux_store::Clock;
 use tokio::time::timeout;
@@ -11,6 +12,7 @@ use crate::{
     github_answer::{error, limited, read, together, used},
     github_changes::{Cursor, Listed, PAGE, Repository, path},
     github_connection::{Ask, Connection, Reply},
+    github_open::{open_from, opening},
     github_program::unavailable,
     github_query::{Answered, query},
 };
@@ -93,7 +95,12 @@ impl Github {
 #[async_trait::async_trait]
 impl CodeHost for Github {
     fn describe(&self) -> Description {
-        Description { id: self.domain.clone(), name: "GitHub".into(), pull: "pull request".into() }
+        Description {
+            id: self.domain.clone(),
+            name: "GitHub".into(),
+            pull: "pull request".into(),
+            capabilities: vec![HostCapability::Open, HostCapability::Draft],
+        }
     }
 
     fn recognise(&self, address: &str) -> Option<String> {
@@ -106,7 +113,7 @@ impl CodeHost for Github {
 
     fn limit_of(&self, request: Request) -> &'static str {
         match request {
-            Request::Repository | Request::Changes => "rest",
+            Request::Repository | Request::Changes | Request::Open => "rest",
             Request::Details => "graphql",
         }
     }
@@ -116,8 +123,32 @@ impl CodeHost for Github {
         let result = result.and_then(|reply| read::<Repository>(&reply.body)).map(|found| FoundRepository {
             name: found.full_name.to_ascii_lowercase(),
             parent: found.parent.map(|parent| parent.full_name.to_ascii_lowercase()),
+            main_line: found.default_branch,
         });
         Answer { result, used }
+    }
+
+    async fn open(&self, repository: &str, new: &NewPull) -> Answer<Summary> {
+        let ask = Ask {
+            path: format!("repos/{repository}/pulls"),
+            known: None,
+            body: Some(opening(repository, new)),
+        };
+        let Answer { result, used } = self.send(ask).await;
+        let mut refused = match result {
+            Ok(reply) => return Answer { result: read::<Listed>(&reply.body).map(Into::into), used },
+            Err(error) if error.kind == HostErrorKind::Unsupported => error,
+            Err(error) => return Answer { result: Err(error), used },
+        };
+        // GitHub refuses a second one for the same lines like everything else.
+        let Answer { result, used: more } = self.get(open_from(repository, new), None).await;
+        let used = together(used, more);
+        let found = result.and_then(|reply| read::<Vec<Listed>>(&reply.body)).unwrap_or_default();
+        if let Some(one) = found.into_iter().next() {
+            return Answer { result: Ok(one.into()), used };
+        }
+        refused.kind = HostErrorKind::Conflict;
+        Answer { result: Err(refused), used }
     }
 
     async fn changes(&self, repository: &str, cursor: Option<&str>) -> Answer<Changes> {

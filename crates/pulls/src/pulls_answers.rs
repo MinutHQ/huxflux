@@ -28,7 +28,7 @@ pub(crate) fn found_repository(
     place: Place,
     found: FoundRepository,
 ) -> Result<()> {
-    let FoundRepository { name, parent } = found;
+    let FoundRepository { name, parent, .. } = found;
     let was_renamed = name != place.name;
     if was_renamed {
         ask_soon(tx, host, &name)?;

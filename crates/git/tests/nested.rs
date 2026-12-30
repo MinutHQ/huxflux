@@ -44,6 +44,9 @@ async fn its_programs_are_never_run() {
     Git.copy_workspace(&workspace, "one", &place.workspace("b"), Some("b")).await.unwrap();
     assert!(!ran().await, "copying");
 
+    Git.commit(&workspace, "Work").await.unwrap();
+    assert!(!ran().await, "committing");
+
     git(&workspace.folder, &["status"]).await;
     assert!(ran().await, "the trap works");
 }

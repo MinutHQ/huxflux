@@ -8,7 +8,7 @@ use std::{
 
 use huxflux_pulls::{
     Answer, Author, Changes, Check, CheckState, CodeHost, Comment, Description, Details, FoundRepository,
-    HostError, HostErrorKind, Merge, Mergeable, PullState, Request, Summary, Used,
+    HostCapability, HostError, HostErrorKind, Merge, Mergeable, NewPull, PullState, Request, Summary, Used,
 };
 use huxflux_store::Clock;
 use tokio::sync::Notify;
@@ -185,7 +185,12 @@ impl Host {
 #[async_trait::async_trait]
 impl CodeHost for Host {
     fn describe(&self) -> Description {
-        Description { id: self.id.into(), name: "Example".into(), pull: "change request".into() }
+        Description {
+            id: self.id.into(),
+            name: "Example".into(),
+            pull: "change request".into(),
+            capabilities: vec![HostCapability::Open],
+        }
     }
 
     fn recognise(&self, address: &str) -> Option<String> {
@@ -211,8 +216,35 @@ impl CodeHost for Host {
     async fn repository(&self, name: &str) -> Answer<FoundRepository> {
         self.answer(format!("repository {name}"), name, |state| {
             let name = state.renamed.get(name).map_or(name, String::as_str);
-            (FoundRepository { name: name.into(), parent: state.parents.get(name).cloned() }, 1)
+            let parent = state.parents.get(name).cloned();
+            (FoundRepository { name: name.into(), parent, main_line: "main".into() }, 1)
         })
+    }
+
+    async fn open(&self, repository: &str, new: &NewPull) -> Answer<Summary> {
+        let name = format!("open {repository} {}:{} {} {}", new.from, new.line, new.base, new.title);
+        let now_ms = self.clock.now().as_millisecond();
+        let mut made = open(0, &new.line, "c", &self.clock);
+        made.summary.from = Some(new.from.clone());
+        made.summary.title.clone_from(&new.title);
+        made.summary.updated_at_ms = now_ms;
+        let answer = self.answer(name, repository, |state| {
+            let same = |pull: &&Details| {
+                pull.summary.from == made.summary.from
+                    && pull.summary.line == new.line
+                    && pull.summary.state.is_open()
+            };
+            if let Some(known) = state.pulls.values().find(same) {
+                return (known.summary.clone(), 1);
+            }
+            made.summary.number = u64::try_from(state.pulls.len()).unwrap() + 1;
+            (made.summary.clone(), 1)
+        });
+        if let Ok(summary) = &answer.result {
+            made.summary = summary.clone();
+            self.state().pulls.entry((repository.into(), summary.number)).or_insert(made);
+        }
+        answer
     }
 
     async fn changes(&self, repository: &str, cursor: Option<&str>) -> Answer<Changes> {

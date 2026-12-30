@@ -1,6 +1,6 @@
 # workbench
 
-What the user does by hand in a workspace, next to its agent: look at files, use terminals and run the setup script again. Agents can't use any of it.
+What the user does by hand in a workspace, next to its agent: look at files, use terminals, run the setup script again, commit and push. Agents can't use any of it.
 
 **Owns:** no data. The machine of the workspace answers while somebody waits, through `Live` of [machines](../machines/README.md), so nothing here works while it is away (`machine_not_connected`).
 
@@ -17,10 +17,13 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 | `GET terminals/{terminal}/output?after=` | What it prints, as Server-Sent Events. The `id` counts bytes, so a client continues where it was. |
 | `POST terminals/{terminal}/input`, `…/size` | Type, or say how large it is shown |
 | `DELETE terminals/{terminal}` | End it and what runs in it |
+| `POST commit` | Commits everything that isn't ignored, with a `message` |
+| `POST push` | Sends the line to where the repository came from. Then [`POST /v1/pulls`](../pulls/README.md) opens a pull request. |
 | `POST setup/run` | Runs the setup script of the repository again. [workspaces](../workspaces/README.md) has its state. |
 
 - Links in a workspace are followed only if they stay in it. Others are shown as `closed`.
 - **A terminal reaches the same as the agent of the workspace.** An agent can leave a script there that does more than it could do itself, so running that outside of its limits must be the user's own choice: `"reach": "everything"`.
+- **A commit runs no hooks,** because an agent can have written them. A push never replaces the work of others. The codes that a button can explain are `nothing_to_commit`, `conflicts`, `operation_unfinished`, `commit_failed`, `behind`, `no_line`, `no_address` and `push_failed`.
 - Requests and Server-Sent Events also work through the relay, where a WebSocket would not.
 - Input isn't repeated by itself: a client sends the next piece when the last one was accepted. If a request fails, nobody knows whether the text arrived, so show that instead of sending it again.
 - The hub asks for the next piece of output only after the client took the last one, so it keeps nothing in memory.

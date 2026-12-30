@@ -21,6 +21,13 @@ pub trait CodeHost: Send + Sync + 'static {
     /// Follows a repository that was renamed.
     async fn repository(&self, name: &str) -> Answer<FoundRepository>;
 
+    /// Asks for work to be merged. If there is an open pull request for the same lines already, returns that one, so it
+    /// is safe to repeat. Fails with `Conflict` if the host refuses, and says why.
+    async fn open(&self, _repository: &str, _new: &NewPull) -> Answer<Summary> {
+        let message = format!("{} can't do this from here.", self.describe().name);
+        Answer { result: Err(HostError { kind: HostErrorKind::Unsupported, message }), used: None }
+    }
+
     /// The pull requests that changed since the cursor, or the last changed ones without a cursor.
     async fn changes(&self, repository: &str, cursor: Option<&str>) -> Answer<Changes>;
 
@@ -33,6 +40,28 @@ pub enum Request {
     Repository,
     Changes,
     Details,
+    Open,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = CodeHostCapability)]
+pub enum HostCapability {
+    /// Pull requests can be opened.
+    Open,
+    /// They can be opened as drafts.
+    Draft,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewPull {
+    /// The repository that has the line. Differs from the one it is opened in for a fork.
+    pub from: String,
+    pub line: String,
+    pub base: String,
+    pub title: String,
+    pub text: String,
+    pub draft: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -43,6 +72,7 @@ pub struct Description {
     pub name: String,
     /// The host's own word, such as "merge request".
     pub pull: String,
+    pub capabilities: Vec<HostCapability>,
 }
 
 #[derive(Clone, Debug)]
@@ -79,6 +109,8 @@ pub enum HostErrorKind {
         until_ms: Option<i64>,
     },
     Unsupported,
+    /// It isn't possible as things are now, such as without any new commit.
+    Conflict,
     /// It can't be reached, is broken or takes too long.
     Unavailable,
 }
@@ -91,6 +123,7 @@ impl HostErrorKind {
             Self::NotAllowed => "not_allowed",
             Self::RateLimited { .. } => "rate_limited",
             Self::Unsupported => "unsupported",
+            Self::Conflict => "conflict",
             Self::Unavailable => "unavailable",
         }
     }
@@ -102,6 +135,8 @@ pub struct FoundRepository {
     pub name: String,
     /// The one that a fork was made from.
     pub parent: Option<String>,
+    /// Where work is merged into unless someone says otherwise.
+    pub main_line: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

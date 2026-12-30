@@ -3,6 +3,7 @@
 use huxflux_pulls::{HostError, HostErrorKind, Used};
 use jiff::Timestamp;
 use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::Value;
 
 use crate::{github_connection::Reply, github_program::unavailable};
 
@@ -12,6 +13,16 @@ const LONGEST_MESSAGE: usize = 300;
 struct Problem {
     #[serde(default)]
     message: String,
+    /// What exactly, where the message only says that something is wrong.
+    #[serde(default)]
+    errors: Vec<Value>,
+}
+
+impl Problem {
+    fn text(self) -> String {
+        let details = self.errors.iter().filter_map(|error| error["message"].as_str());
+        std::iter::once(self.message.as_str()).chain(details).collect::<Vec<_>>().join(". ")
+    }
 }
 
 /// `None` if this GitHub has no limits, as some companies choose for their own.
@@ -44,7 +55,7 @@ pub(crate) fn error(reply: &Reply, now: Timestamp) -> Option<HostError> {
     if reply.status < 400 {
         return None;
     }
-    let said = serde_json::from_slice(&reply.body).map(|problem: Problem| problem.message);
+    let said = serde_json::from_slice(&reply.body).map(Problem::text);
     let said: String = said.unwrap_or_default().chars().take(LONGEST_MESSAGE).collect();
     let is_limit = matches!(reply.status, 403 | 429)
         && (reply.status == 429

@@ -207,7 +207,7 @@ fn save(tx: &mut Tx<'_>, host: &Description, limit: &str, job: &Job, answer: Ans
     }
 }
 
-fn save_limit(tx: &Tx<'_>, host: &str, name: &str, used: Used, is_background: bool) -> Result<()> {
+pub(crate) fn save_limit(tx: &Tx<'_>, host: &str, name: &str, used: Used, is_background: bool) -> Result<()> {
     let before = pulls_store::limit(tx.connection(), host, name)?;
     let limit = Limit::after(before, used, is_background, tx.now().as_millisecond());
     pulls_store::save_limit(tx.connection(), host, name, &limit)
@@ -263,7 +263,10 @@ fn save_failure(tx: &mut Tx<'_>, host: &str, job: &Job, error: &HostError) -> Re
             // One repository can fail while the others work, such as a very large one.
             place.wait_until_ms = now_ms + wait_after(place.failures, 10 * SECOND_MS, HOUR_MS / 2);
         }
-        HostErrorKind::NotFound | HostErrorKind::NotAllowed | HostErrorKind::Unsupported => {
+        HostErrorKind::NotFound
+        | HostErrorKind::NotAllowed
+        | HostErrorKind::Unsupported
+        | HostErrorKind::Conflict => {
             set_account(tx, host, 0, 0, None)?;
             place.failures += 1;
             place.problem = Some(trouble.clone());

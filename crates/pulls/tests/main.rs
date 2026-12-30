@@ -2,6 +2,7 @@
 
 #![expect(clippy::panic, clippy::unwrap_used, reason = "a failed test should stop here")]
 
+mod add_opened;
 mod asking;
 mod finding;
 mod link_pull;

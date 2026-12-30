@@ -32,9 +32,9 @@ struct Own {
     lines: Vec<String>,
 }
 
-struct Remote {
-    name: String,
-    address: String,
+pub(crate) struct Remote {
+    pub(crate) name: String,
+    pub(crate) address: String,
 }
 
 struct LogEntry {
@@ -182,7 +182,7 @@ async fn log(folder: &Path, names: &[&str]) -> Result<Vec<LogEntry>> {
     Ok(entries)
 }
 
-async fn remotes(folder: &Path) -> Result<Vec<Remote>> {
+pub(crate) async fn remotes(folder: &Path) -> Result<Vec<Remote>> {
     let text = git(folder, &["remote", "--verbose"], LOCAL).await?.text();
     let pushes = text.lines().filter_map(|line| line.strip_suffix(" (push)")?.split_once('\t'));
     let names: BTreeSet<&str> = pushes.clone().map(|(name, _)| name).collect();
@@ -203,7 +203,7 @@ fn place<'a, 'b>(remotes: &'a [Remote], name: &'b str) -> Option<(&'a Remote, &'
 }
 
 /// A user name alone can be a token too. Only SSH needs one.
-fn without_password(address: &str) -> String {
+pub(crate) fn without_password(address: &str) -> String {
     let Some((scheme, rest)) = address.split_once("://") else { return address.to_owned() };
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
     let host = match host.rsplit_once('@') {

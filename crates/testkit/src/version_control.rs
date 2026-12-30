@@ -239,6 +239,26 @@ pub async fn every_file_has_a_name_to_look_for<S: VersionControl>(place: Place<S
     assert_eq!(place.system.files(&workspace, 2).await.unwrap().len(), 2);
 }
 
+pub async fn committing_saves_everything_once<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("one").await;
+    write(&workspace.folder, "edit.txt", "new\n").await;
+    fs::remove_file(workspace.folder.join("docs/delete.txt")).await.unwrap();
+    for name in NAMES {
+        write(&workspace.folder, name, "new").await;
+    }
+    let before = place.changes(&workspace).await;
+    let committed = place.system.commit(&workspace, "Everything").await;
+    if !place.system.can(Capability::Commit) {
+        assert_eq!(committed.unwrap_err().code(), "not_supported");
+        return;
+    }
+    let state = place.system.state(&workspace).await.unwrap();
+    assert_eq!((state.revision, state.clean), (committed.unwrap(), true));
+    assert_eq!(place.changes(&workspace).await, before);
+    let again = place.system.commit(&workspace, "Nothing").await;
+    assert_eq!(again.unwrap_err().code(), "nothing_to_commit");
+}
+
 pub async fn merging_says_if_it_can_not_be_done<S: VersionControl>(place: Place<S>) {
     let workspace = place.create("a").await;
     let merge = Merge { revision: None, into: "nothing".into(), start: None, message: "Merge".into() };
@@ -356,6 +376,7 @@ macro_rules! version_control_suite {
             a_folder_that_is_already_there_is_never_replaced,
             a_folder_with_changes_is_never_ignored,
             every_file_has_a_name_to_look_for,
+            committing_saves_everything_once,
             merging_says_if_it_can_not_be_done,
             a_line_gets_a_better_name_that_nobody_has,
             files_go_back_to_a_kept_moment_and_forward_again,

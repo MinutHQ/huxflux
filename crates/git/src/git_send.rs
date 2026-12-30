@@ -1,14 +1,15 @@
 //! What the user does with finished work from an app: commit all of it, and push it.
 
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{Published, Revision, Workspace};
 
 use crate::{
-    git_command::{Answer, LOCAL, ask, git},
+    git_command::{Answer, IGNORE_NESTED, LOCAL, ask, git},
     git_line::current_line,
     git_published::{remotes, without_password},
+    git_stage::stage,
 };
 
 /// Someone waits for it.
@@ -27,11 +28,8 @@ pub(crate) async fn commit(Workspace { folder, .. }: &Workspace, message: &str) 
         let text = format!("Git could not commit. {}", without_passwords(&answer.problem));
         Error::conflict("commit_failed", text)
     };
-    let added = ask(folder, &["add", "--all"], LOCAL).await?;
-    if !added.succeeded {
-        return Err(failed(&added));
-    }
-    if ask(folder, &["diff", "--cached", "--quiet"], LOCAL).await?.succeeded {
+    stage(folder, &[], None, LOCAL).await?;
+    if ask(folder, &["diff", "--cached", "--quiet", IGNORE_NESTED], LOCAL).await?.succeeded {
         return Err(Error::conflict("nothing_to_commit", "Everything is committed already."));
     }
     let done = ask(folder, &["commit", "--quiet", "--message", message], LOCAL).await?;
@@ -55,7 +53,8 @@ pub(crate) async fn push(Workspace { folder, .. }: &Workspace) -> Result<Publish
     };
     let revision = git(folder, &["rev-parse", "HEAD"], LOCAL).await?.text();
     let what = format!("{revision}:refs/heads/{name}");
-    let answer = ask(folder, &["push", "--porcelain", &remote.name, &what], PUSH).await?;
+    let answer =
+        ask(folder, &["push", "--porcelain", "--recurse-submodules=no", &remote.name, &what], PUSH).await?;
     if answer.succeeded {
         let address = remote.address.clone();
         return Ok(Published { address, line: Some(name), revisions: vec![Revision(revision)] });
@@ -70,7 +69,8 @@ fn refused(answer: &Answer) -> Error {
         let text = "This branch has commits elsewhere that aren't here. Get those first, then push again.";
         return Error::conflict("behind", text);
     }
-    let said = if reason.is_empty() { answer.problem.as_str() } else { reason.trim_start_matches('!').trim() };
+    let said =
+        if reason.is_empty() { answer.problem.as_str() } else { reason.trim_start_matches('!').trim() };
     Error::conflict("push_failed", format!("Git could not push. {}", without_passwords(said)))
 }
 

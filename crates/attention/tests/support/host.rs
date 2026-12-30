@@ -9,7 +9,12 @@ pub(crate) struct Host;
 #[async_trait::async_trait]
 impl CodeHost for Host {
     fn describe(&self) -> Description {
-        Description { id: "code.example".into(), name: "Example".into(), pull: "change request".into() }
+        Description {
+            id: "code.example".into(),
+            name: "Example".into(),
+            pull: "change request".into(),
+            capabilities: Vec::new(),
+        }
     }
 
     fn recognise(&self, _: &str) -> Option<String> {

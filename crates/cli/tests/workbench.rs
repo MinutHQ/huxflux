@@ -1,7 +1,7 @@
 //! Files and terminals of a workspace as an app uses them: a real hub and runner, and only HTTP in between.
 #![cfg(target_os = "linux")]
 
-use crate::support::{Computer, agent, machine, signal, until};
+use crate::support::{Computer, agent, git, machine, repository, signal, until};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use huxflux_testkit::{Client, Events};
 use reqwest::Method;
@@ -153,4 +153,40 @@ async fn a_machine_that_is_away_is_said_at_once() {
     until(&bench.client, "/v1/machines", |machines| machines[0]["connected"] == false).await;
     let refused = bench.refused(Method::GET, "folder", &Value::Null).await;
     assert_eq!(refused, (409, "machine_not_connected".into()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_user_commits_and_pushes_the_work() {
+    let computer = Computer::new().await;
+    let _hub = computer.start(&["hub"]).await;
+    let _runner = computer.start(&["runner"]).await;
+    let client = computer.client().await;
+    let machine = machine(&client).await;
+    let repository = repository(&computer, &client, &machine).await;
+    let (own, other) = (computer.home.path().join("repository"), computer.home.path().join("other.git"));
+    git(&own, &["init", "--quiet", "--bare", other.to_str().unwrap()]).await;
+    git(&own, &["remote", "add", "origin", other.to_str().unwrap()]).await;
+    for (name, value) in [("user.name", "Me"), ("user.email", "me@example.com"), ("commit.gpgsign", "false")]
+    {
+        git(&own, &["config", name, value]).await;
+    }
+    let new = json!({ "name": "worker", "harness": "claude", "machine": machine, "repository": repository });
+    client.post("/v1/agents", &new).await;
+    let all = until(&client, "/v1/workspaces", |all| all[0]["state"] == "ready").await;
+    let path = format!("/v1/workspaces/{}", all[0]["id"].as_str().unwrap());
+    let folder: std::path::PathBuf = all[0]["folder"].as_str().unwrap().into();
+
+    let commit = format!("{path}/commit");
+    let nothing = client.refused(Method::POST, &commit, &json!({ "message": "Work" })).await;
+    assert_eq!(nothing, (409, "nothing_to_commit".into()));
+    let empty = client.refused(Method::POST, &commit, &json!({ "message": " " })).await;
+    assert_eq!(empty, (400, "invalid_message".into()));
+    tokio::fs::write(folder.join("new.txt"), "new\n").await.unwrap();
+    let made = client.post(&commit, &json!({ "message": "Add a file" })).await["commit"].clone();
+    assert_eq!(git(&folder, &["log", "-1", "--format=%an %s"]).await.trim(), "Me Add a file");
+
+    let sent = client.post(&format!("{path}/push"), &json!({})).await;
+    let line = git(&folder, &["branch", "--show-current"]).await.trim().to_owned();
+    assert_eq!(sent, json!({ "address": other, "line": line, "commit": made }));
+    assert_eq!(json!(git(&other, &["rev-parse", &line]).await.trim()), made);
 }

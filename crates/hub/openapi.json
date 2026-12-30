@@ -2849,6 +2849,45 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Open a pull request for the work of a workspace, as the user. Push the work first.",
+        "description": "If there is an open one for the same lines, it returns that one, so it is safe to repeat.",
+        "operationId": "open",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenPull"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_PullId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/pulls/link": {
@@ -4191,6 +4230,57 @@
         }
       }
     },
+    "/v1/workspaces/{id}/commit": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Commit everything in a workspace that isn't ignored, as the user.",
+        "description": "Hooks don't run, because an agent can have written them. Fails with `nothing_to_commit` if there is nothing new.",
+        "operationId": "commit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCommit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommittedWork"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/file": {
       "get": {
         "tags": [
@@ -4420,6 +4510,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Created_MergeId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/push": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Push the line of a workspace to where its repository came from, as the user.",
+        "description": "It never replaces commits of others: that fails with `behind`. It is safe to repeat.",
+        "operationId": "push",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushedWork"
                 }
               }
             }
@@ -5718,14 +5859,28 @@
         ],
         "description": "A code host and how the hub gets on with it."
       },
+      "CodeHostCapability": {
+        "type": "string",
+        "enum": [
+          "open",
+          "draft"
+        ]
+      },
       "CodeHostDescription": {
         "type": "object",
         "required": [
           "id",
           "name",
-          "pull"
+          "pull",
+          "capabilities"
         ],
         "properties": {
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeHostCapability"
+            }
+          },
           "id": {
             "type": "string",
             "description": "Its domain, such as `code.example.com`."
@@ -5805,6 +5960,17 @@
       "CommentId": {
         "type": "string",
         "pattern": "^cmt_[0-9a-f]{32}$"
+      },
+      "CommittedWork": {
+        "type": "object",
+        "required": [
+          "commit"
+        ],
+        "properties": {
+          "commit": {
+            "type": "string"
+          }
+        }
       },
       "Created_AgentId": {
         "type": "object",
@@ -7362,6 +7528,17 @@
           }
         }
       },
+      "NewCommit": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "NewCopy": {
         "type": "object",
         "required": [
@@ -7963,6 +8140,36 @@
             "items": {
               "$ref": "#/components/schemas/NotificationWay"
             }
+          }
+        }
+      },
+      "OpenPull": {
+        "type": "object",
+        "description": "What the user wants to open.",
+        "required": [
+          "workspace",
+          "title"
+        ],
+        "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The line to merge into. Without it, the main one of the repository."
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId",
+            "description": "Its work must have been pushed."
           }
         }
       },
@@ -9224,6 +9431,26 @@
             ],
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "PushedWork": {
+        "type": "object",
+        "required": [
+          "address",
+          "line",
+          "commit"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Where it went, without a password."
+          },
+          "commit": {
+            "type": "string"
+          },
+          "line": {
+            "type": "string"
           }
         }
       },

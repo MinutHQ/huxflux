@@ -2,10 +2,12 @@
 
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
-    CLOSE_TERMINAL, FIND_FILES, FindFiles, LIST_FOLDER, LIST_TERMINALS, ListTerminals, LiveAnswer,
-    LiveQuestion, OPEN_TERMINAL, READ_FILE, READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal,
-    TerminalPlace, WRITE_TERMINAL, WorkspacePath, WriteTerminal,
+    CLOSE_TERMINAL, COMMIT_WORK, CommitWork, CommittedWork, FIND_FILES, FindFiles, LIST_FOLDER,
+    LIST_TERMINALS, ListTerminals, LiveAnswer, LiveQuestion, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE,
+    READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, TerminalPlace, WRITE_TERMINAL,
+    WorkspacePath, WorkspacePlace, WriteTerminal,
 };
+use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -41,6 +43,17 @@ impl Runner {
                 let FindFiles { workspace, text, limit } = content(kind, data)?;
                 let place = self.tools.open(workspace).await?;
                 answer(find(place.system.as_ref(), &place.workspace, &text, limit).await?)
+            }
+            COMMIT_WORK => {
+                let CommitWork { workspace, message } = content(kind, data)?;
+                let place = self.tools.open(workspace).await?;
+                let commit = place.system.commit(&place.workspace, &message).await?;
+                answer(CommittedWork { commit: commit.0 })
+            }
+            PUSH_WORK => {
+                let WorkspacePlace { workspace } = content(kind, data)?;
+                let place = self.tools.open(workspace).await?;
+                answer(pushed(place.system.publish(&place.workspace).await?)?)
             }
             OPEN_TERMINAL => answer(terminals.open(content(kind, data)?).await?),
             LIST_TERMINALS => {
@@ -79,6 +92,13 @@ impl Runner {
 fn content<T: DeserializeOwned>(kind: &str, data: Value) -> Result<T> {
     serde_json::from_value(data)
         .map_err(|error| Error::invalid("invalid_question", format!("{kind}: {error}")))
+}
+
+fn pushed(Published { address, line, mut revisions }: Published) -> Result<PushedWork> {
+    let (Some(line), Some(commit)) = (line, revisions.pop()) else {
+        return Err(Error::conflict("nothing_to_push", "There was nothing to push."));
+    };
+    Ok(PushedWork { address, line, commit: commit.0 })
 }
 
 fn answer(value: impl Serialize) -> Result<Value> {

@@ -13,13 +13,14 @@ use crate::{
     },
     pulls_host::PullState,
     pulls_model::{CodeHosts, HostState, Pull, PullDetails},
+    pulls_open::{OpenPull, open_pull},
     pulls_queries,
 };
 
 /// Needs the hub's `CodeHosts` as an extension.
 pub fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new()
-        .routes(routes!(list))
+        .routes(routes!(list, open))
         .routes(routes!(get))
         .routes(routes!(refresh))
         .routes(routes!(link))
@@ -85,6 +86,20 @@ async fn list(
         Ok(pulls)
     })
     .await
+}
+
+/// Open a pull request for the work of a workspace, as the user. Push the work first.
+///
+/// If there is an open one for the same lines, it returns that one, so it is safe to repeat.
+#[utoipa::path(post, path = "/v1/pulls", tag = "pulls", request_body = OpenPull,
+    responses((status = 200, body = Created<PullId>)))]
+async fn open(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(hosts): Extension<CodeHosts>,
+    Body(new, _): Body<OpenPull>,
+) -> Result<Json<Created<PullId>>, Failed> {
+    Ok(Json(Created { id: open_pull(&web.store, &hosts, caller, new).await? }))
 }
 
 /// Get a pull request with its checks, reviews and comments, as they were last read.

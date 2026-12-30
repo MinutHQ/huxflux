@@ -6,6 +6,7 @@ mod github_changes;
 mod github_connection;
 mod github_details;
 mod github_host;
+mod github_open;
 mod github_program;
 mod github_query;
 

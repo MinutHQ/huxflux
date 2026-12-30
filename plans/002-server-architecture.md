@@ -379,10 +379,11 @@ save(workspace, name)                   → keeps the files as they are now
 restore(workspace, saved, keep_as)      → keeps the current ones, then changes them back
 copy_workspace(from, saved, to, line)  → a new workspace with the same commits, base and files
 merge(workspace, revision, into)        → merged, or conflicts by path
-publish
+commit(workspace, message)              → everything that isn't ignored, as one revision
+publish(workspace)                      → sends the line, never over the work of others
 ```
 
-- **Capabilities, not names:** `lines`, `download`, `publish`, `merge` and `save`. No code outside an adapter asks "is this Git?".
+- **Capabilities, not names:** `lines`, `download`, `commit`, `publish`, `merge` and `save`. No code outside an adapter asks "is this Git?".
 - **What is missing limits what is possible, and the user is told.** Without `merge`, a project can have only one worker changing files. Without `publish`, there are no pull requests.
 - **A worker can also work directly in the user's own folder,** if the user chooses that. It uses the branch and changes that are there, only one worker at a time can do it, and the folder is never deleted. Workers started by an agent always get their own workspace. A sandbox has no such folder.
 - **A plain folder is supported too,** with no history: changes are compared with a snapshot taken when the workspace was created. This suits work that isn't code.
@@ -476,9 +477,23 @@ Projects need nothing from the other two tracks. They meet when a project publis
 **Clients:** the desktop app and the phone app. Huxflux in a normal browser is left out for now, and the hub doesn't bundle the web app as today's server does. Its API serves any client, and [relay-client](../packages/relay-client/README.md) already connects web pages, so it can come back when it is needed.
 - **Files are shown, not edited, for now.** An editor would need a rule for a file that an agent changes at the same moment. Proposal: save only if the file is still the version that was opened, and otherwise show both.
 - **A setup script belongs to the repository and is written by the user.** It has the agent's limits. The user chooses whether the first message waits for it. A failed setup is shown and doesn't stop the agent, which can often repair it.
+- **The user commits, pushes and opens pull requests with buttons.** Agents get no tool for it and use their own programs. A commit takes everything that isn't ignored. It uses the user's name and sign-in for Git, but no hooks: an agent can have written those, and they would run outside of its limits. A push never replaces the work of others.
+- **App preview is a proposal, not built yet.** See [below](#app-preview).
 - **A terminal belongs to the user but has the agent's limits.** An agent can leave a script that does more when it runs outside of them. The user can choose a terminal without limits each time.
 
 **Not carried over:** Headroom, Wrapped, server icon generation and feedback. Voice belongs in the apps.
+
+### App preview
+
+A proposal. A page that an agent wrote runs in the user's browser, so it is treated like a stranger's page.
+
+- **Its own origin, always.** Each preview gets its own address, never a path under the app's. Otherwise the page could read the app's storage and call the hub as the user. On the user's computer that is another port. Through the relay it is another domain with a random name for each preview.
+- **Nothing of the hub reaches it.** Opening a preview gives a link that works once and sets a cookie for only that address. The cookie, the hub's tokens and headers about them are removed before a request reaches the program.
+- **A way into the closed network.** A program with limits has no network, so nothing outside can reach its port. `hux` already runs in there and has a socket to the runner. It would also accept connections from the runner to one port that the user chose, and to nothing else.
+- **The user opens a port.** Huxflux can suggest those that programs listen on, but opens none by itself. It closes with the workspace.
+- **Live reload needs WebSockets,** which don't work through the relay today. So the first version is for the same computer or network, and the relay comes after that.
+
+Order: the way into the closed network with tests for what stays closed, then the separate address, then the relay.
 
 ### Token efficiency without a compression proxy
 

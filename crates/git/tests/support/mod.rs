@@ -21,6 +21,11 @@ pub(crate) async fn commit_all(folder: &Path) -> String {
 
 pub(crate) async fn make(folder: PathBuf) {
     git(&folder, &["init", "--quiet", "--initial-branch=main"]).await;
+    for (name, value) in
+        [("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false")]
+    {
+        git(&folder, &["config", name, value]).await;
+    }
     commit_all(&folder).await;
 }
 

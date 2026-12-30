@@ -33,6 +33,7 @@ pub(crate) fn path(repository: &str, page: usize) -> String {
 #[derive(Deserialize)]
 pub(crate) struct Repository {
     pub(crate) full_name: String,
+    pub(crate) default_branch: String,
     #[serde(default)]
     pub(crate) parent: Option<Named>,
 }

@@ -21,6 +21,7 @@ use crate::{
     git_names::{free_line, rename_line},
     git_published::{beginning, other_folders, published, published_files},
     git_saves::{restore, save},
+    git_send::{commit, push},
     git_workspace::{copy, create, remove, since_s, state, use_folder},
 };
 
@@ -36,6 +37,7 @@ impl VersionControl for Git {
             capabilities: &[
                 Capability::Lines,
                 Capability::Download,
+                Capability::Commit,
                 Capability::Publish,
                 Capability::Merge,
                 Capability::Save,
@@ -142,6 +144,16 @@ impl VersionControl for Git {
         line: Option<&str>,
     ) -> Result<()> {
         copy(from, saved, workspace, line).await
+    }
+
+    async fn commit(&self, workspace: &Workspace, message: &str) -> Result<Revision> {
+        self.check(workspace).await?;
+        commit(workspace, message).await
+    }
+
+    async fn publish(&self, workspace: &Workspace) -> Result<Published> {
+        self.check(workspace).await?;
+        push(workspace).await
     }
 
     async fn published(&self, workspace: &Workspace) -> Result<Vec<Published>> {

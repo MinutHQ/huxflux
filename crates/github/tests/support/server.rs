@@ -159,6 +159,8 @@ impl Server {
             (StatusCode::FORBIDDEN, json!({ "message": "API rate limit exceeded" }).to_string(), 0)
         } else if limit_in_body {
             (StatusCode::OK, json!({ "errors": [{ "type": "RATE_LIMITED" }] }).to_string(), 0)
+        } else if *method == Method::POST && path.ends_with("/pulls") {
+            known.open(&path, body, self.clock.now())
         } else if *method == Method::POST {
             known.details(body)
         } else {
@@ -211,7 +213,16 @@ impl Known {
         };
         if parts.next().is_none() {
             let parent = self.parents.get(name).map(|parent| json!({ "full_name": parent }));
-            return (StatusCode::OK, json!({ "full_name": name, "parent": parent }).to_string(), 1);
+            return (
+                StatusCode::OK,
+                json!({ "full_name": name, "parent": parent, "default_branch": "main" }).to_string(),
+                1,
+            );
+        }
+        if let Some(head) = query.strip_prefix("state=open&head=") {
+            let line = head.split('&').next().unwrap().split_once("%3A").unwrap().1.replace("%2F", "/");
+            let same = pulls.iter().filter(|pull| pull.line == line && pull.state == "OPEN");
+            return (StatusCode::OK, Value::from_iter(same.map(|pull| pull.listed(name))).to_string(), 1);
         }
         let number = |key: &str| -> usize {
             let value = query.split('&').find_map(|pair| pair.strip_prefix(key)).unwrap();
@@ -224,6 +235,32 @@ impl Known {
         let listed: Vec<_> =
             pulls.into_iter().skip(size * (page - 1)).take(size).map(|pull| pull.listed(name)).collect();
         (StatusCode::OK, Value::from(listed).to_string(), 1)
+    }
+
+    /// As the documentation of GitHub describes it.
+    fn open(&mut self, path: &str, body: &[u8], now: jiff::Timestamp) -> (StatusCode, String, u32) {
+        let new: Value = serde_json::from_slice(body).unwrap();
+        let name = path.trim_start_matches("repos/").trim_end_matches("/pulls").to_owned();
+        let (owner, line) = new["head"].as_str().unwrap().split_once(':').unwrap();
+        let refused = |message: String| {
+            let problem = json!({ "message": "Validation Failed", "errors": [{ "message": message }] });
+            (StatusCode::UNPROCESSABLE_ENTITY, problem.to_string(), 1)
+        };
+        if line == "nothing" {
+            return refused("No commits between main and nothing".into());
+        }
+        let from = new["head_repo"].as_str().map(|fork| &*format!("{owner}/{fork}").leak());
+        let pulls = self.repositories.get_mut(&name).unwrap();
+        if pulls.iter().any(|pull| pull.line == line && pull.from == from && pull.state == "OPEN") {
+            return refused(format!("A pull request already exists for {owner}:{line}."));
+        }
+        let number = u64::try_from(pulls.len()).unwrap() + 1;
+        let is_draft = new["draft"].as_bool().unwrap();
+        let pull =
+            Pull { from, is_draft, created: now, updated: now, ..super::pull::open(number, line, "c") };
+        let answer = pull.listed(&name).to_string();
+        pulls.push(pull);
+        (StatusCode::CREATED, answer, 1)
     }
 
     fn details(&mut self, body: &[u8]) -> (StatusCode, String, u32) {

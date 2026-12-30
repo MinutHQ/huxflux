@@ -70,6 +70,18 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Merge))
     }
 
+    /// Saves everything that isn't ignored as one revision. Runs nothing that is in the workspace. Fails with
+    /// `nothing_to_commit` if there is nothing new.
+    async fn commit(&self, _workspace: &Workspace, _message: &str) -> Result<Revision> {
+        Err(self.missing(Capability::Commit))
+    }
+
+    /// Sends the current line to where the repository came from. Never replaces the work of others there: that fails
+    /// with `behind`. If everything is there already, it succeeds.
+    async fn publish(&self, _workspace: &Workspace) -> Result<Published> {
+        Err(self.missing(Capability::Publish))
+    }
+
     /// What was sent elsewhere from this workspace, by any program, since it was made. Leaves out the work of others,
     /// also if it was sent from the same repository. An address holds no password.
     async fn published(&self, _workspace: &Workspace) -> Result<Vec<Published>> {
@@ -176,6 +188,8 @@ pub enum Capability {
     /// Work can have a name of its own, such as a branch.
     Lines,
     Download,
+    /// Work can be saved with a message.
+    Commit,
     /// Work can be sent to another place, where others see it.
     Publish,
     /// Work on one line can be put into another.

@@ -427,7 +427,7 @@ webhook(headers, body)          → optional. Verifies the call and says what ch
 - **`merge_pull` names the commit** that was reviewed. If the branch has moved, the merge is refused.
 - **Errors are standard:** `not_found`, `not_signed_in`, `not_allowed`, `rate_limited` with a time to retry, `conflict`, `unsupported`, `unavailable`.
 - **The host's own program does the asking, where there is one.** Requests to GitHub go through the user's `gh`, which adds the sign-in. Huxflux never reads, copies or stores it, as for agents.
-- **So far, only reading is built,** and GitHub is a crate of the hub: `recognise`, `recognise_pull`, `repository`, `changes` and `details` of several pull requests at once. Each answer says what it cost and what is left of the limit. Opening, merging, reviewing, capabilities and webhooks come with the features that use them.
+- **So far, reading and opening are built,** and GitHub is a crate of the hub: `recognise`, `recognise_pull`, `repository`, `changes`, `details` of several pull requests at once, and `open`, which returns the one that is there if it is repeated. Each answer says what it cost and what is left of the limit. The capabilities are `open` and `draft`. Merging, reviewing, more capabilities and webhooks come with the features that use them.
 - **The rules stay in the hub:** what counts as new, what the agent is told, retries, limits and permissions. A plugin only translates, so every host gets the same tested behaviour.
 
 #### Client API

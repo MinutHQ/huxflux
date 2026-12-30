@@ -86,7 +86,7 @@ fn pushed(connection: &Connection, hosts: &CodeHosts, id: WorkspaceId) -> Result
         let text = format!("Huxflux knows no code host for {address}.");
         return Err(Error::conflict("unknown_code_host", text));
     };
-    let host = hosts.0.iter().find(|one| one.describe().id == host).map(Arc::clone);
+    let host = hosts.all().into_iter().find(|one| one.describe().id == host);
     let host = host.ok_or_else(|| Error::conflict("unknown_code_host", "This code host is gone."))?;
     Ok(Pushed { agent, host, repository, line })
 }

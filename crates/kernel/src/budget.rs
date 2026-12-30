@@ -7,7 +7,7 @@ const MINUTE_MS: i64 = 60 * 1000;
 const SHARE: u32 = 5;
 
 /// What a request cost, and how much is left of the limit it counts against.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub struct Used {
     pub cost: u32,
     pub size: u32,

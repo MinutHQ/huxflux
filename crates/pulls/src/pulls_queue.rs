@@ -1,6 +1,6 @@
 //! One queue for each code host. It sends one request at a time, what the user waits for first.
 
-use std::{sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use huxflux_kernel::{Limit, Result, Service, Used, wait_after};
 use huxflux_store::{NewEvent, Store, Tx};
@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use serde_json::json;
 use tokio::{
     sync::broadcast::{Receiver, error::RecvError},
-    task::JoinSet,
+    task::{AbortHandle, JoinSet},
     time::{sleep, timeout},
 };
 use tokio_util::sync::CancellationToken;
@@ -320,16 +320,35 @@ impl Service for PullsService {
     }
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
-        let Self { store, hosts } = *self;
-        // First, because it wakes no queue that has already planned.
-        follow_all(&store, hosts.clone()).await.map_err(|error| anyhow::anyhow!("{error}"))?;
+        let Self { store, mut hosts } = *self;
         let mut queues = JoinSet::new();
-        for host in &hosts.0 {
-            queues.spawn(Queue::new(store.clone(), Arc::clone(host)).run());
-        }
-        tokio::select! {
-            () = stop.cancelled() => Ok(()),
-            Some(ended) = queues.join_next() => Ok(ended?),
+        let mut running: BTreeMap<String, (Description, AbortHandle)> = BTreeMap::new();
+        loop {
+            // First, because it wakes no queue that has already planned.
+            follow_all(&store, hosts.clone()).await.map_err(|error| anyhow::anyhow!("{error}"))?;
+            let all = hosts.all();
+            running.retain(|_, (known, queue)| {
+                let stays = all.iter().any(|host| host.describe() == *known);
+                if !stays {
+                    queue.abort();
+                }
+                stays
+            });
+            for host in all {
+                let about = host.describe();
+                if !running.contains_key(&about.id) {
+                    let queue = queues.spawn(Queue::new(store.clone(), host).run());
+                    running.insert(about.id.clone(), (about, queue));
+                }
+            }
+            tokio::select! {
+                () = stop.cancelled() => return Ok(()),
+                () = hosts.changed() => {}
+                Some(ended) = queues.join_next() => match ended {
+                    Err(error) if error.is_cancelled() => {}
+                    ended => return Ok(ended?),
+                },
+            }
         }
     }
 }

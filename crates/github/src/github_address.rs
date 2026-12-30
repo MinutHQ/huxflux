@@ -2,7 +2,7 @@ use url::Url;
 
 /// The repository at an address, in lower case, because GitHub ignores case.
 pub(crate) fn repository(domain: &str, address: &str) -> Option<String> {
-    let (host, path) = parts(address)?;
+    let (host, path) = split(address)?;
     if !is_ours(domain, &host) {
         return None;
     }
@@ -21,7 +21,8 @@ pub(crate) fn pull(domain: &str, address: &str) -> Option<(String, u64)> {
     Some((repository, number.parse().ok()?))
 }
 
-fn parts(address: &str) -> Option<(String, String)> {
+/// The host and the path of an address in any of the forms that Git takes.
+pub fn split(address: &str) -> Option<(String, String)> {
     let address = address.trim();
     if address.contains("://") {
         let url = Url::parse(address).ok()?;

@@ -64,7 +64,9 @@ impl Courier {
     async fn send(&self, job: Job) -> (huxflux_kernel::NotificationId, Result<(), Failure>) {
         let sending = async {
             let way = self.ways.find(&job.way);
-            let way = way.map_err(|error| Failure::Refused { message: error.message().into() })?;
+            // A plugin can bring it back, for example when the hub has just started.
+            let way =
+                way.map_err(|error| Failure::Later { message: error.message().into(), after_ms: None })?;
             way.send(&job.address, job.id, &job.content).await
         };
         let late = Failure::Later { message: "It took too long.".into(), after_ms: None };

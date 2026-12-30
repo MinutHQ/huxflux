@@ -12,7 +12,7 @@ Decides what the user's devices are told, and when. How a message gets there is 
 | `choose` | What to hear about, for everything, a project or an agent |
 | `set_quiet_hours` | When nothing is sent |
 | `overview` | What the user has set up |
-| `Way`, `Ways` | The standard for a way to send, and those that the hub has |
+| `Way`, `Ways` | The standard for a way to send, and those that the hub has. Plugins can add more while it runs. |
 | `NotificationsService` | Notices what is new and sends it. `Courier` does it one step at a time, for tests |
 | `routes` | Everything under `/v1/notifications` |
 

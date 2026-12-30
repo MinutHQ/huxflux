@@ -5,6 +5,7 @@ use std::sync::Arc;
 use huxflux_kernel::{Error, NotificationId, Result};
 use serde::Serialize;
 use serde_json::Value;
+use tokio::sync::watch::Receiver;
 use utoipa::ToSchema;
 
 use crate::notifications_notice::Content;
@@ -12,7 +13,7 @@ use crate::notifications_notice::Content;
 /// A way to reach a device, such as Web Push.
 #[async_trait::async_trait]
 pub trait Way: Send + Sync + 'static {
-    fn name(&self) -> &'static str;
+    fn name(&self) -> &str;
 
     /// What an app needs before it can give its address, such as a public key.
     fn public_key(&self) -> Option<String> {
@@ -57,21 +58,36 @@ pub struct WayInfo {
     pub public_key: Option<String>,
 }
 
+/// All ways of this hub.
 #[derive(Clone, Default)]
-pub struct Ways(Arc<Vec<Box<dyn Way>>>);
+pub struct Ways {
+    own: Arc<Vec<Arc<dyn Way>>>,
+    added: Option<Receiver<Vec<Arc<dyn Way>>>>,
+}
 
 impl Ways {
     pub fn new(ways: Vec<Box<dyn Way>>) -> Self {
-        Self(Arc::new(ways))
+        Self { own: Arc::new(ways.into_iter().map(Arc::from).collect()), added: None }
     }
 
-    pub(crate) fn find(&self, name: &str) -> Result<&dyn Way> {
+    /// More of them, which can change at any time.
+    #[must_use]
+    pub fn with_added(self, added: Receiver<Vec<Arc<dyn Way>>>) -> Self {
+        Self { added: Some(added), ..self }
+    }
+
+    fn all(&self) -> Vec<Arc<dyn Way>> {
+        let added = self.added.as_ref().map(|added| added.borrow().clone()).unwrap_or_default();
+        self.own.iter().cloned().chain(added).collect()
+    }
+
+    pub(crate) fn find(&self, name: &str) -> Result<Arc<dyn Way>> {
         let unknown = || Error::invalid("unknown_way", "This hub can't send notifications that way.");
-        self.0.iter().find(|way| way.name() == name).map(Box::as_ref).ok_or_else(unknown)
+        self.all().into_iter().find(|way| way.name() == name).ok_or_else(unknown)
     }
 
     pub(crate) fn describe(&self) -> Vec<WayInfo> {
-        let info = |way: &dyn Way| WayInfo { name: way.name().into(), public_key: way.public_key() };
-        self.0.iter().map(|way| info(way.as_ref())).collect()
+        let info = |way: Arc<dyn Way>| WayInfo { name: way.name().into(), public_key: way.public_key() };
+        self.all().into_iter().map(info).collect()
     }
 }

@@ -2,6 +2,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use huxflux_kernel::{AgentId, Error, PullId, Result};
 use serde::{Deserialize, Serialize};
+use tokio::sync::watch::Receiver;
 use utoipa::ToSchema;
 
 use crate::pulls_host::{
@@ -11,15 +12,41 @@ use crate::pulls_host::{
 
 /// The code hosts of this hub. Each has one sign-in.
 #[derive(Clone, Default)]
-pub struct CodeHosts(pub(crate) Vec<Arc<dyn CodeHost>>);
+pub struct CodeHosts {
+    own: Vec<Arc<dyn CodeHost>>,
+    added: Option<Receiver<Vec<Arc<dyn CodeHost>>>>,
+}
 
 impl CodeHosts {
     pub fn new(hosts: Vec<Arc<dyn CodeHost>>) -> Self {
-        Self(hosts)
+        Self { own: hosts, added: None }
+    }
+
+    /// More of them, which can change at any time. They can't take the place of one that is there.
+    #[must_use]
+    pub fn with_added(self, added: Receiver<Vec<Arc<dyn CodeHost>>>) -> Self {
+        Self { added: Some(added), ..self }
+    }
+
+    pub(crate) fn all(&self) -> Vec<Arc<dyn CodeHost>> {
+        let added = self.added.as_ref().map(|added| added.borrow().clone()).unwrap_or_default();
+        let is_new =
+            |host: &Arc<dyn CodeHost>| !self.own.iter().any(|own| own.describe().id == host.describe().id);
+        self.own.iter().cloned().chain(added.into_iter().filter(is_new)).collect()
+    }
+
+    /// Returns once there are others. Never if that can't happen.
+    pub(crate) async fn changed(&mut self) {
+        if let Some(added) = &mut self.added
+            && added.changed().await.is_ok()
+        {
+            return;
+        }
+        std::future::pending::<()>().await;
     }
 
     pub(crate) fn recognise(&self, address: &str) -> Option<(String, String)> {
-        self.0.iter().find_map(|host| Some((host.describe().id, host.recognise(address)?)))
+        self.all().iter().find_map(|host| Some((host.describe().id, host.recognise(address)?)))
     }
 
     /// From the address of a pull request's page.
@@ -29,11 +56,11 @@ impl CodeHosts {
             Some(PullAddress { host: host.describe().id, repository, number })
         };
         let unknown = || Error::invalid("unknown_address", "This isn't a pull request on a known code host.");
-        self.0.iter().find_map(find).ok_or_else(unknown)
+        self.all().iter().find_map(find).ok_or_else(unknown)
     }
 
     pub(crate) fn describe(&self) -> Vec<Description> {
-        self.0.iter().map(|host| host.describe()).collect()
+        self.all().iter().map(|host| host.describe()).collect()
     }
 }
 

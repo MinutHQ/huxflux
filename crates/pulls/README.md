@@ -9,7 +9,7 @@ Pull requests, reviews and checks, for any code host.
 | Item | What it does |
 |---|---|
 | `CodeHost` | The standard that each code host implements, see [004](../../plans/004-protocols.md#code-hosts) |
-| `CodeHosts` | The hosts of this hub |
+| `CodeHosts` | The hosts of this hub. Those of plugins come and go while it runs, and each has its queue only while it is there. |
 | `PullsListener` | Hears from machines what was published, after another listener did |
 | `PullsService` | Asks the hosts. `Queue` does it one step at a time, for tests |
 | `open_pull` | Opens one for the work of a workspace, for the user only |

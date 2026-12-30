@@ -54,7 +54,7 @@ pub enum HostCapability {
     Draft,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct NewPull {
     /// The repository that has the line. Differs from the one it is opened in for a fork.
     pub from: String,
@@ -122,7 +122,7 @@ impl HostErrorKind {
 }
 
 /// Names are in the form that `recognise` returns.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct FoundRepository {
     pub name: String,
     /// The one that a fork was made from.
@@ -131,7 +131,7 @@ pub struct FoundRepository {
     pub main_line: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Changes {
     pub pulls: Vec<Summary>,
     /// Whatever the host needs to answer only with what changed after this.

@@ -23,9 +23,11 @@ async fn a_file_goes_to_an_agent_and_another_one_comes_back() {
     let message = json!({ "text": script, "files": [{ "hash": hash, "name": "a.txt" }] });
     client.post(&format!("/v1/agents/{agent}/messages"), &message).await;
     let transcript = format!("/v1/agents/{agent}/transcript");
-    let entries = until(&client, &transcript, |entries| entries[0]["kind"] == "text").await;
-    assert_eq!(entries[0]["content"]["text"], "[0]a.txt=one");
+    until(&client, &transcript, |entries| entries[0]["kind"] == "text").await;
+    // The text arrives in pieces, and is complete once the turn has ended.
     until(&client, &format!("/v1/agents/{agent}"), |agent| agent["activity"] == "idle").await;
+    let entries = until(&client, &transcript, |_| true).await;
+    assert_eq!(entries[0]["content"]["text"], "[0]a.txt=one");
 
     let files = format!("/v1/agents/{agent}/files");
     client.post(&files, &json!({ "path": "report.txt" })).await;

@@ -119,7 +119,8 @@ async fn renames_conflicts_and_ignored_files() {
     commit_all(folder).await;
     write(&place.repository, "edit.txt", "theirs\n").await;
     commit_all(&place.repository).await;
-    let merge = Command::new("git").current_dir(folder).args(["merge", "main"]).output().await.unwrap();
+    let merge = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "merge", "main"];
+    let merge = Command::new("git").current_dir(folder).args(merge).output().await.unwrap();
     assert!(!merge.status.success());
     let changes = place.changes(&workspace).await;
     let conflicts = changes.iter().filter(|change| change.kind == ChangeKind::Conflicted);

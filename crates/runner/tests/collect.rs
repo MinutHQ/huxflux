@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 
 use huxflux_kernel::{Error, FileHash, WorkspaceId};
 use huxflux_protocol::{COLLECT_FILES, CollectFiles, CollectedFiles};
@@ -147,8 +147,10 @@ async fn a_folder_that_becomes_a_link_at_the_wrong_moment_gives_nothing_away() {
     fs::write(outside.join("a.txt"), "key").await.unwrap();
     place.write("real/a.txt", "fine").await;
     let swapping = swap(&place, outside);
-    let mut fine = 0;
-    for _ in 0..400 {
+    let (mut fine, mut tries) = (0, 0);
+    while tries < 400 || fine == 0 {
+        assert!(tries < 100_000, "it should have been there at times");
+        tries += 1;
         match place.collect(&["shown/a.txt"], 1, 100).await {
             Ok(found) => {
                 assert_eq!(found.files[0].hash, FileHash::of(b"fine"));
@@ -158,6 +160,4 @@ async fn a_folder_that_becomes_a_link_at_the_wrong_moment_gives_nothing_away() {
         }
     }
     swapping.abort();
-    tokio::time::sleep(Duration::from_millis(1)).await;
-    assert!(fine > 0, "it should have been there at times");
 }

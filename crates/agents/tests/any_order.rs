@@ -1,10 +1,11 @@
 //! Random orders of what a user, an agent and a machine can do.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use crate::support::{end, hub, load, ready_agent, send};
 use huxflux_agents::{
-    Activity, Delivery, answer_question, cancel_message, open_questions, stop_agent, waiting_messages,
+    Activity, Delivery, answer_question, cancel_message, change_harness, open_questions, stop_agent,
+    waiting_messages,
 };
 use huxflux_kernel::{AgentId, CommandId, RequestId, TurnId};
 use huxflux_policy::Caller;
@@ -94,7 +95,7 @@ async fn check(hub: &Hub, agent: AgentId, machine: &Machine, trace: &str) {
 }
 
 async fn user_acts(hub: &Hub, agent: AgentId, random: &mut fastrand::Rng, sent: &mut Vec<String>) {
-    match random.u8(..8) {
+    match random.u8(..9) {
         0..=3 => {
             let delivery = if random.bool() { Delivery::NextTurn } else { Delivery::ThisTurn };
             let mark = if delivery == Delivery::NextTurn { "next" } else { "this" };
@@ -104,6 +105,13 @@ async fn user_acts(hub: &Hub, agent: AgentId, random: &mut fastrand::Rng, sent: 
         }
         4 => hub.write(move |tx| stop_agent(tx, Caller::User, agent)).await.unwrap(),
         5 => {
+            let harness = if random.bool() { "claude" } else { "codex" };
+            let change = move |tx: &mut huxflux_store::Tx<'_>| {
+                change_harness(tx, Caller::User, agent, harness, BTreeMap::new())
+            };
+            hub.write(change).await.unwrap();
+        }
+        6 => {
             let waiting = hub.read(move |connection| waiting_messages(connection, agent)).await;
             if let Some(message) = waiting.into_iter().find(|message| message.turn.is_none()) {
                 hub.write(move |tx| cancel_message(tx, Caller::User, message.id)).await.unwrap();

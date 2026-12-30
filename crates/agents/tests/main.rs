@@ -6,6 +6,7 @@ mod answer_approval;
 mod answer_question;
 mod any_order;
 mod cancel_message;
+mod change_harness;
 mod create_agent;
 mod fetch_file;
 mod reactions;

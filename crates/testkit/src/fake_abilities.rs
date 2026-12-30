@@ -19,3 +19,19 @@ pub(crate) fn described(has: impl Fn(&str) -> bool) -> Value {
         "_meta": { "steering": { "supported": !has("no-steering") } },
     })
 }
+
+/// What can be set, and what applies now.
+pub(crate) fn settings(model: &str, mode: &str, fast: bool) -> Value {
+    let models = json!([{ "value": "small", "name": "Small" }, { "value": "large", "name": "Large" }]);
+    let mut ways = vec![json!({ "value": "ask", "name": "Ask" }), json!({ "value": "edit", "name": "Edit" })];
+    if model == "large" {
+        ways.push(json!({ "value": "auto", "name": "Auto" }));
+    }
+    json!([
+        { "id": "how", "category": "mode", "name": "Mode", "type": "select",
+          "currentValue": mode, "options": ways },
+        { "id": "the-model", "category": "model", "name": "Model", "type": "select",
+          "currentValue": model, "options": models },
+        { "id": "fast", "name": "Fast", "type": "boolean", "currentValue": fast },
+    ])
+}

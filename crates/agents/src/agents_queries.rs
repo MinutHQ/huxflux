@@ -1,16 +1,21 @@
-use huxflux_kernel::{AgentId, MachineId, Result, WorkspaceId};
+use huxflux_kernel::{AgentId, Error, MachineId, Result, TurnId, WorkspaceId};
+use huxflux_protocol::Handover;
 use huxflux_tools::{Role, role};
 use huxflux_workspaces::{WorkspaceState, workspace};
 use rusqlite::Connection;
 
 use crate::{
-    agents_files_store, agents_limits_store,
+    agents_entry_store, agents_files_store,
+    agents_handover::{self, MAX_HANDOVER},
+    agents_harness_store, agents_limits_store,
     agents_model::{
         Agent, AgentFile, AgentRecord, Entry, LastTurn, Message, Question, Settings, Turn, activity,
         agent_not_found,
     },
     agents_naming::Naming,
-    agents_naming_store, agents_store,
+    agents_naming_store,
+    agents_sessions::SwitchCost,
+    agents_store,
 };
 
 pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
@@ -47,14 +52,34 @@ pub fn naming(connection: &Connection) -> Result<Naming> {
 
 pub fn settings(connection: &Connection, id: AgentId) -> Result<Settings> {
     let agent = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
-    let own = agents_store::offered(connection, id)?;
+    let own = agents_harness_store::offered(connection, id, &agent.harness)?;
     let offered_to_another = own.is_none();
     let offered = match own {
         Some(own) => Some(own),
-        None => agents_store::offered_to_others(connection, agent.machine, &agent.harness)?,
+        None => agents_harness_store::offered_to_others(connection, agent.machine, &agent.harness)?,
     };
     let offered_to_another = offered_to_another && offered.is_some();
     Ok(Settings { chosen: agent.settings, offered, offered_to_another })
+}
+
+/// What the next turn costs with this harness if nothing is in its cache. By default, with the current one, such as
+/// after a change of model.
+pub fn switch_cost(connection: &Connection, id: AgentId, harness: Option<&str>) -> Result<SwitchCost> {
+    let agent = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
+    let harness = harness.unwrap_or(&agent.harness);
+    let known = agents_harness_store::session(connection, id, harness)?.opened();
+    let entries = agents_entry_store::entries_since(connection, id, known.seen, None)?;
+    Ok(known.cost(agents_handover::handover(&entries, MAX_HANDOVER).text.len()))
+}
+
+/// What the machine passes on at the start of this turn.
+pub(crate) fn handover(connection: &Connection, machine: MachineId, turn: TurnId) -> Result<Handover> {
+    let turn = agents_store::turn_on(connection, machine, turn)?
+        .filter(|turn| turn.handover && !turn.state.has_ended())
+        .ok_or_else(|| Error::not_found("no_handover", "There is nothing to hand over for this turn."))?;
+    let known = agents_harness_store::session(connection, turn.agent, &turn.harness)?;
+    let entries = agents_entry_store::entries_since(connection, turn.agent, known.seen, Some(turn.id))?;
+    Ok(agents_handover::handover(&entries, MAX_HANDOVER))
 }
 
 /// In the order in which they will be sent.
@@ -109,7 +134,7 @@ pub fn transcript(
     before: Option<u64>,
     limit: u32,
 ) -> Result<Vec<Entry>> {
-    agents_store::entries(connection, agent, before, limit)
+    agents_entry_store::entries(connection, agent, before, limit)
 }
 
 fn connected_machines(connection: &Connection) -> Result<Vec<MachineId>> {

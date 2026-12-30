@@ -33,7 +33,7 @@ use tokio_util::sync::CancellationToken;
 
 pub(crate) const SOON: Duration = Duration::from_secs(20);
 
-fn fake(name: &str, quirks: &str) -> Harness {
+pub(crate) fn fake(name: &str, quirks: &str) -> Harness {
     Harness {
         name: name.into(),
         title: "Fake".into(),

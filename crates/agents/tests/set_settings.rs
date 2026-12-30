@@ -73,7 +73,12 @@ async fn a_choice_is_checked_against_what_the_harness_offers() {
     let hub = hub();
     let (agent, mut runner) = ready_agent(&hub).await;
     let set = async |changes| set(&hub, Caller::User, agent, changes).await;
-    runner.say(AGENT_SETTINGS, &AgentSettings { agent, settings: offer("small", "ask") }).await;
+    runner
+        .say(
+            AGENT_SETTINGS,
+            &AgentSettings { agent, harness: "claude".into(), settings: offer("small", "ask") },
+        )
+        .await;
     assert_eq!(set(json!({ "mode": "wild" })).await, Err("invalid_setting"));
     assert_eq!(set(json!({ "mood": "good" })).await, Err("unknown_setting"));
     assert_eq!(set(json!({ "how": "edit", "mode": "wild", "model": "small" })).await, Err("invalid_setting"));
@@ -88,7 +93,7 @@ async fn a_choice_is_checked_against_what_the_harness_offers() {
     assert_eq!(set(json!({ "mode": null, "m": null })).await, Ok(()));
     assert_eq!(chosen(&hub, agent).await, json!({}));
 
-    runner.say(AGENT_SETTINGS, &AgentSettings { agent, settings: json!([]) }).await;
+    runner.say(AGENT_SETTINGS, &AgentSettings { agent, harness: "claude".into(), settings: json!([]) }).await;
     assert_eq!(set(json!({ "mode": "ask" })).await, Err("unknown_setting"), "this harness has none");
 }
 
@@ -97,7 +102,12 @@ async fn a_name_chosen_before_the_list_was_known_is_replaced() {
     let hub = hub();
     let (agent, mut runner) = ready_agent(&hub).await;
     set(&hub, Caller::User, agent, json!({ "mode": "ask" })).await.unwrap();
-    runner.say(AGENT_SETTINGS, &AgentSettings { agent, settings: offer("small", "ask") }).await;
+    runner
+        .say(
+            AGENT_SETTINGS,
+            &AgentSettings { agent, harness: "claude".into(), settings: offer("small", "ask") },
+        )
+        .await;
     set(&hub, Caller::User, agent, json!({ "how": "edit" })).await.unwrap();
     assert_eq!(chosen(&hub, agent).await, json!({ "how": "edit" }));
 }
@@ -107,8 +117,18 @@ async fn what_there_is_to_choose_is_shown_before_the_first_turn() {
     let hub = hub();
     let (first, mut runner) = ready_agent(&hub).await;
     assert_eq!(load(&hub, first).await.offered, None);
-    runner.say(AGENT_SETTINGS, &AgentSettings { agent: first, settings: offer("small", "ask") }).await;
-    runner.say(AGENT_SETTINGS, &AgentSettings { agent: first, settings: offer("small", "ask") }).await;
+    runner
+        .say(
+            AGENT_SETTINGS,
+            &AgentSettings { agent: first, harness: "claude".into(), settings: offer("small", "ask") },
+        )
+        .await;
+    runner
+        .say(
+            AGENT_SETTINGS,
+            &AgentSettings { agent: first, harness: "claude".into(), settings: offer("small", "ask") },
+        )
+        .await;
     let known = load(&hub, first).await;
     assert_eq!((known.offered, known.offered_to_another), (Some(offer("small", "ask")), false));
     let changed = hub.events_about(&format!("agent:{first}")).await;
@@ -131,6 +151,11 @@ async fn a_machine_can_only_report_about_its_own_agents() {
     let (agent, _runner) = ready_agent(&hub).await;
     let other = hub.pair().await;
     let mut other = hub.connect(other).await;
-    other.say(AGENT_SETTINGS, &AgentSettings { agent, settings: offer("small", "ask") }).await;
+    other
+        .say(
+            AGENT_SETTINGS,
+            &AgentSettings { agent, harness: "claude".into(), settings: offer("small", "ask") },
+        )
+        .await;
     assert_eq!(load(&hub, agent).await.offered, None);
 }

@@ -206,6 +206,96 @@
         }
       }
     },
+    "/v1/agents/{id}/harness": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Find out how much a harness would have to read again after a change of harness or model.",
+        "description": "Show it before the change. The harness's own instructions are not included.",
+        "operationId": "get_switch_cost",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "harness",
+            "in": "query",
+            "description": "Without it, the current one, such as before a change of model.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_SwitchCost"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Continue with another harness from the next turn on. It gets the whole conversation.",
+        "operationId": "switch_harness",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchHarness"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/messages": {
       "post": {
         "tags": [
@@ -5687,6 +5777,46 @@
           }
         }
       },
+      "Snapshot_SwitchCost": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What a harness reads again on its next turn, because none of it is in a cache.",
+            "required": [
+              "handover_tokens"
+            ],
+            "properties": {
+              "handover_tokens": {
+                "type": "integer",
+                "format": "int64",
+                "description": "The part that is handed over. This is an estimate, of about four bytes per token.",
+                "minimum": 0
+              },
+              "tokens": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Everything. Missing if the harness didn't say how long its own session is.",
+                "minimum": 0
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_TaskDetails": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -7109,6 +7239,49 @@
               "$ref": "#/components/schemas/FileToUpload"
             },
             "description": "At most 100."
+          }
+        }
+      },
+      "SwitchCost": {
+        "type": "object",
+        "description": "What a harness reads again on its next turn, because none of it is in a cache.",
+        "required": [
+          "handover_tokens"
+        ],
+        "properties": {
+          "handover_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The part that is handed over. This is an estimate, of about four bytes per token.",
+            "minimum": 0
+          },
+          "tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Everything. Missing if the harness didn't say how long its own session is.",
+            "minimum": 0
+          }
+        }
+      },
+      "SwitchHarness": {
+        "type": "object",
+        "required": [
+          "harness"
+        ],
+        "properties": {
+          "harness": {
+            "type": "string"
+          },
+          "settings": {
+            "type": "object",
+            "description": "For this harness, by ID or category, such as `model`. What was chosen for it before stays.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           }
         }
       },

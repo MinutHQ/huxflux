@@ -1,0 +1,106 @@
+//! The transcript.
+
+use huxflux_kernel::{AgentId, EntryId, Result, TurnId};
+use rusqlite::{Connection, params};
+use serde_json::Value;
+
+use crate::{
+    agents_model::Entry,
+    agents_rows::entry_row,
+    agents_store::{many, one},
+};
+
+/// False if this turn has no such entry.
+pub(crate) fn replace_entry(
+    connection: &Connection,
+    turn: TurnId,
+    id: EntryId,
+    kind: &str,
+    content: &Value,
+) -> Result<bool> {
+    let sql = "UPDATE agents_entries SET content = ?3
+               WHERE id = ?1 AND turn = ?2 AND kind = ?4 AND content IS NOT NULL";
+    let changed =
+        connection.execute(sql, [&id.to_string(), &turn.to_string(), &content.to_string(), kind])?;
+    if changed > 0 {
+        connection.execute("DELETE FROM agents_entry_text WHERE entry = ?1", [id.to_string()])?;
+    }
+    Ok(changed > 0)
+}
+
+/// False if this turn has no such entry with text.
+pub(crate) fn add_text(connection: &Connection, turn: TurnId, id: EntryId, text: &str) -> Result<bool> {
+    let added = connection.execute(
+        "INSERT INTO agents_entry_text (entry, text) SELECT id, ?3 FROM agents_entries
+         WHERE id = ?1 AND turn = ?2 AND json_type(content, '$.text') = 'text'",
+        [&id.to_string(), &turn.to_string(), text],
+    )?;
+    Ok(added > 0)
+}
+
+/// False if the ID was used before.
+pub(crate) fn add_entry(
+    connection: &Connection,
+    agent: AgentId,
+    turn: TurnId,
+    id: EntryId,
+    kind: &str,
+    content: Option<&Value>,
+) -> Result<bool> {
+    let added = connection.execute(
+        "INSERT INTO agents_entries (id, agent, turn, kind, content) VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT DO NOTHING",
+        params![id.to_string(), agent.to_string(), turn.to_string(), kind, content.map(Value::to_string)],
+    )?;
+    Ok(added > 0)
+}
+
+/// Text that came in pieces is joined, and a message has what was sent.
+const ENTRY: &str = "SELECT e.position, e.id, e.turn, e.kind,
+    coalesce(
+        (SELECT json_set(e.content, '$.text',
+            json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))
+         FROM agents_entry_text t WHERE t.entry = e.id HAVING count(*) > 0),
+        e.content,
+        json_object('text', m.text, 'files', json(m.files), 'author', m.author,
+            'approval', m.approval, 'about', m.about)
+    ) AS content
+    FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id";
+
+/// What came after the entry at `after`, oldest first. Leaves out one turn.
+pub(crate) fn entries_since(
+    connection: &Connection,
+    agent: AgentId,
+    after: u64,
+    except: Option<TurnId>,
+) -> Result<Vec<Entry>> {
+    let sql =
+        format!("{ENTRY} WHERE e.agent = ?1 AND e.position > ?2 AND e.turn IS NOT ?3 ORDER BY e.position");
+    many(connection, &sql, params![agent.to_string(), after, except.map(|id| id.to_string())], entry_row)
+}
+
+/// The position of the newest entry, or 0.
+pub(crate) fn newest(connection: &Connection, agent: AgentId) -> Result<u64> {
+    let sql = "SELECT coalesce(max(position), 0) AS newest FROM agents_entries WHERE agent = ?1";
+    let newest = one(connection, sql, [agent.to_string()], |row| row.get("newest"))?;
+    Ok(newest.unwrap_or_default())
+}
+
+/// Whether the agent said or did anything in this turn. A notice comes from its machine.
+pub(crate) fn has_reply(connection: &Connection, turn: TurnId) -> Result<bool> {
+    let sql = "SELECT 1 FROM agents_entries WHERE turn = ?1 AND kind NOT IN ('message', 'notice') LIMIT 1";
+    Ok(one(connection, sql, [turn.to_string()], |_| Ok(()))?.is_some())
+}
+
+/// Newest first.
+pub(crate) fn entries(
+    connection: &Connection,
+    agent: AgentId,
+    before: Option<u64>,
+    limit: u32,
+) -> Result<Vec<Entry>> {
+    let sql = format!(
+        "{ENTRY} WHERE e.agent = ?1 AND (?2 IS NULL OR e.position < ?2) ORDER BY e.position DESC LIMIT ?3"
+    );
+    many(connection, &sql, params![agent.to_string(), before, limit], entry_row)
+}

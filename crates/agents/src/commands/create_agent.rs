@@ -73,7 +73,6 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
             Caller::User => None,
             Caller::Agent(subject) => Some(subject.agent),
         },
-        session: None,
         settings: new.settings,
     };
     agents_store::add_agent(tx.connection(), &agent)?;

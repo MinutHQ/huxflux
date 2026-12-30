@@ -86,6 +86,7 @@ fn start_turn(folder: &TempDir, text: &str) -> StartTurn {
         workspace: WorkspaceId::generate(),
         folder: folder.path().to_str().unwrap().into(),
         session: None,
+        handover: false,
         settings: BTreeMap::new(),
         tools: Vec::new(),
         message: Input { id: EntryId::generate(), text: text.into(), files: Vec::new() },

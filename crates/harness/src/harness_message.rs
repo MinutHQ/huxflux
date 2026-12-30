@@ -12,6 +12,8 @@ const MAX_IMAGE: u64 = 3_750_000;
 /// What an agent gets to read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Message {
+    /// Comes first, as a block of its own, so that the user's text stays as it is.
+    pub before: String,
     pub text: String,
     pub files: Vec<AttachedFile>,
 }
@@ -28,7 +30,7 @@ pub struct AttachedFile {
 
 impl From<&str> for Message {
     fn from(text: &str) -> Self {
-        Self { text: text.into(), files: Vec::new() }
+        Self { text: text.into(), ..Self::default() }
     }
 }
 
@@ -36,6 +38,9 @@ impl Message {
     /// As content blocks of ACP. What the agent can't look at, it gets as a link to the file.
     pub(crate) async fn blocks(&self, can_see: bool) -> Result<Value> {
         let mut blocks = Vec::new();
+        if !self.before.is_empty() {
+            blocks.push(json!({ "type": "text", "text": self.before }));
+        }
         if !self.text.is_empty() || self.files.is_empty() {
             blocks.push(json!({ "type": "text", "text": self.text }));
         }
@@ -75,13 +80,19 @@ mod tests {
         let link =
             |file: &AttachedFile| json!({ "type": "resource_link", "name": file.name, "uri": uri(file) });
         let image = json!({ "type": "image", "mimeType": "image/png", "data": "AAAA", "uri": uri(&small) });
-        let message =
-            Message { text: "look".into(), files: vec![small.clone(), large.clone(), other.clone()] };
+        let message = Message {
+            text: "look".into(),
+            files: vec![small.clone(), large.clone(), other.clone()],
+            ..Message::default()
+        };
         let text = json!({ "type": "text", "text": "look" });
         assert_eq!(message.blocks(true).await.unwrap(), json!([text, image, link(&large), link(&other)]));
         assert_eq!(message.blocks(false).await.unwrap()[1], link(&small));
-        let only_file = Message { text: String::new(), files: vec![other.clone()] };
+        let only_file = Message { files: vec![other.clone()], ..Message::default() };
         assert_eq!(only_file.blocks(true).await.unwrap(), json!([link(&other)]));
+        let first = json!({ "type": "text", "text": "earlier" });
+        let continued = Message { before: "earlier".into(), ..Message::from("look") };
+        assert_eq!(continued.blocks(true).await.unwrap(), json!([first, text]));
         assert_eq!(Message::from("").blocks(true).await.unwrap(), json!([{ "type": "text", "text": "" }]));
     }
 }

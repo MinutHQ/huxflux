@@ -126,22 +126,10 @@ impl Agent {
     }
 
     fn settings(&self) -> Value {
-        let models = json!([{ "value": "small", "name": "Small" }, { "value": "large", "name": "Large" }]);
         if self.has("no-settings") {
             return Value::Null;
         }
-        let mut ways =
-            vec![json!({ "value": "ask", "name": "Ask" }), json!({ "value": "edit", "name": "Edit" })];
-        if self.model == "large" {
-            ways.push(json!({ "value": "auto", "name": "Auto" }));
-        }
-        json!([
-            { "id": "how", "category": "mode", "name": "Mode", "type": "select",
-              "currentValue": self.mode, "options": ways },
-            { "id": "the-model", "category": "model", "name": "Model", "type": "select",
-              "currentValue": self.model, "options": models },
-            { "id": "fast", "name": "Fast", "type": "boolean", "currentValue": self.fast },
-        ])
+        fake_abilities::settings(&self.model, &self.mode, self.fast)
     }
 
     fn handle(&mut self, message: &Value) {
@@ -204,6 +192,7 @@ impl Agent {
             "mode" => Some(self.mode.clone()),
             "folder" => Some(std::env::current_dir().unwrap().to_str().unwrap().into()),
             "tools" => Some(fake_tools::list(self.server())),
+            "before" => Some(fake_prompt::before(&self.prompt).into()),
             "note" => Some(fake_prompt::note(&self.prompt).into()),
             "files" => Some(fake_prompt::files(&self.prompt)),
             "folders" => Some(self.session["additionalDirectories"].to_string()),
@@ -221,6 +210,10 @@ impl Agent {
             }
             "update" => {
                 Self::update("ses-1", &serde_json::from_str(rest).unwrap());
+            }
+            "used" => {
+                let update = json!({ "sessionUpdate": "usage_update", "used": rest.parse::<u64>().unwrap() });
+                Self::update("ses-1", &update);
             }
             "subagent" => {
                 let update = json!({ "sessionUpdate": "agent_message_chunk",

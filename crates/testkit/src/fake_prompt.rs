@@ -10,7 +10,12 @@ use serde_json::Value;
 
 /// A message without text asks for its files.
 pub(crate) fn text(prompt: &Value) -> &str {
-    prompt[0]["text"].as_str().unwrap_or("files")
+    prompt.as_array().unwrap().iter().rev().find_map(|block| block["text"].as_str()).unwrap_or("files")
+}
+
+/// What came before the message, such as an earlier conversation.
+pub(crate) fn before(prompt: &Value) -> &str {
+    if prompt[1]["text"].is_string() { prompt[0]["text"].as_str().unwrap() } else { "" }
 }
 
 /// The steps, without what was added in brackets.

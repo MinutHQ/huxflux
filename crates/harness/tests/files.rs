@@ -9,7 +9,7 @@ async fn files_arrive_in_the_form_that_the_agent_can_use() {
     let path = folder.path().join("a b.gif");
     tokio::fs::write(&path, "GIF").await.unwrap();
     let file = AttachedFile { path, name: "a.gif".into(), image_type: Some("image/gif".into()) };
-    let message = |text: &str| Message { text: text.into(), files: vec![file.clone()] };
+    let message = |text: &str| Message { text: text.into(), files: vec![file.clone()], ..Message::default() };
     for (quirks, seen) in [("", "image/gif R0lG"), ("blind", "a.gif=GIF")] {
         let mut talk = talk(quirks).await;
         talk.session.prompt(message("files\nwait")).await.unwrap();

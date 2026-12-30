@@ -56,3 +56,23 @@ async fn a_message_survives_the_upgrade_from_every_earlier_version() {
         assert_eq!((found.id, found.text.as_str(), found.about), (message, "hi", None));
     }
 }
+
+#[tokio::test]
+async fn a_conversation_continues_after_the_upgrade() {
+    let all = huxflux_agents::MIGRATIONS;
+    let agent = AgentId::generate();
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("hub.db");
+    let sql = format!(
+        "INSERT INTO agents (id, name, harness, machine, workspace, session, settings, offered_settings)
+         VALUES ('{agent}', 'a', 'h', 'm', 'w', 's', '{{\"model\":1}}', '[2]');
+         INSERT INTO agents_entries (position, id, agent, turn, kind) VALUES (7, 'e', '{agent}', 't', 'text');
+         INSERT INTO agents_turns (id, agent, message, state, start_command) VALUES ('t', '{agent}', 'm', 'working', 'c');"
+    );
+    open(&path, &all[..7], sql, agent).await;
+    let check = "CREATE TEMP TABLE found (ok INTEGER CHECK (ok = 1));
+        INSERT INTO found SELECT count(*) FROM agents_harnesses WHERE harness = 'h' AND session = 's'
+            AND seen = 7 AND settings = '{\"model\":1}' AND offered_settings = '[2]';
+        INSERT INTO found SELECT count(*) FROM agents_turns WHERE harness = 'h' AND handover = 0;";
+    open(&path, all, check.into(), agent).await;
+}

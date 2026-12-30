@@ -17,7 +17,7 @@ use crate::{
 
 /// A program that is running.
 pub(crate) struct Program {
-    harness: String,
+    pub(crate) harness: String,
     folder: String,
     pub(crate) session: Arc<Session>,
     pub(crate) outputs: mpsc::Receiver<Output>,

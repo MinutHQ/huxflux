@@ -105,6 +105,7 @@ pub(crate) fn routes(
         .merge(open)
         .route("/v1/openapi.json", axum::routing::get(async move || Json(api)))
         .merge(huxflux_machines::runner_routes(listener, timing))
+        .merge(huxflux_agents::machine_routes())
         .merge(huxflux_tools::routes(tools))
         .fallback(not_found)
         .method_not_allowed_fallback(wrong_method)

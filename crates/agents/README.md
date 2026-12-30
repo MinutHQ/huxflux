@@ -21,10 +21,12 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `set_limits`, `check_room` | How many workers of a project work at once, how many tokens it may use, and if it is paused |
 | `limits`, `tokens_of_project`, `busy_workers` | The limits, and what is used of them |
 | `last_reply`, `user_message` | What an agent said last, and proof that the user wrote something |
+| `change_harness` | Continues with another coding agent from the next turn |
+| `switch_cost` | How much a harness would have to read again after such a change |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
 | `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `naming`, `is_active` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`.
 
 ## Rules
 
@@ -49,6 +51,15 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - The number of workers limits what leaders start and write to, and what the user starts in the project. A message from the user to a worker always goes through.
 - While a project is paused or has used its tokens, no turn starts, for the leader either. Turns that run go on, and messages wait.
 - Tokens count for the project the agent was in at that time. Those read from the provider's prompt cache are counted apart and don't use up the limit.
+
+## Changing harness
+
+- Each harness that an agent used has a row with its session, its settings and the newest entry it knows. Before a turn, everything newer is handed over. So a new harness gets all of it, and an earlier one gets what it missed.
+- What was said is handed over word for word, in a block before the user's message, which stays as it was written. Each tool call is one line. What it returned is in a file next to the attached files.
+- The text is at most 240 KB, about 60,000 tokens. Beyond that, the agent's oldest replies are only in the file. The user's messages always stay, however long they are.
+- If a turn fails before the agent says anything, the handover may be lost, so it is sent again.
+- `switch_cost` adds the length that the harness itself reported and an estimate for the handover, at four bytes per token. It doesn't include the harness's own instructions, and nothing is known about the price.
+- A command of the harness, such as `/compact`, doesn't work in the first message after a change, because the handover comes before it.
 
 ## Names
 

@@ -4,20 +4,23 @@ use huxflux_machines::{Listener, send_command};
 use huxflux_policy::Caller;
 use huxflux_protocol::{
     AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE, COMMAND_FAILED,
-    Failure, Outcome, RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY,
-    TURN_TEXT, TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText,
-    TurnTokens, TurnWithdrawn,
+    Failure, Outcome, RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn, TURN_ASKED, TURN_CONTEXT,
+    TURN_ENDED, TURN_ENTRY, TURN_TEXT, TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnContext, TurnEnded,
+    TurnEntry, TurnStarted, TurnText, TurnTokens, TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{role, save_token};
 
 use crate::{
+    agents_entry_store,
     agents_files::{fetched, store_images},
     agents_flow::{change_turn, deliver, start_next, workspace_changed},
+    agents_harness_store,
     agents_limits::Tokens,
     agents_limits_store,
     agents_model::{Question, Turn, agent_not_found},
     agents_naming_flow::{answered, titled},
+    agents_sessions::HarnessSession,
     agents_store,
     agents_turn::{Change, TurnState},
 };
@@ -48,6 +51,7 @@ impl Listener for AgentsListener {
             (TURN_TOKENS, _) => tokens_used(tx, machine, &event.content()?),
             (TURN_ENDED, _) => ended(tx, machine, event.content()?),
             (AGENT_SETTINGS, _) => offered(tx, machine, &event.content()?),
+            (TURN_CONTEXT, _) => context(tx, machine, &event.content()?),
             (AGENT_TITLE, _) => titled(tx, machine, &event.content()?),
             (AGENT_TOKEN, _) => token(tx, machine, &event.content()?),
             (RUNNING, _) => compare(tx, machine, &event.content()?),
@@ -87,7 +91,9 @@ fn command_ended(tx: &mut Tx<'_>, machine: MachineId, command: CommandId, event:
 
 fn started(tx: &mut Tx<'_>, turn: &Turn, started: &TurnStarted) -> Result<()> {
     if let Some(session) = &started.session {
-        agents_store::save_session(tx.connection(), turn.agent, session)?;
+        let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
+        let known = HarnessSession { session: Some(session.clone()), ..known };
+        agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &known)?;
     }
     if let Some(message) = agents_store::message(tx.connection(), turn.message)? {
         deliver(tx, &message, turn.id)?;
@@ -99,20 +105,26 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
     let turn = active(tx, machine, entry.turn)?;
     store_images(tx, files, &mut entry.content, &entry.id.to_string())?;
     let content = Some(&entry.content);
-    let kind =
-        if agents_store::add_entry(tx.connection(), turn.agent, turn.id, entry.id, &entry.kind, content)? {
-            "entry.added"
-        } else if agents_store::replace_entry(
-            tx.connection(),
-            turn.id,
-            entry.id,
-            &entry.kind,
-            &entry.content,
-        )? {
-            "entry.changed"
-        } else {
-            return Err(duplicate());
-        };
+    let kind = if agents_entry_store::add_entry(
+        tx.connection(),
+        turn.agent,
+        turn.id,
+        entry.id,
+        &entry.kind,
+        content,
+    )? {
+        "entry.added"
+    } else if agents_entry_store::replace_entry(
+        tx.connection(),
+        turn.id,
+        entry.id,
+        &entry.kind,
+        &entry.content,
+    )? {
+        "entry.changed"
+    } else {
+        return Err(duplicate());
+    };
     tx.publish(NewEvent {
         topic: format!("agent:{}", turn.agent),
         kind,
@@ -123,7 +135,7 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
 
 fn add_text(tx: &mut Tx<'_>, machine: MachineId, more: &TurnText) -> Result<()> {
     let turn = active(tx, machine, more.turn)?;
-    if !agents_store::add_text(tx.connection(), turn.id, more.id, &more.text)? {
+    if !agents_entry_store::add_text(tx.connection(), turn.id, more.id, &more.text)? {
         return Err(Error::not_found("entry_not_found", "This turn has no such text."));
     }
     tx.publish(NewEvent {
@@ -192,10 +204,17 @@ fn ended(tx: &mut Tx<'_>, machine: MachineId, ended: TurnEnded) -> Result<()> {
 }
 
 fn offered(tx: &mut Tx<'_>, machine: MachineId, now: &AgentSettings) -> Result<()> {
-    if agents_store::save_offered(tx.connection(), machine, now.agent, &now.settings)? {
+    if agents_harness_store::save_offered(tx.connection(), machine, now.agent, &now.harness, &now.settings)? {
         settings_changed(tx, now.agent, None)?;
     }
     Ok(())
+}
+
+fn context(tx: &mut Tx<'_>, machine: MachineId, now: &TurnContext) -> Result<()> {
+    let turn = active(tx, machine, now.turn)?;
+    let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
+    let known = HarnessSession { tokens: Some(now.tokens), ..known };
+    agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &known)
 }
 
 /// Without this check, a machine could act as an agent on another one.

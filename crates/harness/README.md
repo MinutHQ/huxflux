@@ -33,6 +33,7 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 - One program runs one conversation. It ends when the `Session` is dropped, and is killed if it doesn't.
 - Models, effort and permission modes come from the agent as settings, so there is no list of models here.
 - `Start::tools` is an MCP server for the conversation. Its token goes to the program through its input, never on a command line, and is hidden in what the program says. `Session::takes_tools` tells whether the program can use one.
+- `Message::before` is a block before the user's text, such as an earlier conversation.
 - An image goes to the model if the agent takes images and it is under 3.75 MB. Any other file is a link to its place on the machine.
 - What the agent can do is read from its first answer, never from its name.
 

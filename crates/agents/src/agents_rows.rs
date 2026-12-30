@@ -49,7 +49,6 @@ pub(crate) fn agent_row(row: &Row<'_>) -> rusqlite::Result<AgentRecord> {
         machine: id(row, "machine")?,
         workspace: id(row, "workspace")?,
         started_by: optional_id(row, "started_by")?,
-        session: row.get("session")?,
         settings: serde_json::from_str(&row.get::<_, String>("settings")?).map_err(broken)?,
     })
 }
@@ -76,6 +75,8 @@ pub(crate) fn turn_row(row: &Row<'_>) -> rusqlite::Result<Turn> {
         message: id(row, "message")?,
         state: state_of(row, "state", &TurnState::ALL, TurnState::as_str)?,
         confirmed: row.get("confirmed")?,
+        harness: row.get("harness")?,
+        handover: row.get("handover")?,
         failure: code.zip(message).map(|(code, message)| Failure { code, message }),
     })
 }

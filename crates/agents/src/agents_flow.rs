@@ -9,9 +9,11 @@ use huxflux_tools::tool_names;
 use huxflux_workspaces::{Workspace, WorkspaceState, workspace};
 
 use crate::{
+    agents_entry_store, agents_harness_store,
     agents_limits::is_held,
     agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
     agents_naming_flow::{first_message, name_line, turn_ended},
+    agents_sessions::TurnResult,
     agents_store,
     agents_turn::{Change, TurnState, next},
 };
@@ -86,6 +88,8 @@ pub(crate) fn start_next(tx: &mut Tx<'_>, agent: AgentId) -> Result<()> {
             message: message.id,
             state: TurnState::Queued,
             confirmed: false,
+            harness: String::new(),
+            handover: false,
             failure: None,
         };
         save_and_publish(tx, &turn)?;
@@ -115,20 +119,25 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
     };
     let message = agents_store::message(tx.connection(), turn.message)?
         .ok_or_else(|| Error::not_found("message_not_found", "The turn's message is missing."))?;
+    let known = agents_harness_store::session(tx.connection(), agent.id, &agent.harness)?.opened();
+    let handover = known.needs_handover(agents_entry_store::newest(tx.connection(), agent.id)?);
+    agents_harness_store::save_session(tx.connection(), agent.id, &agent.harness, &known)?;
     let start = StartTurn {
         turn: turn.id,
         agent: agent.id,
         harness: agent.harness.clone(),
         workspace: agent.workspace,
         folder,
-        session: agent.session.clone(),
+        session: known.session,
+        handover,
         settings: agent.settings.clone(),
         tools: tool_names(tx.connection(), agent.id)?,
         message: input(message),
     };
     let command = send_command(tx, agent.machine, START_TURN, serde_json::to_value(start)?)?;
-    agents_store::set_start_command(tx.connection(), turn.id, command)?;
-    apply(tx, turn, Change::Sent, None).map(drop)
+    agents_store::set_start(tx.connection(), turn.id, command, &agent.harness, handover)?;
+    let turn = Turn { harness: agent.harness.clone(), handover, ..turn.clone() };
+    apply(tx, &turn, Change::Sent, None).map(drop)
 }
 
 pub(crate) fn workspace_changed(tx: &mut Tx<'_>, workspace: &Workspace) -> Result<()> {
@@ -155,7 +164,7 @@ pub(crate) fn deliver(tx: &mut Tx<'_>, message: &Message, turn: TurnId) -> Resul
     if message.state != MessageState::Waiting {
         return Ok(());
     }
-    agents_store::add_entry(tx.connection(), message.agent, turn, message.id, "message", None)?;
+    agents_entry_store::add_entry(tx.connection(), message.agent, turn, message.id, "message", None)?;
     set_message_state(tx, message, MessageState::Delivered)
 }
 
@@ -187,9 +196,30 @@ fn apply(tx: &mut Tx<'_>, turn: &Turn, change: Change, failure: Option<Failure>)
         publish(tx, &turn)?;
     }
     if state.has_ended() {
+        remember(tx, &turn)?;
         settle_messages(tx, &turn)?;
     }
     Ok(turn)
+}
+
+/// What the harness knows now.
+fn remember(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
+    if !turn.confirmed {
+        return Ok(());
+    }
+    let result = TurnResult {
+        handover: turn.handover,
+        finished: turn.state == TurnState::Finished,
+        replied: agents_entry_store::has_reply(tx.connection(), turn.id)?,
+    };
+    let newest = agents_entry_store::newest(tx.connection(), turn.agent)?;
+    let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
+    agents_harness_store::save_session(
+        tx.connection(),
+        turn.agent,
+        &turn.harness,
+        &known.after(result, newest),
+    )
 }
 
 /// The message that started the turn is not tried again, or a failure would repeat forever.

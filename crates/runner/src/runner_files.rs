@@ -7,8 +7,8 @@ use std::{
 };
 
 use huxflux_harness::{AttachedFile, Message};
-use huxflux_kernel::{Error, FileHash, FileHasher, Result, Token, WorkspaceId};
-use huxflux_protocol::{Attachment, FetchFile, Input};
+use huxflux_kernel::{Error, FileHash, FileHasher, Result, Token, TurnId, WorkspaceId};
+use huxflux_protocol::{Attachment, FetchFile, Handover, Input, StartTurn};
 use reqwest::{
     Client, Method, RequestBuilder, Response, StatusCode,
     header::{CONTENT_RANGE, RANGE},
@@ -30,7 +30,6 @@ const TRIES: u32 = 6;
 const FIRST_PAUSE: Duration = Duration::from_millis(250);
 /// Small enough to arrive in time over a slow connection.
 const PART: u64 = 1024 * 1024;
-const MAX_NAME: usize = 80;
 
 /// Where the hub keeps files, as this machine reaches it.
 #[derive(Clone, Debug)]
@@ -49,19 +48,45 @@ pub(crate) fn files_folder(home: &Path, workspace: WorkspaceId) -> PathBuf {
 
 /// Gets the files that came with a message.
 pub(crate) async fn receive(setup: &Setup, workspace: WorkspaceId, input: Input) -> Result<Message> {
-    let mut message = Message { text: input.text, files: Vec::new() };
+    let mut message = Message { text: input.text, ..Message::default() };
     if input.files.is_empty() {
         return Ok(message);
     }
     let folder = files_folder(&setup.home, workspace);
     fs::create_dir_all(&folder).await?;
     for file in input.files {
-        let path = folder.join(name_on_disk(&file));
-        // The agent may have changed its copy.
-        if !matches!(measure(&path).await, Ok((hash, _)) if hash == file.hash) {
-            server(setup)?.download(&file, &path).await?;
-        }
+        let path = obtain(setup, &folder, &file).await?;
         message.files.push(AttachedFile { path, name: file.name, image_type: file.media_type });
+    }
+    Ok(message)
+}
+
+async fn obtain(setup: &Setup, folder: &Path, file: &Attachment) -> Result<PathBuf> {
+    let path = folder.join(file.name_on_disk());
+    // The agent may have changed its copy.
+    if !matches!(measure(&path).await, Ok((hash, _)) if hash == file.hash) {
+        server(setup)?.download(file, &path).await?;
+    }
+    Ok(path)
+}
+
+/// The message of a turn, after what the harness missed of the conversation.
+pub(crate) async fn receive_first(setup: &Setup, start: &StartTurn) -> Result<Message> {
+    let mut message = receive(setup, start.workspace, start.message.clone()).await?;
+    if start.handover {
+        let Handover { text, log, files } = server(setup)?.handover(start.turn).await?;
+        let folder = files_folder(&setup.home, start.workspace);
+        fs::create_dir_all(&folder).await?;
+        for file in files {
+            obtain(setup, &folder, &file).await?;
+        }
+        let path = folder.join(format!("conversation-{}.md", start.turn));
+        fs::write(&path, log).await?;
+        let path = path.display();
+        message.before = format!(
+            "Earlier in this conversation, with another agent. What its tools returned is in {path}, \
+             next to all attached files.\n\n{text}"
+        );
     }
     Ok(message)
 }
@@ -91,16 +116,6 @@ pub(crate) async fn share(setup: &Setup, folder: &Path, wanted: &FetchFile) -> R
 fn server(setup: &Setup) -> Result<&FileServer> {
     let text = "This machine can't exchange files with the hub.";
     setup.files.as_ref().ok_or_else(|| Error::conflict("no_file_server", text))
-}
-
-/// Works in every system and needs no quoting in a shell. The hash keeps files with equal names apart.
-fn name_on_disk(file: &Attachment) -> String {
-    let safe = |c: char| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' };
-    let name: Vec<char> = file.name.chars().map(safe).collect();
-    // The end, because it tells the type.
-    let name: String = name.iter().skip(name.len().saturating_sub(MAX_NAME)).collect();
-    let hash: String = file.hash.to_string().chars().take(8).collect();
-    format!("{hash}-{name}")
 }
 
 async fn measure(path: &Path) -> Result<(FileHash, u64)> {
@@ -215,6 +230,21 @@ impl FileServer {
         })
     }
 
+    async fn handover(&self, turn: TurnId) -> Result<Handover> {
+        let mut attempts = Attempts::default();
+        loop {
+            match self.try_handover(turn).await {
+                Ok(handover) => return Ok(handover),
+                Err(trouble) => attempts.again(trouble, 0).await?,
+            }
+        }
+    }
+
+    async fn try_handover(&self, turn: TurnId) -> Result<Handover, Trouble> {
+        let answer = self.ask(Method::GET, &format!("turns/{turn}/handover"), |request| request).await?;
+        Ok(answer.json().await?)
+    }
+
     /// The file appears only when it is complete.
     async fn download(&self, file: &Attachment, to: &Path) -> Result<()> {
         let folder = to.parent().unwrap_or(to);
@@ -293,22 +323,5 @@ impl FileServer {
             *sent = upload.received;
         }
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_name_on_disk_is_safe_and_keeps_its_end() {
-        let name = |name: &str| {
-            let file = Attachment { hash: FileHash::of(b""), name: name.into(), size: 0, media_type: None };
-            name_on_disk(&file)
-        };
-        assert_eq!(name("Plan v2.md"), "e3b0c442-Plan_v2.md");
-        assert_eq!(name("../../$(x)`写真`.png"), "e3b0c442-.._..___x_____.png");
-        assert_eq!(name(&format!("{}.png", "a".repeat(200))).len(), 9 + MAX_NAME);
-        assert!(name(&"é".repeat(200)).is_ascii());
     }
 }

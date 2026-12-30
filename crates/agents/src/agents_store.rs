@@ -1,17 +1,18 @@
-use std::collections::BTreeMap;
-
 use huxflux_kernel::{AgentId, CommandId, EntryId, MachineId, RequestId, Result, TurnId, WorkspaceId};
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 use serde_json::Value;
 
 use crate::{
-    agents_model::{AgentRecord, Entry, Message, MessageState, Question, Turn},
-    agents_rows::{agent_row, entry_row, json, message_row, question_row, turn_row},
+    agents_harness_store,
+    agents_model::{AgentRecord, Message, MessageState, Question, Turn},
+    agents_rows::{agent_row, message_row, question_row, turn_row},
 };
 
+const AGENT: &str = "SELECT a.*, h.settings FROM agents a
+                     JOIN agents_harnesses h ON h.agent = a.id AND h.harness = a.harness";
 const TURN: &str = "SELECT t.* FROM agents_turns t JOIN agents a ON a.id = t.agent";
 
-fn one<T>(
+pub(crate) fn one<T>(
     connection: &Connection,
     sql: &str,
     params: impl Params,
@@ -20,7 +21,7 @@ fn one<T>(
     Ok(connection.prepare_cached(sql)?.query_row(params, read).optional()?)
 }
 
-fn many<T>(
+pub(crate) fn many<T>(
     connection: &Connection,
     sql: &str,
     params: impl Params,
@@ -31,8 +32,8 @@ fn many<T>(
 
 pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, settings, name_source)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, name_source)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             agent.id.to_string(),
             agent.name,
@@ -40,71 +41,23 @@ pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<
             agent.machine.to_string(),
             agent.workspace.to_string(),
             agent.started_by.map(|id| id.to_string()),
-            serde_json::to_string(&agent.settings)?,
             agent.name_source.as_str(),
         ],
     )?;
-    Ok(())
+    agents_harness_store::add(connection, agent.id, &agent.harness)?;
+    agents_harness_store::save_settings(connection, agent.id, &agent.harness, &agent.settings)
 }
 
 pub(crate) fn agent(connection: &Connection, id: AgentId) -> Result<Option<AgentRecord>> {
-    one(connection, "SELECT * FROM agents WHERE id = ?1", [id.to_string()], agent_row)
+    one(connection, &format!("{AGENT} WHERE a.id = ?1"), [id.to_string()], agent_row)
 }
 
 pub(crate) fn agents(connection: &Connection) -> Result<Vec<AgentRecord>> {
-    many(connection, "SELECT * FROM agents ORDER BY id", [], agent_row)
+    many(connection, &format!("{AGENT} ORDER BY a.id"), [], agent_row)
 }
 
 pub(crate) fn agent_in(connection: &Connection, workspace: WorkspaceId) -> Result<Option<AgentRecord>> {
-    one(connection, "SELECT * FROM agents WHERE workspace = ?1", [workspace.to_string()], agent_row)
-}
-
-pub(crate) fn save_session(connection: &Connection, agent: AgentId, session: &str) -> Result<()> {
-    connection.execute("UPDATE agents SET session = ?2 WHERE id = ?1", [&agent.to_string(), session])?;
-    Ok(())
-}
-
-pub(crate) fn save_settings(
-    connection: &Connection,
-    agent: AgentId,
-    settings: &BTreeMap<String, Value>,
-) -> Result<()> {
-    let settings = serde_json::to_string(settings)?;
-    connection.execute("UPDATE agents SET settings = ?2 WHERE id = ?1", [agent.to_string(), settings])?;
-    Ok(())
-}
-
-/// False if this was known, or the agent is not on this machine.
-pub(crate) fn save_offered(
-    connection: &Connection,
-    machine: MachineId,
-    agent: AgentId,
-    offered: &Value,
-) -> Result<bool> {
-    let changed = connection.execute(
-        "UPDATE agents SET offered_settings = ?3
-         WHERE id = ?1 AND machine = ?2 AND offered_settings IS NOT ?3",
-        [agent.to_string(), machine.to_string(), offered.to_string()],
-    )?;
-    Ok(changed > 0)
-}
-
-/// What the agent can be set to. Known once its program has started for the first time.
-pub(crate) fn offered(connection: &Connection, agent: AgentId) -> Result<Option<Value>> {
-    let sql = "SELECT offered_settings FROM agents WHERE id = ?1";
-    Ok(one(connection, sql, [agent.to_string()], |row| json(row, "offered_settings"))?.flatten())
-}
-
-/// The same from the newest agent with this harness on this machine.
-pub(crate) fn offered_to_others(
-    connection: &Connection,
-    machine: MachineId,
-    harness: &str,
-) -> Result<Option<Value>> {
-    let sql = "SELECT offered_settings FROM agents WHERE machine = ?1 AND harness = ?2
-               AND offered_settings IS NOT NULL ORDER BY id DESC LIMIT 1";
-    let row = |row: &Row<'_>| json(row, "offered_settings");
-    Ok(one(connection, sql, [&machine.to_string(), harness], row)?.flatten())
+    one(connection, &format!("{AGENT} WHERE a.workspace = ?1"), [workspace.to_string()], agent_row)
 }
 
 pub(crate) fn turn_on(connection: &Connection, machine: MachineId, turn: TurnId) -> Result<Option<Turn>> {
@@ -182,10 +135,16 @@ pub(crate) fn save_turn(connection: &Connection, turn: &Turn) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn set_start_command(connection: &Connection, turn: TurnId, command: CommandId) -> Result<()> {
+pub(crate) fn set_start(
+    connection: &Connection,
+    turn: TurnId,
+    command: CommandId,
+    harness: &str,
+    handover: bool,
+) -> Result<()> {
     connection.execute(
-        "UPDATE agents_turns SET start_command = ?2 WHERE id = ?1",
-        [turn.to_string(), command.to_string()],
+        "UPDATE agents_turns SET start_command = ?2, harness = ?3, handover = ?4 WHERE id = ?1",
+        params![turn.to_string(), command.to_string(), harness, handover],
     )?;
     Ok(())
 }
@@ -314,70 +273,4 @@ pub(crate) fn save_answer(connection: &Connection, id: RequestId, answer: &Value
         [id.to_string(), answer.to_string()],
     )?;
     Ok(())
-}
-
-/// False if this turn has no such entry.
-pub(crate) fn replace_entry(
-    connection: &Connection,
-    turn: TurnId,
-    id: EntryId,
-    kind: &str,
-    content: &Value,
-) -> Result<bool> {
-    let sql = "UPDATE agents_entries SET content = ?3
-               WHERE id = ?1 AND turn = ?2 AND kind = ?4 AND content IS NOT NULL";
-    let changed =
-        connection.execute(sql, [&id.to_string(), &turn.to_string(), &content.to_string(), kind])?;
-    if changed > 0 {
-        connection.execute("DELETE FROM agents_entry_text WHERE entry = ?1", [id.to_string()])?;
-    }
-    Ok(changed > 0)
-}
-
-/// False if this turn has no such entry with text.
-pub(crate) fn add_text(connection: &Connection, turn: TurnId, id: EntryId, text: &str) -> Result<bool> {
-    let added = connection.execute(
-        "INSERT INTO agents_entry_text (entry, text) SELECT id, ?3 FROM agents_entries
-         WHERE id = ?1 AND turn = ?2 AND json_type(content, '$.text') = 'text'",
-        [&id.to_string(), &turn.to_string(), text],
-    )?;
-    Ok(added > 0)
-}
-
-/// False if the ID was used before.
-pub(crate) fn add_entry(
-    connection: &Connection,
-    agent: AgentId,
-    turn: TurnId,
-    id: EntryId,
-    kind: &str,
-    content: Option<&Value>,
-) -> Result<bool> {
-    let added = connection.execute(
-        "INSERT INTO agents_entries (id, agent, turn, kind, content) VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT DO NOTHING",
-        params![id.to_string(), agent.to_string(), turn.to_string(), kind, content.map(Value::to_string)],
-    )?;
-    Ok(added > 0)
-}
-
-/// Newest first.
-pub(crate) fn entries(
-    connection: &Connection,
-    agent: AgentId,
-    before: Option<u64>,
-    limit: u32,
-) -> Result<Vec<Entry>> {
-    let sql = "SELECT e.position, e.id, e.turn, e.kind,
-               coalesce(
-                   (SELECT json_set(e.content, '$.text',
-                       json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))
-                    FROM agents_entry_text t WHERE t.entry = e.id HAVING count(*) > 0),
-                   e.content,
-                   json_object('text', m.text, 'files', json(m.files), 'author', m.author,
-                       'approval', m.approval, 'about', m.about)
-               ) AS content
-               FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id
-               WHERE e.agent = ?1 AND (?2 IS NULL OR e.position < ?2) ORDER BY e.position DESC LIMIT ?3";
-    many(connection, sql, params![agent.to_string(), before, limit], entry_row)
 }

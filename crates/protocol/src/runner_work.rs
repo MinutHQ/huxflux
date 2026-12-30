@@ -32,6 +32,8 @@ pub const WORKSPACE_LINE: &str = "workspace.line";
 pub const WORKSPACE_PUBLISHED: &str = "workspace.published";
 /// What an agent can be set to and what applies. Sent when its program starts, and after every change.
 pub const AGENT_SETTINGS: &str = "agent.settings";
+/// How long the harness's conversation is. Sent before the turn ends.
+pub const TURN_CONTEXT: &str = "turn.context";
 /// What the harness itself calls an agent's conversation.
 pub const AGENT_TITLE: &str = "agent.title";
 /// The hash of the token that an agent's program gets for the hub's tools. Sent before the program has it.
@@ -40,6 +42,8 @@ pub const AGENT_TOKEN: &str = "agent.token";
 pub const RUNNING: &str = "runner.running";
 /// Which agents this machine has. Sent after every connect.
 pub const HARNESSES: &str = "runner.harnesses";
+
+const MAX_NAME: usize = 80;
 
 /// Content of a `command.failed` event.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -127,6 +131,9 @@ pub struct StartTurn {
     pub folder: String,
     /// The harness's own conversation to continue.
     pub session: Option<String>,
+    /// The harness hasn't seen the newest part of the conversation. Get it from `/v1/turns/{id}/handover` first.
+    #[serde(default)]
+    pub handover: bool,
     /// What the user chose, by the ID or category that the harness uses. The turn fails if one can't apply.
     #[serde(default)]
     pub settings: BTreeMap<String, Value>,
@@ -155,6 +162,18 @@ pub struct Attachment {
     pub media_type: Option<String>,
 }
 
+impl Attachment {
+    /// Works in every system and needs no quoting in a shell. The hash keeps files with equal names apart.
+    pub fn name_on_disk(&self) -> String {
+        let safe = |c: char| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' };
+        let name: Vec<char> = self.name.chars().map(safe).collect();
+        // The end, because it tells the type.
+        let name: String = name.iter().skip(name.len().saturating_sub(MAX_NAME)).collect();
+        let hash: String = self.hash.to_string().chars().take(8).collect();
+        format!("{hash}-{name}")
+    }
+}
+
 /// Upload a file from a workspace to the hub. The result is an `Attachment`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FetchFile {
@@ -173,8 +192,27 @@ pub struct TurnStarted {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentSettings {
     pub agent: AgentId,
+    pub harness: String,
     /// As the harness lists them: the `configOptions` of ACP.
     pub settings: Value,
+}
+
+/// Content of `turn.context`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TurnContext {
+    pub turn: TurnId,
+    pub tokens: u64,
+}
+
+/// A conversation, or the newest part of it, for a harness that hasn't seen it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Handover {
+    /// What the agent reads.
+    pub text: String,
+    /// For a file that it can open: the same with everything its tools returned.
+    pub log: String,
+    /// What was attached to messages. The text calls each one by its name on disk.
+    pub files: Vec<Attachment>,
 }
 
 /// Content of `agent.title`.
@@ -301,4 +339,21 @@ pub struct KnownHarness {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Running {
     pub turns: Vec<TurnId>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_on_disk_is_safe_and_keeps_its_end() {
+        let name = |name: &str| {
+            Attachment { hash: FileHash::of(b""), name: name.into(), size: 0, media_type: None }
+                .name_on_disk()
+        };
+        assert_eq!(name("Plan v2.md"), "e3b0c442-Plan_v2.md");
+        assert_eq!(name("../../$(x)`写真`.png"), "e3b0c442-.._..___x_____.png");
+        assert_eq!(name(&format!("{}.png", "a".repeat(200))).len(), 9 + MAX_NAME);
+        assert!(name(&"é".repeat(200)).is_ascii());
+    }
 }

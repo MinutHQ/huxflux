@@ -219,7 +219,6 @@ pub(crate) struct AgentRecord {
     pub(crate) machine: MachineId,
     pub(crate) workspace: WorkspaceId,
     pub(crate) started_by: Option<AgentId>,
-    pub(crate) session: Option<String>,
     pub(crate) settings: BTreeMap<String, Value>,
 }
 
@@ -231,6 +230,10 @@ pub(crate) struct Turn {
     pub(crate) state: TurnState,
     /// The machine said that it started.
     pub(crate) confirmed: bool,
+    /// Empty until it is sent to the machine.
+    pub(crate) harness: String,
+    /// It starts with what the harness hasn't seen yet.
+    pub(crate) handover: bool,
     pub(crate) failure: Option<Failure>,
 }
 
@@ -330,7 +333,6 @@ mod tests {
             machine: MachineId::generate(),
             workspace: WorkspaceId::generate(),
             started_by,
-            session: None,
             settings: BTreeMap::new(),
         };
         let caller = |agent: &AgentRecord| Caller::Agent(Subject { agent: agent.id, project: None });

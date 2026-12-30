@@ -11,9 +11,9 @@ use std::{
 use huxflux_harness::{Added, Ended, Message, Output, Session};
 use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
-    AGENT_SETTINGS, AGENT_TITLE, AgentSettings, AgentTitle, Outcome, StartTurn, TURN_ASKED, TURN_ENTRY,
-    TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnTokens,
-    TurnWithdrawn,
+    AGENT_SETTINGS, AGENT_TITLE, AgentSettings, AgentTitle, Outcome, StartTurn, TURN_ASKED, TURN_CONTEXT,
+    TURN_ENTRY, TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnContext, TurnEnded, TurnEntry, TurnStarted,
+    TurnText, TurnTokens, TurnWithdrawn,
 };
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -27,7 +27,7 @@ use crate::{
     runner_agents::{Job, Known, not_running},
     runner_buffer::Write,
     runner_commands::{Tools, failure, lock},
-    runner_files::receive,
+    runner_files::{receive, receive_first},
     runner_program::Program,
 };
 
@@ -38,8 +38,10 @@ pub(crate) struct Agent {
     open: Option<Program>,
     turn: Option<Turn>,
     request: Option<Request>,
-    /// The settings that the hub was told last.
-    told: Option<Value>,
+    /// The harness and settings that the hub was told last.
+    told: Option<(String, Value)>,
+    /// How long the conversation is.
+    context: Option<u64>,
     idle_since: Instant,
 }
 
@@ -68,6 +70,7 @@ impl Agent {
             turn: None,
             request: None,
             told: None,
+            context: None,
             idle_since: Instant::now(),
         }
     }
@@ -181,7 +184,7 @@ impl Agent {
 
     /// The program that is running, if it has this conversation. Otherwise a new one.
     async fn open(&mut self, start: &StartTurn) -> Result<(Arc<Session>, Message)> {
-        let message = receive(&self.tools.setup, start.workspace, start.message.clone()).await?;
+        let message = receive_first(&self.tools.setup, start).await?;
         if !self.open.as_ref().is_some_and(|open| open.fits(start)) {
             // The earlier program ends first.
             self.open = None;
@@ -207,12 +210,13 @@ impl Agent {
 
     async fn tell_settings(&mut self) -> Result<()> {
         let Some(open) = &self.open else { return Ok(()) };
-        let settings = open.session.settings();
-        if self.told.as_ref() == Some(&settings) {
+        let now = (open.harness.clone(), open.session.settings());
+        if self.told.as_ref() == Some(&now) {
             return Ok(());
         }
-        let data = serde_json::to_value(AgentSettings { agent: self.id, settings: settings.clone() })?;
-        self.told = Some(settings);
+        let (harness, settings) = now.clone();
+        let data = serde_json::to_value(AgentSettings { agent: self.id, harness, settings })?;
+        self.told = Some(now);
         self.tools.buffer.add(Write::Event { kind: AGENT_SETTINGS, data }).await
     }
 
@@ -229,6 +233,10 @@ impl Agent {
         if matches!(output, Output::Settings(_)) {
             // What it holds may be older than what applies now.
             return self.tell_settings().await;
+        }
+        if let Output::Usage(usage) = &output {
+            self.context = usage.get("used").and_then(Value::as_u64);
+            return Ok(());
         }
         // Agents may still say something after a turn. It belongs to nothing.
         let Some(turn) = self.turn.as_ref().map(|turn| turn.id) else { return Ok(()) };
@@ -297,6 +305,10 @@ impl Agent {
         let Some(Turn { id, folder, .. }) = self.turn.take() else { return Ok(()) };
         self.forget(id);
         self.tools.work.ended(&folder, Timestamp::now());
+        if let Some(tokens) = self.context.take() {
+            let data = serde_json::to_value(TurnContext { turn: id, tokens })?;
+            self.tools.buffer.add(Write::Event { kind: TURN_CONTEXT, data }).await?;
+        }
         self.tools.buffer.add(Write::Ended(TurnEnded { turn: id, outcome })).await
     }
 

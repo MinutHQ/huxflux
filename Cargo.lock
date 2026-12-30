@@ -660,6 +660,7 @@ dependencies = [
  "huxflux-tools",
  "huxflux-web",
  "huxflux-workspaces",
+ "reqwest",
  "rusqlite",
  "serde",
  "serde_json",

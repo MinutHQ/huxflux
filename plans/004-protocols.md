@@ -163,7 +163,7 @@ A worker can change model, effort or harness from its next message. It keeps its
 | Back to an earlier harness | Its old session continues, and is told what happened since |
 
 - **The handover is the whole conversation,** word for word, with one line for each tool call. Their output is in a file the agent can open. There is no summary, so nothing is reinterpreted and no model is needed. In one long conversation we measured, tool calls were 87% of the text and messages 3.5%.
-- **It has a maximum size.** Beyond that, the agent's oldest replies are only in the file. The user's messages always stay.
+- **It has a maximum size,** about 60,000 tokens. Beyond that, the agent's oldest replies are only in the file. The user's messages always stay.
 - **At a usage limit, Huxflux asks** before it changes harness. The user can turn on an automatic choice per worker or project.
 - **What is lost:** the old harness's private reasoning, its own commands, skills and permission settings.
 

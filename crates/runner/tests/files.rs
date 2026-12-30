@@ -15,10 +15,13 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use futures_util::stream;
-use huxflux_agents::{AgentFile, Delivery, NewAttachment, NewMessage, fetch_file, files, send_message};
+use huxflux_agents::{
+    AgentFile, Delivery, NewAttachment, NewMessage, fetch_file, files, machine_routes, send_message,
+};
 use huxflux_files::{Who, routes, save_file, use_file};
 use huxflux_kernel::{AgentId, FileHash};
 use huxflux_policy::Caller;
+use huxflux_runner::Setup;
 use huxflux_web::Web;
 use huxflux_workspaces::WorkspaceState;
 use tokio::{fs, net::TcpListener, sync::watch, time::timeout};
@@ -27,7 +30,7 @@ use crate::support::{Machine, SOON, remove, wait_while, workspace_of};
 
 /// What the machine asked for, and how many answers get lost on their way.
 #[derive(Clone, Default)]
-struct Wire(Arc<Mutex<(Vec<String>, usize)>>);
+pub(crate) struct Wire(Arc<Mutex<(Vec<String>, usize)>>);
 
 impl Wire {
     fn log(&self) -> Vec<String> {
@@ -64,13 +67,26 @@ impl Wire {
 
 /// A machine that can reach the hub's files. The first `lost` answers with content break off.
 async fn with_files(quirks: &str, lost: usize) -> (Machine, Wire) {
+    with_files_and(quirks, lost, |_| {}).await
+}
+
+pub(crate) async fn with_files_and(
+    quirks: &str,
+    lost: usize,
+    change: impl FnOnce(&mut Setup),
+) -> (Machine, Wire) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let hub = format!("http://{}", listener.local_addr().unwrap());
-    let machine = Machine::start(quirks, |setup| setup.files.as_mut().unwrap().hub = hub).await;
+    let machine = Machine::start(quirks, |setup| {
+        setup.files.as_mut().unwrap().hub = hub;
+        change(setup);
+    })
+    .await;
     let wire = Wire(Arc::new(Mutex::new((Vec::new(), lost))));
     let on_the_way = wire.clone();
     let (app, _) = routes().split_for_parts();
     let app = app
+        .merge(machine_routes())
         .layer(from_fn(move |request, next| on_the_way.clone().pass(request, next)))
         .layer(Extension(machine.hub.files.clone()))
         .with_state(Web::new(machine.hub.store.clone()));
@@ -78,13 +94,19 @@ async fn with_files(quirks: &str, lost: usize) -> (Machine, Wire) {
     (machine, wire)
 }
 
-async fn upload(machine: &Machine, content: &[u8]) -> FileHash {
+pub(crate) async fn upload(machine: &Machine, content: &[u8]) -> FileHash {
     let (files, content) = (machine.hub.files.clone(), content.to_vec());
     let save = move |tx: &mut huxflux_store::Tx<'_>| save_file(tx, &files, &content, Who::User, "test");
     machine.hub.write(save).await.unwrap().hash
 }
 
-async fn send(machine: &Machine, to: AgentId, text: &str, files: &[(FileHash, &str)], delivery: Delivery) {
+pub(crate) async fn send(
+    machine: &Machine,
+    to: AgentId,
+    text: &str,
+    files: &[(FileHash, &str)],
+    delivery: Delivery,
+) {
     let files = files.iter().map(|(hash, name)| NewAttachment { hash: *hash, name: (*name).into() });
     let new = NewMessage { text: text.into(), files: files.collect(), delivery, key: None };
     machine.hub.write(move |tx| send_message(tx, Caller::User, to, new)).await.unwrap();

@@ -1,8 +1,11 @@
 use std::collections::BTreeMap;
 
-use axum::{Extension, Json, extract::State};
-use huxflux_kernel::{AgentId, EntryId, Error, FetchId, RequestId};
+use axum::{Extension, Json, Router, extract::State, http::HeaderMap, routing::get as on_get};
+use huxflux_access::bearer;
+use huxflux_kernel::{AgentId, EntryId, Error, FetchId, RequestId, TurnId};
+use huxflux_machines::authenticate;
 use huxflux_policy::{Answer, Attempted, Caller};
+use huxflux_protocol::Handover;
 use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Snapshot, Web};
 use serde::Deserialize;
 use serde_json::Value;
@@ -12,10 +15,11 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     agents_model::{Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings},
     agents_naming_http, agents_queries,
+    agents_sessions::SwitchCost,
     commands::{
         answer_approval::answer_approval, answer_question::answer_question, cancel_message::cancel_message,
-        create_agent::create_agent, fetch_file::fetch_file, send_message::send_message,
-        set_settings::set_settings, stop_agent::stop_agent,
+        change_harness::change_harness, create_agent::create_agent, fetch_file::fetch_file,
+        send_message::send_message, set_settings::set_settings, stop_agent::stop_agent,
     },
 };
 
@@ -28,6 +32,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(send))
         .routes(routes!(stop))
         .routes(routes!(get_settings, change_settings))
+        .routes(routes!(get_switch_cost, switch_harness))
         .routes(routes!(get_transcript))
         .routes(routes!(get_files, fetch))
         .routes(routes!(get_queue))
@@ -35,6 +40,24 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(cancel))
         .routes(routes!(answer))
         .routes(routes!(answer_request))
+}
+
+/// For the program on a machine, which uses its own token.
+pub fn machine_routes() -> Router<Web> {
+    Router::new().route("/v1/turns/{id}/handover", on_get(get_handover))
+}
+
+async fn get_handover(
+    State(web): State<Web>,
+    headers: HeaderMap,
+    Id(id): Id<TurnId>,
+) -> Result<Json<Handover>, Failed> {
+    let token = bearer(&headers)?.to_owned();
+    let read = web.store.read(move |connection| {
+        let machine = authenticate(connection, &token)?;
+        agents_queries::handover(connection, machine.id, id)
+    });
+    Ok(Json(read.await?))
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -62,6 +85,21 @@ struct GetFile {
 #[derive(Debug, Deserialize, ToSchema)]
 struct GiveApproval {
     answer: Answer,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct SwitchHarness {
+    harness: String,
+    /// For this harness, by ID or category, such as `model`. What was chosen for it before stays.
+    #[serde(default)]
+    settings: BTreeMap<String, Option<Value>>,
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+struct SwitchTo {
+    /// Without it, the current one, such as before a change of model.
+    harness: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -168,6 +206,31 @@ async fn change_settings(
     Body(new, command): Body<ChangeSettings>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| set_settings(tx, caller, id, new.settings)).await
+}
+
+/// Find out how much a harness would have to read again after a change of harness or model.
+///
+/// Show it before the change. The harness's own instructions are not included.
+#[utoipa::path(get, path = "/v1/agents/{id}/harness", tag = "agents",
+    params(("id" = AgentId, Path), SwitchTo), responses((status = 200, body = Snapshot<SwitchCost>)))]
+async fn get_switch_cost(
+    State(web): State<Web>,
+    Id(id): Id<AgentId>,
+    Query(SwitchTo { harness }): Query<SwitchTo>,
+) -> Result<Json<Snapshot<SwitchCost>>, Failed> {
+    web.read(move |connection| agents_queries::switch_cost(connection, id, harness.as_deref())).await
+}
+
+/// Continue with another harness from the next turn on. It gets the whole conversation.
+#[utoipa::path(post, path = "/v1/agents/{id}/harness", tag = "agents", params(("id" = AgentId, Path)),
+    request_body = SwitchHarness, responses((status = 204)))]
+async fn switch_harness(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<AgentId>,
+    Body(new, command): Body<SwitchHarness>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| change_harness(tx, caller, id, &new.harness, new.settings)).await
 }
 
 /// Get what was said and done, newest first.

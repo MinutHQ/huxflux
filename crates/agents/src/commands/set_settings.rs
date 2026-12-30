@@ -5,7 +5,9 @@ use huxflux_policy::Caller;
 use huxflux_store::Tx;
 use serde_json::Value;
 
-use crate::{agents_model::agent_not_found, agents_reactions::settings_changed, agents_store};
+use crate::{
+    agents_harness_store, agents_model::agent_not_found, agents_reactions::settings_changed, agents_store,
+};
 
 /// Applies from the next turn. `None` leaves a setting to the harness again. What the hub can't check yet, the
 /// machine does: the turn fails rather than run with something else.
@@ -17,7 +19,7 @@ pub fn set_settings(
 ) -> Result<()> {
     caller.require_user()?;
     let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
-    let offered = agents_store::offered(tx.connection(), id)?;
+    let offered = agents_harness_store::offered(tx.connection(), id, &agent.harness)?;
     let mut settings = agent.settings.clone();
     let mut chosen = Vec::new();
     for (name, value) in changes {
@@ -39,7 +41,7 @@ pub fn set_settings(
     if settings == agent.settings {
         return Ok(());
     }
-    agents_store::save_settings(tx.connection(), id, &settings)?;
+    agents_harness_store::save_settings(tx.connection(), id, &agent.harness, &settings)?;
     settings_changed(tx, id, Some(caller))
 }
 

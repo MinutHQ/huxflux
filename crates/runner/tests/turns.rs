@@ -1,23 +1,12 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failed test should stop here"
-)]
-
-mod support;
-
 use std::time::Duration;
 
+use crate::support::Machine;
 use huxflux_agents::{
     Activity, Delivery, answer_question, open_questions, set_settings, settings, stop_agent,
 };
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
 use serde_json::{Value, json};
-use support::Machine;
-
-huxflux_testkit::fake_agent!();
 
 fn ended(state: &str, reason: Option<&str>) -> (String, Option<String>) {
     (state.into(), reason.map(Into::into))

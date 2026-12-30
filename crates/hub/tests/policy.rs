@@ -1,9 +1,6 @@
-#![expect(clippy::unwrap_used, clippy::expect_used, reason = "a failed test should stop here")]
-
-mod support;
-
 use std::{path::Path, time::Duration};
 
+use crate::support::{Running, hub, local_client, start};
 use huxflux_kernel::{AgentId, EntryId, Supervisor};
 use huxflux_policy::{
     Action, Attempt, Author, Caller, Decision, Evidence, MIGRATIONS, Subject, Terms, authorize, record_grant,
@@ -12,7 +9,6 @@ use huxflux_store::Store;
 use huxflux_testkit::{Client, Events};
 use reqwest::Method;
 use serde_json::{Value, json};
-use support::{Running, hub, local_client, start};
 use tokio::sync::oneshot;
 
 /// The next event as its kind and data.

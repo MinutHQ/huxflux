@@ -1,13 +1,9 @@
-#![expect(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
 use std::time::Duration;
 
+use crate::support::{event, hello, hub};
 use huxflux_kernel::SpoolId;
 use huxflux_machines::Ended;
 use huxflux_protocol::{HubMessage, RunnerMessage};
-use support::{event, hello, hub};
 
 #[tokio::test]
 async fn the_hub_shows_the_machine_as_connected() {

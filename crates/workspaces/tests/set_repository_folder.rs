@@ -1,12 +1,8 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{create, hub, on_line};
 use huxflux_kernel::RepositoryId;
 use huxflux_policy::Caller;
 use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace};
 use huxflux_workspaces::{add_repository, set_repository_folder};
-use support::{create, hub, on_line};
 
 #[tokio::test]
 async fn a_repository_without_an_address_needs_a_folder_on_the_machine() {

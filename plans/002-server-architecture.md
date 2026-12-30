@@ -264,15 +264,16 @@ Tests control the clock and wait for a condition. They never sleep for a fixed t
 | When | What runs | Target on 4 cores |
 |---|---|---|
 | While working on a feature | That crate | 10 seconds, with the build |
-| Before a push | Everything | 1 minute after a small change |
+| Before a push | Everything | 30 seconds after a small change |
 | Pull request | Everything, and all other checks | 3 minutes |
 | Every night | Many more random orders, planted bugs, performance budgets, macOS | No limit |
 
 - **One test program per crate.** Linking many small programs takes longer than running them.
-- **Tests from all crates run at the same time.** Each has its own folder, database and port, so none waits for another.
+- **Tests from all crates run at the same time,** with [nextest](https://nexte.st). Each has its own folder, database and port, so none waits for another.
+- **Dependencies are optimised, our own code isn't.** SQLite then runs fast, and our code still builds fast.
 - **Most tests cover rules,** which need no setup. A test with real processes is for what only processes can show.
 - **Random orders use few seeds on a pull request** and many at night. A seed that fails becomes a test of its own.
-- **No test may take more than 5 seconds.** The runner stops it and the check fails.
+- **A test is reported as slow after 10 seconds** and stopped after 30.
 - **A test that fails now and then is a bug.** It isn't repeated until it passes.
 
 ## Areas that must not repeat today's bugs

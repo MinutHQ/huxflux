@@ -1,10 +1,6 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{alone, hub, in_project, once, said_to};
 use huxflux_kernel::Error;
 use huxflux_policy::{Action, Answer, Attempt, Caller, Decision, Level, Scope, answer_request, authorize};
-use support::{alone, hub, in_project, once, said_to};
 
 #[tokio::test]
 async fn the_user_needs_no_permission() {

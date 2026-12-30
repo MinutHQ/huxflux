@@ -1,13 +1,9 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
 use std::sync::Arc;
 
+use crate::support::{always, hub, knock};
 use huxflux_kernel::AgentId;
 use huxflux_testkit::Knock;
 use huxflux_tools::{Role, Tool, Tools, offer_tools, set_role, tool_names};
-use support::{always, hub, knock};
 
 #[tokio::test]
 async fn an_agent_has_the_tools_of_its_role_in_this_version_of_the_hub() {

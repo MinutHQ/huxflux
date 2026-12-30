@@ -1,0 +1,13 @@
+//! One test program for the whole crate: linking many takes longer than running them.
+
+#![expect(clippy::expect_used, clippy::panic, clippy::unwrap_used, reason = "a failed test should stop here")]
+
+mod broken_connections;
+mod connect;
+mod disconnect;
+mod pair_machine;
+mod receive_events;
+mod remove_machine;
+mod save_harnesses;
+mod send_command;
+mod support;

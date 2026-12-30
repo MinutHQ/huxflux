@@ -1,7 +1,6 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{
+    activity, end, hub, load, message_state, next_start, ready_agent, say, start, working_agent,
+};
 use huxflux_agents::{Activity, is_active, transcript};
 use huxflux_kernel::{AgentId, EntryId, Token};
 use huxflux_machines::remove_machine;
@@ -14,7 +13,6 @@ use huxflux_testkit::Knock;
 use huxflux_tools::{Role, Tools, call_tool, offer_tools};
 use huxflux_workspaces::remove_workspace;
 use serde_json::json;
-use support::{activity, end, hub, load, message_state, next_start, ready_agent, say, start, working_agent};
 
 #[tokio::test]
 async fn an_unreachable_machine_does_not_mean_stopped() {

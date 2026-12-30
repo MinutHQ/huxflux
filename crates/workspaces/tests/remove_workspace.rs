@@ -1,7 +1,4 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{an_agent, create, hub, load, on_line, repository};
 use huxflux_kernel::WorkspaceId;
 use huxflux_policy::Caller;
 use huxflux_protocol::{
@@ -9,7 +6,6 @@ use huxflux_protocol::{
 };
 use huxflux_testkit::Hub;
 use huxflux_workspaces::{WorkspaceState, remove_workspace};
-use support::{an_agent, create, hub, load, on_line, repository};
 
 async fn remove(hub: &Hub, id: WorkspaceId, discard: bool) {
     hub.write(move |tx| remove_workspace(tx, Caller::User, id, discard)).await.unwrap();

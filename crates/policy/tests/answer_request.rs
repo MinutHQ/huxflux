@@ -1,10 +1,6 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{Hub, alone, hub};
 use huxflux_kernel::RequestId;
 use huxflux_policy::{Action, Answer, Caller, Decision, answer_request};
-use support::{Hub, alone, hub};
 
 async fn answer(hub: &Hub, caller: Caller, id: RequestId, answer: Answer) -> Result<bool, &'static str> {
     let result = hub.write(move |tx| answer_request(tx, caller, id, answer)).await;

@@ -1,7 +1,5 @@
 //! A real hub and a real runner. Only the agent is fake, and it runs as a real program.
 
-#![allow(dead_code, reason = "each test file uses its own part")]
-
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},

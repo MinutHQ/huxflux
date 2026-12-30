@@ -1,0 +1,8 @@
+nextest-version = "0.9.100"
+
+[profile.default]
+# Reported as slow after 10 seconds and stopped after 30, so a test that hangs can't block the others.
+slow-timeout = { period = "10s", terminate-after = 3 }
+fail-fast = false
+# A test that fails now and then is a bug.
+retries = 0

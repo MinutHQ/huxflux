@@ -1,7 +1,5 @@
 //! A real hub on a free port, and a client that uses only HTTP.
 
-#![allow(dead_code, reason = "each test file uses its own part")]
-
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
 
 use huxflux_hub::{Hub, Settings, local_token_file};

@@ -1,11 +1,7 @@
-#![expect(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::hub;
 use huxflux_kernel::{AgentId, SpoolId};
 use huxflux_machines::{Ended, authenticate, remove_machine};
 use huxflux_policy::{Caller, Subject};
-use support::hub;
 
 #[tokio::test]
 async fn a_removed_machine_is_cut_off() {

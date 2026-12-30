@@ -1,11 +1,7 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{call, hub, knock, token_for};
 use huxflux_kernel::{AgentId, ProjectId};
 use huxflux_policy::{Attempted, Caller, Level, Scope, set_level, waiting_requests};
 use huxflux_tools::{Role, set_role};
-use support::{call, hub, knock, token_for};
 
 #[tokio::test]
 async fn a_role_decides_what_the_agent_can_call_and_its_project_counts() {

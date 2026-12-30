@@ -1,31 +1,22 @@
 //! The user's apps show which branch an agent is on, whoever changed it and whenever that was.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failed test should stop here"
-)]
-
-mod support;
-
 use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
+use crate::support::{
+    Machine, SOON, add, git, remove, repository, wait_while, with_repository, workspace_of,
+};
 use huxflux_agents::NewAgent;
 use huxflux_kernel::AgentId;
 use huxflux_watcher::Watcher;
 use huxflux_workspaces::WorkspaceState;
-use support::{Machine, SOON, add, git, remove, repository, wait_while, with_repository, workspace_of};
 use tokio::{
     fs,
     process::Command,
     time::{sleep, timeout},
 };
-
-huxflux_testkit::fake_agent!();
 
 struct Work {
     machine: Machine,

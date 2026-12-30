@@ -1,5 +1,3 @@
-#![allow(dead_code, reason = "each test file uses its own part")]
-
 use std::time::Duration;
 
 use huxflux_kernel::{AgentId, EntryId, ProjectId, Result, Supervisor};

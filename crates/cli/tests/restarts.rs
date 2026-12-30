@@ -1,22 +1,11 @@
 //! Real processes that are killed and stopped at bad moments.
 #![cfg(unix)]
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failed test should stop here"
-)]
-
-mod support;
 
 use std::{fmt::Write, time::Duration};
 
-use huxflux_testkit::{Client, Frame, fake_agent};
+use crate::support::{Computer, agent, child_of, ended, machine, say, signal, transcript, until};
+use huxflux_testkit::{Client, Frame};
 use serde_json::Value;
-use support::{Computer, agent, child_of, ended, machine, say, signal, transcript, until};
-
-fake_agent!();
 
 /// What the agent says, piece by piece, and the script that makes it do so.
 fn long_story() -> (String, String) {
@@ -118,7 +107,7 @@ async fn paired_address(computer: &Computer) -> std::net::SocketAddr {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     };
-    tokio::time::timeout(support::SOON, find).await.unwrap()
+    tokio::time::timeout(crate::support::SOON, find).await.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -180,7 +169,7 @@ async fn nothing_stays_behind_when_the_main_process_is_killed() {
             }
         }
     };
-    tokio::time::timeout(support::SOON, again).await.unwrap();
+    tokio::time::timeout(crate::support::SOON, again).await.unwrap();
 }
 
 async fn machine_of(computer: &Computer) -> String {

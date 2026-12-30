@@ -1,10 +1,6 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{Hub, hub};
 use huxflux_access::{Attempts, Device, use_pairing_code};
 use huxflux_kernel::{Error, Result};
-use support::{Hub, hub};
 
 async fn try_code(hub: &Hub, code: &str, device: Device) -> Result<()> {
     let code = code.to_owned();

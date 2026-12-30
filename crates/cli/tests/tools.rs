@@ -1,26 +1,14 @@
 //! An agent that uses a tool of the hub: a real runner process, a real agent program and only HTTP in between.
 #![cfg(target_os = "linux")]
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    clippy::disallowed_methods,
-    reason = "a failed test should stop here, and blocking it holds up nothing else"
-)]
-
-mod support;
 
 use std::{fs, path::Path, process::Stdio, sync::Mutex};
 
+use crate::support::{Computer, agent, machine, say, transcript, until};
 use huxflux_hub::{Hub, Settings};
-use huxflux_testkit::{Client, Knock, fake_agent};
+use huxflux_testkit::{Client, Knock};
 use huxflux_tools::Role;
 use reqwest::Method;
 use serde_json::{Value, json};
-use support::{Computer, agent, machine, say, transcript, until};
-
-fake_agent!();
 
 async fn until_said(client: &Client, agent: &str, text: &str) {
     let path = format!("/v1/agents/{agent}/transcript");

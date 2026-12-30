@@ -1,9 +1,5 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{an_agent, hub};
 use huxflux_access::{Device, create_pairing_code};
-use support::{an_agent, hub};
 
 #[tokio::test]
 async fn only_the_user_can_and_the_code_is_not_saved() {

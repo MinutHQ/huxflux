@@ -1,11 +1,8 @@
 //! Random orders of what a user, an agent and a machine can do.
 
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use crate::support::{end, hub, load, ready_agent, send};
 use huxflux_agents::{
     Activity, Delivery, answer_question, cancel_message, open_questions, stop_agent, waiting_messages,
 };
@@ -16,7 +13,6 @@ use huxflux_protocol::{
     StartTurn, StopTurn, TURN_ASKED, TurnAsked, TurnStarted,
 };
 use huxflux_testkit::{Hub, Runner};
-use support::{end, hub, load, ready_agent, send};
 
 /// A machine that behaves, except that it may fail to start turns, lose its connection or restart.
 struct Machine {

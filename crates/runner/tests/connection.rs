@@ -1,16 +1,8 @@
 //! What a hub can rely on, message by message. The test is the hub.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failed test should stop here"
-)]
-
-mod support;
-
 use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
+use crate::support::{Process, SOON, git, repository, setup};
 use huxflux_kernel::{AgentId, CommandId, EntryId, RepositoryId, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
     AGENT_TOKEN, COMMAND_DONE, COMMAND_FAILED, HARNESSES, Hello, HubMessage, Input, KnownHarnesses,
@@ -21,11 +13,8 @@ use huxflux_protocol::{
 use huxflux_runner::{Channel, Ended, Runner, Setup, Timing};
 use serde::Serialize;
 use serde_json::{Value, json};
-use support::{Process, SOON, git, repository, setup};
 use tempfile::TempDir;
 use tokio::{sync::mpsc, task::JoinHandle, time::timeout};
-
-huxflux_testkit::fake_agent!();
 
 struct Link {
     sender: mpsc::Sender<HubMessage>,

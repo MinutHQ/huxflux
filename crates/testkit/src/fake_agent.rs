@@ -1,6 +1,6 @@
 //! A coding agent that speaks ACP and does what its message says, one step per line.
 //!
-//! It runs as a real program: the test's own binary, started again. Call `fake_agent!()` in the test file.
+//! It runs as a real program: the test's own binary, started again. Call `fake_agent!()` in the crate's `tests/main.rs`.
 
 #![expect(
     clippy::disallowed_methods,

@@ -1,5 +1,3 @@
-#![allow(dead_code, reason = "each test file uses its own part")]
-
 use huxflux_kernel::{AgentId, MachineId, RepositoryId, Result, WorkspaceId};
 use huxflux_machines::Listener;
 use huxflux_policy::{Caller, Subject};

@@ -1,10 +1,6 @@
-#![expect(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::hub;
 use huxflux_kernel::SpoolId;
 use huxflux_protocol::{HARNESSES, HubMessage, KnownHarness, KnownHarnesses, RunnerEvent, RunnerMessage};
-use support::hub;
 
 fn report(seq: u64, installed: bool) -> RunnerMessage {
     let claude = KnownHarness {

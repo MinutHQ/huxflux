@@ -1,13 +1,9 @@
 //! A runner whose connection breaks at any moment, and a hub that restarts on the same database.
 
-#![expect(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{Hub, Link, hub_in};
 use huxflux_kernel::{CommandId, MachineId, SpoolId};
 use huxflux_machines::{disconnect_all, send_command};
 use huxflux_protocol::{COMMAND_DONE, HubMessage, RunnerEvent, RunnerMessage};
-use support::{Hub, Link, hub_in};
 use tempfile::TempDir;
 
 /// What a runner keeps on disk.

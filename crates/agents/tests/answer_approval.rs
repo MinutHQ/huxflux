@@ -1,7 +1,4 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{as_agent, end, hub, load, new_agent, next_start, ready_agent, start, working_agent};
 use huxflux_agents::{answer_approval, create_agent, waiting_messages};
 use huxflux_kernel::{AgentId, MachineId, RequestId};
 use huxflux_policy::{
@@ -11,7 +8,6 @@ use huxflux_protocol::{Outcome, REMOVE_WORKSPACE, SEND_INPUT, SendInput};
 use huxflux_testkit::Hub;
 use huxflux_workspaces::remove_workspace;
 use serde_json::{Value, json};
-use support::{as_agent, end, hub, load, new_agent, next_start, ready_agent, start, working_agent};
 
 /// The agent tries to start another worker, which the user has to allow.
 async fn attempt(hub: &Hub, agent: AgentId, machine: MachineId, name: &str) -> Attempted<AgentId> {
@@ -89,7 +85,7 @@ async fn a_message_from_the_user_does_not_look_like_an_answer() {
     let hub = hub();
     let (agent, mut runner, turn) = working_agent(&hub).await;
     end(&mut runner, turn, Outcome::Finished).await;
-    support::say(&hub, agent, "hello").await;
+    crate::support::say(&hub, agent, "hello").await;
     let read =
         move |connection: &rusqlite::Connection| huxflux_agents::transcript(connection, agent, None, 10);
     start(&mut runner, "hello").await;

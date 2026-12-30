@@ -1,9 +1,5 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::hub;
 use huxflux_access::{Device, authenticate_client, pair_client};
-use support::hub;
 
 #[tokio::test]
 async fn a_code_adds_one_client() {

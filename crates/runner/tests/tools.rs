@@ -1,23 +1,12 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failed test should stop here"
-)]
-
-mod support;
-
 use std::sync::Arc;
 
+use crate::support::Machine;
 use huxflux_agents::is_active;
 use huxflux_kernel::AgentId;
-use huxflux_testkit::{Knock, fake_agent};
+use huxflux_testkit::Knock;
 use huxflux_tools::{Role, Tool, Tools, offer_tools, routes, set_role};
 use huxflux_web::Web;
-use support::Machine;
 use tokio::net::TcpListener;
-
-fake_agent!();
 
 /// A hub that offers one tool to every worker and one more to leaders.
 async fn with_tools(quirks: &str) -> Machine {

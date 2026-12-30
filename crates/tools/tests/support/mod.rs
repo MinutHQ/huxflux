@@ -1,5 +1,3 @@
-#![allow(dead_code, reason = "each test file uses its own part")]
-
 use std::sync::Arc;
 
 use huxflux_kernel::{AgentId, MachineId, Result, Token};

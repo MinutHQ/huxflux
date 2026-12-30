@@ -1,11 +1,7 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{alone, hub, in_project, lasting, once, said_earlier, said_to};
 use huxflux_policy::{
     Action, Author, Caller, Decision, Evidence, Level, Scope, Terms, active_grants, revoke_grant,
 };
-use support::{alone, hub, in_project, lasting, once, said_earlier, said_to};
 
 #[tokio::test]
 async fn the_users_words_allow_it_when_the_gates_pass() {

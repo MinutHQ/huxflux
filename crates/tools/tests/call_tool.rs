@@ -1,14 +1,10 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
 use std::sync::Arc;
 
+use crate::support::{call, hub, knock, never, token_for};
 use huxflux_kernel::{AgentId, Token};
 use huxflux_policy::{Answer, Attempted, Caller, Decision, answer_request};
 use huxflux_testkit::Knock;
 use huxflux_tools::{Role, Tool, Tools};
-use support::{call, hub, knock, never, token_for};
 
 #[tokio::test]
 async fn a_tool_acts_as_the_agent_of_the_token_and_only_with_permission() {

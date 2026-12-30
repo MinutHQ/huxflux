@@ -1,11 +1,7 @@
-#![expect(clippy::unwrap_used, clippy::expect_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{hub, local_client, start};
 use huxflux_testkit::Client;
 use reqwest::Method;
 use serde_json::{Value, json};
-use support::{hub, local_client, start};
 
 /// Everything else in the API's own description needs a token.
 const OPEN: [&str; 3] = ["/v1/clients/pair", "/v1/health", "/v1/machines/pair"];

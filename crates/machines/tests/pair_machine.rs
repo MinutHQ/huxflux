@@ -1,12 +1,8 @@
-#![expect(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::hub;
 use huxflux_access::{Device, create_pairing_code};
 use huxflux_kernel::ErrorKind;
 use huxflux_machines::{authenticate, pair_machine};
 use huxflux_policy::Caller;
-use support::hub;
 
 #[tokio::test]
 async fn a_code_pairs_one_machine() {

@@ -1,10 +1,6 @@
-#![expect(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{event, hub};
 use huxflux_kernel::{ErrorKind, SpoolId};
 use huxflux_protocol::HubMessage;
-use support::{event, hub};
 
 #[tokio::test]
 async fn an_event_sent_again_counts_once() {

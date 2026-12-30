@@ -1,9 +1,5 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{alone, hub, in_project, lasting, said_to};
 use huxflux_policy::{Action, Caller, Decision, Level, Scope, set_level};
-use support::{alone, hub, in_project, lasting, said_to};
 
 #[tokio::test]
 async fn an_agent_can_only_reduce_its_own_permissions() {

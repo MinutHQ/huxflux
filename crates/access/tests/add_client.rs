@@ -1,10 +1,6 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{an_agent, hub};
 use huxflux_access::{add_client, authenticate_client, clients};
 use huxflux_policy::Caller;
-use support::{an_agent, hub};
 
 #[tokio::test]
 async fn only_the_user_can_and_the_token_works() {

@@ -1,7 +1,5 @@
 //! The real program, in its own folder, with a fake agent that also runs as a real program.
 
-#![allow(dead_code, reason = "each test file uses its own part")]
-
 use std::{
     net::SocketAddr,
     path::Path,

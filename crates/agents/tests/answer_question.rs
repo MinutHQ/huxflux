@@ -1,14 +1,10 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{activity, as_agent, end, hub, working_agent};
 use huxflux_agents::{Activity, answer_question, open_questions};
 use huxflux_kernel::{RequestId, TurnId};
 use huxflux_policy::Caller;
 use huxflux_protocol::{ANSWER, GiveAnswer, Outcome, TURN_ASKED, TURN_WITHDRAWN, TurnAsked, TurnWithdrawn};
 use huxflux_testkit::{Hub, Runner};
 use serde_json::json;
-use support::{activity, as_agent, end, hub, working_agent};
 
 async fn ask(runner: &mut Runner, turn: TurnId) -> RequestId {
     let question = RequestId::generate();

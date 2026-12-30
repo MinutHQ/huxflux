@@ -1,5 +1,3 @@
-#![allow(dead_code, reason = "each test file uses its own part")]
-
 use std::{path::Path, sync::Arc, time::Duration};
 
 use huxflux_access::{Device, create_pairing_code};

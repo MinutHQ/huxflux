@@ -1,15 +1,11 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{
+    activity, as_agent, create, end, hub, load, message_state, next_start, prepare, ready_agent, say, send,
+    start, working_agent,
+};
 use huxflux_agents::{Activity, Delivery, NewMessage, cancel_message, send_message, stop_agent, transcript};
 use huxflux_kernel::EntryId;
 use huxflux_policy::Caller;
 use huxflux_protocol::{Failure, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, SEND_INPUT, SendInput};
-use support::{
-    activity, as_agent, create, end, hub, load, message_state, next_start, prepare, ready_agent, say, send,
-    start, working_agent,
-};
 
 #[tokio::test]
 async fn it_starts_a_turn_and_counts_as_delivered_once_the_machine_confirms() {

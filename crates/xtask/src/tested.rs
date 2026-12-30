@@ -1,4 +1,5 @@
 //! Business logic must have tests: unit tests for rules, an integration test for each command.
+//! Each crate has one test program that runs all its test files.
 
 use std::{fs, path::Path};
 
@@ -24,7 +25,34 @@ pub(crate) fn check(root: &Path) -> anyhow::Result<Vec<String>> {
             }
         }
     }
+    for entry in fs::read_dir(root.join("crates"))? {
+        let entry = entry?;
+        problems.extend(one_program(&entry.file_name().to_string_lossy(), &entry.path().join("tests"))?);
+    }
+    problems.sort();
     Ok(problems)
+}
+
+/// A file that `main.rs` forgets would never run, without any warning.
+fn one_program(name: &str, tests: &Path) -> anyhow::Result<Vec<String>> {
+    if !tests.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut files = Vec::new();
+    for entry in fs::read_dir(tests)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|extension| extension == "rs") {
+            files.extend(path.file_stem().map(|stem| stem.to_string_lossy().into_owned()));
+        }
+    }
+    let main = tests.join("main.rs");
+    if !main.is_file() {
+        let several = format!("crates/{name}/tests: several test files need a main.rs that lists them");
+        return Ok((files.len() > 1).then_some(several).into_iter().collect());
+    }
+    let listed = fs::read_to_string(main)?;
+    files.retain(|file| file != "main" && !listed.lines().any(|line| line == format!("mod {file};")));
+    Ok(files.iter().map(|file| format!("crates/{name}/tests/{file}.rs: isn't listed in main.rs")).collect())
 }
 
 fn has_test(text: &str) -> bool {
@@ -51,5 +79,21 @@ mod tests {
 
         fs::write(tasks.join("tests/assign.rs"), "#[tokio::test]\nasync fn assigns() {}").unwrap();
         assert_eq!(check(root.path()).unwrap().len(), 0);
+    }
+
+    #[test]
+    fn test_files_that_would_not_run_are_reported() {
+        let root = tempfile::tempdir().unwrap();
+        let tests = root.path().join("crates/git/tests");
+        fs::create_dir_all(&tests).unwrap();
+        fs::write(tests.join("one.rs"), "").unwrap();
+        assert_eq!(check(root.path()).unwrap().len(), 0, "a single file is a program of its own");
+
+        fs::write(tests.join("two.rs"), "").unwrap();
+        assert_eq!(check(root.path()).unwrap().len(), 1);
+
+        fs::write(tests.join("main.rs"), "mod one;\n// mod two;\n").unwrap();
+        let problems = check(root.path()).unwrap();
+        assert_eq!(problems, ["crates/git/tests/two.rs: isn't listed in main.rs"]);
     }
 }

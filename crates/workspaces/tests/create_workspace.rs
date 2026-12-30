@@ -1,13 +1,9 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{create, hub, load, on_line, repository};
 use huxflux_policy::Caller;
 use huxflux_protocol::{
     PREPARE_WORKSPACE, PrepareWorkspace, WORKSPACE_LINE, WorkspaceLine, WorkspacePrepared,
 };
 use huxflux_workspaces::{NewWorkspace, WorkspaceState, remove_workspace, set_repository_folder};
-use support::{create, hub, load, on_line, repository};
 
 #[tokio::test]
 async fn it_is_ready_once_the_machine_says_so() {

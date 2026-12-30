@@ -1,11 +1,7 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{call, hub, knock, token_for};
 use huxflux_kernel::{AgentId, Token};
 use huxflux_policy::Attempted;
 use huxflux_tools::{Role, save_token};
-use support::{call, hub, knock, token_for};
 
 #[tokio::test]
 async fn a_new_token_replaces_the_agents_earlier_one_and_no_other() {

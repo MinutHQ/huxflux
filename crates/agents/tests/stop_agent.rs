@@ -1,15 +1,11 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{
+    activity, as_agent, create, end, hub, message_state, next_start, ready_agent, say, start, working_agent,
+};
 use huxflux_agents::{Activity, stop_agent};
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
 use huxflux_protocol::{Outcome, STOP_TURN, StopTurn, TurnStarted};
 use huxflux_testkit::Hub;
-use support::{
-    activity, as_agent, create, end, hub, message_state, next_start, ready_agent, say, start, working_agent,
-};
 
 async fn stop(hub: &Hub, agent: AgentId) {
     hub.write(move |tx| stop_agent(tx, Caller::User, agent)).await.unwrap();

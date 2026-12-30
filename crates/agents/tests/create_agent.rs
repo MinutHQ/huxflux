@@ -1,12 +1,8 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{as_agent, create, hub, load, new_agent};
 use huxflux_agents::{Activity, agents, create_agent};
 use huxflux_policy::{Action, Attempted, Caller, Decision, Level, Scope, set_level};
 use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace};
 use huxflux_workspaces::{add_repository, set_repository_folder};
-use support::{as_agent, create, hub, load, new_agent};
 
 #[tokio::test]
 async fn a_worker_gets_its_own_line_and_is_idle() {

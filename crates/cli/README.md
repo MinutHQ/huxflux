@@ -34,7 +34,7 @@ Arguments go before environment variables, and those before `settings.json` in t
 `tests/restarts.rs` kills real processes in the middle of a turn. `tests/budgets.rs` measures the performance budgets and is run by hand:
 
 ```
-cargo test --release -p huxflux-cli --test budgets -- --ignored --nocapture
+cargo test --release -p huxflux-cli --test all -- budgets --ignored --nocapture
 ```
 
 ## Not here yet

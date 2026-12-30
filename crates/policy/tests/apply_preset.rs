@@ -1,9 +1,5 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{alone, hub, in_project};
 use huxflux_policy::{Action, Caller, Level, Preset, Scope, apply_preset, levels_for};
-use support::{alone, hub, in_project};
 
 #[tokio::test]
 async fn a_project_can_differ_from_the_default() {

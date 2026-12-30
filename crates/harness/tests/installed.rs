@@ -1,6 +1,4 @@
 #![cfg(unix)]
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
 use std::{fs::Permissions, os::unix::fs::PermissionsExt, path::Path};
 
 use huxflux_harness::Harnesses;

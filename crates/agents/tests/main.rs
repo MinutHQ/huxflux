@@ -1,0 +1,14 @@
+//! One test program for the whole crate: linking many takes longer than running them.
+
+#![expect(clippy::panic, clippy::unwrap_used, reason = "a failed test should stop here")]
+
+mod answer_approval;
+mod answer_question;
+mod any_order;
+mod cancel_message;
+mod create_agent;
+mod reactions;
+mod send_message;
+mod set_settings;
+mod stop_agent;
+mod support;

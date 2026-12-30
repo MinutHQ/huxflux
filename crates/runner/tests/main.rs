@@ -1,0 +1,17 @@
+//! One test program for the whole crate: linking many takes longer than running them.
+
+#![expect(
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a failed test should stop here"
+)]
+
+mod connection;
+mod lines;
+mod support;
+mod tools;
+mod turns;
+mod workspaces;
+
+huxflux_testkit::fake_agent!();

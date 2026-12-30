@@ -1,11 +1,7 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{as_agent, end, hub, message_state, say, start, working_agent};
 use huxflux_agents::cancel_message;
 use huxflux_policy::Caller;
 use huxflux_protocol::Outcome;
-use support::{as_agent, end, hub, message_state, say, start, working_agent};
 
 #[tokio::test]
 async fn only_a_message_in_the_queue_can_be_taken_back() {

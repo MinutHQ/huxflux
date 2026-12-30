@@ -1,10 +1,6 @@
-#![expect(clippy::unwrap_used, clippy::expect_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{hub, local_client, start};
 use reqwest::Method;
 use serde_json::json;
-use support::{hub, local_client, start};
 
 #[tokio::test]
 async fn a_read_and_its_events_leave_no_gap() {

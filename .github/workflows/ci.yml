@@ -51,7 +51,7 @@ jobs:
         run: pnpm test
 
   rust:
-    name: Rust quality gates
+    name: Rust checks
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -69,8 +69,8 @@ jobs:
             ~/.cargo/bin/cargo-deny
             ~/.cargo/registry
             target
-          key: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
-          restore-keys: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+          key: rust-checks-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-checks-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
 
       # Installs the version pinned in rust-toolchain.toml.
       - name: Setup Rust
@@ -96,10 +96,44 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked
 
-      - name: Test
-        run: cargo test --workspace --locked
-
       - name: Dependencies (vulnerabilities, licences, sources)
         run: |
           command -v cargo-deny || RUSTFLAGS= cargo install cargo-deny --locked
           cargo deny check
+
+  rust-tests:
+    name: Rust tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTFLAGS: -D warnings
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+
+      # Installs the version pinned in rust-toolchain.toml.
+      - name: Setup Rust
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Setup nextest
+        env:
+          VERSION: 0.9.155
+          SHA256: 57a03a92e0777006803c182d1008645f63970ee1a6ccba205f06ae9971d3ded3
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/nextest.tar.gz" "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${VERSION}/cargo-nextest-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/nextest.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin" cargo-nextest
+
+      - name: Test
+        run: cargo nextest run --workspace --locked

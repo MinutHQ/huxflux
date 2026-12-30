@@ -1,21 +1,12 @@
 //! Random orders of everything that can happen, compared with a much simpler model of the rules.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failed test should stop here"
-)]
-
-mod support;
-
 use std::{collections::HashMap, fmt::Write as _};
 
+use crate::support::{Hub, hub, in_project, lasting, once, said_to};
 use huxflux_kernel::{GrantId, RequestId};
 use huxflux_policy::{
     Action, Answer, Author, Caller, Decision, Evidence, Level, Scope, answer_request, revoke_grant,
 };
-use support::{Hub, hub, in_project, lasting, once, said_to};
 
 const ACTION: Action = Action::MergeMain;
 const TARGETS: [&str; 2] = ["one", "two"];

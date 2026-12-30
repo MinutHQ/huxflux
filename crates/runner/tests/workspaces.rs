@@ -1,20 +1,9 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failed test should stop here"
-)]
-
-mod support;
-
 use std::path::{Path, PathBuf};
 
+use crate::support::{Machine, git, remove, wait_while, with_repository};
 use huxflux_agents::NewAgent;
 use huxflux_workspaces::WorkspaceState;
-use support::{Machine, git, remove, wait_while, with_repository};
 use tokio::fs;
-
-huxflux_testkit::fake_agent!();
 
 async fn exists(path: &Path) -> bool {
     fs::try_exists(path).await.unwrap()

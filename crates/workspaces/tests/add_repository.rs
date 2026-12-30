@@ -1,10 +1,6 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{URL, an_agent, hub, repository};
 use huxflux_policy::Caller;
 use huxflux_workspaces::{add_repository, repositories};
-use support::{URL, an_agent, hub, repository};
 
 #[tokio::test]
 async fn the_user_adds_each_address_once() {

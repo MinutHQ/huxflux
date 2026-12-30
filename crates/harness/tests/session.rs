@@ -1,10 +1,3 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a failed test should stop here"
-)]
-
 use std::{collections::BTreeMap, path::Path, time::Duration};
 
 use huxflux_harness::{Added, Ended, Harness, Output, Session, Start};
@@ -15,8 +8,6 @@ use tokio::{
     sync::mpsc::Receiver,
     time::{Instant, timeout},
 };
-
-huxflux_testkit::fake_agent!();
 
 const SOON: Duration = Duration::from_secs(20);
 

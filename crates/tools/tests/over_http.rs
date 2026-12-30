@@ -1,9 +1,6 @@
-#![expect(clippy::unwrap_used, clippy::indexing_slicing, reason = "a failed test should stop here")]
-
-mod support;
-
 use std::sync::Arc;
 
+use crate::support::{hub, knock, token_for};
 use huxflux_kernel::AgentId;
 use huxflux_policy::{Answer, Caller, answer_request, waiting_requests};
 use huxflux_testkit::{Client, Hub};
@@ -11,7 +8,6 @@ use huxflux_tools::{Role, Tools, routes};
 use huxflux_web::Web;
 use reqwest::Method;
 use serde_json::{Value, json};
-use support::{hub, knock, token_for};
 use tokio::net::TcpListener;
 
 const PATH: &str = "/v1/mcp";

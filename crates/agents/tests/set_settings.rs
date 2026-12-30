@@ -1,16 +1,12 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
 use std::collections::BTreeMap;
 
+use crate::support::{as_agent, create, end, hub, new_agent, next_start, ready_agent, say, working_agent};
 use huxflux_agents::{NewAgent, Settings, create_agent, set_settings, settings};
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
 use huxflux_protocol::{AGENT_SETTINGS, AgentSettings, Outcome, TurnStarted};
 use huxflux_testkit::Hub;
 use serde_json::{Value, json};
-use support::{as_agent, create, end, hub, new_agent, next_start, ready_agent, say, working_agent};
 
 fn offer(model: &str, mode: &str) -> Value {
     let options =
@@ -116,7 +112,7 @@ async fn what_there_is_to_choose_is_shown_before_the_first_turn() {
     let changed = hub.events_about(&format!("agent:{first}")).await;
     assert_eq!(changed.iter().filter(|kind| *kind == "agent.settings_changed").count(), 1);
 
-    let machine = support::load(&hub, first).await.machine;
+    let machine = crate::support::load(&hub, first).await.machine;
     let second = create(&hub, Caller::User, machine).await;
     let borrowed = load(&hub, second).await;
     assert_eq!((borrowed.offered, borrowed.offered_to_another), (Some(offer("small", "ask")), true));

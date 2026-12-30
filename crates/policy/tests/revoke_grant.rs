@@ -1,10 +1,6 @@
-#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{Hub, alone, hub, lasting, said_to};
 use huxflux_kernel::GrantId;
 use huxflux_policy::{Action, Caller, Decision, revoke_grant};
-use support::{Hub, alone, hub, lasting, said_to};
 
 async fn revoke(hub: &Hub, caller: Caller, id: GrantId) -> Result<(), &'static str> {
     hub.write(move |tx| revoke_grant(tx, caller, id)).await.map_err(|error| error.code())

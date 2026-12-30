@@ -1,0 +1,9 @@
+//! One test program for the whole crate: linking many takes longer than running them.
+
+#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
+
+mod add_repository;
+mod create_workspace;
+mod remove_workspace;
+mod set_repository_folder;
+mod support;

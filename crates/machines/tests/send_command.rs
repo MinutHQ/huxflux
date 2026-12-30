@@ -1,11 +1,7 @@
-#![expect(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a failed test should stop here")]
-
-mod support;
-
+use crate::support::{Hub, Link, hub};
 use huxflux_kernel::{CommandId, Error, MachineId, SpoolId};
 use huxflux_machines::send_command;
 use huxflux_protocol::{COMMAND_DONE, HubMessage, RunnerEvent, RunnerMessage};
-use support::{Hub, Link, hub};
 
 async fn queue(hub: &Hub, machine: MachineId) -> CommandId {
     let data = serde_json::json!({ "text": "hi" });

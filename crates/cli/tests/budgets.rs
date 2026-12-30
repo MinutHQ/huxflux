@@ -1,19 +1,11 @@
 //! Measures the budgets in `plans/002-server-architecture.md`. Run with
-//! `cargo test --release -p huxflux-cli --test budgets -- --ignored --nocapture`.
+//! `cargo test --release -p huxflux-cli --test all -- budgets --ignored --nocapture`.
 #![cfg(target_os = "linux")]
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    clippy::print_stdout,
-    reason = "a measurement that fails should stop here, and its numbers are for people"
-)]
-
-mod support;
+#![expect(clippy::print_stdout, reason = "its numbers are for people")]
 
 use std::time::Duration;
 
+use crate::support::{Computer, say};
 use futures_util::{FutureExt, SinkExt, StreamExt, future::join_all};
 use huxflux_kernel::{CommandId, EntryId, SpoolId, TurnId};
 use huxflux_protocol::{
@@ -24,7 +16,6 @@ use huxflux_protocol::{
 use huxflux_testkit::Client;
 use serde::Serialize;
 use serde_json::json;
-use support::{Computer, say};
 use tokio::{
     net::TcpStream,
     time::{Instant, MissedTickBehavior, interval},
@@ -91,7 +82,7 @@ impl Machine {
     async fn agents(&mut self, client: &Client) -> Vec<(TurnId, EntryId)> {
         let mut agents = Vec::new();
         for _ in 0..AGENTS {
-            let agent = support::agent(client, &self.id).await;
+            let agent = crate::support::agent(client, &self.id).await;
             let command = self.command(PREPARE_WORKSPACE).await.id;
             let prepared = WorkspacePrepared { folder: "/w".into() };
             self.event(COMMAND_DONE, Some(command), &prepared).await;
@@ -178,7 +169,7 @@ async fn budgets() {
     let sent: usize = sent.into_iter().sum();
     // Ends the reading, after everything before it.
     let last = client.pair_machine("last").await.0;
-    support::agent(&client, &last).await;
+    crate::support::agent(&client, &last).await;
     let mut waits = reading.await.unwrap();
     assert_eq!(waits.len(), sent, "every piece arrives once");
     waits.sort_unstable();

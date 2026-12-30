@@ -82,7 +82,7 @@ impl Store {
                 || tx.query_row("SELECT count(*) FROM phones_addresses", [], |row| row.get::<_, u64>(0));
             if count()? >= most {
                 let drop = "DELETE FROM phones_addresses WHERE address_hash IN (SELECT address_hash
-                     FROM phones_addresses WHERE proven = 0 ORDER BY used_on LIMIT ?1)";
+                     FROM phones_addresses WHERE proven = 0 ORDER BY registered_at_ms LIMIT ?1)";
                 if tx.execute(drop, [DROP_AT_ONCE.min(most / 10 + 1)])? == 0 {
                     return Ok(false);
                 }

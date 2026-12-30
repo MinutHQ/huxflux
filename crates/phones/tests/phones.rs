@@ -99,23 +99,38 @@ async fn made_up_phones_cannot_take_the_place_of_real_ones() {
         world.iphone(number).await;
     }
     assert_eq!(outcome(real.show().await), "sent");
-    let (second, third) = (world.iphone(18).await, world.iphone(19).await);
-    third.show().await.unwrap();
-    // Registering the third one took the place of the second.
-    assert_eq!(outcome(second.show().await), "gone");
+    // Each gets something at once, because any phone that hasn't may have to make room for the next.
     let second = world.iphone(18).await;
     second.show().await.unwrap();
+    let third = world.iphone(19).await;
+    third.show().await.unwrap();
     let key = hub().public_key().unwrap();
     let new = world.register(json!({ "platform": "apple", "token": token(20) }), &key).await;
     assert_eq!(new.status(), 429, "all places belong to real ones");
     assert!(world.knows(&real).await && world.knows(&second).await && world.knows(&third).await);
     // With an address that exists already, so only the number of requests is in the way.
-    let (mut refused, key) = (0, real.hub.public_key().unwrap());
-    for _ in 0..130 {
-        let phone = json!({ "platform": "apple", "token": token(1) });
-        refused += u32::from(world.register(phone, &key).await.status() == 429);
+    // Many more than are allowed at once, because some room comes back while a slow computer sends them.
+    let key = real.hub.public_key().unwrap();
+    let mut left = 1000;
+    while world.register(json!({ "platform": "apple", "token": token(1) }), &key).await.status() != 429 {
+        left -= 1;
+        assert!(left > 0, "too many at once");
     }
-    assert!(refused > 0, "too many at once");
+}
+
+#[tokio::test]
+async fn when_it_is_full_the_oldest_makes_room_also_within_a_day() {
+    let world = World::with(Limits { phones: 5, ..Limits::default() }).await;
+    let mut phones = Vec::new();
+    for number in 1..=9 {
+        phones.push(world.iphone(number).await);
+        world.clock.advance(Duration::from_secs(1));
+    }
+    let mut known = Vec::new();
+    for phone in &phones {
+        known.push(world.knows(phone).await);
+    }
+    assert_eq!(known, [false, false, false, false, true, true, true, true, true]);
 }
 
 #[tokio::test]

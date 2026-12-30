@@ -52,7 +52,7 @@ pub struct Hub {
 impl Hub {
     /// Blocks for a moment, so call it at the start.
     pub async fn open(settings: Settings) -> anyhow::Result<Self> {
-        let lock = hub_home::claim(&settings.home)?;
+        let lock = hub_home::claim(&settings.home).await?;
         let migrations = [
             huxflux_web::MIGRATIONS,
             huxflux_policy::MIGRATIONS,

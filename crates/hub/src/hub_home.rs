@@ -2,13 +2,20 @@ use std::{
     fs::{DirBuilder, File, OpenOptions},
     io::ErrorKind,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use anyhow::Context;
 use huxflux_access::{add_client, authenticate_client};
 use huxflux_policy::Caller;
 use huxflux_store::Store;
-use tokio::io::AsyncWriteExt;
+use tokio::{
+    io::AsyncWriteExt,
+    time::{Instant, sleep},
+};
+
+/// A program that a killed hub was just starting can keep its lock for a few milliseconds.
+const LEFTOVER: Duration = Duration::from_millis(500);
 
 /// Holds the token that programs of the same user on this computer use.
 pub fn local_token_file(home: &Path) -> PathBuf {
@@ -16,13 +23,17 @@ pub fn local_token_file(home: &Path) -> PathBuf {
 }
 
 /// Creates the hub's folder and makes sure that no other hub uses it. Keep the file open.
-pub(crate) fn claim(home: &Path) -> anyhow::Result<File> {
+pub(crate) async fn claim(home: &Path) -> anyhow::Result<File> {
     let mut folder = DirBuilder::new();
     folder.recursive(true);
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
     folder.create(home).with_context(|| format!("create {}", home.display()))?;
     let lock = OpenOptions::new().create(true).truncate(false).write(true).open(home.join("hub.lock"))?;
+    let last = Instant::now() + LEFTOVER;
+    while lock.try_lock().is_err() && Instant::now() < last {
+        sleep(Duration::from_millis(5)).await;
+    }
     lock.try_lock().with_context(|| format!("another hub is using {}", home.display()))?;
     Ok(lock)
 }
@@ -70,4 +81,22 @@ async fn write_secret(path: &Path, content: &[u8]) -> anyhow::Result<()> {
     file.write_all(content).await?;
     file.sync_all().await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_lock_that_outlives_its_hub_for_a_moment_is_waited_for() {
+        let home = tempfile::tempdir().unwrap();
+        let earlier = claim(home.path()).await.unwrap();
+        let (next, ()) = tokio::join!(claim(home.path()), async {
+            sleep(Duration::from_millis(30)).await;
+            drop(earlier);
+        });
+        let _hub = next.unwrap();
+        let error = claim(home.path()).await.unwrap_err();
+        assert!(error.to_string().contains("another hub"), "{error}");
+    }
 }

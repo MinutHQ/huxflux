@@ -2,6 +2,7 @@
 
 mod address;
 mod budget;
+mod clock;
 mod error;
 mod file_hash;
 mod ids;
@@ -13,6 +14,7 @@ mod setting;
 
 pub use address::{is_protected, is_this_computer};
 pub use budget::{Limit, Used, wait_after};
+pub use clock::{Clock, in_ms};
 pub use error::{Error, ErrorKind, Result};
 pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{

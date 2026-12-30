@@ -46,6 +46,7 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | has an account of their own at the relay | find only their own hubs | learn whether another person's hub exists |
 | sends the user a sign-in link of their own device | use the relay as the user, if the user presses the button without comparing the code | the same as with a taken account |
 | reads the relay's file | use the relay as anyone in it, until the file is replaced | read traffic, reach anything but pairing on a hub, use the refresh tokens |
+| runs or takes over the [push service](../phones/README.md) of a phone | see when the phone gets something from which hub, and whether it is long. Hold it back. Show notifications of their own | read or make up what the hub says |
 | listens on the network | see less than the relay, because HTTPS is around it | the same |
 | knows only the hub's address | open connections and see the hub's public key. Use up its room for connections | reach anything but pairing |
 | sees the QR code within ten minutes | add an app before the user does. The user then sees an unknown app in the list, and their own app fails | use it a second time |
@@ -66,7 +67,7 @@ The relay can read as little as with any other app. But a web page is loaded aga
 
 **What ends access:** removing an app cuts its open connections at once, and its key and token stop working. Switching the relay off cuts off everyone.
 
-**Not protected:** the push service of a phone's publisher sees when something is sent. Whoever publishes an app can read what that app shows.
+**Not protected:** whoever publishes an app can read what that app shows.
 
 ## What a person should review
 
@@ -80,7 +81,8 @@ Nothing here has been reviewed by a security expert yet. Do that before the offi
 6. How the private key is stored: the file `remote-key` that only this user can read, without a password.
 7. The sign-in at the relay: `relay_provider.rs` checks what the provider says, and trusts HTTPS in place of the token's signature, as the standard allows. `relay_sign_in.rs` ties each sign-in to one browser and one device.
 8. Refresh tokens stay the same when they are used. So one that was copied works until somebody signs it out.
-9. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
+9. The push service: `phones_vapid.rs` decides which hub may send, and `phones_seal.rs` protects the phones' tokens.
+10. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
 
 ## What an app must do
 

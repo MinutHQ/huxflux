@@ -3,12 +3,11 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use anyhow::ensure;
-use huxflux_kernel::{Error, Result, Token, hash_secret, is_protected, random};
+use huxflux_kernel::{Clock, Error, Result, Token, hash_secret, in_ms, is_protected, random};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::{
-    relay_clock::{Clock, in_ms},
     relay_provider::Provider,
     relay_store::{Session, Store},
     relay_tokens::{Purpose, Tokens},

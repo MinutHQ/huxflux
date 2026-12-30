@@ -43,7 +43,7 @@ The hub does the deciding, so an app has only these tasks:
 3. **Show what arrives.** Decrypt the message and read its `action`. For `show`, show it under its `id`, in place of an earlier one with this ID. For `take_back`, remove the one with this ID.
 4. **Open or answer.** `notices` say which agent, task or pull request it is about. `answer_at` is where the answer goes, with the app's own token.
 
-**Phones** use Web Push as well. The phone makes a P-256 key pair and a secret, and keeps both in its key store. As `endpoint` it gives an address of the push service that the app's publisher runs. That service passes the encrypted message on to Apple or Google, whose keys only the publisher has. It can see when a phone gets a message and its size, but not what it says. On iOS, a notification service extension decrypts it before it is shown. The service answers 404 or 410 for a phone that no longer has the app.
+**Phones** use Web Push as well. The phone makes a P-256 key pair and a secret, and keeps both in its key store. As `endpoint` it gives an address of the [push service](../phones/README.md) that the app's publisher runs. That service passes the encrypted message on to Apple or Google, whose keys only the publisher has. It can see when a phone gets a message and its size, but not what it says. On iOS, a notification service extension decrypts it before it is shown. The service answers 404 or 410 for a phone that no longer has the app.
 
 ## Tests
 
@@ -51,4 +51,4 @@ The hub does the deciding, so an app has only these tasks:
 
 ## Not here yet
 
-The publisher's push service for phones, choices for one device only, and quiet hours for some days only.
+The app's side for phones, choices for one device only, and quiet hours for some days only.

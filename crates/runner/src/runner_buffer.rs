@@ -122,6 +122,11 @@ impl Buffer {
         self.newest.clone()
     }
 
+    /// Returns when the runner is stopping.
+    pub(crate) async fn closed(&self) {
+        self.queue.closed().await;
+    }
+
     /// Something an agent says. Waits while the disk space for the buffer is used up, which pauses the agent.
     pub(crate) async fn say(&self, write: Write) -> Result<()> {
         self.has_room.clone().wait_for(|has_room| *has_room).await.map_err(|_| stopping())?;

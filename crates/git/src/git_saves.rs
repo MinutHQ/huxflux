@@ -8,7 +8,8 @@ use std::{
 
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::Workspace;
-use tokio::{fs, runtime::Handle};
+use tempfile::{Builder, TempDir};
+use tokio::fs;
 
 use crate::{
     git_command::{Answer, COPY_FILES, LOCAL, ask_with, commit, failed, git},
@@ -72,8 +73,9 @@ async fn change(folder: &Path, copier: &Copier<'_>, now: &str, then: &str) -> Re
 /// Everything that a copy needs. The workspace's own index stays as it is.
 struct Copier<'a> {
     folder: &'a Path,
-    index: PathBuf,
     variables: Vec<(&'static str, OsString)>,
+    /// New each time, because a program of an interrupted try can still be writing to its own.
+    _place: TempDir,
 }
 
 impl<'a> Copier<'a> {
@@ -82,10 +84,9 @@ impl<'a> Copier<'a> {
         let folder = workspace.folder.as_path();
         let objects = saves(workspace).join("objects");
         fs::create_dir_all(&objects).await?;
-        let index = saves(workspace).join(format!("{name}.index"));
-        for left in [index.clone(), index.with_extension("index.lock")] {
-            remove(&left).await?;
-        }
+        remove_left(&saves(workspace), name).await?;
+        let place = Builder::new().prefix(&prefix(name)).tempdir_in(saves(workspace))?;
+        let index = place.path().join("index");
         let paths = ["rev-parse", "--path-format=absolute", "--git-path", "index", "--git-path", "objects"];
         let paths = git(folder, &paths, LOCAL).await?.text();
         let (own_index, own_objects) = paths.split_once('\n').unwrap_or((&paths, ""));
@@ -95,11 +96,11 @@ impl<'a> Copier<'a> {
             known = format!("{known}:{}", quoted(&saves(other).join("objects").to_string_lossy()));
         }
         let variables = vec![
-            ("GIT_INDEX_FILE", index.clone().into_os_string()),
+            ("GIT_INDEX_FILE", index.into_os_string()),
             ("GIT_OBJECT_DIRECTORY", objects.into_os_string()),
             ("GIT_ALTERNATE_OBJECT_DIRECTORIES", known.into()),
         ];
-        Ok(Self { folder, index, variables })
+        Ok(Self { folder, variables, _place: place })
     }
 
     async fn ask(&self, arguments: &[&str], input: Vec<u8>) -> Result<Answer> {
@@ -134,13 +135,20 @@ impl<'a> Copier<'a> {
     }
 }
 
-impl Drop for Copier<'_> {
-    fn drop(&mut self) {
-        // Also when a save takes too long and is given up.
-        if let Ok(runtime) = Handle::try_current() {
-            runtime.spawn(fs::remove_file(self.index.clone()));
+fn prefix(name: &str) -> String {
+    format!("{name}.index-")
+}
+
+/// From tries that were interrupted by a crash.
+async fn remove_left(saves: &Path, name: &str) -> Result<()> {
+    let mut entries = fs::read_dir(saves).await?;
+    while let Some(entry) = entries.next_entry().await? {
+        if entry.file_name().to_string_lossy().starts_with(&prefix(name)) {
+            // A program that is still ending can add to it. Then the next try removes it.
+            fs::remove_dir_all(entry.path()).await.ok();
         }
     }
+    Ok(())
 }
 
 fn saves(workspace: &Workspace) -> PathBuf {
@@ -196,13 +204,6 @@ async fn copy_with_time(from: &Path, to: &Path) -> Result<()> {
     let copy = fs::File::options().write(true).open(to).await?.into_std().await;
     copy.set_modified(time)?;
     Ok(())
-}
-
-async fn remove(file: &Path) -> Result<()> {
-    match fs::remove_file(file).await {
-        Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
-        _ => Ok(()),
-    }
 }
 
 async fn is_there(path: &Path) -> bool {

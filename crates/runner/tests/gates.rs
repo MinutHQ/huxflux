@@ -70,6 +70,18 @@ async fn wait_for(file: PathBuf) {
     timeout(SOON, waiting).await.unwrap();
 }
 
+pub(crate) async fn until_gone(process: &str) {
+    let gone = async {
+        while fs::read_to_string(format!("/proc/{process}/stat"))
+            .await
+            .is_ok_and(|stat| !stat.contains(") Z "))
+        {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    timeout(SOON, gone).await.unwrap();
+}
+
 #[tokio::test]
 async fn gates_run_in_the_workers_folder_until_one_fails() {
     let (machine, _, repository) = with_repository().await;
@@ -194,4 +206,21 @@ async fn checks_have_the_limits_of_the_worker() {
     let slow = "sleep 300 & echo $! > pid; echo begun; wait";
     let late = check(&machine, agent, vec![gate("slow", slow, 1)]).await;
     assert!(late.results[0].timed_out && late.results[0].output.ends_with("begun"), "{late:?}");
+}
+
+/// The hub sends the command again after a restart. The old work going on would disturb the new.
+#[tokio::test]
+async fn work_ends_with_the_runner() {
+    let (mut machine, _, repository) = with_repository().await;
+    let Work { agent, folder } = worker(&machine, Some(repository)).await;
+    begin(
+        &machine,
+        agent,
+        vec![gate("long", "echo $$ > ../shell.new; mv ../shell.new ../shell; exec sleep 300", 600)],
+    )
+    .await;
+    let shell = folder.parent().unwrap().join("shell");
+    wait_for(shell.clone()).await;
+    machine.shut_down().await;
+    until_gone(fs::read_to_string(shell).await.unwrap().trim()).await;
 }

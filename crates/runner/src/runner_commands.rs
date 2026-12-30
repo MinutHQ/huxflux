@@ -324,9 +324,13 @@ impl Runner {
     ) {
         let tools = Arc::clone(&self.tools);
         tokio::spawn(async move {
-            let result = work.await;
-            // Fails only when the runner is stopping. The hub then sends the command again later.
-            tools.reply(command, result).await.ok();
+            // When the runner is stopping, the hub sends the command again later. Two at once would disturb each other.
+            tokio::select! {
+                () = tools.buffer.closed() => {}
+                result = work => {
+                    tools.reply(command, result).await.ok();
+                }
+            }
         });
     }
 }

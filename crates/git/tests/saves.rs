@@ -1,9 +1,9 @@
-use std::path::Path;
+use std::{path::Path, time::Duration};
 
 use huxflux_git::Git;
 use huxflux_testkit::version_control::write;
 use huxflux_vcs::VersionControl;
-use tokio::{fs, process::Command};
+use tokio::{fs, process::Command, time::timeout};
 
 use crate::support::{commit_all, git, head, place};
 
@@ -98,6 +98,26 @@ async fn an_interrupted_return_can_be_repeated_without_losing_the_first_copy() {
         (text(folder, "edit.txt").await, text(folder, "keep.txt").await),
         ("now\n".into(), "now\n".into())
     );
+}
+
+/// What the first try left behind must not get in the way of the second, whenever the first one ended.
+#[tokio::test]
+async fn going_back_can_be_interrupted_at_any_moment() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    let folder = &workspace.folder;
+    write(folder, "edit.txt", "before\n").await;
+    Git.save(&workspace, "one").await.unwrap();
+    for moment in 0..12 {
+        let (kept, undone) = (format!("kept-{moment}"), format!("undone-{moment}"));
+        write(folder, "edit.txt", format!("changed {moment}\n")).await;
+        let first = Git.restore(&workspace, "one", &kept);
+        timeout(Duration::from_millis(2 * moment), first).await.ok();
+        Git.restore(&workspace, "one", &kept).await.unwrap();
+        assert_eq!(text(folder, "edit.txt").await, "before\n", "{moment}");
+        Git.restore(&workspace, &kept, &undone).await.unwrap();
+        assert_eq!(text(folder, "edit.txt").await, format!("changed {moment}\n"));
+    }
 }
 
 #[tokio::test]

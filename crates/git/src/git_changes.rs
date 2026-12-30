@@ -4,7 +4,7 @@ use huxflux_kernel::Result;
 use huxflux_vcs::{Change, ChangeKind, Lines, count_lines, is_within};
 use tokio::fs;
 
-use crate::git_command::{LOCAL, git};
+use crate::git_command::{IGNORE_NESTED, LOCAL, git};
 
 /// More than this could exceed the longest command line allowed.
 const MOST_PATHS: usize = 500;
@@ -18,7 +18,15 @@ pub(crate) async fn changes(folder: &Path, base: &str, paths: Option<&[String]>)
     let few = few.iter().map(String::as_str);
 
     let mut tracked = vec!["diff", "--raw", "--numstat", "-z", "--no-abbrev", "--find-renames"];
-    tracked.extend(["--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", base, "--"]);
+    tracked.extend([
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-color",
+        "--no-relative",
+        IGNORE_NESTED,
+        base,
+        "--",
+    ]);
     tracked.extend(few.clone());
     let mut untracked = vec!["ls-files", "--others", "--exclude-standard", "-z", "--"];
     untracked.extend(few.clone());

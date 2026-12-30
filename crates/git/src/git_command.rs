@@ -24,6 +24,11 @@ const INHERITED: [&str; 7] = [
     "GIT_PREFIX",
 ];
 
+/// An agent can write the folders that these may lead to, and then Git would run its programs outside of its limits.
+/// With `IGNORE_NESTED`, Git also leaves the settings of repositories inside this one alone.
+const RUN_NOTHING: [&str; 4] = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"];
+pub(crate) const IGNORE_NESTED: &str = "--ignore-submodules=dirty";
+
 pub(crate) struct Answer {
     pub(crate) succeeded: bool,
     pub(crate) output: Vec<u8>,
@@ -63,6 +68,7 @@ pub(crate) async fn ask_with<A: AsRef<OsStr>>(
 ) -> Result<Answer> {
     let mut command = Command::new("git");
     command
+        .args(RUN_NOTHING)
         .arg("-C")
         .arg(folder)
         .args(arguments)

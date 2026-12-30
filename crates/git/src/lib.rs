@@ -1,5 +1,6 @@
 //! Git, following the version control standard in `vcs`.
 
+mod git_access;
 mod git_changes;
 mod git_command;
 mod git_ignored;

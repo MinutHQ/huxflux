@@ -22,6 +22,13 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 - New files over 100 MB and nested repositories are left out of a copy, and stay as they are when it is restored.
 - Restoring changes neither the branch nor what is staged. It is refused in the middle of a merge or rebase.
 
+## Agents with limits
+
+- An agent can save its work and make branches, but not change what Git runs for others: hooks, settings and links to other repositories are closed. It can still move every branch of the repository, because all workspaces share them.
+- The user's name and address for commits are passed on. Nothing else of the user's settings is.
+- Our own Git calls never run hooks or a file monitor, and don't look into nested repositories, because an agent can write those.
+- `commondir` is made in a repository that the agent works in directly. It says `.`, which is what Git assumes without it. If it were missing, an agent could make one that leads to its own hooks.
+
 ## Quirks
 
 - A kept copy needs the objects of its commit. Git deletes those some weeks after a commit was rewritten and nothing leads to it. Restoring then fails and changes nothing.

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use tokio::fs;
 
 use crate::{
-    git_command::{COPY_FILES, LOCAL, ask, commit, failed, git},
+    git_command::{COPY_FILES, IGNORE_NESTED, LOCAL, ask, commit, failed, git},
     git_names::free_line,
     git_saves::{fill, not_kept, read},
     git_system::delete,
@@ -206,7 +206,7 @@ struct Status {
 }
 
 async fn status(folder: &Path) -> Result<Status> {
-    let arguments = ["status", "--porcelain=v2", "--branch", "--untracked-files=normal", "-z"];
+    let arguments = ["status", "--porcelain=v2", "--branch", "--untracked-files=normal", IGNORE_NESTED, "-z"];
     let answer = git(folder, &arguments, LOCAL).await?;
     let mut status = Status { commit: None, clean: true };
     for part in String::from_utf8_lossy(&answer.output).split_terminator('\0') {

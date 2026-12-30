@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
@@ -137,6 +140,11 @@ pub trait VersionControl: Send + Sync + 'static {
         false
     }
 
+    /// What an agent that sees only this workspace needs besides its folder to work with this system.
+    async fn agent_access(&self, _workspace: &Workspace) -> Result<AgentAccess> {
+        Ok(AgentAccess::default())
+    }
+
     fn can(&self, capability: Capability) -> bool {
         self.describe().capabilities.contains(&capability)
     }
@@ -179,6 +187,17 @@ pub struct Workspace {
     pub folder: PathBuf,
     /// For the system's own notes. Belongs to this workspace only.
     pub notes: PathBuf,
+}
+
+/// Files and folders outside a workspace, or closed parts of it.
+#[derive(Clone, Debug, Default)]
+pub struct AgentAccess {
+    pub read: Vec<PathBuf>,
+    pub change: Vec<PathBuf>,
+    /// Could make this system run something, so the agent may only read them. If one is missing, it is made with this
+    /// content, or as a folder.
+    pub protect: Vec<(PathBuf, Option<&'static str>)>,
+    pub environment: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug)]

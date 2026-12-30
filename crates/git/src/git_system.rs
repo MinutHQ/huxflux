@@ -6,12 +6,13 @@ use std::{
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{
-    Beginning, Capability, Change, CurrentLine, Description, Merge, Merged, NewWorkspace, Published,
-    Revision, State, VersionControl, Workspace,
+    AgentAccess, Beginning, Capability, Change, CurrentLine, Description, Merge, Merged, NewWorkspace,
+    Published, Revision, State, VersionControl, Workspace,
 };
 use tokio::fs;
 
 use crate::{
+    git_access::agent_access,
     git_changes::changes,
     git_command::{LOCAL, NETWORK, ask, git},
     git_ignored::{change_files, ignored},
@@ -190,6 +191,11 @@ impl VersionControl for Git {
     async fn change_files(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {
         self.check(workspace).await?;
         change_files(workspace).await
+    }
+
+    async fn agent_access(&self, workspace: &Workspace) -> Result<AgentAccess> {
+        self.check(workspace).await?;
+        agent_access(workspace).await
     }
 
     fn sets_rules(&self, path: &str) -> bool {

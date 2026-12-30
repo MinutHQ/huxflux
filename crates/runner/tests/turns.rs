@@ -46,8 +46,10 @@ async fn an_updated_tool_call_stays_one_entry() {
 async fn agents_continue_while_the_hub_is_away() {
     let mut machine = Machine::start("", |_| {}).await;
     let agent = machine.agent().await;
-    machine.say(agent, "say before\nwait\nflood 300").await;
-    machine.until_texts(agent, &["say before\nwait\nflood 300", "before"]).await;
+    // The second wait keeps the turn running until the test has seen it.
+    let task = "say before\nwait\nflood 300\nwait";
+    machine.say(agent, task).await;
+    machine.until_texts(agent, &[task, "before"]).await;
     machine.cut().await;
     machine.until_activity(agent, Activity::Unreachable).await;
     // It waits in the hub, and reaches the running turn after reconnecting.
@@ -56,9 +58,11 @@ async fn agents_continue_while_the_hub_is_away() {
     machine.until_activity(agent, Activity::Working).await;
     machine.cut().await;
     machine.reconnect();
-    assert_eq!(machine.outcome(agent).await, ended("finished", None));
     let after = "heard go".to_owned() + &"x".repeat(300);
-    assert_eq!(machine.texts(agent).await[1..], ["before", "go", &after]);
+    machine.until_texts(agent, &[task, "before", "go", &after]).await;
+    machine.send(agent, "end", Delivery::ThisTurn).await;
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    assert_eq!(machine.texts(agent).await[1..], ["before", "go", &after, "end", "heard end"]);
 }
 
 #[tokio::test]

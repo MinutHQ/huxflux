@@ -1,0 +1,183 @@
+use std::sync::Arc;
+
+use crate::support::{User, World, one, said};
+use huxflux_agents::{agent, answer_question, create_agent, send_message, stop_agent};
+use huxflux_attention::Kind;
+use huxflux_kernel::{AgentId, ProjectId};
+use huxflux_policy::{Action, Attempted, Caller, Level, Scope, Subject, set_level};
+use huxflux_protocol::{Failure, GatesDone, Outcome, RUN_GATES, RunGates};
+use huxflux_pulls::{Queue, Step, link_pull};
+use huxflux_tasks::{
+    Assignee, NewTask, assign_task, block_task, check_task, close_task, continue_task, create_task,
+    review_task,
+};
+use huxflux_tools::{Role, set_role};
+use huxflux_workspaces::remove_workspace;
+use serde_json::json;
+
+fn failed(message: &str) -> Outcome {
+    Outcome::Failed(Failure { code: "x".into(), message: message.into() })
+}
+
+async fn task(world: &World, title: &str, worker: AgentId) -> huxflux_kernel::TaskId {
+    let new = NewTask { title: title.into(), ..NewTask::default() };
+    let id = world.run(move |tx| create_task(tx, User, new)).await;
+    world.run(move |tx| assign_task(tx, User, id, Assignee::Agent { agent: worker }).map(drop)).await;
+    id
+}
+
+#[tokio::test]
+async fn a_question_waits_until_it_is_answered() {
+    let mut world = World::new().await;
+    assert_eq!(world.needs().await, []);
+    let ann = world.worker("ann").await;
+    let turn = world.start(ann).await;
+    let question = world.ask(turn, "Which one?").await;
+    let needs = world.needs().await;
+    assert_eq!(world.listed().await, one(Kind::Question, "ann", "Which one?"));
+    assert_eq!((needs[0].agent, needs[0].task), (Some(ann), None));
+    assert_eq!(needs[0].answer_at, Some(format!("/v1/questions/{question}/answer")));
+
+    world.run(move |tx| answer_question(tx, User, question, json!("a"))).await;
+    assert_eq!(world.needs().await, []);
+}
+
+#[tokio::test]
+async fn an_approval_waits_until_its_agent_is_gone() {
+    let mut world = World::new().await;
+    let ann = world.worker("ann").await;
+    let new = huxflux_agents::NewAgent {
+        name: Some("helper".into()),
+        message: None,
+        harness: "claude".into(),
+        machine: world.machine,
+        repository: None,
+        base: None,
+        direct: false,
+        project: None,
+        settings: std::collections::BTreeMap::new(),
+    };
+    let project = ProjectId::generate();
+    let caller = Caller::Agent(Subject { agent: ann, project: Some(project) });
+    let asked = world.run(move |tx| {
+        set_role(tx, ann, Role::Leader, Some(project))?;
+        set_level(tx, User, Scope::Default, Action::StartWorker, Some(Level::Ask))?;
+        create_agent(tx, caller, new)
+    });
+    assert!(matches!(asked.await, Attempted::NotAllowed(_)));
+    let needs = world.needs().await;
+    assert_eq!((needs.len(), needs[0].kind, needs[0].title.as_str()), (1, Kind::Approval, "ann"));
+    assert!(needs[0].text.contains("helper"), "{}", needs[0].text);
+
+    let workspace = world.hub.read(move |connection| agent(connection, ann)).await.workspace;
+    world.run(move |tx| remove_workspace(tx, User, workspace, true)).await;
+    assert_eq!(world.needs().await, []);
+}
+
+#[tokio::test]
+async fn a_failed_turn_waits_until_the_agent_gets_another_one() {
+    let mut world = World::new().await;
+    let ann = world.worker("ann").await;
+    let turn = world.start(ann).await;
+    world.end(turn, failed("Out of memory")).await;
+    assert_eq!(world.listed().await, one(Kind::Failed, "ann", "Out of memory"));
+    let turn = world.start(ann).await;
+    assert_eq!(world.needs().await, []);
+    world.end(turn, Outcome::Finished).await;
+    assert_eq!(world.needs().await, []);
+    world.start(ann).await;
+    world.run(move |tx| stop_agent(tx, User, ann)).await;
+    assert_eq!(world.needs().await, [], "the user stopped it");
+}
+
+#[tokio::test]
+async fn in_a_project_the_leader_takes_care_of_failed_workers() {
+    let mut world = World::new().await;
+    let (project, ann) = (ProjectId::generate(), world.worker("ann").await);
+    world.run(move |tx| set_role(tx, ann, Role::Worker, Some(project))).await;
+    let turn = world.start(ann).await;
+    world.end(turn, failed("no")).await;
+    assert_eq!(world.needs().await, []);
+    world.run(move |tx| set_role(tx, ann, Role::Leader, Some(project))).await;
+    let needs = world.needs().await;
+    assert_eq!((needs[0].kind, needs[0].project), (Kind::Failed, Some(project)));
+}
+
+#[tokio::test]
+async fn what_the_worker_of_a_task_asks_is_listed_once() {
+    let mut world = World::new().await;
+    let ann = world.worker("ann").await;
+    let id = task(&world, "Paint", ann).await;
+    let turn = world.started().await;
+    world.ask(turn, "Which color?").await;
+    assert_eq!(world.listed().await, one(Kind::Question, "ann", "Which color?"));
+    assert_eq!(world.needs().await[0].task, Some(id));
+
+    world.end(turn, failed("Out of paint")).await;
+    assert_eq!(world.listed().await, one(Kind::Failed, "ann", "Out of paint"));
+    let turn = world.start(ann).await;
+    world.end(turn, Outcome::Finished).await;
+    let text = "Its worker stopped, but hasn't finished the task.";
+    assert_eq!(world.listed().await, one(Kind::Stuck, "#1 Paint", text));
+    world.run(move |tx| close_task(tx, User, id)).await;
+    assert_eq!(world.needs().await, []);
+}
+
+#[tokio::test]
+async fn a_task_waits_for_a_solution_and_for_each_review() {
+    let mut world = World::new().await;
+    let ann = world.worker("ann").await;
+    let id = task(&world, "Paint", ann).await;
+    world.started().await;
+    world.run(move |tx| block_task(tx, User, id, "No brush")).await;
+    assert_eq!(world.listed().await, one(Kind::Blocked, "#1 Paint", "No brush"));
+    world.run(move |tx| continue_task(tx, User, id, None)).await;
+    assert_eq!(world.needs().await, []);
+
+    let mut keys = Vec::new();
+    for _ in 0..2 {
+        world.run(move |tx| check_task(tx, User, id)).await;
+        let done = GatesDone { revision: Some("r1".into()), unfit: None, results: Vec::new() };
+        let (command, _) = world.runner.expect::<RunGates>(RUN_GATES).await;
+        world.runner.done(command, &done).await;
+        let needs = world.needs().await;
+        assert_eq!((needs.len(), needs[0].kind), (1, Kind::Review));
+        assert_eq!(needs[0].answer_at, Some(format!("/v1/tasks/{id}/review")));
+        keys.push(needs[0].key.clone());
+        world.run(move |tx| review_task(tx, User, id, false, Some("Again"))).await;
+        assert_eq!(world.needs().await, []);
+    }
+    assert_ne!(keys[0], keys[1], "the second review is news");
+}
+
+#[tokio::test]
+async fn a_pull_request_waits_for_the_user_only_without_a_worker() {
+    let mut world = World::new().await;
+    let ann = world.worker("ann").await;
+    let address = world.hosts.find("https://code.example/7").unwrap();
+    let pull = world.run(move |tx| link_pull(tx, User, ann, address)).await;
+    let queue = Queue::new(world.hub.store.clone(), Arc::new(crate::support::Host));
+    while queue.step().await.unwrap() == Step::Asked {}
+    assert_eq!(world.listed().await, one(Kind::SignIn, "code.example", "Sign in again."));
+
+    let workspace = world.hub.read(move |connection| agent(connection, ann)).await.workspace;
+    world.run(move |tx| remove_workspace(tx, User, workspace, true)).await;
+    let needs = world.needs().await;
+    assert_eq!((needs.len(), needs[1].pull), (2, Some(pull)));
+    assert_eq!((needs[1].title.as_str(), needs[1].text.as_str()), ("me/app#7", "It has conflicts."));
+}
+
+#[tokio::test]
+async fn urgent_needs_of_several_agents_come_first() {
+    let mut world = World::new().await;
+    let (ann, bob) = (world.worker("ann").await, world.worker("bob").await);
+    let turn = world.start(ann).await;
+    world.end(turn, failed("no")).await;
+    let turn = world.start(bob).await;
+    world.ask(turn, "one").await;
+    world.ask(turn, "two").await;
+    let texts: Vec<_> = world.listed().await.into_iter().map(|(_, _, text)| text).collect();
+    assert_eq!(texts, ["one", "two", "no"]);
+    world.run(move |tx| send_message(tx, User, ann, said("again"))).await;
+    assert_eq!(world.needs().await.len(), 2);
+}

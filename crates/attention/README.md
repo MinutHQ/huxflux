@@ -1,0 +1,40 @@
+# attention
+
+"Needs you": one list of everything that waits for the user, over all agents, tasks, projects and pull requests.
+
+**Owns:** nothing in the database. The list is worked out from what other features have saved, so it can't disagree with them.
+
+**Public surface**
+
+| Item | What it does |
+|---|---|
+| `needs` | The list, the most urgent first |
+| `AttentionService` | Tells clients when the list changes |
+| `Changes` | Waits for events after which the list may be different |
+| `routes` | `GET /v1/needs-you` |
+
+**Events:** `needs_you.changed`, about `needs-you`, with the keys that were added and removed.
+
+## Add a source
+
+Write a function in `attention_sources.rs` that reads your feature and returns a `Need` for each thing that waits, and add it to `SOURCES`. A `Need` for an agent gets the agent's name, task and project by itself.
+
+- **The key** stays the same for as long as the thing waits, and is new when it happens again. The IDs of requests and turns are such keys. Notifications depend on this.
+- **`answer_at`** is an endpoint of the feature that owns it. Nothing is answered here.
+- **Your feature publishes an event** when it changes, as every feature does. Nothing else is needed for updates.
+
+## Rules
+
+- **Each thing is listed once.** A question from the worker of a task is a question, with the task in it. A failed worker is a failure, not also a task without a working agent.
+- **In a project, the leader takes care of failed workers.** The user sees only the leader's own failures. Questions and approvals always go to the user.
+- **A pull request is listed only if no worker takes care of it.** Its workers get the news themselves.
+- **An agent whose workspace was removed needs nothing.** Its task and pull requests still can.
+- **A failed turn stays** until the agent gets another message or is removed.
+
+## Tests
+
+`tests/` uses the real features, and plays the machine and the code host.
+
+## Not here yet
+
+Proposals of projects, usage limits, harnesses that need signing in, and "seen" for a failure that the user wants to leave as it is.

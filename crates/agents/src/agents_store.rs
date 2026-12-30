@@ -130,6 +130,13 @@ pub(crate) fn newest_turn(connection: &Connection, agent: AgentId) -> Result<Opt
     one(connection, sql, [agent.to_string()], turn_row)
 }
 
+pub(crate) fn last_turns(connection: &Connection) -> Result<Vec<Turn>> {
+    // IDs sort by time.
+    let sql = "SELECT t.* FROM agents a CROSS JOIN agents_turns t
+               ON t.id = (SELECT max(id) FROM agents_turns WHERE agent = a.id) ORDER BY t.id";
+    many(connection, sql, [], turn_row)
+}
+
 pub(crate) fn active_turns_on(connection: &Connection, machine: MachineId) -> Result<Vec<Turn>> {
     let sql = format!("{TURN} WHERE a.machine = ?1 AND t.ended = 0 ORDER BY t.id");
     many(connection, &sql, [machine.to_string()], turn_row)

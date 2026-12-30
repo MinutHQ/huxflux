@@ -670,6 +670,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-attention"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-pulls",
+ "huxflux-store",
+ "huxflux-tasks",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
 name = "huxflux-cli"
 version = "0.0.0"
 dependencies = [
@@ -792,6 +823,7 @@ dependencies = [
  "futures-util",
  "huxflux-access",
  "huxflux-agents",
+ "huxflux-attention",
  "huxflux-files",
  "huxflux-github",
  "huxflux-kernel",

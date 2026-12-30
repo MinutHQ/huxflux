@@ -22,7 +22,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `limits`, `tokens_of_project`, `busy_workers` | The limits, and what is used of them |
 | `last_reply`, `user_message` | What an agent said last, and proof that the user wrote something |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
-| `agent`, `agents`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `naming`, `is_active` | Reads |
+| `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `naming`, `is_active` | Reads |
 
 **Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`.
 

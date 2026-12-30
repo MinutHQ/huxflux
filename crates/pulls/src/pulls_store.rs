@@ -300,6 +300,15 @@ pub(crate) fn account(connection: &Connection, host: &str) -> Result<Account> {
     Ok(one(connection, "SELECT * FROM pulls_accounts WHERE host = ?1", [host], row)?.unwrap_or_default())
 }
 
+/// The hosts that don't accept the user's sign-in, with why.
+pub(crate) fn signed_out(connection: &Connection) -> Result<Vec<(String, Trouble)>> {
+    let sql = "SELECT host, problem FROM pulls_accounts
+               WHERE problem ->> 'code' = 'not_signed_in' ORDER BY host";
+    let row = |row: &Row<'_>| Ok(json(row, "problem")?.map(|problem| (row.get("host"), problem)));
+    let found = many(connection, sql, [], row)?.into_iter().flatten();
+    found.map(|(host, problem)| Ok((host?, problem))).collect()
+}
+
 pub(crate) fn save_account(connection: &Connection, host: &str, account: &Account) -> Result<()> {
     let sql = "INSERT OR REPLACE INTO pulls_accounts (host, wait_until_ms, failures, problem)
                VALUES (?1, ?2, ?3, ?4)";

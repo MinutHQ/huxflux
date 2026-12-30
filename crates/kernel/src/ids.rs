@@ -105,6 +105,9 @@ ids! {
     PullId = "pul";
     /// An app or script that uses the hub's API.
     ClientId = "cln";
+    /// Somewhere that notifications are sent to.
+    DeviceId = "dev";
+    NotificationId = "ntf";
 }
 
 #[cfg(test)]

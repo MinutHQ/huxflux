@@ -1,0 +1,130 @@
+//! Where the list comes from. To add a source, write a function that reads its feature and add it to `SOURCES`.
+
+use huxflux_agents::{TurnState, agents, is_active, last_turns, open_questions};
+use huxflux_kernel::Result;
+use huxflux_policy::waiting_requests;
+use huxflux_pulls::{Pull, Reason, pulls, signed_out};
+use huxflux_tasks::{Attention, Filter, tasks};
+use huxflux_tools::{Role, role};
+use rusqlite::Connection;
+
+use crate::attention_model::{Kind, Need, asked};
+
+/// Reads what waits for the user. Every need needs a key that no other source uses.
+type Source = fn(&Connection) -> Result<Vec<Need>>;
+
+pub(crate) const SOURCES: &[Source] = &[approvals, questions, failures, work, sign_ins, pull_requests];
+
+fn approvals(connection: &Connection) -> Result<Vec<Need>> {
+    let need = |request: huxflux_policy::Request| Need {
+        agent: Some(request.agent),
+        project: request.project,
+        answer_at: Some(format!("/v1/approvals/{}/answer", request.id)),
+        ..Need::new(Kind::Approval, request.id.to_string(), "", request.summary)
+    };
+    Ok(waiting_requests(connection)?.into_iter().map(need).collect())
+}
+
+fn questions(connection: &Connection) -> Result<Vec<Need>> {
+    let mut needs = Vec::new();
+    for agent in agents(connection)? {
+        needs.extend(open_questions(connection, agent.id)?.into_iter().map(|question| Need {
+            agent: Some(agent.id),
+            answer_at: Some(format!("/v1/questions/{}/answer", question.id)),
+            ..Need::new(Kind::Question, question.id.to_string(), "", asked(&question))
+        }));
+    }
+    Ok(needs)
+}
+
+fn failures(connection: &Connection) -> Result<Vec<Need>> {
+    let mut needs = Vec::new();
+    for last in last_turns(connection)? {
+        let is_led = matches!(role(connection, last.agent)?, (Role::Worker | Role::WorkerWithTask, Some(_)));
+        // In a project, the leader takes care of its workers.
+        if last.state != TurnState::Failed || is_led {
+            continue;
+        }
+        let text = last.failure.map_or_else(|| "Its turn failed.".into(), |failure| failure.message);
+        needs.push(Need {
+            agent: Some(last.agent),
+            answer_at: Some(format!("/v1/agents/{}/messages", last.agent)),
+            ..Need::new(Kind::Failed, last.turn.to_string(), "", text)
+        });
+    }
+    Ok(needs)
+}
+
+fn work(connection: &Connection) -> Result<Vec<Need>> {
+    let mut needs = Vec::new();
+    for task in tasks(connection, &Filter { needs_attention: true, ..Filter::default() })? {
+        let (kind, text, answer_at) = match task.needs_attention {
+            Some(Attention::Blocked) => {
+                let reason = task.blocked.map(|blocked| blocked.reason).unwrap_or_default();
+                (Kind::Blocked, reason, "/state")
+            }
+            Some(Attention::Review) => (Kind::Review, "The work waits for your review.".into(), "/review"),
+            Some(Attention::WorkerStopped) => {
+                (Kind::Stuck, "Its worker stopped, but hasn't finished the task.".into(), "/state")
+            }
+            Some(Attention::WorkerGone) => (Kind::Stuck, "Its worker was removed.".into(), "/assign"),
+            Some(Attention::NeverReady) => (Kind::Stuck, "It waits for a task that was closed.".into(), ""),
+            // The agent's own question or request is in the list already.
+            Some(Attention::Question | Attention::Approval) | None => continue,
+        };
+        // Another round of work can need the user again.
+        let round = task.check.map_or(0, |check| check.round);
+        let key = format!("{}:{}:{round}", task.id, kind.as_str());
+        needs.push(Need {
+            agent: task.worker.map(|worker| worker.agent),
+            task: Some(task.id),
+            project: task.project,
+            answer_at: Some(format!("/v1/tasks/{}{answer_at}", task.id)),
+            ..Need::new(kind, key, format!("#{} {}", task.number, task.title), text)
+        });
+    }
+    Ok(needs)
+}
+
+fn sign_ins(connection: &Connection) -> Result<Vec<Need>> {
+    let need = |(host, problem): (String, huxflux_pulls::Trouble)| {
+        Need::new(Kind::SignIn, format!("code-host:{host}"), host, problem.message)
+    };
+    Ok(signed_out(connection)?.into_iter().map(need).collect())
+}
+
+fn pull_requests(connection: &Connection) -> Result<Vec<Need>> {
+    let mut needs = Vec::new();
+    for pull in pulls(connection)? {
+        if pull.attention.is_empty() || has_worker(connection, &pull)? {
+            continue;
+        }
+        let name = format!("{}#{}", pull.repository, pull.number);
+        let text = pull.attention.iter().copied().map(reason).collect::<Vec<_>>().join(" ");
+        needs.push(Need {
+            pull: Some(pull.id),
+            ..Need::new(Kind::PullRequest, pull.id.to_string(), name, text)
+        });
+    }
+    Ok(needs)
+}
+
+/// News about a pull request goes to its workers.
+fn has_worker(connection: &Connection, pull: &Pull) -> Result<bool> {
+    for link in &pull.links {
+        if is_active(connection, link.agent)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+const fn reason(reason: Reason) -> &'static str {
+    match reason {
+        Reason::Conflicts => "It has conflicts.",
+        Reason::ChecksFailing => "Checks fail.",
+        Reason::ChangesRequested => "A reviewer asked for changes.",
+        Reason::ThreadsOpen => "Comments wait for an answer.",
+        _ => "It needs someone.",
+    }
+}

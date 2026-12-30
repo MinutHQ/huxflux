@@ -1182,6 +1182,37 @@
         }
       }
     },
+    "/v1/needs-you": {
+      "get": {
+        "tags": [
+          "needs you"
+        ],
+        "summary": "List everything that waits for the user, the most urgent first.",
+        "description": "Load it again after a `needs_you.changed` event, and answer at `answer_at`.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Need"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/pairing-codes": {
       "post": {
         "tags": [
@@ -4158,6 +4189,93 @@
           }
         }
       },
+      "Need": {
+        "type": "object",
+        "description": "Something that waits for the user.",
+        "required": [
+          "key",
+          "kind",
+          "title",
+          "text"
+        ],
+        "properties": {
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send the answer to this address. Without one, it can't be answered in the hub."
+          },
+          "key": {
+            "type": "string",
+            "description": "Stays the same for as long as it waits."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NeedKind"
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pull": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PullId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "Who or what needs the user."
+          }
+        }
+      },
+      "NeedKind": {
+        "type": "string",
+        "description": "Why something waits for the user, the most urgent first.",
+        "enum": [
+          "approval",
+          "question",
+          "sign_in",
+          "failed",
+          "blocked",
+          "review",
+          "stuck",
+          "pull_request"
+        ]
+      },
       "NewAgent": {
         "type": "object",
         "required": [
@@ -6223,6 +6341,98 @@
                       "type": "null"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Need": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Something that waits for the user.",
+              "required": [
+                "key",
+                "kind",
+                "title",
+                "text"
+              ],
+              "properties": {
+                "agent": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "answer_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Send the answer to this address. Without one, it can't be answered in the hub."
+                },
+                "key": {
+                  "type": "string",
+                  "description": "Stays the same for as long as it waits."
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/NeedKind"
+                },
+                "project": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProjectId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pull": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PullId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "task": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TaskId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Who or what needs the user."
                 }
               }
             }

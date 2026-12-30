@@ -25,7 +25,7 @@ pub use pulls_host::{
 };
 pub use pulls_http::routes;
 pub use pulls_model::{CodeHosts, HostState, Link, Pull, PullAddress, PullDetails, Trouble};
-pub use pulls_queries::{pull, pulls, pulls_of};
+pub use pulls_queries::{pull, pulls, pulls_of, signed_out};
 pub use pulls_queue::{PullsService, Queue, Step};
 pub use pulls_reactions::PullsListener;
 

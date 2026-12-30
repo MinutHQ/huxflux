@@ -2,6 +2,7 @@ use std::{fs::File, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use anyhow::Context;
 use huxflux_agents::{AgentsListener, is_active};
+use huxflux_attention::AttentionService;
 use huxflux_files::{Files, Limits};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Timing, disconnect_all};
@@ -107,10 +108,12 @@ impl Hub {
             hosts: self.hosts.clone(),
         };
         let pulls = PullsService { store: self.store.clone(), hosts: self.hosts };
+        let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
             .with(Upkeep { store: self.store, files: self.files })
             .with(pulls)
+            .with(attention)
             .with(api)
             .run(stop)
             .await

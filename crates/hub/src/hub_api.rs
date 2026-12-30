@@ -52,6 +52,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_agents::routes())
         .merge(huxflux_pulls::routes())
         .merge(huxflux_tasks::routes())
+        .merge(huxflux_attention::routes())
         .merge(hub_events::routes())
         .split_for_parts();
     let (open, open_api) = OpenApiRouter::new()

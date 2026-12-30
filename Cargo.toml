@@ -13,6 +13,7 @@ license-file = "README.md"
 [workspace.dependencies]
 huxflux-access = { path = "crates/access" }
 huxflux-agents = { path = "crates/agents" }
+huxflux-attention = { path = "crates/attention" }
 huxflux-files = { path = "crates/files" }
 huxflux-git = { path = "crates/git" }
 huxflux-github = { path = "crates/github" }

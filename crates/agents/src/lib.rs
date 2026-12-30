@@ -35,13 +35,13 @@ mod commands {
 pub use agents_http::routes;
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{
-    Activity, Agent, AgentFile, Delivery, Entry, Message, MessageState, NewAgent, NewAttachment, NewMessage,
-    Question, Settings,
+    Activity, Agent, AgentFile, Delivery, Entry, LastTurn, Message, MessageState, NewAgent, NewAttachment,
+    NewMessage, Question, Settings,
 };
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_queries::{
-    agent, agent_in, agents, files, is_active, last_reply, naming, open_questions, settings, transcript,
-    user_message, waiting_messages,
+    agent, agent_in, agents, files, is_active, last_reply, last_turns, naming, open_questions, settings,
+    transcript, user_message, waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
 pub use agents_turn::TurnState;

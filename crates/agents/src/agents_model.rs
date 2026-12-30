@@ -181,6 +181,15 @@ pub struct Message {
     pub turn: Option<TurnId>,
 }
 
+/// The newest turn of an agent, which tells how its work went.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LastTurn {
+    pub agent: AgentId,
+    pub turn: TurnId,
+    pub state: TurnState,
+    pub failure: Option<Failure>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
 pub struct Question {
     pub id: RequestId,

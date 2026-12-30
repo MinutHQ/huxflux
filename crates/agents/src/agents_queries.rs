@@ -6,7 +6,8 @@ use rusqlite::Connection;
 use crate::{
     agents_files_store, agents_limits_store,
     agents_model::{
-        Agent, AgentFile, AgentRecord, Entry, Message, Question, Settings, activity, agent_not_found,
+        Agent, AgentFile, AgentRecord, Entry, LastTurn, Message, Question, Settings, Turn, activity,
+        agent_not_found,
     },
     agents_naming::Naming,
     agents_naming_store, agents_store,
@@ -91,6 +92,14 @@ pub fn open_questions(connection: &Connection, agent: AgentId) -> Result<Vec<Que
         Some(turn) => agents_store::open_questions(connection, turn.id),
         None => Ok(Vec::new()),
     }
+}
+
+/// Of every agent that had a turn, oldest first.
+pub fn last_turns(connection: &Connection) -> Result<Vec<LastTurn>> {
+    let turns = agents_store::last_turns(connection)?.into_iter();
+    Ok(turns
+        .map(|Turn { id, agent, state, failure, .. }| LastTurn { agent, turn: id, state, failure })
+        .collect())
 }
 
 /// Newest first. Pass the last `position` as `before` to load older entries.

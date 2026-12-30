@@ -1,0 +1,165 @@
+use std::collections::BTreeSet;
+
+use huxflux_agents::Question;
+use huxflux_kernel::{AgentId, ProjectId, PullId, TaskId};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use utoipa::ToSchema;
+
+/// Why something waits for the user, the most urgent first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = NeedKind)]
+pub enum Kind {
+    /// An agent asks for permission.
+    Approval,
+    /// An agent asks something.
+    Question,
+    /// Something needs the user to sign in again.
+    SignIn,
+    /// An agent's turn failed, and nothing happened since.
+    Failed,
+    /// Only the user can let a task go on.
+    Blocked,
+    /// Finished work waits for the user's review.
+    Review,
+    /// A task doesn't go on by itself, such as when its worker was removed.
+    Stuck,
+    /// A pull request needs someone, and no worker takes care of it.
+    PullRequest,
+}
+
+impl Kind {
+    pub const ALL: [Self; 8] = [
+        Self::Approval,
+        Self::Question,
+        Self::SignIn,
+        Self::Failed,
+        Self::Blocked,
+        Self::Review,
+        Self::Stuck,
+        Self::PullRequest,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Approval => "approval",
+            Self::Question => "question",
+            Self::SignIn => "sign_in",
+            Self::Failed => "failed",
+            Self::Blocked => "blocked",
+            Self::Review => "review",
+            Self::Stuck => "stuck",
+            Self::PullRequest => "pull_request",
+        }
+    }
+}
+
+/// Something that waits for the user.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Need {
+    /// Stays the same for as long as it waits.
+    pub key: String,
+    pub kind: Kind,
+    /// Who or what needs the user.
+    pub title: String,
+    pub text: String,
+    pub agent: Option<AgentId>,
+    pub task: Option<TaskId>,
+    pub project: Option<ProjectId>,
+    pub pull: Option<PullId>,
+    /// Send the answer to this address. Without one, it can't be answered in the hub.
+    pub answer_at: Option<String>,
+}
+
+impl Need {
+    pub(crate) fn new(kind: Kind, key: String, title: impl Into<String>, text: impl Into<String>) -> Self {
+        let (title, text) = (title.into(), text.into());
+        Self { key, kind, title, text, agent: None, task: None, project: None, pull: None, answer_at: None }
+    }
+}
+
+/// The same order each time. Within a kind, IDs sort by time, so the oldest comes first.
+pub(crate) fn in_order(mut needs: Vec<Need>) -> Vec<Need> {
+    needs.sort_by(|a, b| (a.kind, &a.key).cmp(&(b.kind, &b.key)));
+    needs
+}
+
+/// What a harness asks, in one line. Its content has more, such as the choices.
+pub(crate) fn asked(question: &Question) -> &str {
+    let text = |path| question.content.pointer(path).and_then(Value::as_str);
+    ["/message", "/tool_call/title", "/text"].into_iter().find_map(text).unwrap_or("It has a question.")
+}
+
+/// What clients are told when the list changes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Change {
+    pub(crate) added: Vec<String>,
+    pub(crate) removed: Vec<String>,
+    pub(crate) count: usize,
+}
+
+/// `None` if both lists have the same. `before` is unknown after a start, and that counts as a change.
+pub(crate) fn change(before: Option<&[Need]>, now: &[Need]) -> Option<Change> {
+    if before == Some(now) {
+        return None;
+    }
+    let keys = |needs: &[Need]| needs.iter().map(|need| need.key.clone()).collect::<BTreeSet<_>>();
+    let (before, after) = (keys(before.unwrap_or_default()), keys(now));
+    Some(Change {
+        added: after.difference(&before).cloned().collect(),
+        removed: before.difference(&after).cloned().collect(),
+        count: now.len(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use huxflux_kernel::{RequestId, TurnId};
+    use serde_json::json;
+
+    use super::*;
+
+    fn need(kind: Kind, key: &str, text: &str) -> Need {
+        Need::new(kind, key.into(), "", text)
+    }
+
+    #[test]
+    fn urgent_things_come_first_and_then_the_oldest() {
+        let mixed = [(Kind::Review, "a"), (Kind::Approval, "c"), (Kind::Approval, "b")];
+        let sorted = in_order(mixed.map(|(kind, key)| need(kind, key, "")).into());
+        assert_eq!(sorted.iter().map(|need| need.key.as_str()).collect::<Vec<_>>(), ["b", "c", "a"]);
+    }
+
+    #[test]
+    fn a_kind_has_one_name() {
+        for kind in Kind::ALL {
+            assert_eq!(json!(kind), kind.as_str());
+        }
+    }
+
+    #[test]
+    fn every_kind_of_question_has_a_text() {
+        for (content, expected) in [
+            (json!({ "kind": "form", "message": "Which one?" }), "Which one?"),
+            (json!({ "kind": "permission", "tool_call": { "title": "Run make" } }), "Run make"),
+            (json!({ "kind": "permission", "tool_call": null }), "It has a question."),
+        ] {
+            let (id, turn) = (RequestId::generate(), TurnId::generate());
+            assert_eq!(asked(&Question { id, turn, content, answer: None }), expected);
+        }
+    }
+
+    #[test]
+    fn a_change_says_what_came_and_went() {
+        let (one, two) = (need(Kind::Failed, "1", ""), need(Kind::Failed, "2", ""));
+        let (before, now) = ([one.clone()], [two]);
+        let expected = Change { added: vec!["2".into()], removed: vec!["1".into()], count: 1 };
+        assert_eq!(change(Some(&before), &now), Some(expected));
+        assert_eq!(change(Some(&before), &before), None);
+        assert!(change(None, &[]).is_some(), "a client may have missed something while the hub was off");
+        let renamed = [need(Kind::Failed, "1", "other")];
+        let expected = Change { added: vec![], removed: vec![], count: 1 };
+        assert_eq!(change(Some(&before), &renamed), Some(expected));
+    }
+}

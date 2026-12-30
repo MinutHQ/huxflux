@@ -1,0 +1,49 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use huxflux_agents::{agent, is_active};
+use huxflux_kernel::{AgentId, Result, TaskId};
+use huxflux_tasks::{Filter, tasks};
+use huxflux_tools::role;
+use rusqlite::Connection;
+
+use crate::{
+    attention_model::{Kind, Need, in_order},
+    attention_sources::SOURCES,
+};
+
+/// Everything that waits for the user, the most urgent first.
+pub fn needs(connection: &Connection) -> Result<Vec<Need>> {
+    let mut found = Vec::new();
+    for source in SOURCES {
+        found.extend(source(connection)?);
+    }
+    let working_on = working_on(connection)?;
+    let failed: BTreeSet<AgentId> =
+        found.iter().filter(|need| need.kind == Kind::Failed).filter_map(|need| need.agent).collect();
+    let mut needs = Vec::new();
+    for mut need in found {
+        let Some(worker) = need.agent else {
+            needs.push(need);
+            continue;
+        };
+        if need.task.is_none() {
+            // Nothing can be done for an agent that is gone, apart from its task.
+            if !is_active(connection, worker)? {
+                continue;
+            }
+            need.title = agent(connection, worker)?.name;
+            need.task = working_on.get(&worker).copied();
+            need.project = need.project.or(role(connection, worker)?.1);
+        } else if need.kind == Kind::Stuck && failed.contains(&worker) {
+            // The failure of its worker says more.
+            continue;
+        }
+        needs.push(need);
+    }
+    Ok(in_order(needs))
+}
+
+fn working_on(connection: &Connection) -> Result<BTreeMap<AgentId, TaskId>> {
+    let tasks = tasks(connection, &Filter::default())?;
+    Ok(tasks.into_iter().filter_map(|task| Some((task.worker?.agent, task.id))).collect())
+}

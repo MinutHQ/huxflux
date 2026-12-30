@@ -3,7 +3,7 @@ use rusqlite::Connection;
 
 use crate::{
     pulls_host::Description,
-    pulls_model::{CodeHosts, HostState, Pull, PullDetails, PullRecord, pull_not_found},
+    pulls_model::{CodeHosts, HostState, Pull, PullDetails, PullRecord, Trouble, pull_not_found},
     pulls_store,
 };
 
@@ -20,6 +20,11 @@ pub fn pulls_of(connection: &Connection, agent: AgentId) -> Result<Vec<Pull>> {
 pub fn pull(connection: &Connection, id: PullId) -> Result<PullDetails> {
     let pull = pulls_store::pull(connection, id)?.ok_or_else(pull_not_found)?;
     view(connection, pull)
+}
+
+/// The code hosts that the user has to sign in to again, with why.
+pub fn signed_out(connection: &Connection) -> Result<Vec<(String, Trouble)>> {
+    pulls_store::signed_out(connection)
 }
 
 pub(crate) fn host_states(connection: &Connection, hosts: &CodeHosts) -> Result<Vec<HostState>> {

@@ -11,8 +11,9 @@ mod setting;
 pub use error::{Error, ErrorKind, Result};
 pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{
-    AgentId, ChangeId, ClientId, CommandId, CommentId, EntryId, FetchId, GrantId, MachineId, MergeId,
-    ParseIdError, ProjectId, PullId, RepositoryId, RequestId, SpoolId, TaskId, TurnId, WorkspaceId,
+    AgentId, ChangeId, ClientId, CommandId, CommentId, DeviceId, EntryId, FetchId, GrantId, MachineId,
+    MergeId, NotificationId, ParseIdError, ProjectId, PullId, RepositoryId, RequestId, SpoolId, TaskId,
+    TurnId, WorkspaceId,
 };
 pub use name::check_name;
 pub use secret::{Token, hash_secret, random};

@@ -936,6 +936,47 @@
         }
       }
     },
+    "/v1/agents/{id}/usage": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Get what an agent has used, and how full its memory is.",
+        "description": "Load it again after `agent.tokens_used`, `usage.cost_added` and `agent.context_changed` events.",
+        "operationId": "get_agent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_AgentUsage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/usage-limit": {
       "post": {
         "tags": [
@@ -965,6 +1006,67 @@
         },
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/usage/turns": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Get what each turn of an agent used, newest first.",
+        "operationId": "get_turns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The oldest turn you have. Without it, the newest turns are returned.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_TurnUsage"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -2833,6 +2935,46 @@
         }
       }
     },
+    "/v1/projects/{id}/usage": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Get what a project has used, and the part of its leader and each worker.",
+        "operationId": "get_project",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_ProjectUsage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/pulls": {
       "get": {
         "tags": [
@@ -4557,6 +4699,91 @@
         }
       }
     },
+    "/v1/usage": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Get what all agents used, by day and by account.",
+        "description": "An account is what a harness is signed in to on a machine.",
+        "operationId": "get_period",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "Today and the days before it, at most 366.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "description": "That of the user, such as `Europe/Stockholm`. It decides when a day begins. By default, that is UTC.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Period"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/usage/limits": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "List the usage limits of accounts, as far as their harnesses say anything about them.",
+        "description": "Load it again after `usage.limits_changed` and `agent.limit_changed` events.",
+        "operationId": "get_limits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_AccountLimits"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces": {
       "get": {
         "tags": [
@@ -5551,6 +5778,51 @@
           }
         }
       },
+      "AccountLimits": {
+        "type": "object",
+        "description": "The usage limits of one account: that which a harness is signed in to on a machine.",
+        "required": [
+          "machine",
+          "harness",
+          "pools",
+          "reached"
+        ],
+        "properties": {
+          "harness": {
+            "type": "string"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "pools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitPool"
+            },
+            "description": "Empty if the harness hasn't said anything."
+          },
+          "reached": {
+            "type": "boolean",
+            "description": "An agent is held up by a limit now."
+          },
+          "reached_until_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When that limit resets, if the harness said so."
+          },
+          "reported_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "They can be older than now, because a harness only says something while it works."
+          }
+        }
+      },
       "Action": {
         "type": "string",
         "enum": [
@@ -5747,6 +6019,47 @@
       "AgentId": {
         "type": "string",
         "pattern": "^agt_[0-9a-f]{32}$"
+      },
+      "AgentSum": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Sum"
+          },
+          {
+            "type": "object",
+            "required": [
+              "agent"
+            ],
+            "properties": {
+              "agent": {
+                "$ref": "#/components/schemas/AgentId"
+              }
+            }
+          }
+        ]
+      },
+      "AgentUsage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Sum"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "context": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Context",
+                    "description": "How full its memory was after the last turn. Missing if the harness it uses now didn't say."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
       },
       "AllowedHarness": {
         "type": "object",
@@ -6443,6 +6756,48 @@
           }
         }
       },
+      "Context": {
+        "type": "object",
+        "description": "How full the memory of an agent is, in tokens.",
+        "required": [
+          "tokens"
+        ],
+        "properties": {
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing if the harness didn't say.",
+            "minimum": 0
+          },
+          "tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Cost": {
+        "type": "object",
+        "required": [
+          "currency",
+          "micros"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "As the harness says it, such as `USD`."
+          },
+          "micros": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Millionths of it.",
+            "minimum": 0
+          }
+        }
+      },
       "Created_AgentId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -6665,6 +7020,25 @@
       "CredentialId": {
         "type": "string",
         "pattern": "^crd_[0-9a-f]{32}$"
+      },
+      "Day": {
+        "type": "object",
+        "required": [
+          "date",
+          "harnesses"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Such as `2026-12-30`."
+          },
+          "harnesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarnessSum"
+            }
+          }
+        }
       },
       "DeciderConnection": {
         "type": "object",
@@ -7174,6 +7548,29 @@
         "type": "string",
         "pattern": "^grt_[0-9a-f]{32}$"
       },
+      "HarnessSum": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Sum"
+          },
+          {
+            "type": "object",
+            "required": [
+              "machine",
+              "harness"
+            ],
+            "properties": {
+              "harness": {
+                "type": "string"
+              },
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              }
+            }
+          }
+        ],
+        "description": "For one account: that which a harness is signed in to on a machine."
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -7382,6 +7779,51 @@
           "stop_waiting",
           "try_now"
         ]
+      },
+      "LimitPool": {
+        "type": "object",
+        "description": "Something that is used up, such as a plan, the part of a plan for one model, or credits.",
+        "required": [
+          "id",
+          "meters"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "meters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Meter"
+            }
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`available`, `exhausted` or `unavailable`."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the user can see or change it."
+          }
+        }
       },
       "Lines": {
         "type": "object",
@@ -7646,6 +8088,80 @@
           "cancelled",
           "failed"
         ]
+      },
+      "Meter": {
+        "type": "object",
+        "description": "One limit of a pool, such as that of a week.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "remaining": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "resets_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`ok`, `warning` or `exceeded`."
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Of `used`, `limit` and `remaining`."
+          },
+          "used": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "used_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "window": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How long it counts, as an ISO 8601 duration."
+          }
+        }
       },
       "Move": {
         "oneOf": [
@@ -9028,6 +9544,32 @@
           }
         }
       },
+      "Period": {
+        "type": "object",
+        "required": [
+          "all",
+          "harnesses",
+          "days"
+        ],
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/Sum"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "description": "Only days on which something was used, the oldest first."
+          },
+          "harnesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarnessSum"
+            }
+          }
+        }
+      },
       "Placed": {
         "type": "object",
         "properties": {
@@ -9591,6 +10133,25 @@
           "paused",
           "closed"
         ]
+      },
+      "ProjectUsage": {
+        "type": "object",
+        "required": [
+          "all",
+          "agents"
+        ],
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentSum"
+            },
+            "description": "Everyone who worked in it, the leader too, with what they used while they were in it."
+          },
+          "all": {
+            "$ref": "#/components/schemas/Sum"
+          }
+        }
       },
       "Proposal": {
         "type": "object",
@@ -11181,6 +11742,45 @@
           }
         }
       },
+      "Snapshot_AgentUsage": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Sum"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "context": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Context",
+                        "description": "How full its memory was after the last turn. Missing if the harness it uses now didn't say."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_ChangedFiles": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -11531,6 +12131,48 @@
           }
         }
       },
+      "Snapshot_Period": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "all",
+              "harnesses",
+              "days"
+            ],
+            "properties": {
+              "all": {
+                "$ref": "#/components/schemas/Sum"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Day"
+                },
+                "description": "Only days on which something was used, the oldest first."
+              },
+              "harnesses": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HarnessSum"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Project": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -11687,6 +12329,41 @@
                 "format": "int32",
                 "description": "The most that can work at once, besides the leader. Missing until the user has approved it.",
                 "minimum": 0
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_ProjectUsage": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "all",
+              "agents"
+            ],
+            "properties": {
+              "agents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AgentSum"
+                },
+                "description": "Everyone who worked in it, the leader too, with what they used while they were in it."
+              },
+              "all": {
+                "$ref": "#/components/schemas/Sum"
               }
             }
           },
@@ -12010,6 +12687,70 @@
                   "$ref": "#/components/schemas/TrackerInfo"
                 },
                 "description": "Those that can be connected."
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_AccountLimits": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "The usage limits of one account: that which a harness is signed in to on a machine.",
+              "required": [
+                "machine",
+                "harness",
+                "pools",
+                "reached"
+              ],
+              "properties": {
+                "harness": {
+                  "type": "string"
+                },
+                "machine": {
+                  "$ref": "#/components/schemas/MachineId"
+                },
+                "pools": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LimitPool"
+                  },
+                  "description": "Empty if the harness hasn't said anything."
+                },
+                "reached": {
+                  "type": "boolean",
+                  "description": "An agent is held up by a limit now."
+                },
+                "reached_until_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "When that limit resets, if the harness said so."
+                },
+                "reported_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "They can be older than now, because a harness only says something while it works."
+                }
               }
             }
           },
@@ -13507,6 +14248,60 @@
           }
         }
       },
+      "Snapshot_Vec_TurnUsage": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "turn",
+                "harness"
+              ],
+              "properties": {
+                "cost": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Cost"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "harness": {
+                  "type": "string"
+                },
+                "tokens": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TokenUse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "turn": {
+                  "$ref": "#/components/schemas/TurnId"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Version": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -13788,6 +14583,45 @@
               "$ref": "#/components/schemas/FileToUpload"
             },
             "description": "At most 100."
+          }
+        }
+      },
+      "Sum": {
+        "type": "object",
+        "required": [
+          "costs",
+          "turns",
+          "turns_unknown"
+        ],
+        "properties": {
+          "costs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cost"
+            },
+            "description": "As harnesses worked it out, one for each currency. With a subscription, it isn't what the user pays."
+          },
+          "tokens": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TokenUse",
+                "description": "Missing if no turn has a number. A part is missing if nothing at all is known about it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turns": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "turns_unknown": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Turns whose harness hasn't said what they used. With any of these, the real sum is higher.",
+            "minimum": 0
           }
         }
       },
@@ -14329,6 +15163,54 @@
           }
         }
       },
+      "TokenUse": {
+        "type": "object",
+        "description": "The parts don't overlap. If they are less than `total`, the harness didn't say what the rest was.",
+        "required": [
+          "total"
+        ],
+        "properties": {
+          "cache_read": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "cache_written": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "input": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "What the model read in full, besides `cache_written`.",
+            "minimum": 0
+          },
+          "output": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "With what the model thought.",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "Tokens": {
         "type": "object",
         "required": [
@@ -14567,6 +15449,41 @@
       "TurnId": {
         "type": "string",
         "pattern": "^trn_[0-9a-f]{32}$"
+      },
+      "TurnUsage": {
+        "type": "object",
+        "required": [
+          "turn",
+          "harness"
+        ],
+        "properties": {
+          "cost": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Cost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "harness": {
+            "type": "string"
+          },
+          "tokens": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TokenUse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turn": {
+            "$ref": "#/components/schemas/TurnId"
+          }
+        }
       },
       "Unblocker": {
         "type": "string",

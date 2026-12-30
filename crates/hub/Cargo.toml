@@ -47,6 +47,7 @@ huxflux-store.workspace = true
 huxflux-tasks.workspace = true
 huxflux-tools.workspace = true
 huxflux-tunnel.workspace = true
+huxflux-usage.workspace = true
 huxflux-web.workspace = true
 huxflux-workbench.workspace = true
 huxflux-workspaces.workspace = true

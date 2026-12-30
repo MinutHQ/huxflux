@@ -19,6 +19,7 @@ use huxflux_tasks::TasksListener;
 use huxflux_tools::{Tool, Tools, offer_tools};
 use huxflux_trackers::{Trackers, TrackersService};
 use huxflux_tunnel::Identity;
+use huxflux_usage::UsageListener;
 use huxflux_web::Web;
 use huxflux_workspaces::Viewers;
 use tokio::{net::TcpListener, time::sleep};
@@ -73,6 +74,7 @@ impl Hub {
             huxflux_workspaces::MIGRATIONS,
             huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
+            huxflux_usage::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
             huxflux_trackers::MIGRATIONS,
@@ -231,7 +233,7 @@ impl Service for Api {
         let remote = parts.remote.clone();
         let routes = hub_api::routes(
             web.clone(),
-            Arc::new(TasksListener(heard)),
+            Arc::new(UsageListener(TasksListener(heard))),
             Timing::default(),
             tools,
             files,

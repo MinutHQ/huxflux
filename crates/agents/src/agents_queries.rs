@@ -1,4 +1,6 @@
-use huxflux_kernel::{AgentId, Error, MachineId, Result, TurnId, WorkspaceId};
+use std::collections::BTreeMap;
+
+use huxflux_kernel::{AgentId, CommandId, Error, MachineId, Result, TurnId, WorkspaceId};
 use huxflux_protocol::Handover;
 use huxflux_tools::{Role, role};
 use huxflux_workspaces::{WorkspaceState, workspace};
@@ -15,7 +17,7 @@ use crate::{
     agents_names::line_name,
     agents_naming::Naming,
     agents_naming_store,
-    agents_sessions::SwitchCost,
+    agents_sessions::{Context, SwitchCost, TurnPlace},
     agents_store, agents_usage_store,
     agents_versions::{Point, SavedVersion, Version},
     agents_versions_store,
@@ -46,6 +48,42 @@ pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {
     let connected = connected_machines(connection)?;
     let records = agents_store::agents(connection)?;
     records.into_iter().map(|record| describe(connection, record, &connected)).collect()
+}
+
+/// How full its memory was after the last turn. Missing if the harness it uses now didn't say.
+pub fn context(connection: &Connection, id: AgentId) -> Result<Option<Context>> {
+    let agent = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
+    let now = agents_harness_store::session(connection, id, &agent.harness)?;
+    Ok(now.tokens.map(|tokens| Context { tokens, size: now.size }))
+}
+
+/// Also a turn that has ended. `None` if this machine doesn't have it.
+pub fn turn_on(connection: &Connection, machine: MachineId, turn: TurnId) -> Result<Option<TurnPlace>> {
+    placed(connection, agents_store::turn_on(connection, machine, turn)?)
+}
+
+/// The turn that this command started, if it is one of those.
+pub fn turn_started_by(
+    connection: &Connection,
+    machine: MachineId,
+    command: CommandId,
+) -> Result<Option<TurnPlace>> {
+    placed(connection, agents_store::turn_started_by(connection, machine, command)?)
+}
+
+fn placed(connection: &Connection, turn: Option<Turn>) -> Result<Option<TurnPlace>> {
+    let Some(Turn { id, agent, harness, .. }) = turn else { return Ok(None) };
+    Ok(Some(TurnPlace { turn: id, agent, harness, project: role(connection, agent)?.1 }))
+}
+
+/// The harnesses on this machine that hold up an agent because a usage limit is reached. With the time when it
+/// resets, if that is known.
+pub fn harnesses_at_limit(
+    connection: &Connection,
+    machine: MachineId,
+    now_ms: i64,
+) -> Result<BTreeMap<String, Option<i64>>> {
+    agents_usage_store::reached(connection, machine, now_ms)
 }
 
 /// How agents get their names.

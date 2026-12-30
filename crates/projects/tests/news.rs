@@ -2,7 +2,7 @@ use crate::support::{Team, User, caller, merged, react, run, say};
 use huxflux_agents::{USAGE_LIMIT, cancel_message, waiting_messages};
 use huxflux_kernel::{RequestId, Service};
 use huxflux_projects::{Attention, ProjectChange, ProjectsService, change_project};
-use huxflux_protocol::{Failure, Outcome, TURN_ASKED, TURN_TOKENS, TurnAsked, TurnTokens};
+use huxflux_protocol::{Failure, Outcome, TURN_ASKED, TURN_TOKENS, TokenUse, TurnAsked, TurnTokens};
 use huxflux_tasks::{block_task, close_task};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
@@ -104,7 +104,9 @@ async fn the_leader_is_warned_once_before_the_tokens_are_used_up() {
     team.planned("1").await;
     let (_, start) = team.hire(1).await;
     for (new, heard) in [(70, false), (15, true), (5, false)] {
-        team.runner.say(TURN_TOKENS, &TurnTokens { turn: start.turn, new, cached: 7 }).await;
+        team.runner
+            .say(TURN_TOKENS, &TurnTokens { turn: start.turn, used: TokenUse::of(new + 7, Some(7)) })
+            .await;
         react(&team.hub).await;
         if heard {
             let text = team.hear(team.leader).await;
@@ -112,7 +114,7 @@ async fn the_leader_is_warned_once_before_the_tokens_are_used_up() {
         }
         assert!(team.is_quiet().await, "{new}");
     }
-    team.runner.say(TURN_TOKENS, &TurnTokens { turn: start.turn, new: 10, cached: 7 }).await;
+    team.runner.say(TURN_TOKENS, &TurnTokens { turn: start.turn, used: TokenUse::of(17, Some(7)) }).await;
     react(&team.hub).await;
     assert_eq!(team.load().await.needs_attention, Some(Attention::TokensUsedUp));
 }

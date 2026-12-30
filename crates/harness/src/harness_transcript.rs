@@ -3,7 +3,10 @@
 use std::collections::HashMap;
 
 use huxflux_kernel::{CommandId, EntryId, Error, RequestId};
+use huxflux_protocol::{LimitPool, TokenUse};
 use serde_json::{Map, Value, json};
+
+use crate::harness_usage::{Context, TOKEN_USAGE, context, tokens};
 
 #[derive(Debug)]
 pub enum Output {
@@ -19,14 +22,12 @@ pub enum Output {
     Added { command: CommandId },
     /// The agent no longer needs the answer.
     Withdrawn { question: RequestId },
-    /// How full the agent's memory is, and what it cost so far.
-    Usage(Value),
+    /// How full the agent's memory is, and what the conversation has cost so far.
+    Context(Context),
     /// Tokens of one more call to a model, also of agents that this agent started itself.
-    Tokens {
-        /// Without those read from the prompt cache, which cost little.
-        new: u64,
-        cached: u64,
-    },
+    Tokens(TokenUse),
+    /// The usage limits of the account that the harness is signed in to, all of them.
+    Limits(Vec<LimitPool>),
     /// The settings that can be changed, such as the model, with their current values.
     Settings(Value),
     /// What the harness calls this conversation.
@@ -45,20 +46,6 @@ pub enum Ended {
         error: Error,
         resets_at_ms: Option<i64>,
     },
-}
-
-/// Not in ACP's stable part yet. Harnesses send it because we say that we read it.
-const TOKEN_USAGE: &str = "token_usage";
-
-/// Reads what an agent that this agent started itself used. The rest of what it does isn't shown.
-pub(crate) fn tokens_of_another(update: &Value) -> Option<Output> {
-    if update.get("sessionUpdate")? == TOKEN_USAGE { tokens(update) } else { None }
-}
-
-fn tokens(update: &Value) -> Option<Output> {
-    let count = |field: &str| update.get("usage")?.get(field)?.as_u64();
-    let (total, cached) = (count("totalTokens")?, count("cachedReadTokens").unwrap_or(0));
-    Some(Output::Tokens { new: total.saturating_sub(cached), cached })
 }
 
 #[derive(Debug, Default)]
@@ -111,8 +98,8 @@ impl Transcript {
                 self.text = None;
                 Some(Output::Entry { id: EntryId::generate(), kind: "notice", content: update })
             }
-            "usage_update" => Some(Output::Usage(update)),
-            TOKEN_USAGE => tokens(&update),
+            "usage_update" => context(&update).map(Output::Context),
+            TOKEN_USAGE => tokens(update.get("usage")?).map(Output::Tokens),
             // Without a title, it is about something else.
             "session_info_update" => Some(Output::Title(update.get("title")?.as_str()?.to_owned())),
             "config_option_update" => Some(Output::Settings(update.get_mut("configOptions")?.take())),
@@ -262,24 +249,6 @@ mod tests {
         assert_eq!(end(vec![cursor("before")]), None);
         let fixed = json!({ "sessionUpdate": "cursor_update", "cursorId": "x", "capabilities": {} });
         assert_eq!(end(vec![words(), cursor("after"), fixed]), None, "the end is where it can't fork");
-    }
-
-    #[test]
-    fn tokens_from_the_cache_are_counted_apart() {
-        let read = |usage: Value| {
-            let update = json!({ "sessionUpdate": "token_usage", "usage": usage });
-            let same = |output| match output {
-                Some(Output::Tokens { new, cached }) => Some((new, cached)),
-                _ => None,
-            };
-            assert_eq!(same(tokens_of_another(&update)), same(Transcript::default().read(update.clone())));
-            same(tokens_of_another(&update))
-        };
-        assert_eq!(read(json!({ "totalTokens": 900, "cachedReadTokens": 700 })), Some((200, 700)));
-        assert_eq!(read(json!({ "totalTokens": 900, "cachedReadTokens": null })), Some((900, 0)));
-        assert_eq!(read(json!({ "totalTokens": 1, "cachedReadTokens": 2 })), Some((0, 2)));
-        assert_eq!(read(json!({ "inputTokens": 5 })), None);
-        assert!(tokens_of_another(&json!({ "sessionUpdate": "plan", "entries": [] })).is_none());
     }
 
     #[test]

@@ -71,11 +71,12 @@ pub use agents_model::{
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
 pub use agents_queries::{
-    agent, agent_in, agents, files, had_turn, is_active, last_turns, naming, new_line_name, open_questions,
-    points, settings, switch_cost, transcript, turn_result, user_message, versions, waiting_messages,
+    agent, agent_in, agents, context, files, had_turn, harnesses_at_limit, is_active, last_turns, naming,
+    new_line_name, open_questions, points, settings, switch_cost, transcript, turn_on, turn_result,
+    turn_started_by, user_message, versions, waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
-pub use agents_sessions::SwitchCost;
+pub use agents_sessions::{Context, SwitchCost, TurnPlace};
 pub use agents_turn::TurnState;
 pub use agents_usage::{LimitChoice, USAGE_LIMIT, UsageLimit};
 pub use agents_usage_service::UsageService;
@@ -159,5 +160,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 14,
         sql: include_str!("../migrations/0014_copies.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 15,
+        sql: include_str!("../migrations/0015_context.sql"),
     },
 ];

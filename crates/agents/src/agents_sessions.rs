@@ -1,5 +1,6 @@
 //! What a harness knows of a conversation that others may have continued.
 
+use huxflux_kernel::{AgentId, ProjectId, TurnId};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -12,6 +13,27 @@ pub(crate) struct HarnessSession {
     /// The newest entry of the transcript that it knows.
     pub(crate) seen: u64,
     pub(crate) tokens: Option<u64>,
+    /// The most that its model can hold.
+    #[serde(default)]
+    pub(crate) size: Option<u64>,
+}
+
+/// Who a turn belongs to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TurnPlace {
+    pub turn: TurnId,
+    pub agent: AgentId,
+    pub harness: String,
+    /// Where the agent is now.
+    pub project: Option<ProjectId>,
+}
+
+/// How full the memory of an agent is, in tokens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Context {
+    pub tokens: u64,
+    /// Missing if the harness didn't say.
+    pub size: Option<u64>,
 }
 
 /// How a turn went that the harness confirmed.
@@ -63,7 +85,7 @@ mod tests {
     use super::*;
 
     fn session(seen: u64) -> HarnessSession {
-        HarnessSession { session: Some("s".into()), fork_at: None, seen, tokens: Some(1000) }
+        HarnessSession { session: Some("s".into()), fork_at: None, seen, tokens: Some(1000), size: None }
     }
 
     #[test]

@@ -25,8 +25,6 @@ pub const TURN_ENTRY: &str = "turn.entry";
 pub const TURN_TEXT: &str = "turn.text";
 pub const TURN_ASKED: &str = "turn.asked";
 pub const TURN_WITHDRAWN: &str = "turn.withdrawn";
-/// Tokens that the turn used since the last one of these.
-pub const TURN_TOKENS: &str = "turn.tokens";
 pub const TURN_ENDED: &str = "turn.ended";
 /// What a workspace is on now, such as a branch.
 pub const WORKSPACE_LINE: &str = "workspace.line";
@@ -34,8 +32,6 @@ pub const WORKSPACE_LINE: &str = "workspace.line";
 pub const WORKSPACE_PUBLISHED: &str = "workspace.published";
 /// What an agent can be set to and what applies. Sent when its program starts, and after every change.
 pub const AGENT_SETTINGS: &str = "agent.settings";
-/// How long the harness's conversation is. Sent before the turn ends.
-pub const TURN_CONTEXT: &str = "turn.context";
 /// What the harness itself calls an agent's conversation.
 pub const AGENT_TITLE: &str = "agent.title";
 /// The hash of the token that an agent's program gets for the hub's tools. Sent before the program has it.
@@ -208,13 +204,6 @@ pub struct AgentSettings {
     pub settings: Value,
 }
 
-/// Content of `turn.context`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TurnContext {
-    pub turn: TurnId,
-    pub tokens: u64,
-}
-
 /// A conversation, or the newest part of it, for a harness that hasn't seen it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Handover {
@@ -308,14 +297,6 @@ pub struct TurnAsked {
 pub struct TurnWithdrawn {
     pub turn: TurnId,
     pub question: RequestId,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TurnTokens {
-    pub turn: TurnId,
-    /// Without those read from the prompt cache.
-    pub new: u64,
-    pub cached: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -1028,6 +1028,7 @@ dependencies = [
  "huxflux-trackerkit",
  "huxflux-trackers",
  "huxflux-tunnel",
+ "huxflux-usage",
  "huxflux-web",
  "huxflux-workbench",
  "huxflux-workspaces",
@@ -1457,6 +1458,7 @@ dependencies = [
  "huxflux-tasks",
  "huxflux-testkit",
  "huxflux-tools",
+ "huxflux-usage",
  "huxflux-vcs",
  "huxflux-watcher",
  "huxflux-web",
@@ -1690,6 +1692,34 @@ dependencies = [
  "tokio-util",
  "url",
  "utoipa",
+]
+
+[[package]]
+name = "huxflux-usage"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-profiles",
+ "huxflux-protocol",
+ "huxflux-sandboxes",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "jiff",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "utoipa",
+ "utoipa-axum",
 ]
 
 [[package]]

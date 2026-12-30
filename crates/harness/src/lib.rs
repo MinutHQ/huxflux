@@ -7,8 +7,10 @@ mod harness_definition;
 mod harness_message;
 mod harness_opening;
 mod harness_question;
+mod harness_reader;
 mod harness_session;
 mod harness_transcript;
+mod harness_usage;
 
 pub use harness_ask::{Answer, ask};
 pub use harness_definition::{
@@ -18,3 +20,4 @@ pub use harness_message::{AttachedFile, Message};
 pub use harness_opening::{Launch, Start, ToolServer};
 pub use harness_session::{Added, Session};
 pub use harness_transcript::{Ended, Output};
+pub use harness_usage::{AnswerTokens, Context};

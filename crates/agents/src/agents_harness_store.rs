@@ -34,6 +34,7 @@ fn session_row(row: &Row<'_>) -> rusqlite::Result<HarnessSession> {
         fork_at: row.get("fork_at")?,
         seen: row.get("seen")?,
         tokens: row.get("tokens")?,
+        size: row.get("size")?,
     })
 }
 
@@ -57,9 +58,9 @@ pub(crate) fn save_session(
     now: &HarnessSession,
 ) -> Result<()> {
     connection.execute(
-        "UPDATE agents_harnesses SET session = ?3, fork_at = ?4, seen = ?5, tokens = ?6
+        "UPDATE agents_harnesses SET session = ?3, fork_at = ?4, seen = ?5, tokens = ?6, size = ?7
          WHERE agent = ?1 AND harness = ?2",
-        params![agent.to_string(), harness, now.session, now.fork_at, now.seen, now.tokens],
+        params![agent.to_string(), harness, now.session, now.fork_at, now.seen, now.tokens, now.size],
     )?;
     Ok(())
 }

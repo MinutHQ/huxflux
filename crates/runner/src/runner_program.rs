@@ -15,6 +15,7 @@ use crate::{
     runner_hux::{HINT, Socket, takes_hint},
     runner_limits::{Spot, replaced},
     runner_tools::tool_server,
+    runner_usage::is_usage,
 };
 
 /// A program that is running.
@@ -27,8 +28,10 @@ pub(crate) struct Program {
     tools: Vec<String>,
     /// Something the user should know about this program.
     pub(crate) notice: Option<String>,
-    /// Heard between turns.
-    pub(crate) title: Option<String>,
+    /// Between turns, and still to be read: titles and usage.
+    pub(crate) heard: Vec<Output>,
+    /// The conversation began in this program.
+    pub(crate) from_start: bool,
     /// Open while the agent uses its tools as commands.
     commands: Option<Socket>,
     knows_commands: bool,
@@ -82,7 +85,8 @@ impl Program {
             settings: BTreeMap::new(),
             tools: start.tools.clone(),
             notice,
-            title: None,
+            heard: Vec::new(),
+            from_start: start.session.is_none(),
             commands,
             knows_commands: false,
             limits: start.limits.clone(),
@@ -107,15 +111,15 @@ impl Program {
             && self.settings.keys().all(|name| start.settings.contains_key(name))
     }
 
-    /// Between turns, so what the program says meanwhile belongs to nothing. It must be read all the same.
+    /// Between turns, so most of what the program says meanwhile belongs to nothing. It must be read all the same.
     pub(crate) async fn apply(&mut self, settings: &BTreeMap<String, Value>) -> Result<()> {
         self.settings.clone_from(settings);
         let mut applying = pin!(self.session.apply(settings));
         loop {
             tokio::select! {
                 biased;
-                Some(output) = self.outputs.recv() => if let Output::Title(title) = output {
-                    self.title = Some(title);
+                Some(output) = self.outputs.recv() => if matches!(output, Output::Title(_)) || is_usage(&output) {
+                    self.heard.push(output);
                 },
                 result = &mut applying => return result,
             }

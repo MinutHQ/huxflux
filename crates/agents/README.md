@@ -36,7 +36,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `reach`, `access` | What its programs can reach, for the machine and for people. The choice is in [`profiles`](../profiles). |
 | `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `points`, `versions`, `files`, `settings`, `naming`, `is_active` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 
@@ -66,7 +66,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - A worker counts while it has a turn or a message that starts one. The leader doesn't count.
 - The number of workers limits what leaders start and write to, and what the user starts in the project. A message from the user to a worker always goes through.
 - While a project is paused or has used its tokens, no turn starts, for the leader either. Turns that run go on, and messages wait.
-- Tokens count for the project the agent was in at that time. Those read from the provider's prompt cache are counted apart and don't use up the limit.
+- Tokens count for the project the agent was in at that time. Those read from the provider's prompt cache are counted apart and don't use up the limit. What a harness doesn't report can't count, see [usage](../usage).
 
 ## Changing harness
 

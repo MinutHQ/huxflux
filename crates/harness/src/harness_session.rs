@@ -6,17 +6,20 @@ use std::{
 };
 
 use huxflux_kernel::{CommandId, Error, RequestId, Result, check_setting, find_setting};
+use huxflux_protocol::LimitPool;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use crate::{
-    acp_connection::{Answer, Connection, Incoming, WeakConnection, lock},
-    acp_messages::{Abilities, STEER, UNKNOWN_METHOD, USAGE_LIMIT, VERSION, abilities, initialize},
+    acp_connection::{Connection, Incoming, lock},
+    acp_messages::{Abilities, STEER, VERSION, abilities, initialize},
     harness_definition::Harness,
     harness_message::Message,
     harness_opening::{START, Start, open},
     harness_question::OpenQuestion,
-    harness_transcript::{Ended, Output, Transcript, tokens_of_another},
+    harness_reader::{Reader, was_added},
+    harness_transcript::{Output, Transcript},
+    harness_usage::{QUOTA, limits},
 };
 
 const SHORT: Duration = Duration::from_secs(30);
@@ -38,13 +41,13 @@ pub struct Session {
 }
 
 #[derive(Default)]
-struct Shared {
-    in_turn: bool,
-    stopping: bool,
-    settings: Value,
+pub(crate) struct Shared {
+    pub(crate) in_turn: bool,
+    pub(crate) stopping: bool,
+    pub(crate) settings: Value,
     /// The end of the last turn, for `Start::fork_at`.
-    cursor: Option<String>,
-    questions: HashMap<RequestId, OpenQuestion>,
+    pub(crate) cursor: Option<String>,
+    pub(crate) questions: HashMap<RequestId, OpenQuestion>,
 }
 
 impl Session {
@@ -64,15 +67,20 @@ impl Session {
             Ok::<_, Error>(session)
         };
         // Loading a conversation repeats all of it. We have that already.
-        let session = without(&mut incoming, ready).await?;
+        let (session, limits) = only_limits(&mut incoming, ready).await;
+        let session = session?;
         let (sender, outputs) = mpsc::channel(QUEUE);
         let first = Output::Settings(lock(&session.shared).settings.clone());
-        drop(sender.send(first).await);
+        for output in std::iter::once(first).chain(limits.map(Output::Limits)) {
+            drop(sender.send(output).await);
+        }
         let reader = Reader {
             session: session.id.clone(),
             connection: session.connection.downgrade(),
             shared: Arc::clone(&session.shared),
             transcript: Transcript::default(),
+            answer_tokens: harness.answer_tokens,
+            has_counted: false,
             outputs: sender,
         };
         tokio::spawn(reader.run(incoming));
@@ -208,174 +216,21 @@ impl Session {
     }
 }
 
-/// Waits for the result and throws away what the agent sends until then.
-async fn without<T>(incoming: &mut mpsc::Receiver<Incoming>, result: impl Future<Output = T>) -> T {
-    let mut result = pin!(result);
+/// Waits for the result and throws away what the agent sends until then, except the newest limits of the account.
+async fn only_limits<T>(
+    incoming: &mut mpsc::Receiver<Incoming>,
+    result: impl Future<Output = T>,
+) -> (T, Option<Vec<LimitPool>>) {
+    let (mut result, mut newest) = (pin!(result), None);
     loop {
         tokio::select! {
             biased;
-            Some(_) = incoming.recv() => {}
-            result = &mut result => return result,
-        }
-    }
-}
-
-struct Reader {
-    session: String,
-    connection: WeakConnection,
-    shared: Arc<Mutex<Shared>>,
-    transcript: Transcript,
-    outputs: mpsc::Sender<Output>,
-}
-
-impl Reader {
-    async fn run(mut self, mut incoming: mpsc::Receiver<Incoming>) {
-        while let Some(message) = incoming.recv().await {
-            // Without it, the session was dropped.
-            let Some(connection) = self.connection.upgrade() else { return };
-            let output = match message {
-                Incoming::Notice { method, params } => self.notice(&method, params),
-                Incoming::Request { id, method, params } => {
-                    self.request(&connection, id, &method, params).await
-                }
-                Incoming::MessageAnswered(message, answer) => {
-                    if !self.message_answered(message.command, &answer).await {
-                        return;
-                    }
-                    // The caller may have given up.
-                    drop(message.caller.send(answer));
-                    None
-                }
-                Incoming::TurnEnded(answer) => Some(self.turn_ended(match answer {
-                    Ok(result) => how_it_ended(&result),
-                    Err(problem) if problem.code == USAGE_LIMIT => Ended::UsageLimit {
-                        error: connection.explain(&problem),
-                        resets_at_ms: problem.resets_at_ms(),
-                    },
-                    Err(problem) => Ended::Failed(connection.explain(&problem)),
-                })),
-            };
-            drop(connection);
-            if let Some(output) = output
-                && self.outputs.send(output).await.is_err()
+            Some(message) = incoming.recv() => if let Incoming::Notice { method, params } = message
+                && method == QUOTA
             {
-                return;
-            }
+                newest = limits(&params).or(newest);
+            },
+            result = &mut result => return (result, newest),
         }
-        let in_turn = lock(&self.shared).in_turn;
-        if in_turn && let Some(connection) = self.connection.upgrade() {
-            let output = self.turn_ended(Ended::Failed(connection.ended()));
-            drop(self.outputs.send(output).await);
-        }
-    }
-
-    /// False if nobody reads the outputs any more.
-    async fn message_answered(&mut self, command: CommandId, answer: &Answer) -> bool {
-        if !answer.as_ref().is_ok_and(was_added) {
-            return true;
-        }
-        self.transcript.message_added();
-        self.outputs.send(Output::Added { command }).await.is_ok()
-    }
-
-    fn turn_ended(&mut self, ended: Ended) -> Output {
-        let cursor = self.transcript.turn_ended();
-        let mut shared = lock(&self.shared);
-        shared.cursor = cursor.filter(|_| matches!(ended, Ended::Finished));
-        shared.in_turn = false;
-        shared.questions.clear();
-        // Some agents report an error when they are stopped.
-        let ended = if shared.stopping && matches!(ended, Ended::Failed(_) | Ended::UsageLimit { .. }) {
-            Ended::Stopped
-        } else {
-            ended
-        };
-        Output::Ended(ended)
-    }
-
-    fn notice(&mut self, method: &str, mut params: Value) -> Option<Output> {
-        match method {
-            // Other sessions belong to agents that this agent started itself.
-            "session/update" if params.get("sessionId").and_then(Value::as_str) == Some(&self.session) => {
-                let output = self.transcript.read(params.get_mut("update")?.take());
-                if let Some(Output::Settings(settings)) = &output {
-                    lock(&self.shared).settings = settings.clone();
-                }
-                output
-            }
-            "session/update" => tokens_of_another(params.get("update")?),
-            "$/cancel_request" => {
-                let request = params.get("requestId")?;
-                let mut shared = lock(&self.shared);
-                let question = *shared.questions.iter().find(|(_, open)| open.request == *request)?.0;
-                shared.questions.remove(&question);
-                Some(Output::Withdrawn { question })
-            }
-            _ => None,
-        }
-    }
-
-    async fn request(
-        &self,
-        connection: &Connection,
-        id: Value,
-        method: &str,
-        mut params: Value,
-    ) -> Option<Output> {
-        let is_form = params.get("mode").and_then(Value::as_str) == Some("form");
-        let mut take = |field: &str| params.get_mut(field).map(Value::take).unwrap_or_default();
-        let (content, choices) = match method {
-            "session/request_permission" => {
-                let options = take("options");
-                let ids = options.as_array().into_iter().flatten();
-                let ids = ids.filter_map(|option| option.get("optionId")?.as_str().map(ToOwned::to_owned));
-                let choices = Some(ids.collect());
-                (json!({ "kind": "permission", "tool_call": take("toolCall"), "choices": options }), choices)
-            }
-            "elicitation/create" if is_form => {
-                let form = json!({
-                    "kind": "form",
-                    "message": take("message"),
-                    "schema": take("requestedSchema"),
-                });
-                (form, None)
-            }
-            _ => {
-                // If this fails, the program has ended, and that is reported separately.
-                drop(connection.refuse(&id, UNKNOWN_METHOD, "Not supported by Huxflux.").await);
-                return None;
-            }
-        };
-        let open = OpenQuestion { request: id, choices };
-        let question = RequestId::generate();
-        let too_late = {
-            let mut shared = lock(&self.shared);
-            if shared.stopping || !shared.in_turn {
-                Some(open)
-            } else {
-                shared.questions.insert(question, open);
-                None
-            }
-        };
-        if let Some(open) = too_late {
-            drop(connection.answer(&open.request, open.cancelled()).await);
-            return None;
-        }
-        Some(Output::Asked { question, content })
-    }
-}
-
-fn was_added(answer: &Value) -> bool {
-    answer.get("outcome").and_then(Value::as_str) == Some("injected")
-}
-
-fn how_it_ended(result: &Value) -> Ended {
-    match result.get("stopReason").and_then(Value::as_str) {
-        Some("cancelled") => Ended::Stopped,
-        Some("refusal") => Ended::Failed(Error::conflict("refused", "The agent refused to continue.")),
-        Some("max_tokens" | "max_turn_requests") => {
-            Ended::Failed(Error::conflict("limit_reached", "The agent reached its limit for one turn."))
-        }
-        _ => Ended::Finished,
     }
 }

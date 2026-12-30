@@ -139,7 +139,7 @@ async fn the_cost_is_known_before_the_change() {
     let hub = hub();
     let (agent, mut runner, first) = working_agent(&hub).await;
     reply(&mut runner, first, &"x".repeat(4000)).await;
-    runner.say(TURN_CONTEXT, &TurnContext { turn: first, tokens: 30_000 }).await;
+    runner.say(TURN_CONTEXT, &TurnContext { turn: first, tokens: 30_000, size: None }).await;
     end(&mut runner, first, Outcome::Finished).await;
     let known = SwitchCost { tokens: Some(30_000), handover_tokens: 0 };
     assert_eq!(cost(&hub, agent, None).await, known, "after a change of model");

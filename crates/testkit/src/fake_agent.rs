@@ -117,7 +117,7 @@ impl Agent {
         Self::send(&json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } }));
     }
 
-    fn update(session: &str, update: &Value) {
+    pub(crate) fn update(session: &str, update: &Value) {
         let params = json!({ "sessionId": session, "update": update });
         Self::send(&json!({ "jsonrpc": "2.0", "method": "session/update", "params": params }));
     }
@@ -158,6 +158,8 @@ impl Agent {
             "session/resume" => Self::reply(id, &json!({ "configOptions": self.settings() })),
             "session/load" => {
                 (0..500).for_each(|number| Self::say(&format!("old {number}")));
+                Self::update("ses-1", &fake_abilities::tokens("9000"));
+                fake_abilities::report_if(self.has("knows-limits"), "quota", "30");
                 Self::reply(id, &json!({ "configOptions": self.settings() }));
             }
             "session/set_config_option" => {
@@ -169,6 +171,7 @@ impl Agent {
                     Some("fast") => self.fast = params["value"].as_bool().unwrap(),
                     _ => {}
                 }
+                fake_abilities::report_if(self.has("busy-between"), "tokens", "50");
                 if self.model == "small" && self.mode == "auto" {
                     self.mode = "ask".into();
                 }
@@ -204,6 +207,7 @@ impl Agent {
             "folders" => Some(self.session["additionalDirectories"].to_string()),
             "forked" => Some(self.session["cursorId"].as_str().unwrap_or("no").into()),
             "meta" => Some(self.session["_meta"].to_string()),
+            "everything" => Some(json!([self.session, self.prompt]).to_string()),
             "token" => Some(fake_tools::token(self.server()).into()),
             _ => None,
         }
@@ -212,16 +216,6 @@ impl Agent {
     /// Steps that never wait. Returns false for any other.
     fn act(&mut self, step: &str, rest: &str) -> bool {
         match step {
-            "say" => {
-                Self::say(rest);
-            }
-            "update" => {
-                Self::update("ses-1", &serde_json::from_str(rest).unwrap());
-            }
-            "used" => {
-                let update = json!({ "sessionUpdate": "usage_update", "used": rest.parse::<u64>().unwrap() });
-                Self::update("ses-1", &update);
-            }
             "subagent" => {
                 Self::update("ses-2", &fake_abilities::words(rest));
             }
@@ -243,7 +237,7 @@ impl Agent {
             "change-mode" => {
                 self.change_mode(rest);
             }
-            _ => return false,
+            _ => return fake_abilities::report(step, rest),
         }
         true
     }
@@ -292,6 +286,13 @@ impl Agent {
                     self.hear("answer")
                 }
                 "end" => return self.end(&json!({ "stopReason": rest })),
+                "answer" => return self.end(&serde_json::from_str(rest).unwrap()),
+                // As from a helper that it left running.
+                "late" => {
+                    self.end(&json!({ "stopReason": "end_turn" }));
+                    self.act("tokens", rest);
+                    return;
+                }
                 "fail" => return Self::fail(&self.running.take().unwrap(), -32603, rest),
                 "lose" => return Self::fail(&self.running.take().unwrap(), -32002, rest),
                 "limit" => return fake_abilities::limit(&self.running.take().unwrap(), rest),
@@ -316,7 +317,7 @@ impl Agent {
     }
 
     fn name(&mut self, name: &str) {
-        Self::update("ses-1", &json!({ "sessionUpdate": "usage_update", "used": 700, "size": 200_000 }));
+        Self::update("ses-1", &fake_abilities::context("700 200000"));
         self.turn(&format!("say {name}"));
     }
 

@@ -11,9 +11,9 @@ use std::{
 use huxflux_harness::{Added, Ended, Message, Output, Session};
 use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
-    AGENT_SETTINGS, AGENT_TITLE, AgentSettings, AgentTitle, Outcome, StartTurn, TURN_ASKED, TURN_CONTEXT,
-    TURN_CURSOR, TURN_ENTRY, TURN_SAVED, TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnContext, TurnCursor,
-    TurnEnded, TurnEntry, TurnSaved, TurnStarted, TurnText, TurnTokens, TurnWithdrawn,
+    AGENT_SETTINGS, AGENT_TITLE, AgentSettings, AgentTitle, Outcome, StartTurn, TURN_ASKED, TURN_CURSOR,
+    TURN_ENTRY, TURN_SAVED, TURN_WITHDRAWN, TurnAsked, TurnCursor, TurnEnded, TurnEntry, TurnSaved,
+    TurnStarted, TurnText, TurnWithdrawn,
 };
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -30,6 +30,7 @@ use crate::{
     runner_files::{receive, receive_first},
     runner_program::Program,
     runner_saves::save,
+    runner_usage::{Usage, is_usage},
 };
 
 pub(crate) struct Agent {
@@ -41,8 +42,7 @@ pub(crate) struct Agent {
     request: Option<Request>,
     /// The harness and settings that the hub was told last.
     told: Option<(String, Value)>,
-    /// How long the conversation is.
-    context: Option<u64>,
+    usage: Usage,
     idle_since: Instant,
 }
 
@@ -73,7 +73,7 @@ impl Agent {
             turn: None,
             request: None,
             told: None,
-            context: None,
+            usage: Usage::default(),
             idle_since: Instant::now(),
         }
     }
@@ -161,8 +161,9 @@ impl Agent {
             both = async { tokio::join!(self.open(&start), save(&tools, start.workspace, &name)) } => both,
         };
         self.tell_settings().await?;
-        if let Some(title) = self.open.as_mut().and_then(|open| open.title.take()) {
-            self.tell_title(title).await?;
+        // Before the new turn, so what was used until now isn't counted for it.
+        for output in self.open.as_mut().map(|open| std::mem::take(&mut open.heard)).unwrap_or_default() {
+            self.read(Some(output)).await?;
         }
         let (session, message) = match session {
             Ok(opened) => opened,
@@ -173,6 +174,7 @@ impl Agent {
         };
         let folder = PathBuf::from(&start.folder);
         self.tools.work.began(&folder, Timestamp::now());
+        self.usage.began(start.turn);
         self.turn = Some(Turn {
             id: start.turn,
             folder,
@@ -256,9 +258,9 @@ impl Agent {
             // What it holds may be older than what applies now.
             return self.tell_settings().await;
         }
-        if let Output::Usage(usage) = &output {
-            self.context = usage.get("used").and_then(Value::as_u64);
-            return Ok(());
+        if is_usage(&output) {
+            let Some(open) = &self.open else { return Ok(()) };
+            return self.usage.read(&self.tools, open, output).await;
         }
         // Agents may still say something after a turn. It belongs to nothing.
         let Some(current) = &mut self.turn else { return Ok(()) };
@@ -277,11 +279,6 @@ impl Agent {
                 }
                 return Ok(());
             }
-            Output::Tokens { new, cached } => {
-                let data = serde_json::to_value(TurnTokens { turn, new, cached })?;
-                // It ends a turn that costs too much, so it never waits for room.
-                return self.tools.buffer.add(Write::Event { kind: TURN_TOKENS, data }).await;
-            }
             Output::Asked { question, content } => {
                 let data = serde_json::to_value(TurnAsked { turn, question, content })?;
                 Write::Event { kind: TURN_ASKED, data }
@@ -290,7 +287,11 @@ impl Agent {
                 let data = serde_json::to_value(TurnWithdrawn { turn, question })?;
                 Write::Event { kind: TURN_WITHDRAWN, data }
             }
-            Output::Usage(_) | Output::Settings(_) | Output::Title(_) => return Ok(()),
+            Output::Tokens(_)
+            | Output::Context(_)
+            | Output::Limits(_)
+            | Output::Settings(_)
+            | Output::Title(_) => return Ok(()),
             Output::Ended(ended) => {
                 return self
                     .end(match ended {
@@ -320,7 +321,14 @@ impl Agent {
 
     /// Ends the program: it was idle for long, or it did not stop when asked.
     async fn close(&mut self) -> Result<()> {
-        self.open = None;
+        if let Some(mut open) = self.open.take() {
+            while let Ok(output) = open.outputs.try_recv() {
+                if is_usage(&output) {
+                    self.usage.read(&self.tools, &open, output).await?;
+                }
+            }
+            self.usage.tell_cost(&self.tools).await?;
+        }
         if let Some(Request { command, .. }) = self.request.take() {
             self.tools.reply(command, Err::<(), _>(not_running())).await?;
         }
@@ -332,10 +340,7 @@ impl Agent {
         let Some(Turn { id, folder, replied, .. }) = self.turn.take() else { return Ok(()) };
         self.forget(id);
         self.tools.work.ended(&folder, Timestamp::now());
-        if let Some(tokens) = self.context.take() {
-            let data = serde_json::to_value(TurnContext { turn: id, tokens })?;
-            self.tools.buffer.add(Write::Event { kind: TURN_CONTEXT, data }).await?;
-        }
+        self.usage.tell(&self.tools).await?;
         if let Some(cursor) = self.open.as_ref().and_then(|open| open.session.cursor()) {
             let data = serde_json::to_value(TurnCursor { turn: id, cursor })?;
             self.tools.buffer.add(Write::Event { kind: TURN_CURSOR, data }).await?;

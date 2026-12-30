@@ -9,6 +9,8 @@ use huxflux_protocol::Host;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::harness_usage::AnswerTokens;
+
 /// How to start a program that speaks ACP. Plugins and the user's settings use the same format.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,6 +43,9 @@ pub struct Harness {
     /// runs commands from its login file, or whose settings can't stay apart.
     #[serde(default)]
     pub shared_login: Option<SharedLogin>,
+    /// How to read tokens from its answer, if it doesn't report each call to a model.
+    #[serde(default)]
+    pub answer_tokens: Option<AnswerTokens>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

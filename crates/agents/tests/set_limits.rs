@@ -7,7 +7,7 @@ use huxflux_agents::{
 };
 use huxflux_kernel::{AgentId, ProjectId, TurnId};
 use huxflux_policy::{Action, Attempted, Caller, Level, Scope, Subject, level_for, set_level};
-use huxflux_protocol::{Outcome, TURN_TOKENS, TurnTokens};
+use huxflux_protocol::{Outcome, TURN_TOKENS, TokenUse, TurnTokens};
 use huxflux_testkit::{Hub, Runner};
 use huxflux_tools::{Role, role, set_role};
 
@@ -23,7 +23,7 @@ async fn join(hub: &Hub, agent: AgentId, role: Role, project: ProjectId) -> Call
 }
 
 async fn use_tokens(runner: &mut Runner, turn: TurnId, new: u64) {
-    runner.say(TURN_TOKENS, &TurnTokens { turn, new, cached: 5 }).await;
+    runner.say(TURN_TOKENS, &TurnTokens { turn, used: TokenUse::of(new + 5, Some(5)) }).await;
 }
 
 #[tokio::test]
@@ -146,7 +146,10 @@ async fn no_turn_starts_once_the_tokens_are_used_up() {
     let used = hub.read(move |connection| tokens_of_project(connection, project)).await;
     assert_eq!(used, Tokens { new: 120, cached: 10 }, "what it used before doesn't count");
     assert_eq!(load(&hub, agent).await.tokens, Tokens { new: 1120, cached: 15 });
-    limit(&hub, project, Limits { tokens: Some(121), ..FREE }).await;
+    // From a helper that is still busy after the turn.
+    use_tokens(&mut runner, turn, 5).await;
+    assert_eq!(load(&hub, agent).await.tokens, Tokens { new: 1125, cached: 20 });
+    limit(&hub, project, Limits { tokens: Some(126), ..FREE }).await;
     start(&mut runner, "second").await;
 }
 

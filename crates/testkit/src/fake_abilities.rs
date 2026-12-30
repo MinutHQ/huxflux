@@ -70,3 +70,50 @@ pub(crate) fn form(message: &str) -> Value {
 pub(crate) fn words(text: &str) -> Value {
     json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": text } })
 }
+
+/// Steps that only report something. Returns false for any other.
+pub(crate) fn report(step: &str, rest: &str) -> bool {
+    let update = match step {
+        "say" => words(rest),
+        "update" => serde_json::from_str(rest).unwrap(),
+        "used" => context(rest),
+        "tokens" => tokens(rest),
+        "quota" => {
+            quota(rest);
+            return true;
+        }
+        _ => return false,
+    };
+    Agent::update("ses-1", &update);
+    true
+}
+
+pub(crate) fn report_if(has_quirk: bool, step: &str, rest: &str) {
+    if has_quirk {
+        report(step, rest);
+    }
+}
+
+/// How long the conversation is, how long it can be, and what it has cost in dollars. The last two are optional.
+pub(crate) fn context(numbers: &str) -> Value {
+    let mut numbers = numbers.split(' ').map(|number| serde_json::from_str::<Value>(number).unwrap());
+    let (used, size) = (numbers.next(), numbers.next());
+    let cost = numbers.next().map(|amount| json!({ "amount": amount, "currency": "USD" }));
+    json!({ "sessionUpdate": "usage_update", "used": used, "size": size, "cost": cost })
+}
+
+/// One call to a model. Of its tokens, 10 are new output and the rest came from the cache.
+pub(crate) fn tokens(total: &str) -> Value {
+    let total: u64 = total.parse().unwrap();
+    let usage = json!({ "totalTokens": total, "inputTokens": total - 10, "outputTokens": 10,
+        "cachedReadTokens": total - 10, "cachedWriteTokens": 0 });
+    json!({ "sessionUpdate": "token_usage", "usage": usage })
+}
+
+/// The plan of the user, and how much of it is used in percent.
+pub(crate) fn quota(percent: &str) {
+    let used: f64 = percent.parse().unwrap();
+    let meters = json!([{ "meterId": "week", "usedPercent": used, "resetsAt": "2100-01-01T00:00:00Z" }]);
+    let params = json!({ "pools": [{ "poolId": "plan", "meters": meters }] });
+    Agent::send(&json!({ "jsonrpc": "2.0", "method": "quota/status_update", "params": params }));
+}

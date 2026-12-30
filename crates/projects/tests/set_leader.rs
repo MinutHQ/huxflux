@@ -2,7 +2,7 @@ use crate::support::{Team, User, call, caller, react, run, worker};
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
 use huxflux_projects::{NewProject, ProjectChange, change_project, set_leader};
-use huxflux_protocol::{Outcome, TURN_TOKENS, TurnTokens};
+use huxflux_protocol::{Outcome, TURN_TOKENS, TokenUse, TurnTokens};
 use huxflux_tools::{Role, role};
 use serde_json::json;
 
@@ -39,7 +39,7 @@ async fn news_that_the_old_leader_has_not_received_goes_to_the_new_one() {
     team.planned("1").await;
     let (_, start) = team.hire(1).await;
     // The warning waits as a message, because nobody may start any more.
-    team.runner.say(TURN_TOKENS, &TurnTokens { turn: start.turn, new: 10, cached: 0 }).await;
+    team.runner.say(TURN_TOKENS, &TurnTokens { turn: start.turn, used: TokenUse::of(10, Some(0)) }).await;
     react(&team.hub).await;
     lead(&team, User, other).await.unwrap();
     let id = team.id;

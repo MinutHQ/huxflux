@@ -256,6 +256,7 @@
     "arguments": [
       "--acp"
     ],
+    "answer_tokens": "thoughts_apart",
     "questions": {
       "small_models": [
         "flash-lite",

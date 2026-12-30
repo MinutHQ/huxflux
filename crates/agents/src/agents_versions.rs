@@ -71,6 +71,7 @@ impl PastTurn {
             fork_at: Some(self.cursor.clone()?),
             seen: self.entries?.1,
             tokens: self.tokens,
+            size: None,
         })
     }
 }
@@ -135,7 +136,7 @@ mod tests {
     }
 
     fn session(name: &str, seen: u64) -> HarnessSession {
-        HarnessSession { session: Some(name.into()), fork_at: None, seen, tokens: Some(1) }
+        HarnessSession { session: Some(name.into()), fork_at: None, seen, tokens: Some(1), size: None }
     }
 
     fn sessions<const N: usize>(all: [(&str, HarnessSession); N]) -> Sessions {
@@ -154,6 +155,7 @@ mod tests {
             fork_at: Some(at.into()),
             seen,
             tokens: Some(tokens),
+            size: None,
         };
         let current = sessions([("a", session("a-1", 39))]);
         for (count, expected) in

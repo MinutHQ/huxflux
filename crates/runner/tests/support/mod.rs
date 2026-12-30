@@ -21,6 +21,7 @@ use huxflux_testkit::{
     Hub,
     fake_agent::{ARGUMENTS, SWITCH},
 };
+use huxflux_usage::UsageListener;
 use huxflux_workspaces::{
     Workspace, WorkspaceState, add_repository, remove_workspace, set_repository_folder, workspace,
 };
@@ -49,6 +50,7 @@ pub(crate) fn fake(name: &str, quirks: &str) -> Harness {
         questions: Questions { small_models: vec!["small".into()], ..Questions::default() },
         needs: Some(huxflux_harness::Needs::default()),
         shared_login: None,
+        answer_tokens: None,
     }
 }
 
@@ -105,10 +107,11 @@ impl Machine {
             huxflux_workspaces::MIGRATIONS,
             huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
+            huxflux_usage::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
         ];
         let hub = huxflux_testkit::hub_with_files(&migrations, |files| {
-            TasksListener(AgentsListener::new(files.clone()))
+            UsageListener(TasksListener(AgentsListener::new(files.clone())))
         });
         limit(&hub, Isolation::AsYou).await;
         let (id, token) = hub.pair_with_token().await;

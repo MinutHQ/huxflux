@@ -6,7 +6,7 @@ use huxflux_projects::{
     NewProject, ProjectChange, ProjectLeader, ProjectState, Proposal, ProposalAnswer, answer_proposal,
     create_project, move_project, start_project,
 };
-use huxflux_protocol::{Outcome, TURN_TOKENS, TurnTokens};
+use huxflux_protocol::{Outcome, TURN_TOKENS, TokenUse, TurnTokens};
 use huxflux_workspaces::remove_workspace;
 
 #[tokio::test]
@@ -32,7 +32,7 @@ async fn a_project_is_listed_while_it_needs_the_user() {
     world.run(move |tx| answer_proposal(tx, User, id, approve)).await;
     assert_eq!(world.needs().await, []);
 
-    world.runner.say(TURN_TOKENS, &TurnTokens { turn, new: 10, cached: 0 }).await;
+    world.runner.say(TURN_TOKENS, &TurnTokens { turn, used: TokenUse::of(10, Some(0)) }).await;
     assert_eq!(world.listed().await[0].0, Kind::TokensUsedUp);
     let workspace = world.hub.read(move |connection| huxflux_agents::agent(connection, ann)).await.workspace;
     world.run(move |tx| remove_workspace(tx, User, workspace, true)).await;

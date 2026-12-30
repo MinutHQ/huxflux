@@ -21,6 +21,7 @@ mod sandboxes;
 mod support;
 mod tasks;
 mod tools;
+mod usage;
 mod workbench;
 
 huxflux_testkit::fake_agent!();

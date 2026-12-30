@@ -12,5 +12,6 @@ mod conversations;
 mod files;
 mod installed;
 mod session;
+mod usage;
 
 huxflux_testkit::fake_agent!();

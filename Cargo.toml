@@ -47,6 +47,7 @@ huxflux-tools = { path = "crates/tools" }
 huxflux-trackerkit = { path = "crates/trackerkit" }
 huxflux-trackers = { path = "crates/trackers" }
 huxflux-tunnel = { path = "crates/tunnel" }
+huxflux-usage = { path = "crates/usage" }
 huxflux-vcs = { path = "crates/vcs" }
 huxflux-watcher = { path = "crates/watcher" }
 huxflux-web = { path = "crates/web" }

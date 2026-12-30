@@ -34,6 +34,7 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 
 - One program runs one conversation. It ends when the `Session` is dropped, and is killed if it doesn't.
 - Models, effort and permission modes come from the agent as settings, so there is no list of models here.
+- **Tokens, context, cost and limits** are passed on as `Output`s, each call to a model once. What the harness leaves out stays unknown. If it only has numbers in its answer to a message, `answer_tokens` in its entry says how to read them.
 - `Start::tools` is an MCP server for the conversation. Its token goes to the program through its input, never on a command line, and is hidden in what the program says. `Session::takes_tools` tells whether the program can use one.
 - `Message::before` is a block before the user's text, such as an earlier conversation.
 - `Start::fork_at` starts a new session from an earlier moment of another one, which stays as it is. `Session::cursor` names the end of the last turn, if the agent can do this. If the agent no longer knows that moment, starting fails with `fork_failed`.

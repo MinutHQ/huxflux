@@ -56,7 +56,7 @@ pub(crate) fn agent(connection: &Connection, id: AgentId) -> Result<Option<Agent
 pub(crate) fn move_to(connection: &Connection, id: AgentId, workspace: WorkspaceId) -> Result<()> {
     let sql = "UPDATE agents SET workspace = ?2 WHERE id = ?1";
     connection.execute(sql, [id.to_string(), workspace.to_string()])?;
-    let sql = "UPDATE agents_harnesses SET session = NULL, fork_at = NULL, seen = 0, tokens = NULL WHERE agent = ?1";
+    let sql = "UPDATE agents_harnesses SET session = NULL, fork_at = NULL, seen = 0, tokens = NULL, size = NULL WHERE agent = ?1";
     connection.execute(sql, [id.to_string()])?;
     Ok(())
 }

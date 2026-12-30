@@ -37,7 +37,7 @@ pub async fn ask(harness: &Harness, start: Start, model: Option<&str>, question:
     }
     session.prompt(question).await?;
     let mut answer = Answer { text: String::new(), tokens: None };
-    let mut last = None;
+    let (mut last, mut counted) = (None, 0);
     while let Some(output) = outputs.recv().await {
         match output {
             Output::Entry { id, kind: "text", content } => {
@@ -47,12 +47,15 @@ pub async fn ask(harness: &Harness, start: Start, model: Option<&str>, question:
                 text.clone_into(&mut answer.text);
             }
             Output::Text { id, text } if last == Some(id) => answer.text.push_str(&text),
-            Output::Usage(usage) => {
-                answer.tokens = usage.get("used").and_then(Value::as_u64).or(answer.tokens);
-            }
+            Output::Tokens(used) => counted += used.total,
+            // After one call to a model, that is the same.
+            Output::Context(now) => answer.tokens = Some(now.tokens),
             // It has nothing to ask for, and nobody is there to answer.
             Output::Asked { .. } => session.stop().await?,
-            Output::Ended(Ended::Finished) => return Ok(answer),
+            Output::Ended(Ended::Finished) => {
+                let tokens = if counted > 0 { Some(counted) } else { answer.tokens };
+                return Ok(Answer { tokens, ..answer });
+            }
             Output::Ended(Ended::Failed(error) | Ended::UsageLimit { error, .. }) => return Err(error),
             Output::Ended(Ended::Stopped) => break,
             _ => {}

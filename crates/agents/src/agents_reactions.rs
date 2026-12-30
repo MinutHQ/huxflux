@@ -193,15 +193,16 @@ fn asked(tx: &mut Tx<'_>, machine: MachineId, asked: TurnAsked) -> Result<()> {
 }
 
 fn tokens_used(tx: &mut Tx<'_>, machine: MachineId, more: &TurnTokens) -> Result<()> {
-    let turn = active(tx, machine, more.turn)?;
+    // Also after it has ended. A helper that it left running can still use some.
+    let turn = agents_store::turn_on(tx.connection(), machine, more.turn)?.ok_or_else(turn_gone)?;
     let (_, project) = role(tx.connection(), turn.agent)?;
-    let used = Tokens { new: more.new, cached: more.cached };
+    let used = Tokens { new: more.used.new_tokens(), cached: more.used.cache_read.unwrap_or(0) };
     agents_limits_store::add_tokens(tx.connection(), turn.agent, project, used)?;
     tx.publish(NewEvent {
         topic: format!("agent:{}", turn.agent),
         kind: "agent.tokens_used",
         actor: None,
-        data: serde_json::json!({ "turn": turn.id, "project": project, "new": more.new, "cached": more.cached }),
+        data: serde_json::json!({ "turn": turn.id, "project": project, "new": used.new, "cached": used.cached }),
     })
 }
 
@@ -227,8 +228,14 @@ fn offered(tx: &mut Tx<'_>, machine: MachineId, now: &AgentSettings) -> Result<(
 fn context(tx: &mut Tx<'_>, machine: MachineId, now: &TurnContext) -> Result<()> {
     let turn = active(tx, machine, now.turn)?;
     let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
-    let known = HarnessSession { tokens: Some(now.tokens), ..known };
-    agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &known)
+    let known = HarnessSession { tokens: Some(now.tokens), size: now.size, ..known };
+    agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &known)?;
+    tx.publish(NewEvent {
+        topic: format!("agent:{}", turn.agent),
+        kind: "agent.context_changed",
+        actor: None,
+        data: serde_json::json!({ "harness": turn.harness, "tokens": now.tokens, "size": now.size }),
+    })
 }
 
 fn saved(tx: &mut Tx<'_>, machine: MachineId, TurnSaved { turn }: TurnSaved) -> Result<()> {
@@ -288,7 +295,11 @@ fn lost(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
 fn active(tx: &Tx<'_>, machine: MachineId, id: TurnId) -> Result<Turn> {
     agents_store::turn_on(tx.connection(), machine, id)?
         .filter(|turn| !turn.state.has_ended())
-        .ok_or_else(|| Error::conflict("turn_ended", "This turn has ended or is not on this machine."))
+        .ok_or_else(turn_gone)
+}
+
+fn turn_gone() -> Error {
+    Error::conflict("turn_ended", "This turn has ended or is not on this machine.")
 }
 
 /// Not a database error, which would make the machine send the event again forever.

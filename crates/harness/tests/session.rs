@@ -25,6 +25,7 @@ pub(crate) fn fake(quirks: &str) -> Harness {
         questions: Questions { small_models: vec!["small".into()], ..Questions::default() },
         needs: Some(huxflux_harness::Needs::default()),
         shared_login: None,
+        answer_tokens: None,
     }
 }
 
@@ -56,7 +57,7 @@ pub(crate) async fn refused(quirks: &str, options: Start) -> Error {
 }
 
 impl Talk {
-    async fn next(&mut self) -> Output {
+    pub(crate) async fn next(&mut self) -> Output {
         timeout(SOON, self.outputs.recv()).await.unwrap().unwrap()
     }
 

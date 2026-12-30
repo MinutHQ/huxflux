@@ -75,7 +75,6 @@ They use a real hub, real Git and a fake agent that runs as a real program. In `
 
 ## Not here yet
 
-- Sending the usage to the hub.
 - Telling the user that a machine can't watch the line of a workspace. For changed files it does.
 - The content of a change as a diff.
 - A terminal outside of a workspace, which installing and signing in to agents need.

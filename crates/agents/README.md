@@ -13,10 +13,11 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `cancel_message` | Takes a message out of the queue |
 | `stop_agent` | Ends the current turn |
 | `answer_question` | The user's answer to a question from the agent |
+| `set_settings` | Chooses the model, effort, permission mode and whatever else the harness offers. Only the user can. |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
-| `agent`, `agents`, `waiting_messages`, `open_questions`, `transcript` | Reads |
+| `agent`, `agents`, `waiting_messages`, `open_questions`, `transcript`, `settings` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.settings_changed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`.
 
 ## Rules
 
@@ -26,6 +27,8 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - When a turn ends, for whatever reason, the next message in the queue starts a new one in the same transaction.
 - A message is delivered once the machine confirms it. Until then, it is waiting.
 - If a turn ends before the agent received the message that started it, that message is `failed`, or `cancelled` if the user stopped the turn. It is not tried again, or a broken start would repeat forever. Other messages return to the queue.
+- Settings are named and listed by the harness. No name or value is known here. A choice applies from the next turn that is sent, and the turn fails if the harness doesn't accept it.
+- The list of settings comes from the running program. Before an agent's first turn, `settings` shows the list of another agent with the same harness and machine and says so.
 - Agents can write to the agents they started and to the one that started them. They can stop only those they started.
 
 ## Tests

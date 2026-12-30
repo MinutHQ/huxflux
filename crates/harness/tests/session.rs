@@ -303,18 +303,38 @@ async fn a_conversation_can_be_continued() {
 #[tokio::test]
 async fn settings_are_found_by_id_or_category() {
     let folder = std::env::temp_dir();
-    let options = |name: &str, value: Value| Start {
-        settings: BTreeMap::from([(name.to_owned(), value)]),
-        ..in_folder(&folder)
-    };
-    let mut talk = start("", options("model", json!("large"))).await.unwrap();
+    let mut talk = start("", in_folder(&folder)).await.unwrap();
+    talk.session.apply(&BTreeMap::from([("model".into(), json!("large"))])).await.unwrap();
     assert_eq!(talk.finish("model").await, "large");
     talk.session.set("the-model", json!("small")).await.unwrap();
     talk.session.set("fast", json!(true)).await.unwrap();
     assert_eq!(talk.finish("model").await, "small");
-    assert_eq!(refused("", options("model", json!("huge"))).await.code(), "invalid_setting");
-    assert_eq!(refused("", options("fast", json!("yes"))).await.code(), "invalid_setting");
-    assert_eq!(refused("", options("mood", json!("good"))).await.code(), "unknown_setting");
+    for (name, value, code) in [
+        ("model", json!("huge"), "invalid_setting"),
+        ("fast", json!("yes"), "invalid_setting"),
+        ("mood", json!("good"), "unknown_setting"),
+    ] {
+        assert_eq!(talk.session.set(name, value).await.unwrap_err().code(), code);
+    }
+}
+
+#[tokio::test]
+async fn settings_that_depend_on_each_other_all_apply_or_it_fails() {
+    let begin = async |quirks| start(quirks, in_folder(&std::env::temp_dir())).await.unwrap();
+    let both = |mode: &str, model: &str| {
+        BTreeMap::from([("mode".to_owned(), json!(mode)), ("model".to_owned(), json!(model))])
+    };
+    // By name, the mode goes first, and only the large model offers it.
+    let mut talk = begin("").await;
+    talk.session.apply(&both("auto", "large")).await.unwrap();
+    assert_eq!(talk.finish("mode").await, "auto");
+    let error = talk.session.apply(&both("auto", "small")).await.unwrap_err();
+    assert!(["settings_conflict", "invalid_setting"].contains(&error.code()), "{error}");
+    for (quirk, code) in [("stubborn", "settings_conflict"), ("no-settings", "unknown_setting")] {
+        let talk = begin(quirk).await;
+        assert_eq!(talk.session.apply(&both("edit", "small")).await.unwrap_err().code(), code);
+        talk.session.apply(&BTreeMap::new()).await.unwrap();
+    }
 }
 
 #[tokio::test]

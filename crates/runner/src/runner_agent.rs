@@ -1,8 +1,9 @@
 //! One agent on this machine. A single task owns its program and its turn.
 
 use std::{
+    collections::BTreeMap,
     future::{Future, pending},
-    pin::Pin,
+    pin::{Pin, pin},
     sync::{Arc, Mutex, Weak},
     time::Duration,
 };
@@ -10,9 +11,10 @@ use std::{
 use huxflux_harness::{Added, Ended, Output, Session, Start};
 use huxflux_kernel::{AgentId, CommandId, Error, Result, TurnId};
 use huxflux_protocol::{
-    Outcome, StartTurn, TURN_ASKED, TURN_ENTRY, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted,
-    TurnText, TurnWithdrawn,
+    AGENT_SETTINGS, AgentSettings, Outcome, StartTurn, TURN_ASKED, TURN_ENTRY, TURN_WITHDRAWN, TurnAsked,
+    TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
 };
+use serde_json::Value;
 use tokio::{
     sync::mpsc,
     time::{Instant, sleep_until, timeout},
@@ -32,6 +34,8 @@ pub(crate) struct Agent {
     open: Option<Open>,
     turn: Option<Turn>,
     request: Option<Request>,
+    /// The settings that the hub was told last.
+    told: Option<Value>,
     idle_since: Instant,
 }
 
@@ -41,6 +45,7 @@ struct Open {
     folder: String,
     session: Arc<Session>,
     outputs: mpsc::Receiver<Output>,
+    settings: BTreeMap<String, Value>,
 }
 
 struct Turn {
@@ -58,7 +63,16 @@ struct Request {
 
 impl Agent {
     pub(crate) fn new(id: AgentId, tools: Arc<Tools>, known: Weak<Mutex<Known>>) -> Self {
-        Self { id, tools, known, open: None, turn: None, request: None, idle_since: Instant::now() }
+        Self {
+            id,
+            tools,
+            known,
+            open: None,
+            turn: None,
+            request: None,
+            told: None,
+            idle_since: Instant::now(),
+        }
     }
 
     pub(crate) async fn run(mut self, mut jobs: mpsc::Receiver<Job>) {
@@ -137,6 +151,7 @@ impl Agent {
             () = stop.cancelled() => Err(Error::conflict("stopped", "It was stopped before it started.")),
             session = self.open(&start) => session,
         };
+        self.tell_settings().await?;
         let session = match session {
             Ok(session) => session,
             Err(error) => {
@@ -158,26 +173,35 @@ impl Agent {
 
     /// The program that is running, if it has this conversation. Otherwise a new one.
     async fn open(&mut self, start: &StartTurn) -> Result<Arc<Session>> {
-        if let Some(open) = &self.open
-            && open.harness == start.harness
+        if !self.has_open(start) {
+            self.open = None;
+            self.open = Some(start_program(&self.tools, start).await?);
+        }
+        let Some(open) = &mut self.open else { return Err(not_running()) };
+        open.settings.clone_from(&start.settings);
+        apply(open).await?;
+        Ok(Arc::clone(&open.session))
+    }
+
+    fn has_open(&self, start: &StartTurn) -> bool {
+        self.open.as_ref().is_some_and(|open| {
+            open.harness == start.harness
             && open.folder == start.folder
             && Some(open.session.id()) == start.session.as_deref()
-        {
-            return Ok(Arc::clone(&open.session));
+            // Only a new program goes back to what the harness itself would choose.
+            && open.settings.keys().all(|name| start.settings.contains_key(name))
+        })
+    }
+
+    async fn tell_settings(&mut self) -> Result<()> {
+        let Some(open) = &self.open else { return Ok(()) };
+        let settings = open.session.settings();
+        if self.told.as_ref() == Some(&settings) {
+            return Ok(());
         }
-        self.open = None;
-        let harness = self.tools.harness(&start.harness).await?;
-        let options =
-            Start { folder: start.folder.clone().into(), session: start.session.clone(), ..Start::default() };
-        let (session, outputs) = Session::start(&harness, options).await?;
-        let session = Arc::new(session);
-        self.open = Some(Open {
-            harness: start.harness.clone(),
-            folder: start.folder.clone(),
-            session: Arc::clone(&session),
-            outputs,
-        });
-        Ok(session)
+        let data = serde_json::to_value(AgentSettings { agent: self.id, settings: settings.clone() })?;
+        self.told = Some(settings);
+        self.tools.buffer.add(Write::Event { kind: AGENT_SETTINGS, data }).await
     }
 
     async fn read(&mut self, output: Option<Output>) -> Result<()> {
@@ -187,6 +211,10 @@ impl Agent {
                 .end(Outcome::Failed(failure(&Error::conflict("harness_ended", "The agent ended."))))
                 .await;
         };
+        if matches!(output, Output::Settings(_)) {
+            // What it holds may be older than what applies now.
+            return self.tell_settings().await;
+        }
         // Agents may still say something after a turn. It belongs to nothing.
         let Some(turn) = self.turn.as_ref().map(|turn| turn.id) else { return Ok(()) };
         let write = match output {
@@ -266,6 +294,31 @@ impl Agent {
     fn forget(&self, turn: TurnId) {
         if let Some(known) = self.known.upgrade() {
             lock(&known).turns.remove(&turn);
+        }
+    }
+}
+
+async fn start_program(tools: &Tools, start: &StartTurn) -> Result<Open> {
+    let harness = tools.harness(&start.harness).await?;
+    let options = Start { folder: start.folder.clone().into(), session: start.session.clone() };
+    let (session, outputs) = Session::start(&harness, options).await?;
+    Ok(Open {
+        harness: start.harness.clone(),
+        folder: start.folder.clone(),
+        session: Arc::new(session),
+        outputs,
+        settings: BTreeMap::new(),
+    })
+}
+
+/// Between turns, so what the program says meanwhile belongs to nothing. It must be read all the same.
+async fn apply(open: &mut Open) -> Result<()> {
+    let mut applying = pin!(open.session.apply(&open.settings));
+    loop {
+        tokio::select! {
+            biased;
+            Some(_) = open.outputs.recv() => {}
+            result = &mut applying => return result,
         }
     }
 }

@@ -2,7 +2,7 @@ use huxflux_kernel::{AgentId, MachineId, Result};
 use rusqlite::Connection;
 
 use crate::{
-    agents_model::{Agent, AgentRecord, Entry, Message, Question, activity, agent_not_found},
+    agents_model::{Agent, AgentRecord, Entry, Message, Question, Settings, activity, agent_not_found},
     agents_store,
 };
 
@@ -15,6 +15,18 @@ pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {
     let connected = connected_machines(connection)?;
     let records = agents_store::agents(connection)?;
     records.into_iter().map(|record| describe(connection, record, &connected)).collect()
+}
+
+pub fn settings(connection: &Connection, id: AgentId) -> Result<Settings> {
+    let agent = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
+    let own = agents_store::offered(connection, id)?;
+    let offered_to_another = own.is_none();
+    let offered = match own {
+        Some(own) => Some(own),
+        None => agents_store::offered_to_others(connection, agent.machine, &agent.harness)?,
+    };
+    let offered_to_another = offered_to_another && offered.is_some();
+    Ok(Settings { chosen: agent.settings, offered, offered_to_another })
 }
 
 /// In the order in which they will be sent.

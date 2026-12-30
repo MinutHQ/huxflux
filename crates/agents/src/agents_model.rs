@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use huxflux_kernel::{
     AgentId, EntryId, Error, MachineId, RepositoryId, RequestId, Result, TurnId, WorkspaceId,
 };
@@ -61,6 +63,21 @@ pub struct NewAgent {
     /// Work in the user's own folder instead of a new one. Only the user can choose this.
     #[serde(default)]
     pub direct: bool,
+    /// Values for settings such as `model` or `mode`, by the ID or category that the harness uses. Only the user
+    /// can choose them.
+    #[serde(default)]
+    pub settings: BTreeMap<String, Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Settings {
+    /// Every turn starts with these. The harness decides about the rest.
+    pub chosen: BTreeMap<String, Value>,
+    /// What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.
+    /// `currentValue` is what applies now. Missing if this isn't known yet.
+    pub offered: Option<Value>,
+    /// The agent hasn't started yet, so `offered` is from another agent with the same harness and machine.
+    pub offered_to_another: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]
@@ -148,6 +165,7 @@ pub(crate) struct AgentRecord {
     pub(crate) workspace: WorkspaceId,
     pub(crate) started_by: Option<AgentId>,
     pub(crate) session: Option<String>,
+    pub(crate) settings: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug)]
@@ -228,6 +246,7 @@ mod tests {
             workspace: WorkspaceId::generate(),
             started_by,
             session: None,
+            settings: BTreeMap::new(),
         };
         let caller = |agent: &AgentRecord| Caller::Agent(Subject { agent: agent.id, project: None });
         let parent = record(None);

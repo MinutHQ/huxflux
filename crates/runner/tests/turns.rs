@@ -9,10 +9,12 @@ mod support;
 
 use std::time::Duration;
 
-use huxflux_agents::{Activity, Delivery, answer_question, open_questions, stop_agent};
+use huxflux_agents::{
+    Activity, Delivery, answer_question, open_questions, set_settings, settings, stop_agent,
+};
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
-use serde_json::json;
+use serde_json::{Value, json};
 use support::Machine;
 
 huxflux_testkit::fake_agent!();
@@ -237,5 +239,72 @@ async fn many_agents_work_at_once() {
     for agent in agents {
         assert_eq!(machine.outcome(agent).await, ended("finished", None));
         assert!(machine.texts(agent).await[1].ends_with("xdone"));
+    }
+}
+
+async fn set(machine: &Machine, agent: AgentId, changes: Value) {
+    let changes = serde_json::from_value(changes).unwrap();
+    machine.hub.write(move |tx| set_settings(tx, Caller::User, agent, changes)).await.unwrap();
+}
+
+/// What applies now, as the hub knows it.
+async fn mode(machine: &Machine, agent: AgentId) -> Value {
+    let known = machine.hub.read(move |connection| settings(connection, agent)).await;
+    known.offered.unwrap()[0]["currentValue"].take()
+}
+
+#[tokio::test]
+async fn chosen_settings_apply_at_the_start_between_turns_and_after_a_restart() {
+    let mut machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    set(&machine, agent, json!({ "mode": "edit" })).await;
+    machine.say(agent, "mode").await;
+    machine.until_texts(agent, &["mode", "edit"]).await;
+    assert_eq!(mode(&machine, agent).await, "edit");
+
+    set(&machine, agent, json!({ "mode": "auto", "model": "large" })).await;
+    machine.say(agent, "mode").await;
+    machine.until_texts(agent, &["mode", "edit", "mode", "auto"]).await;
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+
+    machine.restart().await;
+    // What the agent itself changes lasts until the turn is over.
+    machine.say(agent, "mode\nchange-mode ask\nmode").await;
+    machine.say(agent, "mode").await;
+    let after = ["mode\nchange-mode ask\nmode", "autoask", "mode", "auto"];
+    machine.until_texts(agent, &[&["mode", "edit", "mode", "auto"], &after[..]].concat()).await;
+    machine.outcome(agent).await;
+    assert_eq!(mode(&machine, agent).await, "auto");
+
+    set(&machine, agent, json!({ "mode": null, "model": null })).await;
+    machine.say(agent, "mode").await;
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    assert_eq!(machine.texts(agent).await.last().unwrap(), "ask", "the harness chooses again");
+}
+
+#[tokio::test]
+async fn a_change_that_the_agent_makes_is_told_at_once() {
+    let machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    machine.say(agent, "change-mode edit\nsay changed\nwait").await;
+    machine.until_texts(agent, &["change-mode edit\nsay changed\nwait", "changed"]).await;
+    assert_eq!(mode(&machine, agent).await, "edit");
+}
+
+#[tokio::test]
+async fn a_turn_fails_if_a_choice_cannot_apply() {
+    for (quirks, changes, code) in [
+        ("", json!({ "mode": "wild" }), "invalid_setting"),
+        ("no-settings", json!({ "mode": "ask" }), "unknown_setting"),
+        ("stubborn", json!({ "mode": "edit" }), "settings_conflict"),
+    ] {
+        let machine = Machine::start(quirks, |_| {}).await;
+        let agent = machine.agent().await;
+        set(&machine, agent, changes).await;
+        machine.say(agent, "say something").await;
+        assert_eq!(machine.outcome(agent).await, ended("failed", Some(code)));
+        assert_eq!(machine.texts(agent).await, [""; 0], "the agent never got the message");
+        let known = machine.hub.read(move |connection| settings(connection, agent)).await;
+        assert!(known.offered.is_some(), "the user sees what there is to choose");
     }
 }

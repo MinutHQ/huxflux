@@ -9,7 +9,7 @@
 
 mod support;
 
-use std::{path::PathBuf, time::Duration};
+use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 use huxflux_kernel::{AgentId, CommandId, EntryId, RepositoryId, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
@@ -96,6 +96,7 @@ fn start_turn(folder: &TempDir, text: &str) -> StartTurn {
         harness: "fake".into(),
         folder: folder.path().to_str().unwrap().into(),
         session: None,
+        settings: BTreeMap::new(),
         message: Input { id: EntryId::generate(), text: text.into() },
     }
 }
@@ -134,21 +135,21 @@ async fn a_repeated_command_is_done_once_and_events_are_kept_until_saved() {
     assert!(hello.newest_event >= end.seq);
     link.command(id, START_TURN, &start).await;
     let mut seen = Vec::new();
-    while seen.len() < 6 {
+    while seen.len() < 7 {
         seen.push(link.event().await);
     }
     let numbers: Vec<_> = seen.iter().map(|event| event.seq).collect();
-    assert_eq!(numbers, [1, 2, 3, 4, 5, 6]);
+    assert_eq!(numbers, [1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(seen.iter().filter(|event| event.kind == COMMAND_DONE).count(), 1);
-    assert_eq!(seen[5].kind, RUNNING, "after what happened before it");
-    link.say(HubMessage::Ack { last_event: 6 }).await;
+    assert_eq!(seen[6].kind, RUNNING, "after what happened before it");
+    link.say(HubMessage::Ack { last_event: 7 }).await;
     drop(link);
 
     process.end().await;
     let process = Process::start(setup(home.path(), ""));
-    let (mut link, after) = Link::greet(&process.runner, 6).await;
+    let (mut link, after) = Link::greet(&process.runner, 7).await;
     assert_eq!(after.spool, hello.spool);
-    assert!(link.event().await.seq > 6, "numbers are never used again");
+    assert!(link.event().await.seq > 7, "numbers are never used again");
 }
 
 #[tokio::test]

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use axum::{Extension, Json, extract::State};
 use huxflux_kernel::{AgentId, EntryId, Error, RequestId};
 use huxflux_policy::{Attempted, Caller};
@@ -8,11 +10,11 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    agents_model::{Agent, Entry, Message, NewAgent, NewMessage, Question},
+    agents_model::{Agent, Entry, Message, NewAgent, NewMessage, Question, Settings},
     agents_queries,
     commands::{
         answer_question::answer_question, cancel_message::cancel_message, create_agent::create_agent,
-        send_message::send_message, stop_agent::stop_agent,
+        send_message::send_message, set_settings::set_settings, stop_agent::stop_agent,
     },
 };
 
@@ -24,6 +26,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(get))
         .routes(routes!(send))
         .routes(routes!(stop))
+        .routes(routes!(get_settings, change_settings))
         .routes(routes!(get_transcript))
         .routes(routes!(get_queue))
         .routes(routes!(get_questions))
@@ -45,6 +48,12 @@ struct Page {
 struct GiveAnswer {
     /// In the form that the question asks for.
     answer: Value,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct ChangeSettings {
+    /// By ID or category, such as `model` or `mode`. `null` leaves a setting to the harness again.
+    settings: BTreeMap<String, Option<Value>>,
 }
 
 /// List the agents and what they are doing.
@@ -99,6 +108,28 @@ async fn stop(
     command: Command,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| stop_agent(tx, caller, id)).await
+}
+
+/// Get what the agent can be set to, such as its model or permission mode, and what was chosen.
+#[utoipa::path(get, path = "/v1/agents/{id}/settings", tag = "agents", params(("id" = AgentId, Path)),
+    responses((status = 200, body = Snapshot<Settings>)))]
+async fn get_settings(
+    State(web): State<Web>,
+    Id(id): Id<AgentId>,
+) -> Result<Json<Snapshot<Settings>>, Failed> {
+    web.read(move |connection| agents_queries::settings(connection, id)).await
+}
+
+/// Choose settings, from the next turn on.
+#[utoipa::path(post, path = "/v1/agents/{id}/settings", tag = "agents", params(("id" = AgentId, Path)),
+    request_body = ChangeSettings, responses((status = 204)))]
+async fn change_settings(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<AgentId>,
+    Body(new, command): Body<ChangeSettings>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| set_settings(tx, caller, id, new.settings)).await
 }
 
 /// Get what was said and done, newest first.

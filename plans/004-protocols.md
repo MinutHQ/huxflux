@@ -291,7 +291,7 @@ A harness is a small entry of data. Only the name, title and program are require
 - **To add one,** add an entry to the settings, or put them in a plugin. An agent that doesn't speak ACP needs a small program that translates. No Rust is needed for either.
 - **Versions are exact,** so an adapter's new release can't change behaviour until we have tested it.
 - **What a harness can do** is read from its answers. Nothing checks its name.
-- **Models, effort and permission modes** are settings that the harness lists itself. Huxflux keeps no list of models.
+- **Models, effort and permission modes** are settings that the harness lists itself. Huxflux keeps no list of models. The user chooses them per agent, and every turn starts with what was chosen or fails. An agent can't choose them, because the permission mode is one.
 - **One addition to ACP:** a message for the running turn uses `_session/steering`, which the adapters for Claude, Codex and Pi already share. Without it, the message waits for the next turn.
 - **Idle programs are ended** and the conversation is resumed when the next message arrives. An idle Claude session takes about 250 MB and Pi about 140 MB, so 200 of them would not fit on most machines.
 - **ACP v2** is in [preview](https://agentclientprotocol.com/announcements/acp-v2-preview) and is adopted once stable. The adapters for Claude and Codex already speak both.

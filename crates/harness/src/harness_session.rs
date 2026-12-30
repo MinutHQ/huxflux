@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use huxflux_kernel::{CommandId, Error, RequestId, Result};
+use huxflux_kernel::{CommandId, Error, RequestId, Result, check_setting, find_setting};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -15,7 +15,6 @@ use crate::{
     acp_messages::{Abilities, STEER, UNKNOWN_METHOD, VERSION, abilities, initialize, text},
     harness_definition::Harness,
     harness_question::OpenQuestion,
-    harness_settings::find_setting,
     harness_transcript::{Ended, Output, Transcript},
 };
 
@@ -29,8 +28,6 @@ pub struct Start {
     pub folder: PathBuf,
     /// The conversation to continue.
     pub session: Option<String>,
-    /// Values for settings, by ID or category: `model`, `mode` or `thought_level`.
-    pub settings: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,9 +67,6 @@ impl Session {
             let (id, settings) = open(&connection, abilities, &start).await?;
             let shared = Arc::new(Mutex::new(Shared { settings, ..Shared::default() }));
             let session = Self { id, abilities, connection: connection.clone(), shared };
-            for (setting, value) in &start.settings {
-                session.set(setting, value.clone()).await?;
-            }
             Ok::<_, Error>(session)
         };
         // Loading a conversation repeats all of it. We have that already.
@@ -167,9 +161,37 @@ impl Session {
         Ok(())
     }
 
+    /// What can be set and what applies now, as the agent lists it.
+    pub fn settings(&self) -> Value {
+        lock(&self.shared).settings.clone()
+    }
+
+    /// Makes sure that all of these apply, or fails. By ID or category, such as `model` or `mode`.
+    pub async fn apply(&self, settings: &BTreeMap<String, Value>) -> Result<()> {
+        // One setting can decide what another offers, such as a model its modes. So this repeats while it helps.
+        for _ in 0..=settings.len() {
+            let (mut changed, mut failed) = (false, None);
+            for (name, value) in settings {
+                if find_setting(&self.settings(), name)
+                    .is_ok_and(|setting| setting.get("currentValue") == Some(value))
+                {
+                    continue;
+                }
+                match self.set(name, value.clone()).await {
+                    Ok(()) => changed = true,
+                    Err(error) => failed = Some(error),
+                }
+            }
+            if !changed {
+                return failed.map_or(Ok(()), Err);
+            }
+        }
+        Err(Error::conflict("settings_conflict", "The agent doesn't accept these settings together."))
+    }
+
     /// Changes a setting, by ID or category.
     pub async fn set(&self, setting: &str, value: Value) -> Result<()> {
-        let id = find_setting(&lock(&self.shared).settings, setting, &value)?;
+        let id = check_setting(&lock(&self.shared).settings, setting, &value)?;
         let kind = if value.is_boolean() { "boolean" } else { "select" };
         let params = json!({ "sessionId": self.id, "configId": id, "value": value, "type": kind });
         let mut answer = self.connection.request("session/set_config_option", params, SHORT).await?;

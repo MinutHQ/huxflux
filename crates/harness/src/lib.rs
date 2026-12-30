@@ -5,7 +5,6 @@ mod acp_messages;
 mod harness_definition;
 mod harness_question;
 mod harness_session;
-mod harness_settings;
 mod harness_transcript;
 
 pub use harness_definition::{Harness, Harnesses, Uses};

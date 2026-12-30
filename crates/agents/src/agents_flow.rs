@@ -70,6 +70,7 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
         harness: agent.harness.clone(),
         folder,
         session: agent.session.clone(),
+        settings: agent.settings.clone(),
         message: Input { id: message.id, text: message.text },
     };
     let command = send_command(tx, agent.machine, START_TURN, serde_json::to_value(start)?)?;

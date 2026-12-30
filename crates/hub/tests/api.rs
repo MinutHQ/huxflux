@@ -40,6 +40,11 @@ async fn everything_can_be_done_over_http() {
     assert_eq!(client.get(&path("/transcript?limit=5")).await.1, json!([]));
     assert_eq!(client.get(&path("/questions")).await.1, json!([]));
 
+    client.post(&path("/settings"), &json!({ "settings": { "mode": "plan", "model": "large" } })).await;
+    client.post(&path("/settings"), &json!({ "settings": { "model": null } })).await;
+    let settings = json!({ "chosen": { "mode": "plan" }, "offered": null, "offered_to_another": false });
+    assert_eq!(client.get(&path("/settings")).await.1, settings);
+
     let (_, workspaces) = client.get("/v1/workspaces").await;
     let workspace = format!("/v1/workspaces/{}", workspaces[0]["id"].as_str().unwrap());
     client.post(&format!("{workspace}/remove"), &json!({})).await;
@@ -62,6 +67,7 @@ async fn mistakes_get_an_error_with_a_stable_code() {
         (Method::GET, format!("/v1/agents/{gone}/transcript"), Value::Null, 404, "agent_not_found"),
         (Method::GET, format!("/v1/agents/{gone}/queue"), Value::Null, 404, "agent_not_found"),
         (Method::GET, format!("/v1/agents/{gone}/questions"), Value::Null, 404, "agent_not_found"),
+        (Method::GET, format!("/v1/agents/{gone}/settings"), Value::Null, 404, "agent_not_found"),
         (Method::GET, format!("/v1/agents/{gone}/transcript?limit=x"), Value::Null, 400, "invalid_query"),
         (Method::POST, "/v1/repositories".into(), json!({}), 400, "invalid_body"),
         (Method::POST, "/v1/repositories".into(), json!({ "name": "" }), 400, "invalid_name"),

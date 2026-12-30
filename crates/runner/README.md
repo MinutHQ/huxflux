@@ -26,6 +26,8 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **A command is done once.** The hub repeats commands. One that is being worked on, or whose result is in the buffer, is ignored.
 - **A turn is reported as started before the agent gets the message.** A crash between the two loses the turn, but can't make the agent do the work twice.
 - **The list of running turns is made by the buffer itself,** so it always fits the events around it.
+- **A turn starts with every setting that the user chose, or fails.** So an agent never works with a looser permission mode than the one chosen. What the agent changes itself during a turn lasts until the turn ends.
+- **Leaving a setting to the harness again starts a new program,** because only that goes back to the harness's own choice.
 - **Stopping never waits in a queue.** An agent that doesn't stop in time has its program ended.
 - **Idle programs are ended** and the conversation continues in a new one.
 - **A full buffer pauses agents.** Nothing is dropped.
@@ -46,7 +48,7 @@ They use a real hub, real Git and a fake agent that runs as a real program. In `
 ## Not here yet
 
 - A setup step per repository, such as installing dependencies.
-- Sending the model, effort and usage to the hub.
+- Sending the usage to the hub.
 - Telling the user that a machine can't watch files.
 - Terminals, which installing and signing in to agents need.
 - Programs that an agent started and left behind.

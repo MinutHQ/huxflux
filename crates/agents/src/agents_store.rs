@@ -1,39 +1,15 @@
-use std::str::FromStr;
+use std::collections::BTreeMap;
 
 use huxflux_kernel::{AgentId, CommandId, EntryId, MachineId, RequestId, Result, TurnId, WorkspaceId};
-use huxflux_protocol::Failure;
-use rusqlite::{Connection, OptionalExtension, Params, Row, params, types::Type};
+use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 use serde_json::Value;
 
 use crate::{
     agents_model::{AgentRecord, Entry, Message, MessageState, Question, Turn},
-    agents_turn::TurnState,
+    agents_rows::{agent_row, entry_row, json, message_row, question_row, turn_row},
 };
 
 const TURN: &str = "SELECT t.* FROM agents_turns t JOIN agents a ON a.id = t.agent";
-
-fn broken(error: impl std::error::Error + Send + Sync + 'static) -> rusqlite::Error {
-    rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
-}
-
-fn optional_id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
-    row: &Row<'_>,
-    column: &str,
-) -> rusqlite::Result<Option<T>> {
-    row.get::<_, Option<String>>(column)?.map(|text| text.parse()).transpose().map_err(broken)
-}
-
-fn id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
-    row: &Row<'_>,
-    column: &str,
-) -> rusqlite::Result<T> {
-    row.get::<_, String>(column)?.parse().map_err(broken)
-}
-
-fn json(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<Value>> {
-    let text: Option<String> = row.get(column)?;
-    text.map(|text| serde_json::from_str(&text)).transpose().map_err(broken)
-}
 
 fn one<T>(
     connection: &Connection,
@@ -53,63 +29,10 @@ fn many<T>(
     Ok(connection.prepare_cached(sql)?.query_map(params, read)?.collect::<rusqlite::Result<_>>()?)
 }
 
-fn agent_row(row: &Row<'_>) -> rusqlite::Result<AgentRecord> {
-    Ok(AgentRecord {
-        id: id(row, "id")?,
-        name: row.get("name")?,
-        harness: row.get("harness")?,
-        machine: id(row, "machine")?,
-        workspace: id(row, "workspace")?,
-        started_by: optional_id(row, "started_by")?,
-        session: row.get("session")?,
-    })
-}
-
-fn state_of<T: Copy>(row: &Row<'_>, all: &[T], name: fn(T) -> &'static str) -> rusqlite::Result<T> {
-    let text: String = row.get("state")?;
-    all.iter()
-        .copied()
-        .find(|state| name(*state) == text)
-        .ok_or_else(|| broken(std::io::Error::other(format!("unknown state {text}"))))
-}
-
-fn turn_row(row: &Row<'_>) -> rusqlite::Result<Turn> {
-    let (code, message): (Option<String>, Option<String>) =
-        (row.get("failure_code")?, row.get("failure_message")?);
-    Ok(Turn {
-        id: id(row, "id")?,
-        agent: id(row, "agent")?,
-        message: id(row, "message")?,
-        state: state_of(row, &TurnState::ALL, TurnState::as_str)?,
-        confirmed: row.get("confirmed")?,
-        failure: code.zip(message).map(|(code, message)| Failure { code, message }),
-    })
-}
-
-fn message_row(row: &Row<'_>) -> rusqlite::Result<Message> {
-    Ok(Message {
-        id: id(row, "id")?,
-        agent: id(row, "agent")?,
-        author: optional_id(row, "author")?,
-        text: row.get("text")?,
-        state: state_of(row, &MessageState::ALL, MessageState::as_str)?,
-        sent_at_ms: row.get("sent_at_ms")?,
-        turn: optional_id(row, "turn")?,
-    })
-}
-
-fn question_row(row: &Row<'_>) -> rusqlite::Result<Question> {
-    Ok(Question {
-        id: id(row, "id")?,
-        turn: id(row, "turn")?,
-        content: json(row, "content")?.unwrap_or_default(),
-        answer: json(row, "answer")?,
-    })
-}
-
 pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents (id, name, harness, machine, workspace, started_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, settings)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             agent.id.to_string(),
             agent.name,
@@ -117,6 +40,7 @@ pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<
             agent.machine.to_string(),
             agent.workspace.to_string(),
             agent.started_by.map(|id| id.to_string()),
+            serde_json::to_string(&agent.settings)?,
         ],
     )?;
     Ok(())
@@ -137,6 +61,49 @@ pub(crate) fn agent_in(connection: &Connection, workspace: WorkspaceId) -> Resul
 pub(crate) fn save_session(connection: &Connection, agent: AgentId, session: &str) -> Result<()> {
     connection.execute("UPDATE agents SET session = ?2 WHERE id = ?1", [&agent.to_string(), session])?;
     Ok(())
+}
+
+pub(crate) fn save_settings(
+    connection: &Connection,
+    agent: AgentId,
+    settings: &BTreeMap<String, Value>,
+) -> Result<()> {
+    let settings = serde_json::to_string(settings)?;
+    connection.execute("UPDATE agents SET settings = ?2 WHERE id = ?1", [agent.to_string(), settings])?;
+    Ok(())
+}
+
+/// False if this was known, or the agent is not on this machine.
+pub(crate) fn save_offered(
+    connection: &Connection,
+    machine: MachineId,
+    agent: AgentId,
+    offered: &Value,
+) -> Result<bool> {
+    let changed = connection.execute(
+        "UPDATE agents SET offered_settings = ?3
+         WHERE id = ?1 AND machine = ?2 AND offered_settings IS NOT ?3",
+        [agent.to_string(), machine.to_string(), offered.to_string()],
+    )?;
+    Ok(changed > 0)
+}
+
+/// What the agent can be set to. Known once its program has started for the first time.
+pub(crate) fn offered(connection: &Connection, agent: AgentId) -> Result<Option<Value>> {
+    let sql = "SELECT offered_settings FROM agents WHERE id = ?1";
+    Ok(one(connection, sql, [agent.to_string()], |row| json(row, "offered_settings"))?.flatten())
+}
+
+/// The same from the newest agent with this harness on this machine.
+pub(crate) fn offered_to_others(
+    connection: &Connection,
+    machine: MachineId,
+    harness: &str,
+) -> Result<Option<Value>> {
+    let sql = "SELECT offered_settings FROM agents WHERE machine = ?1 AND harness = ?2
+               AND offered_settings IS NOT NULL ORDER BY id DESC LIMIT 1";
+    let row = |row: &Row<'_>| json(row, "offered_settings");
+    Ok(one(connection, sql, [&machine.to_string(), harness], row)?.flatten())
 }
 
 pub(crate) fn turn_on(connection: &Connection, machine: MachineId, turn: TurnId) -> Result<Option<Turn>> {
@@ -388,13 +355,5 @@ pub(crate) fn entries(
                ) AS content
                FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id
                WHERE e.agent = ?1 AND (?2 IS NULL OR e.position < ?2) ORDER BY e.position DESC LIMIT ?3";
-    many(connection, sql, params![agent.to_string(), before, limit], |row| {
-        Ok(Entry {
-            position: row.get("position")?,
-            id: id(row, "id")?,
-            turn: id(row, "turn")?,
-            kind: row.get("kind")?,
-            content: json(row, "content")?.unwrap_or_default(),
-        })
-    })
+    many(connection, sql, params![agent.to_string(), before, limit], entry_row)
 }

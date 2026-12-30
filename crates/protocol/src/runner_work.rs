@@ -1,5 +1,7 @@
 //! What commands and events contain.
 
+use std::collections::BTreeMap;
+
 use huxflux_kernel::{AgentId, EntryId, RepositoryId, RequestId, TurnId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -19,6 +21,8 @@ pub const TURN_WITHDRAWN: &str = "turn.withdrawn";
 pub const TURN_ENDED: &str = "turn.ended";
 /// What a workspace is on now, such as a branch.
 pub const WORKSPACE_LINE: &str = "workspace.line";
+/// What an agent can be set to and what applies. Sent when its program starts, and after every change.
+pub const AGENT_SETTINGS: &str = "agent.settings";
 /// Sent after every connect, before anything that happens later.
 pub const RUNNING: &str = "runner.running";
 /// Which agents this machine has. Sent after every connect.
@@ -81,6 +85,9 @@ pub struct StartTurn {
     pub folder: String,
     /// The harness's own conversation to continue.
     pub session: Option<String>,
+    /// What the user chose, by the ID or category that the harness uses. The turn fails if one can't apply.
+    #[serde(default)]
+    pub settings: BTreeMap<String, Value>,
     pub message: Input,
 }
 
@@ -94,6 +101,14 @@ pub struct Input {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnStarted {
     pub session: Option<String>,
+}
+
+/// Content of `agent.settings`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentSettings {
+    pub agent: AgentId,
+    /// As the harness lists them: the `configOptions` of ACP.
+    pub settings: Value,
 }
 
 /// Fails if the turn has ended.

@@ -37,7 +37,16 @@ pub fn run_if_asked() {
     if let Ok(quirks) = std::env::var(SWITCH) {
         // The test runner has already printed something on this line.
         writeln!(stdout()).unwrap();
-        Agent { input: stdin().lock(), quirks, requests: 0, model: "small".into(), running: None }.run();
+        Agent {
+            input: stdin().lock(),
+            quirks,
+            requests: 0,
+            model: "small".into(),
+            mode: "ask".into(),
+            fast: false,
+            running: None,
+        }
+        .run();
         exit(0);
     }
 }
@@ -47,6 +56,8 @@ struct Agent {
     quirks: String,
     requests: u64,
     model: String,
+    mode: String,
+    fast: bool,
     /// The ID of the request that started the turn.
     running: Option<Value>,
 }
@@ -104,10 +115,20 @@ impl Agent {
 
     fn settings(&self) -> Value {
         let models = json!([{ "value": "small", "name": "Small" }, { "value": "large", "name": "Large" }]);
+        if self.has("no-settings") {
+            return Value::Null;
+        }
+        let mut ways =
+            vec![json!({ "value": "ask", "name": "Ask" }), json!({ "value": "edit", "name": "Edit" })];
+        if self.model == "large" {
+            ways.push(json!({ "value": "auto", "name": "Auto" }));
+        }
         json!([
+            { "id": "how", "category": "mode", "name": "Mode", "type": "select",
+              "currentValue": self.mode, "options": ways },
             { "id": "the-model", "category": "model", "name": "Model", "type": "select",
               "currentValue": self.model, "options": models },
-            { "id": "fast", "name": "Fast", "type": "boolean", "currentValue": false },
+            { "id": "fast", "name": "Fast", "type": "boolean", "currentValue": self.fast },
         ])
     }
 
@@ -142,8 +163,16 @@ impl Agent {
                 Self::reply(id, &json!({ "configOptions": self.settings() }));
             }
             "session/set_config_option" => {
-                if params["configId"] == "the-model" {
-                    params["value"].as_str().unwrap().clone_into(&mut self.model);
+                let value = params["value"].as_str().unwrap_or_default();
+                match params["configId"].as_str() {
+                    Some("the-model") => value.clone_into(&mut self.model),
+                    Some("how") if self.has("stubborn") => {}
+                    Some("how") => value.clone_into(&mut self.mode),
+                    Some("fast") => self.fast = params["value"].as_bool().unwrap(),
+                    _ => {}
+                }
+                if self.model == "small" && self.mode == "auto" {
+                    self.mode = "ask".into();
                 }
                 Self::reply(id, &json!({ "configOptions": self.settings() }));
             }
@@ -160,9 +189,22 @@ impl Agent {
         }
     }
 
+    fn fact(&self, name: &str) -> Option<String> {
+        match name {
+            "model" => Some(self.model.clone()),
+            "mode" => Some(self.mode.clone()),
+            "folder" => Some(std::env::current_dir().unwrap().to_str().unwrap().into()),
+            _ => None,
+        }
+    }
+
     fn turn(&mut self, script: &str) {
         for line in script.lines() {
             let (step, rest) = line.split_once(' ').unwrap_or((line, ""));
+            if let Some(fact) = self.fact(step) {
+                Self::say(&fact);
+                continue;
+            }
             let stopped = match step {
                 "say" => {
                     Self::say(rest);
@@ -183,12 +225,8 @@ impl Agent {
                     (0..count).for_each(|_| Self::say("x"));
                     false
                 }
-                "model" => {
-                    Self::say(&self.model);
-                    false
-                }
-                "folder" => {
-                    Self::say(std::env::current_dir().unwrap().to_str().unwrap());
+                "change-mode" => {
+                    self.change_mode(rest);
                     false
                 }
                 "wait" => self.hear("wait"),
@@ -242,6 +280,12 @@ impl Agent {
             }
         }
         self.end(&json!({ "stopReason": "end_turn" }));
+    }
+
+    fn change_mode(&mut self, mode: &str) {
+        mode.clone_into(&mut self.mode);
+        let options = self.settings();
+        Self::update("ses-1", &json!({ "sessionUpdate": "config_option_update", "configOptions": options }));
     }
 
     /// The explanation comes a moment after the end, as it can with real programs.

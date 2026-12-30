@@ -10,7 +10,7 @@ use crate::{
 
 pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<Attempted<AgentId>> {
     let name = check_name(&new.name)?.to_owned();
-    if new.direct {
+    if new.direct || !new.settings.is_empty() {
         caller.require_user()?;
     }
     let place = new.repository.map_or_else(|| "an empty folder".into(), |id| id.to_string());
@@ -42,6 +42,7 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
             Caller::Agent(subject) => Some(subject.agent),
         },
         session: None,
+        settings: new.settings,
     };
     agents_store::add_agent(tx.connection(), &agent)?;
     tx.publish(NewEvent {

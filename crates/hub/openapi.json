@@ -247,6 +247,86 @@
         }
       }
     },
+    "/v1/agents/{id}/settings": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get what the agent can be set to, such as its model or permission mode, and what was chosen.",
+        "operationId": "get_settings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Settings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Choose settings, from the next turn on.",
+        "operationId": "change_settings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/stop": {
       "post": {
         "tags": [
@@ -1338,6 +1418,22 @@
           }
         }
       },
+      "ChangeSettings": {
+        "type": "object",
+        "required": [
+          "settings"
+        ],
+        "properties": {
+          "settings": {
+            "type": "object",
+            "description": "By ID or category, such as `model` or `mode`. `null` leaves a setting to the harness again.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ChoosePreset": {
         "type": "object",
         "required": [
@@ -1795,6 +1891,14 @@
                 "type": "null"
               }
             ]
+          },
+          "settings": {
+            "type": "object",
+            "description": "Values for settings such as `model` or `mode`, by the ID or category that the harness uses. Only the user\ncan choose them.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           }
         }
       },
@@ -2119,6 +2223,30 @@
           }
         }
       },
+      "Settings": {
+        "type": "object",
+        "required": [
+          "chosen",
+          "offered_to_another"
+        ],
+        "properties": {
+          "chosen": {
+            "type": "object",
+            "description": "Every turn starts with these. The harness decides about the rest.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "offered": {
+            "description": "What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.\n`currentValue` is what applies now. Missing if this isn't known yet."
+          },
+          "offered_to_another": {
+            "type": "boolean",
+            "description": "The agent hasn't started yet, so `offered` is from another agent with the same harness and machine."
+          }
+        }
+      },
       "Snapshot_Agent": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -2173,6 +2301,46 @@
               },
               "workspace": {
                 "$ref": "#/components/schemas/WorkspaceId"
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Settings": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "chosen",
+              "offered_to_another"
+            ],
+            "properties": {
+              "chosen": {
+                "type": "object",
+                "description": "Every turn starts with these. The harness decides about the rest.",
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                }
+              },
+              "offered": {
+                "description": "What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.\n`currentValue` is what applies now. Missing if this isn't known yet."
+              },
+              "offered_to_another": {
+                "type": "boolean",
+                "description": "The agent hasn't started yet, so `offered` is from another agent with the same harness and machine."
               }
             }
           },

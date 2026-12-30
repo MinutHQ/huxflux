@@ -1,5 +1,7 @@
 #![allow(dead_code, reason = "each test file uses its own part")]
 
+use std::collections::BTreeMap;
+
 use huxflux_agents::{
     Activity, Agent, AgentsListener, Delivery, NewAgent, NewMessage, agent, create_agent, send_message,
 };
@@ -34,6 +36,7 @@ pub(crate) fn new_agent(machine: MachineId, name: &str) -> NewAgent {
         repository: None,
         base: None,
         direct: false,
+        settings: BTreeMap::default(),
     }
 }
 

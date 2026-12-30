@@ -1,9 +1,10 @@
-use huxflux_kernel::{CommandId, Error, MachineId, Result, TurnId};
+use huxflux_kernel::{AgentId, CommandId, Error, MachineId, Result, TurnId};
 use huxflux_machines::{Listener, send_command};
+use huxflux_policy::Caller;
 use huxflux_protocol::{
-    COMMAND_DONE, COMMAND_FAILED, Failure, Outcome, RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn,
-    TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry,
-    TurnStarted, TurnText, TurnWithdrawn,
+    AGENT_SETTINGS, AgentSettings, COMMAND_DONE, COMMAND_FAILED, Failure, Outcome, RUNNING, RunnerEvent,
+    Running, STOP_TURN, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT, TURN_WITHDRAWN, TurnAsked,
+    TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
 
@@ -29,6 +30,7 @@ impl Listener for AgentsListener {
             (TURN_WITHDRAWN, _) => withdrawn(tx, machine, &event.content()?),
             (TURN_ASKED, _) => asked(tx, machine, event.content()?),
             (TURN_ENDED, _) => ended(tx, machine, event.content()?),
+            (AGENT_SETTINGS, _) => offered(tx, machine, &event.content()?),
             (RUNNING, _) => compare(tx, machine, &event.content()?),
             _ => Ok(()),
         }
@@ -151,6 +153,23 @@ fn ended(tx: &mut Tx<'_>, machine: MachineId, ended: TurnEnded) -> Result<()> {
         Outcome::Stopped => change_turn(tx, &turn, Change::Stopped, None),
         Outcome::Failed(failure) => change_turn(tx, &turn, Change::Failed, Some(failure)),
     }
+}
+
+fn offered(tx: &mut Tx<'_>, machine: MachineId, now: &AgentSettings) -> Result<()> {
+    if agents_store::save_offered(tx.connection(), machine, now.agent, &now.settings)? {
+        settings_changed(tx, now.agent, None)?;
+    }
+    Ok(())
+}
+
+/// Clients load the settings again. The list can be long, so it isn't in the event.
+pub(crate) fn settings_changed(tx: &mut Tx<'_>, agent: AgentId, by: Option<Caller>) -> Result<()> {
+    tx.publish(NewEvent {
+        topic: format!("agent:{agent}"),
+        kind: "agent.settings_changed",
+        actor: by.map(Caller::name),
+        data: serde_json::json!({}),
+    })
 }
 
 /// The machine lists what is running. A turn it hasn't confirmed yet may still be on its way there.

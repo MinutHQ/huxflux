@@ -1,0 +1,138 @@
+#![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
+
+mod support;
+
+use std::collections::BTreeMap;
+
+use huxflux_agents::{NewAgent, Settings, create_agent, set_settings, settings};
+use huxflux_kernel::AgentId;
+use huxflux_policy::Caller;
+use huxflux_protocol::{AGENT_SETTINGS, AgentSettings, Outcome, TurnStarted};
+use huxflux_testkit::Hub;
+use serde_json::{Value, json};
+use support::{as_agent, create, end, hub, new_agent, next_start, ready_agent, say, working_agent};
+
+fn offer(model: &str, mode: &str) -> Value {
+    let options =
+        |values: &[&str]| -> Value { values.iter().map(|value| json!({ "value": value })).collect() };
+    let ways = if model == "large" { options(&["ask", "auto"]) } else { options(&["ask", "edit"]) };
+    json!([
+        { "id": "m", "category": "model", "currentValue": model, "options": options(&["small", "large"]) },
+        { "id": "how", "category": "mode", "currentValue": mode, "options": ways },
+    ])
+}
+
+async fn set(hub: &Hub, caller: Caller, id: AgentId, changes: Value) -> Result<(), &'static str> {
+    let changes: BTreeMap<String, Option<Value>> = serde_json::from_value(changes).unwrap();
+    hub.write(move |tx| set_settings(tx, caller, id, changes)).await.map_err(|error| error.code())
+}
+
+async fn load(hub: &Hub, id: AgentId) -> Settings {
+    hub.read(move |connection| settings(connection, id)).await
+}
+
+async fn chosen(hub: &Hub, id: AgentId) -> Value {
+    json!(load(hub, id).await.chosen)
+}
+
+#[tokio::test]
+async fn every_turn_starts_with_what_the_user_chose() {
+    let hub = hub();
+    let (agent, mut runner, turn) = working_agent(&hub).await;
+    assert_eq!(set(&hub, Caller::User, agent, json!({ "mode": "plan" })).await, Ok(()));
+    assert_eq!(runner.pending().await, [], "a running turn keeps what it started with");
+    end(&mut runner, turn, Outcome::Finished).await;
+    for text in ["second", "third"] {
+        say(&hub, agent, text).await;
+        let (command, start) = next_start(&mut runner).await;
+        assert_eq!(json!(start.settings), json!({ "mode": "plan" }));
+        runner.done(command, &TurnStarted { session: None }).await;
+        end(&mut runner, start.turn, Outcome::Finished).await;
+    }
+    assert_eq!(set(&hub, Caller::User, agent, json!({ "mode": null })).await, Ok(()));
+    say(&hub, agent, "fourth").await;
+    assert_eq!(json!(next_start(&mut runner).await.1.settings), json!({}));
+}
+
+#[tokio::test]
+async fn an_agent_never_chooses_settings() {
+    let hub = hub();
+    let machine = hub.pair().await;
+    let agent = create(&hub, Caller::User, machine).await;
+    assert_eq!(set(&hub, as_agent(agent), agent, json!({ "mode": "auto" })).await, Err("user_only"));
+    let start = |caller| {
+        let settings = BTreeMap::from([("mode".to_owned(), json!("auto"))]);
+        let new = NewAgent { settings, ..new_agent(machine, "x") };
+        hub.write(move |tx| create_agent(tx, caller, new))
+    };
+    assert_eq!(start(as_agent(agent)).await.unwrap_err().code(), "user_only");
+    assert!(start(Caller::User).await.is_ok());
+    assert_eq!(chosen(&hub, agent).await, json!({}));
+}
+
+#[tokio::test]
+async fn a_choice_is_checked_against_what_the_harness_offers() {
+    let hub = hub();
+    let (agent, mut runner) = ready_agent(&hub).await;
+    let set = async |changes| set(&hub, Caller::User, agent, changes).await;
+    runner.say(AGENT_SETTINGS, &AgentSettings { agent, settings: offer("small", "ask") }).await;
+    assert_eq!(set(json!({ "mode": "wild" })).await, Err("invalid_setting"));
+    assert_eq!(set(json!({ "mood": "good" })).await, Err("unknown_setting"));
+    assert_eq!(set(json!({ "how": "edit", "mode": "wild", "model": "small" })).await, Err("invalid_setting"));
+    assert_eq!(chosen(&hub, agent).await, json!({}), "all or nothing");
+
+    assert_eq!(set(json!({ "mode": "edit" })).await, Ok(()));
+    assert_eq!(chosen(&hub, agent).await, json!({ "how": "edit" }));
+    assert_eq!(set(json!({ "mode": "ask" })).await, Ok(()));
+    assert_eq!(chosen(&hub, agent).await, json!({ "how": "ask" }), "one setting has one value");
+    assert_eq!(set(json!({ "mode": "auto" })).await, Err("invalid_setting"));
+    assert_eq!(set(json!({ "mode": "auto", "model": "large" })).await, Ok(()), "large may offer it");
+    assert_eq!(set(json!({ "mode": null, "m": null })).await, Ok(()));
+    assert_eq!(chosen(&hub, agent).await, json!({}));
+
+    runner.say(AGENT_SETTINGS, &AgentSettings { agent, settings: json!([]) }).await;
+    assert_eq!(set(json!({ "mode": "ask" })).await, Err("unknown_setting"), "this harness has none");
+}
+
+#[tokio::test]
+async fn a_name_chosen_before_the_list_was_known_is_replaced() {
+    let hub = hub();
+    let (agent, mut runner) = ready_agent(&hub).await;
+    set(&hub, Caller::User, agent, json!({ "mode": "ask" })).await.unwrap();
+    runner.say(AGENT_SETTINGS, &AgentSettings { agent, settings: offer("small", "ask") }).await;
+    set(&hub, Caller::User, agent, json!({ "how": "edit" })).await.unwrap();
+    assert_eq!(chosen(&hub, agent).await, json!({ "how": "edit" }));
+}
+
+#[tokio::test]
+async fn what_there_is_to_choose_is_shown_before_the_first_turn() {
+    let hub = hub();
+    let (first, mut runner) = ready_agent(&hub).await;
+    assert_eq!(load(&hub, first).await.offered, None);
+    runner.say(AGENT_SETTINGS, &AgentSettings { agent: first, settings: offer("small", "ask") }).await;
+    runner.say(AGENT_SETTINGS, &AgentSettings { agent: first, settings: offer("small", "ask") }).await;
+    let known = load(&hub, first).await;
+    assert_eq!((known.offered, known.offered_to_another), (Some(offer("small", "ask")), false));
+    let changed = hub.events_about(&format!("agent:{first}")).await;
+    assert_eq!(changed.iter().filter(|kind| *kind == "agent.settings_changed").count(), 1);
+
+    let machine = support::load(&hub, first).await.machine;
+    let second = create(&hub, Caller::User, machine).await;
+    let borrowed = load(&hub, second).await;
+    assert_eq!((borrowed.offered, borrowed.offered_to_another), (Some(offer("small", "ask")), true));
+    let choice = json!({ "mode": "only-here" });
+    assert_eq!(set(&hub, Caller::User, second, choice).await, Ok(()), "it may differ, so the machine checks");
+    let elsewhere = hub.pair().await;
+    let third = create(&hub, Caller::User, elsewhere).await;
+    assert_eq!(load(&hub, third).await.offered, None);
+}
+
+#[tokio::test]
+async fn a_machine_can_only_report_about_its_own_agents() {
+    let hub = hub();
+    let (agent, _runner) = ready_agent(&hub).await;
+    let other = hub.pair().await;
+    let mut other = hub.connect(other).await;
+    other.say(AGENT_SETTINGS, &AgentSettings { agent, settings: offer("small", "ask") }).await;
+    assert_eq!(load(&hub, agent).await.offered, None);
+}

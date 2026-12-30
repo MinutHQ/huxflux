@@ -1,0 +1,100 @@
+//! From rows of the database to the types of this feature.
+
+use std::str::FromStr;
+
+use huxflux_protocol::Failure;
+use rusqlite::{Row, types::Type};
+use serde_json::Value;
+
+use crate::{
+    agents_model::{AgentRecord, Entry, Message, MessageState, Question, Turn},
+    agents_turn::TurnState,
+};
+
+pub(crate) fn broken(error: impl std::error::Error + Send + Sync + 'static) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
+}
+
+fn optional_id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
+    row: &Row<'_>,
+    column: &str,
+) -> rusqlite::Result<Option<T>> {
+    row.get::<_, Option<String>>(column)?.map(|text| text.parse()).transpose().map_err(broken)
+}
+
+fn id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
+    row: &Row<'_>,
+    column: &str,
+) -> rusqlite::Result<T> {
+    row.get::<_, String>(column)?.parse().map_err(broken)
+}
+
+pub(crate) fn json(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<Value>> {
+    let text: Option<String> = row.get(column)?;
+    text.map(|text| serde_json::from_str(&text)).transpose().map_err(broken)
+}
+
+pub(crate) fn agent_row(row: &Row<'_>) -> rusqlite::Result<AgentRecord> {
+    Ok(AgentRecord {
+        id: id(row, "id")?,
+        name: row.get("name")?,
+        harness: row.get("harness")?,
+        machine: id(row, "machine")?,
+        workspace: id(row, "workspace")?,
+        started_by: optional_id(row, "started_by")?,
+        session: row.get("session")?,
+        settings: serde_json::from_str(&row.get::<_, String>("settings")?).map_err(broken)?,
+    })
+}
+
+fn state_of<T: Copy>(row: &Row<'_>, all: &[T], name: fn(T) -> &'static str) -> rusqlite::Result<T> {
+    let text: String = row.get("state")?;
+    all.iter()
+        .copied()
+        .find(|state| name(*state) == text)
+        .ok_or_else(|| broken(std::io::Error::other(format!("unknown state {text}"))))
+}
+
+pub(crate) fn turn_row(row: &Row<'_>) -> rusqlite::Result<Turn> {
+    let (code, message): (Option<String>, Option<String>) =
+        (row.get("failure_code")?, row.get("failure_message")?);
+    Ok(Turn {
+        id: id(row, "id")?,
+        agent: id(row, "agent")?,
+        message: id(row, "message")?,
+        state: state_of(row, &TurnState::ALL, TurnState::as_str)?,
+        confirmed: row.get("confirmed")?,
+        failure: code.zip(message).map(|(code, message)| Failure { code, message }),
+    })
+}
+
+pub(crate) fn message_row(row: &Row<'_>) -> rusqlite::Result<Message> {
+    Ok(Message {
+        id: id(row, "id")?,
+        agent: id(row, "agent")?,
+        author: optional_id(row, "author")?,
+        text: row.get("text")?,
+        state: state_of(row, &MessageState::ALL, MessageState::as_str)?,
+        sent_at_ms: row.get("sent_at_ms")?,
+        turn: optional_id(row, "turn")?,
+    })
+}
+
+pub(crate) fn question_row(row: &Row<'_>) -> rusqlite::Result<Question> {
+    Ok(Question {
+        id: id(row, "id")?,
+        turn: id(row, "turn")?,
+        content: json(row, "content")?.unwrap_or_default(),
+        answer: json(row, "answer")?,
+    })
+}
+
+pub(crate) fn entry_row(row: &Row<'_>) -> rusqlite::Result<Entry> {
+    Ok(Entry {
+        position: row.get("position")?,
+        id: id(row, "id")?,
+        turn: id(row, "turn")?,
+        kind: row.get("kind")?,
+        content: json(row, "content")?.unwrap_or_default(),
+    })
+}

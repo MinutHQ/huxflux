@@ -146,6 +146,7 @@ impl Machine {
             repository: None,
             base: None,
             direct: false,
+            settings: BTreeMap::new(),
         }
     }
 

@@ -75,6 +75,12 @@ impl PastTurn {
     }
 }
 
+/// What a harness can go on from in the conversation with only the turns `of`. Empty if there is nothing.
+pub(crate) fn session_at_the_end(turns: &[PastTurn], of: &BTreeSet<TurnId>, harness: &str) -> HarnessSession {
+    let of_harness = |turn: &&PastTurn| of.contains(&turn.id) && turn.harness == harness;
+    turns.iter().rev().filter(of_harness).find_map(PastTurn::session_at_its_end).unwrap_or_default()
+}
+
 /// What the harnesses know after a change of version.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Switched {
@@ -101,9 +107,7 @@ pub(crate) fn switch(
             switched.now.insert(harness, session);
             continue;
         }
-        let of_harness = |turn: &&PastTurn| next.contains(&turn.id) && turn.harness == harness;
-        let earlier = turns.iter().rev().filter(of_harness).find_map(PastTurn::session_at_its_end);
-        switched.now.insert(harness.clone(), earlier.unwrap_or_default());
+        switched.now.insert(harness.clone(), session_at_the_end(turns, next, &harness));
         if session.session.is_some() {
             switched.left.insert(harness, session);
         }

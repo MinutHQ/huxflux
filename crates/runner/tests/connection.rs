@@ -227,6 +227,7 @@ async fn a_repository_with_only_an_address_is_downloaded_once() {
             line: Some(format!("line-{number}")),
             base: None,
             direct: false,
+            copy: None,
         };
         link.command(*command, PREPARE_WORKSPACE, &prepare).await;
     }
@@ -246,7 +247,8 @@ async fn a_line_is_told_again_only_if_it_changed() {
     let source =
         RepositorySource { id: RepositoryId::generate(), url: None, folder: folder.to_str().map(Into::into) };
     let (workspace, repository) = (WorkspaceId::generate(), Some(source));
-    let prepare = PrepareWorkspace { workspace, repository, line: None, base: None, direct: true };
+    let prepare =
+        PrepareWorkspace { workspace, repository, line: None, base: None, direct: true, copy: None };
     link.command(CommandId::generate(), PREPARE_WORKSPACE, &prepare).await;
     let first: WorkspaceLine = link.next(WORKSPACE_LINE).await.content().unwrap();
     assert_eq!((first.workspace, first.line.as_deref()), (workspace, Some("main")));

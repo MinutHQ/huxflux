@@ -9,6 +9,7 @@ mod any_order;
 mod cancel_message;
 mod change_harness;
 mod choose_for_worker;
+mod copy_agent;
 mod create_agent;
 mod fetch_file;
 mod go_back;

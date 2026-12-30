@@ -45,7 +45,7 @@ fn version_row(row: &Row<'_>) -> rusqlite::Result<SavedVersion> {
 pub(crate) fn turns(connection: &Connection, agent: AgentId) -> Result<Vec<PastTurn>> {
     let sql = "SELECT t.*, e.first, e.last FROM agents_turns t LEFT JOIN
                (SELECT turn, min(position) AS first, max(position) AS last FROM agents_entries
-                WHERE agent = ?1 GROUP BY turn) e ON e.turn = t.id
+                WHERE agent = ?1 AND kind <> 'copied' GROUP BY turn) e ON e.turn = t.id
                WHERE t.agent = ?1 ORDER BY t.id";
     many(connection, sql, [agent.to_string()], turn_row)
 }

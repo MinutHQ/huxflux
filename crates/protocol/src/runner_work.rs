@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
+use crate::runner_saves::CopyFiles;
+
 pub const PREPARE_WORKSPACE: &str = "prepare_workspace";
 pub const RENAME_LINE: &str = "rename_line";
 pub const REMOVE_WORKSPACE: &str = "remove_workspace";
@@ -62,6 +64,9 @@ pub struct PrepareWorkspace {
     pub base: Option<String>,
     /// Work in the repository's folder on this machine instead of a new one. It has no `line` or `base`.
     pub direct: bool,
+    /// Start like another workspace on this machine was, instead of from `base`.
+    #[serde(default)]
+    pub copy: Option<CopyFiles>,
 }
 
 /// Give the line that was made for the workspace a better name. Nothing happens if others may know it already, or if

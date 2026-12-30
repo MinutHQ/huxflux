@@ -132,6 +132,9 @@ async fn own(folder: &Path, since_s: u64) -> Result<Own> {
             .and_then(|renamed| renamed.split_once(" to refs/heads/"))
         {
             names.extend([to, from]);
+        } else if action.is_empty() {
+            // The folder was made with this. In a copy, it can be work that nobody published yet.
+            own.opened.insert(commit, at_s);
         } else if is_work(&action) {
             own.made.insert(commit);
         }

@@ -101,6 +101,18 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Save))
     }
 
+    /// Makes a workspace that starts like another one was in `saved`: on the same revision, with the same files and the
+    /// same base. What wasn't in a revision there isn't in one here. Otherwise like `create_workspace`.
+    async fn copy_workspace(
+        &self,
+        _from: &Workspace,
+        _saved: &str,
+        _workspace: &Workspace,
+        _line: Option<&str>,
+    ) -> Result<()> {
+        Err(self.missing(Capability::Save))
+    }
+
     /// How the files differ from `base`, sorted by path. `paths` are files or folders to limit it to.
     /// A renamed file counts as renamed only if both its paths are among them.
     async fn changes(

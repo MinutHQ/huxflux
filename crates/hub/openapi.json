@@ -117,6 +117,56 @@
         }
       }
     },
+    "/v1/agents/{id}/copy": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Copy an agent into a new one with its own workspace, which goes on from the same moment.",
+        "operationId": "copy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCopy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_AgentId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/files": {
       "get": {
         "tags": [
@@ -4642,7 +4692,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`message` for a message to the agent. Other kinds come from the harness."
+            "description": "`message` for a message to the agent, or `copied` where the conversation of another agent ends. Other kinds\ncome from the harness."
           },
           "position": {
             "type": "integer",
@@ -5651,6 +5701,35 @@
         "properties": {
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "NewCopy": {
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "properties": {
+          "before": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EntryId",
+                "description": "Leaves out this message and everything after it. Without it, only a turn that still runs is left out."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "type": "boolean",
+            "description": "Whether it starts with the files of that moment. Otherwise it starts anew, like any other worker."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -8645,7 +8724,7 @@
                 },
                 "kind": {
                   "type": "string",
-                  "description": "`message` for a message to the agent. Other kinds come from the harness."
+                  "description": "`message` for a message to the agent, or `copied` where the conversation of another agent ends. Other kinds\ncome from the harness."
                 },
                 "position": {
                   "type": "integer",

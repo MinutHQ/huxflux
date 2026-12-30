@@ -5,10 +5,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use huxflux_kernel::{Error, RepositoryId, Result, WorkspaceId};
+use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
-    FollowChanges, GatesDone, Merge, MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace, RenameLine,
-    RepositorySource, RunGates, WorkspacePrepared,
+    CopyFiles, FollowChanges, GatesDone, Merge, MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace,
+    RenameLine, RepositorySource, RunGates, WorkspacePrepared,
 };
 use huxflux_vcs::{self as vcs, Capability, Merged, NewWorkspace, Revision, VersionControl, Workspace};
 use tokio::fs;
@@ -99,7 +99,10 @@ impl Workspaces {
 
     /// Repeating it after an interruption finishes the job.
     pub(crate) async fn prepare(&self, prepare: PrepareWorkspace) -> Result<WorkspacePrepared> {
-        let PrepareWorkspace { workspace: id, repository, line, base, direct } = prepare;
+        let PrepareWorkspace { workspace: id, repository, line, base, direct, copy } = prepare;
+        if let Some(copy) = copy {
+            return self.copy(id, copy, repository, line).await;
+        }
         if direct {
             let folder = repository.and_then(|source| source.folder).ok_or_else(|| {
                 Error::invalid("invalid_direct", "Working directly in a folder needs that folder.")
@@ -130,6 +133,34 @@ impl Workspaces {
             None => None,
         };
         system.create_workspace(&workspace, &NewWorkspace { repository, line, base }).await?;
+        self.ready(id, system, workspace).await
+    }
+
+    async fn copy(
+        &self,
+        id: WorkspaceId,
+        CopyFiles { workspace: from, saved }: CopyFiles,
+        repository: Option<RepositorySource>,
+        line: Option<String>,
+    ) -> Result<WorkspacePrepared> {
+        let Followed { system, workspace: from, .. } = self.tools.open(from).await?;
+        let saved = if let Some(saved) = saved {
+            saved
+        } else {
+            // Under a name of its own, so that repeating this doesn't take newer files.
+            system.save(&from, &id.to_string()).await?;
+            id.to_string()
+        };
+        let workspace =
+            Workspace { folder: self.home("workspaces").join(id.to_string()), notes: self.notes(id) };
+        fs::create_dir_all(self.home("workspaces")).await?;
+        let in_use = match &repository {
+            Some(source) => self.lock_for(&self.place(source).await?),
+            None => return Err(system.missing(Capability::Save)),
+        };
+        let _turn = in_use.lock().await;
+        self.remember(id, system.as_ref(), &workspace.folder).await?;
+        system.copy_workspace(&from, &saved, &workspace, line.as_deref()).await?;
         self.ready(id, system, workspace).await
     }
 
@@ -203,9 +234,8 @@ impl Workspaces {
 
     /// The user's own copy if there is one, or else ours.
     async fn repository(&self, source: RepositorySource) -> Result<PathBuf> {
-        if let Some(folder) = source.folder.map(PathBuf::from)
-            && (source.url.is_none() || fs::try_exists(&folder).await?)
-        {
+        let folder = self.place(&source).await?;
+        if source.folder.is_some_and(|own| Path::new(&own) == folder) {
             let system = self.tools.systems.detect(&folder).await?;
             if system.can(Capability::Download) {
                 let in_use = self.lock_for(&folder);
@@ -218,19 +248,28 @@ impl Workspaces {
         let url = source.url.ok_or_else(|| {
             Error::invalid("invalid_repository", "The repository has no address and no folder.")
         })?;
-        self.download(source.id, &url).await
+        self.download(&folder, &url).await
     }
 
-    async fn download(&self, id: RepositoryId, url: &str) -> Result<PathBuf> {
-        let folder = self.home("repositories").join(id.to_string());
-        let in_use = self.lock_for(&folder);
-        let _turn = in_use.lock().await;
-        if fs::try_exists(&folder).await? {
-            self.tools.systems.detect(&folder).await?.fetch(&folder).await?;
-        } else {
-            self.tools.systems.download(url, &folder).await?;
+    /// Where it is, or will be once it is downloaded.
+    async fn place(&self, source: &RepositorySource) -> Result<PathBuf> {
+        if let Some(folder) = source.folder.as_ref().map(PathBuf::from)
+            && (source.url.is_none() || fs::try_exists(&folder).await?)
+        {
+            return Ok(folder);
         }
-        Ok(folder)
+        Ok(self.home("repositories").join(source.id.to_string()))
+    }
+
+    async fn download(&self, folder: &Path, url: &str) -> Result<PathBuf> {
+        let in_use = self.lock_for(folder);
+        let _turn = in_use.lock().await;
+        if fs::try_exists(folder).await? {
+            self.tools.systems.detect(folder).await?.fetch(folder).await?;
+        } else {
+            self.tools.systems.download(url, folder).await?;
+        }
+        Ok(folder.into())
     }
 
     fn lock_for(&self, repository: &Path) -> Arc<tokio::sync::Mutex<()>> {

@@ -3,7 +3,10 @@
 use huxflux_protocol::{Attachment, Handover};
 use serde_json::Value;
 
-use crate::agents_model::Entry;
+use crate::{
+    agents_copies::{COPIED, explain},
+    agents_model::Entry,
+};
 
 /// In bytes. About 60,000 tokens, which leaves most of any model's memory free.
 pub(crate) const MAX_HANDOVER: usize = 240_000;
@@ -50,6 +53,7 @@ pub(crate) fn handover(entries: &[Entry], limit: usize) -> Handover {
                 calls += 1;
                 (By::Agent, format!("[{calls}] {}", title(entry)), Some(details(&entry.content)))
             }
+            COPIED => (By::Hub, explain(&entry.content), None),
             // Private reasoning doesn't carry over, and notices are for the user.
             _ => continue,
         };

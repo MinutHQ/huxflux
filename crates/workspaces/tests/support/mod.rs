@@ -37,6 +37,7 @@ pub(crate) fn on_line(repository: RepositoryId, line: &str) -> NewWorkspace {
         base: Some("main".into()),
         project: None,
         direct: false,
+        copy: None,
     }
 }
 

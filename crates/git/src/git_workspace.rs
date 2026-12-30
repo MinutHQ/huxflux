@@ -10,6 +10,8 @@ use tokio::fs;
 
 use crate::{
     git_command::{COPY_FILES, LOCAL, ask, commit, failed, git},
+    git_names::free_line,
+    git_saves::{fill, not_kept, read},
     git_system::delete,
 };
 
@@ -22,10 +24,19 @@ struct Notes {
     /// Made for this workspace.
     line: Option<String>,
     start: Start,
+    /// The commit that the folder was made from. Missing if that is the start.
+    #[serde(default)]
+    made_from: Option<String>,
     ready: bool,
     /// Work from before this belongs to someone else.
     #[serde(default)]
     since_s: u64,
+}
+
+impl Notes {
+    fn first_commit(&self) -> &str {
+        self.made_from.as_deref().unwrap_or(&self.start.commit)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -36,13 +47,8 @@ pub(crate) struct Start {
 }
 
 pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<()> {
-    if let Some(notes) = read_notes(workspace).await? {
-        if notes.ready {
-            return Ok(());
-        }
-        undo(workspace, &notes).await?;
-    } else if fs::try_exists(&workspace.folder).await? {
-        return Err(Error::conflict("folder_exists", "There already is a folder at this place."));
+    if is_ready(workspace).await? {
+        return Ok(());
     }
     let repository = &new.repository;
     if let Some(line) = &new.line {
@@ -54,25 +60,65 @@ pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<
         repository: repository.clone(),
         line: new.line.clone(),
         start,
+        made_from: None,
         ready: false,
         since_s: now_s(),
     };
-    save_notes(workspace, &notes).await?;
+    add(workspace, &notes).await?;
+    save_notes(workspace, &Notes { ready: true, ..notes }).await
+}
 
+pub(crate) async fn copy(from: &Workspace, saved: &str, to: &Workspace, line: Option<&str>) -> Result<()> {
+    if is_ready(to).await? {
+        return Ok(());
+    }
+    let source = read_notes(from).await?.ok_or_else(not_ours)?;
+    let saved = read(from, saved).await?.ok_or_else(not_kept)?;
+    let line = match line {
+        Some(line) => Some(free_line(&source.repository, line).await?),
+        None => None,
+    };
+    let notes =
+        Notes { own: true, line, made_from: Some(saved.commit), ready: false, since_s: now_s(), ..source };
+    add(to, &notes).await?;
+    if let Err(error) = fill(to, from, &saved.tree).await {
+        undo(to, &notes).await?;
+        delete(&to.notes).await?;
+        return Err(error);
+    }
+    save_notes(to, &Notes { ready: true, ..notes }).await
+}
+
+/// If not, there is nothing left of an earlier attempt.
+async fn is_ready(workspace: &Workspace) -> Result<bool> {
+    if let Some(notes) = read_notes(workspace).await? {
+        if notes.ready {
+            return Ok(true);
+        }
+        undo(workspace, &notes).await?;
+    } else if fs::try_exists(&workspace.folder).await? {
+        return Err(Error::conflict("folder_exists", "There already is a folder at this place."));
+    }
+    Ok(false)
+}
+
+/// Makes the folder and the branch, or leaves nothing.
+async fn add(workspace: &Workspace, notes: &Notes) -> Result<()> {
+    save_notes(workspace, notes).await?;
     let folder = workspace.folder.to_string_lossy();
     let mut add = vec!["worktree", "add", "--quiet", "--no-track"];
-    match &new.line {
+    match &notes.line {
         Some(line) => add.extend(["-b", line]),
         None => add.push("--detach"),
     }
-    add.extend(["--", &folder, &notes.start.commit]);
-    let answer = ask(repository, &add, COPY_FILES).await?;
+    add.extend(["--", &folder, notes.first_commit()]);
+    let answer = ask(&notes.repository, &add, COPY_FILES).await?;
     if !answer.succeeded {
-        undo(workspace, &notes).await?;
+        undo(workspace, notes).await?;
         delete(&workspace.notes).await?;
         return Err(failed(&answer));
     }
-    save_notes(workspace, &Notes { ready: true, ..notes }).await
+    Ok(())
 }
 
 pub(crate) async fn use_folder(workspace: &Workspace) -> Result<()> {
@@ -86,6 +132,7 @@ pub(crate) async fn use_folder(workspace: &Workspace) -> Result<()> {
         repository: workspace.folder.clone(),
         line: None,
         start,
+        made_from: None,
         ready: true,
         since_s: now_s(),
     };
@@ -113,9 +160,7 @@ pub(crate) async fn remove(workspace: &Workspace, discard_changes: bool) -> Resu
 }
 
 pub(crate) async fn state(workspace: &Workspace) -> Result<State> {
-    let notes = read_notes(workspace)
-        .await?
-        .ok_or_else(|| Error::not_found("workspace_missing", "This workspace was not created here."))?;
+    let notes = read_notes(workspace).await?.ok_or_else(not_ours)?;
     let folder = &workspace.folder;
     let status = status(folder).await?;
     let revision = status.commit.unwrap_or_else(|| notes.start.commit.clone());
@@ -197,8 +242,8 @@ async fn undo(workspace: &Workspace, notes: &Notes) -> Result<()> {
     }
     if let Some(line) = &notes.line {
         let branch = format!("refs/heads/{line}");
-        if commit(&notes.repository, &branch).await?.as_ref() == Some(&notes.start.commit) {
-            git(&notes.repository, &["update-ref", "-d", &branch, &notes.start.commit], LOCAL).await?;
+        if commit(&notes.repository, &branch).await?.as_deref() == Some(notes.first_commit()) {
+            git(&notes.repository, &["update-ref", "-d", &branch, notes.first_commit()], LOCAL).await?;
         }
     }
     Ok(())
@@ -252,6 +297,10 @@ async fn main_branch(repository: &Path) -> Result<String> {
         }
     }
     Ok("HEAD".into())
+}
+
+fn not_ours() -> Error {
+    Error::not_found("workspace_missing", "This workspace was not created here.")
 }
 
 fn no_start(name: &str) -> Error {

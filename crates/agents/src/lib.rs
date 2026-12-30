@@ -3,6 +3,8 @@
 mod agents_choices;
 mod agents_choices_http;
 mod agents_choices_store;
+mod agents_copies;
+mod agents_copies_store;
 mod agents_entry_store;
 mod agents_files;
 mod agents_files_store;
@@ -40,6 +42,7 @@ mod commands {
     pub(crate) mod cancel_message;
     pub(crate) mod change_harness;
     pub(crate) mod choose_for_worker;
+    pub(crate) mod copy_agent;
     pub(crate) mod create_agent;
     pub(crate) mod fetch_file;
     pub(crate) mod go_back;
@@ -55,6 +58,7 @@ mod commands {
 }
 
 pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
+pub use agents_copies::NewCopy;
 pub use agents_http::{machine_routes, routes};
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{
@@ -76,9 +80,10 @@ pub use agents_versions::{Point, Version};
 pub use commands::{
     answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
     cancel_message::cancel_message, change_harness::change_harness, choose_for_worker::choose_for_worker,
-    create_agent::create_agent, fetch_file::fetch_file, go_back::go_back, open_version::open_version,
-    rename_agent::rename_agent, send_message::send_message, set_choices::set_choices, set_limits::set_limits,
-    set_naming::set_naming, set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
+    copy_agent::copy_agent, create_agent::create_agent, fetch_file::fetch_file, go_back::go_back,
+    open_version::open_version, rename_agent::rename_agent, send_message::send_message,
+    set_choices::set_choices, set_limits::set_limits, set_naming::set_naming, set_settings::set_settings,
+    stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -146,5 +151,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 13,
         sql: include_str!("../migrations/0013_versions.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 14,
+        sql: include_str!("../migrations/0014_copies.sql"),
     },
 ];

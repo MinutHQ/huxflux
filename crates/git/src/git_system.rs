@@ -20,7 +20,7 @@ use crate::{
     git_names::{free_line, rename_line},
     git_published::{beginning, other_folders, published, published_files},
     git_saves::{restore, save},
-    git_workspace::{create, remove, since_s, state, use_folder},
+    git_workspace::{copy, create, remove, since_s, state, use_folder},
 };
 
 pub struct Git;
@@ -131,6 +131,16 @@ impl VersionControl for Git {
     async fn restore(&self, workspace: &Workspace, saved: &str, keep_as: &str) -> Result<()> {
         self.check(workspace).await?;
         restore(workspace, saved, keep_as).await
+    }
+
+    async fn copy_workspace(
+        &self,
+        from: &Workspace,
+        saved: &str,
+        workspace: &Workspace,
+        line: Option<&str>,
+    ) -> Result<()> {
+        copy(from, saved, workspace, line).await
     }
 
     async fn published(&self, workspace: &Workspace) -> Result<Vec<Published>> {

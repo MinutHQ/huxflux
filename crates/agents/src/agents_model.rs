@@ -235,7 +235,8 @@ pub struct Entry {
     pub position: u64,
     pub id: EntryId,
     pub turn: TurnId,
-    /// `message` for a message to the agent. Other kinds come from the harness.
+    /// `message` for a message to the agent, or `copied` where the conversation of another agent ends. Other kinds
+    /// come from the harness.
     pub kind: String,
     pub content: Value,
 }

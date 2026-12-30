@@ -20,7 +20,7 @@ pub use runner_changes::{
 pub use runner_gates::{CommandGate, GateResult, GatesDone, RUN_GATES, RunGates, Unfit};
 pub use runner_merge::{MERGE, Merge, MergeDone};
 pub use runner_saves::{
-    FORK_FAILED, RESTORE_FILES, RestoreFiles, TURN_CURSOR, TURN_SAVED, TurnCursor, TurnSaved,
+    CopyFiles, FORK_FAILED, RESTORE_FILES, RestoreFiles, TURN_CURSOR, TURN_SAVED, TurnCursor, TurnSaved,
 };
 pub use runner_work::{
     AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, ANSWER, ASK, AgentSettings, AgentTitle, AgentToken, Answered,

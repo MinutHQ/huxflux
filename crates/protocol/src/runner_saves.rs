@@ -19,6 +19,14 @@ pub struct RestoreFiles {
     pub keep_as: String,
 }
 
+/// The files of a workspace at one moment.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CopyFiles {
+    pub workspace: WorkspaceId,
+    /// What they were kept as. Missing for the files as they are now.
+    pub saved: Option<String>,
+}
+
 /// Content of `turn.saved`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnSaved {

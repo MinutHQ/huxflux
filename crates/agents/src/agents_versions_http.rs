@@ -1,15 +1,16 @@
 use axum::{Extension, Json, extract::State};
 use huxflux_kernel::{AgentId, EntryId, VersionId};
 use huxflux_policy::Caller;
-use huxflux_web::{Body, Failed, Id, Reply, Snapshot, Web};
+use huxflux_web::{Body, Created, Failed, Id, Reply, Snapshot, Web};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
+    agents_copies::NewCopy,
     agents_queries::{points, versions},
     agents_versions::{Point, Version},
-    commands::{go_back::go_back, open_version::open_version},
+    commands::{copy_agent::copy_agent, go_back::go_back, open_version::open_version},
 };
 
 pub(crate) fn routes() -> OpenApiRouter<Web> {
@@ -17,6 +18,7 @@ pub(crate) fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(get_points))
         .routes(routes!(get_versions, change_version))
         .routes(routes!(return_to))
+        .routes(routes!(copy))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -84,4 +86,16 @@ async fn change_version(
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| Ok(Left { version: open_version(tx, caller, id, new.version, new.files)? }))
         .await
+}
+
+/// Copy an agent into a new one with its own workspace, which goes on from the same moment.
+#[utoipa::path(post, path = "/v1/agents/{id}/copy", tag = "agents", params(("id" = AgentId, Path)),
+    request_body = NewCopy, responses((status = 200, body = Created<AgentId>)))]
+async fn copy(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<AgentId>,
+    Body(new, command): Body<NewCopy>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| Ok(Created { id: copy_agent(tx, caller, id, new)? })).await
 }

@@ -9,6 +9,7 @@
 
 mod changes;
 mod connection;
+mod copies;
 mod files;
 mod gates;
 mod go_back;

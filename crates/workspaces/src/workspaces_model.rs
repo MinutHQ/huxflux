@@ -1,5 +1,6 @@
 use huxflux_kernel::{Error, MachineId, ProjectId, RepositoryId, Result, WorkspaceId};
-use huxflux_protocol::Failure;
+
+use huxflux_protocol::{CopyFiles, Failure};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -114,6 +115,8 @@ pub struct NewWorkspace {
     pub project: Option<ProjectId>,
     /// Work in the repository's folder on the machine, on the line that is open there.
     pub direct: bool,
+    /// Start like another workspace on the same machine. `base` then only says what the work is meant for.
+    pub copy: Option<CopyFiles>,
 }
 
 /// The runner's answer to the last command about this workspace.

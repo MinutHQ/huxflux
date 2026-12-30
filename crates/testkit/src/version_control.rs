@@ -284,6 +284,47 @@ pub async fn files_go_back_to_a_kept_moment_and_forward_again<S: VersionControl>
     assert!(!workspace.notes.exists());
 }
 
+pub async fn a_copy_starts_the_same_and_goes_its_own_way<S: VersionControl>(place: Place<S>) {
+    let (from, to) = (place.create("a").await, place.workspace("b"));
+    let copy = async |saved: &str| place.system.copy_workspace(&from, saved, &to, Some("huxflux/a")).await;
+    if !place.system.can(Capability::Save) {
+        assert_eq!(copy("one").await.unwrap_err().code(), "not_supported");
+        return;
+    }
+    for name in NAMES {
+        write(&from.folder, name, "first\n").await;
+    }
+    write(&from.folder, "edit.txt", "first\n").await;
+    fs::remove_file(from.folder.join("keep.txt")).await.unwrap();
+    let first = place.changes(&from).await;
+    place.system.save(&from, "one").await.unwrap();
+    write(&from.folder, "edit.txt", "later\n").await;
+    let later = place.changes(&from).await;
+
+    assert_eq!(copy("never").await.unwrap_err().code(), "saved_files_missing");
+    assert!(!to.folder.exists());
+    copy("one").await.unwrap();
+    assert_eq!(place.changes(&to).await, first);
+    if place.system.can(Capability::Lines) {
+        let line = place.system.current_line(&to).await.unwrap().name;
+        assert_eq!(line.as_deref(), Some("huxflux/a-2"));
+    }
+    write(&to.folder, "edit.txt", "mine\n").await;
+    copy("one").await.unwrap();
+    assert_eq!(fs::read_to_string(to.folder.join("edit.txt")).await.unwrap(), "mine\n", "it was ready");
+    assert_eq!(place.changes(&from).await, later);
+
+    place.system.remove_workspace(&from, true).await.unwrap();
+    place.system.save(&to, "own").await.unwrap();
+    write(&to.folder, NAMES[1], "changed\n").await;
+    place.system.restore(&to, "own", "x").await.unwrap();
+    assert_eq!(
+        fs::read_to_string(to.folder.join(NAMES[1])).await.unwrap(),
+        "first\n",
+        "it needs only itself"
+    );
+}
+
 /// Takes a function that makes a `Place`.
 #[macro_export]
 macro_rules! version_control_suite {
@@ -303,6 +344,7 @@ macro_rules! version_control_suite {
             merging_says_if_it_can_not_be_done,
             a_line_gets_a_better_name_that_nobody_has,
             files_go_back_to_a_kept_moment_and_forward_again,
+            a_copy_starts_the_same_and_goes_its_own_way,
         );
     };
     ($place:path: $($name:ident,)*) => {

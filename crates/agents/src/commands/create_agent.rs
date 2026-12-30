@@ -3,6 +3,7 @@ use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, authorize, co
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{Role, role, set_role};
 use huxflux_workspaces::{NewWorkspace, create_workspace};
+use serde_json::json;
 
 use crate::{
     agents_choices::{Choice, category_of},
@@ -59,13 +60,10 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
     }
 
     let id = AgentId::generate();
-    let text = id.to_string();
-    let short = text.get(text.len().saturating_sub(8)..).unwrap_or(&text);
     let has_line = new.repository.is_some() && !new.direct;
-    let prefix = naming(tx.connection())?.line_prefix;
-    let line = has_line.then(|| line_name(&prefix, &name, short));
-    let workspace =
-        NewWorkspace { repository: new.repository, line, base: new.base, project, direct: new.direct };
+    let line = has_line.then(|| own_line(tx, id, &name)).transpose()?;
+    let NewAgent { repository, base, direct, .. } = new;
+    let workspace = NewWorkspace { repository, line, base, project, direct, copy: None };
     let workspace = create_workspace(tx, new.machine, workspace)?;
     let agent = AgentRecord {
         id,
@@ -81,16 +79,7 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
         settings: new.settings,
         chosen_because: None,
     };
-    agents_store::add_agent(tx.connection(), &agent)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{id}"),
-        kind: "agent.created",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "name": agent.name, "name_source": name_source, "started_by": agent.started_by }),
-    })?;
-    if project.is_some() {
-        set_role(tx, id, Role::Worker, project)?;
-    }
+    add(tx, caller, &agent, project, None)?;
     if let Caller::Agent(subject) = caller {
         copy_levels(tx, subject.agent, id)?;
     }
@@ -107,4 +96,33 @@ fn check_start(tx: &Tx<'_>, caller: Caller, project: Option<ProjectId>, new: &Ne
         caller.require_user()?;
     }
     check_choice(tx, new.machine, project, &Choice::of(&new.harness, &new.settings, offered.as_ref()))
+}
+
+/// What its branch is called at first.
+pub(crate) fn own_line(tx: &Tx<'_>, id: AgentId, name: &str) -> Result<String> {
+    let text = id.to_string();
+    let short = text.get(text.len().saturating_sub(8)..).unwrap_or(&text);
+    Ok(line_name(&naming(tx.connection())?.line_prefix, name, short))
+}
+
+/// In a project, it begins as a worker.
+pub(crate) fn add(
+    tx: &mut Tx<'_>,
+    caller: Caller,
+    agent: &AgentRecord,
+    project: Option<ProjectId>,
+    copy_of: Option<AgentId>,
+) -> Result<()> {
+    agents_store::add_agent(tx.connection(), agent)?;
+    let AgentRecord { name, name_source, started_by, .. } = agent;
+    tx.publish(NewEvent {
+        topic: format!("agent:{}", agent.id),
+        kind: "agent.created",
+        actor: Some(caller.name()),
+        data: json!({ "name": name, "name_source": name_source, "started_by": started_by, "copy_of": copy_of }),
+    })?;
+    if project.is_some() {
+        set_role(tx, agent.id, Role::Worker, project)?;
+    }
+    Ok(())
 }

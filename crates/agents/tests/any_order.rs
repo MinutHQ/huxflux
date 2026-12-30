@@ -238,16 +238,21 @@ async fn play(seed: u64) {
     assert!(queued.is_sorted(), "out of order: {queued:?}, {trace}");
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn no_message_is_lost_repeated_or_forgotten() {
-    let games: Vec<_> = (0..4).map(|first| tokio::spawn(play_seeds(first))).collect();
-    for game in games {
-        game.await.unwrap();
-    }
+/// In parts, so that they run next to each other.
+macro_rules! no_message_is_lost_repeated_or_forgotten {
+    ($($name:ident: $seeds:expr,)*) => {
+        $(#[tokio::test]
+        async fn $name() {
+            for seed in $seeds {
+                play(seed).await;
+            }
+        })*
+    };
 }
 
-async fn play_seeds(first: u64) {
-    for seed in (first..150).step_by(4) {
-        play(seed).await;
-    }
+no_message_is_lost_repeated_or_forgotten! {
+    no_message_is_lost_repeated_or_forgotten_1: 0..38,
+    no_message_is_lost_repeated_or_forgotten_2: 38..76,
+    no_message_is_lost_repeated_or_forgotten_3: 76..113,
+    no_message_is_lost_repeated_or_forgotten_4: 113..150,
 }

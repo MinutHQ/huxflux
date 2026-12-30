@@ -31,4 +31,5 @@ If a system can't follow the standard, change the standard and check that the ot
 - A folder with tracked files is never ignored, whatever its name.
 - `merge` changes no files in a workspace, and nothing at all on a conflict or when it is interrupted. A line that is open somewhere is refused.
 - `save` keeps the files as they are now, under a name. `restore` first keeps the current ones the same way, and changes nothing if a file would be lost. Neither changes the line, a commit or what is ignored.
+- `copy_workspace` makes a new workspace from what was kept in another one. It has the same commits, base and changes, and needs nothing from the other one afterwards.
 - Creating and removing can be repeated after a crash.

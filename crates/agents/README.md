@@ -27,6 +27,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `choice_for`, `check_planned`, `offers` | What a new worker gets, if a plan is possible, and the list for a leader |
 | `switch_cost` | How much a harness would have to read again after such a change |
 | `answer_limit` | At a usage limit: wait, stop waiting or try now |
+| `copy_agent` | Starts another worker that goes on from some moment of this one's conversation |
 | `go_back` | Returns to just before an earlier message, with the files if the user wants that |
 | `open_version` | Returns to a version that the user left, such as to undo `go_back` |
 | `UsageService` | Continues agents when their limit resets |
@@ -82,6 +83,15 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - Commits, branches and what others see are never undone.
 - **What a harness knows belongs to one version.** Its session goes away with the version that was left and returns with it. If the harness can, the next turn goes on from the end of an earlier turn in a new session. That keeps the prompt cache. Otherwise the conversation is handed over, as after a change of harness.
 - Messages in the queue stay and are sent afterwards. What a usage limit interrupted is given up.
+
+## Copies
+
+- The user can copy an agent up to just before any message, or as it is now. A turn that still runs is left out, and so are the queue and the task. The original doesn't notice.
+- A copy is a worker in the same project, on the same machine, with the same harness, settings and policy. It always has a workspace of its own.
+- **Files are a choice.** It starts with the files of that moment, also those that aren't committed, or anew from the same base. What is ignored, such as `.env`, isn't copied.
+- **The conversation is copied, not shared,** so either can be deleted. Turns with `copied` are no work of its own: nobody is notified about them, and what the user wrote in them is no permission for the copy. The machine has no files of them, so going back to one leaves the files alone.
+- It never uses the session of the original. If the harness can, it goes on from the end of a turn in a new session, which keeps the prompt cache. Otherwise the conversation is handed over.
+- An entry of kind `copied` marks where it began. From it, the agent reads one short text in its first turn: the folder in the conversation belongs to someone else.
 
 ## Usage limits
 

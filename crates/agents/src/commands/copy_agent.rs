@@ -1,0 +1,105 @@
+use huxflux_kernel::{AgentId, Error, Result, check_name};
+use huxflux_machines::machines;
+use huxflux_policy::{Caller, copy_levels};
+use huxflux_protocol::CopyFiles;
+use huxflux_store::Tx;
+use huxflux_tools::role;
+use huxflux_workspaces::{NewWorkspace, Workspace, WorkspaceState, create_workspace, workspace};
+
+use crate::{
+    agents_copies::{NewCopy, copy_conversation},
+    agents_limits::check_room,
+    agents_model::{AgentRecord, agent_not_found},
+    agents_naming::NameSource,
+    agents_store,
+    agents_versions::PastTurn,
+    agents_versions_flow::{check_not_moving, no_files},
+    agents_versions_store,
+    commands::{
+        create_agent::{add, own_line},
+        go_back::not_a_point,
+    },
+};
+
+/// Starts another worker that knows what this one knew at some moment. The original doesn't notice.
+pub fn copy_agent(tx: &mut Tx<'_>, caller: Caller, id: AgentId, new: NewCopy) -> Result<AgentId> {
+    caller.require_user()?;
+    let from = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
+    check_not_moving(tx, id)?;
+    let project = role(tx.connection(), id)?.1;
+    check_room(tx.connection(), project, None)?;
+    let (name, name_source) = match new.name {
+        Some(name) => (check_name(&name)?.to_owned(), NameSource::User),
+        None => (name_of_copy(&from.name), NameSource::Task),
+    };
+    let place = workspace(tx.connection(), from.workspace)?
+        .ok_or_else(|| Error::not_found("workspace_not_found", "The agent's workspace is missing."))?;
+
+    let mut turns = agents_versions_store::turns(tx.connection(), id)?;
+    turns.retain(|turn| !turn.hidden);
+    let active = agents_store::active_turn(tx.connection(), id)?.map(|turn| turn.id);
+    let end = match new.before {
+        Some(message) => Some(turns.iter().position(|turn| turn.message == message).ok_or_else(not_a_point)?),
+        None => turns.iter().position(|turn| Some(turn.id) == active),
+    };
+    let next = end.and_then(|end| turns.get(end)).cloned();
+    turns.truncate(end.unwrap_or(turns.len()));
+    let copy = new.files.then(|| files_of(tx, &from, &place, next.as_ref())).transpose()?;
+
+    let copied = AgentId::generate();
+    let line = place.repository.map(|_| own_line(tx, copied, &name)).transpose()?;
+    let files =
+        NewWorkspace { repository: place.repository, line, base: place.base, project, direct: false, copy };
+    let to = AgentRecord {
+        id: copied,
+        name,
+        name_source,
+        workspace: create_workspace(tx, from.machine, files)?,
+        started_by: None,
+        ..from.clone()
+    };
+    add(tx, caller, &to, project, Some(id))?;
+    copy_levels(tx, id, copied)?;
+    copy_conversation(tx, &from, &to, &turns, (place.folder.as_deref(), new.files))?;
+    Ok(copied)
+}
+
+/// As they were before `next`, or as they are now.
+fn files_of(
+    tx: &Tx<'_>,
+    from: &AgentRecord,
+    place: &Workspace,
+    next: Option<&PastTurn>,
+) -> Result<CopyFiles> {
+    if place.repository.is_none() || place.state != WorkspaceState::Ready {
+        return Err(no_files());
+    }
+    if let Some(next) = next {
+        let saved = next.saved.then(|| next.id.to_string()).ok_or_else(no_files)?;
+        return Ok(CopyFiles { workspace: place.id, saved: Some(saved) });
+    }
+    let known = machines(tx.connection())?;
+    if !known.iter().any(|machine| machine.id == from.machine && machine.connected) {
+        let text = "The files as they are now can only be copied while the worker's machine is connected.";
+        return Err(Error::conflict("machine_offline", text));
+    }
+    Ok(CopyFiles { workspace: place.id, saved: None })
+}
+
+fn name_of_copy(name: &str) -> String {
+    const MARK: &str = " (copy)";
+    let start: String = name.trim_end_matches(MARK).chars().take(90).collect();
+    format!("{}{MARK}", start.trim_end())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_name_of_a_copy_is_always_allowed() {
+        assert_eq!(name_of_copy("Fix login"), "Fix login (copy)");
+        assert_eq!(name_of_copy("Fix login (copy)"), "Fix login (copy)");
+        assert!(check_name(&name_of_copy(&"å".repeat(100))).is_ok());
+    }
+}

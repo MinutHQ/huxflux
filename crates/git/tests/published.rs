@@ -231,3 +231,23 @@ async fn a_repository_without_an_address_has_nothing_published() {
     assert_eq!(Git.published(&a).await.unwrap_err().code(), "workspace_missing");
     assert_eq!(Git.published_files(&a).await.unwrap(), Vec::<PathBuf>::new());
 }
+
+#[tokio::test]
+async fn a_copy_has_published_only_what_it_pushed_itself() {
+    let work = work().await;
+    let a = work.workspace("a").await;
+    commit(&a.folder, "1").await;
+    git(&a.folder, &["push", "--quiet", "origin", "a"]).await;
+    let second = commit(&a.folder, "2").await;
+    Git.save(&a, "one").await.unwrap();
+    let b = work.place.workspace("b");
+    Git.copy_workspace(&a, "one", &b, Some("b")).await.unwrap();
+    assert_eq!(published(&b).await, [], "the pull request of the original stays with it");
+
+    git(&b.folder, &["push", "--quiet", "origin", "b"]).await;
+    assert_eq!(published(&b).await, [one("b", &[&second])], "without a commit of its own");
+    let third = commit(&b.folder, "3").await;
+    git(&b.folder, &["push", "--quiet", "origin", "b"]).await;
+    assert_eq!(published(&b).await, [one("b", &[&third, &second])]);
+    assert_eq!(published(&a).await.len(), 1);
+}

@@ -12,7 +12,7 @@ use crate::{
 
 /// Part of starting an agent, so the caller must already have asked `policy` about that.
 pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) -> Result<WorkspaceId> {
-    let NewWorkspace { repository, line, base, project, direct } = new;
+    let NewWorkspace { repository, line, base, project, direct, copy } = new;
     if direct && (repository.is_none() || line.is_some() || base.is_some()) {
         let text =
             "Working directly in a folder needs a repository, and uses the version that is open there.";
@@ -58,6 +58,7 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
         line: line.clone(),
         base: base.clone(),
         direct,
+        copy,
     };
     let command = send_command(tx, machine, PREPARE_WORKSPACE, serde_json::to_value(prepare)?)?;
     let workspace = Workspace {

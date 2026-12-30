@@ -11,7 +11,7 @@ use huxflux_vcs::Workspace;
 use tokio::{fs, runtime::Handle};
 
 use crate::{
-    git_command::{Answer, COPY_FILES, LOCAL, ask_with, failed, git},
+    git_command::{Answer, COPY_FILES, LOCAL, ask_with, commit, failed, git},
     git_line::current_line,
 };
 
@@ -22,8 +22,9 @@ pub(crate) async fn save(workspace: &Workspace, name: &str) -> Result<()> {
     if read(workspace, name).await?.is_some() {
         return Ok(());
     }
-    let tree = Copier::open(workspace, name).await?.tree().await?;
-    write(workspace, name, &tree).await
+    let copier = Copier::open(workspace, name, None).await?;
+    let saved = Saved { tree: copier.tree().await?, commit: commit_now(workspace).await? };
+    write(workspace, name, &saved).await
 }
 
 pub(crate) async fn restore(workspace: &Workspace, saved: &str, keep_as: &str) -> Result<()> {
@@ -31,26 +32,36 @@ pub(crate) async fn restore(workspace: &Workspace, saved: &str, keep_as: &str) -
         let text = format!("Finish the {operation} in this workspace first.");
         return Err(Error::conflict("operation_running", text));
     }
-    let then = read(workspace, saved).await?.ok_or_else(|| {
-        Error::not_found("saved_files_missing", "The files from that moment were not kept.")
-    })?;
-    let copier = Copier::open(workspace, keep_as).await?;
+    let then = read(workspace, saved).await?.ok_or_else(not_kept)?.tree;
+    let copier = Copier::open(workspace, keep_as, None).await?;
     let now = copier.tree().await?;
     // After an interruption, the files are half changed. The first copy is the one that counts.
     if read(workspace, keep_as).await?.is_none() {
-        write(workspace, keep_as, &now).await?;
+        let commit = commit_now(workspace).await?;
+        write(workspace, keep_as, &Saved { tree: now.clone(), commit }).await?;
     }
-    let added = ["diff-tree", "-r", "-z", "--no-renames", "--diff-filter=A", "--name-only", &now, &then];
+    change(&workspace.folder, &copier, &now, &then).await
+}
+
+/// Gives a workspace the files that another one has kept.
+pub(crate) async fn fill(workspace: &Workspace, from: &Workspace, tree: &str) -> Result<()> {
+    let copier = Copier::open(workspace, "copy", Some(from)).await?;
+    let now = copier.tree().await?;
+    change(&workspace.folder, &copier, &now, tree).await
+}
+
+async fn change(folder: &Path, copier: &Copier<'_>, now: &str, then: &str) -> Result<()> {
+    let added = ["diff-tree", "-r", "-z", "--no-renames", "--diff-filter=A", "--name-only", now, then];
     let added = copier.git(&added, Vec::new()).await?;
     for path in added.output.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
         let path = String::from_utf8_lossy(path);
         // What is there now isn't in the copy, because it is ignored or too large.
-        if is_there(&workspace.folder.join(&*path)).await {
+        if is_there(&folder.join(&*path)).await {
             let text = format!("{path} is in the way, and Huxflux has no copy of it. Move it first.");
             return Err(Error::conflict("file_in_the_way", text));
         }
     }
-    let answer = copier.ask(&["read-tree", "-m", "-u", &now, &then], Vec::new()).await?;
+    let answer = copier.ask(&["read-tree", "-m", "-u", now, then], Vec::new()).await?;
     if answer.succeeded {
         return Ok(());
     }
@@ -66,7 +77,8 @@ struct Copier<'a> {
 }
 
 impl<'a> Copier<'a> {
-    async fn open(workspace: &'a Workspace, name: &str) -> Result<Self> {
+    /// It can read what `other` has kept too.
+    async fn open(workspace: &'a Workspace, name: &str, other: Option<&Workspace>) -> Result<Self> {
         let folder = workspace.folder.as_path();
         let objects = saves(workspace).join("objects");
         fs::create_dir_all(&objects).await?;
@@ -78,12 +90,14 @@ impl<'a> Copier<'a> {
         let paths = git(folder, &paths, LOCAL).await?.text();
         let (own_index, own_objects) = paths.split_once('\n').unwrap_or((&paths, ""));
         copy_with_time(Path::new(own_index), &index).await?;
-        // Quoted, because the list is split at colons.
-        let quoted = format!("\"{}\"", own_objects.replace('\\', "\\\\").replace('"', "\\\""));
+        let mut known = quoted(own_objects);
+        if let Some(other) = other {
+            known = format!("{known}:{}", quoted(&saves(other).join("objects").to_string_lossy()));
+        }
         let variables = vec![
             ("GIT_INDEX_FILE", index.clone().into_os_string()),
             ("GIT_OBJECT_DIRECTORY", objects.into_os_string()),
-            ("GIT_ALTERNATE_OBJECT_DIRECTORIES", quoted.into()),
+            ("GIT_ALTERNATE_OBJECT_DIRECTORIES", known.into()),
         ];
         Ok(Self { folder, index, variables })
     }
@@ -133,18 +147,40 @@ fn saves(workspace: &Workspace) -> PathBuf {
     workspace.notes.join("saves")
 }
 
-/// The name of the tree with the files.
-async fn read(workspace: &Workspace, name: &str) -> Result<Option<String>> {
+/// Git splits the list of folders at colons.
+fn quoted(folder: &str) -> String {
+    format!("\"{}\"", folder.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+pub(crate) struct Saved {
+    /// Git's name for the files.
+    pub(crate) tree: String,
+    pub(crate) commit: String,
+}
+
+pub(crate) fn not_kept() -> Error {
+    Error::not_found("saved_files_missing", "The files from that moment were not kept.")
+}
+
+async fn commit_now(workspace: &Workspace) -> Result<String> {
+    // Without a commit there would be no workspace.
+    commit(&workspace.folder, "HEAD").await?.ok_or_else(not_kept)
+}
+
+pub(crate) async fn read(workspace: &Workspace, name: &str) -> Result<Option<Saved>> {
     match fs::read_to_string(saves(workspace).join(name)).await {
-        Ok(tree) => Ok(Some(tree)),
+        Ok(text) => {
+            let (tree, commit) = text.split_once('\n').ok_or_else(not_kept)?;
+            Ok(Some(Saved { tree: tree.into(), commit: commit.into() }))
+        }
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),
     }
 }
 
-async fn write(workspace: &Workspace, name: &str, tree: &str) -> Result<()> {
+async fn write(workspace: &Workspace, name: &str, Saved { tree, commit }: &Saved) -> Result<()> {
     let unfinished = saves(workspace).join(format!("{name}.new"));
-    fs::write(&unfinished, tree).await?;
+    fs::write(&unfinished, format!("{tree}\n{commit}")).await?;
     fs::rename(unfinished, saves(workspace).join(name)).await?;
     Ok(())
 }

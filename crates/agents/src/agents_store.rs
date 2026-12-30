@@ -79,14 +79,16 @@ pub(crate) fn active_turn(connection: &Connection, agent: AgentId) -> Result<Opt
 }
 
 pub(crate) fn newest_turn(connection: &Connection, agent: AgentId) -> Result<Option<Turn>> {
-    let sql = "SELECT * FROM agents_turns WHERE agent = ?1 AND hidden = 0 ORDER BY id DESC LIMIT 1";
+    let sql = "SELECT * FROM agents_turns WHERE agent = ?1 AND hidden = 0 AND copied = 0
+               ORDER BY id DESC LIMIT 1";
     one(connection, sql, [agent.to_string()], turn_row)
 }
 
 pub(crate) fn last_turns(connection: &Connection) -> Result<Vec<Turn>> {
     // IDs sort by time.
     let sql = "SELECT t.* FROM agents a CROSS JOIN agents_turns t
-               ON t.id = (SELECT max(id) FROM agents_turns WHERE agent = a.id AND hidden = 0)
+               ON t.id = (SELECT max(id) FROM agents_turns WHERE agent = a.id AND hidden = 0
+               AND copied = 0)
                ORDER BY t.id";
     many(connection, sql, [], turn_row)
 }
@@ -219,7 +221,7 @@ pub(crate) fn waiting_messages(connection: &Connection, agent: AgentId) -> Resul
 pub(crate) fn user_message(connection: &Connection, agent: AgentId, words: &str) -> Result<Option<Message>> {
     let sql = "SELECT * FROM agents_messages WHERE agent = ?1 AND instr(text, ?2) > 0 AND author IS NULL
                AND approval IS NULL AND about IS NULL AND state = 'delivered'
-               AND turn NOT IN (SELECT id FROM agents_turns WHERE agent = ?1 AND hidden = 1)
+               AND turn NOT IN (SELECT id FROM agents_turns WHERE agent = ?1 AND (hidden = 1 OR copied = 1))
                ORDER BY position DESC LIMIT 1";
     one(connection, sql, [&agent.to_string(), words], message_row)
 }

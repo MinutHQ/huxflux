@@ -130,3 +130,43 @@ async fn half_a_rebase_is_finished_first() {
     let refused = Git.restore(&workspace, "one", "two").await;
     assert_eq!(refused.unwrap_err().code(), "operation_running");
 }
+
+#[tokio::test]
+async fn a_copy_has_the_commits_of_that_moment_and_the_same_base() {
+    let place = place().await;
+    let from = place.create("a").await;
+    write(&from.folder, "edit.txt", "committed\n").await;
+    let then = commit_all(&from.folder).await;
+    write(&from.folder, "new.txt", "not committed\n").await;
+    Git.save(&from, "one").await.unwrap();
+    write(&from.folder, "edit.txt", "later\n").await;
+    commit_all(&from.folder).await;
+
+    let to = place.workspace("b");
+    Git.copy_workspace(&from, "one", &to, Some("huxflux/b")).await.unwrap();
+    assert_eq!(head(&to).await, then);
+    assert_eq!(git(&to.folder, &["status", "--porcelain"]).await, "?? new.txt");
+    assert_eq!(Git.state(&to).await.unwrap().base, Git.state(&from).await.unwrap().base);
+
+    // Its branch has only what the original has too.
+    Git.remove_workspace(&to, true).await.unwrap();
+    assert_eq!(git(&place.repository, &["branch", "--list", "huxflux/b"]).await, "");
+}
+
+#[tokio::test]
+async fn an_interrupted_copy_is_made_again() {
+    let place = place().await;
+    let from = place.create("a").await;
+    write(&from.folder, "new.txt", "x\n").await;
+    Git.save(&from, "one").await.unwrap();
+    let to = place.workspace("b");
+    let copy = async || Git.copy_workspace(&from, "one", &to, Some("huxflux/b")).await;
+    copy().await.unwrap();
+    let notes = to.notes.join("git.json");
+    let ready = fs::read_to_string(&notes).await.unwrap();
+    fs::write(&notes, ready.replace("\"ready\":true", "\"ready\":false")).await.unwrap();
+    fs::remove_file(to.folder.join("new.txt")).await.unwrap();
+    copy().await.unwrap();
+    assert_eq!(text(&to.folder, "new.txt").await, "x\n");
+    assert_eq!(git(&to.folder, &["branch", "--show-current"]).await, "huxflux/b");
+}

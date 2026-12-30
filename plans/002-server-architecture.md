@@ -376,6 +376,7 @@ ignored(paths)
 published(workspace)                    → commits, remote address, and line if there is one
 save(workspace, name)                   → keeps the files as they are now
 restore(workspace, saved, keep_as)      → keeps the current ones, then changes them back
+copy_workspace(from, saved, to, line)  → a new workspace with the same commits, base and files
 merge(workspace, revision, into)        → merged, or conflicts by path
 publish
 ```
@@ -466,6 +467,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 
 - **At a usage limit the user is asked:** change harness, or wait. If they wait, the message stays queued and the worker continues by itself when the limit resets. The time comes from the harness. If it gives none, the user is told and continues by hand. If the limit is reached again after waiting, the user is asked again.
 - **Going back never loses work.** The state before it is saved first, so it can be undone. Ignored files are left alone. Commits and branches stay, because others may have them. The user chooses whether the files go back too. The files are kept at the start of every turn, on the machine and outside the repository. The conversation as it was becomes a version that can be opened again.
+- **A copy of a chat is a new worker.** It has the conversation until any point, its own workspace and, if the user wants, the files of that moment. It doesn't get the task, the queue or permissions that the user wrote to the original. It never writes into the original's session.
 - **The relay can't read anything.** Traffic is encrypted between the app and the hub. The official one is hosted like today's proxy. Anyone can host their own, and a private network such as Tailscale works without one.
 - **The hub manages [notifications](./004-protocols.md#notifications),** also for phones. Their text is encrypted for the device.
 

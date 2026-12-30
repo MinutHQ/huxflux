@@ -66,9 +66,25 @@ async fn agents_continue_while_the_hub_is_away() {
     machine.cut().await;
     machine.reconnect();
     assert_eq!(machine.outcome(agent).await, ended("finished", None));
-    let mut texts = machine.texts(agent).await;
-    texts.retain(|text| text != "go");
-    assert_eq!(texts[1..].concat(), "beforeheard go".to_owned() + &"x".repeat(300));
+    let after = "heard go".to_owned() + &"x".repeat(300);
+    assert_eq!(machine.texts(agent).await[1..], ["before", "go", &after]);
+}
+
+#[tokio::test]
+async fn what_the_agent_says_after_a_message_comes_after_it() {
+    let machine = Machine::start("", |_| {}).await;
+    let agent = machine.agent().await;
+    let task = "say before\nwait\nflood 2000\nwait\nsay end";
+    machine.say(agent, task).await;
+    machine.until_texts(agent, &[task, "before"]).await;
+    let mut expected = vec![task.to_owned(), "before".to_owned()];
+    for (message, answer) in [("one", "x".repeat(2000)), ("two", "end".to_owned())] {
+        machine.send(agent, message, Delivery::ThisTurn).await;
+        expected.extend([message.to_owned(), format!("heard {message}{answer}")]);
+        let expected: Vec<_> = expected.iter().map(String::as_str).collect();
+        machine.until_texts(agent, &expected).await;
+    }
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
 }
 
 #[tokio::test]

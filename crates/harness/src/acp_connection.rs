@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use huxflux_kernel::{Error, Result};
+use huxflux_kernel::{CommandId, Error, Result};
 use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -30,19 +30,28 @@ const GOODBYE: Duration = Duration::from_secs(5);
 const STUCK: Duration = Duration::from_secs(30);
 const LAST_WORDS: Duration = Duration::from_secs(1);
 
-type Answer = std::result::Result<Value, Problem>;
+pub(crate) type Answer = std::result::Result<Value, Problem>;
 
-/// What the agent sends on its own, or in answer to `start_request`. In the order it was sent.
+/// What the agent sends on its own, and answers whose place among that matters. In the order it was sent.
 #[derive(Debug)]
 pub(crate) enum Incoming {
     Request { id: Value, method: String, params: Value },
     Notice { method: String, params: Value },
-    Answer(Answer),
+    TurnEnded(Answer),
+    MessageAnswered(SentMessage, Answer),
+}
+
+/// A message for a running turn, and who waits for the agent's answer to it.
+#[derive(Debug)]
+pub(crate) struct SentMessage {
+    pub(crate) command: CommandId,
+    pub(crate) caller: oneshot::Sender<Answer>,
 }
 
 enum Waiting {
     Caller(oneshot::Sender<Answer>),
-    InOrder,
+    Turn,
+    Message(SentMessage),
 }
 
 #[derive(Clone)]
@@ -142,6 +151,23 @@ impl Connection {
     pub(crate) async fn request(&self, method: &str, params: Value, limit: Duration) -> Result<Value> {
         let (sender, answer) = oneshot::channel();
         self.send_request(method, &params, Waiting::Caller(sender)).await?;
+        self.wait(answer, limit).await
+    }
+
+    /// The reader gets the answer first, as `Incoming::MessageAnswered`.
+    pub(crate) async fn add_message(
+        &self,
+        command: CommandId,
+        method: &str,
+        params: Value,
+        limit: Duration,
+    ) -> Result<Value> {
+        let (caller, answer) = oneshot::channel();
+        self.send_request(method, &params, Waiting::Message(SentMessage { command, caller })).await?;
+        self.wait(answer, limit).await
+    }
+
+    async fn wait(&self, answer: oneshot::Receiver<Answer>, limit: Duration) -> Result<Value> {
         match timeout(limit, answer).await {
             Ok(Ok(Ok(result))) => Ok(result),
             Ok(Ok(Err(problem))) => Err(self.explain(&problem)),
@@ -153,9 +179,9 @@ impl Connection {
         }
     }
 
-    /// The answer arrives as `Incoming::Answer`, after everything that was sent before it.
-    pub(crate) async fn start_request(&self, method: &str, params: Value) -> Result<()> {
-        self.send_request(method, &params, Waiting::InOrder).await
+    /// The answer arrives as `Incoming::TurnEnded`, after everything that was sent before it.
+    pub(crate) async fn start_turn(&self, method: &str, params: Value) -> Result<()> {
+        self.send_request(method, &params, Waiting::Turn).await
     }
 
     async fn send_request(&self, method: &str, params: &Value, waiting: Waiting) -> Result<()> {
@@ -238,7 +264,8 @@ async fn read_messages(
                 let id = id.as_ref().and_then(Value::as_u64);
                 let request = id.and_then(|id| lock(&waiting).open.remove(&id));
                 match request {
-                    Some(Waiting::InOrder) => Incoming::Answer(answer),
+                    Some(Waiting::Turn) => Incoming::TurnEnded(answer),
+                    Some(Waiting::Message(message)) => Incoming::MessageAnswered(message, answer),
                     Some(Waiting::Caller(caller)) => {
                         // The caller may have given up.
                         drop(caller.send(answer));

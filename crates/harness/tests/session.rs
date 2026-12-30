@@ -8,7 +8,7 @@
 use std::{collections::BTreeMap, path::Path, time::Duration};
 
 use huxflux_harness::{Added, Ended, Harness, Output, Session, Start};
-use huxflux_kernel::{Error, RequestId, Result};
+use huxflux_kernel::{CommandId, Error, RequestId, Result};
 use huxflux_testkit::fake_agent::{ARGUMENTS, SWITCH};
 use serde_json::{Value, json};
 use tokio::{
@@ -72,6 +72,7 @@ impl Talk {
             match self.next().await {
                 Output::Entry { kind: "text", content, .. } => said += content["text"].as_str().unwrap(),
                 Output::Text { text, .. } => said += &text,
+                Output::Added { .. } => {}
                 Output::Ended(ended) => return (said, ended),
                 other => panic!("{other:?}"),
             }
@@ -123,25 +124,36 @@ async fn only_one_turn_runs_at_a_time() {
     talk.session.prompt("wait").await.unwrap();
     let error = talk.session.prompt("say no").await.unwrap_err();
     assert_eq!(error.code(), "turn_running");
-    talk.session.add("go").await.unwrap();
+    talk.session.add(CommandId::generate(), "go").await.unwrap();
     assert_eq!(talk.rest().await.0, "heard go");
 }
 
 #[tokio::test]
 async fn a_message_can_join_a_running_turn() {
     let mut talk = talk("").await;
-    assert_eq!(talk.session.add("early").await.unwrap(), Added::TooLate);
+    assert_eq!(talk.session.add(CommandId::generate(), "early").await.unwrap(), Added::TooLate);
     talk.session.prompt("wait").await.unwrap();
-    assert_eq!(talk.session.add("more").await.unwrap(), Added::ToThisTurn);
+    assert_eq!(talk.session.add(CommandId::generate(), "more").await.unwrap(), Added::ToThisTurn);
     assert_eq!(talk.rest().await.0, "heard more");
-    assert_eq!(talk.session.add("late").await.unwrap(), Added::TooLate);
+    assert_eq!(talk.session.add(CommandId::generate(), "late").await.unwrap(), Added::TooLate);
+}
+
+#[tokio::test]
+async fn what_is_said_after_a_message_is_a_new_entry_after_it() {
+    let mut talk = talk("").await;
+    talk.session.prompt("say before\nwait").await.unwrap();
+    let Output::Entry { id: before, .. } = talk.next().await else { panic!("no text") };
+    let message = CommandId::generate();
+    talk.session.add(message, "go").await.unwrap();
+    assert!(matches!(talk.next().await, Output::Added { command } if command == message));
+    assert!(matches!(talk.next().await, Output::Entry { id, .. } if id != before));
 }
 
 #[tokio::test]
 async fn a_message_that_just_missed_the_turn_is_reported() {
     let mut talk = talk("").await;
     talk.session.prompt("wait-and-miss").await.unwrap();
-    assert_eq!(talk.session.add("more").await.unwrap(), Added::TooLate);
+    assert_eq!(talk.session.add(CommandId::generate(), "more").await.unwrap(), Added::TooLate);
     assert_eq!(talk.rest().await.0, "");
 }
 
@@ -149,7 +161,7 @@ async fn a_message_that_just_missed_the_turn_is_reported() {
 async fn adding_a_message_fails_at_once_if_the_agent_crashes() {
     let talk = talk("").await;
     talk.session.prompt("wait-and-crash Oops").await.unwrap();
-    let error = timeout(SOON, talk.session.add("more")).await.unwrap().unwrap_err();
+    let error = timeout(SOON, talk.session.add(CommandId::generate(), "more")).await.unwrap().unwrap_err();
     assert_eq!(error.message(), "Fake stopped working. Oops");
 }
 
@@ -157,7 +169,7 @@ async fn adding_a_message_fails_at_once_if_the_agent_crashes() {
 async fn an_agent_that_takes_no_messages_says_so() {
     let talk = talk("no-steering").await;
     talk.session.prompt("wait").await.unwrap();
-    assert_eq!(talk.session.add("more").await.unwrap_err().code(), "not_supported");
+    assert_eq!(talk.session.add(CommandId::generate(), "more").await.unwrap_err().code(), "not_supported");
 }
 
 #[tokio::test]
@@ -165,7 +177,7 @@ async fn a_message_can_join_while_a_question_is_open() {
     let mut talk = talk("").await;
     talk.session.prompt("ask Delete?").await.unwrap();
     let (question, _) = talk.question().await;
-    assert_eq!(talk.session.add("hurry").await.unwrap(), Added::ToThisTurn);
+    assert_eq!(talk.session.add(CommandId::generate(), "hurry").await.unwrap(), Added::ToThisTurn);
     talk.session.answer(question, &json!({ "choice": "no" })).await.unwrap();
     let said = talk.rest().await.0;
     assert_eq!(said, r#"heard hurryanswer {"outcome":{"optionId":"no","outcome":"selected"}}"#);

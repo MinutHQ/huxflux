@@ -152,8 +152,8 @@ async fn one_command_keeps_everything_running() {
     until(&client, &path, |agent| agent["activity"] == "idle").await;
     let mut said = transcript(&client, &worker).await;
     said.retain(|(kind, _)| kind == "text");
-    let said: String = said.into_iter().map(|(_, text)| text).collect();
-    assert_eq!(said, "beforeheard helloafter");
+    let said: Vec<_> = said.into_iter().map(|(_, text)| text).collect();
+    assert_eq!(said, ["before", "heard helloafter"]);
 
     let children = [child_of(&parent, "hub").await, child_of(&parent, "runner").await];
     signal(parent.id().unwrap(), "TERM").await;

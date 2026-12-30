@@ -103,7 +103,7 @@ impl Agent {
             Job::Input { command, turn, text } => match self.session_for(turn) {
                 Ok(session) => {
                     let result = Box::pin(async move {
-                        match session.add(&text).await? {
+                        match session.add(command, &text).await? {
                             Added::ToThisTurn => Ok(()),
                             Added::TooLate => Err(not_running()),
                         }
@@ -194,6 +194,13 @@ impl Agent {
             Output::Entry { id, kind, content } => {
                 let data = serde_json::to_value(TurnEntry { turn, id, kind: kind.into(), content })?;
                 Write::Event { kind: TURN_ENTRY, data }
+            }
+            Output::Added { command } => {
+                // Now, because the hub places the message where it finds this reply.
+                if self.request.take_if(|request| request.command == command).is_some() {
+                    self.tools.reply(command, Ok(())).await?;
+                }
+                return Ok(());
             }
             Output::Asked { question, content } => {
                 let data = serde_json::to_value(TurnAsked { turn, question, content })?;

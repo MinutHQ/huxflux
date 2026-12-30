@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use huxflux_kernel::{EntryId, Error, RequestId};
+use huxflux_kernel::{CommandId, EntryId, Error, RequestId};
 use serde_json::{Map, Value, json};
 
 #[derive(Debug)]
@@ -15,6 +15,8 @@ pub enum Output {
     Text { id: EntryId, text: String },
     /// A `permission` to give or a `form` to fill in. The agent waits for `Session::answer`.
     Asked { question: RequestId, content: Value },
+    /// The message is part of the turn. What the agent says from here on comes after it.
+    Added { command: CommandId },
     /// The agent no longer needs the answer.
     Withdrawn { question: RequestId },
     /// How full the agent's memory is, and what it cost so far.
@@ -101,6 +103,10 @@ impl Transcript {
         });
         known.extend(update.into_iter().filter(|(_, value)| !value.is_null()));
         Some(Output::Entry { id: *id, kind: "tool_call", content: Value::Object(known.clone()) })
+    }
+
+    pub(crate) fn message_added(&mut self) {
+        self.text = None;
     }
 
     pub(crate) fn turn_ended(&mut self) {

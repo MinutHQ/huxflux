@@ -6,12 +6,12 @@ use std::{
     time::Duration,
 };
 
-use huxflux_kernel::{Error, RequestId, Result};
+use huxflux_kernel::{CommandId, Error, RequestId, Result};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use crate::{
-    acp_connection::{Connection, Incoming, WeakConnection, lock},
+    acp_connection::{Answer, Connection, Incoming, WeakConnection, lock},
     acp_messages::{Abilities, STEER, UNKNOWN_METHOD, VERSION, abilities, initialize, text},
     harness_definition::Harness,
     harness_question::OpenQuestion,
@@ -110,15 +110,15 @@ impl Session {
             shared.stopping = false;
         }
         let params = json!({ "sessionId": self.id, "prompt": text(message) });
-        let sent = self.connection.start_request("session/prompt", params).await;
+        let sent = self.connection.start_turn("session/prompt", params).await;
         if sent.is_err() {
             lock(&self.shared).in_turn = false;
         }
         sent
     }
 
-    /// Adds a message to the running turn.
-    pub async fn add(&self, message: &str) -> Result<Added> {
+    /// Adds a message to the running turn. `Output::Added` marks its place in what the agent says.
+    pub async fn add(&self, command: CommandId, message: &str) -> Result<Added> {
         if !self.abilities.steer {
             let text = "This agent takes new messages only between turns.";
             return Err(Error::conflict("not_supported", text));
@@ -132,9 +132,8 @@ impl Session {
             // Otherwise it would start a turn that we don't know about.
             "_meta": { "steering": { "idleBehavior": "promptRequired" } },
         });
-        let answer = self.connection.request(STEER, params, SHORT).await?;
-        let was_added = answer.get("outcome").and_then(Value::as_str) == Some("injected");
-        Ok(if was_added { Added::ToThisTurn } else { Added::TooLate })
+        let answer = self.connection.add_message(command, STEER, params, SHORT).await?;
+        Ok(if was_added(&answer) { Added::ToThisTurn } else { Added::TooLate })
     }
 
     /// For a permission: `{"choice": "<optionId>"}`. For a form: `{"content": {…}}`, or `null` to decline.
@@ -240,7 +239,15 @@ impl Reader {
                 Incoming::Request { id, method, params } => {
                     self.request(&connection, id, &method, params).await
                 }
-                Incoming::Answer(answer) => Some(self.turn_ended(match answer {
+                Incoming::MessageAnswered(message, answer) => {
+                    if !self.message_answered(message.command, &answer).await {
+                        return;
+                    }
+                    // The caller may have given up.
+                    drop(message.caller.send(answer));
+                    None
+                }
+                Incoming::TurnEnded(answer) => Some(self.turn_ended(match answer {
                     Ok(result) => how_it_ended(&result),
                     Err(problem) => Ended::Failed(connection.explain(&problem)),
                 })),
@@ -257,6 +264,15 @@ impl Reader {
             let output = self.turn_ended(Ended::Failed(connection.ended()));
             drop(self.outputs.send(output).await);
         }
+    }
+
+    /// False if nobody reads the outputs any more.
+    async fn message_answered(&mut self, command: CommandId, answer: &Answer) -> bool {
+        if !answer.as_ref().is_ok_and(was_added) {
+            return true;
+        }
+        self.transcript.message_added();
+        self.outputs.send(Output::Added { command }).await.is_ok()
     }
 
     fn turn_ended(&mut self, ended: Ended) -> Output {
@@ -338,6 +354,10 @@ impl Reader {
         }
         Some(Output::Asked { question, content })
     }
+}
+
+fn was_added(answer: &Value) -> bool {
+    answer.get("outcome").and_then(Value::as_str) == Some("injected")
 }
 
 fn how_it_ended(result: &Value) -> Ended {

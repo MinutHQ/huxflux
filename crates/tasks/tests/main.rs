@@ -10,6 +10,8 @@ mod comment_task;
 mod continue_task;
 mod create_task;
 mod finish_task;
+mod follow_issue;
+mod go_on_with_task;
 mod order_task;
 mod reopen_task;
 mod return_task;

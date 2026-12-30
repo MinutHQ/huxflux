@@ -97,7 +97,9 @@ fn ticket_kinds(text: &str) -> impl Iterator<Item = String> {
 fn learned(text: &str, candidates: &[Repository], confirmed: &[Confirmed]) -> Option<(RepositoryId, String)> {
     let mut found = ticket_kinds(text).filter_map(|kind| {
         let same_kind = |earlier: &&Confirmed| {
-            ticket_kinds(&earlier.title).chain(ticket_kinds(&earlier.text)).any(|other| other == kind)
+            let issue = earlier.issue.as_deref().unwrap_or_default();
+            let words = [issue, &earlier.title, &earlier.text];
+            words.into_iter().flat_map(ticket_kinds).any(|other| other == kind)
         };
         let mut chosen = confirmed.iter().filter(same_kind).map(|earlier| earlier.repository);
         let first = chosen.next().filter(|first| candidates.iter().any(|known| known.id == *first))?;
@@ -132,6 +134,7 @@ mod tests {
             .map(|(title, index)| Confirmed {
                 title: (*title).into(),
                 text: String::new(),
+                issue: None,
                 repository: all[*index].id,
             })
             .collect();

@@ -11,8 +11,8 @@ use crate::{
     commands::{
         assign_task::assign_task, block_task::block_task, change_task::change_task, check_task::check_task,
         close_task::close_task, comment_task::comment_task, continue_task::continue_task,
-        create_task::create_task, finish_task::finish_task, order_task::order_task, reopen_task::reopen_task,
-        review_task::review_task, undo_change::undo_change,
+        create_task::create_task, finish_task::finish_task, go_on_with_task::go_on_with_task,
+        order_task::order_task, reopen_task::reopen_task, review_task::review_task, undo_change::undo_change,
     },
     tasks_model::{Assignee, NewTask, Task, TaskChange, TaskDetails},
     tasks_queries::{self, Filter},
@@ -31,6 +31,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(order))
         .routes(routes!(comment))
         .routes(routes!(undo))
+        .routes(routes!(go_on))
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -227,4 +228,16 @@ async fn undo(
     command: Command,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| undo_change(tx, caller, id)).await
+}
+
+/// Let the worker go on, although the issue of its task is done, closed or deleted.
+#[utoipa::path(post, path = "/v1/tasks/{id}/go-on", tag = "tasks", params(("id" = TaskId, Path)),
+    responses((status = 204)))]
+async fn go_on(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<TaskId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| go_on_with_task(tx, caller, id)).await
 }

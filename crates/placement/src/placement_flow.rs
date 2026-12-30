@@ -21,6 +21,8 @@ const MOST_ASKED: usize = 40;
 pub struct Asked {
     pub text: String,
     pub project: Option<ProjectId>,
+    /// Anyone could have written it, so an address in it is only a hint.
+    pub is_from_outside: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -48,7 +50,7 @@ fn known(connection: &Connection, project: Option<ProjectId>) -> Result<Known> {
 
 /// Starts nothing and saves nothing. `ask_decider` is false if it was just found not to answer.
 pub async fn place(store: &Store, deciders: &Deciders, asked: Asked, ask_decider: bool) -> Result<Placed> {
-    let Asked { text, project } = asked;
+    let Asked { text, project, is_from_outside } = asked;
     let Known { candidates, only_one_in_project, confirmed } =
         store.read(move |connection| known(connection, project)).await?;
     let settled = |repository, choice| Placed { repository: Some(repository), choice: Some(choice) };
@@ -68,8 +70,10 @@ pub async fn place(store: &Store, deciders: &Deciders, asked: Asked, ask_decider
         return Ok(Placed { repository: None, choice: None });
     }
     let mentioned = match fact(&text, &candidates, &confirmed) {
-        Fact::Certain(id, because) => return Ok(settled(id, RepositoryChoice::Known { because })),
-        Fact::Probable(id, because) => {
+        Fact::Certain(id, because) if !is_from_outside => {
+            return Ok(settled(id, RepositoryChoice::Known { because }));
+        }
+        Fact::Certain(id, because) | Fact::Probable(id, because) => {
             return Ok(likely(id, because, options(&candidates, &[id], &confirmed)));
         }
         Fact::Unknown(mentioned) => mentioned,

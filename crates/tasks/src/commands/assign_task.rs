@@ -8,6 +8,7 @@ use huxflux_workspaces::workspace;
 use crate::{
     tasks_choice::{RepositoryChoice, check_settled},
     tasks_flow::{change, find, stepped, tell, who},
+    tasks_issue::{TaskIssue, content},
     tasks_model::{Assignee, Fields, NewWorker, TaskRecord},
     tasks_state::Step,
     tasks_store,
@@ -18,6 +19,9 @@ pub fn assign_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, to: Assignee) ->
     let task = find(tx.connection(), id)?;
     who(tx.connection(), caller)?.must_manage(&task)?;
     let fields = stepped(&task, Step::Assign)?;
+    if task.issue.as_ref().is_some_and(TaskIssue::is_unread) {
+        return Err(Error::conflict("issue_not_read", "The issue of this task wasn't read yet."));
+    }
     if !tasks_store::waits_for(tx.connection(), id)?.is_empty() {
         return Err(Error::conflict("task_not_ready", "The task waits for others that aren't done yet."));
     }
@@ -42,8 +46,8 @@ pub fn assign_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, to: Assignee) ->
     let task = change(tx, &caller.name(), &task, Fields { worker: Some(worker), ..fields })?;
     let Fields { title, text, .. } = &task.fields;
     let hint = "This is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`.";
-    let first = [title.as_str(), text.trim(), hint].into_iter().filter(|part| !part.is_empty());
-    tell(tx, &task, Some(caller), first.collect::<Vec<_>>().join("\n\n"))?;
+    let content = content(task.issue.as_ref(), title, text);
+    tell(tx, &task, Some(caller), format!("{content}\n\n{hint}"))?;
     Ok(Attempted::Done(worker))
 }
 

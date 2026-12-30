@@ -49,8 +49,10 @@ impl PlacementService {
     async fn settle_all(&self) -> Result<()> {
         let mut decider_answers = true;
         for waiting in self.store.read(undecided).await? {
-            let text = format!("{}\n\n{}", waiting.title, waiting.text);
-            let asked = Asked { text, project: waiting.project };
+            let issue = waiting.issue.as_deref().unwrap_or_default();
+            let text = format!("{issue} {}\n\n{}", waiting.title, waiting.text).trim().to_owned();
+            let is_from_outside = waiting.is_from_outside;
+            let asked = Asked { text, project: waiting.project, is_from_outside };
             let Placed { repository, choice } =
                 place(&self.store, &self.deciders, asked, decider_answers).await?;
             // The others shouldn't wait for one that is off.

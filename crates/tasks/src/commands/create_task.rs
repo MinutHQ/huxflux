@@ -43,7 +43,8 @@ pub fn create_task(tx: &mut Tx<'_>, caller: Caller, new: NewTask) -> Result<Task
     let id = TaskId::generate();
     check_dependencies(tx.connection(), who, id, &fields.depends_on)?;
     let created_at_ms = tx.now().as_millisecond();
-    let mut task = TaskRecord { id, number: 0, project, created_by: caller.name(), created_at_ms, fields };
+    let mut task =
+        TaskRecord { id, number: 0, project, created_by: caller.name(), created_at_ms, issue: None, fields };
     task.number = tasks_store::add_task(tx.connection(), &task)?;
     created(tx, &task)?;
     Ok(id)

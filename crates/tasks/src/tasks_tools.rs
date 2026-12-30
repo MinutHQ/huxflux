@@ -20,6 +20,7 @@ use crate::{
     },
     tasks_choice::{RepositoryChoice, RepositoryOption},
     tasks_flow::{find, who},
+    tasks_issue::{FROM_ISSUE, content, quoted},
     tasks_model::{Assignee, NewTask, NewWorker, Task, TaskChange, task_not_found},
     tasks_queries::{asking, describe, task},
     tasks_store,
@@ -169,6 +170,9 @@ fn line(connection: &Connection, task: &Task, own: bool) -> Result<String> {
     if let Some(blocked) = &task.blocked {
         notes.push(blocked.reason.clone());
     }
+    if let Some(issue) = &task.issue {
+        notes.push(format!("issue {}", issue.key));
+    }
     let notes = if notes.is_empty() { String::new() } else { format!(" ({})", notes.join("; ")) };
     Ok(format!("#{} {}: {}{notes}", task.number, task.state.as_str(), task.title))
 }
@@ -179,7 +183,9 @@ fn in_full(connection: &Connection, id: TaskId) -> Result<String> {
     if let Some(worker) = &details.task.worker {
         write!(text, "\nWorker: {}", worker.agent).ok();
     }
-    if !details.text.is_empty() {
+    if let Some(issue) = details.task.issue.as_ref().filter(|issue| issue.wrote_text) {
+        write!(text, "\n\n{}", content(Some(issue), &details.task.title, &details.text)).ok();
+    } else if !details.text.is_empty() {
         write!(text, "\n\n{}", details.text).ok();
     }
     if let Some(check) = &details.task.check {
@@ -191,7 +197,12 @@ fn in_full(connection: &Connection, id: TaskId) -> Result<String> {
         write!(text, "\n\n({hidden} older comments)").ok();
     }
     for comment in details.comments.iter().skip(hidden) {
-        write!(text, "\n\n{} wrote: {}", comment.author, comment.text).ok();
+        match comment.author.strip_prefix(FROM_ISSUE) {
+            Some(name) => {
+                write!(text, "\n\n{name} wrote in the issue tracker:\n{}", quoted(&comment.text)).ok()
+            }
+            None => write!(text, "\n\n{} wrote: {}", comment.author, comment.text).ok(),
+        };
     }
     Ok(text)
 }

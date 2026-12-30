@@ -7,6 +7,7 @@ use crate::{
     tasks_access::Who,
     tasks_choice::RepositoryChoice,
     tasks_flow::{change, check_dependencies, find, tell, who},
+    tasks_issue::TaskIssue,
     tasks_model::{Fields, TaskChange, TaskRecord, check_content},
     tasks_state::Stage,
 };
@@ -53,6 +54,10 @@ pub(crate) fn save(
         check_dependencies(tx.connection(), who, task.id, &fields.depends_on)?;
     }
     let is_new_text = (&fields.title, &fields.text) != (&was.title, &was.text);
+    if is_new_text && task.issue.as_ref().is_some_and(TaskIssue::decides_text) {
+        let text = "The title and the text come from the issue. Change them in the issue tracker.";
+        return Err(Error::conflict("issue_decides", text));
+    }
     if is_new_text
         && was.stage == Stage::Open
         && fields.choice.as_ref().is_some_and(RepositoryChoice::is_from_text)

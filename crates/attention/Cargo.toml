@@ -30,6 +30,7 @@ huxflux-remote.workspace = true
 huxflux-store.workspace = true
 huxflux-tasks.workspace = true
 huxflux-tools.workspace = true
+huxflux-trackers.workspace = true
 huxflux-web.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

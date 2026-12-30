@@ -15,6 +15,7 @@ use crate::{
     tasks_attention::Attention,
     tasks_checks::Check,
     tasks_choice::RepositoryChoice,
+    tasks_issue::TaskIssue,
     tasks_state::{Stage, TaskState},
 };
 
@@ -73,6 +74,7 @@ pub(crate) struct TaskRecord {
     pub(crate) project: Option<ProjectId>,
     pub(crate) created_by: String,
     pub(crate) created_at_ms: i64,
+    pub(crate) issue: Option<TaskIssue>,
     pub(crate) fields: Fields,
 }
 
@@ -157,6 +159,8 @@ pub struct Task {
     pub repository: Option<RepositoryId>,
     /// How it was chosen, or why it wasn't yet.
     pub repository_choice: Option<RepositoryChoice>,
+    /// The issue it belongs to in an issue tracker.
+    pub issue: Option<TaskIssue>,
     pub state: TaskState,
     pub blocked: Option<Blocked>,
     pub needs_attention: Option<Attention>,
@@ -175,7 +179,7 @@ pub struct Task {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Comment {
     pub id: CommentId,
-    /// `user` or an agent.
+    /// `user`, `hub`, an agent, or `issue:` and the name of someone who wrote in the issue tracker.
     pub author: String,
     pub text: String,
     pub created_at_ms: i64,

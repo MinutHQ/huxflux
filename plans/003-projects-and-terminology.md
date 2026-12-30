@@ -132,9 +132,10 @@ Linear, Jira, GitHub Issues and others are **issue trackers** behind one standar
 | State | Both. Each tracker state is matched to one of ours, and the user can change the matching. |
 
 - **The user chooses what is brought in:** one issue, or everything that matches a filter.
-- **Only tasks from the tracker are written back.** A leader's own tasks stay in Huxflux unless the user turns on that they are created there too.
-- **What we send:** state, the pull request, and a comment when it is done. Each can be turned off, and permission rules apply.
-- **Changes arrive by webhook** where the hub can be reached, otherwise by asking for what changed since last time, in one request per connection. It stays within a budget, like code hosts.
+- **Only linked tasks are written back.** A task gets its link from an issue, or the user links one that is there. A leader's own tasks stay in Huxflux. Creating them in the tracker too comes later.
+- **Only a side that moved can move the other,** and if both did, the task decides. So nothing goes back and forth.
+- **What we send:** state, a comment with the pull requests when it is done, and what the user writes. Each can be turned off. What agents write is sent only if the user turns it on.
+- **The hub asks for changes,** up to 50 issues in one request, more often where someone works. It stays within a budget, like code hosts. Webhooks come later, for hubs that can be reached.
 - **Text from an issue is not trusted.** It is given to the worker as the task, but can't change rules or limits.
 - **A deleted or closed issue never stops a worker by itself.** The task shows it and the user decides.
 - One test suite runs for every tracker. Linear and Jira are built first, since two show whether the standard is neutral.

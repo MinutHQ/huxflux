@@ -17,6 +17,7 @@ use huxflux_sandboxes::{Kinds, SandboxesService};
 use huxflux_store::{Store, StoreService};
 use huxflux_tasks::TasksListener;
 use huxflux_tools::{Tool, Tools, offer_tools};
+use huxflux_trackers::{Trackers, TrackersService};
 use huxflux_tunnel::Identity;
 use huxflux_web::Web;
 use huxflux_workspaces::Viewers;
@@ -74,6 +75,7 @@ impl Hub {
             huxflux_agents::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
+            huxflux_trackers::MIGRATIONS,
             huxflux_projects::MIGRATIONS,
             huxflux_notifications::MIGRATIONS,
             huxflux_remote::MIGRATIONS,
@@ -93,6 +95,7 @@ impl Hub {
             ways: Ways::default(),
             deciders: Deciders::default(),
             kinds: Kinds::default(),
+            trackers: Trackers::default(),
             remote,
             attempts,
         };
@@ -135,6 +138,13 @@ impl Hub {
         self
     }
 
+    /// Where issues can come from, once the user has connected one.
+    #[must_use]
+    pub fn with_trackers(mut self, trackers: Trackers) -> Self {
+        self.parts.trackers = trackers;
+        self
+    }
+
     /// Who can choose between options, once the user has connected one.
     #[must_use]
     pub fn with_deciders(mut self, deciders: Deciders) -> Self {
@@ -164,6 +174,10 @@ impl Hub {
         let notifications = NotificationsService { store: self.store.clone(), ways: self.parts.ways };
         let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
         let sandboxes = SandboxesService { store: self.store.clone(), kinds: self.parts.kinds };
+        let trackers = TrackersService(huxflux_trackers::Queue {
+            store: self.store.clone(),
+            trackers: self.parts.trackers,
+        });
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
@@ -171,6 +185,7 @@ impl Hub {
             .with(pulls)
             .with(projects)
             .with(placement)
+            .with(trackers)
             .with(attention)
             .with(notifications)
             .with(usage)

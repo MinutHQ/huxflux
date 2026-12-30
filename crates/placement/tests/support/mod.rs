@@ -93,5 +93,5 @@ impl Hub {
 }
 
 pub(crate) fn about(text: &str) -> Asked {
-    Asked { text: text.into(), project: None }
+    Asked { text: text.into(), project: None, is_from_outside: false }
 }

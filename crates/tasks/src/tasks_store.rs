@@ -63,12 +63,14 @@ pub(crate) fn task_row(row: &Row<'_>) -> rusqlite::Result<TaskRecord> {
     let blocked: Option<String> = row.get("blocked")?;
     let choice: Option<String> = row.get("choice")?;
     let needs: Option<String> = row.get("needs")?;
+    let issue: Option<String> = row.get("issue")?;
     Ok(TaskRecord {
         id: id(&row.get::<_, String>("id")?)?,
         number: row.get("number")?,
         project: optional(row, "project")?,
         created_by: row.get("created_by")?,
         created_at_ms: row.get("created_at_ms")?,
+        issue: issue.map(|text| serde_json::from_str(&text)).transpose().map_err(broken)?,
         fields: Fields {
             title: row.get("title")?,
             text: row.get("text")?,
@@ -165,6 +167,19 @@ pub(crate) fn save_fields(connection: &Connection, task: &TaskRecord) -> Result<
         connection.execute(sql, [&id, &needs.to_string()])?;
     }
     Ok(())
+}
+
+pub(crate) fn save_issue(connection: &Connection, task: &TaskRecord) -> Result<()> {
+    let issue = task.issue.as_ref().map(serde_json::to_string).transpose()?;
+    connection.execute("UPDATE tasks SET issue = ?2 WHERE id = ?1", params![task.id.to_string(), issue])?;
+    Ok(())
+}
+
+pub(crate) fn task_with_issue(connection: &Connection, url: &str) -> Result<Option<TaskRecord>> {
+    let sql = format!(
+        "{TASK} WHERE t.issue IS NOT NULL AND json_extract(t.issue, '$.url') = ?1 ORDER BY t.number DESC LIMIT 1"
+    );
+    Ok(many(connection, &sql, [url], task_row)?.pop())
 }
 
 /// Moves a task right in front of another one.

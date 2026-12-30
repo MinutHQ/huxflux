@@ -28,7 +28,7 @@ async fn a_project_with_one_repository_needs_no_question() {
     let hub = hub();
     let (web, api) = (hub.repository("web").await, hub.repository("api").await);
     let project = ProjectId::generate();
-    let asked = Asked { text: "Fix web".into(), project: Some(project) };
+    let asked = Asked { text: "Fix web".into(), project: Some(project), is_from_outside: false };
     assert_eq!(hub.place(asked.clone()).await.repository, Some(web), "it works nowhere yet");
     hub.inner.write(move |tx| set_project_line(tx, project, api, "goal")).await.unwrap();
     let placed = hub.place(asked).await;
@@ -77,4 +77,14 @@ async fn without_a_decider_the_mentioned_and_the_most_used_come_first() {
     assert_eq!((placed.repository, options(&placed)), (None, vec![(api, None), (web, None), (docs, None)]));
     let placed = hub.place(about("Something is slow")).await;
     assert_eq!(options(&placed)[0], (docs, None));
+}
+
+#[tokio::test]
+async fn an_address_that_strangers_wrote_is_only_a_hint() {
+    let hub = hub();
+    let (web, _) = (hub.repository("web").await, hub.repository("api").await);
+    let asked = Asked { is_from_outside: true, ..about("See https://example.com/acme/web/issues/1") };
+    let placed = hub.place(asked).await;
+    assert_eq!(placed.repository, Some(web));
+    assert!(matches!(placed.choice, Some(RepositoryChoice::Likely { .. })), "{placed:?}");
 }

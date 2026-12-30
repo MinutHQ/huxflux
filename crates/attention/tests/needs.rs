@@ -10,8 +10,8 @@ use huxflux_policy::{Action, Attempted, Caller, Level, Scope, Subject, set_level
 use huxflux_protocol::{Failure, GatesDone, Outcome, RUN_GATES, RunGates};
 use huxflux_pulls::{Queue, Step, link_pull};
 use huxflux_tasks::{
-    Assignee, NewTask, assign_task, block_task, check_task, close_task, continue_task, create_task,
-    review_task,
+    Assignee, IssueNews, NewTask, TaskIssue, assign_task, block_task, check_task, close_task, continue_task,
+    create_task, follow_issue, go_on_with_task, review_task,
 };
 use huxflux_tools::{Role, set_role};
 use huxflux_workspaces::remove_workspace;
@@ -207,4 +207,20 @@ async fn urgent_needs_of_several_agents_come_first() {
     assert_eq!(texts, ["one", "two", "no"]);
     world.run(move |tx| send_message(tx, User, ann, said("again"))).await;
     assert_eq!(world.needs().await.len(), 2);
+}
+
+#[tokio::test]
+async fn an_issue_that_is_over_waits_for_a_decision_while_someone_works() {
+    let mut world = World::new().await;
+    let ann = world.worker("ann").await;
+    let id = task(&world, "Paint", ann).await;
+    world.started().await;
+    let issue = TaskIssue { is_gone: true, is_linked: true, ..TaskIssue::default() };
+    let news = IssueNews { issue, ..IssueNews::default() };
+    world.run(move |tx| follow_issue(tx, id, news)).await;
+    let needs = world.needs().await;
+    assert_eq!((needs.len(), needs[0].kind), (1, Kind::Stuck));
+    assert_eq!(needs[0].answer_at, Some(format!("/v1/tasks/{id}/go-on")));
+    world.run(move |tx| go_on_with_task(tx, User, id)).await;
+    assert_eq!(world.needs().await, []);
 }

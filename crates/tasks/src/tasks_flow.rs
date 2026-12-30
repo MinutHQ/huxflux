@@ -114,7 +114,7 @@ pub(crate) fn save_check(tx: &mut Tx<'_>, record: &CheckRecord) -> Result<()> {
 }
 
 /// Without the text, which can be long. `changed` says whether it is worth loading again.
-fn publish(
+pub(crate) fn publish(
     tx: &mut Tx<'_>,
     task: &TaskRecord,
     kind: &'static str,

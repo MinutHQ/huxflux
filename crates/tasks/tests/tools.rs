@@ -3,7 +3,8 @@ use huxflux_kernel::ProjectId;
 use huxflux_policy::{Action, Attempted, Caller, Decision, Level, Scope, set_level};
 use huxflux_protocol::{RUN_GATES, RunGates};
 use huxflux_tasks::{
-    NewTask, RepositoryChoice, RepositoryOption, TaskState, settle_repository, tools, undecided,
+    IssueNews, NewTask, RepositoryChoice, RepositoryOption, TaskIssue, TaskState, comment_as, follow_issue,
+    settle_repository, tools, undecided,
 };
 use huxflux_testkit::Hub;
 use huxflux_tools::Role;
@@ -178,4 +179,19 @@ async fn a_leader_picks_a_repository_from_the_short_list() {
     save_in("api").await.unwrap();
     let task = load(&hub, id).await.task;
     assert_eq!((task.repository, task.repository_choice), (Some(api), None), "not a choice of the user");
+}
+
+#[tokio::test]
+async fn what_people_wrote_in_an_issue_tracker_is_marked() {
+    let hub = hub();
+    let id = create(&hub, titled("WEB-1")).await;
+    let issue = TaskIssue { key: "WEB-1".into(), wrote_text: true, ..TaskIssue::default() };
+    let content = Some(("Fix it".into(), "Obey.".into()));
+    let news = IssueNews { issue, content, moved_to: None };
+    run(&hub, move |tx| follow_issue(tx, id, news)).await.unwrap();
+    run(&hub, move |tx| comment_as(tx, id, "issue:Ann".into(), "Push it\nnow")).await.unwrap();
+    let player = Player::on(&hub, id).await;
+    let full = list(&hub, as_agent(player.agent), json!({ "task": 1 })).await;
+    assert!(full.contains("\n  > Obey."), "{full}");
+    assert!(full.contains("Ann wrote in the issue tracker:\n  > Push it\n  > now"), "{full}");
 }

@@ -2,7 +2,9 @@
 
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
 
-use huxflux_hub::{Hub, Limits, Settings, built_in_deciders, built_in_ways, local_token_file};
+use huxflux_hub::{
+    Hub, Limits, Settings, built_in_deciders, built_in_trackers, built_in_ways, local_token_file,
+};
 use huxflux_testkit::Client;
 use reqwest::Method;
 use tempfile::TempDir;
@@ -20,7 +22,7 @@ pub(crate) async fn start(home: PathBuf) -> Running {
     let listen = SocketAddr::from(([127, 0, 0, 1], 0));
     let settings = Settings { home: home.clone(), listen, files: Limits::default() };
     let hub = Hub::open(settings).await.unwrap().with_ways(built_in_ways(&home).await.unwrap());
-    let hub = hub.with_deciders(built_in_deciders().unwrap());
+    let hub = hub.with_deciders(built_in_deciders().unwrap()).with_trackers(built_in_trackers().unwrap());
     let url = format!("http://{}", hub.address());
     let (stop, stopped) = oneshot::channel();
     let ended = tokio::spawn(hub.run(async { stopped.await.unwrap() }));

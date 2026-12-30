@@ -85,6 +85,9 @@ fn failures(connection: &Connection) -> Result<Vec<Need>> {
     Ok(needs)
 }
 
+const ISSUE_OVER: &str =
+    "Its issue is done, closed or deleted, but a worker is still on it. Close the task or go on.";
+
 fn work(connection: &Connection) -> Result<Vec<Need>> {
     let mut needs = Vec::new();
     for task in tasks(connection, &Filter { needs_attention: true, ..Filter::default() })? {
@@ -102,6 +105,7 @@ fn work(connection: &Connection) -> Result<Vec<Need>> {
             Some(Attention::Repository) => {
                 (Kind::Repository, "Choose the repository it belongs in.".into(), "")
             }
+            Some(Attention::IssueOver) => (Kind::Stuck, ISSUE_OVER.into(), "/go-on"),
             // The agent's own question or request is in the list already.
             Some(Attention::Question | Attention::Approval) | None => continue,
         };
@@ -160,7 +164,11 @@ fn sign_ins(connection: &Connection) -> Result<Vec<Need>> {
     let need = |(host, problem): (String, huxflux_pulls::Trouble)| {
         Need::new(Kind::SignIn, format!("code-host:{host}"), host, problem.message)
     };
-    Ok(signed_out(connection)?.into_iter().map(need).collect())
+    let mut needs: Vec<_> = signed_out(connection)?.into_iter().map(need).collect();
+    for (id, tracker, problem) in huxflux_trackers::signed_out(connection)? {
+        needs.push(Need::new(Kind::SignIn, format!("tracker:{id}"), tracker, problem.message));
+    }
+    Ok(needs)
 }
 
 fn relay(connection: &Connection) -> Result<Vec<Need>> {

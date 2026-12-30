@@ -17,6 +17,8 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 | `set_project_gates`, `project_gates` | The gates of tasks in a project that have none of their own |
 | `undecided`, `settle_repository` | Tasks that wait for a repository, and what [placement](../placement) found |
 | `undo_change` | Puts back the title, text, repository, dependencies or gates |
+| `follow_issue`, `comment_as`, `task_now`, `comments_after` | What [trackers](../trackers) needs to keep a task and its issue in step |
+| `go_on_with_task` | The issue is over, but the user wants the work to go on |
 | `tasks`, `finished_tasks`, `task` | The board, older tasks and one task in full |
 | `passed_gates` | The gates that passed for exactly one revision, as the policy needs them |
 | `TasksListener` | Handles results of gates, and passes everything else on |
@@ -38,6 +40,8 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 - **Nobody starts in a guess.** If the hub only found a likely repository, whoever assigns the task has to name it. What follows from a fact or what the user chose needs no name.
 - **Another text, another choice:** the hub looks again, unless the user chose. An answer about the old text is ignored.
 - **The user can move a worker** to another repository until there are changes. Only leaders choose repositories besides the user.
+- **An issue never takes a task from its worker.** If it is done, closed or deleted, the task asks the user. While they are linked, the title and text are changed in the issue tracker.
+- **Words from an issue tracker are marked** on every line that an agent gets, because anyone may have written them. An address in them is only a hint for the repository.
 - **Late results do nothing.** A check that the task has left is `stopped`.
 - **A block names who solves it:** the leader in a project, otherwise the user. A worker can end only its own.
 - **Who may do what** is in `tasks_access.rs`. A task that an agent can't see seems not to exist.
@@ -45,4 +49,4 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 
 ## Not here yet
 
-Reviews by a leader or another agent, results of earlier tasks in the first message, pull requests, artifacts and tokens on the board, issue trackers. An earlier worker isn't stopped when its task is given to someone else or closed.
+Reviews by a leader or another agent, results of earlier tasks in the first message, pull requests, artifacts and tokens on the board. An earlier worker isn't stopped when its task is given to someone else or closed.

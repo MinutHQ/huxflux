@@ -1,0 +1,32 @@
+[package]
+name = "huxflux-jira"
+description = "Issues in Jira, behind the standard for issue trackers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+huxflux-kernel.workspace = true
+huxflux-store.workspace = true
+huxflux-tasks.workspace = true
+huxflux-trackers.workspace = true
+jiff.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+huxflux-trackerkit.workspace = true
+tokio.workspace = true

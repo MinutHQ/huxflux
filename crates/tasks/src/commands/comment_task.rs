@@ -11,9 +11,14 @@ use crate::{
 /// A note for whoever looks at the task. It wakes nobody. Send the worker a message for that.
 pub fn comment_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, text: &str) -> Result<CommentId> {
     who(tx.connection(), caller)?.must_take_part(&find(tx.connection(), id)?)?;
+    comment_as(tx, id, caller.name(), text)
+}
+
+/// For the hub itself, which knows who wrote it.
+pub fn comment_as(tx: &mut Tx<'_>, id: TaskId, author: String, text: &str) -> Result<CommentId> {
     let comment = Comment {
         id: CommentId::generate(),
-        author: caller.name(),
+        author,
         text: check_remark(text)?,
         created_at_ms: tx.now().as_millisecond(),
     };
@@ -21,7 +26,7 @@ pub fn comment_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, text: &str) -> 
     tx.publish(NewEvent {
         topic: format!("task:{id}"),
         kind: "task.comment_added",
-        actor: Some(caller.name()),
+        actor: Some(comment.author.clone()),
         data: serde_json::to_value(&comment)?,
     })?;
     Ok(comment.id)

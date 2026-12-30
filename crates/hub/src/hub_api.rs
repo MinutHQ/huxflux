@@ -11,6 +11,7 @@ use huxflux_pulls::CodeHosts;
 use huxflux_remote::Remote;
 use huxflux_sandboxes::Kinds;
 use huxflux_tools::Tools;
+use huxflux_trackers::Trackers;
 use huxflux_web::{Failed, Problem, Web};
 use huxflux_workspaces::Viewers;
 use serde::Serialize;
@@ -59,6 +60,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_workbench::routes())
         .merge(huxflux_pulls::routes())
         .merge(huxflux_tasks::routes())
+        .merge(huxflux_trackers::routes())
         .merge(huxflux_projects::routes())
         .merge(huxflux_decisions::routes())
         .merge(huxflux_placement::routes())
@@ -105,6 +107,7 @@ pub(crate) struct Parts {
     pub(crate) ways: Ways,
     pub(crate) deciders: Deciders,
     pub(crate) kinds: Kinds,
+    pub(crate) trackers: Trackers,
     pub(crate) remote: Remote,
     /// Wrong pairing codes, wherever they come from.
     pub(crate) attempts: Arc<Attempts>,
@@ -138,6 +141,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.ways))
         .layer(Extension(parts.deciders))
         .layer(Extension(parts.kinds))
+        .layer(Extension(parts.trackers))
         .layer(Extension(parts.remote))
         .layer(Extension(parts.attempts))
         .layer(Extension(Viewers::default()))

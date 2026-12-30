@@ -48,6 +48,7 @@ impl World {
             huxflux_agents::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
+            huxflux_trackers::MIGRATIONS,
             huxflux_projects::MIGRATIONS,
             huxflux_notifications::MIGRATIONS,
         ];

@@ -132,7 +132,8 @@ impl Player {
         player
     }
 
-    async fn hired(hub: &Hub, id: TaskId) -> Self {
+    /// A new worker, before its first message.
+    pub(crate) async fn hired(hub: &Hub, id: TaskId) -> Self {
         let machine = hub.pair().await;
         let agent = give(hub, User, id, new_worker(machine)).await.unwrap();
         let mut runner = hub.connect(machine).await;

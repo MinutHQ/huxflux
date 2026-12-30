@@ -2,8 +2,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use huxflux_access::Attempts;
 use huxflux_kernel::{Error, Result, hash_secret, is_protected};
-use huxflux_tunnel::{Identity, PublicKey};
+use huxflux_tunnel::{Identity, PublicKey, SignedIn};
 use serde::Serialize;
+use tokio_util::sync::CancellationToken;
 use url::Url;
 use utoipa::ToSchema;
 
@@ -12,6 +13,8 @@ use utoipa::ToSchema;
 pub struct Relay {
     pub url: Url,
     pub(crate) token: String,
+    /// At a relay that asks who somebody is.
+    pub(crate) signed_in: Option<SignedIn>,
 }
 
 impl Relay {
@@ -47,6 +50,8 @@ pub enum State {
         problem: Option<String>,
     },
     Connected,
+    /// The relay asks who the user is. Sign in with `POST /v1/remote/sign-in`.
+    SignedOut,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -55,6 +60,8 @@ pub struct Overview {
     pub relay: Option<String>,
     /// Where apps find this hub at the relay.
     pub hub: Option<String>,
+    /// The email address with which the hub is signed in at the relay.
+    pub account: Option<String>,
     /// Shows an app that it is this hub that answers.
     pub key: PublicKey,
     #[serde(flatten)]
@@ -66,21 +73,38 @@ pub struct Overview {
 pub struct Remote {
     pub(crate) identity: Identity,
     pub(crate) attempts: Arc<Attempts>,
-    state: Arc<Mutex<State>>,
+    /// With the hub's address at the relay that it is about.
+    state: Arc<Mutex<(Option<String>, State)>>,
+    signing_in: Arc<Mutex<CancellationToken>>,
 }
 
 impl Remote {
     /// `attempts` limits wrong pairing codes, together with those that come directly.
     pub fn new(identity: Identity, attempts: Arc<Attempts>) -> Self {
-        Self { identity, attempts, state: Arc::default() }
+        Self { identity, attempts, state: Arc::default(), signing_in: Arc::default() }
     }
 
-    pub fn state(&self) -> State {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    /// `hub` is its address at the relay that is chosen now. The connection may not know about it yet.
+    pub(crate) fn state(&self, hub: Option<&str>) -> State {
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        match hub {
+            hub if hub == state.0.as_deref() => state.1.clone(),
+            Some(_) => State::Connecting { problem: None },
+            None => State::Off,
+        }
+    }
+
+    /// Ends an earlier sign-in that still waits. The new one ends with what this returns.
+    pub(crate) fn next_sign_in(&self) -> CancellationToken {
+        let next = CancellationToken::new();
+        let mut signing_in = self.signing_in.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *signing_in, next.clone()).cancel();
+        next
     }
 
     /// Whether it is different from before.
-    pub(crate) fn set_state(&self, new: State) -> bool {
+    pub(crate) fn set_state(&self, hub: Option<String>, new: State) -> bool {
+        let new = (hub, new);
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let changed = *state != new;
         *state = new;
@@ -102,11 +126,26 @@ mod tests {
 
     #[test]
     fn a_relay_may_be_below_another_address_and_never_learns_more_than_its_token() {
-        let relay = |url| Relay { url: check_url(url).unwrap(), token: "secret".into() };
+        let relay = |url| Relay { url: check_url(url).unwrap(), token: "secret".into(), signed_in: None };
         for url in ["https://example.com/relay", "https://example.com/relay/"] {
             let address = relay(url).address(&["hub"]).unwrap();
             assert_eq!(address.as_str(), "https://example.com/relay/v1/hub");
         }
         assert_ne!(relay("https://example.com").hub(), "secret");
+    }
+
+    #[test]
+    fn what_is_known_about_another_relay_is_not_said_about_this_one() {
+        let identity = Identity::new(&Identity::generate().unwrap()).unwrap();
+        let remote = Remote::new(identity, Arc::default());
+        assert_eq!(remote.state(None), State::Off);
+        assert!(remote.set_state(Some("one".into()), State::Connected));
+        assert!(!remote.set_state(Some("one".into()), State::Connected));
+        assert_eq!(remote.state(Some("one")), State::Connected);
+        assert_eq!(remote.state(Some("two")), State::Connecting { problem: None });
+        assert_eq!(remote.state(None), State::Off);
+        let first = remote.next_sign_in();
+        let second = remote.next_sign_in();
+        assert!(first.is_cancelled() && !second.is_cancelled());
     }
 }

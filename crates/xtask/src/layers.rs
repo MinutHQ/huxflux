@@ -17,6 +17,7 @@ const HUB_SIDE: &[&str] = &[
     "policy",
     "profiles",
     "access",
+    "remote",
     "decisions",
     "tools",
     "plugins",
@@ -33,7 +34,6 @@ const HUB_SIDE: &[&str] = &[
     "placement",
     "attention",
     "notifications",
-    "remote",
     "connections",
     // Behind the code host standard, so only the hub may know it.
     "github",

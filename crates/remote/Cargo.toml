@@ -20,6 +20,7 @@ anyhow.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 futures-util.workspace = true
+gethostname = "1"
 huxflux-access.workspace = true
 huxflux-kernel.workspace = true
 huxflux-policy.workspace = true

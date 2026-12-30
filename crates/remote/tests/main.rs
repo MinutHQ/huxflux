@@ -4,5 +4,6 @@
 mod add_key;
 mod create_link;
 mod pair_app;
+mod sign_in;
 mod support;
 mod use_relay;

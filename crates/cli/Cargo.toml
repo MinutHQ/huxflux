@@ -51,6 +51,8 @@ url.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
+axum.workspace = true
+huxflux-relay.workspace = true
 huxflux-tools.workspace = true
 huxflux-testkit.workspace = true
 tempfile.workspace = true

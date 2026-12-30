@@ -1,22 +1,47 @@
 use huxflux_kernel::{ClientId, Error, Result};
-use huxflux_tunnel::PublicKey;
-use rusqlite::{Connection, OptionalExtension, params};
+use huxflux_tunnel::{PublicKey, SignedIn};
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use url::Url;
 
 use crate::remote_model::{Relay, check_url};
 
 pub(crate) fn relay(connection: &Connection) -> Result<Option<Relay>> {
-    let sql = "SELECT url, token FROM remote_relay";
-    let row = connection.query_row(sql, [], |row| Ok((row.get::<_, String>(0)?, row.get(1)?))).optional()?;
-    row.map(|(url, token)| Ok(Relay { url: check_url(&url)?, token })).transpose()
+    let sql = "SELECT url, token, refresh, account FROM remote_relay";
+    let read = |row: &Row<'_>| {
+        let signed_in: (Option<String>, Option<String>) = (row.get(2)?, row.get(3)?);
+        Ok((row.get::<_, String>(0)?, row.get(1)?, signed_in))
+    };
+    let Some((url, token, signed_in)) = connection.query_row(sql, [], read).optional()? else {
+        return Ok(None);
+    };
+    let signed_in = signed_in.0.zip(signed_in.1).map(|(refresh, account)| SignedIn { refresh, account });
+    Ok(Some(Relay { url: check_url(&url)?, token, signed_in }))
 }
 
 pub(crate) fn save_relay(connection: &Connection, relay: Option<&Relay>) -> Result<()> {
     connection.execute("DELETE FROM remote_relay", [])?;
-    if let Some(Relay { url, token }) = relay {
-        let sql = "INSERT INTO remote_relay (only_one, url, token) VALUES (1, ?1, ?2)";
-        connection.execute(sql, params![url.as_str(), token])?;
+    if let Some(Relay { url, token, signed_in }) = relay {
+        let sql = "INSERT INTO remote_relay (only_one, url, token, refresh, account)
+             VALUES (1, ?1, ?2, ?3, ?4)";
+        let refresh = signed_in.as_ref().map(|signed_in| &signed_in.refresh);
+        let account = signed_in.as_ref().map(|signed_in| &signed_in.account);
+        connection.execute(sql, params![url.as_str(), token, refresh, account])?;
     }
     Ok(())
+}
+
+/// Changes nothing if the user has chosen another relay or signed in since.
+pub(crate) fn set_signed_out(connection: &Connection, relay: &Relay, signed_out: bool) -> Result<()> {
+    let sql = "UPDATE remote_relay SET signed_out = ?1 WHERE token = ?2 AND refresh IS ?3";
+    let refresh = relay.signed_in.as_ref().map(|signed_in| &signed_in.refresh);
+    connection.execute(sql, params![signed_out, relay.token, refresh])?;
+    Ok(())
+}
+
+pub(crate) fn signed_out(connection: &Connection) -> Result<Option<Url>> {
+    let sql = "SELECT url FROM remote_relay WHERE signed_out";
+    let url: Option<String> = connection.query_row(sql, [], |row| row.get(0)).optional()?;
+    url.map(|url| check_url(&url)).transpose()
 }
 
 pub(crate) fn client_of(connection: &Connection, key: PublicKey) -> Result<Option<ClientId>> {

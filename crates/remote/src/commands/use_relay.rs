@@ -19,7 +19,7 @@ pub fn use_relay(tx: &mut Tx<'_>, caller: Caller, url: Option<&str>) -> Result<(
         return Ok(());
     }
     let relay = match url {
-        Some(url) => Some(Relay { url, token: Token::generate("hub")?.reveal().to_owned() }),
+        Some(url) => Some(Relay { url, token: Token::generate("hub")?.reveal().to_owned(), signed_in: None }),
         None => None,
     };
     remote_store::save_relay(tx.connection(), relay.as_ref())?;

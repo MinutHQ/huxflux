@@ -5,6 +5,7 @@ use huxflux_kernel::Result;
 use huxflux_policy::waiting_requests;
 use huxflux_projects::waiting_projects;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
+use huxflux_remote::signed_out as relay_signed_out;
 use huxflux_tasks::{Attention, Filter, tasks};
 use huxflux_tools::{Role, role};
 use rusqlite::Connection;
@@ -15,7 +16,7 @@ use crate::attention_model::{Kind, Need, asked};
 type Source = fn(&Connection) -> Result<Vec<Need>>;
 
 pub(crate) const SOURCES: &[Source] =
-    &[approvals, questions, usage_limits, failures, work, led_work, sign_ins, pull_requests];
+    &[approvals, questions, usage_limits, failures, work, led_work, sign_ins, relay, pull_requests];
 
 fn approvals(connection: &Connection) -> Result<Vec<Need>> {
     let need = |request: huxflux_policy::Request| Need {
@@ -160,6 +161,19 @@ fn sign_ins(connection: &Connection) -> Result<Vec<Need>> {
         Need::new(Kind::SignIn, format!("code-host:{host}"), host, problem.message)
     };
     Ok(signed_out(connection)?.into_iter().map(need).collect())
+}
+
+fn relay(connection: &Connection) -> Result<Vec<Need>> {
+    let need = |relay: url::Url| Need {
+        answer_at: Some("/v1/remote/sign-in".into()),
+        ..Need::new(
+            Kind::SignIn,
+            format!("relay:{relay}"),
+            relay.host_str().unwrap_or_default(),
+            "Sign in to this relay. Until then, your apps can reach this hub only in its own network.",
+        )
+    };
+    Ok(relay_signed_out(connection)?.into_iter().map(need).collect())
 }
 
 fn pull_requests(connection: &Connection) -> Result<Vec<Need>> {

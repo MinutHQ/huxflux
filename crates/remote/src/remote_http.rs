@@ -11,6 +11,7 @@ use crate::{
     commands::{add_key::add_key, create_link::create_link, pair_app::pair_app, use_relay::use_relay},
     remote_model::{Overview, Remote},
     remote_queries,
+    remote_sign_in::{self, Started},
 };
 
 /// These need `require_client` and an `Extension` with the hub's `Remote`.
@@ -18,6 +19,7 @@ pub fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new()
         .routes(routes!(overview))
         .routes(routes!(set_relay))
+        .routes(routes!(start_sign_in))
         .routes(routes!(link))
         .routes(routes!(key))
 }
@@ -38,6 +40,15 @@ pub(crate) fn pairing_routes(web: Web, remote: Remote, key: PublicKey) -> Router
 struct UseRelay {
     /// Such as `https://relay.example.com`. Without one, the hub can be reached only in its own network.
     relay: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct RelaySignIn {
+    /// The user opens it in any browser.
+    address: String,
+    /// The page there shows the same one.
+    code: String,
+    expires_at_ms: i64,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -83,6 +94,18 @@ async fn set_relay(
     Body(UseRelay { relay }, command): Body<UseRelay>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| use_relay(tx, caller, relay.as_deref())).await
+}
+
+/// Sign in to a relay that asks who the user is. The hub waits for the user and then connects by itself.
+#[utoipa::path(post, path = "/v1/remote/sign-in", tag = "remote", responses((status = 200, body = RelaySignIn)))]
+async fn start_sign_in(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(remote): Extension<Remote>,
+    _: Command,
+) -> Result<Json<RelaySignIn>, Failed> {
+    let Started { address, code, expires_at_ms } = remote_sign_in::start(web, &remote, caller).await?;
+    Ok(Json(RelaySignIn { address: address.into(), code, expires_at_ms }))
 }
 
 /// Create a link that adds an app from anywhere. It works once, for ten minutes.

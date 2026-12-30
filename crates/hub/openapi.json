@@ -3260,6 +3260,36 @@
         }
       }
     },
+    "/v1/remote/sign-in": {
+      "post": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "Sign in to a relay that asks who the user is. The hub waits for the user and then connects by itself.",
+        "operationId": "start_sign_in",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelaySignIn"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/repositories": {
       "get": {
         "tags": [
@@ -9755,6 +9785,28 @@
           }
         }
       },
+      "RelaySignIn": {
+        "type": "object",
+        "required": [
+          "address",
+          "code",
+          "expires_at_ms"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The user opens it in any browser."
+          },
+          "code": {
+            "type": "string",
+            "description": "The page there shows the same one."
+          },
+          "expires_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Remote": {
         "allOf": [
           {
@@ -9766,6 +9818,13 @@
               "key"
             ],
             "properties": {
+              "account": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The email address with which the hub is signed in at the relay."
+              },
               "hub": {
                 "type": [
                   "string",
@@ -9835,6 +9894,21 @@
                 "type": "string",
                 "enum": [
                   "connected"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The relay asks who the user is. Sign in with `POST /v1/remote/sign-in`.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "signed_out"
                 ]
               }
             }
@@ -11222,6 +11296,13 @@
                   "key"
                 ],
                 "properties": {
+                  "account": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The email address with which the hub is signed in at the relay."
+                  },
                   "hub": {
                     "type": [
                       "string",

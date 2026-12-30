@@ -4,6 +4,7 @@ mod cli_api;
 mod cli_link;
 mod cli_pairing;
 mod cli_processes;
+mod cli_remote;
 mod cli_sandboxes;
 mod cli_settings;
 
@@ -21,6 +22,7 @@ use crate::{
     cli_api::HubApi,
     cli_link::Link,
     cli_processes::{GRACE, start},
+    cli_remote::use_relay,
     cli_settings::{Arguments, Command, Settings},
 };
 
@@ -71,7 +73,7 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
         Command::Remote { relay, page } => {
             let hub = HubApi::on_this_computer(&settings).await?;
             if let Some(relay) = relay {
-                return hub.use_relay(Some(relay).filter(|relay| relay != "off")).await;
+                return use_relay(&hub, relay).await;
             }
             ensure!(page.as_ref().is_none_or(is_protected), "the address of the page must start with https");
             let mut link = hub.create_link().await?;

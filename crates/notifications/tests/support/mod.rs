@@ -39,6 +39,7 @@ impl World {
             huxflux_policy::MIGRATIONS,
             huxflux_profiles::MIGRATIONS,
             huxflux_access::MIGRATIONS,
+            huxflux_remote::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_sandboxes::MIGRATIONS,
             huxflux_files::MIGRATIONS,

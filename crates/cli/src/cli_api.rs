@@ -30,6 +30,24 @@ struct CreatedLink {
     link: String,
 }
 
+#[derive(Deserialize)]
+struct Snapshot<T> {
+    data: T,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Remote {
+    pub(crate) state: String,
+    pub(crate) problem: Option<String>,
+    pub(crate) account: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct RelaySignIn {
+    pub(crate) address: String,
+    pub(crate) code: String,
+}
+
 #[derive(Debug, Deserialize)]
 struct Paired {
     token: String,
@@ -105,6 +123,24 @@ impl HubApi {
 
     pub(crate) async fn use_relay(&self, relay: Option<String>) -> anyhow::Result<()> {
         self.send("v1/remote", &json!({ "relay": relay })).await.map(drop)
+    }
+
+    /// Whether the hub can be reached through its relay.
+    pub(crate) async fn remote(&self) -> anyhow::Result<Remote> {
+        let mut request = self.request(Method::GET, "v1/remote").timeout(PATIENCE);
+        if let Some(token) = &self.token {
+            request = request.bearer_auth(token);
+        }
+        let response = request.send().await.context("the hub can't be reached")?;
+        if !response.status().is_success() {
+            bail!(explain(response).await);
+        }
+        let Snapshot { data } = response.json().await?;
+        Ok(data)
+    }
+
+    pub(crate) async fn sign_in(&self) -> anyhow::Result<RelaySignIn> {
+        self.post("v1/remote/sign-in", &json!({})).await
     }
 
     async fn post<T: DeserializeOwned>(&self, path: &str, content: &Value) -> anyhow::Result<T> {

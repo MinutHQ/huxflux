@@ -3,13 +3,14 @@
 use std::{convert::Infallible, future::pending, sync::Arc, time::Duration};
 
 use axum::Router;
-use futures_util::StreamExt;
-use huxflux_kernel::{Error, Result, Retry};
+use futures_util::{SinkExt, StreamExt};
+use huxflux_kernel::{Error, ErrorKind, Result, Retry};
 use huxflux_protocol::Event;
 use huxflux_store::{NewEvent, Store};
-use huxflux_tunnel::{Socket, bytes, dial};
+use huxflux_tunnel::{Session, Socket, bytes, dial, dial_as_hub};
 use huxflux_web::Web;
 use reqwest::{Client, redirect::Policy};
+use serde_json::json;
 use tokio::{
     select,
     sync::{
@@ -25,6 +26,7 @@ use crate::{
     commands::use_relay::RELAY_SET,
     remote_connection::serve_app,
     remote_model::{Relay, Remote, State},
+    remote_sign_in::own_name,
     remote_store,
 };
 
@@ -52,17 +54,25 @@ pub async fn serve(web: Web, remote: Remote, api: Router) {
     }
 }
 
+pub(crate) fn http() -> Result<Client> {
+    Client::builder().redirect(Policy::none()).build().map_err(Error::internal)
+}
+
 async fn follow_choice(web: Web, remote: Remote, api: Router) -> Result<()> {
-    let http = Client::builder().redirect(Policy::none()).build().map_err(Error::internal)?;
-    let host = Host { web, remote, api, http, room: Arc::new(Semaphore::new(CONNECTIONS)) };
+    let host = Host { web, remote, api, http: http()?, room: Arc::new(Semaphore::new(CONNECTIONS)) };
     let mut events = host.web.store.subscribe();
     let mut relay = host.web.store.read(remote_store::relay).await?;
     loop {
         // Whatever is dropped here ends the connections of all apps.
-        relay = select! {
+        let next = select! {
             other = another_choice(&host.web.store, &mut events, relay.as_ref()) => other?,
             never = host.keep_connected(relay.as_ref()) => match never {},
         };
+        if let Some(session) = relay.as_ref().and_then(|relay| host.session(relay)) {
+            // Nobody needs it any more. If the relay can't be reached, it forgets it by itself later.
+            host.web.tasks.spawn(async move { session.end().await.ok() });
+        }
+        relay = next;
     }
 }
 
@@ -87,30 +97,45 @@ async fn another_choice(
 }
 
 impl Host {
+    fn session(&self, relay: &Relay) -> Option<Session> {
+        let refresh = relay.signed_in.as_ref()?.refresh.clone();
+        Some(Session::new(self.http.clone(), relay.url.clone(), refresh))
+    }
+
     async fn keep_connected(&self, relay: Option<&Relay>) -> Infallible {
         let Some(relay) = relay else {
-            self.tell(State::Off).await;
+            self.tell(None, State::Off).await;
             loop {
                 pending::<()>().await;
             }
         };
         let mut apps = JoinSet::new();
         let mut retry = Retry::default();
-        self.tell(State::Connecting { problem: None }).await;
+        let session = self.session(relay);
+        self.tell(Some(relay), State::Connecting { problem: None }).await;
         loop {
             let started = Instant::now();
-            let ended = self.listen(relay, &mut apps).await;
-            let problem = ended.err().map(|error| error.message().to_owned());
-            tracing::debug!(problem, "no connection to the relay");
-            self.tell(State::Connecting { problem }).await;
+            let ended = self.listen(relay, session.as_ref(), &mut apps).await;
             // Apps that are connected already go on in the meantime.
-            sleep(retry.after(started.elapsed())).await;
+            let wait = match ended {
+                Err(error) if error.kind() == ErrorKind::Unauthenticated => {
+                    self.tell(Some(relay), State::SignedOut).await;
+                    retry.much_later()
+                }
+                ended => {
+                    let problem = ended.err().map(|error| error.message().to_owned());
+                    tracing::debug!(problem, "no connection to the relay");
+                    self.tell(Some(relay), State::Connecting { problem }).await;
+                    retry.after(started.elapsed())
+                }
+            };
+            sleep(wait).await;
         }
     }
 
-    async fn listen(&self, relay: &Relay, apps: &mut JoinSet<()>) -> Result<()> {
-        let mut socket = dial(&self.http, relay.address(&["hub"])?, Some(&relay.token)).await?;
-        self.tell(State::Connected).await;
+    async fn listen(&self, relay: &Relay, session: Option<&Session>, apps: &mut JoinSet<()>) -> Result<()> {
+        let mut socket = self.connect(relay, session).await?;
+        self.tell(Some(relay), State::Connected).await;
         while let Some(connection) = next(&mut socket).await {
             // Forgets those that have ended.
             while apps.try_join_next().is_some() {}
@@ -132,11 +157,36 @@ impl Host {
         Ok(())
     }
 
-    async fn tell(&self, state: State) {
-        if !self.remote.set_state(state.clone()) {
+    async fn connect(&self, relay: &Relay, session: Option<&Session>) -> Result<Socket> {
+        let address = relay.address(&["hub"])?;
+        let Some(session) = session else {
+            return dial_as_hub(&self.http, address, &relay.token, None).await;
+        };
+        let access = session.access().await?;
+        let mut socket = match dial_as_hub(&self.http, address.clone(), &relay.token, Some(&access)).await {
+            Err(error) if error.kind() == ErrorKind::Unauthenticated => {
+                let access = session.renew(&access).await?;
+                dial_as_hub(&self.http, address, &relay.token, Some(&access)).await?
+            }
+            socket => socket?,
+        };
+        // Only a relay that knows the user hears this, so that they can choose between their hubs.
+        let about = json!({ "name": own_name(), "version": env!("CARGO_PKG_VERSION") });
+        socket.send(Message::text(about.to_string())).await?;
+        Ok(socket)
+    }
+
+    async fn tell(&self, relay: Option<&Relay>, state: State) {
+        if !self.remote.set_state(relay.map(Relay::hub), state.clone()) {
             return;
         }
+        let relay = relay.cloned();
         let told = self.web.store.write(move |tx| {
+            if let Some(relay) = &relay
+                && matches!(state, State::SignedOut | State::Connected)
+            {
+                remote_store::set_signed_out(tx.connection(), relay, state == State::SignedOut)?;
+            }
             let data = serde_json::to_value(&state)?;
             tx.publish(NewEvent { topic: "remote".into(), kind: "remote.changed", actor: None, data })
         });

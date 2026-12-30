@@ -16,6 +16,7 @@ For a hub it is a push service like that of a browser. It runs apart from the [r
 | Answer | Meaning |
 |---|---|
 | 201 | Apple or Google has accepted it. Whether the phone shows it, nobody learns |
+| 200 with `push-skipped` | Not sent, because the phone has had three silent messages within an hour. Nothing has to be done. The hub notes it in its log |
 | 404, 410 | The phone is gone, with the reason of Apple or Google. The address is deleted |
 | 429 with `Retry-After` | Later: too many messages, a problem at Apple or Google, or one with the publisher's key |
 | 403 | Not signed by the hub that the phone named |
@@ -34,7 +35,7 @@ For a hub it is a push service like that of a browser. It runs apart from the [r
 | A newer message about the same thing | Replaces the older one | The app does that |
 | Taking back | Silent, at most three an hour, not kept | Silent |
 
-**Taking back isn't reliable on an iPhone.** [Apple says](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app) that silent messages have low priority, may be held back and aren't guaranteed, and advises at most two or three an hour. If the user has closed the app by force, they never arrive. So the app also has to clean up whenever it runs. This program drops what goes beyond three an hour. Apple doesn't keep them for a phone that is off, because they could push out a message that the user has to see.
+**Taking back isn't reliable on an iPhone.** [Apple says](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app) that silent messages have low priority, may be held back and aren't guaranteed, and advises at most two or three an hour. If the user has closed the app by force, they never arrive. So the app also has to clean up whenever it runs. This program leaves out what goes beyond three an hour, and tells the hub. Apple doesn't keep them for a phone that is off, because they could push out a message that the user has to see.
 
 ## Limits
 

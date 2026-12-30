@@ -4,6 +4,8 @@ use huxflux_kernel::{Error, Result};
 use huxflux_notifications::Failure;
 use reqwest::{Client, RequestBuilder, Response, StatusCode, header::RETRY_AFTER, redirect::Policy};
 
+/// With a success, it says that nothing was sent. Only our own push service does that.
+const SKIPPED: &str = "push-skipped";
 const LONGEST: Duration = Duration::from_secs(6);
 
 pub(crate) fn client() -> Result<Client> {
@@ -24,6 +26,9 @@ fn judge(response: &Response) -> Result<(), Failure> {
     let status = response.status();
     let message = format!("The other side answered {status}.");
     match status {
+        _ if status.is_success() && response.headers().contains_key(SKIPPED) => {
+            Err(Failure::Skipped { message: "The push service has sent too many lately.".into() })
+        }
         _ if status.is_success() => Ok(()),
         StatusCode::NOT_FOUND | StatusCode::GONE => Err(Failure::Gone),
         StatusCode::REQUEST_TIMEOUT | StatusCode::TOO_MANY_REQUESTS => {

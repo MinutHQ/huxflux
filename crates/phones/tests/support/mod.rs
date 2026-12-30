@@ -190,6 +190,7 @@ pub(crate) fn outcome(result: Result<(), Failure>) -> String {
         Failure::Later { after_ms, .. } => {
             format!("again after {}", after_ms.unwrap_or_default() / 1000)
         }
+        Failure::Skipped { .. } => "skipped".into(),
         Failure::Refused { .. } => "given up".into(),
     }
 }

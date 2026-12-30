@@ -67,6 +67,14 @@ pub(crate) struct Push {
     pub(crate) content: Vec<u8>,
 }
 
+/// What happened to a push that needs nothing more from the hub.
+pub(crate) enum Passed {
+    /// Apple or Google has it.
+    On,
+    /// It was silent, and the phone has had too many of those.
+    Skipped,
+}
+
 /// Why a push went nowhere, as the hub needs to know it.
 #[derive(Debug)]
 pub(crate) enum NotSent {
@@ -127,7 +135,7 @@ impl Phones {
         self.0.store.remove(hash(&[address.as_bytes()])).await
     }
 
-    pub(crate) async fn push(&self, address: &str, push: Push) -> Result<(), NotSent> {
+    pub(crate) async fn push(&self, address: &str, push: Push) -> Result<Passed, NotSent> {
         let Inner { secret, store, clock, counters, repeats, url, .. } = &*self.0;
         let (row, now) = (hash(&[address.as_bytes()]), clock.now_ms());
         let phone = store.find(row).await?.ok_or(NotSent::Unknown)?;
@@ -148,20 +156,20 @@ impl Phones {
             count(Counted::Unproven)?;
         }
         count(Counted::All)?;
-        let is_apple = phone.app.platform == Platform::Apple;
-        if silent && is_apple && counters.count(Counted::Silent(row), now).is_err() {
-            // More would only make Apple hold back the others, and nothing important is silent.
-            return Ok(());
-        }
-
         let same = push.repeat.as_ref().map_or(push.content.as_slice(), |repeat| repeat.as_bytes());
         let id = hash(&[&row, same]);
         match repeats.start(id, now) {
-            Seen::Sent => return Ok(()),
+            Seen::Sent => return Ok(Passed::On),
             Seen::Sending => {
                 return Err(NotSent::Later { reason: "It is being sent already.".into(), after_s: 10 });
             }
             Seen::New => {}
+        }
+        let is_apple = phone.app.platform == Platform::Apple;
+        if silent && is_apple && counters.count(Counted::Silent(row), now).is_err() {
+            // More would only make Apple hold back the others, and nothing important is silent.
+            repeats.finish(&id, false);
+            return Ok(Passed::Skipped);
         }
         let content = BASE64_URL_SAFE_NO_PAD.encode(&push.content);
         let message = Message { content, urgency: push.urgency, keep_s: push.keep_s, topic: push.topic };
@@ -172,7 +180,8 @@ impl Phones {
             phones.0.repeats.finish(&id, result.is_ok());
             result
         });
-        sending.await.map_err(|error| NotSent::Broken(Error::internal(error)))?
+        sending.await.map_err(|error| NotSent::Broken(Error::internal(error)))??;
+        Ok(Passed::On)
     }
 
     async fn pass_on(

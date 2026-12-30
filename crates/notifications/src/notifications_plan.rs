@@ -179,6 +179,11 @@ pub(crate) fn settle(tx: &mut Tx<'_>, id: NotificationId, result: Result<(), Fai
             None
         }
         Err(Failure::Gone) => return remove(tx, message.device),
+        Err(Failure::Skipped { message: reason }) => {
+            tracing::info!("a notification was left out: {reason}");
+            notifications_store::remove_message(tx.connection(), id)?;
+            None
+        }
         Err(Failure::Later { message: problem, after_ms }) if message.attempts < MAX_ATTEMPTS => {
             if !is_take_back {
                 message.state = MessageState::Planned;

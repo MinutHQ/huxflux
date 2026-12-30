@@ -18,6 +18,7 @@ The cryptography comes from `aws-lc-rs`, which the hub uses for TLS as well. Onl
 ## Rules
 
 - A redirect is never followed, because it leads to an address that nobody checked.
+- A success with `push-skipped` means that the service left the message out. It isn't tried again, and the user sees no problem.
 - 404 and 410 mean that the device is gone. 408, 429 and 5xx are tried again, after `Retry-After` if there is one. Everything else is final.
 - A webhook gets `webhook-id` with `:taken_back` at its end for the second message about the same thing.
 

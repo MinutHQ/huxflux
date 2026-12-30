@@ -16,7 +16,7 @@ use tokio::net::TcpListener;
 
 use crate::{
     phones_platform::Urgency,
-    phones_service::{NewPhone, NotSent, Phones, Push},
+    phones_service::{NewPhone, NotSent, Passed, Phones, Push},
 };
 
 /// What is on its way when the program stops has this long.
@@ -25,6 +25,8 @@ pub const GRACE: Duration = Duration::from_secs(8);
 const LARGEST: usize = 2_918;
 /// The salt, the size, a key and the end. Whatever is shorter isn't encrypted.
 const SMALLEST: usize = 103;
+/// Other senders see only a success, and a hub sees that nothing was sent.
+const SKIPPED: &str = "push-skipped";
 const KEY_LENGTH_AT: usize = 20;
 /// As long as Google keeps a message.
 const LONGEST_S: u32 = 28 * 24 * 60 * 60;
@@ -63,9 +65,16 @@ async fn push(
     Path(address): Path<String>,
     headers: HeaderMap,
     content: Bytes,
-) -> Result<StatusCode, Refused> {
-    phones.push(&address, read(&headers, content)?).await?;
-    Ok(StatusCode::CREATED)
+) -> Result<Response, Refused> {
+    Ok(match phones.push(&address, read(&headers, content)?).await? {
+        Passed::On => StatusCode::CREATED.into_response(),
+        // Not an error, because senders try again after those or forget the phone.
+        Passed::Skipped => {
+            let message = "Not sent. The phone has had three silent messages within an hour.";
+            let body = Json(json!({ "skipped": { "code": "too_many_silent", "message": message } }));
+            (StatusCode::OK, [(SKIPPED, "too_many_silent")], body).into_response()
+        }
+    })
 }
 
 fn read(headers: &HeaderMap, content: Bytes) -> Result<Push, Refused> {

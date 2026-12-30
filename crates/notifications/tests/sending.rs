@@ -148,6 +148,26 @@ async fn a_device_that_never_answers_is_given_up() {
 }
 
 #[tokio::test]
+async fn what_a_service_leaves_out_is_neither_repeated_nor_a_problem() {
+    let mut world = World::new().await;
+    world.phone("one").await;
+    let ann = world.worker("ann").await;
+    let question = world.asks(ann, "Which?").await;
+    world.settle().await;
+    world.clock.advance(MOMENT);
+    world.settle().await;
+    world.phones.fail([Failure::Skipped { message: "too many".into() }]);
+    world.answer(question).await;
+    for _ in 0..3 {
+        world.pass(HOUR).await;
+    }
+    let heard = world.phones.heard("one");
+    assert_eq!(heard.iter().filter(|text| *text == "(taken back)").count(), 1, "{heard:?}");
+    assert_eq!(world.devices().await[0].problem, None);
+    assert_eq!(world.settle().await, None);
+}
+
+#[tokio::test]
 async fn a_restart_repeats_nothing_and_misses_nothing() {
     let mut world = World::new().await;
     world.phone("one").await;

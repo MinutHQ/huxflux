@@ -52,6 +52,7 @@ async fn only_the_device_can_read_what_is_sent() {
 #[tokio::test]
 async fn the_reply_decides_what_happens_next() {
     for (status, header, expected) in [
+        (200, Some(("push-skipped", "too_many_silent".to_owned())), "skipped"),
         (404, None, "gone"),
         (410, None, "gone"),
         (429, Some(("retry-after", "120".to_owned())), "later 120000"),
@@ -64,6 +65,7 @@ async fn the_reply_decides_what_happens_next() {
             Failure::Gone => "gone".to_owned(),
             Failure::Later { after_ms: Some(ms), .. } => format!("later {ms}"),
             Failure::Later { .. } => "later".into(),
+            Failure::Skipped { .. } => "skipped".into(),
             Failure::Refused { .. } => "refused".into(),
         };
         assert_eq!(found, expected, "{status}");

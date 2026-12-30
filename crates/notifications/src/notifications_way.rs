@@ -44,6 +44,8 @@ pub enum Failure {
     Gone,
     /// Trying again can work, at the earliest after this time.
     Later { message: String, after_ms: Option<i64> },
+    /// The service left it out on purpose, and says so. That is no problem, and nothing is tried again.
+    Skipped { message: String },
     /// Trying again doesn't help.
     Refused { message: String },
 }

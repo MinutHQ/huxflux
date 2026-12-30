@@ -65,10 +65,15 @@ async fn taking_back_is_silent_and_never_pushes_out_what_the_user_has_to_see() {
     assert_eq!((header("apns-expiration"), header("apns-collapse-id")), ("0", ""));
     assert_eq!(request.json()["aps"], json!({ "content-available": 1 }));
 
-    for _ in 0..5 {
-        iphone.take_back().await.unwrap();
+    iphone.take_back().await.unwrap();
+    let id = NotificationId::generate();
+    let last = Content::TakeBack { id };
+    iphone.send(id, &last).await.unwrap();
+    for _ in 0..3 {
+        assert_eq!(outcome(iphone.take_back().await), "skipped", "Apple advises at most three each hour");
+        assert_eq!(outcome(iphone.send(id, &last).await), "sent", "this one was");
     }
-    assert_eq!(world.apple.received().len(), 3, "Apple advises at most three each hour");
+    assert_eq!(world.apple.received().len(), 3);
     iphone.show().await.unwrap();
     assert_eq!(world.apple.last().header("apns-push-type"), "alert");
     world.clock.advance(Duration::from_mins(21));

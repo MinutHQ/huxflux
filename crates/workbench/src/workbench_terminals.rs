@@ -54,6 +54,15 @@ enum Reach {
     Everything,
 }
 
+impl Reach {
+    fn limits(self, of_agent: Limits) -> Limits {
+        match self {
+            Self::Agent => of_agent,
+            Self::Everything => Limits::as_you(),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, ToSchema)]
 struct TerminalInput {
     /// As a terminal sends it: Enter is `\r`, and Ctrl-C is `\u0003`.
@@ -98,10 +107,7 @@ async fn open(
 ) -> Result<Json<Terminal>, Failed> {
     let huxflux_web::Body(NewTerminal { size, reach }, _) = body;
     let place = Place::find(&web, live, caller, workspace).await?;
-    let limits = match reach {
-        Reach::Agent => place.limits.clone(),
-        Reach::Everything => Limits::as_you(),
-    };
+    let limits = reach.limits(place.limits.clone());
     let content = OpenTerminal { id: TerminalId::generate(), workspace, limits, size: checked(size)? };
     Ok(Json(place.ask(OPEN_TERMINAL, &content, PATIENCE).await?))
 }
@@ -175,4 +181,23 @@ fn checked(size: TerminalSize) -> Result<TerminalSize> {
         return Ok(size);
     }
     Err(Error::invalid("invalid_size", "A terminal has 1 to 1000 columns and rows."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_users_own_words_give_a_terminal_more_than_the_agent_has() {
+        let limits = |reach: &str| {
+            let text = format!(r#"{{ "size": {{ "columns": 80, "rows": 24 }}{reach} }}"#);
+            let new: NewTerminal = serde_json::from_str(&text).unwrap();
+            new.reach.limits(Limits::default())
+        };
+        assert_ne!(Limits::default(), Limits::as_you());
+        for reach in ["", r#", "reach": "agent""#] {
+            assert_eq!(limits(reach), Limits::default(), "{reach}");
+        }
+        assert_eq!(limits(r#", "reach": "everything""#), Limits::as_you());
+    }
 }

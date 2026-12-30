@@ -11,7 +11,7 @@ use huxflux_kernel::{CommandId, Error, ErrorKind, Result};
 use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES,
     KnownHarness, KnownHarnesses, MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE,
-    RemoveWorkspace, RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
+    RUN_GATES, RemoveWorkspace, RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
 };
 use huxflux_watcher::Watcher;
 use serde::{Serialize, de::DeserializeOwned};
@@ -233,6 +233,10 @@ impl Runner {
                 let fetch: FetchFile = content(&kind, data)?;
                 let runner = self.clone();
                 self.in_background(id, async move { runner.fetch_file(fetch).await });
+            }
+            RUN_GATES => {
+                let (run, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
+                self.in_background(id, async move { workspaces.run_gates(run).await });
             }
             START_TURN => self.agents.start(id, content(&kind, data)?)?,
             SEND_INPUT => {

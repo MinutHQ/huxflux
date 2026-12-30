@@ -10,6 +10,7 @@
 mod changes;
 mod connection;
 mod files;
+mod gates;
 mod hux;
 mod lines;
 mod merge;

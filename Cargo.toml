@@ -25,6 +25,7 @@ huxflux-policy = { path = "crates/policy" }
 huxflux-pulls = { path = "crates/pulls" }
 huxflux-runner = { path = "crates/runner" }
 huxflux-store = { path = "crates/store" }
+huxflux-tasks = { path = "crates/tasks" }
 huxflux-testkit = { path = "crates/testkit" }
 huxflux-tools = { path = "crates/tools" }
 huxflux-vcs = { path = "crates/vcs" }
@@ -44,6 +45,7 @@ jiff = "0.2"
 notify = "9"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream", "system-proxy"] }
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
+rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

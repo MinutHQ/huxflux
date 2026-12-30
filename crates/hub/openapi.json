@@ -1701,6 +1701,494 @@
         }
       }
     },
+    "/v1/task-changes/{id}/undo": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Undo a change to the title, text, repository, dependencies or gates of a task.",
+        "operationId": "undo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChangeId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks": {
+      "get": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "List the unfinished tasks in the order of the board, with what their workers do now.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          },
+          {
+            "name": "needs_attention",
+            "in": "query",
+            "description": "Only those that need the user.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Task"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Create a task. No worker starts on it until you assign it.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_TaskId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/finished": {
+      "get": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "List the tasks that are done or closed, newest first.",
+        "operationId": "list_finished",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The `number` of the last task you have. Without it, the newest are returned.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Task"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}": {
+      "get": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Get a task with its text, comments and history.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_TaskDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Change what a task says, depends on or has to pass. Its worker is told about a new title or text.",
+        "operationId": "edit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}/assign": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Give a task to a new or existing worker, which starts on it. Returns the worker.",
+        "operationId": "assign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Assignee"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_AgentId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}/comments": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Add a comment. It wakes nobody.",
+        "operationId": "comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_CommentId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}/order": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Move a task on the board.",
+        "operationId": "order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Order"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}/review": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Accept the work that was checked, or send it back to the worker.",
+        "operationId": "review",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Review"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tasks/{id}/state": {
+      "post": {
+        "tags": [
+          "tasks"
+        ],
+        "summary": "Move a task to another state.",
+        "operationId": "move_to",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Move"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/uploads": {
       "post": {
         "tags": [
@@ -2259,6 +2747,51 @@
           "decline"
         ]
       },
+      "Assignee": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewWorker",
+                "description": "Starts a worker that is named after the task."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "to"
+                ],
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "new"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "Starts a worker that is named after the task."
+          },
+          {
+            "type": "object",
+            "required": [
+              "agent",
+              "to"
+            ],
+            "properties": {
+              "agent": {
+                "$ref": "#/components/schemas/AgentId"
+              },
+              "to": {
+                "type": "string",
+                "enum": [
+                  "agent"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "Attachment": {
         "type": "object",
         "description": "A file in the hub's storage, with the name it has here.",
@@ -2285,6 +2818,40 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "Attention": {
+        "type": "string",
+        "description": "Why the user should look at a task.",
+        "enum": [
+          "blocked",
+          "review",
+          "question",
+          "approval",
+          "worker_stopped",
+          "worker_gone",
+          "never_ready"
+        ]
+      },
+      "Blocked": {
+        "type": "object",
+        "required": [
+          "reason",
+          "waits_for",
+          "by"
+        ],
+        "properties": {
+          "by": {
+            "type": "string",
+            "description": "`user`, `hub` or the agent that said so."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "waits_for": {
+            "$ref": "#/components/schemas/Unblocker",
+            "description": "Who can let it go on."
           }
         }
       },
@@ -2317,6 +2884,10 @@
             }
           }
         ]
+      },
+      "ChangeId": {
+        "type": "string",
+        "pattern": "^chg_[0-9a-f]{32}$"
       },
       "ChangeKind": {
         "oneOf": [
@@ -2460,6 +3031,61 @@
           }
         ]
       },
+      "Check": {
+        "type": "object",
+        "description": "One time that all gates of a task were tried.",
+        "required": [
+          "round",
+          "state",
+          "results",
+          "started_at_ms"
+        ],
+        "properties": {
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the results don't count, or why there are none."
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GateResult"
+            },
+            "description": "Of the gates that have a result, also the user's review."
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Exactly this work was checked. Missing if it isn't known yet, or there is no version control."
+          },
+          "round": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "started_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CheckState"
+          }
+        }
+      },
+      "CheckState": {
+        "type": "string",
+        "enum": [
+          "running",
+          "review",
+          "passed",
+          "failed",
+          "stopped"
+        ]
+      },
       "ChoosePreset": {
         "type": "object",
         "required": [
@@ -2582,6 +3208,57 @@
           }
         }
       },
+      "CommandGate": {
+        "type": "object",
+        "required": [
+          "name",
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "For the shell of the machine. It passes if it ends with 0."
+          },
+          "name": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "It fails if it takes longer.",
+            "minimum": 0
+          }
+        }
+      },
+      "Comment": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "text",
+          "created_at_ms"
+        ],
+        "properties": {
+          "author": {
+            "type": "string",
+            "description": "`user` or an agent."
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/CommentId"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "CommentId": {
+        "type": "string",
+        "pattern": "^cmt_[0-9a-f]{32}$"
+      },
       "Created_AgentId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -2592,6 +3269,19 @@
           "id": {
             "type": "string",
             "pattern": "^agt_[0-9a-f]{32}$"
+          }
+        }
+      },
+      "Created_CommentId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^cmt_[0-9a-f]{32}$"
           }
         }
       },
@@ -2657,6 +3347,19 @@
           "id": {
             "type": "string",
             "pattern": "^rep_[0-9a-f]{32}$"
+          }
+        }
+      },
+      "Created_TaskId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^tsk_[0-9a-f]{32}$"
           }
         }
       },
@@ -2787,6 +3490,81 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "Gate": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CommandGate",
+                "description": "Runs in the worker's folder, on its machine."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "command"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "Runs in the worker's folder, on its machine."
+          },
+          {
+            "type": "object",
+            "description": "The user looks at the work, after all commands have passed.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "review"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What must pass before a task is done. Without any, the user reviews the work."
+      },
+      "GateResult": {
+        "type": "object",
+        "required": [
+          "name",
+          "passed",
+          "timed_out",
+          "output"
+        ],
+        "properties": {
+          "exit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Missing if it was ended from outside, such as when it took too long."
+          },
+          "name": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string",
+            "description": "The end of what it wrote."
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "timed_out": {
+            "type": "boolean"
           }
         }
       },
@@ -3167,6 +3945,110 @@
           "failed"
         ]
       },
+      "Move": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The work is finished, so run its gates.",
+            "required": [
+              "to"
+            ],
+            "properties": {
+              "to": {
+                "type": "string",
+                "enum": [
+                  "checking"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It can't go on.",
+            "required": [
+              "reason",
+              "to"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string",
+                "enum": [
+                  "blocked"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "End a block. The worker gets the text.",
+            "required": [
+              "to"
+            ],
+            "properties": {
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": "string",
+                "enum": [
+                  "working"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It is done, whatever the gates say.",
+            "required": [
+              "to"
+            ],
+            "properties": {
+              "to": {
+                "type": "string",
+                "enum": [
+                  "done"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It won't be done.",
+            "required": [
+              "to"
+            ],
+            "properties": {
+              "to": {
+                "type": "string",
+                "enum": [
+                  "closed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Back on the board, without a worker.",
+            "required": [
+              "to"
+            ],
+            "properties": {
+              "to": {
+                "type": "string",
+                "enum": [
+                  "open"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "NameSource": {
         "type": "string",
         "description": "Where an agent's name came from. It is never guessed from how the name looks.",
@@ -3344,6 +4226,17 @@
           }
         }
       },
+      "NewComment": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "NewFolder": {
         "type": "object",
         "required": [
@@ -3439,6 +4332,103 @@
               "null"
             ],
             "description": "Without one, it can only be used on machines that have a folder for it."
+          }
+        }
+      },
+      "NewTask": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskId"
+            },
+            "description": "It is ready once these are done.",
+            "uniqueItems": true
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Gate"
+            },
+            "description": "Only the user can choose these, because they run outside the agent's reach."
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId",
+                "description": "Where a new worker for this task works. Without one, it gets an empty folder."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "Everything the worker needs to know. It gets the title and this as its first message."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "NewWorker": {
+        "type": "object",
+        "required": [
+          "harness",
+          "machine"
+        ],
+        "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where its line starts, such as a branch."
+          },
+          "harness": {
+            "type": "string"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "settings": {
+            "type": "object",
+            "description": "Values for the harness, as when starting an agent.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskId",
+                "description": "The task that comes right after it. Without one, it moves to the end."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -4193,6 +5183,24 @@
           "Closed"
         ]
       },
+      "Review": {
+        "type": "object",
+        "required": [
+          "approve"
+        ],
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What has to be different. Needed unless you approve."
+          }
+        }
+      },
       "Scope": {
         "type": "string",
         "description": "`default`, or the ID of a project or an agent",
@@ -4501,6 +5509,56 @@
                 "description": "The agent hasn't started yet, so `offered` is from another agent with the same harness and machine."
               }
             }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_TaskDetails": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Task"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "text",
+                  "comments",
+                  "changes"
+                ],
+                "properties": {
+                  "changes": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/TaskEdit"
+                    },
+                    "description": "Oldest first."
+                  },
+                  "comments": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Comment"
+                    },
+                    "description": "Oldest first."
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
           },
           "seq": {
             "type": "integer",
@@ -5396,6 +6454,146 @@
           }
         }
       },
+      "Snapshot_Vec_Task": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "number",
+                "title",
+                "state",
+                "depends_on",
+                "waits_for",
+                "gates",
+                "created_by",
+                "created_at_ms"
+              ],
+              "properties": {
+                "blocked": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Blocked"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "check": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Check",
+                      "description": "The newest one."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "created_by": {
+                  "type": "string",
+                  "description": "`user` or an agent."
+                },
+                "depends_on": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskId"
+                  },
+                  "uniqueItems": true
+                },
+                "gates": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Gate"
+                  }
+                },
+                "id": {
+                  "$ref": "#/components/schemas/TaskId"
+                },
+                "needs_attention": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Attention"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "number": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Never used again for another task.",
+                  "minimum": 0
+                },
+                "project": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProjectId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "repository": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RepositoryId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "$ref": "#/components/schemas/TaskState"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "waits_for": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskId"
+                  },
+                  "description": "Those that are not done yet.",
+                  "uniqueItems": true
+                },
+                "worker": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Worker"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Workspace": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -5633,6 +6831,261 @@
           }
         }
       },
+      "Task": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "title",
+          "state",
+          "depends_on",
+          "waits_for",
+          "gates",
+          "created_by",
+          "created_at_ms"
+        ],
+        "properties": {
+          "blocked": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Blocked"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Check",
+                "description": "The newest one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_by": {
+            "type": "string",
+            "description": "`user` or an agent."
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskId"
+            },
+            "uniqueItems": true
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Gate"
+            }
+          },
+          "id": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "needs_attention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Attention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Never used again for another task.",
+            "minimum": 0
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "title": {
+            "type": "string"
+          },
+          "waits_for": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskId"
+            },
+            "description": "Those that are not done yet.",
+            "uniqueItems": true
+          },
+          "worker": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Worker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TaskChange": {
+        "type": "object",
+        "description": "What is missing stays as it is.",
+        "properties": {
+          "depends_on": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/TaskId"
+            },
+            "description": "Replaces the whole list.",
+            "uniqueItems": true
+          },
+          "gates": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Gate"
+            },
+            "description": "Replaces the whole list. A check that is running goes on with the old one."
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId",
+                "description": "Only before a worker has started."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "TaskDetails": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Task"
+          },
+          {
+            "type": "object",
+            "required": [
+              "text",
+              "comments",
+              "changes"
+            ],
+            "properties": {
+              "changes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TaskEdit"
+                },
+                "description": "Oldest first."
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Comment"
+                },
+                "description": "Oldest first."
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "TaskEdit": {
+        "type": "object",
+        "required": [
+          "id",
+          "by",
+          "before",
+          "after",
+          "can_undo",
+          "at_ms"
+        ],
+        "properties": {
+          "after": {
+            "type": "object"
+          },
+          "at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "before": {
+            "type": "object",
+            "description": "Only the fields that changed. Empty for the creation of the task."
+          },
+          "by": {
+            "type": "string",
+            "description": "`user`, `hub` or an agent."
+          },
+          "can_undo": {
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ChangeId"
+          }
+        }
+      },
+      "TaskId": {
+        "type": "string",
+        "pattern": "^tsk_[0-9a-f]{32}$"
+      },
+      "TaskState": {
+        "type": "string",
+        "enum": [
+          "planned",
+          "ready",
+          "working",
+          "blocked",
+          "checking",
+          "done",
+          "closed"
+        ]
+      },
       "Terms": {
         "type": "object",
         "properties": {
@@ -5659,6 +7112,13 @@
       "TurnId": {
         "type": "string",
         "pattern": "^trn_[0-9a-f]{32}$"
+      },
+      "Unblocker": {
+        "type": "string",
+        "enum": [
+          "leader",
+          "user"
+        ]
       },
       "Unlink": {
         "type": "object",
@@ -5741,6 +7201,43 @@
             "items": {
               "$ref": "#/components/schemas/Publication"
             }
+          }
+        }
+      },
+      "Worker": {
+        "type": "object",
+        "required": [
+          "agent",
+          "name",
+          "workspace"
+        ],
+        "properties": {
+          "activity": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Activity",
+                "description": "From the agent, at this moment. Missing if the agent has no workspace or machine any more."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it works on now, such as a branch."
+          },
+          "name": {
+            "type": "string"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId"
           }
         }
       },

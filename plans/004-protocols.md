@@ -267,7 +267,7 @@ hub → runner   ack         events saved up to this number
 both           ping / pong
 ```
 
-Commands: `prepare_workspace`, `start_turn`, `send_input`, `answer`, `stop_turn`, `run_gate`, `merge`, `open_terminal`, `read_file`, `diff`, `remove_workspace`.
+Commands: `prepare_workspace`, `start_turn`, `send_input`, `answer`, `stop_turn`, `run_gates`, `merge`, `open_terminal`, `read_file`, `diff`, `remove_workspace`.
 
 - **Nothing is lost.** The runner writes events to disk and keeps them until the hub confirms they are saved.
 - **Nothing is done twice.** Commands have IDs, and are sent again after every reconnect until the runner reports `command.done` or `command.failed`. The runner remembers a command until the hub has acknowledged that report. The hub saves what an event causes and its number together, so an event sent twice counts once.

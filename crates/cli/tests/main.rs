@@ -14,6 +14,7 @@ mod changes;
 mod files;
 mod restarts;
 mod support;
+mod tasks;
 mod tools;
 
 huxflux_testkit::fake_agent!();

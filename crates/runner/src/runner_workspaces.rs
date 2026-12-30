@@ -7,8 +7,8 @@ use std::{
 
 use huxflux_kernel::{Error, RepositoryId, Result, WorkspaceId};
 use huxflux_protocol::{
-    FollowChanges, Merge, MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace, RenameLine,
-    RepositorySource, WorkspacePrepared,
+    FollowChanges, GatesDone, Merge, MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace, RenameLine,
+    RepositorySource, RunGates, WorkspacePrepared,
 };
 use huxflux_vcs::{
     self as vcs, Capability, Merged, NewWorkspace, Revision, Systems, VersionControl, Workspace,
@@ -19,6 +19,7 @@ use crate::{
     runner_changes::Changes,
     runner_commands::{Tools, lock},
     runner_files::files_folder,
+    runner_gates::Gates,
     runner_lines::{Followed, Lines},
     runner_store::{self, KnownWorkspace},
     runner_systems::built_in,
@@ -29,6 +30,7 @@ pub(crate) struct Workspaces {
     systems: Systems,
     lines: Lines,
     changes: Changes,
+    gates: Gates,
     /// Version control tools fail if two of them change one repository at once.
     in_use: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
     changing_lines: tokio::sync::Mutex<()>,
@@ -43,6 +45,7 @@ impl Workspaces {
             systems: built_in(),
             lines,
             changes,
+            gates: Gates::default(),
             in_use: Mutex::default(),
             changing_lines: tokio::sync::Mutex::default(),
         }
@@ -142,6 +145,7 @@ impl Workspaces {
     pub(crate) async fn remove(&self, remove: RemoveWorkspace) -> Result<()> {
         let id = remove.workspace;
         let Some(KnownWorkspace { system, folder, .. }) = self.known(id).await? else { return Ok(()) };
+        self.gates.stop(id);
         let workspace = Workspace { folder, notes: self.notes(id) };
         self.systems.named(&system)?.remove_workspace(&workspace, remove.discard_changes).await?;
         match fs::remove_dir_all(files_folder(&self.tools.setup.home, id)).await {
@@ -176,6 +180,10 @@ impl Workspaces {
             Merged::Done { work, result } => MergeDone::Merged { work: work.0, revision: result.0 },
             Merged::Conflicts(paths) => MergeDone::Conflicts { paths },
         })
+    }
+
+    pub(crate) async fn run_gates(&self, run: RunGates) -> Result<GatesDone> {
+        self.gates.run(&self.open(run.workspace).await?, &run.gates).await
     }
 
     pub(crate) async fn known(&self, id: WorkspaceId) -> Result<Option<KnownWorkspace>> {

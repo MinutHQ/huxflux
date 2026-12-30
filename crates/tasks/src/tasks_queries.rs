@@ -1,0 +1,119 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use huxflux_agents::{agent, is_active};
+use huxflux_kernel::{AgentId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId};
+use huxflux_policy::waiting_requests;
+use huxflux_workspaces::workspace;
+use rusqlite::Connection;
+
+use crate::{
+    tasks_attention::{WorkerNow, needs_attention},
+    tasks_flow::find,
+    tasks_model::{Task, TaskDetails, TaskRecord, Worker},
+    tasks_state::{TaskState, state},
+    tasks_store,
+};
+
+/// Which tasks to list. The default is all that aren't finished.
+#[derive(Clone, Debug, Default)]
+pub struct Filter {
+    pub project: Option<ProjectId>,
+    pub repository: Option<RepositoryId>,
+    pub needs_attention: bool,
+}
+
+/// All unfinished tasks, in the order of the board.
+pub fn tasks(connection: &Connection, filter: &Filter) -> Result<Vec<Task>> {
+    let asking = asking(connection)?;
+    let mut found = Vec::new();
+    for record in tasks_store::unfinished(connection)? {
+        let wanted = filter.project.is_none_or(|project| record.project == Some(project))
+            && filter.repository.is_none_or(|repository| record.fields.repository == Some(repository));
+        if wanted {
+            found.push(describe(connection, record, &asking)?);
+        }
+    }
+    found.retain(|task| !filter.needs_attention || task.needs_attention.is_some());
+    Ok(found)
+}
+
+/// Those that are done or closed, newest first. Pass the last `number` as `before` to load older ones.
+pub fn finished_tasks(connection: &Connection, before: Option<u32>, limit: u32) -> Result<Vec<Task>> {
+    let records = tasks_store::finished(connection, before, limit)?;
+    records.into_iter().map(|record| describe(connection, record, &BTreeSet::new())).collect()
+}
+
+pub fn task(connection: &Connection, id: TaskId) -> Result<TaskDetails> {
+    let record = find(connection, id)?;
+    Ok(TaskDetails {
+        text: record.fields.text.clone(),
+        comments: tasks_store::comments(connection, id)?,
+        changes: tasks_store::changes(connection, id)?,
+        task: describe(connection, record, &asking(connection)?)?,
+    })
+}
+
+/// The names of the gates that passed for exactly this work, as the policy needs them.
+pub fn passed_gates(connection: &Connection, workspace: WorkspaceId, revision: &str) -> Result<Vec<String>> {
+    // The newest result of each gate counts.
+    let mut results = BTreeMap::new();
+    for record in tasks_store::checks_of(connection, workspace, revision)? {
+        results.extend(record.check.results.into_iter().map(|result| (result.name, result.passed)));
+    }
+    Ok(results.into_iter().filter(|(_, passed)| *passed).map(|(name, _)| name).collect())
+}
+
+/// Agents that wait for the user's permission.
+pub(crate) fn asking(connection: &Connection) -> Result<BTreeSet<AgentId>> {
+    Ok(waiting_requests(connection)?.into_iter().map(|request| request.agent).collect())
+}
+
+pub(crate) fn describe(
+    connection: &Connection,
+    record: TaskRecord,
+    asking: &BTreeSet<AgentId>,
+) -> Result<Task> {
+    let waits_for = tasks_store::waits_for(connection, record.id)?;
+    let never_ready = waits_for.iter().any(|(_, closed)| *closed);
+    let state = state(record.fields.stage, !waits_for.is_empty());
+    let check = tasks_store::last_check(connection, record.id)?.map(|record| record.check);
+    let worker = record.fields.worker.map(|id| worker(connection, id)).transpose()?;
+    let now = worker.as_ref().map(|worker| WorkerNow {
+        activity: worker.activity,
+        asks_permission: asking.contains(&worker.agent),
+    });
+    let blocked = record.fields.blocked;
+    let checked = check.as_ref().map(|check| check.state);
+    Ok(Task {
+        id: record.id,
+        number: record.number,
+        title: record.fields.title,
+        project: record.project,
+        repository: record.fields.repository,
+        state,
+        needs_attention: needs_attention(state, blocked.as_ref(), checked, now, never_ready),
+        blocked,
+        worker,
+        depends_on: record.fields.depends_on,
+        waits_for: match state {
+            TaskState::Planned => waits_for.into_iter().map(|(id, _)| id).collect(),
+            _ => BTreeSet::new(),
+        },
+        gates: record.fields.gates,
+        check,
+        created_by: record.created_by,
+        created_at_ms: record.created_at_ms,
+    })
+}
+
+fn worker(connection: &Connection, id: AgentId) -> Result<Worker> {
+    let agent = agent(connection, id)?;
+    let active = is_active(connection, id)?;
+    Ok(Worker {
+        agent: id,
+        name: agent.name,
+        activity: active.then_some(agent.activity),
+        workspace: agent.workspace,
+        line: workspace(connection, agent.workspace)?.and_then(|workspace| workspace.line),
+    })
+}

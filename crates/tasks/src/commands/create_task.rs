@@ -1,0 +1,40 @@
+use huxflux_kernel::{Error, Result, TaskId};
+use huxflux_policy::Caller;
+use huxflux_store::Tx;
+
+use crate::{
+    tasks_access::Who,
+    tasks_flow::{check_dependencies, created, who},
+    tasks_model::{Fields, NewTask, TaskRecord, check_content},
+    tasks_state::Stage,
+    tasks_store,
+};
+
+/// Never starts a worker. An agent's task belongs to the agent's own project and repository.
+pub fn create_task(tx: &mut Tx<'_>, caller: Caller, new: NewTask) -> Result<TaskId> {
+    let who = who(tx.connection(), caller)?;
+    let (project, repository) = match who {
+        Who::User => (new.project, new.repository),
+        Who::Agent { project, repository, .. } => (project, repository),
+    };
+    if !new.gates.is_empty() && who != Who::User {
+        return Err(Error::denied("user_only", "Only the user can choose the gates of a task."));
+    }
+    let fields = check_content(Fields {
+        title: new.title,
+        text: new.text,
+        repository,
+        depends_on: new.depends_on,
+        gates: new.gates,
+        stage: Stage::Open,
+        worker: None,
+        blocked: None,
+    })?;
+    let id = TaskId::generate();
+    check_dependencies(tx.connection(), who, id, &fields.depends_on)?;
+    let created_at_ms = tx.now().as_millisecond();
+    let mut task = TaskRecord { id, number: 0, project, created_by: caller.name(), created_at_ms, fields };
+    task.number = tasks_store::add_task(tx.connection(), &task)?;
+    created(tx, &task)?;
+    Ok(id)
+}

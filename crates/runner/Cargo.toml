@@ -35,6 +35,9 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "net"] }
 tokio-util.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
 [dev-dependencies]
 axum.workspace = true
 futures-util.workspace = true
@@ -44,6 +47,7 @@ huxflux-files.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-store.workspace = true
+huxflux-tasks.workspace = true
 huxflux-testkit.workspace = true
 huxflux-tools.workspace = true
 huxflux-web.workspace = true

@@ -304,6 +304,8 @@ impl Agent {
                 "hang" => loop {
                     sleep(Duration::from_mins(1));
                 },
+                // For messages that the hub words.
+                _ if self.has("reads-prose") => false,
                 other => panic!("the fake agent has no step called {other:?}"),
             };
             if stopped {

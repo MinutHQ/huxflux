@@ -7,6 +7,7 @@ use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Timing, disconnect_all};
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
 use huxflux_store::{Store, StoreService};
+use huxflux_tasks::TasksListener;
 use huxflux_tools::{Tool, Tools, offer_tools};
 use huxflux_web::Web;
 use huxflux_workspaces::Viewers;
@@ -56,6 +57,7 @@ impl Hub {
             huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
+            huxflux_tasks::MIGRATIONS,
         ];
         let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
         let files = Files::open(&settings.home.join("files"), settings.files)?;
@@ -115,9 +117,8 @@ impl Hub {
     }
 }
 
-/// None yet. They come with projects and artifacts.
 fn own_tools() -> Vec<Box<dyn Tool>> {
-    Vec::new()
+    huxflux_tasks::tools()
 }
 
 struct Api {
@@ -146,7 +147,14 @@ impl Service for Api {
         web.store.write(Viewers::start).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         hub_home::allow_this_computer(&web.store, &home).await?;
         let heard = PullsListener { first: AgentsListener::new(files.clone()), hosts: hosts.clone() };
-        let routes = hub_api::routes(web.clone(), Arc::new(heard), Timing::default(), tools, files, hosts);
+        let routes = hub_api::routes(
+            web.clone(),
+            Arc::new(TasksListener(heard)),
+            Timing::default(),
+            tools,
+            files,
+            hosts,
+        );
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());
         let stopping = stop.clone();
         let serving = axum::serve(listener, routes).with_graceful_shutdown(async move {

@@ -71,7 +71,7 @@ async fn an_agent_uses_a_tool_once_the_user_allows_it() {
     let knock = r#"tool knock {"at":"the door"}"#;
     let script = format!("tools\nkeep-token {}\n{knock}\nwait\n{knock}\nwait", kept.path().display());
     say(&client, &agent, &script).await;
-    until_said(&client, &agent, "knockNot done yet").await;
+    until_said(&client, &agent, "knock,list_tasks,save_taskNot done yet").await;
     let token = fs::read_to_string(kept.path()).unwrap();
     assert!(token.starts_with("huxflux_agent_"));
 
@@ -124,15 +124,14 @@ async fn an_agent_uses_a_tool_once_the_user_allows_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_worker_costs_nothing_extra_while_the_hub_has_no_tools() {
+async fn a_worker_gets_the_tools_for_tasks() {
     let computer = Computer::new().await;
     let _hub = computer.start(&["hub"]).await;
     let client = computer.client().await;
     let _runner = computer.start(&["runner"]).await;
     let agent = agent(&client, &machine(&client).await).await;
     say(&client, &agent, "tools").await;
-    until_said(&client, &agent, "none").await;
-    assert_eq!(transcript(&client, &agent).await.len(), 2);
+    until_said(&client, &agent, "list_tasks,save_task").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

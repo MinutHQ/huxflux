@@ -10,6 +10,7 @@ mod runner_commands;
 mod runner_connection;
 mod runner_files;
 mod runner_follow;
+mod runner_gates;
 mod runner_hux;
 mod runner_lines;
 mod runner_program;

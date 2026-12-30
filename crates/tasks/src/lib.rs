@@ -1,0 +1,53 @@
+//! Tasks, their gates and the board.
+
+mod commands {
+    pub(crate) mod assign_task;
+    pub(crate) mod block_task;
+    pub(crate) mod change_task;
+    pub(crate) mod check_task;
+    pub(crate) mod close_task;
+    pub(crate) mod comment_task;
+    pub(crate) mod continue_task;
+    pub(crate) mod create_task;
+    pub(crate) mod finish_task;
+    pub(crate) mod order_task;
+    pub(crate) mod reopen_task;
+    pub(crate) mod review_task;
+    pub(crate) mod undo_change;
+}
+mod tasks_access;
+mod tasks_attention;
+mod tasks_checks;
+mod tasks_flow;
+mod tasks_history;
+mod tasks_http;
+mod tasks_model;
+mod tasks_queries;
+mod tasks_reactions;
+mod tasks_state;
+mod tasks_store;
+mod tasks_tools;
+
+pub use commands::{
+    assign_task::assign_task, block_task::block_task, change_task::change_task, check_task::check_task,
+    close_task::close_task, comment_task::comment_task, continue_task::continue_task,
+    create_task::create_task, finish_task::finish_task, order_task::order_task, reopen_task::reopen_task,
+    review_task::review_task, undo_change::undo_change,
+};
+pub use tasks_attention::Attention;
+pub use tasks_checks::{Check, CheckState};
+pub use tasks_http::routes;
+pub use tasks_model::{
+    Assignee, Blocked, Comment, Gate, NewTask, NewWorker, Task, TaskChange, TaskDetails, TaskEdit, Unblocker,
+    Worker,
+};
+pub use tasks_queries::{Filter, finished_tasks, passed_gates, task, tasks};
+pub use tasks_reactions::TasksListener;
+pub use tasks_state::TaskState;
+pub use tasks_tools::tools;
+
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
+    feature: "tasks",
+    version: 1,
+    sql: include_str!("../migrations/0001_tasks.sql"),
+}];

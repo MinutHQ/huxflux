@@ -3,6 +3,7 @@
 mod event;
 mod runner;
 mod runner_changes;
+mod runner_gates;
 mod runner_merge;
 mod runner_work;
 
@@ -15,6 +16,7 @@ pub use runner_changes::{
     Change, ChangeKind, FOLLOW_CHANGES, FollowChanges, Lines, READ_CHANGES, ReadChanges, WORKSPACE_CHANGES,
     WorkspaceChanges,
 };
+pub use runner_gates::{CommandGate, GateResult, GatesDone, RUN_GATES, RunGates, Unfit};
 pub use runner_merge::{MERGE, Merge, MergeDone};
 pub use runner_work::{
     AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, ANSWER, ASK, AgentSettings, AgentTitle, AgentToken, Answered,

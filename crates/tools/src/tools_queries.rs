@@ -1,5 +1,5 @@
 use huxflux_access::hash_token;
-use huxflux_kernel::{AgentId, Error, ErrorKind, Result};
+use huxflux_kernel::{AgentId, Error, ErrorKind, ProjectId, Result};
 use huxflux_policy::Subject;
 use rusqlite::Connection;
 
@@ -9,10 +9,14 @@ use crate::{
     tools_store,
 };
 
+/// What the agent is, and in which project.
+pub fn role(connection: &Connection, agent: AgentId) -> Result<(Role, Option<ProjectId>)> {
+    Ok(tools_store::membership(connection, agent)?.unwrap_or((Role::Worker, None)))
+}
+
 /// The names of the tools that an agent has now, in a fixed order.
 pub fn tool_names(connection: &Connection, agent: AgentId) -> Result<Vec<String>> {
-    let role = tools_store::membership(connection, agent)?.map_or(Role::Worker, |(role, _)| role);
-    tools_store::offered(connection, role)
+    tools_store::offered(connection, role(connection, agent)?.0)
 }
 
 /// The agent that a token belongs to.

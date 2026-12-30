@@ -95,6 +95,10 @@ planned ──▶ ready ──▶ working ──▶ checking ──▶ done
 
 - A task becomes `ready` when the tasks it depends on are done.
 - `checking` runs the gates. The hub starts them on the worker's machine and records the result, so a worker cannot declare its own work done. A review gate can be given to the leader, another agent or the user.
+- Without gates, the user reviews the work. After five failed checks in a row the task is blocked, so no worker tries forever.
+- A check is about one saved revision. If files are unsaved or change meanwhile, it fails and says so.
+- Only the user chooses the commands of gates, because they run outside the agent's limits.
+- A task that won't be done is `closed`. Tasks that depend on it stay planned and need attention.
 - `blocked` always has a reason and names who can unblock it: the leader or the user.
 
 ## Tasks as a board

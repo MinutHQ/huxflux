@@ -18,7 +18,7 @@ pub use commands::{
 };
 pub use tools_http::routes;
 pub use tools_model::{Definition, Role};
-pub use tools_queries::tool_names;
+pub use tools_queries::{role, tool_names};
 pub use tools_registry::{IsActive, Tool, Tools};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {

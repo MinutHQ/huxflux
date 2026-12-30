@@ -11,6 +11,7 @@ What agents can do in Huxflux, as tools they call. The hub is a server for them 
 | `Tool`, `Definition`, `Role` | A tool, and who sees it |
 | `Tools`, `offer_tools` | All tools of this hub, saved each time it starts |
 | `tool_names` | The tools an agent has now |
+| `role` | What an agent is, and in which project |
 | `save_token` | An agent's new token. It replaces the earlier one. |
 | `set_role` | For the feature that decides about projects |
 | `call_tool` | Runs a tool as the agent of a token |
@@ -41,4 +42,4 @@ Versions 2026-07-28 and 2025-11-25, 2025-06-18 and 2025-03-26. Only tools, witho
 
 ## Not here yet
 
-Any tool. They come with projects and artifacts. Tests use `Knock` from `testkit`.
+Tools for projects and artifacts. Tests use `Knock` from `testkit`.

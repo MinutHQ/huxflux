@@ -7,3 +7,4 @@ mod api;
 mod events;
 mod policy;
 mod support;
+mod tasks;

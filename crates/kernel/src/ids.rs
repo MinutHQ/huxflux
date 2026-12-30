@@ -91,6 +91,11 @@ ids! {
     MachineId = "mch";
     RepositoryId = "rep";
     WorkspaceId = "wsp";
+    TaskId = "tsk";
+    /// A remark on a task.
+    CommentId = "cmt";
+    /// A change to a task, which can be undone.
+    ChangeId = "chg";
     MergeId = "mrg";
     /// An instruction from the hub to a runner.
     CommandId = "cmd";

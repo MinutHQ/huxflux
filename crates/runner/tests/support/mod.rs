@@ -14,6 +14,7 @@ use huxflux_harness::{Harness, Harnesses, Questions, ToolsAs};
 use huxflux_kernel::{AgentId, EntryId, MachineId, RepositoryId, Result, Supervisor};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_runner::{Channel, Ended, FileServer, Runner, Setup, Timing};
+use huxflux_tasks::TasksListener;
 use huxflux_testkit::{
     Hub,
     fake_agent::{ARGUMENTS, SWITCH},
@@ -98,8 +99,11 @@ impl Machine {
             huxflux_workspaces::MIGRATIONS,
             huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
+            huxflux_tasks::MIGRATIONS,
         ];
-        let hub = huxflux_testkit::hub_with_files(&migrations, |files| AgentsListener::new(files.clone()));
+        let hub = huxflux_testkit::hub_with_files(&migrations, |files| {
+            TasksListener(AgentsListener::new(files.clone()))
+        });
         let (id, token) = hub.pair_with_token().await;
         let files = TempDir::new().unwrap();
         let mut setup = setup(files.path(), quirks);

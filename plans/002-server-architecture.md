@@ -104,6 +104,7 @@ Rules that keep the split useful:
 | Import only from crates to the left in the order above | `cargo xtask` |
 | Import from the crate root: `use huxflux_agents::start_turn;`. Modules in a feature are private and `lib.rs` lists what is public. | Compiler, and `cargo xtask` rejects `pub mod` |
 | Commands, queries, types and events may be public. The store, SQL and table names may not. | `cargo xtask` for the store, review for the rest |
+| Name a product, such as Git, only in its adapter and in the runner's list of built-in systems. Tests may. | `cargo xtask` |
 | Don't pass on another feature's items with `pub use`. Import them from their owner. | `cargo xtask` |
 | No `use something::*` | Clippy |
 | IDs come from `kernel` and public message types from `protocol`, so two features can share them without depending on each other | Review |
@@ -347,10 +348,12 @@ detect(folder)                          → is this ours?
 describe()                              → name, words to show, capabilities
 download(address, folder) / fetch(repository)
 create_workspace / use_folder / remove_workspace
-state(workspace)                        → revision, line, base, clean or not
+state(workspace)                        → revision, base, clean or not
+current_line(workspace)                 → line, and what keeps the work away from it for a moment
+line_files(workspace)                   → the files that change when the line does
 changes(workspace, base, paths?)        → changed files. Without paths: all of them
 diff(workspace, base, path) / read(revision, path)
-ignored(paths) / watch_also(workspace)
+ignored(paths)
 published(workspace)                    → commits, remote address, and line if there is one
 save(workspace, message)                → new revision
 merge(workspace, revision)              → merged, or conflicts by path
@@ -364,7 +367,7 @@ publish
 - **Git and plain folders are built first,** because two very different adapters show whether the standard is neutral. Jujutsu is next. All pass one shared test suite.
 - Built-in adapters are Rust code inside the runner, for speed. Others can be plugins that run next to the runner.
 - **An address does not say which system it is for.** Git is used unless the repository names another one, which `workspaces` will save when a second downloadable system is added.
-- The first part of the standard is built: everything up to `changes`. The rest is added together with the feature that uses it.
+- The first part of the standard is built: everything up to `changes`, and the line. The rest is added together with the feature that uses it.
 - Every operation has a time limit. Operations that change a workspace run one at a time in it.
 - The Git adapter reads machine-readable output separated by NUL characters, so unusual file names are safe.
 - Version control and code host are separate: Git works with any code host or none.

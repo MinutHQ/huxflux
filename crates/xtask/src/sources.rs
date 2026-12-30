@@ -7,6 +7,9 @@ use crate::layers::FEATURES;
 const MAX_LINES: usize = 400;
 const MAX_COMMENT_LINES: usize = 3;
 const VAGUE_NAMES: &[&str] = &["utils", "util", "helpers", "common", "misc", "types", "shutdown", "manager"];
+/// The rest asks what a system can do, not which one it is.
+const PRODUCTS: &[&str] = &["git", "github", "gitlab", "jujutsu"];
+const MAY_NAME_PRODUCTS: &[&str] = &["crates/git/", "crates/runner/src/runner_systems.rs"];
 const SQL_CALLS: &[&str] = &[".execute(", ".prepare(", ".prepare_cached(", ".query_row(", ".execute_batch("];
 const GLOBAL_STATE: &[&str] = &["static mut ", "LazyLock<", "OnceLock<", "OnceCell<", "thread_local!"];
 
@@ -56,6 +59,16 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
             .push(format!("{path}: expected lib.rs, {feature}_<what it does>.rs or commands/<action>.rs"));
     }
     let production = text.split("#[cfg(test)]").next().unwrap_or_default();
+    if !MAY_NAME_PRODUCTS.iter().any(|allowed| path.starts_with(allowed)) {
+        for (index, line) in production.lines().enumerate() {
+            if let Some(product) = words(line).into_iter().find(|word| PRODUCTS.contains(&word.as_str())) {
+                let at = index + 1;
+                problems.push(format!(
+                    "{path}:{at}: `{product}` belongs in its adapter. Use the standard's word"
+                ));
+            }
+        }
+    }
     for (index, line) in production.lines().enumerate() {
         if line.trim_start().starts_with("//") {
             continue;
@@ -81,6 +94,23 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
         }
     }
     problems
+}
+
+/// Also the parts of names, so `GitHub` and `use_git` contain `git`, but `digit` doesn't.
+fn words(line: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut was_small = false;
+    for c in line.chars() {
+        let starts_word = c.is_ascii_uppercase() && was_small;
+        if starts_word || !c.is_ascii_alphabetic() {
+            words.push(String::new());
+        }
+        if let Some(word) = words.last_mut().filter(|_| c.is_ascii_alphabetic()) {
+            word.push(c.to_ascii_lowercase());
+        }
+        was_small = c.is_ascii_lowercase();
+    }
+    words
 }
 
 fn check_comments(path: &str, text: &str) -> Vec<String> {
@@ -167,6 +197,21 @@ mod tests {
         assert_eq!(problems("/// one\n/// two\n/// three\n/// four\n/// five"), 1);
         assert_eq!(problems("// --------"), 1);
         assert_eq!(problems("// start(agent);"), 1);
+    }
+
+    #[test]
+    fn products_are_named_only_by_their_adapter() {
+        let problems = |path: &str, line: &str| check_file(path, line).len();
+        for line in
+            ["use huxflux_git::Git;", "fn use_git() {}", "struct GitHubClient;", "// In Git, a branch"]
+        {
+            assert_eq!(problems("crates/runner/src/runner_agent.rs", line), 1, "{line}");
+            assert_eq!(problems("crates/git/src/git_line.rs", line), 0, "{line}");
+            assert_eq!(problems("crates/runner/tests/turns.rs", line), 0, "{line}");
+        }
+        for line in ["let digits = legitimate;", "fn is_digit() {}", "// A legitimate one"] {
+            assert_eq!(problems("crates/runner/src/runner_agent.rs", line), 0, "{line}");
+        }
     }
 
     #[test]

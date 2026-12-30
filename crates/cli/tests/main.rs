@@ -9,10 +9,12 @@
     reason = "a failed test should stop here"
 )]
 
+mod artifacts;
 mod budgets;
 mod changes;
 mod code_hosts;
 mod files;
+mod isolation;
 mod limits;
 mod projects;
 mod remote;

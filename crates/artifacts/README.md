@@ -49,7 +49,7 @@ app ─▶ frame: our outer page ─▶ frame: the agent's page
 | Send anything out with WebRTC | `Connection-Allowlist`. **Only new Chromium browsers know it.** Clients have to ask the user in others. |
 | Open windows, forms or dialogs, or use the camera | `sandbox` and `Permissions-Policy` |
 
-`packages/relay-client/e2e/artifacts.test.ts` tries each of these in a real browser. Change a header only together with that test.
+`crates/cli/tests/isolation.rs` tries each of these in a real browser, and CI runs it. Change a header only together with that test.
 
 A page isn't shown through the [relay](../relay), because a frame can't use the encrypted connection. The files are still available there.
 

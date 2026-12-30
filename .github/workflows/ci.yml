@@ -228,3 +228,9 @@ jobs:
 
       - name: Test
         run: pnpm --filter @huxflux/relay-client test:browser
+
+      # Uses the browser from above.
+      - name: Test that pages of agents reach nothing
+        env:
+          NODE_PATH: ${{ github.workspace }}/packages/relay-client/node_modules
+        run: cargo test --locked -p huxflux-cli --test all -- isolation --ignored

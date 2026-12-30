@@ -13,6 +13,7 @@ pub mod fake_agent;
 mod fake_prompt;
 mod fake_tools;
 mod hub;
+mod identity_provider;
 mod knock;
 mod runner;
 mod service;
@@ -20,6 +21,7 @@ pub mod version_control;
 
 pub use api_client::{Client, Events, Frame};
 pub use hub::{Hub, hub, hub_with_clock, hub_with_files};
+pub use identity_provider::{Browser, IdentityProvider, RELAY_ID, RELAY_SECRET};
 pub use knock::Knock;
 pub use runner::Runner;
 pub use service::Service;

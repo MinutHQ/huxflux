@@ -75,7 +75,7 @@ impl Phone {
     async fn new(link: &Link, identity: Identity) -> Self {
         let http = reqwest::Client::builder().no_proxy().build().unwrap();
         let (relay, hub, key) = (link.relay.clone(), link.hub.clone(), link.key);
-        let app = Arc::new(App { http, relay, hub, key, identity });
+        let app = Arc::new(App { http, relay, hub, key, identity, session: None });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let mut forwarding = JoinSet::new();

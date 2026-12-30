@@ -2,16 +2,17 @@
 
 Makes the hub reachable from anywhere through a relay that can read nothing. Off until the user chooses a relay.
 
-**Owns:** the chosen relay with the hub's token there, and the public keys of the apps that may connect from anywhere. Tables start with `remote`.
+**Owns:** the chosen relay with the hub's token and sign-in there, and the public keys of the apps that may connect from anywhere. Tables start with `remote`.
 
 **Public surface**
 
 | Item | What it does |
 |---|---|
 | `use_relay` | Chooses a relay, or none |
+| `sign_in` | Saves that the hub is signed in to its relay |
 | `create_link` | A link for a QR code that adds one app |
 | `pair_app`, `add_key` | Connects an app's key with its access |
-| `client_of`, `relay` | Reads |
+| `client_of`, `relay`, `signed_out` | Reads |
 | `Remote` | The hub's key and whether it is connected |
 | `serve` | Stays connected to the relay and serves the API to paired apps |
 | `routes` | Everything under `/v1/remote` |
@@ -26,6 +27,10 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 
 **Pairing:** the QR code has the relay's address, the hub's address there, the hub's public key and a pairing code. The code works once, for ten minutes. An app that was paired at home sends its key to `/v1/remote/key` instead.
 
+**Sign-in:** a [relay](../relay/README.md) can ask who the user is. `huxflux remote <address>` then shows an address to open in any browser, and apps do the same with `POST /v1/remote/sign-in`. The hub renews its sign-in by itself. When it ends, "Needs you" says so, and only access from elsewhere stops.
+
+**Signing in never gives access to a hub.** Each device is paired once with the link or QR code. After that, the user picks the hub by its name. Otherwise, whoever runs the relay or the identity provider could pretend to be the user, or pretend to be the hub.
+
 **A short code to type works only at home.** Through a relay it isn't enough, because the relay could pretend to be the hub. Copy the whole link where there is no camera.
 
 **After a lost connection** an app follows `/v1/events` from its last event, as at home.
@@ -36,7 +41,11 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 
 | Someone who… | can | can't |
 |---|---|---|
-| runs or takes over the relay | see when a hub and how many apps are connected, their network addresses and how much they send. Stop or delay everything. Block pairing for a while with wrong codes | read or change anything, pretend to be the hub or an app, learn an app's key |
+| runs or takes over the relay | see when a hub and how many apps are connected, their network addresses and how much they send. With sign-in, also the user's email address and the names of their devices and hubs. Show wrong names in the list. Stop or delay everything. Block pairing for a while with wrong codes | read or change anything, pretend to be the hub or an app, learn an app's key, get into the account at the identity provider |
+| takes over the identity provider, or the user's account there | use the relay as the user: see the names of their hubs, open connections to them, and take up their room | reach anything but pairing on a hub. Pairing needs the link |
+| has an account of their own at the relay | find only their own hubs | learn whether another person's hub exists |
+| sends the user a sign-in link of their own device | use the relay as the user, if the user presses the button without comparing the code | the same as with a taken account |
+| reads the relay's file | use the relay as anyone in it, until the file is replaced | read traffic, reach anything but pairing on a hub, use the refresh tokens |
 | listens on the network | see less than the relay, because HTTPS is around it | the same |
 | knows only the hub's address | open connections and see the hub's public key. Use up its room for connections | reach anything but pairing |
 | sees the QR code within ten minutes | add an app before the user does. The user then sees an unknown app in the list, and their own app fails | use it a second time |
@@ -69,12 +78,16 @@ Nothing here has been reviewed by a security expert yet. Do that before the offi
 4. `relay_hubs.rs`: who gets which half of a connection, and the limits.
 5. `browser_page.rs`, `browser_wire.rs` and `packages/relay-client`: whether a page can get past the checks of `tunnel`.
 6. How the private key is stored: the file `remote-key` that only this user can read, without a password.
-7. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
+7. The sign-in at the relay: `relay_provider.rs` checks what the provider says, and trusts HTTPS in place of the token's signature, as the standard allows. `relay_sign_in.rs` ties each sign-in to one browser and one device.
+8. Refresh tokens stay the same when they are used. So one that was copied works until somebody signs it out.
+9. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
 
 ## What an app must do
 
 - Make its own key once and keep it in the key store of the device. Never send the private key.
 - Read the link, check that the hub has exactly the key in it, and pair on the first connection. Connect again afterwards.
+- Sign in when the relay answers with 401: `sign_in` in [tunnel](../tunnel/README.md) does all of it. Open the address in the user's own browser, never inside the app, and show the code next to it. Keep the refresh token in the key store.
+- Let the user pick from the hubs that they have paired. `Session::hubs` says which are connected and what they are called. Take the key from the pairing, never from the relay.
 - Use one connection for events and one or more for requests. Each is a new encrypted connection.
 - Connect again with growing waits. `hub_offline` means that the hub's computer is off or has no network.
 - After the answer `not_paired`, forget the token and ask the user to scan a new code.

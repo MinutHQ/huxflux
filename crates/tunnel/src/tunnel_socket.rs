@@ -5,7 +5,7 @@ use std::{io, time::Duration};
 use futures_util::{SinkExt, StreamExt, future::ready};
 use huxflux_kernel::{Error, Result};
 use reqwest::{
-    Client, StatusCode, Upgraded,
+    Client, RequestBuilder, StatusCode, Upgraded,
     header::{CONNECTION, SEC_WEBSOCKET_ACCEPT, SEC_WEBSOCKET_KEY, SEC_WEBSOCKET_VERSION, UPGRADE},
 };
 use tokio::{
@@ -23,6 +23,8 @@ use tokio_tungstenite::{
 use tokio_util::io::{CopyToBytes, SinkWriter, StreamReader};
 use url::Url;
 
+use crate::tunnel_sign_in::sign_in_required;
+
 pub type Socket = WebSocketStream<Upgraded>;
 
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -31,21 +33,29 @@ const LARGEST: usize = 256 * 1024;
 
 /// Opens a WebSocket at an `http` or `https` address.
 pub async fn dial(http: &Client, address: Url, token: Option<&str>) -> Result<Socket> {
+    let request = http.get(address);
+    open(if let Some(token) = token { request.bearer_auth(token) } else { request }).await
+}
+
+/// Connects a hub to its relay. `token` shows which hub it is, and `access` whose.
+pub async fn dial_as_hub(http: &Client, address: Url, token: &str, access: Option<&str>) -> Result<Socket> {
+    let request = http.get(address).bearer_auth(token);
+    open(if let Some(access) = access { request.header("huxflux-access", access) } else { request }).await
+}
+
+async fn open(request: RequestBuilder) -> Result<Socket> {
     let key = generate_key();
-    let mut request = http
-        .get(address)
+    let request = request
         .header(CONNECTION, "Upgrade")
         .header(UPGRADE, "websocket")
         .header(SEC_WEBSOCKET_VERSION, "13")
         .header(SEC_WEBSOCKET_KEY, &key);
-    if let Some(token) = token {
-        request = request.bearer_auth(token);
-    }
     let response = timeout(PATIENCE, request.send()).await.map_err(|_| offline("It doesn't answer."))?;
     let response = response.map_err(|error| offline(&error.without_url().to_string()))?;
     match response.status() {
         StatusCode::SWITCHING_PROTOCOLS => {}
         StatusCode::NOT_FOUND => return Err(Error::not_found("hub_offline", "The hub is not connected.")),
+        StatusCode::UNAUTHORIZED => return Err(sign_in_required()),
         status => return Err(offline(&format!("It answered {status}."))),
     }
     let accepted = response.headers().get(SEC_WEBSOCKET_ACCEPT).map(|value| value.as_bytes().to_vec());
@@ -53,11 +63,14 @@ pub async fn dial(http: &Client, address: Url, token: Option<&str>) -> Result<So
         return Err(offline("This is not a relay."));
     }
     let upgraded = response.upgrade().await.map_err(|error| offline(&error.to_string()))?;
-    let limits = WebSocketConfig::default().max_message_size(Some(LARGEST)).max_frame_size(Some(LARGEST));
+    let limits = WebSocketConfig::default()
+        .max_message_size(Some(LARGEST))
+        .max_frame_size(Some(LARGEST))
+        .read_buffer_size(16 * 1024);
     Ok(WebSocketStream::from_raw_socket(upgraded, Role::Client, Some(limits)).await)
 }
 
-fn offline(message: &str) -> Error {
+pub(crate) fn offline(message: &str) -> Error {
     Error::not_found("relay_unavailable", format!("The relay can't be reached. {message}"))
 }
 

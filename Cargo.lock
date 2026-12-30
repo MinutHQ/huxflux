@@ -1280,14 +1280,19 @@ name = "huxflux-relay"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "aws-lc-rs",
  "axum",
+ "base64 0.22.1",
  "clap",
  "futures-util",
  "huxflux-kernel",
+ "huxflux-testkit",
  "huxflux-tunnel",
  "reqwest",
+ "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tokio-tungstenite",
  "tokio-util",
@@ -1470,6 +1475,8 @@ dependencies = [
 name = "huxflux-testkit"
 version = "0.0.0"
 dependencies = [
+ "axum",
+ "base64 0.22.1",
  "huxflux-access",
  "huxflux-files",
  "huxflux-kernel",
@@ -1486,10 +1493,12 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "tokio",
  "tokio-rustls",
  "tokio-util",
+ "url",
 ]
 
 [[package]]
@@ -1525,6 +1534,7 @@ dependencies = [
  "ring",
  "rustls",
  "serde",
+ "serde_json",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",

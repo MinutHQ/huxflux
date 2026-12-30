@@ -41,6 +41,7 @@ await hub.follow({
 - **Images and downloads need their content first,** because an address in a page can't go through the relay: `URL.createObjectURL(await answer.blob())`.
 - **At most six requests at once,** as in a browser. Others wait. `follow` has its own connection.
 - **Read a long answer to its end or cancel it.** Until then it keeps its connection.
+- **A relay with sign-in doesn't work yet,** because a page can't send its access token when it opens a WebSocket. Use one with `--hubs`.
 - **WebSockets don't work through the relay.** Nothing for apps needs one today. A terminal will have to use events and requests, or the hub has to allow it first.
 
 ## Errors to react to

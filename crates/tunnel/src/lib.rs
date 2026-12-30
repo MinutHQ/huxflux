@@ -8,6 +8,8 @@ mod tunnel_identity;
 mod tunnel_link;
 mod tunnel_secure;
 #[cfg(not(target_family = "wasm"))]
+mod tunnel_sign_in;
+#[cfg(not(target_family = "wasm"))]
 mod tunnel_socket;
 
 #[cfg(not(target_family = "wasm"))]
@@ -16,4 +18,6 @@ pub use tunnel_identity::{Identity, PublicKey};
 pub use tunnel_link::Link;
 pub use tunnel_secure::{Secured, accept, connect};
 #[cfg(not(target_family = "wasm"))]
-pub use tunnel_socket::{Bytes, Socket, bytes, dial};
+pub use tunnel_sign_in::{ConnectedHub, Session, SignIn, SignedIn, sign_in};
+#[cfg(not(target_family = "wasm"))]
+pub use tunnel_socket::{Bytes, Socket, bytes, dial, dial_as_hub};

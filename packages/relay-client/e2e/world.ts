@@ -78,7 +78,7 @@ export class World {
   }
 
   async startRelay(): Promise<void> {
-    this.#relay = this.#start("huxflux-relay", ["--listen", `127.0.0.1:${this.relayPort}`])
+    this.#relay = this.#start("huxflux-relay", ["--listen", `127.0.0.1:${this.relayPort}`, "--hubs", "any"])
     await until(async () => (await fetch(`${this.relayUrl}/health`)).ok)
   }
 

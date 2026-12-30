@@ -5,6 +5,7 @@ An encrypted connection between an app and a hub, through something that neither
 | Item | What it does |
 |---|---|
 | `App` | Reaches a hub through a relay. `connect` returns a stream for one HTTP/1.1 connection to the hub's API |
+| `sign_in`, `Session` | Signing in to a relay that asks who the user is. A session renews itself and lists the user's hubs |
 | `Link` | What the QR code contains |
 | `Identity`, `PublicKey` | The key of an app or a hub |
 | `connect`, `accept` | The two sides of the encryption |
@@ -22,4 +23,4 @@ TLS 1.3 from `rustls` runs inside a WebSocket. Both sides show a bare Ed25519 ke
 
 **An app in another language** needs a TLS 1.3 library that supports raw public keys for both sides. Phones can use this crate through a native module.
 
-**Web pages** use this crate as [WebAssembly](../browser/README.md), with the same protocol. There, `App`, `dial` and `bytes` don't exist, because the page opens the WebSocket.
+**Web pages** use this crate as [WebAssembly](../browser/README.md), with the same protocol. There, `App`, `sign_in`, `dial` and `bytes` don't exist, because the page opens the WebSocket.

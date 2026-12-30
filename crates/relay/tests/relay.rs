@@ -1,6 +1,3 @@
-use std::time::Duration;
-
-use futures_util::StreamExt;
 use huxflux_kernel::{Error, hash_secret};
 use huxflux_relay::{Limits, Relay, routes};
 use huxflux_tunnel::{Socket, bytes, dial};
@@ -10,11 +7,11 @@ use tokio::{
     net::TcpListener,
     time::timeout,
 };
-use tokio_tungstenite::tungstenite::Message;
 use url::Url;
 
+use crate::support::{SOON, next};
+
 const TOKEN: &str = "a token that is long enough to be one";
-const SOON: Duration = Duration::from_secs(10);
 
 struct Server {
     http: Client,
@@ -44,17 +41,6 @@ impl Server {
     async fn accept(&self, hub: &mut Socket) -> Socket {
         let name = next(hub).await.unwrap();
         self.dial(&format!("accept/{name}"), None).await.unwrap()
-    }
-}
-
-/// The next text, or `None` once the connection has ended.
-async fn next(socket: &mut Socket) -> Option<String> {
-    loop {
-        match timeout(SOON, socket.next()).await.unwrap() {
-            Some(Ok(Message::Text(text))) => return Some(text.to_string()),
-            Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
-            _ => return None,
-        }
     }
 }
 

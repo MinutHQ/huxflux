@@ -1,6 +1,6 @@
 # relay
 
-Connects apps with hubs that have no public address. It passes encrypted bytes on and can read nothing. One small program, with nothing to save and no accounts.
+Connects apps with hubs that have no public address. It passes encrypted bytes on and can read nothing. One small program, which people can be asked to sign in to.
 
 | Request | From | What happens |
 |---|---|---|
@@ -8,23 +8,73 @@ Connects apps with hubs that have no public address. It passes encrypted bytes o
 | `GET /v1/hub` | A hub, with its own token | Stays open. The relay sends the name of each connection that an app opens |
 | `GET /v1/connect/{hub}` | An app | Waits up to ten seconds for the hub's half |
 | `GET /v1/accept/{connection}` | The hub | Becomes the other half. Each name works once |
+| `GET /v1/hubs` | Someone who signed in | Their own hubs that are connected, with name and version |
+| `POST /v1/oauth/device`, `/token`, `/revoke` | A hub or an app | Signing in, renewing and signing out |
+| `/sign-in` | A browser | Asks whether to sign that device in, and goes to the identity provider |
 
-All but the first are WebSockets. A hub's address is the hash of its token, so nobody can take its place, and the relay doesn't have to remember anyone.
+The three about connections are WebSockets. A hub's address is the hash of its token, so nobody can take its place.
+
+## Who may use it
+
+Whoever hosts it has to choose. Without a choice it doesn't start.
+
+| Choice | For |
+|---|---|
+| `--hubs <address>,…` | Your own hubs, without sign-in. `GET /v1/remote` of a hub shows its address |
+| `--issuer … --users example.com,friend@example.org` | People who sign in. Each reaches only their own hubs |
+| `--hubs any` or `--users any` | Everyone. You then pay for the traffic of strangers |
+
+## Sign-in
+
+There are no passwords here. People sign in at a standard identity provider with OpenID Connect, which the relay finds with discovery.
+
+1. A hub or app asks for a sign-in ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)) and gets an address and a short code.
+2. The person opens the address anywhere, compares the code, and signs in at the provider.
+3. The device asks every two seconds, and gets an access token for an hour and a refresh token.
+
+- **Whoever the provider names by the same ID is the same person,** also after their email address changed. The address only decides whether they may use the relay, and it must be verified.
+- **A domain allows exactly itself,** and no domain below it. Google verifies addresses of other domains only once, so for a domain the account must also be managed by it (`hd`). Without Google Workspace, name each address.
+- **Refresh tokens** are saved as hashes. They end after 90 days without use, and being connected is use. Each person can have 50 devices.
+- **Signing out** ends the device's connections at once. `huxflux-relay sign-out <email>` ends all of a person, within a minute, while the relay is running. Take them off `--users` too, or they can sign in again.
+- **An account that was closed at the provider** keeps its devices here until you sign it out.
+- **Someone else's hub** gets the same answer as one that isn't there.
+- **Starting a sign-in saves nothing,** so many of them can't fill the relay. A restart in the middle loses none.
+
+Being signed in **never gives access to a hub**. For that, a device needs the link or QR code from the hub once.
 
 ## Host it
 
-It is hosted like today's proxy: one process behind something that provides HTTPS, such as the load balancer of a cloud host. The binary is `huxflux-relay`.
+One process behind something that provides HTTPS, such as the load balancer of a cloud host. The program is `huxflux-relay`.
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `HUXFLUX_RELAY_LISTEN` | Where it listens, without HTTPS | `0.0.0.0:8080` |
-| `HUXFLUX_RELAY_HUBS` | The addresses of the hubs that may use it. `GET /v1/remote` shows a hub's address | Any hub |
+| `HUXFLUX_RELAY_HUBS` | Without sign-in: the addresses of the hubs that may use it, or `any` | |
+| `HUXFLUX_RELAY_ISSUER` | With sign-in: the identity provider | |
+| `HUXFLUX_RELAY_CLIENT_ID`, `HUXFLUX_RELAY_CLIENT_SECRET` | What the provider gave you. The secret can't be an argument | |
+| `HUXFLUX_RELAY_URL` | Where people reach the relay, with `https` | |
+| `HUXFLUX_RELAY_USERS` | Email addresses and domains, or `any` | |
+| `HUXFLUX_RELAY_FILE` | Who is signed in, and the relay's own secret. Only with sign-in | `relay.db` |
 | `HUXFLUX_RELAY_MAX_HUBS` | Hubs at once | 10,000 |
+| `HUXFLUX_RELAY_MAX_HUBS_EACH` | Hubs of each person at once | 50 |
 | `HUXFLUX_RELAY_MAX_CONNECTIONS` | Connections of each hub at once | 100 |
 
-- **Only one process.** An app and its hub must reach the same one. More need a load balancer that sends each hub's address to a fixed one.
+**With Google:**
+
+1. In the Google Cloud console, open a project and set up the consent screen. "Internal" is enough for one Workspace.
+2. Create an OAuth client of the type "Web application". Its only redirect address is `https://relay.example.com/sign-in/callback`.
+3. Start the relay with `HUXFLUX_RELAY_ISSUER=https://accounts.google.com`, the client ID, the secret, the address and the users.
+
+Another provider works the same way if it has discovery and puts `email` and `email_verified` into the ID token.
+
+- **Only one process.** An app and its hub must reach the same one. More need a load balancer that sends each person to a fixed one.
+- **Keep the file on a disk that stays,** and don't share it. Whoever reads it can use the relay as anyone in it, but can't read traffic or open a hub. Without the file everybody signs in again. To end all access tokens too, delete it and start again.
 - **A restart** ends all connections. Hubs and apps connect again, and apps go on from their last event.
-- **Limits for each network address** belong in the load balancer, which knows the real address.
+- **Limits for each network address** belong in the load balancer, which knows the real address. Also limit `/v1/oauth/` and `/sign-in` there.
 - The host must allow WebSockets that stay open. There is a ping every 20 seconds.
 
+**What it needs:** with 1,000 hubs and 3,000 open connections, about 120 MB: 10 KB for each hub and 36 KB for each connection. A round trip of 1 KB through it takes 0.06 ms, when both ends are on the same computer. Measure it again with `cargo test -p huxflux-relay --release -- --ignored --nocapture`.
+
 Whom to trust with what is described in [remote](../remote/README.md#threat-model).
+
+**Today's proxy** in `apps/proxy` stays as it is for today's server, and is deleted with it. It has the same sign-in, but can read everything, so the two don't share data. People sign in once more.

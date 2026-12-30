@@ -137,10 +137,10 @@ fn turn_ended(tx: &mut Tx<'_>, id: AgentId) -> Result<Option<ProjectId>> {
     let (_, Some(project)) = role(connection, id)? else { return Ok(None) };
     let Some(record) = projects_store::project(connection, project)? else { return Ok(None) };
     let worker = agent(connection, id)?;
+    // At a usage limit it isn't idle: the user is asked, and then it goes on.
     let has_ended = worker.activity == Activity::Idle && worker.waiting_messages == 0;
     let asks = waiting_requests(connection)?.iter().any(|request| request.agent == id);
-    // The user is asked about a usage limit, and the worker then goes on.
-    if id == record.leader || !has_ended || asks || worker.usage_limit.is_some() {
+    if id == record.leader || !has_ended || asks {
         return Ok(Some(project));
     }
     let Some(turn) = turn_result(connection, id)? else { return Ok(Some(project)) };

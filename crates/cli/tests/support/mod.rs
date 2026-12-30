@@ -1,0 +1,140 @@
+//! The real program, in its own folder, with a fake agent that also runs as a real program.
+
+#![allow(dead_code, reason = "each test file uses its own part")]
+
+use std::{
+    net::SocketAddr,
+    path::Path,
+    process::{ExitStatus, Stdio},
+    time::Duration,
+};
+
+use huxflux_testkit::{
+    Client,
+    fake_agent::{ARGUMENTS, SWITCH},
+};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use tokio::{
+    io::{AsyncBufReadExt, BufReader},
+    process::{Child, Command},
+    time::{sleep, timeout},
+};
+
+pub(crate) const SOON: Duration = Duration::from_secs(30);
+
+pub(crate) struct Computer {
+    pub(crate) home: TempDir,
+    pub(crate) address: SocketAddr,
+}
+
+impl Computer {
+    pub(crate) async fn new() -> Self {
+        let home = TempDir::new().unwrap();
+        let fake = json!({
+            "name": "fake", "title": "Fake", "arguments": ARGUMENTS, "environment": { SWITCH: "" },
+            "program": std::env::current_exe().unwrap(),
+        });
+        write_settings(home.path(), &json!({ "harnesses": [fake] })).await;
+        // Free a moment ago, and the hub needs the same one again after a restart.
+        let address = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        Self { home, address }
+    }
+
+    pub(crate) fn command(&self, arguments: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_huxflux"));
+        command.args(arguments).env("HUXFLUX_HOME", self.home.path());
+        command.env("HUXFLUX_LISTEN", self.address.to_string()).kill_on_drop(true);
+        command
+    }
+
+    /// Returns once the process says that it is ready.
+    pub(crate) async fn start(&self, arguments: &[&str]) -> Child {
+        let mut child = self.command(arguments).stdout(Stdio::piped()).spawn().unwrap();
+        let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+        let line = timeout(SOON, lines.next_line()).await.expect("it should be ready").unwrap();
+        assert!(line.is_some(), "{arguments:?} did not start");
+        child
+    }
+
+    pub(crate) async fn client(&self) -> Client {
+        let url = format!("http://{}", self.address);
+        let token = self.home.path().join("hub/local-token");
+        let answers = async {
+            while reqwest::get(format!("{url}/v1/health")).await.is_err() || !token.exists() {
+                sleep(Duration::from_millis(10)).await;
+            }
+        };
+        timeout(SOON, answers).await.expect("the hub should answer");
+        Client::new(&url, Some(tokio::fs::read_to_string(token).await.unwrap()))
+    }
+}
+
+pub(crate) async fn write_settings(home: &Path, settings: &Value) {
+    tokio::fs::write(home.join("settings.json"), settings.to_string()).await.unwrap();
+}
+
+/// Reads until the data is as wanted.
+pub(crate) async fn until(client: &Client, path: &str, wanted: impl Fn(&Value) -> bool) -> Value {
+    let waiting = async {
+        loop {
+            let (_, data) = client.get(path).await;
+            if wanted(&data) {
+                return data;
+            }
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    match timeout(SOON, waiting).await {
+        Ok(data) => data,
+        Err(late) => panic!("{late}: {path} is {}", client.get(path).await.1),
+    }
+}
+
+/// The only machine, once it is connected.
+pub(crate) async fn machine(client: &Client) -> String {
+    let machines = until(client, "/v1/machines", |machines| machines[0]["connected"] == true).await;
+    machines[0]["id"].as_str().unwrap().to_owned()
+}
+
+pub(crate) async fn agent(client: &Client, machine: &str) -> String {
+    let new = json!({ "name": "worker", "harness": "fake", "machine": machine });
+    client.post("/v1/agents", &new).await["id"].as_str().unwrap().to_owned()
+}
+
+pub(crate) async fn say(client: &Client, agent: &str, text: &str) {
+    client.post(&format!("/v1/agents/{agent}/messages"), &json!({ "text": text })).await;
+}
+
+/// The kind and text of everything in the transcript, oldest first.
+pub(crate) async fn transcript(client: &Client, agent: &str) -> Vec<(String, String)> {
+    let (_, entries) = client.get(&format!("/v1/agents/{agent}/transcript?limit=200")).await;
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let entries = entries.as_array().unwrap().iter().rev();
+    entries.map(|entry| (text(&entry["kind"]), text(&entry["content"]["text"]))).collect()
+}
+
+/// The process of this kind that `parent` started.
+pub(crate) async fn child_of(parent: &Child, kind: &str) -> u32 {
+    let pattern = format!("huxflux {kind} ");
+    let parent = parent.id().unwrap().to_string();
+    let find = async {
+        loop {
+            let found = Command::new("pgrep").args(["-P", &parent, "-f", &pattern]).output().await.unwrap();
+            if let Ok(process) = String::from_utf8(found.stdout).unwrap().trim().parse() {
+                return process;
+            }
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(SOON, find).await.unwrap_or_else(|_| panic!("there should be a {kind}"))
+}
+
+pub(crate) async fn signal(process: u32, name: &str) {
+    let sent = Command::new("kill").args([&format!("-{name}"), &process.to_string()]).status().await;
+    assert!(sent.unwrap().success());
+}
+
+pub(crate) async fn ended(mut child: Child) -> ExitStatus {
+    timeout(SOON, child.wait()).await.expect("it should stop").unwrap()
+}

@@ -1,0 +1,96 @@
+//! The `huxflux` program: starts the hub and a runner, and pairs devices.
+
+mod cli_api;
+mod cli_link;
+mod cli_pairing;
+mod cli_processes;
+mod cli_retry;
+mod cli_settings;
+
+use std::io::stderr;
+
+use anyhow::Context;
+use clap::Parser;
+use huxflux_hub::Hub;
+use huxflux_kernel::Supervisor;
+use huxflux_runner::Runner;
+use tokio::{io::AsyncReadExt, runtime};
+use tracing_subscriber::EnvFilter;
+
+use crate::{
+    cli_api::HubApi,
+    cli_link::Link,
+    cli_processes::{GRACE, start},
+    cli_settings::{Arguments, Command, Settings},
+};
+
+fn main() -> anyhow::Result<()> {
+    let arguments = Arguments::parse();
+    let filter = EnvFilter::try_new(&arguments.log).context("--log")?;
+    tracing_subscriber::fmt().with_env_filter(filter).with_writer(stderr).init();
+    let runtime = runtime::Builder::new_multi_thread().enable_all().build()?;
+    let result = runtime.block_on(run(arguments));
+    // Reading the standard input can't be cancelled, and would keep the program open.
+    runtime.shutdown_background();
+    result
+}
+
+#[expect(clippy::print_stdout, reason = "for the user, and for the process that started this one")]
+async fn run(arguments: Arguments) -> anyhow::Result<()> {
+    let settings = Settings::load(&arguments).await?;
+    let has_parent = arguments.has_parent;
+    match arguments.command.unwrap_or(Command::Start) {
+        Command::Start => start(&settings, &arguments.log, stop_requested(false)).await,
+        Command::Hub => {
+            let hub = Hub::open(settings.hub()).await?;
+            println!("{}", cli_settings::url(hub.address()));
+            hub.run(stop_requested(has_parent)).await
+        }
+        Command::Runner { code, name } => {
+            let link = Link::prepare(&settings, code, name).await?;
+            let (runner, buffer) = Runner::open(settings.runner())?;
+            println!("ready");
+            let link = link.with(runner);
+            Supervisor::new(GRACE).with(buffer).with(link).run(stop_requested(has_parent)).await
+        }
+        Command::Pair { device } => {
+            let code = HubApi::on_this_computer(&settings).await?.create_code(device).await?;
+            println!("{code}");
+            Ok(())
+        }
+        Command::Openapi => {
+            println!("{}", huxflux_hub::openapi()?);
+            Ok(())
+        }
+    }
+}
+
+/// A process that was started by another one also stops when that one is gone.
+async fn stop_requested(has_parent: bool) {
+    let parent_gone = async {
+        if !has_parent {
+            return std::future::pending().await;
+        }
+        let mut buffer = [0; 64];
+        while !matches!(tokio::io::stdin().read(&mut buffer).await, Ok(0) | Err(_)) {}
+    };
+    tokio::select! { () = parent_gone => {}, () = signal() => {} }
+}
+
+async fn signal() {
+    #[cfg(unix)]
+    let terminated = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut signal) => _ = signal.recv().await,
+            Err(_) => std::future::pending().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let terminated = std::future::pending::<()>();
+    tokio::select! {
+        () = terminated => {}
+        // An error means that this can't be listened for. Stopping at once would be worse.
+        Err(_) = tokio::signal::ctrl_c() => std::future::pending().await,
+        Ok(()) = tokio::signal::ctrl_c() => {}
+    }
+}

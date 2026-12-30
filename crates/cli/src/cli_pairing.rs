@@ -1,0 +1,129 @@
+use std::{io::ErrorKind, path::PathBuf};
+
+use anyhow::{Context, bail};
+use serde::{Deserialize, Serialize};
+use tokio::{fs, io::AsyncWriteExt};
+use url::Url;
+
+use crate::{
+    cli_api::{HubApi, is_this_computer},
+    cli_settings::{Device, Settings},
+};
+
+/// How this computer connects to its hub.
+#[derive(Clone, Debug)]
+pub(crate) struct Pairing {
+    settings: Settings,
+    name: String,
+    saved: Saved,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct Saved {
+    hub: Url,
+    token: String,
+}
+
+impl Pairing {
+    /// Pairs with the code if there is one. A hub on this computer needs none.
+    pub(crate) async fn prepare(
+        settings: &Settings,
+        code: Option<String>,
+        name: Option<String>,
+    ) -> anyhow::Result<Self> {
+        let name = name.unwrap_or_else(|| gethostname::gethostname().to_string_lossy().into_owned());
+        let settings = settings.clone();
+        let saved = match (code, load(&settings).await?) {
+            (Some(code), _) => pair(&settings, &code, &name).await?,
+            // A token belongs to one hub and must not be sent to another.
+            (None, Some(saved)) if is_same_hub(&saved.hub, &settings.hub) => saved,
+            (None, _) => pair_locally(&settings, &name).await?,
+        };
+        Ok(Self { settings, name, saved })
+    }
+
+    pub(crate) fn token(&self) -> &str {
+        &self.saved.token
+    }
+
+    /// For when the hub no longer knows this machine. Works only with a hub on this computer.
+    pub(crate) async fn renew(&mut self) -> anyhow::Result<()> {
+        self.saved = pair_locally(&self.settings, &self.name).await?;
+        Ok(())
+    }
+}
+
+/// The hub on this computer stays the same one when its port changes.
+fn is_same_hub(one: &Url, other: &Url) -> bool {
+    one == other || is_this_computer(one) && is_this_computer(other)
+}
+
+async fn pair_locally(settings: &Settings, name: &str) -> anyhow::Result<Saved> {
+    let code = HubApi::on_this_computer(settings).await?.create_code(Device::Machine).await?;
+    pair(settings, &code, name).await
+}
+
+async fn pair(settings: &Settings, code: &str, name: &str) -> anyhow::Result<Saved> {
+    let token = HubApi::new(settings.hub.clone())?.pair_machine(code, name).await?;
+    let saved = Saved { hub: settings.hub.clone(), token };
+    save(settings, &saved).await?;
+    Ok(saved)
+}
+
+fn file(settings: &Settings) -> PathBuf {
+    settings.runner_home().join("pairing.json")
+}
+
+async fn load(settings: &Settings) -> anyhow::Result<Option<Saved>> {
+    let path = file(settings);
+    match fs::read(&path).await {
+        Ok(text) => Ok(Some(serde_json::from_slice(&text).with_context(|| path.display().to_string())?)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => bail!("read {}: {error}", path.display()),
+    }
+}
+
+async fn save(settings: &Settings, saved: &Saved) -> anyhow::Result<()> {
+    let path = file(settings);
+    let mut folder = fs::DirBuilder::new();
+    folder.recursive(true);
+    #[cfg(unix)]
+    folder.mode(0o700);
+    folder.create(settings.runner_home()).await?;
+    // Moved into place, so that a crash can't leave half a file.
+    let new = path.with_extension("new");
+    let mut options = fs::OpenOptions::new();
+    options.create(true).truncate(true).write(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut file = options.open(&new).await.with_context(|| format!("write {}", new.display()))?;
+    file.write_all(&serde_json::to_vec(saved)?).await?;
+    file.sync_all().await?;
+    fs::rename(&new, &path).await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_token_is_only_for_the_hub_it_came_from() {
+        let same = |one: &str, other: &str| is_same_hub(&one.parse().unwrap(), &other.parse().unwrap());
+        assert!(same("https://a.example.com", "https://a.example.com/"));
+        assert!(!same("https://a.example.com", "https://b.example.com"));
+        assert!(!same("https://a.example.com", "http://a.example.com"));
+        assert!(!same("https://a.example.com", "http://127.0.0.1:1"));
+        assert!(same("http://127.0.0.1:1", "http://localhost:2"));
+    }
+
+    #[tokio::test]
+    async fn another_hub_needs_a_code() {
+        let home = tempfile::tempdir().unwrap();
+        let first = Settings::for_test(home.path(), "https://a.example.com");
+        save(&first, &Saved { hub: first.hub.clone(), token: "token".into() }).await.unwrap();
+        assert_eq!(Pairing::prepare(&first, None, None).await.unwrap().token(), "token");
+        let second = Settings::for_test(home.path(), "https://b.example.com");
+        assert!(Pairing::prepare(&second, None, None).await.is_err());
+    }
+}

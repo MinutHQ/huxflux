@@ -36,14 +36,21 @@ POST   /v1/projects/{id}/tasks
 POST   /v1/agents
 POST   /v1/agents/{id}/messages
 POST   /v1/agents/{id}/stop
-GET    /v1/agents/{id}/messages?before={cursor}&limit=50
+GET    /v1/agents/{id}/transcript?before={cursor}&limit=50
+GET    /v1/agents/{id}/queue            messages that wait
+GET    /v1/agents/{id}/questions
+POST   /v1/questions/{id}/answer
 POST   /v1/approvals/{id}/decide
 GET    /v1/machines
+POST   /v1/pairing-codes                for a machine or a client
 ```
+
+What exists today is described in [openapi.json](../crates/hub/openapi.json).
 
 - Actions that aren't simple edits are named (`/start`, `/stop`), instead of changing a status field.
 - Every `POST` accepts an `Idempotency-Key`. A client that lost the reply can safely repeat the request.
-- Lists use cursors.
+- Long lists use cursors.
+- Every read has the form `{ "seq": 184220, "data": … }`, where `seq` is the newest event it includes.
 - IDs show their type: `prj_…`, `agt_…`, `tsk_…`.
 
 Errors have one shape and a stable code:
@@ -63,13 +70,13 @@ Errors have one shape and a stable code:
 One stream carries everything a client follows:
 
 ```
-GET /v1/events?after=184220&topics=projects,agent:agt_7f3
+GET /v1/events?after=184220&topics=project,agent:agt_7f3
 ```
 
 ```
 id: 184221
 event: task.completed
-data: {"at":"2026-12-28T20:14:03Z","actor":"agt_9c1","task":{"id":"tsk_41","status":"done"}}
+data: {"at":"2026-12-28T20:14:03Z","topic":"task:tsk_41","actor":"agt_9c1","data":{"status":"done"}}
 ```
 
 - **Numbered events** are saved. A client reconnects with the last number it saw and misses nothing.

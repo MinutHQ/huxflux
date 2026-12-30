@@ -1,0 +1,199 @@
+use std::{
+    collections::BTreeMap,
+    env::{home_dir, split_paths, var_os},
+    io::ErrorKind,
+    net::{Ipv4Addr, Ipv6Addr, SocketAddr},
+    path::PathBuf,
+};
+
+use anyhow::Context;
+use clap::{Parser, Subcommand, ValueEnum};
+use huxflux_harness::Harnesses;
+use serde::Deserialize;
+use url::Url;
+
+const DEFAULT_ADDRESS: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 4380);
+
+/// Runs coding agents on your machines. Without a command, it starts everything on this computer.
+#[derive(Debug, Parser)]
+#[command(name = "huxflux", version)]
+pub(crate) struct Arguments {
+    /// The folder for settings and data [default: .huxflux in your home folder]
+    #[arg(long, env = "HUXFLUX_HOME", global = true)]
+    home: Option<PathBuf>,
+    /// The address the hub listens on [default: 127.0.0.1:4380]
+    #[arg(long, env = "HUXFLUX_LISTEN", global = true)]
+    listen: Option<SocketAddr>,
+    /// The hub to use, if it isn't on this computer
+    #[arg(long, env = "HUXFLUX_HUB", global = true)]
+    hub: Option<Url>,
+    /// What to log, such as `debug` or `huxflux_hub=debug`
+    #[arg(long, env = "HUXFLUX_LOG", global = true, default_value = "info")]
+    pub(crate) log: String,
+    /// Stop when the standard input ends
+    #[arg(long, global = true, hide = true)]
+    pub(crate) has_parent: bool,
+    #[command(subcommand)]
+    pub(crate) command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum Command {
+    /// Start the hub and a runner on this computer
+    Start,
+    /// Start only the hub
+    Hub,
+    /// Start only the runner, which runs agents on this computer
+    Runner {
+        /// A pairing code from the hub, the first time that this computer connects to it
+        #[arg(long)]
+        code: Option<String>,
+        /// The name to show for this computer [default: its host name]
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// Create a code that adds a machine or a client to the hub on this computer
+    Pair { device: Device },
+    /// Print the description of the API
+    Openapi,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub(crate) enum Device {
+    /// Runs agents
+    Machine,
+    /// Uses the API
+    Client,
+}
+
+/// Content of `settings.json`. Arguments and the environment go before it.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct SettingsFile {
+    listen: Option<SocketAddr>,
+    hub: Option<Url>,
+    /// More coding agents, or other ways to start the known ones.
+    harnesses: Vec<serde_json::Value>,
+    /// Where an agent is, by name, if it isn't in `PATH`.
+    programs: BTreeMap<String, PathBuf>,
+}
+
+/// Read once, when the program starts.
+#[derive(Clone, Debug)]
+pub(crate) struct Settings {
+    pub(crate) home: PathBuf,
+    pub(crate) listen: SocketAddr,
+    pub(crate) hub: Url,
+    path: Vec<PathBuf>,
+    harnesses: Harnesses,
+    programs: BTreeMap<String, PathBuf>,
+}
+
+impl Settings {
+    pub(crate) async fn load(arguments: &Arguments) -> anyhow::Result<Self> {
+        let home = match &arguments.home {
+            Some(home) => std::path::absolute(home)?,
+            None => home_dir().context("there is no home folder, so --home is needed")?.join(".huxflux"),
+        };
+        let path = home.join("settings.json");
+        let file = match tokio::fs::read(&path).await {
+            Ok(text) => serde_json::from_slice(&text).with_context(|| path.display().to_string())?,
+            Err(error) if error.kind() == ErrorKind::NotFound => SettingsFile::default(),
+            Err(error) => return Err(error).with_context(|| format!("read {}", path.display())),
+        };
+        let listen = arguments.listen.or(file.listen).unwrap_or(DEFAULT_ADDRESS);
+        let hub = match arguments.hub.clone().or(file.hub) {
+            Some(hub) => hub,
+            None => Url::parse(&url(listen))?,
+        };
+        let mut harnesses = Harnesses::built_in().map_err(|error| anyhow::anyhow!("{error}"))?;
+        harnesses
+            .add(&serde_json::to_string(&file.harnesses)?)
+            .map_err(|error| anyhow::anyhow!("{}: {error}", path.display()))?;
+        let path = var_os("PATH").map(|path| split_paths(&path).collect()).unwrap_or_default();
+        Ok(Self { home, listen, hub, path, harnesses, programs: file.programs })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn for_test(home: &std::path::Path, hub: &str) -> Self {
+        Self {
+            home: home.into(),
+            listen: DEFAULT_ADDRESS,
+            hub: hub.parse().unwrap(),
+            path: Vec::new(),
+            harnesses: Harnesses::built_in().unwrap(),
+            programs: BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn hub(&self) -> huxflux_hub::Settings {
+        huxflux_hub::Settings { home: self.home.join("hub"), listen: self.listen }
+    }
+
+    pub(crate) fn runner(&self) -> huxflux_runner::Setup {
+        let mut setup =
+            huxflux_runner::Setup::new(self.runner_home(), self.path.clone(), self.harnesses.clone());
+        setup.programs.clone_from(&self.programs);
+        setup
+    }
+
+    pub(crate) fn runner_home(&self) -> PathBuf {
+        self.home.join("runner")
+    }
+}
+
+/// Where a program on this computer reaches a hub that listens on `address`.
+pub(crate) fn url(mut address: SocketAddr) -> String {
+    match address {
+        SocketAddr::V4(v4) if v4.ip().is_unspecified() => address.set_ip(Ipv4Addr::LOCALHOST.into()),
+        SocketAddr::V6(v6) if v6.ip().is_unspecified() => address.set_ip(Ipv6Addr::LOCALHOST.into()),
+        _ => {}
+    }
+    format!("http://{address}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn load(file: Option<&str>, arguments: &[&str]) -> anyhow::Result<Settings> {
+        let home = tempfile::tempdir()?;
+        if let Some(file) = file {
+            tokio::fs::write(home.path().join("settings.json"), file).await?;
+        }
+        let home = home.path().to_str().unwrap();
+        let arguments = [&["huxflux", "--home", home], arguments].concat();
+        Settings::load(&Arguments::try_parse_from(arguments)?).await
+    }
+
+    #[tokio::test]
+    async fn arguments_go_before_the_file_and_the_file_before_defaults() {
+        let file = Some(r#"{ "listen": "127.0.0.1:5000", "programs": { "claude": "/opt/claude" } }"#);
+        for (file, arguments, expected) in [
+            (None, vec![], "127.0.0.1:4380"),
+            (file, vec![], "127.0.0.1:5000"),
+            (file, vec!["--listen", "127.0.0.1:6000"], "127.0.0.1:6000"),
+        ] {
+            let settings = load(file, &arguments).await.unwrap();
+            assert_eq!(settings.hub().listen.to_string(), expected);
+            assert_eq!(settings.hub.as_str(), format!("http://{expected}/"));
+        }
+        let setup = load(file, &[]).await.unwrap().runner();
+        assert_eq!(setup.programs["claude"], PathBuf::from("/opt/claude"));
+    }
+
+    #[tokio::test]
+    async fn mistakes_in_the_file_are_not_ignored() {
+        for file in ["{", r#"{ "lisen": "127.0.0.1:1" }"#, r#"{ "harnesses": [{ "name": "x" }] }"#] {
+            let error = load(Some(file), &[]).await.unwrap_err();
+            assert!(format!("{error:#}").contains("settings.json"), "{error:#}");
+        }
+    }
+
+    #[test]
+    fn a_hub_that_listens_everywhere_is_reached_locally() {
+        assert_eq!(url("0.0.0.0:80".parse().unwrap()), "http://127.0.0.1:80");
+        assert_eq!(url("[::]:80".parse().unwrap()), "http://[::1]:80");
+        assert_eq!(url("192.168.1.2:80".parse().unwrap()), "http://192.168.1.2:80");
+    }
+}

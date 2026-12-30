@@ -1291,6 +1291,146 @@
         }
       }
     },
+    "/v1/credentials": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "summary": "List your credentials for services, without their secrets.",
+        "operationId": "list_credentials",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Credential"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Add a credential. Agents use it once it is in their profile, and never see it.",
+        "operationId": "add_credential",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCredential"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_CredentialId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/credentials/{id}": {
+      "put": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Change a credential. Without `secret`, the old one stays.",
+        "operationId": "change_credential",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CredentialId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCredential"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Delete a credential that no profile has.",
+        "operationId": "delete_credential",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CredentialId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/events": {
       "get": {
         "tags": [
@@ -4894,6 +5034,19 @@
           }
         }
       },
+      "Created_CredentialId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^crd_[0-9a-f]{32}$"
+          }
+        }
+      },
       "Created_EntryId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -4997,6 +5150,60 @@
             "pattern": "^tsk_[0-9a-f]{32}$"
           }
         }
+      },
+      "Credential": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CredentialContent"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/CredentialId"
+              }
+            }
+          }
+        ],
+        "description": "Its secret is never shown again."
+      },
+      "CredentialContent": {
+        "type": "object",
+        "required": [
+          "name",
+          "hosts",
+          "sent_as"
+        ],
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Host"
+            },
+            "description": "Where it is added to encrypted requests. Agents that use it can reach these."
+          },
+          "name": {
+            "type": "string",
+            "description": "Such as the service it is for."
+          },
+          "sent_as": {
+            "$ref": "#/components/schemas/SentAs"
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Variables that get a value without a meaning, for programs that don't start without them, such as `GH_TOKEN`."
+          }
+        }
+      },
+      "CredentialId": {
+        "type": "string",
+        "pattern": "^crd_[0-9a-f]{32}$"
       },
       "Delivery": {
         "type": "string",
@@ -6159,6 +6366,25 @@
           }
         }
       },
+      "NewCredential": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CredentialContent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "secret": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The token or password. Can be left out when something else is changed."
+              }
+            }
+          }
+        ]
+      },
       "NewFolder": {
         "type": "object",
         "required": [
@@ -6907,6 +7133,13 @@
               "type": "string"
             },
             "description": "Folders that it can also change."
+          },
+          "credentials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CredentialId"
+            },
+            "description": "Services that it can use as the user, without seeing the password. This also opens their hosts."
           },
           "name": {
             "type": "string"
@@ -8159,6 +8392,60 @@
         "description": "`default`, or the ID of a project or an agent",
         "pattern": "^(default|(prj|agt)_[0-9a-f]{32})$"
       },
+      "SentAs": {
+        "oneOf": [
+          {
+            "type": "string",
+            "description": "`Authorization: Bearer …`, as most services want it.",
+            "enum": [
+              "bearer"
+            ]
+          },
+          {
+            "type": "object",
+            "description": "A password for this user name. Repositories and most package registries want it like this.",
+            "required": [
+              "password"
+            ],
+            "properties": {
+              "password": {
+                "type": "object",
+                "description": "A password for this user name. Repositories and most package registries want it like this.",
+                "required": [
+                  "user"
+                ],
+                "properties": {
+                  "user": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A header of its own, such as `X-Api-Key`.",
+            "required": [
+              "header"
+            ],
+            "properties": {
+              "header": {
+                "type": "object",
+                "description": "A header of its own, such as `X-Api-Key`.",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "What the service expects."
+      },
       "SetQuietHours": {
         "type": "object",
         "properties": {
@@ -9250,6 +9537,44 @@
                 }
               ],
               "description": "A code host and how the hub gets on with it."
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Credential": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/CredentialContent"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "$ref": "#/components/schemas/CredentialId"
+                    }
+                  }
+                }
+              ],
+              "description": "Its secret is never shown again."
             }
           },
           "seq": {

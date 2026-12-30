@@ -7,8 +7,9 @@ use std::{
 };
 
 use huxflux_harness::{AttachedFile, Message};
-use huxflux_kernel::{Error, FileHash, FileHasher, Result, Token, TurnId, WorkspaceId};
-use huxflux_protocol::{Attachment, FetchFile, Handover, Input, StartTurn};
+use huxflux_kernel::{CredentialId, Error, FileHash, FileHasher, Result, Token, TurnId, WorkspaceId};
+use huxflux_protocol::{Attachment, CredentialHeader, FetchFile, Handover, Input, StartTurn, UsedCredential};
+use huxflux_sandbox::Credential;
 use reqwest::{
     Client, Method, RequestBuilder, Response, StatusCode,
     header::{CONTENT_RANGE, RANGE},
@@ -111,6 +112,16 @@ pub(crate) async fn share(setup: &Setup, folder: &Path, wanted: &FetchFile) -> R
     let (hash, size) = server(setup)?.upload(&path).await?;
     // The hub finds out the type itself.
     Ok(Attachment { hash, name, size, media_type: None })
+}
+
+/// The user's credentials that an agent uses. They are never saved here.
+pub(crate) async fn credentials(setup: &Setup, used: &[UsedCredential]) -> Result<Vec<Credential>> {
+    let mut credentials = Vec::new();
+    for UsedCredential { id, hosts, variables, .. } in used {
+        let CredentialHeader { name, value } = server(setup)?.credential(*id).await?;
+        credentials.push(Credential::new(hosts.clone(), variables.clone(), &name, &value)?);
+    }
+    Ok(credentials)
 }
 
 fn server(setup: &Setup) -> Result<&FileServer> {
@@ -242,6 +253,21 @@ impl FileServer {
 
     async fn try_handover(&self, turn: TurnId) -> Result<Handover, Trouble> {
         let answer = self.ask(Method::GET, &format!("turns/{turn}/handover"), |request| request).await?;
+        Ok(answer.json().await?)
+    }
+
+    async fn credential(&self, id: CredentialId) -> Result<CredentialHeader> {
+        let mut attempts = Attempts::default();
+        loop {
+            match self.try_credential(id).await {
+                Ok(header) => return Ok(header),
+                Err(trouble) => attempts.again(trouble, 0).await?,
+            }
+        }
+    }
+
+    async fn try_credential(&self, id: CredentialId) -> Result<CredentialHeader, Trouble> {
+        let answer = self.ask(Method::GET, &format!("credentials/{id}/header"), |request| request).await?;
         Ok(answer.json().await?)
     }
 

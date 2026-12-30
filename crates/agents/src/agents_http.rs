@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use axum::{Extension, Json, Router, extract::State, http::HeaderMap, routing::get as on_get};
 use huxflux_access::bearer;
-use huxflux_kernel::{AgentId, EntryId, Error, FetchId, RequestId, TurnId};
+use huxflux_kernel::{AgentId, CredentialId, EntryId, Error, FetchId, RequestId, TurnId};
 use huxflux_machines::authenticate;
 use huxflux_policy::{Answer, Attempted, Caller};
 use huxflux_profiles::AccessInfo;
-use huxflux_protocol::Handover;
+use huxflux_protocol::{CredentialHeader, Handover};
 use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Snapshot, Web};
 use serde::Deserialize;
 use serde_json::Value;
@@ -14,7 +14,7 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    agents_access::access,
+    agents_access::{access, credential_on},
     agents_choices_http,
     agents_model::{Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings},
     agents_naming_http, agents_queries,
@@ -54,7 +54,9 @@ pub fn routes() -> OpenApiRouter<Web> {
 
 /// For the program on a machine, which uses its own token.
 pub fn machine_routes() -> Router<Web> {
-    Router::new().route("/v1/turns/{id}/handover", on_get(get_handover))
+    Router::new()
+        .route("/v1/turns/{id}/handover", on_get(get_handover))
+        .route("/v1/credentials/{id}/header", on_get(get_credential))
 }
 
 async fn get_handover(
@@ -66,6 +68,19 @@ async fn get_handover(
     let read = web.store.read(move |connection| {
         let machine = authenticate(connection, &token)?;
         agents_queries::handover(connection, machine.id, id)
+    });
+    Ok(Json(read.await?))
+}
+
+async fn get_credential(
+    State(web): State<Web>,
+    headers: HeaderMap,
+    Id(id): Id<CredentialId>,
+) -> Result<Json<CredentialHeader>, Failed> {
+    let token = bearer(&headers)?.to_owned();
+    let read = web.store.read(move |connection| {
+        let machine = authenticate(connection, &token)?;
+        credential_on(connection, machine.id, id)
     });
     Ok(Json(read.await?))
 }

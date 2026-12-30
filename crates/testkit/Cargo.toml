@@ -20,10 +20,13 @@ huxflux-protocol.workspace = true
 huxflux-store.workspace = true
 huxflux-tools.workspace = true
 huxflux-vcs.workspace = true
+rcgen.workspace = true
 reqwest.workspace = true
 rusqlite.workspace = true
+rustls = { workspace = true, features = ["aws_lc_rs", "tls12"] }
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["fs"] }
+tokio = { workspace = true, features = ["fs", "io-util", "net"] }
+tokio-rustls.workspace = true
 tokio-util.workspace = true

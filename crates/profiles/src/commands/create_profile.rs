@@ -2,7 +2,9 @@ use huxflux_kernel::{Error, ProfileId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
-use crate::{profiles_model::ProfileContent, profiles_standard::NAME, profiles_store};
+use crate::{
+    profiles_model::ProfileContent, profiles_queries::used, profiles_standard::NAME, profiles_store,
+};
 
 pub fn create_profile(tx: &mut Tx<'_>, caller: Caller, content: ProfileContent) -> Result<ProfileId> {
     let id = ProfileId::generate();
@@ -19,6 +21,8 @@ pub(crate) fn save(
 ) -> Result<()> {
     caller.require_user()?;
     let content = content.checked()?;
+    // Fails if one of them doesn't exist.
+    used(tx.connection(), &content)?;
     let same = profiles_store::id_of(tx.connection(), &content.name)?;
     if content.name == NAME || same.is_some_and(|same| same != id) {
         let text = format!("There already is a profile called \"{}\".", content.name);

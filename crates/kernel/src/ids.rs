@@ -92,6 +92,8 @@ ids! {
     GrantId = "grt";
     /// A named set of limits for agents.
     ProfileId = "prf";
+    /// The user's access to a service, which agents use without seeing it.
+    CredentialId = "crd";
     MachineId = "mch";
     RepositoryId = "rep";
     WorkspaceId = "wsp";

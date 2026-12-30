@@ -34,6 +34,7 @@ fn limits(setup: &mut Setup) {
         program: "bwrap".into(),
         helper: std::env::current_exe().unwrap(),
         helper_arguments: ["inside", "--exact", "--nocapture"].map(Into::into).into(),
+        certificates: None,
     });
 }
 

@@ -14,9 +14,9 @@ pub use address::{is_protected, is_this_computer};
 pub use error::{Error, ErrorKind, Result};
 pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{
-    AgentId, ChangeId, ClientId, CommandId, CommentId, DeviceId, EntryId, FetchId, GrantId, MachineId,
-    MergeId, NotificationId, ParseIdError, ProfileId, ProjectId, PullId, RepositoryId, RequestId, SpoolId,
-    TaskId, TurnId, VersionId, WorkspaceId,
+    AgentId, ChangeId, ClientId, CommandId, CommentId, CredentialId, DeviceId, EntryId, FetchId, GrantId,
+    MachineId, MergeId, NotificationId, ParseIdError, ProfileId, ProjectId, PullId, RepositoryId, RequestId,
+    SpoolId, TaskId, TurnId, VersionId, WorkspaceId,
 };
 pub use name::check_name;
 pub use retry::Retry;

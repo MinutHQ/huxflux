@@ -1,9 +1,12 @@
 //! From the user's choice to what the machine is told.
 
 use crate::support::{create, hub, lead, new_agent, prepare, ready_agent, say};
-use huxflux_agents::{NewAgent, NewCopy, access, copy_agent, create_agent, reach};
+use huxflux_agents::{NewAgent, NewCopy, access, copy_agent, create_agent, machine_routes, reach};
 use huxflux_policy::{Attempted, Caller, Scope};
-use huxflux_profiles::{Access, set_access};
+use huxflux_profiles::{
+    Access, CredentialContent, NewCredential, ProfileContent, SentAs, create_credential, create_profile,
+    set_access,
+};
 use huxflux_protocol::{
     ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network, START_TURN, StartTurn,
 };
@@ -84,4 +87,39 @@ async fn a_copy_has_the_limits_of_the_original() {
     runner.say(ISOLATION, &KnownIsolation { ways }).await;
     let refused = hub.write(move |tx| copy_agent(tx, Caller::User, agent, new())).await.unwrap_err();
     assert_eq!(refused.code(), "limits_unavailable");
+}
+
+#[tokio::test]
+async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
+    let hub = hub();
+    let (machine, token) = hub.pair_with_token().await;
+    let (_, other) = hub.pair_with_token().await;
+    let agent = create(&hub, Caller::User, machine).await;
+    let hosts = vec!["api.example.com".parse().unwrap()];
+    let content =
+        CredentialContent { name: "A".into(), hosts, sent_as: SentAs::Bearer, variables: Vec::new() };
+    let new = NewCredential { content, secret: Some("s3cret".into()) };
+    let id = hub.write(move |tx| create_credential(tx, Caller::User, new)).await.unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let app = machine_routes().with_state(huxflux_web::Web::new(hub.store.clone()));
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let get = async |token: &str| {
+        let client = huxflux_testkit::Client::new(&url, Some(token.into()));
+        let path = format!("/v1/credentials/{id}/header");
+        client.send(reqwest::Method::GET, &path, &serde_json::Value::Null).await
+    };
+    assert_eq!(get(&token).await.0, 403, "nobody has it");
+
+    let profile = ProfileContent { name: "A".into(), credentials: vec![id], ..ProfileContent::default() };
+    let profile = hub.write(move |tx| create_profile(tx, Caller::User, profile)).await.unwrap();
+    choose(&hub, Scope::Agent(agent), Access { isolation: Isolation::Restricted, profile: Some(profile) })
+        .await;
+    let (status, header) = get(&token).await;
+    assert_eq!((status.as_u16(), &header["value"]), (200, &serde_json::json!("Bearer s3cret")));
+    assert_eq!((get(&other).await.0.as_u16(), get("wrong").await.0.as_u16()), (403, 401));
+
+    // Without limits there is no proxy that could add it.
+    choose(&hub, Scope::Agent(agent), Access { isolation: Isolation::AsYou, profile: Some(profile) }).await;
+    assert_eq!(get(&token).await.0, 403);
 }

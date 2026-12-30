@@ -17,6 +17,7 @@ use url::Url;
 use crate::{
     runner_adapters::{adapter, program_folder},
     runner_commands::Tools,
+    runner_files::credentials,
     runner_systems::built_in,
 };
 
@@ -100,6 +101,7 @@ impl Tools {
             network: limits.network.clone(),
             harness: extra.hosts,
             hub: url.as_ref().and_then(place_of),
+            credentials: credentials(setup, &limits.credentials).await?,
         };
         let tools = match (&extra.tools, url) {
             (Some(_), Some(url)) => Some(ToolsAddress { url, http: setup.http() }),

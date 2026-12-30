@@ -33,6 +33,7 @@ pub(crate) fn tool() -> Tool {
         program: "bwrap".into(),
         helper: std::env::current_exe().unwrap(),
         helper_arguments: ["inside", "--exact", "--nocapture"].map(Into::into).into(),
+        certificates: None,
     }
 }
 
@@ -92,7 +93,11 @@ pub(crate) fn command(ready: &Ready) -> Command {
 }
 
 pub(crate) async fn run(restricted: Restricted) -> String {
-    let ready = tool().prepare(restricted).await.unwrap();
+    run_with(&tool(), restricted).await
+}
+
+pub(crate) async fn run_with(tool: &Tool, restricted: Restricted) -> String {
+    let ready = tool.prepare(restricted).await.unwrap();
     let output = timeout(SOON, command(&ready).output()).await.unwrap().unwrap();
     let text = [output.stdout, output.stderr].concat();
     let text = String::from_utf8_lossy(&text).into_owned();

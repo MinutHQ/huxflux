@@ -190,7 +190,7 @@ impl Settings {
         let on_mac = cfg!(target_os = "macos").then(|| "/usr/bin/sandbox-exec".into());
         let on_linux = || self.path.iter().map(|folder| folder.join("bwrap")).find(|path| path.is_file());
         let program = on_mac.or_else(on_linux).unwrap_or_else(|| "bwrap".into());
-        Tool { program, helper, helper_arguments: Vec::new() }
+        Tool { program, helper, helper_arguments: Vec::new(), certificates: None }
     }
 
     pub(crate) fn runner_home(&self) -> PathBuf {

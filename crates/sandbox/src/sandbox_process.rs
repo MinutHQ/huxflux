@@ -14,6 +14,7 @@ use tempfile::TempDir;
 use tokio::{fs, process::Command};
 
 use crate::{
+    sandbox_credentials::Opener,
     sandbox_door::{Address, Door},
     sandbox_linux::{self, LIMITS, explained},
     sandbox_mac,
@@ -26,6 +27,12 @@ use crate::{
 /// Unusual ones, so that they don't get in the way of what an agent starts.
 const PROXY_PORT: u16 = 47128;
 const TOOLS_PORT: u16 = 47129;
+
+/// What a program finds in place of a password that is added outside.
+const NO_SECRET: &str = "set-outside";
+
+/// Variables in which programs look for the certificates to trust. There is no name that all of them know.
+const TRUSTED: &str = include_str!("trusted.json");
 
 /// What to run, and what it may reach.
 #[derive(Clone, Debug)]
@@ -54,6 +61,8 @@ pub struct Tool {
     /// `hux`, which connects the program with what is outside. Only on Linux.
     pub helper: PathBuf,
     pub helper_arguments: Vec<String>,
+    /// Certificates to trust where a credential is added, instead of those of the system.
+    pub certificates: Option<PathBuf>,
 }
 
 /// Ready to start. Keep it until the program has ended, or it loses its connections.
@@ -96,13 +105,14 @@ impl Tool {
     async fn on_linux(&self, mut restricted: Restricted) -> Result<Ready> {
         let own = own_folder(&restricted.scratch).await?;
         let sockets = own.path().join("sockets");
-        let mut doors = vec![Door::in_folder(&sockets, Arc::new(Proxy { rules: restricted.rules }))?];
+        let mut places = restricted.places;
+        let (proxy, trusted) = self.proxy(restricted.rules, own.path(), &mut places).await?;
+        let mut doors = vec![Door::in_folder(&sockets, Arc::new(proxy))?];
         let mut tools_url = None;
         if let Some(tools) = restricted.tools {
             tools_url = Some(tools.seen_at(TOOLS_PORT));
             doors.push(Door::in_folder(&sockets, Arc::new(tools))?);
         }
-        let mut places = restricted.places;
         places.read.append(&mut restricted.sockets);
         places.read.push(self.helper.clone());
         let mut open = Vec::new();
@@ -126,7 +136,8 @@ impl Tool {
         arguments.push(self.helper.to_string_lossy().into_owned());
         arguments.extend(self.helper_arguments.iter().cloned());
         let command = [vec![restricted.program], restricted.arguments].concat();
-        let mut environment = surroundings(&restricted.home, &temporary, PROXY_PORT);
+        let mut environment = trusted;
+        environment.extend(surroundings(&restricted.home, &temporary, PROXY_PORT));
         environment.extend(restricted.environment);
         environment.insert(INSIDE.into(), inside(&open, &command));
         let program = self.program.to_string_lossy().into_owned();
@@ -136,7 +147,9 @@ impl Tool {
     /// Has never run on a Mac yet.
     async fn on_mac(&self, restricted: Restricted) -> Result<Ready> {
         let own = own_folder(&restricted.scratch).await?;
-        let mut doors = vec![Door::at_a_port(Arc::new(Proxy { rules: restricted.rules })).await?];
+        let mut places = restricted.places;
+        let (proxy, trusted) = self.proxy(restricted.rules, own.path(), &mut places).await?;
+        let mut doors = vec![Door::at_a_port(Arc::new(proxy)).await?];
         let mut tools_url = None;
         if let Some(tools) = restricted.tools {
             let url = tools.clone();
@@ -145,7 +158,6 @@ impl Tool {
             doors.push(door);
         }
         let (home, temporary) = (own.path().join("home"), own.path().join("tmp"));
-        let mut places = restricted.places;
         // Nothing can be put in place of something else here, so both are the real ones.
         places.read.extend(places.instead.iter().map(|instead| instead.source.clone()));
         places.instead.clear();
@@ -165,10 +177,34 @@ impl Tool {
         let mut arguments =
             vec!["-p".into(), sandbox_mac::profile(&mounts, &sockets, &ports), restricted.program];
         arguments.extend(restricted.arguments);
-        let mut environment = surroundings(&home, &temporary, ports.first().copied().unwrap_or_default());
+        let mut environment = trusted;
+        environment.extend(surroundings(&home, &temporary, ports.first().copied().unwrap_or_default()));
         environment.extend(restricted.environment);
         let program = sandbox_mac::PROGRAM.into();
         Ok(Ready { program, arguments, environment, tools_url, _doors: doors, _own: own })
+    }
+
+    /// With what tells programs to trust it, if it adds credentials.
+    async fn proxy(
+        &self,
+        rules: Rules,
+        own: &Path,
+        places: &mut Places,
+    ) -> Result<(Proxy, BTreeMap<String, String>)> {
+        if rules.credentials.is_empty() {
+            return Ok((Proxy { rules, opener: None }, BTreeMap::new()));
+        }
+        // The names can't replace anything, because everything else is added after them.
+        let named = rules.credentials.iter().flat_map(|credential| &credential.variables);
+        let mut environment: BTreeMap<_, _> =
+            named.map(|name| (name.clone(), NO_SECRET.to_owned())).collect();
+        let (opener, trusted) = Opener::new(self.certificates.clone()).await?;
+        let file = own.join("certificates.pem");
+        fs::write(&file, trusted).await?;
+        let trusted_in: Vec<String> = serde_json::from_str(TRUSTED)?;
+        environment.extend(trusted_in.into_iter().map(|name| (name, file.to_string_lossy().into_owned())));
+        places.read.push(file);
+        Ok((Proxy { rules, opener: Some(opener) }, environment))
     }
 }
 

@@ -17,6 +17,7 @@ workspace = true
 
 [dependencies]
 axum.workspace = true
+base64.workspace = true
 huxflux-kernel.workspace = true
 huxflux-policy.workspace = true
 huxflux-protocol.workspace = true

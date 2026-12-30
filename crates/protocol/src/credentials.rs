@@ -1,0 +1,34 @@
+//! The user's access to services. An agent's requests get it on their way out, so the agent never sees it.
+
+use std::fmt;
+
+use huxflux_kernel::CredentialId;
+use serde::{Deserialize, Serialize};
+
+use crate::Host;
+
+/// One that an agent may use. Machines keep this on disk, so it doesn't have the secret.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsedCredential {
+    pub id: CredentialId,
+    /// Changes with every change, so that programs with the old one are replaced.
+    pub version: u32,
+    pub name: String,
+    pub hosts: Vec<Host>,
+    /// Variables that get a value without a meaning, for programs that don't start without them.
+    pub variables: Vec<String>,
+}
+
+/// What to add to a request. A machine asks for it with `GET /v1/credentials/{id}/header`, and keeps it only in memory.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CredentialHeader {
+    pub name: String,
+    pub value: String,
+}
+
+/// Never shows the value, so it can't reach a log.
+impl fmt::Debug for CredentialHeader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "CredentialHeader({}: …)", self.name)
+    }
+}

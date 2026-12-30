@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use huxflux_kernel::{Error, ProfileId, Result, check_name};
-use huxflux_protocol::{Host, Isolation, Limits, Network};
+use huxflux_kernel::{CredentialId, Error, ProfileId, Result, check_name};
+use huxflux_protocol::{Host, Isolation, Limits, Network, UsedCredential};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -33,6 +33,9 @@ pub struct ProfileContent {
     /// The service of the agent's own harness can always be reached.
     #[serde(default)]
     pub network: Network,
+    /// Services that it can use as the user, without seeing the password. This also opens their hosts.
+    #[serde(default)]
+    pub credentials: Vec<CredentialId>,
 }
 
 /// How an agent is limited, and what it can reach then.
@@ -63,7 +66,7 @@ impl ProfileContent {
             check_folder(folder)?;
         }
         let hosts = if let Network::Hosts(hosts) = &self.network { hosts.len() } else { 0 };
-        if self.read.len() + self.change.len() + hosts > MOST_ENTRIES {
+        if self.read.len() + self.change.len() + self.credentials.len() + hosts > MOST_ENTRIES {
             return Err(Error::invalid(
                 "profile_too_large",
                 format!("A profile has at most {MOST_ENTRIES} entries."),
@@ -72,9 +75,9 @@ impl ProfileContent {
         Ok(Self { name, ..self })
     }
 
-    pub(crate) fn limits(&self, isolation: Isolation) -> Limits {
+    pub(crate) fn limits(&self, isolation: Isolation, credentials: Vec<UsedCredential>) -> Limits {
         let Self { read, change, network, .. } = self.clone();
-        Limits { isolation, read, change, network }
+        Limits { isolation, read, change, network, credentials }
     }
 }
 
@@ -107,6 +110,7 @@ pub(crate) fn is_within(limits: &Limits, others: &Limits) -> bool {
         && limits.read.iter().all(|folder| is_in(folder, &others.read) || is_in(folder, &others.change))
         && limits.change.iter().all(|folder| is_in(folder, &others.change))
         && reaches_no_more(&limits.network, &others.network)
+        && limits.credentials.iter().all(|used| others.credentials.iter().any(|other| other.id == used.id))
 }
 
 fn reaches_no_more(network: &Network, other: &Network) -> bool {
@@ -131,7 +135,7 @@ mod tests {
         let network = hosts.map_or(Network::Everything, |hosts| {
             Network::Hosts(hosts.iter().map(|host| host.parse().unwrap()).collect())
         });
-        Limits { isolation, read: folders(read), change: folders(change), network }
+        Limits { isolation, read: folders(read), change: folders(change), network, credentials: Vec::new() }
     }
 
     #[test]
@@ -156,6 +160,23 @@ mod tests {
         assert!(!is_within(&limits(Restricted, &[], &[], Some(&["localhost:5432"])), &all));
         assert!(!is_within(&all, &limits(LocalSandbox, &[], &[], None)));
         assert!(is_within(&limits(AsYou, &["~/x"], &[], None), &Limits::as_you()));
+    }
+
+    #[test]
+    fn a_leader_can_not_give_a_credential_that_it_can_not_use() {
+        let with = |ids: &[CredentialId]| {
+            let used = |id: &CredentialId| UsedCredential {
+                id: *id,
+                version: 1,
+                name: "A".into(),
+                hosts: Vec::new(),
+                variables: Vec::new(),
+            };
+            Limits { credentials: ids.iter().map(used).collect(), ..Limits::default() }
+        };
+        let (one, other) = (CredentialId::generate(), CredentialId::generate());
+        assert!(is_within(&with(&[one]), &with(&[other, one])) && is_within(&with(&[]), &with(&[one])));
+        assert!(!is_within(&with(&[one, other]), &with(&[one])));
     }
 
     #[test]

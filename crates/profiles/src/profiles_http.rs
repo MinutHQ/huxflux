@@ -11,6 +11,7 @@ use crate::{
         create_profile::create_profile, remove_profile::remove_profile, set_access::set_access,
         update_profile::update_profile,
     },
+    profiles_credentials_http,
     profiles_model::{Access, AccessInfo, Profile, ProfileContent},
     profiles_queries,
 };
@@ -20,6 +21,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(list, create))
         .routes(routes!(change, remove))
         .routes(routes!(get_access, choose_access))
+        .merge(profiles_credentials_http::routes())
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]

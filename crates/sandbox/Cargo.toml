@@ -16,13 +16,22 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+base64.workspace = true
 huxflux-hux.workspace = true
 huxflux-kernel.workspace = true
 huxflux-protocol.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["client"] }
+hyper-util.workspace = true
+rcgen.workspace = true
 reqwest.workspace = true
+rustls = { workspace = true, features = ["aws_lc_rs", "tls12"] }
+rustls-native-certs.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "net", "process"] }
+tokio-rustls.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
+huxflux-testkit.workspace = true

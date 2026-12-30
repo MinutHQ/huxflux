@@ -1,5 +1,6 @@
 //! Public message types. No logic and no I/O, so any client could be generated from this crate.
 
+mod credentials;
 mod event;
 mod host;
 mod limits;
@@ -10,6 +11,7 @@ mod runner_merge;
 mod runner_saves;
 mod runner_work;
 
+pub use credentials::{CredentialHeader, UsedCredential};
 pub use event::Event;
 pub use host::{Host, plain_name};
 pub use limits::{ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network};

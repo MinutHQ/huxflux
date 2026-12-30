@@ -9,6 +9,7 @@
     reason = "a failed test should stop here"
 )]
 
+mod credentials;
 mod files;
 mod network;
 mod processes;

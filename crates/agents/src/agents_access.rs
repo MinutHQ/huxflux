@@ -1,7 +1,7 @@
-use huxflux_kernel::{AgentId, Result};
+use huxflux_kernel::{AgentId, CredentialId, Error, MachineId, Result};
 use huxflux_policy::{Scope, Subject};
-use huxflux_profiles::{AccessInfo, access_in, limits_of};
-use huxflux_protocol::Limits;
+use huxflux_profiles::{AccessInfo, access_in, credential_header, limits_of};
+use huxflux_protocol::{CredentialHeader, Limits};
 use huxflux_tools::role;
 use rusqlite::Connection;
 
@@ -19,4 +19,18 @@ pub fn reach(connection: &Connection, agent: AgentId) -> Result<Limits> {
 pub fn access(connection: &Connection, agent: AgentId) -> Result<AccessInfo> {
     agents_store::agent(connection, agent)?.ok_or_else(agent_not_found)?;
     access_in(connection, Scope::Agent(agent), Some(subject(connection, agent)?))
+}
+
+/// A machine gets a credential only while one of its agents may use it.
+pub(crate) fn credential_on(
+    connection: &Connection,
+    machine: MachineId,
+    id: CredentialId,
+) -> Result<CredentialHeader> {
+    for agent in agents_store::agents(connection)?.iter().filter(|agent| agent.machine == machine) {
+        if reach(connection, agent.id)?.credentials.iter().any(|used| used.id == id) {
+            return credential_header(connection, id);
+        }
+    }
+    Err(Error::denied("credential_not_used", "No agent on this machine may use this credential."))
 }

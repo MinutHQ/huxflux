@@ -10,6 +10,7 @@ Limits what a program on this machine can reach, as described in [008](../../pla
 | `Tool::prepare` | Turns a `Restricted` into a command to start. Keep the `Ready` until the program has ended. |
 | `Places` | What can be read and changed, what stays closed in there, and what is replaced |
 | `Rules` | Which hosts can be reached |
+| `Credential` | What to add to requests for some hosts, outside of the program |
 | `chosen_folder` | Checks a folder that the user named |
 
 ## How it works
@@ -19,6 +20,7 @@ On Linux, [bubblewrap](https://github.com/containers/bubblewrap) starts [`hux`](
 - **Files:** the program sees the system's programs, what `Places` opens, and an empty home folder and `/tmp` that are deleted afterwards.
 - **Network:** it has none. `hux` opens one port inside that leads to a proxy outside, through a socket. Going around the proxy leads nowhere, also for DNS and plain addresses.
 - **The proxy** looks up names itself and checks the address too, so a name can't lead into the user's own network. The hub is always closed, except for the agent's own tools.
+- **Credentials** are added by the proxy, for which it opens the encrypted connection to that host. The program gets certificates to trust that exist only for it, and their key is never written down. All other connections stay closed to the proxy, and always the one to the harness's own service.
 - **Processes:** it sees only its own. When it ends, everything that it started ends.
 - **Environment:** only what `Restricted` names. Huxflux's own is never passed on.
 
@@ -31,6 +33,8 @@ On Linux, [bubblewrap](https://github.com/containers/bubblewrap) starts [`hux`](
 ## What it doesn't do
 
 - An open host can receive anything that the program can read.
+- A service that repeats a request in its answer shows the credential.
+- Connections with a credential speak HTTP/1.1 only, without WebSockets. Programs with a fixed list of certificates, such as Java's, don't trust them.
 - There is no limit on processor time, memory or disk.
 - It shares the system's kernel. A flaw there opens everything. Sandboxes with a kernel of their own are for that.
 - Programs that make a sandbox themselves, such as a browser, can't do that inside.

@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use huxflux_kernel::{AgentId, ProfileId, ProjectId, Result, Supervisor};
 use huxflux_policy::{Caller, Scope, Subject};
-use huxflux_profiles::{Access, MIGRATIONS, ProfileContent, create_profile, set_access};
+use huxflux_profiles::{
+    Access, CredentialContent, MIGRATIONS, NewCredential, ProfileContent, SentAs, create_profile, set_access,
+};
 use huxflux_protocol::{Isolation, Network};
 use huxflux_store::{Replay, Store, Tx};
 use rusqlite::Connection;
@@ -49,6 +51,13 @@ impl Hub {
             Replay::Reset => panic!("unexpected reset"),
         }
     }
+}
+
+pub(crate) fn credential(name: &str, secret: Option<&str>) -> NewCredential {
+    let hosts = vec!["api.example.com".parse().unwrap()];
+    let content =
+        CredentialContent { name: name.into(), hosts, sent_as: SentAs::Bearer, variables: Vec::new() };
+    NewCredential { content, secret: secret.map(Into::into) }
 }
 
 pub(crate) fn content(name: &str, read: &[&str], network: Network) -> ProfileContent {

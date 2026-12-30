@@ -1,9 +1,10 @@
-use huxflux_kernel::{Error, ProfileId, Result};
+use huxflux_kernel::{CredentialId, Error, ProfileId, Result};
 use huxflux_policy::{Scope, Subject};
-use huxflux_protocol::{Isolation, Limits};
+use huxflux_protocol::{CredentialHeader, Isolation, Limits, UsedCredential};
 use rusqlite::Connection;
 
 use crate::{
+    profiles_credentials_store,
     profiles_model::{Access, AccessInfo, Profile, ProfileContent},
     profiles_standard::standard,
     profiles_store,
@@ -14,12 +15,11 @@ use crate::{
 pub fn profiles(connection: &Connection) -> Result<Vec<Profile>> {
     let own = profiles_store::profiles(connection)?.into_iter().map(|(id, content)| (Some(id), content));
     let all = [(None, standard()?)].into_iter().chain(own);
-    Ok(all
-        .map(|(id, content)| {
-            let meaning = meaning(&content.limits(Access::default().isolation));
-            Profile { id, content, meaning }
-        })
-        .collect())
+    all.map(|(id, content)| {
+        let limits = content.limits(Access::default().isolation, used(connection, &content)?);
+        Ok(Profile { id, content, meaning: meaning(&limits) })
+    })
+    .collect()
 }
 
 pub(crate) fn content(connection: &Connection, id: Option<ProfileId>) -> Result<ProfileContent> {
@@ -32,7 +32,12 @@ pub(crate) fn limits(connection: &Connection, access: Access) -> Result<Limits> 
     if access.isolation == Isolation::AsYou {
         return Ok(Limits::as_you());
     }
-    Ok(content(connection, access.profile)?.limits(access.isolation))
+    let content = content(connection, access.profile)?;
+    Ok(content.limits(access.isolation, used(connection, &content)?))
+}
+
+pub(crate) fn used(connection: &Connection, content: &ProfileContent) -> Result<Vec<UsedCredential>> {
+    content.credentials.iter().map(|id| profiles_credentials_store::used(connection, *id)).collect()
 }
 
 /// What applies to an agent: its own, or else that of its project, or else the default.
@@ -60,4 +65,9 @@ pub fn access_in(connection: &Connection, scope: Scope, subject: Option<Subject>
         (None, None) => profiles_store::access(connection, Scope::Default)?.unwrap_or_default(),
     };
     Ok(AccessInfo { chosen, applies, meaning: meaning(&limits(connection, applies)?) })
+}
+
+/// The secret, ready to be sent. Only for the machine whose agent uses it.
+pub fn credential_header(connection: &Connection, id: CredentialId) -> Result<CredentialHeader> {
+    profiles_credentials_store::header(connection, id)
 }

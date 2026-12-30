@@ -37,6 +37,11 @@ pub(crate) fn meaning(limits: &Limits) -> Vec<String> {
             "It can reach the whole internet, so it could send your code anywhere. Your own network is closed.".into()
         }
     });
+    for credential in &limits.credentials {
+        let hosts: Vec<_> = credential.hosts.iter().map(ToString::to_string).collect();
+        let (name, hosts) = (&credential.name, listed(&hosts));
+        meaning.push(format!("It can use {name} as you at {hosts}, without seeing the password."));
+    }
     meaning.push("It uses the login of its harness on that machine, and could read it.".into());
     meaning
 }
@@ -53,18 +58,34 @@ fn listed(items: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use huxflux_kernel::CredentialId;
+    use huxflux_protocol::UsedCredential;
+
     use super::*;
 
     #[test]
     fn it_says_what_an_agent_can_do() {
         let folders = |count: usize| (0..count).map(|number| format!("~/{number}")).collect::<Vec<_>>();
         let network = Network::Hosts(vec!["a.dev".parse().unwrap()]);
-        let limits =
-            Limits { isolation: Isolation::Restricted, read: folders(7), change: folders(2), network };
+        let credentials = vec![UsedCredential {
+            id: CredentialId::generate(),
+            version: 1,
+            name: "Packages".into(),
+            hosts: vec!["b.dev".parse().unwrap()],
+            variables: Vec::new(),
+        }];
+        let limits = Limits {
+            isolation: Isolation::Restricted,
+            read: folders(7),
+            change: folders(2),
+            network,
+            credentials,
+        };
         let text = meaning(&limits).join(" ");
         assert!(text.contains("change its workspace and ~/0 and ~/1."), "{text}");
         assert!(text.contains("read ~/0, ~/1, ~/2, ~/3, ~/4 and 2 more."), "{text}");
         assert!(text.contains("harness and a.dev."), "{text}");
+        assert!(text.contains("use Packages as you at b.dev, without"), "{text}");
         assert!(meaning(&Limits::as_you()).concat().contains("everything"));
         assert!(meaning(&Limits::default()).concat().contains("reach only"));
     }

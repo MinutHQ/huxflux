@@ -11,17 +11,21 @@ use tokio::{
 use url::Url;
 
 use crate::{
+    sandbox_credentials::Opener,
     sandbox_door::{Answers, Stream},
     sandbox_rules::{Rules, Verdict},
 };
 
 const LONGEST_HEAD: usize = 64 * 1024;
+const CONNECTED: &[u8] = b"HTTP/1.1 200 Connection established\r\n\r\n";
 const PATIENCE: Duration = Duration::from_secs(30);
 /// Meant for this connection and not for the place it leads to.
 const OURS: [&str; 5] = ["connection", "host", "keep-alive", "proxy-authorization", "proxy-connection"];
 
 pub(crate) struct Proxy {
     pub(crate) rules: Rules,
+    /// Missing if there are no credentials.
+    pub(crate) opener: Option<Opener>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -46,13 +50,23 @@ impl Proxy {
         let Some(asked) = understood(&head) else {
             return refuse(stream, "400 Bad Request", "Huxflux doesn't understand this request.").await;
         };
+        let credentials = self.rules.credentials_for(&asked.host, asked.port);
         let mut place = match self.connect(&asked.host, asked.port).await {
             Ok(place) => place,
             Err((status, why)) => return refuse(stream, status, &why).await,
         };
+        if let (None, Some(opener), false) = (&asked.head, &self.opener, credentials.is_empty()) {
+            return match opener.connect(&asked.host, place).await {
+                Ok(place) => {
+                    stream.write_all(CONNECTED).await?;
+                    opener.serve(stream, rest, place, (&asked.host, asked.port), &credentials).await
+                }
+                Err(why) => refuse(stream, "502 Bad Gateway", &why).await,
+            };
+        }
         match &asked.head {
             Some(head) => place.write_all(head.as_bytes()).await?,
-            None => stream.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n").await?,
+            None => stream.write_all(CONNECTED).await?,
         }
         place.write_all(&rest).await?;
         copy_bidirectional(stream, &mut place).await.map(drop)

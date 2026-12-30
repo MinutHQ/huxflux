@@ -3,7 +3,7 @@
 use huxflux_kernel::{AgentId, CommandId, MachineId, Result};
 use huxflux_machines::send_command;
 use huxflux_policy::Caller;
-use huxflux_protocol::{ASK, AgentTitle, Answered, Ask, COMMAND_DONE, Failure, RunnerEvent};
+use huxflux_protocol::{ASK, AgentTitle, Answered, Ask, COMMAND_DONE, Failure, Limits, RunnerEvent};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_workspaces::rename_line;
 
@@ -53,7 +53,8 @@ fn ask(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message, reply: Option<&s
         harness: naming.harness.unwrap_or_else(|| agent.harness.clone()),
         model: naming.model,
         text: question(&agent.name, &message.text, reply),
-        limits: reach(tx.connection(), agent.id)?,
+        // It only has to answer.
+        limits: Limits { credentials: Vec::new(), ..reach(tx.connection(), agent.id)? },
     };
     let command = send_command(tx, agent.machine, ASK, serde_json::to_value(question)?)?;
     agents_naming_store::add_request(tx.connection(), agent.id, command)

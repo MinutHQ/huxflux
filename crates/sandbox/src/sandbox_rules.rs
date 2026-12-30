@@ -4,6 +4,10 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use huxflux_protocol::{Host, Network, plain_name};
 
+use crate::sandbox_credentials::Credential;
+
+const UNENCRYPTED: u16 = 80;
+
 /// The rules for one program.
 #[derive(Clone, Debug, Default)]
 pub struct Rules {
@@ -13,6 +17,8 @@ pub struct Rules {
     pub harness: Vec<Host>,
     /// The hub's own address, which no list can open.
     pub hub: Option<(String, u16)>,
+    /// Each opens its hosts, and is added there.
+    pub credentials: Vec<Credential>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,11 +39,22 @@ impl Rules {
             Network::Hosts(hosts) => hosts.as_slice(),
             Network::Nothing | Network::Everything => &[],
         };
-        let mut allowed = self.harness.iter().chain(listed).filter(|host| host.allows(name, port)).peekable();
+        let used = self.credentials.iter().flat_map(|credential| &credential.hosts);
+        let all = self.harness.iter().chain(listed).chain(used);
+        let mut allowed = all.filter(|host| host.allows(name, port)).peekable();
         if allowed.peek().is_some() {
             return if allowed.any(Host::is_local) { Verdict::Anywhere } else { Verdict::Internet };
         }
         if self.network == Network::Everything { Verdict::Internet } else { Verdict::Refused }
+    }
+
+    /// What to add there. Never for the harness's own service, whose login is none of our business.
+    pub(crate) fn credentials_for(&self, name: &str, port: u16) -> Vec<&Credential> {
+        if port == UNENCRYPTED || self.harness.iter().any(|host| host.allows(name, port)) {
+            return Vec::new();
+        }
+        let fits = |credential: &&Credential| credential.hosts.iter().any(|host| host.allows(name, port));
+        self.credentials.iter().filter(fits).collect()
     }
 
     fn is_hub(&self, name: &str, port: u16) -> bool {
@@ -113,7 +130,7 @@ mod tests {
 
     fn rules(network: Network) -> Rules {
         let harness = vec!["api.harness.dev".parse().unwrap()];
-        Rules { network, harness, hub: Some(("localhost".into(), 4380)) }
+        Rules { network, harness, hub: Some(("localhost".into(), 4380)), credentials: Vec::new() }
     }
 
     fn hosts(hosts: &[&str]) -> Network {
@@ -129,6 +146,19 @@ mod tests {
         assert_eq!(rules(Network::Nothing).verdict("example.com", 443), Verdict::Refused);
         assert_eq!(rules(Network::Nothing).verdict("api.harness.dev", 443), Verdict::Internet);
         assert_eq!(rules(Network::Everything).verdict("other.com", 22), Verdict::Internet);
+    }
+
+    #[test]
+    fn a_credential_opens_its_hosts_and_is_only_for_those() {
+        let mut rules = rules(hosts(&["example.com"]));
+        let hosts = ["*.code.dev", "api.harness.dev"].map(|host| host.parse().unwrap()).into();
+        rules.credentials.push(Credential::new(hosts, Vec::new(), "authorization", "Bearer x").unwrap());
+        assert_eq!(rules.verdict("api.code.dev", 443), Verdict::Internet);
+        let count = |name, port| rules.credentials_for(name, port).len();
+        assert_eq!(count("api.code.dev", 443), 1);
+        for (name, port) in [("api.code.dev", 80), ("example.com", 443), ("api.harness.dev", 443)] {
+            assert_eq!(count(name, port), 0, "{name}:{port}");
+        }
     }
 
     #[test]

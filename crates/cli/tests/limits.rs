@@ -3,11 +3,23 @@
 
 use crate::support::{Computer, machine, say, transcript, until};
 use huxflux_hub::{Hub, Limits, Settings};
-use huxflux_testkit::Knock;
+use huxflux_testkit::{Client, Knock, Service};
 use huxflux_tools::Role;
 use serde_json::{Value, json};
+use tokio::process::Child;
+
+struct Started {
+    computer: Computer,
+    client: Client,
+    _runner: Child,
+}
 
 async fn limited(quirks: &str, script: &str) -> String {
+    limited_with(quirks, script, None).await.0
+}
+
+/// Also returns the computer. With a service, the workers may use it.
+async fn limited_with(quirks: &str, script: &str, service: Option<&Service>) -> (String, Started) {
     let computer = Computer::with(quirks).await;
     let home = computer.home.path();
     let settings = Settings { home: home.join("hub"), listen: computer.address, files: Limits::default() };
@@ -16,10 +28,24 @@ async fn limited(quirks: &str, script: &str) -> String {
     tokio::spawn(hub.run(std::future::pending()));
     let client = computer.client().await;
     let mut runner = computer.command(&["runner"]);
-    let _runner = runner.env("SECRET_KEY", "s3cret").spawn().unwrap();
+    if let Some(service) = service {
+        let trusted = home.join("trusted.pem");
+        tokio::fs::write(&trusted, &service.certificate).await.unwrap();
+        runner.env("SSL_CERT_FILE", trusted);
+    }
+    let runner = runner.env("SECRET_KEY", "s3cret").spawn().unwrap();
     let machine = machine(&client).await;
 
-    client.post("/v1/access", &json!({ "scope": "default", "access": null })).await;
+    let mut access = Value::Null;
+    if let Some(service) = service {
+        let hosts = [service.host()];
+        let new = json!({ "name": "Service", "hosts": hosts, "sent_as": "bearer", "secret": service.token });
+        let credential = client.post("/v1/credentials", &new).await["id"].clone();
+        let new = json!({ "name": "With service", "credentials": [credential] });
+        let profile = client.post("/v1/profiles", &new).await["id"].clone();
+        access = json!({ "isolation": "restricted", "profile": profile });
+    }
+    client.post("/v1/access", &json!({ "scope": "default", "access": access })).await;
     let known = |machines: &Value| machines[0]["isolation"].as_array().is_some_and(|ways| !ways.is_empty());
     let machines = until(&client, "/v1/machines", known).await;
     let ways = machines[0]["isolation"].as_array().unwrap();
@@ -38,7 +64,8 @@ async fn limited(quirks: &str, script: &str) -> String {
     until(&client, &format!("{path}/transcript"), done).await;
     let (_, about) = client.get(&format!("{path}/access")).await;
     assert_eq!(about["applies"]["isolation"], "restricted");
-    transcript(&client, &agent).await.into_iter().skip(1).map(|(_, text)| text + "\n").collect()
+    let said = transcript(&client, &agent).await.into_iter().skip(1).map(|(_, text)| text + "\n").collect();
+    (said, Started { computer, client, _runner: runner })
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -64,4 +91,31 @@ async fn commands_reach_the_hub_from_inside() {
     let said = limited("no-mcp", "shell hux\nshell command -v huxflux").await;
     assert!(said.contains("\n  knock  Knocks at a door.\n"), "{said}");
     assert!(said.contains("[127]") || said.contains("[1]"), "only `hux` is added: {said}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_worker_uses_a_credential_that_is_nowhere_to_be_found() {
+    let service = Service::start().await;
+    let script = format!(
+        "shell curl --silent --noproxy '' https://{}/work\nshell env; cat /proc/[0-9]*/environ | tr '\\0' ' '",
+        service.host()
+    );
+    let (said, started) = limited_with("", &script, Some(&service)).await;
+    assert!(said.starts_with("reached\n[0]"), "{said}");
+    let (heard, token) = (service.heard(), service.token.as_str());
+    assert!(heard.len() == 1 && heard[0].contains(token), "{heard:?}");
+
+    let home = started.computer.home.path();
+    let known = started.client.get("/v1/credentials").await.1;
+    assert_eq!(known[0]["name"], "Service");
+    let profiles = started.client.get("/v1/profiles").await.1;
+    for text in [said, known.to_string(), profiles.to_string()] {
+        assert!(!text.contains(token), "{text}");
+    }
+    let mut find = tokio::process::Command::new("grep");
+    let found = find.args(["-rl", token]).arg(home).output().await.unwrap();
+    let found = String::from_utf8(found.stdout).unwrap();
+    assert!(!found.is_empty() && found.lines().all(|path| path.contains("/hub/hub.db")), "{found}");
+    let mut find = tokio::process::Command::new("pgrep");
+    assert_eq!(find.args(["-f", token]).output().await.unwrap().status.code(), Some(1));
 }

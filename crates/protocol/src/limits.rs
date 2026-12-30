@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::Host;
+use crate::{Host, UsedCredential};
 
 /// Which ways to limit agents work on this machine. Sent after every connect.
 pub const ISOLATION: &str = "runner.isolation";
@@ -30,6 +30,8 @@ pub struct Limits {
     pub read: Vec<String>,
     pub change: Vec<String>,
     pub network: Network,
+    #[serde(default)]
+    pub credentials: Vec<UsedCredential>,
 }
 
 impl Limits {

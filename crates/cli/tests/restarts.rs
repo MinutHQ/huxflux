@@ -58,7 +58,7 @@ async fn killing_the_hub_in_the_middle_of_a_turn_loses_and_repeats_nothing() {
     let computer = Computer::new().await;
     let mut hub = computer.start(&["hub"]).await;
     let client = computer.client().await;
-    let runner = computer.start(&["runner"]).await;
+    let mut runner = computer.start(&["runner"]).await;
     let agent = agent(&client, &machine(&client).await).await;
     let (story, script) = long_story();
     say(&client, &agent, &script).await;
@@ -88,7 +88,9 @@ async fn killing_the_hub_in_the_middle_of_a_turn_loses_and_repeats_nothing() {
     let ends = follower.states.iter().filter(|state| *state == "finished").count();
     assert!(ends <= 2 && !follower.states.contains(&"failed".into()), "{:?}", follower.states);
 
-    drop((hub, runner));
+    // Until it is gone, it still holds its folder.
+    hub.kill().await.unwrap();
+    runner.kill().await.unwrap();
     let _hub = computer.start(&["hub"]).await;
     computer.client().await;
     assert_eq!(client.get("/v1/machines").await.1[0]["connected"], false, "nothing is connected yet");

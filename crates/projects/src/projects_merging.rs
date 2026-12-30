@@ -167,7 +167,10 @@ fn give_back(tx: &mut Tx<'_>, project: ProjectId, record: &MergeRecord) -> Resul
         return Ok(());
     }
     let problem = problem.as_deref().unwrap_or_default();
-    let reason = format!("Your work can't be merged. {problem} Merge {line} into your own line first.");
+    let reason = format!(
+        "Your work can't be merged. {problem} Merge {line} into your own line first. It is already in your \
+         local repository, so there is nothing to fetch."
+    );
     match return_task(tx, *id, &reason) {
         Ok(()) => projects_store::forget_merge(tx.connection(), record.id),
         Err(error) => give_up(tx, record, &format!("{problem} {error}")),

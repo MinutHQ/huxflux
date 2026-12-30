@@ -45,7 +45,8 @@ async fn a_conflict_is_work_for_the_same_worker_and_not_for_the_leader() {
     assert!(
         start.message.text.starts_with(&format!(
             "Your work can't be merged. It conflicts with {line} in: a.txt, b.txt. \
-             Merge {line} into your own line first."
+             Merge {line} into your own line first. It is already in your local repository, so there is \
+             nothing to fetch."
         )),
         "{}",
         start.message.text

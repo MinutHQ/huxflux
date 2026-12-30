@@ -16,19 +16,27 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
-aws-lc-rs.workspace = true
 base64.workspace = true
-futures-util.workspace = true
 huxflux-kernel.workspace = true
-reqwest.workspace = true
 rustls.workspace = true
 serde.workspace = true
 tokio.workspace = true
 tokio-rustls.workspace = true
-tokio-tungstenite.workspace = true
-tokio-util = { workspace = true, features = ["io"] }
 url.workspace = true
 utoipa.workspace = true
+
+# In a browser, the page opens the connection, and the usual cryptography can't be built.
+[target.'cfg(target_family = "wasm")'.dependencies]
+ring = "0.17"
+rustls = { workspace = true, features = ["ring"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+aws-lc-rs.workspace = true
+futures-util.workspace = true
+reqwest.workspace = true
+rustls = { workspace = true, features = ["aws_lc_rs"] }
+tokio-tungstenite.workspace = true
+tokio-util = { workspace = true, features = ["io"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["io-util"] }

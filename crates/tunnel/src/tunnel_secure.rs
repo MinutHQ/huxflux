@@ -12,7 +12,7 @@ use rustls::{
         AlwaysResolvesClientRawPublicKeys, Resumption,
         danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
     },
-    crypto::{CryptoProvider, aws_lc_rs, verify_tls13_signature_with_raw_key},
+    crypto::{CryptoProvider, verify_tls13_signature_with_raw_key},
     pki_types::{CertificateDer, ServerName, SubjectPublicKeyInfoDer, UnixTime},
     server::{
         AlwaysResolvesServerRawPublicKeys,
@@ -20,13 +20,13 @@ use rustls::{
     },
     version::TLS13,
 };
-use tokio::{
-    io::{AsyncRead, AsyncWrite},
-    time::timeout,
-};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_rustls::{TlsAcceptor, TlsConnector, TlsStream};
 
-use crate::tunnel_identity::{Identity, PublicKey};
+use crate::{
+    tunnel_crypto::{KEY_EXCHANGE, default_provider, within},
+    tunnel_identity::{Identity, PublicKey},
+};
 
 pub type Secured<S> = TlsStream<S>;
 
@@ -77,8 +77,8 @@ where
 }
 
 async fn finish<T>(handshake: impl Future<Output = std::io::Result<T>>) -> Result<T> {
-    let result = timeout(PATIENCE, handshake).await;
-    let result = result.map_err(|_| untrusted("The other side didn't answer in time."))?;
+    let result = within(PATIENCE, handshake).await;
+    let result = result.ok_or_else(|| untrusted("The other side didn't answer in time."))?;
     result.map_err(|error| untrusted(&format!("There is no secure connection: {error}.")))
 }
 
@@ -91,10 +91,7 @@ fn untrusted(message: &str) -> Error {
 }
 
 fn provider() -> Arc<CryptoProvider> {
-    let mut provider = aws_lc_rs::default_provider();
-    // The first one also protects what is recorded today from quantum computers later.
-    provider.kx_groups = vec![aws_lc_rs::kx_group::X25519MLKEM768, aws_lc_rs::kx_group::X25519];
-    Arc::new(provider)
+    Arc::new(CryptoProvider { kx_groups: KEY_EXCHANGE.to_vec(), ..default_provider() })
 }
 
 /// Accepts one hub and nothing else.
@@ -111,7 +108,7 @@ fn check_signature(
     signature: &DigitallySignedStruct,
 ) -> Result<HandshakeSignatureValid, rustls::Error> {
     let key = SubjectPublicKeyInfoDer::from(key.as_ref());
-    let known = aws_lc_rs::default_provider().signature_verification_algorithms;
+    let known = default_provider().signature_verification_algorithms;
     verify_tls13_signature_with_raw_key(message, &key, signature, &known)
 }
 

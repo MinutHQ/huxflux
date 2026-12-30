@@ -710,6 +710,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-browser"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "futures-util",
+ "getrandom 0.4.4",
+ "http-body-util",
+ "huxflux-kernel",
+ "huxflux-tunnel",
+ "hyper",
+ "hyper-util",
+ "js-sys",
+ "ring",
+ "rustls-pki-types",
+ "tokio",
+ "uuid",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "huxflux-cli"
 version = "0.0.0"
 dependencies = [
@@ -1288,6 +1310,7 @@ dependencies = [
  "futures-util",
  "huxflux-kernel",
  "reqwest",
+ "ring",
  "rustls",
  "serde",
  "tokio",
@@ -2239,6 +2262,7 @@ checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
 dependencies = [
  "aws-lc-rs",
  "once_cell",
+ "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -2941,7 +2965,17 @@ checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
 dependencies = [
  "getrandom 0.4.4",
  "js-sys",
+ "uuid-rng-internal",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "uuid-rng-internal"
+version = "1.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d90d96a7f8195eef73b28dbfe2934da0b4c8b605407bf8c6abd58d7e00ed68cb"
+dependencies = [
+ "getrandom 0.4.4",
 ]
 
 [[package]]

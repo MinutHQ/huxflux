@@ -1,15 +1,15 @@
 use std::{fmt, str::FromStr, sync::Arc};
 
-use aws_lc_rs::signature::Ed25519KeyPair;
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use huxflux_kernel::{Error, Result};
 use rustls::{
-    crypto::aws_lc_rs::sign::any_eddsa_type,
     pki_types::{CertificateDer, PrivatePkcs8KeyDer},
     sign::CertifiedKey,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+
+use crate::tunnel_crypto::{any_eddsa_type, new_key};
 
 const LENGTH: usize = 32;
 /// How an Ed25519 key starts when it is written with its type, as RFC 8410 says.
@@ -72,8 +72,7 @@ pub struct Identity {
 impl Identity {
     /// A new private key to keep and to pass to `new`.
     pub fn generate() -> Result<Vec<u8>> {
-        let key = Ed25519KeyPair::generate().and_then(|key| key.to_pkcs8()).map_err(|_| broken())?;
-        Ok(key.as_ref().to_vec())
+        new_key().ok_or_else(broken)
     }
 
     pub fn new(private: &[u8]) -> Result<Self> {

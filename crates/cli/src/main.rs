@@ -8,10 +8,10 @@ mod cli_settings;
 
 use std::io::stderr;
 
-use anyhow::Context;
+use anyhow::{Context, ensure};
 use clap::Parser;
 use huxflux_hub::{Hub, built_in_code_hosts, built_in_ways};
-use huxflux_kernel::Supervisor;
+use huxflux_kernel::{Supervisor, is_protected};
 use huxflux_runner::Runner;
 use tokio::{io::AsyncReadExt, runtime};
 use tracing_subscriber::EnvFilter;
@@ -64,12 +64,18 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
             println!("{code}");
             Ok(())
         }
-        Command::Remote { relay } => {
+        Command::Remote { relay, page } => {
             let hub = HubApi::on_this_computer(&settings).await?;
             if let Some(relay) = relay {
                 return hub.use_relay(Some(relay).filter(|relay| relay != "off")).await;
             }
-            let link = hub.create_link().await?;
+            ensure!(page.as_ref().is_none_or(is_protected), "the address of the page must start with https");
+            let mut link = hub.create_link().await?;
+            if let Some(mut page) = page {
+                // What is after `#` stays in the browser, so whoever serves the page doesn't see it.
+                page.set_fragment(Some(&link));
+                link = page.into();
+            }
             println!("{}\n{link}", qr_code(&link)?);
             Ok(())
         }

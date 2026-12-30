@@ -63,6 +63,8 @@ pub(crate) const FEATURES: &[&str] = &[
 const RUNNER_SIDE: &[(&str, &[&str])] = &[
     // It passes on what it can't read, so there is nothing about the hub that it could need.
     ("relay", &["kernel"]),
+    // It runs in a web page.
+    ("browser", &["kernel", "tunnel"]),
     // It runs in an agent's shell, so it may not know anything that belongs to the user.
     ("hux", &[]),
     ("vcs", &["kernel", "protocol"]),

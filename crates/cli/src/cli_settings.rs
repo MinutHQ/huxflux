@@ -65,6 +65,9 @@ pub(crate) enum Command {
     Remote {
         /// The address of the relay to use from now on, or `off`
         relay: Option<String>,
+        /// Show a link that opens this web page, for a browser instead of an app
+        #[arg(long, conflicts_with = "relay")]
+        page: Option<Url>,
     },
     /// Print the description of the API
     Openapi,

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use async_trait::async_trait;
 use huxflux_kernel::{AgentId, Error, Result};
@@ -8,6 +8,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 use crate::{
+    tools_added::Outside,
     tools_model::{Definition, Role},
     tools_store,
 };
@@ -33,8 +34,9 @@ pub type IsActive = fn(&Connection, AgentId) -> Result<bool>;
 
 /// All tools of this hub.
 pub struct Tools {
-    tools: BTreeMap<String, (Definition, Box<dyn Tool>)>,
+    own: BTreeMap<String, (Definition, Box<dyn Tool>)>,
     pub(crate) is_active: IsActive,
+    pub(crate) outside: Option<Arc<dyn Outside>>,
 }
 
 impl Tools {
@@ -48,12 +50,23 @@ impl Tools {
                 return Err(Error::conflict("tool_twice", format!("There are two tools called {name}.")));
             }
         }
-        Ok(Self { tools: known, is_active })
+        Ok(Self { own: known, is_active, outside: None })
+    }
+
+    /// Who answers the tools that were added with `add_tools`.
+    #[must_use]
+    pub fn with_outside(mut self, outside: Arc<dyn Outside>) -> Self {
+        self.outside = Some(outside);
+        self
     }
 
     /// Always in the same order, or the agent's prompt cache would be lost.
     pub fn definitions(&self, role: Role) -> impl Iterator<Item = &Definition> {
-        self.tools.values().map(|(definition, _)| definition).filter(move |tool| tool.roles.contains(&role))
+        self.own.values().map(|(definition, _)| definition).filter(move |tool| tool.roles.contains(&role))
+    }
+
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.own.contains_key(name)
     }
 
     /// One that is off is unknown too.
@@ -63,7 +76,7 @@ impl Tools {
 
     /// A tool of another role is as unknown as one that doesn't exist.
     pub(crate) fn find(&self, role: Role, name: &str) -> Result<&dyn Tool> {
-        let known = self.tools.get(name).filter(|(definition, _)| definition.roles.contains(&role));
+        let known = self.own.get(name).filter(|(definition, _)| definition.roles.contains(&role));
         known.map(|(_, tool)| tool.as_ref()).ok_or_else(|| unknown(name))
     }
 }

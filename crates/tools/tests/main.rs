@@ -2,6 +2,8 @@
 
 #![expect(clippy::indexing_slicing, clippy::unwrap_used, reason = "a failed test should stop here")]
 
+mod add_tools;
+mod call_added_tool;
 mod call_tool;
 mod offer_tools;
 mod over_http;

@@ -1,7 +1,10 @@
 use huxflux_kernel::{AgentId, ProjectId, Result};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
-use crate::tools_model::Role;
+use crate::{
+    tools_added::{AddedTool, Audience},
+    tools_model::Role,
+};
 
 fn broken(error: impl std::error::Error + Send + Sync + 'static) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
@@ -100,5 +103,62 @@ pub(crate) fn set_off(connection: &Connection, name: &str, off: bool) -> Result<
         "DELETE FROM tools_off WHERE name = ?1"
     };
     connection.execute(sql, [name])?;
+    Ok(())
+}
+
+/// For an agent of this role in this project, in a fixed order.
+pub(crate) fn added(
+    connection: &Connection,
+    role: Role,
+    project: Option<ProjectId>,
+) -> Result<Vec<(String, AddedTool)>> {
+    let mut query = connection.prepare_cached(
+        "SELECT source, name, description, input FROM tools_added
+         WHERE (leaders_only = 0 OR ?1) AND (project IS NULL OR project = ?2) ORDER BY name",
+    )?;
+    let read = |row: &Row<'_>| {
+        let input = serde_json::from_str(&row.get::<_, String>("input")?).map_err(broken)?;
+        let (name, description) = (row.get("name")?, row.get("description")?);
+        Ok((row.get("source")?, AddedTool { name, description, input }))
+    };
+    let project = project.map(|project| project.to_string());
+    let found = query.query_map(params![role == Role::Leader, project], read)?;
+    Ok(found.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Who has a tool of this name.
+pub(crate) fn source_of(connection: &Connection, name: &str) -> Result<Option<String>> {
+    let sql = "SELECT source FROM tools_added WHERE name = ?1";
+    Ok(connection.query_row(sql, [name], |row| row.get(0)).optional()?)
+}
+
+pub(crate) fn clear_added(connection: &Connection, source: &str) -> Result<()> {
+    connection.execute("DELETE FROM tools_added WHERE source = ?1", [source])?;
+    Ok(())
+}
+
+/// After an update, the hub can have tools of its own with these names.
+pub(crate) fn clear_added_twice(connection: &Connection) -> Result<()> {
+    connection.execute("DELETE FROM tools_added WHERE name IN (SELECT name FROM tools_offered)", [])?;
+    Ok(())
+}
+
+pub(crate) fn is_offered(connection: &Connection, name: &str) -> Result<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM tools_offered WHERE name = ?1)";
+    Ok(connection.query_row(sql, [name], |row| row.get(0))?)
+}
+
+pub(crate) fn add_added(
+    connection: &Connection,
+    source: &str,
+    tool: &AddedTool,
+    audience: Audience,
+) -> Result<()> {
+    let project = audience.project.map(|project| project.to_string());
+    connection.execute(
+        "INSERT INTO tools_added (name, source, description, input, leaders_only, project)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![tool.name, source, tool.description, tool.input.to_string(), audience.leaders_only, project],
+    )?;
     Ok(())
 }

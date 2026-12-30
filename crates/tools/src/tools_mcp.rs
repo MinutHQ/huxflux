@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::tools_model::{Definition, Told};
+use crate::tools_model::Told;
 
 /// Clients send it with every request.
 const VERSION: &str = "2026-07-28";
@@ -138,8 +138,7 @@ pub(crate) fn initialized(version: &str) -> Value {
     json!({ "protocolVersion": version, "capabilities": { "tools": {} }, "serverInfo": server })
 }
 
-pub(crate) fn listed<'a>(tools: impl Iterator<Item = &'a Definition>) -> Value {
-    let tools: Vec<_> = tools.map(Definition::described).collect();
+pub(crate) fn listed(tools: &[Value]) -> Value {
     json!({ "tools": tools, "ttlMs": 0, "cacheScope": "private" })
 }
 

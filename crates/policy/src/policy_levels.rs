@@ -37,6 +37,8 @@ text_enum! {
         CreateSandbox = "create_sandbox",
         PushArtifact = "push_artifact",
         ExceedBudget = "exceed_budget",
+        /// The user chose the plugin and which agents get its tools.
+        UsePlugin = "use_plugin",
     }
 }
 
@@ -63,7 +65,7 @@ impl Preset {
     pub const fn level(self, action: Action) -> Level {
         use Level::{Always, Ask, IfTold};
         let (supervised, collaborative, autonomous) = match action {
-            Action::StartWorker | Action::MergeIntegration => (Ask, Always, Always),
+            Action::StartWorker | Action::MergeIntegration | Action::UsePlugin => (Ask, Always, Always),
             Action::MergeMain | Action::CreateSandbox => (Ask, IfTold, Always),
             Action::StartProject => (Ask, Ask, Always),
             Action::PushArtifact => (Ask, Ask, IfTold),

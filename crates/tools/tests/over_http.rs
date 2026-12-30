@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use crate::support::{hub, knock, token_for};
-use huxflux_kernel::AgentId;
+use crate::support::{added, hub, knock, own, token_for};
+use huxflux_kernel::{AgentId, Error, Result};
 use huxflux_policy::{Answer, Caller, answer_request, waiting_requests};
 use huxflux_testkit::{Client, Hub};
-use huxflux_tools::{Role, Tools, routes};
+use huxflux_tools::{AddedCall, Audience, Outside, Role, Tools, add_tools, routes};
 use huxflux_web::Web;
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -94,4 +94,39 @@ async fn there_is_no_stream_and_no_session_to_end() {
     for method in [Method::GET, Method::DELETE] {
         assert_eq!(client.send(method, PATH, &Value::Null).await.0.as_u16(), 405);
     }
+}
+
+struct Echo;
+
+#[async_trait::async_trait]
+impl Outside for Echo {
+    async fn answer(&self, call: AddedCall) -> Result<String> {
+        let text = call.arguments["text"].as_str().map(|text| format!("{} says {text}", call.source));
+        text.ok_or_else(|| Error::invalid("plugin_refused", "Say something."))
+    }
+}
+
+#[tokio::test]
+async fn added_tools_are_listed_last_and_answered_from_outside() {
+    let hub = hub();
+    let token = token_for(&hub, AgentId::generate()).await.reveal().to_owned();
+    hub.write(|tx| add_tools(tx, "acme.a", &[added("a_echo")], Audience::default())).await.unwrap();
+    let echo = Arc::new(own(&[Role::Worker]).with_outside(Arc::new(Echo)));
+    let client = Client::new(&serve(&hub, echo).await, Some(token.clone()));
+    let (_, listed) = ask(&client, "tools/list", json!({})).await;
+    let names: Vec<_> = listed["tools"].as_array().unwrap().iter().map(|tool| &tool["name"]).collect();
+    assert_eq!(names, ["knock", "a_echo"], "the start stays the same for a cache");
+
+    let call = |arguments: Value| json!({ "name": "a_echo", "arguments": arguments });
+    let (_, said) = ask(&client, "tools/call", call(json!({ "text": "hi" }))).await;
+    assert_eq!((&said["content"][0]["text"], &said["isError"]), (&json!("acme.a says hi"), &json!(false)));
+    let (_, refused) = ask(&client, "tools/call", call(json!({}))).await;
+    assert_eq!(
+        (&refused["content"][0]["text"], &refused["isError"]),
+        (&json!("Say something."), &json!(true))
+    );
+
+    let alone = Client::new(&serve(&hub, knock(&[Role::Worker])).await, Some(token));
+    let (_, nobody) = ask(&alone, "tools/call", call(json!({ "text": "hi" }))).await;
+    assert_eq!(nobody["isError"], json!(true));
 }

@@ -1,6 +1,8 @@
 //! The hub's tools for its agents, over the Model Context Protocol (MCP).
 
 mod commands {
+    pub(crate) mod add_tools;
+    pub(crate) mod call_added_tool;
     pub(crate) mod call_tool;
     pub(crate) mod offer_tools;
     pub(crate) mod prepare_call;
@@ -8,6 +10,7 @@ mod commands {
     pub(crate) mod set_role;
     pub(crate) mod turn_tools;
 }
+mod tools_added;
 mod tools_http;
 mod tools_mcp;
 mod tools_model;
@@ -16,9 +19,10 @@ mod tools_registry;
 mod tools_store;
 
 pub use commands::{
-    call_tool::call_tool, offer_tools::offer_tools, prepare_call::prepare_call, save_token::save_token,
-    set_role::set_role, turn_tools::turn_tools,
+    add_tools::add_tools, call_added_tool::call_added_tool, call_tool::call_tool, offer_tools::offer_tools,
+    prepare_call::prepare_call, save_token::save_token, set_role::set_role, turn_tools::turn_tools,
 };
+pub use tools_added::{AddedCall, AddedTool, Audience, Outside};
 pub use tools_http::routes;
 pub use tools_model::{Definition, Role};
 pub use tools_queries::{is_on, members, role, tool_names};
@@ -39,5 +43,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "tools",
         version: 3,
         sql: include_str!("../migrations/0003_off.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "tools",
+        version: 4,
+        sql: include_str!("../migrations/0004_added.sql"),
     },
 ];

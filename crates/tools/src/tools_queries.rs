@@ -21,7 +21,10 @@ pub fn members(connection: &Connection, project: ProjectId) -> Result<Vec<(Agent
 
 /// The names of the tools that an agent has now, in a fixed order.
 pub fn tool_names(connection: &Connection, agent: AgentId) -> Result<Vec<String>> {
-    tools_store::offered(connection, role(connection, agent)?.0)
+    let (role, project) = role(connection, agent)?;
+    let mut names = tools_store::offered(connection, role)?;
+    names.extend(tools_store::added(connection, role, project)?.into_iter().map(|(_, tool)| tool.name));
+    Ok(names)
 }
 
 /// Whether the user lets agents have this tool.

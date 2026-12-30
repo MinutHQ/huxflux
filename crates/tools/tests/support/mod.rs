@@ -6,7 +6,7 @@ use huxflux_policy::Attempted;
 use huxflux_protocol::RunnerEvent;
 use huxflux_store::Tx;
 use huxflux_testkit::{Hub, Knock};
-use huxflux_tools::{Role, Tool, Tools, call_tool, save_token};
+use huxflux_tools::{AddedTool, Role, Tool, Tools, call_tool, save_token};
 use rusqlite::Connection;
 use serde_json::json;
 
@@ -34,8 +34,20 @@ pub(crate) fn never(_: &Connection, _: AgentId) -> Result<bool> {
 }
 
 pub(crate) fn knock(roles: &[Role]) -> Arc<Tools> {
-    let tools: Vec<Box<dyn Tool>> = vec![Box::new(Knock { name: "knock", roles: roles.to_vec() })];
+    named("knock", roles)
+}
+
+pub(crate) fn added(name: &str) -> AddedTool {
+    AddedTool { name: name.into(), description: "Helps.".into(), input: json!({ "type": "object" }) }
+}
+
+pub(crate) fn named(name: &'static str, roles: &[Role]) -> Arc<Tools> {
+    let tools: Vec<Box<dyn Tool>> = vec![Box::new(Knock { name, roles: roles.to_vec() })];
     Arc::new(Tools::new(tools, always).unwrap())
+}
+
+pub(crate) fn own(roles: &[Role]) -> Tools {
+    Tools::new(vec![Box::new(Knock { name: "knock", roles: roles.to_vec() })], always).unwrap()
 }
 
 pub(crate) async fn token_for(hub: &Hub, agent: AgentId) -> Token {

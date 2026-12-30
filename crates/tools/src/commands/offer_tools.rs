@@ -11,5 +11,5 @@ pub fn offer_tools(tx: &mut Tx<'_>, tools: &Tools) -> Result<()> {
             tools_store::add_offered(tx.connection(), role, &tool.name)?;
         }
     }
-    Ok(())
+    tools_store::clear_added_twice(tx.connection())
 }

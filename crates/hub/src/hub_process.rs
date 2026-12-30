@@ -1,6 +1,7 @@
 use std::{fs::File, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use anyhow::Context;
+use axum::serve::ListenerExt;
 use huxflux_access::Attempts;
 use huxflux_agents::{AgentsListener, UsageService, is_active};
 use huxflux_artifacts::Views;
@@ -271,6 +272,10 @@ impl Service for Api {
         web.tasks.spawn(huxflux_remote::serve(web.clone(), remote, routes.clone()));
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());
         let stopping = stop.clone();
+        // Otherwise the end of a longer answer can wait 40 ms for the client to confirm its start.
+        let listener = listener.tap_io(|connection| {
+            connection.set_nodelay(true).ok();
+        });
         let serving = axum::serve(listener, routes).with_graceful_shutdown(async move {
             stopping.cancelled().await;
             ending.cancel();

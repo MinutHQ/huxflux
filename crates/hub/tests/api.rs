@@ -1,4 +1,7 @@
+use std::time::{Duration, Instant};
+
 use crate::support::{hub, local_client, start};
+use huxflux_kernel::FileHash;
 use huxflux_testkit::Client;
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -151,4 +154,25 @@ fn every_described_word_is_one_that_the_api_uses() {
     assert!(found.len() > 50);
     found.retain(|word| word.chars().any(char::is_uppercase));
     assert_eq!(found, [""; 0]);
+}
+
+/// The system otherwise keeps the end of an answer back for 40 ms, for every file of an artifact.
+#[tokio::test]
+async fn the_end_of_an_answer_is_sent_at_once() {
+    let home = hub().await;
+    let content = vec![b'a'; 50_000];
+    let hash = FileHash::of(&content);
+    let new = json!({ "files": [{ "hash": hash, "size": content.len() }] });
+    home.client.post("/v1/uploads", &new).await;
+    let put = home.client.request(Method::PUT, &format!("/v1/uploads/{hash}?from=0")).body(content.clone());
+    assert!(put.send().await.unwrap().status().is_success());
+    let mut late = 0;
+    for _ in 0..100 {
+        let started = Instant::now();
+        let got = home.client.request(Method::GET, &format!("/v1/files/{hash}")).send().await.unwrap();
+        assert_eq!(got.bytes().await.unwrap(), content);
+        late += u32::from(started.elapsed() >= Duration::from_millis(40));
+    }
+    assert!(late <= 10, "{late} of 100");
+    home.hub.end().await;
 }

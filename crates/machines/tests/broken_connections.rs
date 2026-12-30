@@ -1,6 +1,6 @@
 //! A runner whose connection breaks at any moment, and a hub that restarts on the same database.
 
-use crate::support::{Hub, Link, hub_in};
+use crate::support::{Hub, Link, hub, hub_in};
 use huxflux_kernel::{CommandId, MachineId, SpoolId};
 use huxflux_machines::{disconnect_all, send_command};
 use huxflux_protocol::{COMMAND_DONE, HubMessage, RunnerEvent, RunnerMessage};
@@ -21,8 +21,11 @@ impl Runner {
         self.buffer.push(RunnerEvent { seq: self.newest, kind: kind.into(), command, data });
     }
 
-    async fn connect(&self, hub: &Hub, machine: MachineId) -> (Link, u64) {
-        hub.connect(machine, self.spool, self.newest).await
+    async fn connect(&mut self, hub: &Hub, machine: MachineId) -> (Link, u64) {
+        let (link, last_event) = hub.connect(machine, self.spool, self.newest).await;
+        // Like the real one. The hub doesn't acknowledge again what it saved just before a connection broke.
+        self.hear(HubMessage::Ack { last_event });
+        (link, last_event)
     }
 
     fn hear(&mut self, message: HubMessage) {
@@ -106,4 +109,20 @@ async fn nothing_is_lost_or_done_twice() {
     for seed in 0..200 {
         play(seed).await;
     }
+}
+
+#[tokio::test]
+async fn what_was_saved_just_before_the_connection_broke_is_known_afterwards() {
+    let hub = hub();
+    let (machine, _) = hub.pair("laptop").await;
+    let mut runner = Runner { spool: SpoolId::generate(), buffer: vec![], newest: 0, carried_out: vec![] };
+    let (mut link, sent) = runner.connect(&hub, machine).await;
+    runner.record("text", None);
+    runner.send_after(&link, sent, 1).await;
+    // The answer arrives, but the runner never reads it.
+    link.hear().await;
+    drop(link);
+    let (_link, last_event) = runner.connect(&hub, machine).await;
+    assert_eq!((last_event, runner.buffer.len()), (1, 0));
+    assert_eq!(hub.seen().await, [1]);
 }

@@ -202,6 +202,13 @@ impl Agent {
         Ok((Arc::clone(&open.session), message))
     }
 
+    fn explained(&self, error: Error) -> Error {
+        match &self.open {
+            Some(open) => open.explained(error),
+            None => error,
+        }
+    }
+
     async fn tell_notice(&mut self, turn: TurnId) -> Result<()> {
         let Some(text) = self.open.as_mut().and_then(|open| open.notice.take()) else { return Ok(()) };
         let content = json!({ "text": text });
@@ -229,10 +236,9 @@ impl Agent {
 
     async fn read(&mut self, output: Option<Output>) -> Result<()> {
         let Some(output) = output else {
+            let why = self.explained(Error::conflict("harness_ended", "The agent ended."));
             self.open = None;
-            return self
-                .end(Outcome::Failed(failure(&Error::conflict("harness_ended", "The agent ended."))))
-                .await;
+            return self.end(Outcome::Failed(failure(&why))).await;
         };
         if let Output::Title(title) = output {
             return self.tell_title(title).await;
@@ -279,7 +285,7 @@ impl Agent {
                     .end(match ended {
                         Ended::Finished => Outcome::Finished,
                         Ended::Stopped => Outcome::Stopped,
-                        Ended::Failed(error) => Outcome::Failed(failure(&error)),
+                        Ended::Failed(error) => Outcome::Failed(failure(&self.explained(error))),
                         Ended::UsageLimit { error, resets_at_ms } => {
                             Outcome::UsageLimit { message: error.message().into(), resets_at_ms }
                         }

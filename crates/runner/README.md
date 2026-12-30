@@ -51,6 +51,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **A failed read is reported and the list stays.** The next successful one reads everything.
 - **Limits cover the whole program:** the harness, its adapter and everything that it starts, also gates and questions. If a limit doesn't work here, nothing starts. A change of limits starts a new program.
 - **With limits, a harness gets its own folders in the user's home,** as its `needs` say: its login is shared, its conversations are separate for each workspace, and settings that could run something later are closed. The runner never opens the files in there.
+- **An agent with limits is stopped if the user replaces a file that is closed to it,** such as the settings of a repository that it works in directly. It goes on with the next message.
 - **Adapters are installed in a folder that no agent can change,** because `npx` would run what an agent left in its cache.
 - **Gates run in the worker's folder,** one check at a time. A command ends with everything it started, at the latest after its time limit. The result names the revision, or says why it can't.
 - **Merges run one after the other** and can be repeated, so a restart in between does no harm.

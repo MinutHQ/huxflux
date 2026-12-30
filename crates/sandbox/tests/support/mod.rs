@@ -104,3 +104,12 @@ pub(crate) async fn run_with(tool: &Tool, restricted: Restricted) -> String {
     // What the test program says before it becomes `hux`.
     text.trim_start().trim_start_matches("running 1 test\n").to_owned()
 }
+
+pub(crate) async fn until(path: &Path) {
+    let waiting = async {
+        while !path.exists() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    timeout(SOON, waiting).await.unwrap();
+}

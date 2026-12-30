@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, path::PathBuf, pin::pin, sync::Arc};
 
 use huxflux_harness::{Harness, Message, Output, Session, Start, ToolServer, ToolsAs};
-use huxflux_kernel::Result;
+use huxflux_kernel::{Error, Result};
 use huxflux_protocol::{Limits, StartTurn};
 use huxflux_sandbox::Ready;
 use serde_json::Value;
@@ -13,7 +13,7 @@ use crate::{
     runner_commands::Tools,
     runner_files::files_folder,
     runner_hux::{HINT, Socket, takes_hint},
-    runner_limits::Spot,
+    runner_limits::{Spot, replaced},
     runner_tools::tool_server,
 };
 
@@ -34,7 +34,7 @@ pub(crate) struct Program {
     knows_commands: bool,
     limits: Limits,
     /// What a program with limits reaches outside. It ends with the program.
-    _connections: Option<Ready>,
+    connections: Option<Ready>,
 }
 
 impl Program {
@@ -86,8 +86,13 @@ impl Program {
             commands,
             knows_commands: false,
             limits: start.limits.clone(),
-            _connections: connections,
+            connections,
         })
+    }
+
+    /// Why it failed, if it seems to be `error`.
+    pub(crate) fn explained(&self, error: Error) -> Error {
+        self.connections.as_ref().and_then(Ready::replaced).map_or(error, |path| replaced(&path))
     }
 
     /// Whether it can go on with this turn. If not, the conversation continues in a new program.

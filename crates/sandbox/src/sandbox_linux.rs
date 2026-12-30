@@ -116,7 +116,7 @@ pub(crate) fn explained(problem: &str) -> String {
         ),
         (
             "uid map",
-            "This system doesn't let bubblewrap work. On Ubuntu 24.04 or later, run `sudo apt install \
+            "This system doesn't let bubblewrap work. On Ubuntu 24.04, run `sudo apt install \
              apparmor-profiles`, copy /usr/share/apparmor/extra-profiles/bwrap-userns-restrict to \
              /etc/apparmor.d/, and run `sudo systemctl reload apparmor`.",
         ),

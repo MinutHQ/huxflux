@@ -5,7 +5,7 @@ use std::{
     io::ErrorKind,
     path::{Path, PathBuf},
     process::Stdio,
-    sync::Arc,
+    sync::{Arc, Mutex, PoisonError},
 };
 
 use huxflux_hux::{INSIDE, inside};
@@ -23,6 +23,8 @@ use crate::{
     sandbox_rules::Rules,
     sandbox_tools::ToolsAddress,
 };
+#[cfg(target_os = "linux")]
+use crate::{sandbox_guard::Guard, sandbox_places::held};
 
 /// Unusual ones, so that they don't get in the way of what an agent starts.
 const PROXY_PORT: u16 = 47128;
@@ -73,8 +75,18 @@ pub struct Ready {
     pub environment: BTreeMap<String, String>,
     /// Where the hub's tools are for this program.
     pub tools_url: Option<String>,
+    replaced: Arc<Mutex<Option<PathBuf>>>,
+    #[cfg(target_os = "linux")]
+    _guard: Guard,
     _doors: Vec<Door>,
     _own: TempDir,
+}
+
+impl Ready {
+    /// What someone outside replaced, so that the program had to end.
+    pub fn replaced(&self) -> Option<PathBuf> {
+        self.replaced.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
 }
 
 impl Tool {
@@ -123,14 +135,17 @@ impl Tool {
             }
         }
         let temporary = PathBuf::from("/tmp");
-        let replaced = vec![
+        let own_folders = vec![
             (restricted.home.clone(), own.path().join("home")),
             (temporary.clone(), own.path().join("tmp")),
         ];
-        let mounts = mounts(&places, replaced).await?;
+        let mounts = mounts(&places, own_folders).await?;
         for (at, to) in &places.links {
             link(&own.path().join("home"), &restricted.home, at, to).await?;
         }
+        let replaced = Arc::default();
+        #[cfg(target_os = "linux")]
+        let guard = Guard::over(held(&places, &mounts), own.path().into(), Arc::clone(&replaced)).await?;
         let system = sandbox_linux::system().await;
         let mut arguments = sandbox_linux::arguments(&system, &mounts, &restricted.folder);
         arguments.push(self.helper.to_string_lossy().into_owned());
@@ -141,7 +156,17 @@ impl Tool {
         environment.extend(restricted.environment);
         environment.insert(INSIDE.into(), inside(&open, &command));
         let program = self.program.to_string_lossy().into_owned();
-        Ok(Ready { program, arguments, environment, tools_url, _doors: doors, _own: own })
+        Ok(Ready {
+            program,
+            arguments,
+            environment,
+            tools_url,
+            replaced,
+            #[cfg(target_os = "linux")]
+            _guard: guard,
+            _doors: doors,
+            _own: own,
+        })
     }
 
     /// Has never run on a Mac yet.
@@ -181,7 +206,19 @@ impl Tool {
         environment.extend(surroundings(&home, &temporary, ports.first().copied().unwrap_or_default()));
         environment.extend(restricted.environment);
         let program = sandbox_mac::PROGRAM.into();
-        Ok(Ready { program, arguments, environment, tools_url, _doors: doors, _own: own })
+        // Never set, because there the new one is closed as well.
+        let replaced = Arc::default();
+        Ok(Ready {
+            program,
+            arguments,
+            environment,
+            tools_url,
+            replaced,
+            #[cfg(target_os = "linux")]
+            _guard: Guard::over(Vec::new(), own.path().into(), Arc::default()).await?,
+            _doors: doors,
+            _own: own,
+        })
     }
 
     /// With what tells programs to trust it, if it adds credentials.

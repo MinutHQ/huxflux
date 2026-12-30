@@ -2,6 +2,8 @@
 
 mod sandbox_credentials;
 mod sandbox_door;
+#[cfg(target_os = "linux")]
+mod sandbox_guard;
 mod sandbox_linux;
 mod sandbox_mac;
 mod sandbox_places;

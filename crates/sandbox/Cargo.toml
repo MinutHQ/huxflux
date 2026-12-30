@@ -33,5 +33,9 @@ tokio = { workspace = true, features = ["fs", "io-util", "net", "process"] }
 tokio-rustls.workspace = true
 url.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+notify.workspace = true
+rustix.workspace = true
+
 [dev-dependencies]
 huxflux-testkit.workspace = true

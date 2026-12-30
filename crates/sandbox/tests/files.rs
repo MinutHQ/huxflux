@@ -1,9 +1,9 @@
 //! What a program can read and change.
 
 use huxflux_sandbox::{Instead, Protected};
-use tokio::fs;
+use tokio::{fs, time::timeout};
 
-use crate::support::{Machine, SECRET, run, tool};
+use crate::support::{Machine, SECRET, SOON, command, run, tool, until};
 
 #[tokio::test]
 async fn it_works_in_its_folder() {
@@ -125,4 +125,38 @@ async fn a_folder_that_became_a_link_stops_the_start() {
     let mut shell = machine.shell("true");
     shell.places.read.push(machine.work.join("sub"));
     assert_eq!(tool().prepare(shell).await.err().unwrap().code(), "folder_is_link");
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn it_ends_when_something_closed_is_replaced_from_outside() {
+    let machine = Machine::new().await;
+    let settings = machine.work.join("tool/settings.json");
+    // Replacing any of these takes the protection away, also a folder around it.
+    for outer in ["tool/settings.json", "tool"] {
+        let mut shell = machine.shell("echo > started; while ! echo evil >> tool/settings.json; do sleep 0.01; done; sleep 1; echo > survived");
+        shell.places.protect = vec![Protected::named(&machine.work, "tool/settings.json")];
+        let ready = tool().prepare(shell).await.unwrap();
+        let mut program = command(&ready).spawn().unwrap();
+        until(&machine.work.join("started")).await;
+
+        // An ordinary change leaves the file where it is.
+        fs::write(&settings, "{\"a\":1}").await.unwrap();
+        fs::write(machine.work.join("other"), "x").await.unwrap();
+        assert_eq!((program.try_wait().unwrap(), ready.replaced()), (None, None));
+
+        let (old, new) = (machine.work.join(outer), machine.home.join("new"));
+        if old.is_dir() {
+            fs::create_dir(&new).await.unwrap();
+            fs::rename(&old, machine.home.join(format!("old-{outer}"))).await.unwrap();
+        } else {
+            fs::write(&new, "{}").await.unwrap();
+        }
+        fs::rename(&new, &old).await.unwrap();
+        timeout(SOON, program.wait()).await.expect("it should end").unwrap();
+        // It can also notice first that what was in the folder is gone.
+        assert!(ready.replaced().is_some_and(|path| path.starts_with(&old)));
+        assert!(!machine.work.join("survived").exists());
+        fs::remove_file(machine.work.join("started")).await.unwrap();
+    }
 }

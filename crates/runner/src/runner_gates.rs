@@ -21,7 +21,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     runner_commands::{Tools, lock},
-    runner_limits::Spot,
+    runner_limits::{Spot, replaced},
     runner_lines::Followed,
 };
 
@@ -85,6 +85,9 @@ async fn check(tools: &Tools, of: &Followed, gates: &[CommandGate], limits: &Lim
         let limited = tools.limit_command(limits, place, &gate.command).await?;
         let command = limited.as_ref().map_or_else(|| shell(&gate.command), started);
         let result = run(command, &of.workspace.folder, gate).await?;
+        if let Some(path) = limited.as_ref().and_then(Ready::replaced) {
+            return Err(replaced(&path));
+        }
         let passed = result.passed;
         results.push(result);
         if !passed {

@@ -29,6 +29,8 @@ pub struct Protected {
     pub path: PathBuf,
     /// Something without an effect. `None` for a folder.
     pub content: Option<&'static str>,
+    /// It could make other programs run code, so the program ends if someone replaces it meanwhile.
+    pub matters: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,7 +61,7 @@ impl Protected {
         } else {
             Some("")
         };
-        Self { path: folder.join(name.trim_end_matches('/')), content }
+        Self { path: folder.join(name.trim_end_matches('/')), content, matters: true }
     }
 
     /// Does nothing if it is there.
@@ -145,6 +147,25 @@ pub(crate) async fn mounts(places: &Places, own: Vec<(PathBuf, PathBuf)>) -> Res
         without_links(&mounts, path).await?;
     }
     Ok(mounts)
+}
+
+/// What must stay in its place while the program runs, with the folders around it.
+#[cfg(target_os = "linux")]
+pub(crate) fn held(places: &Places, mounts: &Mounts) -> Vec<PathBuf> {
+    let mut held = Vec::new();
+    for Protected { path, .. } in places.protect.iter().filter(|protected| protected.matters) {
+        held.push(path.clone());
+        // The outermost can go: the program keeps the old one then.
+        let mut folders = path.ancestors().skip(1).filter(|folder| mounts.contains_key(*folder)).peekable();
+        while let Some(folder) = folders.next() {
+            if folders.peek().is_some() {
+                held.push(folder.to_owned());
+            }
+        }
+    }
+    held.sort_unstable();
+    held.dedup();
+    held
 }
 
 /// The nearest folder around `path` that has a mount.

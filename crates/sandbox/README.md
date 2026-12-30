@@ -28,6 +28,7 @@ On Linux, [bubblewrap](https://github.com/containers/bubblewrap) starts [`hux`](
 
 - **Closed places win.** Something can be closed inside a folder that is open. If it doesn't exist yet, an empty one is made, or the program could make it and fill it with what runs later without limits.
 - **A link in a closed place is refused,** because the program could make it lead elsewhere.
+- **If someone outside replaces something closed, the program ends.** On Linux, the new file would be open, and many programs save by replacing. An agent that waits for this has a few milliseconds before it is killed.
 - **A limit that doesn't work is an error.** Nothing here ever starts a program with fewer.
 
 ## What it doesn't do

@@ -86,9 +86,11 @@ impl Tools {
             let access = built_in().detect(place.folder).await?.agent_access(&workspace).await?;
             places.read.extend(access.read);
             places.change.extend(access.change);
-            places
-                .protect
-                .extend(access.protect.into_iter().map(|(path, content)| Protected { path, content }));
+            places.protect.extend(access.protect.into_iter().map(|(path, content)| Protected {
+                path,
+                content,
+                matters: true,
+            }));
             environment.extend(access.environment);
         }
         places.read.extend(extra.read);
@@ -240,7 +242,7 @@ impl Tools {
             let found = entry.file_name().to_string_lossy().into_owned();
             let is_listed = own.changes.iter().chain(&own.private).any(|listed| fits(listed, &found));
             if !is_listed {
-                extra.protect.push(Protected { path: entry.path(), content: Some("") });
+                extra.protect.push(Protected { path: entry.path(), content: Some(""), matters: false });
             }
         }
         Ok(())
@@ -272,6 +274,16 @@ struct Extra {
     sockets: Vec<PathBuf>,
     hosts: Vec<Host>,
     tools: Option<String>,
+}
+
+/// Why a program with limits had to end.
+pub(crate) fn replaced(path: &Path) -> Error {
+    let text = format!(
+        "{} changed while an agent with limits was running, so the agent was stopped to keep it closed. Send a \
+         message to go on.",
+        path.display()
+    );
+    Error::conflict("limits_changed", text)
 }
 
 fn later(isolation: Isolation) -> &'static str {

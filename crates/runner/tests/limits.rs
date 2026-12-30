@@ -181,7 +181,9 @@ async fn work_can_be_saved_with_limits_in_both_kinds_of_workspace() {
         let agent = machine.try_create(new).await;
         let place = wait_while(&machine, agent, WorkspaceState::Preparing).await.folder.unwrap();
         let commit = "shell echo x > new && git add new && git commit --quiet --message made && git log -1 --format=%an:%s";
-        assert_eq!(said(&machine, agent, commit).await, "Test:made\n[0]", "direct: {direct}");
+        // Newer versions of Git also say that they can't tidy up a file that all workspaces share.
+        let answer = said(&machine, agent, commit).await;
+        assert!(answer.starts_with("Test:made\n") && answer.ends_with("\n[0]"), "direct: {direct}, {answer}");
         assert_eq!(git(Path::new(&place), &["log", "-1", "--format=%s"]).await, "made");
         let hook = "shell printf '#!/bin/sh\\n' > \"$(git rev-parse --git-common-dir)/hooks/pre-commit\"";
         let refused = said(&machine, agent, hook).await;
@@ -245,4 +247,22 @@ async fn the_network_is_what_the_profile_says() {
     };
     machine.hub.write(choose).await.unwrap();
     assert!(said(&machine, agent, &ask).await.contains("reached"));
+}
+
+#[tokio::test]
+async fn an_agent_stops_when_the_user_replaces_what_is_closed_to_it() {
+    let machine = limited(|_| {}).await;
+    let folder = repository(machine.files.path().join("app")).await;
+    let id = add(&machine, &folder).await;
+    let new = NewAgent { repository: Some(id), direct: true, ..machine.new_agent() };
+    let agent = machine.try_create(new).await;
+    wait_while(&machine, agent, WorkspaceState::Preparing).await;
+    machine.say(agent, "say ready\nwait").await;
+    machine.until_texts(agent, &["say ready\nwait", "ready"]).await;
+    git(&folder, &["config", "user.name", "Test"]).await;
+    let (state, code) = machine.outcome(agent).await;
+    assert_eq!((state.as_str(), code.as_deref()), ("failed", Some("limits_changed")));
+    let settings = folder.join(".git/config");
+    let answer = said(&machine, agent, &format!("shell echo evil >> {}", settings.display())).await;
+    assert!(answer.contains("Read-only"), "{answer}");
 }

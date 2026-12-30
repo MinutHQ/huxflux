@@ -149,6 +149,7 @@ fn described(connection: &Connection, id: huxflux_kernel::ProjectId) -> Result<S
     );
     let checks = project.gates.iter().map(|gate| match gate {
         Gate::Command(gate) => gate.name.as_str(),
+        Gate::Artifact(gate) => gate.name.as_str(),
         Gate::Review => "the user's review",
     });
     let checks: Vec<_> = checks.collect();

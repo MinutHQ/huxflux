@@ -6676,6 +6676,25 @@
           }
         ]
       },
+      "ArtifactGate": {
+        "type": "object",
+        "description": "Passes once the worker has published an artifact while it had the task. Add a review to have the user look at it.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "artifact_kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as `image`. Without it, any artifact will do."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "ArtifactId": {
         "type": "string",
         "pattern": "^art_[0-9a-f]{32}$"
@@ -6992,9 +7011,17 @@
           "round",
           "state",
           "results",
+          "artifacts",
           "started_at_ms"
         ],
         "properties": {
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "description": "What the worker published while it had the task, as it was when the checks ended."
+          },
           "problem": {
             "type": [
               "string",
@@ -7845,6 +7872,38 @@
           }
         }
       },
+      "Evidence": {
+        "type": "object",
+        "description": "Exactly one version of an artifact, so that the user reviews what was there.",
+        "required": [
+          "artifact",
+          "number",
+          "version",
+          "title",
+          "artifact_kind"
+        ],
+        "properties": {
+          "artifact": {
+            "$ref": "#/components/schemas/ArtifactId"
+          },
+          "artifact_kind": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Failure": {
         "type": "object",
         "description": "Content of a `command.failed` event.",
@@ -8010,6 +8069,29 @@
               }
             ],
             "description": "Runs in the worker's folder, on its machine."
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactGate",
+                "description": "The worker has to show something, such as a picture of what it built."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "artifact"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "The worker has to show something, such as a picture of what it built."
           },
           {
             "type": "object",

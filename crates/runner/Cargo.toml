@@ -48,6 +48,7 @@ axum.workspace = true
 futures-util.workspace = true
 huxflux-access.workspace = true
 huxflux-agents.workspace = true
+huxflux-artifacts.workspace = true
 huxflux-files.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true

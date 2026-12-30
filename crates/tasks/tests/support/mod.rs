@@ -29,6 +29,7 @@ pub(crate) fn hub() -> Hub {
         huxflux_workspaces::MIGRATIONS,
         huxflux_tools::MIGRATIONS,
         huxflux_agents::MIGRATIONS,
+        huxflux_artifacts::MIGRATIONS,
         huxflux_tasks::MIGRATIONS,
     ];
     huxflux_testkit::hub_with_files(&migrations, |files| TasksListener(AgentsListener::new(files.clone())))

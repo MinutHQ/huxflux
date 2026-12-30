@@ -462,7 +462,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 | **Working in a workspace** | File browser, terminal, setup script, app preview, buttons to commit, push and open a pull request |
 | **Tokens** | Tokens per turn with the part from the cache, sums and usage limits. What is possible depends on the harness, see [usage](../crates/usage/README.md). |
 | **Browser control** | Agents test in a browser on their machine, which every client can watch. See [009](./009-browser-control.md). |
-| **Artifacts** | Documents and web pages, then evidence for tasks |
+| **Artifacts** | Documents, web pages, comments and evidence for tasks. See [artifacts](../crates/artifacts/README.md). |
 | **Extension** | Plugins, more code hosts, microVMs, cloud sandboxes, live artifacts, outside agents, Slack, agents that review pull requests |
 | **Cutover** | Importer, mobile port. Then `apps/server` is deleted. |
 | **Automation** | Schedules and triggers |

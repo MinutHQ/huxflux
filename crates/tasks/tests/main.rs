@@ -9,6 +9,7 @@ mod close_task;
 mod comment_task;
 mod continue_task;
 mod create_task;
+mod evidence;
 mod finish_task;
 mod follow_issue;
 mod go_on_with_task;

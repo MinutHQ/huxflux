@@ -36,6 +36,7 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 - **A check is about one revision.** Unsaved work isn't checked, and files that change meanwhile make the result worthless. Gates that change later apply to the next check.
 - **Tasks without gates have those of their project.** The user sets them once, and they count from the next check on.
 - **Only the user chooses gates.** They run on the worker's machine, outside any limits of the agent.
+- **A gate can want to see an artifact.** What counts is what the worker published since it got the task. The check keeps the exact versions, so a later one changes nothing about the review.
 - **A failed gate is a message to the worker.** After five failures in a row, or if the gates can't run, the task is blocked instead.
 - **Nobody starts in a guess.** If the hub only found a likely repository, whoever assigns the task has to name it. What follows from a fact or what the user chose needs no name.
 - **Another text, another choice:** the hub looks again, unless the user chose. An answer about the old text is ignored.
@@ -49,4 +50,4 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 
 ## Not here yet
 
-Reviews by a leader or another agent, results of earlier tasks in the first message, pull requests, artifacts and tokens on the board. An earlier worker isn't stopped when its task is given to someone else or closed.
+Reviews by a leader or another agent, results of earlier tasks in the first message, pull requests and tokens on the board. An earlier worker isn't stopped when its task is given to someone else or closed.

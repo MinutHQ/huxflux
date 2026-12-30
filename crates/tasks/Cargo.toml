@@ -18,6 +18,7 @@ workspace = true
 [dependencies]
 axum.workspace = true
 huxflux-agents.workspace = true
+huxflux-artifacts.workspace = true
 huxflux-kernel.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true

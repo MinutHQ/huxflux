@@ -171,7 +171,7 @@ Huxflux has one user, so it doesn't share artifacts itself. The user pushes one 
 
 ## Order
 
-1. Protocol packages, file storage, `markdown`, `html`, `image`, `file`, versions and the isolated frame.
+1. Protocol packages, file storage, `markdown`, `html`, `image`, `file`, versions and the isolated frame. **Built,** with comments and evidence for tasks. What is left out is in the [README](../crates/artifacts/README.md#not-here-yet).
 2. `model`, `video`, `pdf`, `table`, comments, captures and evidence for tasks.
 3. `web` and `simulator` for iOS, then Android.
 4. Connected servers: show, push and pull.

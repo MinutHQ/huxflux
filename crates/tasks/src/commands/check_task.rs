@@ -50,6 +50,7 @@ pub fn check_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId) -> Result<()> {
             state: CheckState::Running,
             revision: None,
             results: Vec::new(),
+            artifacts: Vec::new(),
             problem: None,
             started_at_ms: tx.now().as_millisecond(),
         },

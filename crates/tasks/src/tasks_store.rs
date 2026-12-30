@@ -234,6 +234,7 @@ fn check_row(row: &Row<'_>) -> rusqlite::Result<CheckRecord> {
             state: one_of(&row.get::<_, String>("state")?, &CheckState::ALL, CheckState::as_str)?,
             revision: row.get("revision")?,
             results: json(row, "results")?,
+            artifacts: json(row, "artifacts")?,
             problem: row.get("problem")?,
             started_at_ms: row.get("started_at_ms")?,
         },
@@ -244,10 +245,10 @@ pub(crate) fn save_check(connection: &Connection, record: &CheckRecord) -> Resul
     let CheckRecord { task, workspace, machine, command, gates, check } = record;
     connection.execute(
         "INSERT INTO tasks_checks (task, round, workspace, machine, command, gates, state, revision, results,
-             problem, started_at_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+             problem, started_at_ms, artifacts)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
          ON CONFLICT (task, round) DO UPDATE SET state = excluded.state, revision = excluded.revision,
-             results = excluded.results, problem = excluded.problem",
+             results = excluded.results, problem = excluded.problem, artifacts = excluded.artifacts",
         params![
             task.to_string(),
             check.round,
@@ -260,6 +261,7 @@ pub(crate) fn save_check(connection: &Connection, record: &CheckRecord) -> Resul
             serde_json::to_string(&check.results)?,
             check.problem,
             check.started_at_ms,
+            serde_json::to_string(&check.artifacts)?,
         ],
     )?;
     Ok(())
@@ -358,6 +360,12 @@ pub(crate) fn changes(connection: &Connection, task: TaskId) -> Result<Vec<TaskE
         [task.to_string()],
         change_row,
     )
+}
+
+/// When this worker got the task, the last time.
+pub(crate) fn assigned_at_ms(connection: &Connection, task: TaskId, worker: AgentId) -> Result<Option<i64>> {
+    let sql = "SELECT max(created_at_ms) FROM tasks_changes WHERE task = ?1 AND after ->> 'worker' = ?2";
+    Ok(connection.query_row(sql, [task.to_string(), worker.to_string()], |row| row.get(0))?)
 }
 
 pub(crate) fn change(connection: &Connection, change: ChangeId) -> Result<Option<(TaskId, TaskEdit)>> {

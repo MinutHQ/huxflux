@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use huxflux_agents::Activity;
+use huxflux_artifacts::kind_named;
 use huxflux_kernel::{
     AgentId, ChangeId, CommentId, Error, MachineId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId,
     check_name,
@@ -32,8 +33,19 @@ pub(crate) const REVIEW: &str = "review";
 pub enum Gate {
     /// Runs in the worker's folder, on its machine.
     Command(CommandGate),
+    /// The worker has to show something, such as a picture of what it built.
+    Artifact(ArtifactGate),
     /// The user looks at the work, after all commands have passed.
     Review,
+}
+
+/// Passes once the worker has published an artifact while it had the task. Add a review to have the user look at it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ArtifactGate {
+    pub name: String,
+    /// Such as `image`. Without it, any artifact will do.
+    #[serde(default)]
+    pub artifact_kind: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -233,7 +245,9 @@ pub(crate) fn check_gates(gates: &[Gate]) -> Result<()> {
     for gate in gates {
         let name = match gate {
             Gate::Review => REVIEW,
-            Gate::Command(CommandGate { name, .. }) if name == REVIEW => {
+            Gate::Command(CommandGate { name, .. }) | Gate::Artifact(ArtifactGate { name, .. })
+                if name == REVIEW =>
+            {
                 return wrong("The name \"review\" is for the user's review.");
             }
             Gate::Command(CommandGate { name, command, seconds }) => {
@@ -242,6 +256,15 @@ pub(crate) fn check_gates(gates: &[Gate]) -> Result<()> {
                 }
                 if !(1..=MAX_SECONDS).contains(seconds) {
                     return wrong("A gate can take from one second to two hours.");
+                }
+                name
+            }
+            Gate::Artifact(ArtifactGate { name, artifact_kind }) => {
+                if check_name(name)? != name {
+                    return wrong("A gate needs a name.");
+                }
+                if artifact_kind.as_ref().is_some_and(|kind| kind_named(kind).is_err()) {
+                    return wrong("There is no such kind of artifact.");
                 }
                 name
             }
@@ -268,13 +291,22 @@ mod tests {
         Gate::Command(CommandGate { name: name.into(), command: "make".into(), seconds })
     }
 
+    fn shown(name: &str, kind: Option<&str>) -> Gate {
+        Gate::Artifact(ArtifactGate { name: name.into(), artifact_kind: kind.map(Into::into) })
+    }
+
     #[test]
     fn gates_have_names_of_their_own_and_an_end() {
         assert!(check_gates(&[command("tests", 1), Gate::Review, command("lint", 7200)]).is_ok());
+        assert!(check_gates(&[shown("a page", Some("html")), shown("anything", None)]).is_ok());
         for wrong in [
             vec![command("tests", 1), command("tests", 2)],
             vec![Gate::Review, Gate::Review],
             vec![command("review", 1)],
+            vec![shown("review", None)],
+            vec![shown("", None)],
+            vec![shown("a", Some("simulator"))],
+            vec![shown("tests", None), command("tests", 1)],
             vec![command(" tests", 1)],
             vec![command("tests", 0)],
             vec![command("tests", 7201)],

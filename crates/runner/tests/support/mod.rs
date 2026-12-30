@@ -108,6 +108,7 @@ impl Machine {
             huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
             huxflux_usage::MIGRATIONS,
+            huxflux_artifacts::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
         ];
         let hub = huxflux_testkit::hub_with_files(&migrations, |files| {

@@ -11,7 +11,7 @@ Decides what agents may do. The rules are explained in [003](../../plans/003-pro
 | `authorize` | May this agent do exactly this now? Asks the user if needed. Must run in the same transaction as the action. |
 | `record_grant`, `revoke_grant` | Permission the user gave in conversation, and taking it back |
 | `set_level`, `apply_preset` | Change the policy. An agent can only make its own stricter. |
-| `answer_request` | The user's answer to a question |
+| `answer_request` | The user's answer to a question. `agents` offers it as `answer_approval`, which also tells the agent. |
 | `level_for`, `levels_for`, `active_grants`, `waiting_requests` | Reads |
 
 **API:** `/v1/policy`, `/v1/approvals` and `/v1/grants`, for clients only. A scope is written as `default`, a project ID or an agent ID.

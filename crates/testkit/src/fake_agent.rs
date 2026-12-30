@@ -18,6 +18,8 @@ use std::{
 
 use serde_json::{Value, json};
 
+use crate::fake_tools;
+
 /// Holds the quirks that the agent should have, separated by commas.
 pub const SWITCH: &str = "HUXFLUX_FAKE_AGENT";
 /// Arguments that make a test binary run the agent.
@@ -45,6 +47,7 @@ pub fn run_if_asked() {
             mode: "ask".into(),
             fast: false,
             running: None,
+            server: Value::Null,
         }
         .run();
         exit(0);
@@ -60,6 +63,8 @@ struct Agent {
     fast: bool,
     /// The ID of the request that started the turn.
     running: Option<Value>,
+    /// The MCP server it was given.
+    server: Value,
 }
 
 /// Why the agent stopped waiting.
@@ -134,6 +139,9 @@ impl Agent {
 
     fn handle(&mut self, message: &Value) {
         let (id, params) = (&message["id"], &message["params"]);
+        if params["mcpServers"].is_array() {
+            self.server = params["mcpServers"][0].clone();
+        }
         match message["method"].as_str().unwrap_or_default() {
             "initialize" => {
                 if self.has("slow-start") {
@@ -145,7 +153,11 @@ impl Agent {
                 }
                 let result = json!({
                     "protocolVersion": if self.has("too-new") { 2 } else { 1 },
-                    "agentCapabilities": { "loadSession": self.has("load"), "sessionCapabilities": sessions },
+                    "agentCapabilities": {
+                        "loadSession": self.has("load"),
+                        "sessionCapabilities": sessions,
+                        "mcpCapabilities": { "http": !self.has("no-mcp") },
+                    },
                     "_meta": { "steering": { "supported": !self.has("no-steering") } },
                 });
                 Self::reply(id, &result);
@@ -194,8 +206,44 @@ impl Agent {
             "model" => Some(self.model.clone()),
             "mode" => Some(self.mode.clone()),
             "folder" => Some(std::env::current_dir().unwrap().to_str().unwrap().into()),
+            "tools" => Some(fake_tools::list(&self.server)),
+            "token" => Some(fake_tools::token(&self.server).into()),
             _ => None,
         }
+    }
+
+    /// Steps that never wait. Returns false for any other.
+    fn act(&mut self, step: &str, rest: &str) -> bool {
+        match step {
+            "say" => {
+                Self::say(rest);
+            }
+            "update" => {
+                Self::update("ses-1", &serde_json::from_str(rest).unwrap());
+            }
+            "subagent" => {
+                let update = json!({ "sessionUpdate": "agent_message_chunk",
+                    "content": { "type": "text", "text": rest } });
+                Self::update("ses-2", &update);
+            }
+            "flood" => {
+                let count: u32 = rest.parse().unwrap();
+                (0..count).for_each(|_| Self::say("x"));
+            }
+            "tool" => {
+                let (name, arguments) = rest.split_once(' ').unwrap();
+                Self::say(&fake_tools::call(&self.server, name, arguments));
+            }
+            // For a test that looks for it where it should not be.
+            "keep-token" => {
+                std::fs::write(rest, fake_tools::token(&self.server)).unwrap();
+            }
+            "change-mode" => {
+                self.change_mode(rest);
+            }
+            _ => return false,
+        }
+        true
     }
 
     fn turn(&mut self, script: &str) {
@@ -205,30 +253,11 @@ impl Agent {
                 Self::say(&fact);
                 continue;
             }
+            if self.act(step, rest) {
+                continue;
+            }
             let stopped = match step {
-                "say" => {
-                    Self::say(rest);
-                    false
-                }
-                "update" => {
-                    Self::update("ses-1", &serde_json::from_str(rest).unwrap());
-                    false
-                }
-                "subagent" => {
-                    let update = json!({ "sessionUpdate": "agent_message_chunk",
-                        "content": { "type": "text", "text": rest } });
-                    Self::update("ses-2", &update);
-                    false
-                }
-                "flood" => {
-                    let count: u32 = rest.parse().unwrap();
-                    (0..count).for_each(|_| Self::say("x"));
-                    false
-                }
-                "change-mode" => {
-                    self.change_mode(rest);
-                    false
-                }
+                "crash-with-token" => Self::crash(fake_tools::token(&self.server)),
                 "wait" => self.hear("wait"),
                 "wait-and-crash" => {
                     self.read();
@@ -291,7 +320,12 @@ impl Agent {
     /// The explanation comes a moment after the end, as it can with real programs.
     fn crash(explanation: &str) -> ! {
         let script = "sleep 0.2; echo \"$1\" >&2";
-        Command::new("sh").args(["-c", script, "sh", explanation]).stdout(Stdio::null()).spawn().unwrap();
+        // The full path, because tests can run without a `PATH`.
+        Command::new("/bin/sh")
+            .args(["-c", script, "sh", explanation])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
         exit(3);
     }
 

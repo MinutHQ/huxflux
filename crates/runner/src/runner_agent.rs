@@ -9,12 +9,12 @@ use std::{
 };
 
 use huxflux_harness::{Added, Ended, Output, Session, Start};
-use huxflux_kernel::{AgentId, CommandId, Error, Result, TurnId};
+use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId};
 use huxflux_protocol::{
     AGENT_SETTINGS, AgentSettings, Outcome, StartTurn, TURN_ASKED, TURN_ENTRY, TURN_WITHDRAWN, TurnAsked,
     TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::{
     sync::mpsc,
     time::{Instant, sleep_until, timeout},
@@ -25,6 +25,7 @@ use crate::{
     runner_agents::{Job, Known, not_running},
     runner_buffer::Write,
     runner_commands::{Tools, failure, lock},
+    runner_tools::tool_server,
 };
 
 pub(crate) struct Agent {
@@ -46,6 +47,9 @@ struct Open {
     session: Arc<Session>,
     outputs: mpsc::Receiver<Output>,
     settings: BTreeMap<String, Value>,
+    tools: Vec<String>,
+    /// Something the user should know about this program.
+    notice: Option<String>,
 }
 
 struct Turn {
@@ -164,6 +168,7 @@ impl Agent {
         let started = TurnStarted { session: Some(session.id().into()) };
         self.tools.buffer.add(Write::Started { command, turn: start.turn, started }).await?;
         self.tools.done(command).await?;
+        self.tell_notice(start.turn).await?;
         if let Err(error) = session.prompt(&start.message.text).await {
             self.open = None;
             self.end(Outcome::Failed(failure(&error))).await?;
@@ -187,10 +192,19 @@ impl Agent {
         self.open.as_ref().is_some_and(|open| {
             open.harness == start.harness
             && open.folder == start.folder
+            && open.tools == start.tools
             && Some(open.session.id()) == start.session.as_deref()
             // Only a new program goes back to what the harness itself would choose.
             && open.settings.keys().all(|name| start.settings.contains_key(name))
         })
+    }
+
+    async fn tell_notice(&mut self, turn: TurnId) -> Result<()> {
+        let Some(text) = self.open.as_mut().and_then(|open| open.notice.take()) else { return Ok(()) };
+        let content = json!({ "text": text });
+        let entry = TurnEntry { turn, id: EntryId::generate(), kind: "notice".into(), content };
+        let data = serde_json::to_value(entry)?;
+        self.tools.buffer.add(Write::Event { kind: TURN_ENTRY, data }).await
     }
 
     async fn tell_settings(&mut self) -> Result<()> {
@@ -300,14 +314,21 @@ impl Agent {
 
 async fn start_program(tools: &Tools, start: &StartTurn) -> Result<Open> {
     let harness = tools.harness(&start.harness).await?;
-    let options = Start { folder: start.folder.clone().into(), session: start.session.clone() };
+    let server = tool_server(tools, start).await?;
+    let has_server = server.is_some();
+    let options =
+        Start { folder: start.folder.clone().into(), session: start.session.clone(), tools: server };
     let (session, outputs) = Session::start(&harness, options).await?;
+    let lacks_tools = has_server && !session.takes_tools();
+    let notice = lacks_tools.then(|| format!("{} can't use the tools of Huxflux.", harness.title));
     Ok(Open {
         harness: start.harness.clone(),
         folder: start.folder.clone(),
         session: Arc::new(session),
         outputs,
         settings: BTreeMap::new(),
+        tools: start.tools.clone(),
+        notice,
     })
 }
 

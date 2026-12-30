@@ -1,0 +1,43 @@
+# tools
+
+What agents can do in Huxflux, as tools they call. The hub is a server for them that speaks the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). The plan is in [004](../../plans/004-protocols.md#agent-tools).
+
+**Owns:** each agent's role, project and the hash of its token, and the tools that every role is offered. Tables start with `tools_`.
+
+**Public surface**
+
+| Item | What it does |
+|---|---|
+| `Tool`, `Definition`, `Role` | A tool, and who sees it |
+| `Tools`, `offer_tools` | All tools of this hub, saved each time it starts |
+| `tool_names` | The tools an agent has now |
+| `save_token` | An agent's new token. It replaces the earlier one. |
+| `set_role` | For the feature that decides about projects |
+| `call_tool` | Runs a tool as the agent of a token |
+| `routes` | `/v1/mcp`, which accepts only agents' tokens |
+
+## Add a tool
+
+Implement `Tool` in the feature that has the command, and add it to `own_tools` in `hub`. `Hub::with_tools` adds others, as plugins will.
+
+- **Pass on `caller`.** Never read who is calling from the arguments, because the agent wrote them.
+- **The command asks `authorize`,** not the tool or this crate. So the rule is the same however the command is reached, and an approval is used once. Test each tool with a policy that asks and one that refuses.
+- **Keep the text short.** Every conversation pays for it. A test in `hub` limits what all workers get to about 1,000 tokens.
+
+## Rules
+
+- **An agent without tools isn't told about the hub,** so it costs nothing.
+- **A token acts for one agent.** The machine makes it when it starts the agent's program and sends only the hash. The hub never has the token except in a call.
+- **A token ends with its agent.** Every call asks whether the agent still has a workspace and a machine, in the same transaction as the work.
+- **A tool of another role doesn't exist** for an agent.
+- **The answer says what happened.** If the user has to decide, the agent is told that it is waiting, and gets a message once the user has answered.
+- **A tool that fails changes nothing.** An approval stays valid for the next attempt.
+- **The list has a fixed order** and no `instructions`, so it doesn't break the prompt cache.
+
+## Protocol
+
+Versions 2026-07-28 and 2025-11-25, 2025-06-18 and 2025-03-26. Only tools, without streams or sessions. That is little enough that it needs no library.
+
+## Not here yet
+
+Any tool. They come with projects and artifacts. Tests use `Knock` from `testkit`.

@@ -1,10 +1,11 @@
 use std::{fs::File, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use anyhow::Context;
-use huxflux_agents::AgentsListener;
+use huxflux_agents::{AgentsListener, is_active};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Timing, disconnect_all};
 use huxflux_store::{Store, StoreService};
+use huxflux_tools::{Tool, Tools, offer_tools};
 use huxflux_web::Web;
 use tokio::{net::TcpListener, time::sleep};
 use tokio_util::sync::CancellationToken;
@@ -31,6 +32,7 @@ pub struct Hub {
     listener: TcpListener,
     store: Store,
     service: StoreService,
+    tools: Vec<Box<dyn Tool>>,
     _lock: File,
 }
 
@@ -44,6 +46,7 @@ impl Hub {
             huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
+            huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
         ];
         let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
@@ -51,7 +54,7 @@ impl Hub {
             .await
             .with_context(|| format!("listen on {}", settings.listen))?;
         let address = listener.local_addr()?;
-        Ok(Self { settings, address, listener, store, service, _lock: lock })
+        Ok(Self { settings, address, listener, store, service, tools: own_tools(), _lock: lock })
     }
 
     /// Says which port it got if the settings left that open.
@@ -59,17 +62,34 @@ impl Hub {
         self.address
     }
 
+    /// Offers more tools to agents, besides the hub's own.
+    #[must_use]
+    pub fn with_tools(mut self, tools: Vec<Box<dyn Tool>>) -> Self {
+        self.tools.extend(tools);
+        self
+    }
+
     pub async fn run(self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
-        let api =
-            Api { web: Web::new(self.store.clone()), home: self.settings.home, listener: self.listener };
+        let api = Api {
+            web: Web::new(self.store.clone()),
+            home: self.settings.home,
+            listener: self.listener,
+            tools: Tools::new(self.tools, is_active).map_err(|error| anyhow::anyhow!("{error}"))?,
+        };
         Supervisor::new(GRACE).with(self.service).with(Upkeep(self.store)).with(api).run(stop).await
     }
+}
+
+/// None yet. They come with projects and artifacts.
+fn own_tools() -> Vec<Box<dyn Tool>> {
+    Vec::new()
 }
 
 struct Api {
     web: Web,
     home: PathBuf,
     listener: TcpListener,
+    tools: Tools,
 }
 
 #[async_trait::async_trait]
@@ -79,10 +99,15 @@ impl Service for Api {
     }
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
-        let Self { web, home, listener } = *self;
+        let Self { web, home, listener, tools } = *self;
+        let tools = Arc::new(tools);
+        let offered = Arc::clone(&tools);
+        // Before any machine connects, because a turn that starts takes these with it.
+        let offer = web.store.write(move |tx| offer_tools(tx, &offered)).await;
+        offer.map_err(|error| anyhow::anyhow!("{error}"))?;
         web.store.write(disconnect_all).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         hub_home::allow_this_computer(&web.store, &home).await?;
-        let routes = hub_api::routes(web.clone(), Arc::new(AgentsListener), Timing::default());
+        let routes = hub_api::routes(web.clone(), Arc::new(AgentsListener), Timing::default(), tools);
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());
         let stopping = stop.clone();
         let serving = axum::serve(listener, routes).with_graceful_shutdown(async move {
@@ -100,5 +125,21 @@ impl Service for Api {
         tasks.close();
         tasks.wait().await;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use huxflux_tools::Role;
+
+    use super::*;
+
+    /// Every conversation of every worker pays for these. A token is about four characters.
+    #[test]
+    fn the_tools_of_every_worker_cost_less_than_a_thousand_tokens() {
+        let tools = Tools::new(own_tools(), is_active).unwrap();
+        let size: usize =
+            tools.definitions(Role::Worker).map(|tool| tool.described().to_string().len()).sum();
+        assert!(size < 4000, "{size} characters");
     }
 }

@@ -1,4 +1,5 @@
 use huxflux_kernel::{AgentId, MachineId, Result};
+use huxflux_workspaces::{WorkspaceState, workspace};
 use rusqlite::Connection;
 
 use crate::{
@@ -9,6 +10,18 @@ use crate::{
 pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
     let record = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
     describe(connection, record, &connected_machines(connection)?)
+}
+
+/// Whether it can still do anything. It ends with its workspace or its machine.
+pub fn is_active(connection: &Connection, id: AgentId) -> Result<bool> {
+    let Some(agent) = agents_store::agent(connection, id)? else { return Ok(false) };
+    let machines = huxflux_machines::machines(connection)?;
+    Ok(machines.iter().any(|machine| machine.id == agent.machine) && has_workspace(connection, &agent)?)
+}
+
+pub(crate) fn has_workspace(connection: &Connection, agent: &AgentRecord) -> Result<bool> {
+    let state = workspace(connection, agent.workspace)?.map(|workspace| workspace.state);
+    Ok(matches!(state, Some(WorkspaceState::Preparing | WorkspaceState::Ready)))
 }
 
 pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {

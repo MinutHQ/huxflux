@@ -1,8 +1,9 @@
-//! IDs, errors, lifecycles, and the form of agents' settings. Depends on no other Huxflux crate.
+//! IDs, errors, lifecycles, secrets, and the form of agents' settings. Depends on no other Huxflux crate.
 
 mod error;
 mod ids;
 mod name;
+mod secret;
 mod service;
 mod setting;
 
@@ -12,5 +13,6 @@ pub use ids::{
     RequestId, SpoolId, TurnId, WorkspaceId,
 };
 pub use name::check_name;
+pub use secret::{Token, hash_secret, random};
 pub use service::{Service, Supervisor};
 pub use setting::{check_setting, find_setting};

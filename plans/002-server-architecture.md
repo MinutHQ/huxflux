@@ -55,6 +55,7 @@ crates/
   web/               What HTTP endpoints share: errors, reads, commands that can be repeated
   policy/            Permissions, grants, budgets, approvals
   access/            Pairing codes, clients and their tokens
+  tools/             What agents can do in Huxflux, over MCP
   plugins/           Plugin processes and their capabilities
   machines/          Runners, sandboxes, enrolment
   workspaces/        Repositories and checkouts, as the hub sees them

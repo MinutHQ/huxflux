@@ -2,7 +2,7 @@
 
 Runs coding agents. Every harness is a program that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) version 1 over its input and output. Nothing else in Huxflux knows which one is in use.
 
-**Public surface:** `Harness`, `Uses`, `Harnesses`, `Session`, `Start`, `Added`, `Output`, `Ended`.
+**Public surface:** `Harness`, `Uses`, `Harnesses`, `Session`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`.
 
 ## Add a harness
 
@@ -24,10 +24,13 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 
 - One program runs one conversation. It ends when the `Session` is dropped, and is killed if it doesn't.
 - Models, effort and permission modes come from the agent as settings, so there is no list of models here.
+- `Start::tools` is an MCP server for the conversation. Its token goes to the program through its input, never on a command line, and is hidden in what the program says. `Session::takes_tools` tells whether the program can use one.
 - What the agent can do is read from its first answer, never from its name.
 
 ## Quirks
 
+- Claude's translator passes the token on through its input too, but needs Claude Code 2.1.326 or newer. An older one fails to start when there are tools. Pi's translator can't use an MCP server over HTTP.
+- An agent that offers only the older `modes` of ACP, and no settings, has nothing to choose here.
 - An API key in the environment, such as `ANTHROPIC_API_KEY`, can win over a subscription, as in a terminal.
 - ACP has no way yet to add a message to a running turn. The adapters for Claude, Codex and Pi share an extension, `_session/steering`. Without it, messages wait for the next turn.
 - An agent that can only load a conversation sends all of it again. That is thrown away.

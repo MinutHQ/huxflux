@@ -37,5 +37,6 @@ tracing-subscriber.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+huxflux-tools.workspace = true
 huxflux-testkit.workspace = true
 tempfile.workspace = true

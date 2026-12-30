@@ -28,6 +28,8 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **The list of running turns is made by the buffer itself,** so it always fits the events around it.
 - **A turn starts with every setting that the user chose, or fails.** So an agent never works with a looser permission mode than the one chosen. What the agent changes itself during a turn lasts until the turn ends.
 - **Leaving a setting to the harness again starts a new program,** because only that goes back to the harness's own choice.
+- **Every program gets its own token for the hub's tools,** if the hub has any for the agent. It is made here and only its hash is sent. The program starts once the hub has confirmed that.
+- **A change of tools starts a new program** at the next turn, because programs read the list once.
 - **Stopping never waits in a queue.** An agent that doesn't stop in time has its program ended.
 - **Idle programs are ended** and the conversation continues in a new one.
 - **A full buffer pauses agents.** Nothing is dropped.
@@ -38,6 +40,8 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
 
 ## Files
+
+`Setup::tools_url` is where agents on this machine reach the hub's tools.
 
 `Setup::home` holds `runner.db`, `workspaces/`, `repositories/` that were downloaded, and `notes/` of the version control systems. Only one runner can use it.
 

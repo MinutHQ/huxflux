@@ -127,8 +127,10 @@ impl MessageState {
 pub struct Message {
     pub id: EntryId,
     pub agent: AgentId,
-    /// Missing when it is from the user.
+    /// Missing when it is from the user, or from the hub itself.
     pub author: Option<AgentId>,
+    /// Set when the hub wrote this, to pass on your answer to that request. These are not the user's own words.
+    pub approval: Option<RequestId>,
     pub text: String,
     pub state: MessageState,
     pub sent_at_ms: i64,

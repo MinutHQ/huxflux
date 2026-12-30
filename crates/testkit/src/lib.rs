@@ -9,10 +9,13 @@
 
 mod api_client;
 pub mod fake_agent;
+mod fake_tools;
 mod hub;
+mod knock;
 mod runner;
 pub mod version_control;
 
 pub use api_client::{Client, Events, Frame};
 pub use hub::{Hub, hub};
+pub use knock::Knock;
 pub use runner::Runner;

@@ -2,15 +2,50 @@
 
 use huxflux_kernel::{AgentId, Error, Result, TurnId};
 use huxflux_machines::send_command;
-use huxflux_protocol::{Failure, Input, START_TURN, StartTurn};
+use huxflux_protocol::{Failure, Input, SEND_INPUT, START_TURN, SendInput, StartTurn};
 use huxflux_store::{NewEvent, Tx};
+use huxflux_tools::tool_names;
 use huxflux_workspaces::{Workspace, WorkspaceState, workspace};
 
 use crate::{
-    agents_model::{AgentRecord, Message, MessageState, Turn, agent_not_found},
+    agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
     agents_store,
     agents_turn::{Change, TurnState, next},
 };
+
+/// Saves a new message and sends it on its way.
+pub(crate) fn add_message(
+    tx: &mut Tx<'_>,
+    agent: &AgentRecord,
+    message: &Message,
+    actor: Option<String>,
+    delivery: Delivery,
+    key: Option<&str>,
+) -> Result<()> {
+    agents_store::add_message(tx.connection(), message, key)?;
+    tx.publish(NewEvent {
+        topic: format!("agent:{}", agent.id),
+        kind: "message.sent",
+        actor,
+        data: serde_json::to_value(message)?,
+    })?;
+    if delivery == Delivery::ThisTurn {
+        send_into_turn(tx, agent, message)?;
+    }
+    start_next(tx, agent.id)
+}
+
+fn send_into_turn(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message) -> Result<()> {
+    let Some(turn) = agents_store::active_turn(tx.connection(), agent.id)? else {
+        return Ok(());
+    };
+    if matches!(turn.state, TurnState::Queued | TurnState::Stopping) {
+        return Ok(());
+    }
+    let input = SendInput { turn: turn.id, message: Input { id: message.id, text: message.text.clone() } };
+    let command = send_command(tx, agent.machine, SEND_INPUT, serde_json::to_value(input)?)?;
+    agents_store::send_into(tx.connection(), message.id, turn.id, Some(command))
+}
 
 /// The only way a turn changes. When it ends, the next message in the queue starts a new one.
 pub(crate) fn change_turn(
@@ -71,6 +106,7 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
         folder,
         session: agent.session.clone(),
         settings: agent.settings.clone(),
+        tools: tool_names(tx.connection(), agent.id)?,
         message: Input { id: message.id, text: message.text },
     };
     let command = send_command(tx, agent.machine, START_TURN, serde_json::to_value(start)?)?;

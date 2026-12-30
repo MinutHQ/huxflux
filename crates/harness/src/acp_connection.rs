@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use huxflux_kernel::{CommandId, Error, Result};
+use huxflux_kernel::{CommandId, Error, Result, Token};
 use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -96,8 +96,12 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Connection {
-    /// The program ends when the connection and all its copies are dropped.
-    pub(crate) fn open(harness: &Harness, folder: &Path) -> Result<(Self, mpsc::Receiver<Incoming>)> {
+    /// `secret` is hidden in everything the program says. The program ends when the connection and all its copies are dropped.
+    pub(crate) fn open(
+        harness: &Harness,
+        folder: &Path,
+        secret: Option<Token>,
+    ) -> Result<(Self, mpsc::Receiver<Incoming>)> {
         let mut child = Command::new(&harness.program)
             .args(&harness.arguments)
             .envs(&harness.environment)
@@ -133,8 +137,9 @@ impl Connection {
             return Err(Error::internal(io::Error::other("the program has no input or output")));
         };
         tokio::spawn(write_lines(input, lines, child));
-        let problems = tokio::spawn(remember_last(problems, Arc::clone(&connection.last_problem)));
-        tokio::spawn(read_messages(output, problems, Arc::clone(&connection.waiting), sender));
+        let problems =
+            tokio::spawn(remember_last(problems, Arc::clone(&connection.last_problem), secret.clone()));
+        tokio::spawn(read_messages(output, problems, Arc::clone(&connection.waiting), sender, secret));
         Ok((connection, incoming))
     }
 
@@ -251,9 +256,11 @@ async fn read_messages(
     problems: JoinHandle<()>,
     waiting: Arc<Mutex<Requests>>,
     sender: mpsc::Sender<Incoming>,
+    secret: Option<Token>,
 ) {
     let mut lines = BufReader::new(output).lines();
     while let Ok(Some(line)) = lines.next_line().await {
+        let line = hide(line, secret.as_ref());
         // Some programs print other things too, such as a notice about an update.
         let Ok(message) = serde_json::from_str::<Message>(&line) else { continue };
         let incoming = match (message.method, message.id) {
@@ -287,9 +294,17 @@ async fn read_messages(
     requests.open.clear();
 }
 
-async fn remember_last(problems: ChildStderr, last: Arc<Mutex<String>>) {
+fn hide(line: String, secret: Option<&Token>) -> String {
+    match secret {
+        Some(secret) if line.contains(secret.reveal()) => line.replace(secret.reveal(), "(hidden)"),
+        _ => line,
+    }
+}
+
+async fn remember_last(problems: ChildStderr, last: Arc<Mutex<String>>, secret: Option<Token>) {
     let mut lines = BufReader::new(problems).lines();
     while let Ok(Some(line)) = lines.next_line().await {
+        let line = hide(line, secret.as_ref());
         if !line.trim().is_empty() {
             line.trim().clone_into(&mut lock(&last));
         }

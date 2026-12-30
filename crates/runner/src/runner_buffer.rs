@@ -28,6 +28,8 @@ pub(crate) struct Buffer {
     queue: mpsc::Sender<Request>,
     newest: watch::Receiver<u64>,
     has_room: watch::Receiver<bool>,
+    /// The last event that the hub is known to have.
+    acknowledged: watch::Receiver<u64>,
 }
 
 pub(crate) enum Write {
@@ -78,6 +80,7 @@ struct Writer {
     text: Option<TurnText>,
     newest: watch::Sender<u64>,
     has_room: watch::Sender<bool>,
+    acknowledged: watch::Sender<u64>,
 }
 
 impl Buffer {
@@ -86,12 +89,27 @@ impl Buffer {
         let size = runner_store::size(&connection)?;
         let (newest, newest_seen) = watch::channel(runner_store::newest_event(&connection)?);
         let (has_room, room_seen) = watch::channel(size < max_size);
+        let (acknowledged, acknowledged_seen) = watch::channel(0);
         let (sender, queue) = mpsc::channel(QUEUE);
         let stop = sender.downgrade();
         let id = runner_store::buffer_id(&connection)?;
-        let writer =
-            Writer { connection, max_size, size, running: BTreeSet::new(), text: None, newest, has_room };
-        let buffer = Self { id, queue: sender, newest: newest_seen, has_room: room_seen };
+        let writer = Writer {
+            connection,
+            max_size,
+            size,
+            running: BTreeSet::new(),
+            text: None,
+            newest,
+            has_room,
+            acknowledged,
+        };
+        let buffer = Self {
+            id,
+            queue: sender,
+            newest: newest_seen,
+            has_room: room_seen,
+            acknowledged: acknowledged_seen,
+        };
         Ok((buffer, BufferService { writer, queue, stop }))
     }
 
@@ -116,6 +134,14 @@ impl Buffer {
 
     pub(crate) async fn acknowledge(&self, last_event: u64) -> Result<()> {
         self.send(Request::Acknowledge(last_event)).await
+    }
+
+    /// Waits until the hub has everything that was sent before this.
+    pub(crate) async fn until_acknowledged(&self) -> Result<()> {
+        let newest = self.ask(runner_store::newest_event).await?;
+        let mut acknowledged = self.acknowledged.clone();
+        acknowledged.wait_for(|last| *last >= newest).await.map_err(|_| stopping())?;
+        Ok(())
     }
 
     pub(crate) async fn events_after(&self, seq: u64) -> Result<Vec<RunnerEvent>> {
@@ -163,6 +189,7 @@ impl Writer {
                     Request::Write(write) => self.write(write)?,
                     Request::Ask(ask) => asks.push(ask),
                     Request::Acknowledge(last_event) => {
+                        self.acknowledged.send_replace(last_event);
                         self.size -=
                             runner_store::delete_events(&self.connection, last_event)?.min(self.size);
                     }

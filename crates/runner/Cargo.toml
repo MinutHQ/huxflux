@@ -26,10 +26,13 @@ tokio = { workspace = true, features = ["fs"] }
 tokio-util.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
 huxflux-access.workspace = true
 huxflux-agents.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-testkit.workspace = true
+huxflux-tools.workspace = true
+huxflux-web.workspace = true
 huxflux-workspaces.workspace = true
 tempfile.workspace = true

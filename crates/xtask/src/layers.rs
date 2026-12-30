@@ -15,6 +15,7 @@ const HUB_SIDE: &[&str] = &[
     "web",
     "policy",
     "access",
+    "tools",
     "plugins",
     "machines",
     "workspaces",
@@ -31,6 +32,7 @@ const HUB_SIDE: &[&str] = &[
 pub(crate) const FEATURES: &[&str] = &[
     "policy",
     "access",
+    "tools",
     "plugins",
     "machines",
     "workspaces",

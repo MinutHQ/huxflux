@@ -2,15 +2,16 @@ use huxflux_kernel::{AgentId, CommandId, Error, MachineId, Result, TurnId};
 use huxflux_machines::{Listener, send_command};
 use huxflux_policy::Caller;
 use huxflux_protocol::{
-    AGENT_SETTINGS, AgentSettings, COMMAND_DONE, COMMAND_FAILED, Failure, Outcome, RUNNING, RunnerEvent,
-    Running, STOP_TURN, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT, TURN_WITHDRAWN, TurnAsked,
-    TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
+    AGENT_SETTINGS, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE, COMMAND_FAILED, Failure, Outcome,
+    RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT,
+    TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
+use huxflux_tools::save_token;
 
 use crate::{
     agents_flow::{change_turn, deliver, start_next, workspace_changed},
-    agents_model::{Question, Turn},
+    agents_model::{Question, Turn, agent_not_found},
     agents_store,
     agents_turn::{Change, TurnState},
 };
@@ -31,6 +32,7 @@ impl Listener for AgentsListener {
             (TURN_ASKED, _) => asked(tx, machine, event.content()?),
             (TURN_ENDED, _) => ended(tx, machine, event.content()?),
             (AGENT_SETTINGS, _) => offered(tx, machine, &event.content()?),
+            (AGENT_TOKEN, _) => token(tx, machine, &event.content()?),
             (RUNNING, _) => compare(tx, machine, &event.content()?),
             _ => Ok(()),
         }
@@ -160,6 +162,15 @@ fn offered(tx: &mut Tx<'_>, machine: MachineId, now: &AgentSettings) -> Result<(
         settings_changed(tx, now.agent, None)?;
     }
     Ok(())
+}
+
+/// Without this check, a machine could act as an agent on another one.
+fn token(tx: &mut Tx<'_>, machine: MachineId, token: &AgentToken) -> Result<()> {
+    let agent = agents_store::agent(tx.connection(), token.agent)?;
+    if agent.is_none_or(|agent| agent.machine != machine) {
+        return Err(agent_not_found());
+    }
+    save_token(tx, token.agent, &token.hash)
 }
 
 /// Clients load the settings again. The list can be long, so it isn't in the event.

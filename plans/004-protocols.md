@@ -114,6 +114,10 @@ The hub is an MCP server for its agents. Tools map directly to commands, and an 
 - **Pull requests need no tool.** The agent uses what it knows, and the hub [finds them](./002-server-architecture.md#code-hosts-and-pull-requests). Apps have a button.
 - **A login on the machine is outside our rules.** An agent that can use the user's `gh` can also merge with it. `merge` and its policy cover only merges through Huxflux. The app says so, and recommends branch protection.
 
+- **Each time an agent's program starts, its machine makes a new token** and sends the hub only the hash. It reaches the program through its input, so it is in no command line, log or database.
+- **A harness that can't use the tools** still works. The user sees a notice.
+- **When the user has to approve something,** the tool says so at once instead of waiting. The user's answer reaches the agent as a message, and it calls the tool again.
+
 This replaces today's `<huxflux:…>` tags in the agent's text, where a failed request disappears silently. A tool call always returns a result or an error the agent can act on.
 
 ### Overlapping tools

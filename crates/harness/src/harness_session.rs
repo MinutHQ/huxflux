@@ -1,6 +1,5 @@
 use std::{
     collections::{BTreeMap, HashMap},
-    path::PathBuf,
     pin::pin,
     sync::{Arc, Mutex},
     time::Duration,
@@ -14,21 +13,13 @@ use crate::{
     acp_connection::{Answer, Connection, Incoming, WeakConnection, lock},
     acp_messages::{Abilities, STEER, UNKNOWN_METHOD, VERSION, abilities, initialize, text},
     harness_definition::Harness,
+    harness_opening::{START, Start, open},
     harness_question::OpenQuestion,
     harness_transcript::{Ended, Output, Transcript},
 };
 
-/// The first start may download the program.
-const START: Duration = Duration::from_mins(5);
 const SHORT: Duration = Duration::from_secs(30);
 const QUEUE: usize = 256;
-
-#[derive(Clone, Debug, Default)]
-pub struct Start {
-    pub folder: PathBuf,
-    /// The conversation to continue.
-    pub session: Option<String>,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Added {
@@ -56,7 +47,11 @@ struct Shared {
 impl Session {
     /// Keep reading the outputs while using the session, or both come to a halt. They end with the program.
     pub async fn start(harness: &Harness, start: Start) -> Result<(Self, mpsc::Receiver<Output>)> {
-        let (connection, mut incoming) = Connection::open(harness, &start.folder)?;
+        let (connection, mut incoming) = Connection::open(
+            harness,
+            &start.folder,
+            start.tools.as_ref().map(|server| server.token.clone()),
+        )?;
         let answer = connection.request("initialize", initialize(), START).await?;
         if answer.get("protocolVersion").and_then(Value::as_u64) != Some(VERSION) {
             let text = format!("{} doesn't support version {VERSION} of ACP.", harness.title);
@@ -88,6 +83,11 @@ impl Session {
     /// Needed to continue this conversation later.
     pub fn id(&self) -> &str {
         &self.id
+    }
+
+    /// Whether it can use an MCP server. If not, `Start::tools` had no effect.
+    pub fn takes_tools(&self) -> bool {
+        self.abilities.mcp_http
     }
 
     /// Starts a turn. `Output::Ended` tells how it went.
@@ -212,35 +212,6 @@ async fn without<T>(incoming: &mut mpsc::Receiver<Incoming>, result: impl Future
             result = &mut result => return result,
         }
     }
-}
-
-/// Returns the conversation's ID and its settings.
-async fn open(connection: &Connection, abilities: Abilities, start: &Start) -> Result<(String, Value)> {
-    let new = json!({ "cwd": start.folder, "mcpServers": [] });
-    let Some(session) = &start.session else {
-        let mut answer = connection.request("session/new", new, START).await?;
-        let id = answer.get("sessionId").and_then(Value::as_str).map(ToOwned::to_owned);
-        let id = id.ok_or_else(|| Error::conflict("harness_failed", "The agent did not start a session."))?;
-        return Ok((id, take_settings(&mut answer)));
-    };
-    let method = match abilities {
-        Abilities { resume: true, .. } => "session/resume",
-        Abilities { load: true, .. } => "session/load",
-        _ => {
-            let text = "This agent can't continue an earlier conversation.";
-            return Err(Error::conflict("session_lost", text));
-        }
-    };
-    let params = json!({ "sessionId": session, "cwd": start.folder, "mcpServers": [] });
-    let mut answer = connection.request(method, params, START).await.map_err(|error| match error.code() {
-        "harness_failed" => Error::conflict("session_lost", error.message()),
-        _ => error,
-    })?;
-    Ok((session.clone(), take_settings(&mut answer)))
-}
-
-fn take_settings(answer: &mut Value) -> Value {
-    answer.get_mut("configOptions").map_or_else(|| json!([]), Value::take)
 }
 
 struct Reader {

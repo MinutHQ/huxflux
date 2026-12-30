@@ -4,6 +4,7 @@ use axum::{Extension, Json, Router, extract::DefaultBodyLimit, middleware::from_
 use huxflux_access::{Attempts, require_client};
 use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Timing};
+use huxflux_tools::Tools;
 use huxflux_web::{Failed, Problem, Web};
 use serde::Serialize;
 use tower_http::cors::CorsLayer;
@@ -78,7 +79,7 @@ pub fn openapi() -> anyhow::Result<String> {
     Ok(described().2.to_pretty_json()?)
 }
 
-pub(crate) fn routes(web: Web, listener: Arc<dyn Listener>, timing: Timing) -> Router {
+pub(crate) fn routes(web: Web, listener: Arc<dyn Listener>, timing: Timing, tools: Arc<Tools>) -> Router {
     let (closed, open, api) = described();
     let not_found =
         async || Failed(Error::not_found("no_such_endpoint", "This hub has nothing at this address."));
@@ -90,6 +91,7 @@ pub(crate) fn routes(web: Web, listener: Arc<dyn Listener>, timing: Timing) -> R
         .merge(open)
         .route("/v1/openapi.json", axum::routing::get(async move || Json(api)))
         .merge(huxflux_machines::runner_routes(listener, timing))
+        .merge(huxflux_tools::routes(tools))
         .fallback(not_found)
         .method_not_allowed_fallback(wrong_method)
         .layer(Extension(Arc::new(Attempts::default())))

@@ -1,5 +1,5 @@
 use axum::{Extension, Json, extract::State};
-use huxflux_kernel::{AgentId, GrantId, RequestId};
+use huxflux_kernel::{AgentId, GrantId};
 use huxflux_web::{Body, Command, Failed, Id, Query, Reply, Snapshot, Web};
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -7,12 +7,9 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    commands::{
-        answer_request::answer_request, apply_preset::apply_preset, revoke_grant::revoke_grant,
-        set_level::set_level,
-    },
+    commands::{apply_preset::apply_preset, revoke_grant::revoke_grant, set_level::set_level},
     policy_levels::{Action, Level, Preset, Scope},
-    policy_model::{Answer, Caller, Grant, Request, Setting},
+    policy_model::{Caller, Grant, Request, Setting},
     policy_queries,
 };
 
@@ -22,7 +19,6 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(change_level))
         .routes(routes!(choose_preset))
         .routes(routes!(list_approvals))
-        .routes(routes!(answer))
         .routes(routes!(list_grants))
         .routes(routes!(revoke))
 }
@@ -54,11 +50,6 @@ struct ChoosePreset {
     /// The default or a project.
     scope: Scope,
     preset: Preset,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-struct GiveApproval {
-    answer: Answer,
 }
 
 /// List how freely agents may do each action.
@@ -99,18 +90,6 @@ async fn choose_preset(
     responses((status = 200, body = Snapshot<Vec<Request>>)))]
 async fn list_approvals(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Request>>>, Failed> {
     web.read(policy_queries::waiting_requests).await
-}
-
-/// Allow or refuse exactly what an agent asked for, once.
-#[utoipa::path(post, path = "/v1/approvals/{id}/answer", tag = "policy", params(("id" = RequestId, Path)),
-    request_body = GiveApproval, responses((status = 204)))]
-async fn answer(
-    State(web): State<Web>,
-    Extension(caller): Extension<Caller>,
-    Id(id): Id<RequestId>,
-    Body(content, command): Body<GiveApproval>,
-) -> Result<Reply, Failed> {
-    web.run(command, move |tx| answer_request(tx, caller, id, content.answer)).await
 }
 
 /// List the permissions that you gave in conversation and that still count.

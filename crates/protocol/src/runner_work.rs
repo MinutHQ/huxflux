@@ -23,6 +23,8 @@ pub const TURN_ENDED: &str = "turn.ended";
 pub const WORKSPACE_LINE: &str = "workspace.line";
 /// What an agent can be set to and what applies. Sent when its program starts, and after every change.
 pub const AGENT_SETTINGS: &str = "agent.settings";
+/// The hash of the token that an agent's program gets for the hub's tools. Sent before the program has it.
+pub const AGENT_TOKEN: &str = "agent.token";
 /// Sent after every connect, before anything that happens later.
 pub const RUNNING: &str = "runner.running";
 /// Which agents this machine has. Sent after every connect.
@@ -88,6 +90,9 @@ pub struct StartTurn {
     /// What the user chose, by the ID or category that the harness uses. The turn fails if one can't apply.
     #[serde(default)]
     pub settings: BTreeMap<String, Value>,
+    /// The names of the hub's tools for this agent. Without any, its program is not told about the hub.
+    #[serde(default)]
+    pub tools: Vec<String>,
     pub message: Input,
 }
 
@@ -109,6 +114,13 @@ pub struct AgentSettings {
     pub agent: AgentId,
     /// As the harness lists them: the `configOptions` of ACP.
     pub settings: Value,
+}
+
+/// Content of `agent.token`. The token itself never leaves the machine except to call a tool.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentToken {
+    pub agent: AgentId,
+    pub hash: String,
 }
 
 /// Fails if the turn has ended.

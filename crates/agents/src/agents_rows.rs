@@ -73,6 +73,7 @@ pub(crate) fn message_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         id: id(row, "id")?,
         agent: id(row, "agent")?,
         author: optional_id(row, "author")?,
+        approval: optional_id(row, "approval")?,
         text: row.get("text")?,
         state: state_of(row, &MessageState::ALL, MessageState::as_str)?,
         sent_at_ms: row.get("sent_at_ms")?,

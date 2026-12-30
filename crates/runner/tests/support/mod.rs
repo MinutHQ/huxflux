@@ -94,6 +94,7 @@ impl Machine {
             huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
+            huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
         ];
         let hub = huxflux_testkit::hub(&migrations, AgentsListener);

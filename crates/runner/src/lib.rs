@@ -8,6 +8,7 @@ mod runner_connection;
 mod runner_lines;
 mod runner_store;
 mod runner_systems;
+mod runner_tools;
 mod runner_workspaces;
 
 pub use runner_buffer::BufferService;

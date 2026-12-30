@@ -457,8 +457,8 @@
         "tags": [
           "policy"
         ],
-        "summary": "Allow or refuse exactly what an agent asked for, once.",
-        "operationId": "answer",
+        "summary": "Allow or refuse exactly what an agent asked for, once. The agent gets a message about it.",
+        "operationId": "answer_request",
         "parameters": [
           {
             "name": "id",
@@ -1808,11 +1808,22 @@
           "agent": {
             "$ref": "#/components/schemas/AgentId"
           },
+          "approval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestId",
+                "description": "Set when the hub wrote this, to pass on your answer to that request. These are not the user's own words."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "author": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/AgentId",
-                "description": "Missing when it is from the user."
+                "description": "Missing when it is from the user, or from the hub itself."
               },
               {
                 "type": "null"
@@ -2663,11 +2674,22 @@
                 "agent": {
                   "$ref": "#/components/schemas/AgentId"
                 },
+                "approval": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RequestId",
+                      "description": "Set when the hub wrote this, to pass on your answer to that request. These are not the user's own words."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "author": {
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/AgentId",
-                      "description": "Missing when it is from the user."
+                      "description": "Missing when it is from the user, or from the hub itself."
                     },
                     {
                       "type": "null"

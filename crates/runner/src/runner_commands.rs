@@ -29,6 +29,8 @@ pub struct Setup {
     /// Folders to look for programs in, as in `PATH`.
     pub path: Vec<PathBuf>,
     pub harnesses: Harnesses,
+    /// Where agents reach the hub's tools, as seen from this machine.
+    pub tools_url: Option<String>,
     /// Where an agent is, by harness name, if it isn't in `path`.
     pub programs: BTreeMap<String, PathBuf>,
     /// An agent's program is ended after this long without work. Its conversation continues later.
@@ -47,6 +49,7 @@ impl Setup {
             home,
             path,
             harnesses,
+            tools_url: None,
             programs: BTreeMap::new(),
             idle: Duration::from_mins(10),
             grace: Duration::from_secs(10),

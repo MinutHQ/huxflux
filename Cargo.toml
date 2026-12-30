@@ -23,6 +23,7 @@ huxflux-policy = { path = "crates/policy" }
 huxflux-runner = { path = "crates/runner" }
 huxflux-store = { path = "crates/store" }
 huxflux-testkit = { path = "crates/testkit" }
+huxflux-tools = { path = "crates/tools" }
 huxflux-vcs = { path = "crates/vcs" }
 huxflux-watcher = { path = "crates/watcher" }
 huxflux-web = { path = "crates/web" }

@@ -13,10 +13,10 @@ use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 use huxflux_kernel::{AgentId, CommandId, EntryId, RepositoryId, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
-    COMMAND_DONE, COMMAND_FAILED, HARNESSES, Hello, HubMessage, Input, KnownHarnesses, PREPARE_WORKSPACE,
-    PrepareWorkspace, RUNNING, RepositorySource, RunnerCommand, RunnerEvent, RunnerMessage, Running,
-    SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn, StopTurn, TURN_ENDED, WORKSPACE_LINE,
-    WorkspaceLine, WorkspacePrepared,
+    AGENT_TOKEN, COMMAND_DONE, COMMAND_FAILED, HARNESSES, Hello, HubMessage, Input, KnownHarnesses,
+    PREPARE_WORKSPACE, PrepareWorkspace, RUNNING, RepositorySource, RunnerCommand, RunnerEvent,
+    RunnerMessage, Running, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn, StopTurn, TURN_ENDED,
+    WORKSPACE_LINE, WorkspaceLine, WorkspacePrepared,
 };
 use huxflux_runner::{Channel, Ended, Runner, Setup, Timing};
 use serde::Serialize;
@@ -97,6 +97,7 @@ fn start_turn(folder: &TempDir, text: &str) -> StartTurn {
         folder: folder.path().to_str().unwrap().into(),
         session: None,
         settings: BTreeMap::new(),
+        tools: Vec::new(),
         message: Input { id: EntryId::generate(), text: text.into() },
     }
 }
@@ -301,4 +302,32 @@ async fn two_runners_cannot_share_a_folder() {
         move || Runner::open(setup).map(drop)
     });
     assert!(format!("{:#}", again.await.unwrap().unwrap_err()).contains("another runner"));
+}
+
+#[tokio::test]
+async fn a_program_starts_only_when_the_hub_knows_its_token() {
+    let home = TempDir::new().unwrap();
+    let process = Process::start(Setup {
+        tools_url: Some("http://127.0.0.1:1/v1/mcp".into()),
+        ..setup(home.path(), "")
+    });
+    let (mut link, _) = Link::greet(&process.runner, 0).await;
+    for is_stopped in [true, false] {
+        let start = StartTurn { tools: vec!["knock".into()], ..start_turn(&home, "say x") };
+        let command = CommandId::generate();
+        link.command(command, START_TURN, &start).await;
+        let told = link.next(AGENT_TOKEN).await;
+        assert_eq!(told.data["agent"], json!(start.agent));
+        assert_eq!(told.data["hash"].as_str().unwrap().len(), 64, "not the token itself");
+        // It would have started long before this.
+        let early = timeout(Duration::from_millis(300), link.next(COMMAND_DONE)).await;
+        assert!(early.is_err(), "{early:?}");
+        if is_stopped {
+            link.command(CommandId::generate(), STOP_TURN, &StopTurn { turn: start.turn }).await;
+            assert_eq!(link.next(COMMAND_FAILED).await.data["code"], "stopped", "stopping never waits");
+        } else {
+            link.say(HubMessage::Ack { last_event: told.seq }).await;
+            assert_eq!(link.next(COMMAND_DONE).await.command, Some(command));
+        }
+    }
 }

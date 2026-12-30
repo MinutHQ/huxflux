@@ -22,6 +22,7 @@ huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-protocol.workspace = true
 huxflux-store.workspace = true
+huxflux-tools.workspace = true
 huxflux-web.workspace = true
 huxflux-workspaces.workspace = true
 jiff.workspace = true

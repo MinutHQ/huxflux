@@ -622,7 +622,6 @@ name = "huxflux-access"
 version = "0.0.0"
 dependencies = [
  "axum",
- "getrandom 0.4.4",
  "huxflux-kernel",
  "huxflux-policy",
  "huxflux-store",
@@ -631,7 +630,6 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
  "tokio",
  "utoipa",
@@ -651,6 +649,7 @@ dependencies = [
  "huxflux-protocol",
  "huxflux-store",
  "huxflux-testkit",
+ "huxflux-tools",
  "huxflux-web",
  "huxflux-workspaces",
  "rusqlite",
@@ -677,6 +676,7 @@ dependencies = [
  "huxflux-protocol",
  "huxflux-runner",
  "huxflux-testkit",
+ "huxflux-tools",
  "reqwest",
  "serde",
  "serde_json",
@@ -731,6 +731,7 @@ dependencies = [
  "huxflux-protocol",
  "huxflux-store",
  "huxflux-testkit",
+ "huxflux-tools",
  "huxflux-web",
  "huxflux-workspaces",
  "jiff",
@@ -752,8 +753,10 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "getrandom 0.4.4",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tokio-util",
  "utoipa",
@@ -821,6 +824,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "axum",
  "huxflux-access",
  "huxflux-agents",
  "huxflux-git",
@@ -830,8 +834,10 @@ dependencies = [
  "huxflux-policy",
  "huxflux-protocol",
  "huxflux-testkit",
+ "huxflux-tools",
  "huxflux-vcs",
  "huxflux-watcher",
+ "huxflux-web",
  "huxflux-workspaces",
  "rusqlite",
  "serde",
@@ -868,6 +874,7 @@ dependencies = [
  "huxflux-policy",
  "huxflux-protocol",
  "huxflux-store",
+ "huxflux-tools",
  "huxflux-vcs",
  "reqwest",
  "rusqlite",
@@ -876,6 +883,27 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "huxflux-tools"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "huxflux-access",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-web",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

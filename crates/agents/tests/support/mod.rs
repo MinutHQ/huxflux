@@ -19,6 +19,7 @@ pub(crate) fn hub() -> Hub {
         huxflux_access::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
         huxflux_workspaces::MIGRATIONS,
+        huxflux_tools::MIGRATIONS,
         huxflux_agents::MIGRATIONS,
     ];
     huxflux_testkit::hub(&migrations, AgentsListener)

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use axum::{Extension, Json, extract::State};
 use huxflux_kernel::{AgentId, EntryId, Error, RequestId};
-use huxflux_policy::{Attempted, Caller};
+use huxflux_policy::{Answer, Attempted, Caller};
 use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Snapshot, Web};
 use serde::Deserialize;
 use serde_json::Value;
@@ -13,8 +13,9 @@ use crate::{
     agents_model::{Agent, Entry, Message, NewAgent, NewMessage, Question, Settings},
     agents_queries,
     commands::{
-        answer_question::answer_question, cancel_message::cancel_message, create_agent::create_agent,
-        send_message::send_message, set_settings::set_settings, stop_agent::stop_agent,
+        answer_approval::answer_approval, answer_question::answer_question, cancel_message::cancel_message,
+        create_agent::create_agent, send_message::send_message, set_settings::set_settings,
+        stop_agent::stop_agent,
     },
 };
 
@@ -32,6 +33,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(get_questions))
         .routes(routes!(cancel))
         .routes(routes!(answer))
+        .routes(routes!(answer_request))
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -48,6 +50,11 @@ struct Page {
 struct GiveAnswer {
     /// In the form that the question asks for.
     answer: Value,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct GiveApproval {
+    answer: Answer,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -186,6 +193,18 @@ async fn cancel(
     command: Command,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| cancel_message(tx, caller, id)).await
+}
+
+/// Allow or refuse exactly what an agent asked for, once. The agent gets a message about it.
+#[utoipa::path(post, path = "/v1/approvals/{id}/answer", tag = "policy", params(("id" = RequestId, Path)),
+    request_body = GiveApproval, responses((status = 204)))]
+async fn answer_request(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<RequestId>,
+    Body(content, command): Body<GiveApproval>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| answer_approval(tx, caller, id, content.answer)).await
 }
 
 /// Answer a question from an agent.

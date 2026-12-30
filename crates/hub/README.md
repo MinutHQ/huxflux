@@ -2,7 +2,7 @@
 
 Puts the features together, serves the API, and starts and stops everything. It has no rules about the product.
 
-**Public surface:** `Hub::open` and `Hub::run`, `Settings`, `openapi`, and `local_token_file`.
+**Public surface:** `Hub::open`, `Hub::with_tools` and `Hub::run`, `Settings`, `openapi`, and `local_token_file`.
 
 ## The API
 
@@ -12,6 +12,7 @@ Puts the features together, serves the API, and starts and stops everything. It 
 |---|---|
 | `/v1/clients/pair`, `/v1/machines/pair`, `/v1/health`, `/v1/openapi.json` | Anyone |
 | `/v1/runner` | Machines, with their own token |
+| `/v1/mcp` | Agents, with their own token. For their [tools](../tools/README.md). |
 | Everything else | Paired clients |
 
 ## Rules

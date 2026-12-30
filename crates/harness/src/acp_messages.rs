@@ -38,18 +38,24 @@ pub(crate) fn initialize() -> Value {
 /// What the agent can do, from its answer to `initialize`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Abilities {
-    pub(crate) resume: bool,
-    pub(crate) load: bool,
+    /// The method that continues an earlier conversation.
+    pub(crate) continue_with: Option<&'static str>,
     pub(crate) steer: bool,
+    pub(crate) mcp_http: bool,
 }
 
 pub(crate) fn abilities(answer: &Value) -> Abilities {
     let has =
         |path: &str| answer.pointer(path).is_some_and(|value| !value.is_null() && value != &json!(false));
     Abilities {
-        resume: has("/agentCapabilities/sessionCapabilities/resume"),
-        load: has("/agentCapabilities/loadSession"),
+        continue_with: if has("/agentCapabilities/sessionCapabilities/resume") {
+            Some("session/resume")
+        } else {
+            // It repeats the whole conversation, so this is the second choice.
+            has("/agentCapabilities/loadSession").then_some("session/load")
+        },
         steer: has("/_meta/steering/supported"),
+        mcp_http: has("/agentCapabilities/mcpCapabilities/http"),
     }
 }
 
@@ -65,15 +71,23 @@ mod tests {
     fn abilities_are_read_from_real_answers() {
         let pi = json!({
             "_meta": { "steering": { "supported": true } },
-            "agentCapabilities": { "loadSession": true, "sessionCapabilities": { "list": {}, "close": {} } },
+            "agentCapabilities": { "loadSession": true, "sessionCapabilities": { "list": {}, "close": {} },
+                "mcpCapabilities": { "http": false } },
         });
-        assert_eq!(abilities(&pi), Abilities { resume: false, load: true, steer: true });
+        assert_eq!(
+            abilities(&pi),
+            Abilities { continue_with: Some("session/load"), steer: true, mcp_http: false }
+        );
         let claude = json!({
             "_meta": { "steering": { "supported": true } },
-            "agentCapabilities": { "loadSession": true, "sessionCapabilities": { "resume": {} } },
+            "agentCapabilities": { "loadSession": true, "sessionCapabilities": { "resume": {} },
+                "mcpCapabilities": { "http": true, "sse": true } },
         });
-        assert_eq!(abilities(&claude), Abilities { resume: true, load: true, steer: true });
+        assert_eq!(
+            abilities(&claude),
+            Abilities { continue_with: Some("session/resume"), steer: true, mcp_http: true }
+        );
         let least = json!({ "protocolVersion": 1, "agentCapabilities": { "loadSession": false } });
-        assert_eq!(abilities(&least), Abilities { resume: false, load: false, steer: false });
+        assert_eq!(abilities(&least), Abilities { continue_with: None, steer: false, mcp_http: false });
     }
 }

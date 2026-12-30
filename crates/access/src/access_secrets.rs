@@ -1,30 +1,12 @@
-use std::fmt::Write;
-
-use huxflux_kernel::{Error, Result};
-use sha2::{Digest, Sha256};
+use huxflux_kernel::{Result, Token, hash_secret, random};
 
 use crate::access_model::Device;
 
 /// 32 characters, without those that are easily confused: 0, O, 1 and I.
 const CODE_ALPHABET: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-fn random<const N: usize>() -> Result<[u8; N]> {
-    let mut bytes = [0; N];
-    getrandom::fill(&mut bytes).map_err(Error::internal)?;
-    Ok(bytes)
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut text, byte| {
-        write!(text, "{byte:02x}").ok();
-        text
-    })
-}
-
-/// The start of a token lets secret scanners recognise one that leaked. Save only its hash.
 pub fn new_token(device: Device) -> Result<String> {
-    let kind = device.as_str();
-    Ok(format!("huxflux_{kind}_{}", hex(&random::<32>()?)))
+    Ok(Token::generate(device.as_str())?.reveal().to_owned())
 }
 
 pub(crate) fn new_code() -> Result<String> {
@@ -36,13 +18,13 @@ pub(crate) fn new_code() -> Result<String> {
 }
 
 pub fn hash_token(token: &str) -> String {
-    hex(&Sha256::digest(token))
+    hash_secret(token)
 }
 
 /// Accepts a code however the user typed it.
 pub(crate) fn hash_code(code: &str) -> String {
     let code: String = code.chars().filter(char::is_ascii_alphanumeric).collect();
-    hex(&Sha256::digest(code.to_ascii_uppercase()))
+    hash_secret(&code.to_ascii_uppercase())
 }
 
 #[cfg(test)]

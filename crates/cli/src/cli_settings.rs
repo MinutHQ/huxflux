@@ -134,6 +134,7 @@ impl Settings {
         let mut setup =
             huxflux_runner::Setup::new(self.runner_home(), self.path.clone(), self.harnesses.clone());
         setup.programs.clone_from(&self.programs);
+        setup.tools_url = Some(format!("{}/v1/mcp", self.hub.as_str().trim_end_matches('/')));
         setup
     }
 
@@ -177,6 +178,7 @@ mod tests {
             let settings = load(file, &arguments).await.unwrap();
             assert_eq!(settings.hub().listen.to_string(), expected);
             assert_eq!(settings.hub.as_str(), format!("http://{expected}/"));
+            assert_eq!(settings.runner().tools_url.unwrap(), format!("http://{expected}/v1/mcp"));
         }
         let setup = load(file, &[]).await.unwrap().runner();
         assert_eq!(setup.programs["claude"], PathBuf::from("/opt/claude"));

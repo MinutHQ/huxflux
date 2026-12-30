@@ -2,11 +2,17 @@
 
 mod support;
 
-use huxflux_agents::{Activity, transcript};
-use huxflux_kernel::EntryId;
+use huxflux_agents::{Activity, is_active, transcript};
+use huxflux_kernel::{AgentId, EntryId, Token};
+use huxflux_machines::remove_machine;
+use huxflux_policy::Caller;
 use huxflux_protocol::{
-    Outcome, RUNNING, Running, STOP_TURN, StopTurn, TURN_ENTRY, TURN_TEXT, TurnEntry, TurnStarted, TurnText,
+    AGENT_TOKEN, AgentToken, Outcome, RUNNING, Running, STOP_TURN, StopTurn, TURN_ENTRY, TURN_TEXT,
+    TurnEntry, TurnStarted, TurnText,
 };
+use huxflux_testkit::Knock;
+use huxflux_tools::{Role, Tools, call_tool, offer_tools};
+use huxflux_workspaces::remove_workspace;
 use serde_json::json;
 use support::{activity, end, hub, load, message_state, next_start, ready_agent, say, start, working_agent};
 
@@ -110,4 +116,43 @@ async fn a_reply_that_makes_no_sense_is_not_asked_for_again() {
     runner.done(command, &json!("nonsense")).await;
     runner.reconnect(&hub).await;
     assert_eq!(runner.pending().await, []);
+}
+
+#[tokio::test]
+async fn an_agent_gets_its_tools_and_only_its_own_machine_gives_it_a_token() {
+    let hub = hub();
+    let (agent, mut runner) = ready_agent(&hub).await;
+    let tools = || Tools::new(vec![Box::new(Knock { name: "knock", roles: vec![Role::Worker] })], is_active);
+    let offered = tools().unwrap();
+    hub.write(move |tx| offer_tools(tx, &offered)).await.unwrap();
+    say(&hub, agent, "hello").await;
+    assert_eq!(next_start(&mut runner).await.1.tools, ["knock"]);
+
+    let token = Token::generate("agent").unwrap();
+    let call = async || {
+        let (tools, token) = (tools().unwrap(), token.clone());
+        let called = hub.write(move |tx| call_tool(tx, &tools, token.reveal(), "knock", json!({})));
+        called.await.err().map(|error| error.code())
+    };
+    let report = AgentToken { agent, hash: token.hash() };
+    let elsewhere = hub.pair().await;
+    hub.connect(elsewhere).await.say(AGENT_TOKEN, &report).await;
+    assert_eq!(call().await, Some("unknown_agent"), "another machine can't act as this agent");
+    runner.say(AGENT_TOKEN, &report).await;
+    assert_eq!(call().await, None);
+
+    let machine = load(&hub, agent).await.machine;
+    hub.write(move |tx| remove_machine(tx, Caller::User, machine)).await.unwrap();
+    assert_eq!(call().await, Some("unknown_agent"), "its machine is gone");
+}
+
+#[tokio::test]
+async fn an_agent_without_a_workspace_can_call_nothing() {
+    let hub = hub();
+    let (agent, _runner) = ready_agent(&hub).await;
+    assert!(hub.read(move |connection| is_active(connection, agent)).await);
+    let workspace = load(&hub, agent).await.workspace;
+    hub.write(move |tx| remove_workspace(tx, Caller::User, workspace, true)).await.unwrap();
+    assert!(!hub.read(move |connection| is_active(connection, agent)).await);
+    assert!(!hub.read(|connection| is_active(connection, AgentId::generate())).await);
 }

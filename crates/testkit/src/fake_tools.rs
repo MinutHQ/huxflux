@@ -1,0 +1,61 @@
+//! The fake agent's side of the Model Context Protocol, for one server that the test program was given.
+
+#![expect(clippy::indexing_slicing, reason = "a missing field gives null, and the test then fails")]
+
+use std::{
+    io::{Read, Write},
+    net::TcpStream,
+};
+
+use serde_json::{Value, json};
+
+const VERSION: &str = "2026-07-28";
+
+/// The names of the server's tools, or "none" without a server.
+pub(crate) fn list(server: &Value) -> String {
+    if server.is_null() {
+        return "none".into();
+    }
+    match ask(server, "tools/list", json!({})) {
+        Ok(result) => {
+            let tools = result["tools"].as_array().unwrap();
+            tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect::<Vec<_>>().join(",")
+        }
+        Err(problem) => problem,
+    }
+}
+
+pub(crate) fn call(server: &Value, name: &str, arguments: &str) -> String {
+    let arguments: Value = serde_json::from_str(arguments).unwrap();
+    match ask(server, "tools/call", json!({ "name": name, "arguments": arguments })) {
+        Ok(result) => result["content"][0]["text"].as_str().unwrap().to_owned(),
+        Err(problem) => problem,
+    }
+}
+
+pub(crate) fn token(server: &Value) -> &str {
+    server["headers"][0]["value"].as_str().unwrap().strip_prefix("Bearer ").unwrap()
+}
+
+fn ask(server: &Value, method: &str, mut params: Value) -> Result<Value, String> {
+    let meta = json!({ "io.modelcontextprotocol/protocolVersion": VERSION, "io.modelcontextprotocol/clientCapabilities": {} });
+    params["_meta"] = meta;
+    let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
+    let address = server["url"].as_str().unwrap().strip_prefix("http://").unwrap();
+    let (host, path) = address.split_once('/').unwrap();
+    let mut connection = TcpStream::connect(host).unwrap();
+    write!(
+        connection,
+        "POST /{path} HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\n\
+         MCP-Protocol-Version: {VERSION}\r\nMcp-Method: {method}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        token(server),
+        body.len(),
+    )
+    .unwrap();
+    let mut answer = String::new();
+    connection.read_to_string(&mut answer).unwrap();
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+    let status = head.split(' ').nth(1).unwrap();
+    let mut answer: Value = serde_json::from_str(body).unwrap();
+    if answer["result"].is_object() { Ok(answer["result"].take()) } else { Err(format!("refused {status}")) }
+}

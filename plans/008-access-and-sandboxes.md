@@ -41,21 +41,26 @@ A named set of limits, chosen per worker or project and used for every choice ex
 | Where | What the user does |
 |---|---|
 | Restricted process | Nothing. It uses the login on the machine. |
-| Local sandboxes | Signs in once, through the harness's own sign-in, into a folder that all of them share |
+| Local sandboxes | Signs in once per sandbox, through the harness's own sign-in. It stays there when the sandbox is stopped. One folder for all is **not decided:** see below. |
 | Cloud sandboxes | The same, once per cloud account, where the service has a shared disk. Otherwise the user saves a token as a secret with that service. |
 
 - Huxflux connects the folder and never reads it. Copies would get out of step when a login is renewed.
 - The agent can read its own login, so the list of hosts matters.
+- **One login folder for all sandboxes** would also share the harness's settings and hooks. An agent in one sandbox could then run code in another that can reach more. It needs a harness that keeps its login apart from its settings.
 - **To test:** several running agents that share one folder, and the macOS Keychain from a restricted process.
 - **To ask Anthropic before release,** together with the question about subscriptions.
 
 ## Order
 
-1. Restricted process on Linux and macOS, with profiles for folders and network.
-2. The proxy with credentials.
-3. Local sandbox with Docker.
+1. Restricted process on Linux and macOS, with profiles for folders and network. **Built.** The macOS part has never run.
+2. The proxy with credentials. **Built.**
+3. Local sandbox with Docker. **Built,** for a hub on Linux. The user names the image; Huxflux doesn't offer one yet.
 4. Local sandbox with [microsandbox](https://github.com/superradcompany/microsandbox). It becomes the preferred one if it holds up.
 5. Cloud sandboxes: Vercel Sandbox, then Modal, then Kubernetes with [Agent Sandbox](https://github.com/kubernetes-sigs/agent-sandbox). The user will say more about the last one. The standard must fit all three before it is stable.
+
+## What the restricted process costs
+
+Measured with 200 starts of a shell on a busy Linux computer: about 20 ms more per start, and less than 0.5 MB more memory per program. Agents take far longer to start and need far more memory, so nobody notices.
 
 ## Tests
 

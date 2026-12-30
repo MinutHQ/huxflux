@@ -1,6 +1,7 @@
 //! Runners: pairing, their connection, and the commands and events that travel over it.
 
 mod commands {
+    pub(crate) mod add_machine;
     pub(crate) mod connect;
     pub(crate) mod disconnect;
     pub(crate) mod pair_machine;
@@ -18,7 +19,10 @@ mod machines_queries;
 mod machines_store;
 
 pub use commands::{
-    disconnect::disconnect_all, pair_machine::pair_machine, remove_machine::remove_machine,
+    add_machine::{add_machine, renew_token},
+    disconnect::disconnect_all,
+    pair_machine::pair_machine,
+    remove_machine::remove_machine,
     send_command::send_command,
 };
 pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};

@@ -1,4 +1,7 @@
-use std::{io::ErrorKind, path::PathBuf};
+use std::{
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, bail};
 use huxflux_kernel::{Token, is_this_computer};
@@ -17,6 +20,8 @@ pub(crate) struct Pairing {
     settings: Settings,
     name: String,
     saved: Saved,
+    /// Whoever made this machine puts its token there.
+    given_in: Option<PathBuf>,
     token: watch::Sender<Token>,
 }
 
@@ -42,7 +47,13 @@ impl Pairing {
             (None, _) => pair_locally(&settings, &name).await?,
         };
         let token = watch::Sender::new(saved.token.clone().into());
-        Ok(Self { settings, name, saved, token })
+        Ok(Self { settings, name, saved, given_in: None, token })
+    }
+
+    pub(crate) async fn given(settings: &Settings, file: PathBuf) -> anyhow::Result<Self> {
+        let saved = Saved { hub: settings.hub.clone(), token: read_given(&file).await? };
+        let token = watch::Sender::new(saved.token.clone().into());
+        Ok(Self { settings: settings.clone(), name: String::new(), saved, given_in: Some(file), token })
     }
 
     pub(crate) fn token(&self) -> &str {
@@ -56,10 +67,18 @@ impl Pairing {
 
     /// For when the hub no longer knows this machine. Works only with a hub on this computer.
     pub(crate) async fn renew(&mut self) -> anyhow::Result<()> {
-        self.saved = pair_locally(&self.settings, &self.name).await?;
+        self.saved = match &self.given_in {
+            Some(file) => Saved { hub: self.saved.hub.clone(), token: read_given(file).await? },
+            None => pair_locally(&self.settings, &self.name).await?,
+        };
         self.token.send_replace(self.saved.token.clone().into());
         Ok(())
     }
+}
+
+async fn read_given(file: &Path) -> anyhow::Result<String> {
+    let token = fs::read_to_string(file).await.with_context(|| format!("read {}", file.display()))?;
+    Ok(token.trim().to_owned())
 }
 
 /// The hub on this computer stays the same one when its port changes.

@@ -11,13 +11,14 @@ use clap::{Parser, Subcommand, ValueEnum};
 use huxflux_harness::Harnesses;
 use huxflux_hub::Limits;
 use huxflux_kernel::Token;
+use huxflux_protocol::Host;
 use huxflux_runner::FileServer;
 use huxflux_sandbox::Tool;
 use serde::Deserialize;
 use tokio::sync::watch;
 use url::Url;
 
-use crate::cli_api::http_client;
+use crate::{cli_api::http_client, cli_sandboxes::IN_SANDBOX};
 
 const DEFAULT_ADDRESS: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 4380);
 
@@ -58,6 +59,9 @@ pub(crate) enum Command {
         /// The name to show for this computer [default: its host name]
         #[arg(long)]
         name: Option<String>,
+        /// Has the token of a machine that the hub made
+        #[arg(long, hide = true, conflicts_with = "code")]
+        token_file: Option<PathBuf>,
     },
     /// Create a code that adds a machine or a client to the hub on this computer
     Pair { device: Device },
@@ -180,12 +184,19 @@ impl Settings {
         }
         // The hub's database and its keys are there too.
         setup.private = vec![self.home.clone()];
+        setup.in_sandbox = var_os(IN_SANDBOX).is_some();
         // Missing only if someone copied `huxflux` alone. Agents that need it then say so.
         if program.is_file() {
             setup.restricted = Some(self.restricted(program.clone()));
             setup.hux = Some(huxflux_runner::Hux { program, http });
         }
         Ok(setup)
+    }
+
+    /// The services that the known coding agents need.
+    pub(crate) fn harness_hosts(&self) -> Vec<Host> {
+        let needs = self.harnesses.all().filter_map(|harness| harness.needs.as_ref());
+        needs.flat_map(|needs| needs.hosts.clone()).collect()
     }
 
     /// It is there on every Mac. On Linux, the user may have to install it, which its check says.

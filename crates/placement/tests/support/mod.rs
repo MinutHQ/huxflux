@@ -54,6 +54,7 @@ pub(crate) fn hub() -> Hub {
         huxflux_access::MIGRATIONS,
         huxflux_decisions::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
+        huxflux_sandboxes::MIGRATIONS,
         huxflux_files::MIGRATIONS,
         huxflux_workspaces::MIGRATIONS,
         huxflux_tools::MIGRATIONS,

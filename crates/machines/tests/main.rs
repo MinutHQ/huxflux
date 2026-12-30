@@ -2,6 +2,7 @@
 
 #![expect(clippy::expect_used, clippy::panic, clippy::unwrap_used, reason = "a failed test should stop here")]
 
+mod add_machine;
 mod broken_connections;
 mod connect;
 mod disconnect;

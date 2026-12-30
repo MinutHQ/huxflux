@@ -6,6 +6,7 @@ use huxflux_machines::send_command;
 use huxflux_protocol::{
     Failure, Input, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn, TurnEntry,
 };
+use huxflux_sandboxes::check_fits;
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::tool_names;
 use huxflux_workspaces::{Workspace, WorkspaceState, begin_setup, waits_for_setup, workspace};
@@ -135,6 +136,11 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
             return apply(tx, turn, Change::Failed, Some(failure)).map(drop);
         }
     };
+    // Either side can change while the agent works, so once at the start isn't enough.
+    if let Err(error) = check_fits(tx.connection(), agent.machine, &reach(tx.connection(), agent.id)?) {
+        let failure = Failure { code: error.code().into(), message: error.message().into() };
+        return apply(tx, turn, Change::Failed, Some(failure)).map(drop);
+    }
     let turn = send_start(tx, agent, turn, folder)?;
     apply(tx, &turn, Change::Sent, None).map(drop)
 }

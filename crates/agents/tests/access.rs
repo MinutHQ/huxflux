@@ -2,14 +2,16 @@
 
 use crate::support::{create, hub, lead, new_agent, prepare, ready_agent, say};
 use huxflux_agents::{NewAgent, NewCopy, access, copy_agent, create_agent, machine_routes, reach};
+use huxflux_kernel::SandboxId;
 use huxflux_policy::{Attempted, Caller, Scope};
 use huxflux_profiles::{
     Access, CredentialContent, NewCredential, ProfileContent, SentAs, create_credential, create_profile,
-    set_access,
+    set_access, update_profile,
 };
 use huxflux_protocol::{
     ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network, START_TURN, StartTurn,
 };
+use huxflux_sandboxes::{Blueprint, Found, Kinds, NewSandbox, SandboxKind, create_sandbox, sandboxes};
 use huxflux_testkit::Hub;
 
 const AS_YOU: Access = Access { isolation: Isolation::AsYou, profile: None };
@@ -119,7 +121,86 @@ async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
     assert_eq!((status.as_u16(), &header["value"]), (200, &serde_json::json!("Bearer s3cret")));
     assert_eq!((get(&other).await.0.as_u16(), get("wrong").await.0.as_u16()), (403, 401));
 
+    // In a sandbox, someone else adds it.
+    hub.write(move |tx| {
+        let sql = "INSERT INTO sandboxes (id, machine, name, kind, image, is_wanted) VALUES (?1, ?2, '', '', '', 1)";
+        let id = SandboxId::generate().to_string();
+        tx.connection().execute(sql, [id, machine.to_string()])?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(get(&token).await.0, 403);
+    hub.write(|tx| Ok(tx.connection().execute("DELETE FROM sandboxes", [])?)).await.unwrap();
+    assert_eq!(get(&token).await.0, 200);
+
     // Without limits there is no proxy that could add it.
     choose(&hub, Scope::Agent(agent), Access { isolation: Isolation::AsYou, profile: Some(profile) }).await;
     assert_eq!(get(&token).await.0, 403);
+}
+
+#[tokio::test]
+async fn an_agent_works_in_a_sandbox_only_while_that_can_not_reach_more() {
+    let hub = hub();
+    let content = |network| ProfileContent { name: "A".into(), network, ..ProfileContent::default() };
+    let nothing = content(Network::Nothing);
+    let profile = hub.write(move |tx| create_profile(tx, Caller::User, nothing)).await.unwrap();
+    let kinds = Kinds::new(vec![Box::new(NoKind)]);
+    let new =
+        NewSandbox { name: "Box".into(), kind: "none".into(), image: "image".into(), profile: Some(profile) };
+    hub.write(move |tx| create_sandbox(tx, Caller::User, &kinds, new)).await.unwrap();
+    let machine = hub.read(sandboxes).await[0].machine;
+
+    let own = Access { isolation: Isolation::LocalSandbox, profile: Some(profile) };
+    choose(&hub, Scope::Default, own).await;
+    let agent = create(&hub, Caller::User, machine).await;
+    let mut runner = hub.connect(machine).await;
+    prepare(&mut runner).await;
+
+    let everything = content(Network::Everything);
+    hub.write(move |tx| update_profile(tx, Caller::User, profile, everything)).await.unwrap();
+    choose(&hub, Scope::Agent(agent), SANDBOX).await;
+    say(&hub, agent, "one").await;
+    let read = |connection: &rusqlite::Connection| {
+        Ok(connection.query_row("SELECT failure_code FROM agents_turns", [], |row| row.get(0))?)
+    };
+    let failure: Option<String> = hub.read(read).await;
+    assert_eq!(failure.as_deref(), Some("sandbox_reaches_more"));
+    choose(&hub, Scope::Default, SANDBOX).await;
+    let new = new_agent(machine, "other");
+    let refused = hub.write(move |tx| create_agent(tx, Caller::User, new)).await.unwrap_err();
+    assert_eq!(refused.code(), "sandbox_reaches_more");
+}
+
+struct NoKind;
+
+#[async_trait::async_trait]
+impl SandboxKind for NoKind {
+    fn name(&self) -> &'static str {
+        "none"
+    }
+
+    fn title(&self) -> &'static str {
+        "None"
+    }
+
+    async fn check(&self) -> Result<(), String> {
+        Ok(())
+    }
+
+    async fn start(&self, _: &Blueprint) -> huxflux_kernel::Result<()> {
+        Ok(())
+    }
+
+    async fn stop(&self, _: SandboxId) -> huxflux_kernel::Result<()> {
+        Ok(())
+    }
+
+    async fn remove(&self, _: SandboxId) -> huxflux_kernel::Result<()> {
+        Ok(())
+    }
+
+    async fn list(&self) -> huxflux_kernel::Result<Vec<Found>> {
+        Ok(Vec::new())
+    }
 }

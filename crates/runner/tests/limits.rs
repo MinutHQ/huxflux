@@ -130,6 +130,26 @@ async fn an_agent_never_starts_with_fewer_limits_than_chosen() {
     assert!(reason.contains("Install") && reason.contains("bubblewrap"), "{reason}");
 }
 
+/// Someone outside holds the limits there, so only an agent that was given those may start.
+#[tokio::test]
+async fn in_a_sandbox_only_its_own_limits_are_accepted() {
+    let machine = with_tools("", |setup| {
+        limits(setup);
+        setup.in_sandbox = true;
+    })
+    .await;
+    let agent = machine.agent().await;
+    wait_while(&machine, agent, WorkspaceState::Preparing).await;
+    limit(&machine.hub, Isolation::LocalSandbox).await;
+    assert!(said(&machine, agent, "shell echo $((40 + 2))").await.contains("42"));
+    for isolation in [Isolation::Restricted, Isolation::CloudSandbox] {
+        limit(&machine.hub, isolation).await;
+        machine.say(agent, "say x").await;
+        let outcome = machine.outcome(agent).await;
+        assert_eq!(outcome, ("failed".into(), Some("limits_unavailable".into())), "{isolation:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_harness_whose_needs_are_unknown_runs_only_without_limits() {
     let machine = limited(|setup| harness(setup, &Harness { needs: None, ..fake("fake", "") })).await;

@@ -15,6 +15,7 @@ Decides what agents can reach, as explained in [008](../../plans/008-access-and-
 | `give_access` | For an agent that is being started. An agent never gives more than it has. |
 | `copy_access` | For a copy of an agent. It gets what the original has. |
 | `limits_of` | What applies to an agent now, as the runner needs it |
+| `limits_of_sandbox`, `may_work_in` | What a sandbox with a profile can reach, and whether an agent may work in it |
 | `access_of`, `access_in`, `profiles` | Reads. `meaning` says it in plain words, so that all apps show the same. |
 
 **API:** `/v1/profiles`, `/v1/access` and `/v1/credentials`, for clients only. A scope is written as `default`, a project ID or an agent ID.

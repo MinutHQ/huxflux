@@ -1,0 +1,38 @@
+use huxflux_kernel::SandboxId;
+use huxflux_machines::{machines, remove_machine};
+use huxflux_policy::Caller;
+use huxflux_sandboxes::remove_sandbox;
+
+use crate::support::World;
+
+#[tokio::test]
+async fn its_machine_and_its_files_go_too() {
+    let world = World::new();
+    world.serve();
+    let id = world.create(None).await;
+    world.until(|all| all[0].is_running).await;
+    world.kind.asked();
+    for _ in 0..2 {
+        world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id)).await.unwrap();
+    }
+    assert_eq!((world.all().await, world.hub.read(machines).await), (vec![], vec![]));
+    world.until_asked(&["remove"]).await;
+}
+
+#[tokio::test]
+async fn it_can_be_removed_after_its_machine() {
+    let world = World::new();
+    let id = world.create(None).await;
+    let machine = world.all().await[0].machine;
+    world.hub.write(move |tx| remove_machine(tx, Caller::User, machine)).await.unwrap();
+    world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id)).await.unwrap();
+    assert_eq!(world.all().await, []);
+}
+
+#[tokio::test]
+async fn one_that_the_hub_forgot_is_deleted() {
+    let world = World::new();
+    world.kind.make(SandboxId::generate(), true);
+    world.serve();
+    world.until_asked(&["remove"]).await;
+}

@@ -5,7 +5,7 @@ use rusqlite::Connection;
 
 use crate::{
     profiles_credentials_store,
-    profiles_model::{Access, AccessInfo, Profile, ProfileContent},
+    profiles_model::{Access, AccessInfo, Profile, ProfileContent, is_within},
     profiles_standard::standard,
     profiles_store,
     profiles_words::meaning,
@@ -56,6 +56,11 @@ pub fn limits_of(connection: &Connection, subject: Subject) -> Result<Limits> {
     limits(connection, access_of(connection, subject)?)
 }
 
+/// What a sandbox with this profile can reach, whoever works in it. An error if the profile is gone.
+pub fn limits_of_sandbox(connection: &Connection, profile: Option<ProfileId>) -> Result<Limits> {
+    limits(connection, Access { isolation: Isolation::LocalSandbox, profile })
+}
+
 /// `subject` is needed for an agent, because this doesn't know its project.
 pub fn access_in(connection: &Connection, scope: Scope, subject: Option<Subject>) -> Result<AccessInfo> {
     let chosen = profiles_store::access(connection, scope)?;
@@ -70,4 +75,11 @@ pub fn access_in(connection: &Connection, scope: Scope, subject: Option<Subject>
 /// The secret, ready to be sent. Only for the machine whose agent uses it.
 pub fn credential_header(connection: &Connection, id: CredentialId) -> Result<CredentialHeader> {
     profiles_credentials_store::header(connection, id)
+}
+
+/// Whether an agent with these limits may work in a sandbox with those. Folders don't matter, because a sandbox has
+/// none of the user's.
+pub fn may_work_in(agent: &Limits, sandbox: &Limits) -> bool {
+    let without_folders = Limits { read: Vec::new(), change: Vec::new(), ..sandbox.clone() };
+    is_within(&without_folders, agent)
 }

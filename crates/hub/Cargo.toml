@@ -39,6 +39,7 @@ huxflux-projects.workspace = true
 huxflux-pulls.workspace = true
 huxflux-push.workspace = true
 huxflux-remote.workspace = true
+huxflux-sandboxes.workspace = true
 huxflux-store.workspace = true
 huxflux-tasks.workspace = true
 huxflux-tools.workspace = true

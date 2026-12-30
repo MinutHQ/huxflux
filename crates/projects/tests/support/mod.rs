@@ -30,6 +30,7 @@ pub(crate) async fn hub() -> Hub {
         huxflux_profiles::MIGRATIONS,
         huxflux_access::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
+        huxflux_sandboxes::MIGRATIONS,
         huxflux_files::MIGRATIONS,
         huxflux_workspaces::MIGRATIONS,
         huxflux_tools::MIGRATIONS,

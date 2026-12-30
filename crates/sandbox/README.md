@@ -11,6 +11,7 @@ Limits what a program on this machine can reach, as described in [008](../../pla
 | `Places` | What can be read and changed, what stays closed in there, and what is replaced |
 | `Rules` | Which hosts can be reached |
 | `Credential` | What to add to requests for some hosts, outside of the program |
+| `Exit` | The ways out of a whole sandbox, for its hub: the proxy with `Rules`, and one to the hub itself |
 | `chosen_folder` | Checks a folder that the user named |
 
 ## How it works

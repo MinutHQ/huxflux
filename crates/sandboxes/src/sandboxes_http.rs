@@ -1,0 +1,84 @@
+use axum::{Extension, Json, extract::State};
+use huxflux_kernel::SandboxId;
+use huxflux_policy::Caller;
+use huxflux_web::{Body, Command, Created, Failed, Id, Reply, Snapshot, Web};
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{
+    commands::{create_sandbox::create_sandbox, remove_sandbox::remove_sandbox, run_sandbox::run_sandbox},
+    sandboxes_kind::Kinds,
+    sandboxes_model::{KindInfo, NewSandbox, Overview},
+    sandboxes_queries::sandboxes,
+};
+
+/// These need `require_client` and an `Extension` with the hub's `Kinds`.
+pub fn routes() -> OpenApiRouter<Web> {
+    OpenApiRouter::new()
+        .routes(routes!(overview, create))
+        .routes(routes!(start))
+        .routes(routes!(stop))
+        .routes(routes!(remove))
+}
+
+/// List the sandboxes, and the kinds that this hub can make.
+#[utoipa::path(get, path = "/v1/sandboxes", tag = "sandboxes",
+    responses((status = 200, body = Snapshot<Overview>)))]
+async fn overview(
+    State(web): State<Web>,
+    Extension(known): Extension<Kinds>,
+) -> Result<Json<Snapshot<Overview>>, Failed> {
+    let mut kinds = Vec::new();
+    for kind in known.all() {
+        let problem = kind.check().await.err();
+        kinds.push(KindInfo { name: kind.name().into(), title: kind.title().into(), problem });
+    }
+    web.read(move |connection| Ok(Overview { kinds, sandboxes: sandboxes(connection)? })).await
+}
+
+/// Make a sandbox. It becomes a machine for agents that have the local sandbox as their limit.
+#[utoipa::path(post, path = "/v1/sandboxes", tag = "sandboxes", request_body = NewSandbox,
+    responses((status = 200, body = Created<SandboxId>)))]
+async fn create(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(kinds): Extension<Kinds>,
+    Body(new, command): Body<NewSandbox>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| Ok(Created { id: create_sandbox(tx, caller, &kinds, new)? })).await
+}
+
+/// Start a sandbox.
+#[utoipa::path(post, path = "/v1/sandboxes/{id}/start", tag = "sandboxes",
+    params(("id" = SandboxId, Path)), responses((status = 204)))]
+async fn start(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<SandboxId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| run_sandbox(tx, caller, id, true)).await
+}
+
+/// Stop a sandbox and its agents. Its files stay.
+#[utoipa::path(post, path = "/v1/sandboxes/{id}/stop", tag = "sandboxes",
+    params(("id" = SandboxId, Path)), responses((status = 204)))]
+async fn stop(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<SandboxId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| run_sandbox(tx, caller, id, false)).await
+}
+
+/// Delete a sandbox with everything in it.
+#[utoipa::path(delete, path = "/v1/sandboxes/{id}", tag = "sandboxes", params(("id" = SandboxId, Path)),
+    responses((status = 204)))]
+async fn remove(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<SandboxId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| remove_sandbox(tx, caller, id)).await
+}

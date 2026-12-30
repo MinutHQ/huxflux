@@ -41,6 +41,8 @@ pub struct Setup {
     pub user_home: PathBuf,
     /// Folders that no agent with limits may see or get, because Huxflux keeps its data there.
     pub private: Vec<PathBuf>,
+    /// It runs in a sandbox, whose limits are held from outside. So it adds none.
+    pub in_sandbox: bool,
     /// What limits agents on this machine.
     pub restricted: Option<Tool>,
     /// The user's own, for terminals.
@@ -71,6 +73,7 @@ impl Setup {
         Self {
             user_home: home.parent().unwrap_or(&home).into(),
             private: vec![home.clone()],
+            in_sandbox: false,
             restricted: None,
             shell: "/bin/sh".into(),
             home,

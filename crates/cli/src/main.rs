@@ -4,6 +4,7 @@ mod cli_api;
 mod cli_link;
 mod cli_pairing;
 mod cli_processes;
+mod cli_sandboxes;
 mod cli_settings;
 
 use std::io::stderr;
@@ -50,11 +51,13 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
             let hub = Hub::open(settings.hub()).await?.with_code_hosts(built_in_code_hosts());
             let hub = hub.with_ways(built_in_ways(&settings.hub().home).await?);
             let hub = hub.with_deciders(built_in_deciders()?);
+            let kinds = cli_sandboxes::kinds(&settings, hub.address()).await?;
+            let hub = hub.with_sandboxes(kinds);
             println!("{}", cli_settings::url(hub.address()));
             hub.run(stop_requested(has_parent)).await
         }
-        Command::Runner { code, name } => {
-            let link = Link::prepare(&settings, code, name).await?;
+        Command::Runner { code, name, token_file } => {
+            let link = Link::prepare(&settings, code, name, token_file).await?;
             let (runner, buffer) = Runner::open(settings.runner(link.token())?)?;
             println!("ready");
             let link = link.with(runner);

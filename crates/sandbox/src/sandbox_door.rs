@@ -55,6 +55,16 @@ impl Door {
         Ok(Self::open(Listener::Socket(listener), Address::Socket(path), inside))
     }
 
+    /// With this name, also if one was there before.
+    pub(crate) async fn named(path: &Path, inside: Arc<impl Answers>) -> io::Result<Self> {
+        match tokio::fs::remove_file(path).await {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        let listener = UnixListener::bind(path)?;
+        Ok(Self::open(Listener::Socket(listener), Address::Socket(TempPath::try_from_path(path)?), inside))
+    }
+
     pub(crate) async fn at_a_port(inside: Arc<impl Answers>) -> io::Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
         let port = listener.local_addr()?.port();

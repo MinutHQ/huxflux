@@ -15,6 +15,7 @@ huxflux-access = { path = "crates/access" }
 huxflux-agents = { path = "crates/agents" }
 huxflux-attention = { path = "crates/attention" }
 huxflux-decisions = { path = "crates/decisions" }
+huxflux-docker = { path = "crates/docker" }
 huxflux-files = { path = "crates/files" }
 huxflux-git = { path = "crates/git" }
 huxflux-github = { path = "crates/github" }
@@ -36,6 +37,7 @@ huxflux-relay = { path = "crates/relay" }
 huxflux-remote = { path = "crates/remote" }
 huxflux-runner = { path = "crates/runner" }
 huxflux-sandbox = { path = "crates/sandbox" }
+huxflux-sandboxes = { path = "crates/sandboxes" }
 huxflux-store = { path = "crates/store" }
 huxflux-tasks = { path = "crates/tasks" }
 huxflux-testkit = { path = "crates/testkit" }

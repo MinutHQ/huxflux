@@ -1,0 +1,69 @@
+use std::str::FromStr;
+
+use huxflux_kernel::{MachineId, Result, SandboxId};
+use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
+
+use crate::sandboxes_model::Sandbox;
+
+fn parsed<T: FromStr>(text: &str) -> rusqlite::Result<T>
+where
+    T::Err: std::error::Error + Send + Sync + 'static,
+{
+    text.parse().map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error)))
+}
+
+fn sandbox(row: &Row<'_>) -> rusqlite::Result<Sandbox> {
+    let profile: Option<String> = row.get("profile")?;
+    Ok(Sandbox {
+        id: parsed(&row.get::<_, String>("id")?)?,
+        machine: parsed(&row.get::<_, String>("machine")?)?,
+        name: row.get("name")?,
+        kind: row.get("kind")?,
+        image: row.get("image")?,
+        profile: profile.map(|id| parsed(&id)).transpose()?,
+        is_wanted: row.get("is_wanted")?,
+        is_running: row.get("is_running")?,
+        problem: row.get("problem")?,
+    })
+}
+
+pub(crate) fn sandboxes(connection: &Connection) -> Result<Vec<Sandbox>> {
+    let mut statement = connection.prepare_cached("SELECT * FROM sandboxes ORDER BY id")?;
+    Ok(statement.query_map([], sandbox)?.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn find(connection: &Connection, id: SandboxId) -> Result<Option<Sandbox>> {
+    let mut statement = connection.prepare_cached("SELECT * FROM sandboxes WHERE id = ?1")?;
+    Ok(statement.query_row([id.to_string()], sandbox).optional()?)
+}
+
+pub(crate) fn on_machine(connection: &Connection, machine: MachineId) -> Result<Option<Sandbox>> {
+    let mut statement = connection.prepare_cached("SELECT * FROM sandboxes WHERE machine = ?1")?;
+    Ok(statement.query_row([machine.to_string()], sandbox).optional()?)
+}
+
+pub(crate) fn save(connection: &Connection, one: &Sandbox) -> Result<()> {
+    connection.execute(
+        "INSERT INTO sandboxes (id, machine, name, kind, image, profile, is_wanted, is_running, problem)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+         ON CONFLICT (id) DO UPDATE SET is_wanted = excluded.is_wanted, is_running = excluded.is_running,
+             problem = excluded.problem",
+        params![
+            one.id.to_string(),
+            one.machine.to_string(),
+            one.name,
+            one.kind,
+            one.image,
+            one.profile.map(|id| id.to_string()),
+            one.is_wanted,
+            one.is_running,
+            one.problem,
+        ],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn remove(connection: &Connection, id: SandboxId) -> Result<()> {
+    connection.execute("DELETE FROM sandboxes WHERE id = ?1", [id.to_string()])?;
+    Ok(())
+}

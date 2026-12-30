@@ -44,8 +44,9 @@ utoipa-axum.workspace = true
 [dev-dependencies]
 huxflux-files.workspace = true
 huxflux-machines.workspace = true
-huxflux-protocol.workspace = true
 huxflux-projects.workspace = true
+huxflux-protocol.workspace = true
 huxflux-pulls.workspace = true
+huxflux-sandboxes.workspace = true
 huxflux-testkit.workspace = true
 tokio.workspace = true

@@ -50,7 +50,11 @@ pub(crate) struct Limited {
 impl Tools {
     /// Which ways to limit agents work here.
     pub(crate) async fn isolation(&self) -> Vec<IsolationWay> {
+        let in_sandbox = self.setup.in_sandbox;
         let restricted = match &self.setup.restricted {
+            _ if in_sandbox => {
+                Some("Agents in a sandbox have its limits. Choose the local sandbox.".to_owned())
+            }
             Some(tool) => tool.check().await.err(),
             None => Some("This machine has no way to restrict programs that Huxflux knows.".to_owned()),
         };
@@ -58,7 +62,11 @@ impl Tools {
         vec![
             IsolationWay { isolation: Isolation::AsYou, problem: None },
             IsolationWay { isolation: Isolation::Restricted, problem: restricted },
-            later(Isolation::LocalSandbox),
+            if in_sandbox {
+                IsolationWay { isolation: Isolation::LocalSandbox, problem: None }
+            } else {
+                later(Isolation::LocalSandbox)
+            },
             later(Isolation::CloudSandbox),
         ]
     }
@@ -74,7 +82,8 @@ impl Tools {
         let refused = |why: &str| Error::conflict("limits_unavailable", why);
         match limits.isolation {
             Isolation::AsYou => return Ok(None),
-            Isolation::Restricted => {}
+            Isolation::LocalSandbox if self.setup.in_sandbox => return Ok(None),
+            Isolation::Restricted if !self.setup.in_sandbox => {}
             other => return Err(refused(later(other))),
         }
         let tool = self.setup.restricted.as_ref();
@@ -163,7 +172,8 @@ impl Tools {
         place: Spot<'_>,
         tools: Option<ToolServer>,
     ) -> Result<Option<Limited>> {
-        if limits.isolation == Isolation::AsYou {
+        let is_held_outside = self.setup.in_sandbox && limits.isolation == Isolation::LocalSandbox;
+        if limits.isolation == Isolation::AsYou || is_held_outside {
             return Ok(None);
         }
         let needs = harness.needs.as_ref().ok_or_else(|| {
@@ -315,7 +325,8 @@ const ANY_SHELL: &str = "command -v bash >/dev/null && exec bash; exec sh";
 
 fn later(isolation: Isolation) -> &'static str {
     match isolation {
-        Isolation::LocalSandbox => "Local sandboxes don't work yet. Choose the restricted process.",
+        Isolation::LocalSandbox => "This machine isn't a sandbox. Make one, and let the agent work there.",
+        Isolation::Restricted => "Agents in a sandbox have its limits. Choose the local sandbox.",
         _ => "Cloud sandboxes don't work yet. Choose the restricted process.",
     }
 }

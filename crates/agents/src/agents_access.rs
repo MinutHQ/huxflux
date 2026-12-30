@@ -2,6 +2,7 @@ use huxflux_kernel::{AgentId, CredentialId, Error, MachineId, Result};
 use huxflux_policy::{Scope, Subject};
 use huxflux_profiles::{AccessInfo, access_in, credential_header, limits_of};
 use huxflux_protocol::{CredentialHeader, Limits};
+use huxflux_sandboxes::is_sandbox;
 use huxflux_tools::role;
 use rusqlite::Connection;
 
@@ -27,6 +28,10 @@ pub(crate) fn credential_on(
     machine: MachineId,
     id: CredentialId,
 ) -> Result<CredentialHeader> {
+    // What is inside could keep it. There, the hub's own proxy adds it.
+    if is_sandbox(connection, machine)? {
+        return Err(Error::denied("credential_not_used", "A sandbox never gets credentials."));
+    }
     for agent in agents_store::agents(connection)?.iter().filter(|agent| agent.machine == machine) {
         if reach(connection, agent.id)?.credentials.iter().any(|used| used.id == id) {
             return credential_header(connection, id);

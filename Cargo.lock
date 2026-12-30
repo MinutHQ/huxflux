@@ -733,6 +733,7 @@ dependencies = [
  "huxflux-policy",
  "huxflux-profiles",
  "huxflux-protocol",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-testkit",
  "huxflux-tools",
@@ -768,6 +769,7 @@ dependencies = [
  "huxflux-projects",
  "huxflux-protocol",
  "huxflux-pulls",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-tasks",
  "huxflux-testkit",
@@ -816,6 +818,7 @@ dependencies = [
  "clap",
  "futures-util",
  "gethostname",
+ "huxflux-docker",
  "huxflux-harness",
  "huxflux-hub",
  "huxflux-hux",
@@ -823,6 +826,7 @@ dependencies = [
  "huxflux-protocol",
  "huxflux-runner",
  "huxflux-sandbox",
+ "huxflux-sandboxes",
  "huxflux-testkit",
  "huxflux-tools",
  "qrcode",
@@ -856,6 +860,18 @@ dependencies = [
  "url",
  "utoipa",
  "utoipa-axum",
+]
+
+[[package]]
+name = "huxflux-docker"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "huxflux-kernel",
+ "huxflux-protocol",
+ "huxflux-sandboxes",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -914,6 +930,7 @@ dependencies = [
  "huxflux-profiles",
  "huxflux-protocol",
  "huxflux-pulls",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-testkit",
  "huxflux-tools",
@@ -971,6 +988,7 @@ dependencies = [
  "huxflux-push",
  "huxflux-relay",
  "huxflux-remote",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-tasks",
  "huxflux-testkit",
@@ -1076,6 +1094,7 @@ dependencies = [
  "huxflux-projects",
  "huxflux-protocol",
  "huxflux-pulls",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-tasks",
  "huxflux-testkit",
@@ -1107,6 +1126,7 @@ dependencies = [
  "huxflux-kernel",
  "huxflux-machines",
  "huxflux-policy",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-tasks",
  "huxflux-testkit",
@@ -1177,6 +1197,7 @@ dependencies = [
  "huxflux-policy",
  "huxflux-profiles",
  "huxflux-protocol",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-tasks",
  "huxflux-testkit",
@@ -1219,6 +1240,7 @@ dependencies = [
  "huxflux-policy",
  "huxflux-profiles",
  "huxflux-protocol",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-testkit",
  "huxflux-tools",
@@ -1326,6 +1348,7 @@ dependencies = [
  "huxflux-profiles",
  "huxflux-protocol",
  "huxflux-sandbox",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-tasks",
  "huxflux-testkit",
@@ -1374,6 +1397,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-sandboxes"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "huxflux-access",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-profiles",
+ "huxflux-protocol",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-web",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
 name = "huxflux-store"
 version = "0.0.0"
 dependencies = [
@@ -1403,6 +1452,7 @@ dependencies = [
  "huxflux-policy",
  "huxflux-profiles",
  "huxflux-protocol",
+ "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-testkit",
  "huxflux-tools",

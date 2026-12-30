@@ -95,6 +95,8 @@ ids! {
     /// The user's access to a service, which agents use without seeing it.
     CredentialId = "crd";
     MachineId = "mch";
+    /// A machine that the hub made.
+    SandboxId = "sbx";
     RepositoryId = "rep";
     WorkspaceId = "wsp";
     TaskId = "tsk";

@@ -30,11 +30,11 @@ use crate::{
 };
 
 /// Unusual ones, so that they don't get in the way of what an agent starts.
-const PROXY_PORT: u16 = 47128;
-const TOOLS_PORT: u16 = 47129;
+pub(crate) const PROXY_PORT: u16 = 47128;
+pub(crate) const TOOLS_PORT: u16 = 47129;
 
 /// What a program finds in place of a password that is added outside.
-const NO_SECRET: &str = "set-outside";
+pub(crate) const NO_SECRET: &str = "set-outside";
 
 /// Variables in which programs look for the certificates to trust. There is no name that all of them know.
 const TRUSTED: &str = include_str!("trusted.json");
@@ -252,11 +252,14 @@ impl Tool {
         let (opener, trusted) = Opener::new(self.certificates.clone()).await?;
         let file = own.join("certificates.pem");
         fs::write(&file, trusted).await?;
-        let trusted_in: Vec<String> = serde_json::from_str(TRUSTED)?;
-        environment.extend(trusted_in.into_iter().map(|name| (name, file.to_string_lossy().into_owned())));
+        environment.extend(trusted_in()?.into_iter().map(|name| (name, file.to_string_lossy().into_owned())));
         places.read.push(file);
         Ok((Proxy { rules, opener: Some(opener) }, environment))
     }
+}
+
+pub(crate) fn trusted_in() -> Result<Vec<String>> {
+    Ok(serde_json::from_str(TRUSTED)?)
 }
 
 fn missing() -> &'static str {
@@ -288,7 +291,7 @@ async fn link(own: &Path, home: &Path, at: &Path, to: &Path) -> Result<()> {
 }
 
 /// What programs look for in every environment. The proxy is known by many names.
-fn surroundings(home: &Path, temporary: &Path, port: u16) -> BTreeMap<String, String> {
+pub(crate) fn surroundings(home: &Path, temporary: &Path, port: u16) -> BTreeMap<String, String> {
     let proxy = format!("http://127.0.0.1:{port}");
     let mut environment = BTreeMap::from([
         ("HOME".to_owned(), home.to_string_lossy().into_owned()),

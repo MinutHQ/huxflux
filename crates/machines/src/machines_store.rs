@@ -56,6 +56,11 @@ pub(crate) fn add_machine(
     Ok(())
 }
 
+pub(crate) fn save_token(connection: &Connection, id: MachineId, token_hash: &str) -> Result<bool> {
+    let sql = "UPDATE machines SET token_hash = ?2 WHERE id = ?1";
+    Ok(connection.execute(sql, params![id.to_string(), token_hash])? > 0)
+}
+
 pub(crate) fn remove_machine(connection: &Connection, id: MachineId) -> Result<bool> {
     Ok(connection.execute("DELETE FROM machines WHERE id = ?1", [id.to_string()])? > 0)
 }

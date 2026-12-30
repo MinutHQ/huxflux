@@ -31,7 +31,9 @@ pub use commands::{
 pub use profiles_credentials::{Credential, CredentialContent, NewCredential, SentAs};
 pub use profiles_http::routes;
 pub use profiles_model::{Access, AccessInfo, Profile, ProfileContent};
-pub use profiles_queries::{access_in, access_of, credential_header, limits_of, profiles};
+pub use profiles_queries::{
+    access_in, access_of, credential_header, limits_of, limits_of_sandbox, may_work_in, profiles,
+};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
     huxflux_store::Migration {

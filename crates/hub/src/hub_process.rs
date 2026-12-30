@@ -13,6 +13,7 @@ use huxflux_placement::PlacementService;
 use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
 use huxflux_remote::Remote;
+use huxflux_sandboxes::{Kinds, SandboxesService};
 use huxflux_store::{Store, StoreService};
 use huxflux_tasks::TasksListener;
 use huxflux_tools::{Tool, Tools, offer_tools};
@@ -66,6 +67,7 @@ impl Hub {
             huxflux_access::MIGRATIONS,
             huxflux_decisions::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
+            huxflux_sandboxes::MIGRATIONS,
             huxflux_files::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
             huxflux_tools::MIGRATIONS,
@@ -90,6 +92,7 @@ impl Hub {
             hosts: CodeHosts::default(),
             ways: Ways::default(),
             deciders: Deciders::default(),
+            kinds: Kinds::default(),
             remote,
             attempts,
         };
@@ -139,6 +142,13 @@ impl Hub {
         self
     }
 
+    /// Which sandboxes it can make for agents.
+    #[must_use]
+    pub fn with_sandboxes(mut self, kinds: Kinds) -> Self {
+        self.parts.kinds = kinds;
+        self
+    }
+
     pub async fn run(self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
         let api = Api {
             web: Web::new(self.store.clone()),
@@ -153,6 +163,7 @@ impl Hub {
         let pulls = PullsService { store: self.store.clone(), hosts: self.parts.hosts };
         let notifications = NotificationsService { store: self.store.clone(), ways: self.parts.ways };
         let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
+        let sandboxes = SandboxesService { store: self.store.clone(), kinds: self.parts.kinds };
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
@@ -163,6 +174,7 @@ impl Hub {
             .with(attention)
             .with(notifications)
             .with(usage)
+            .with(sandboxes)
             .with(api)
             .run(stop)
             .await

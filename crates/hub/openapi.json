@@ -3491,6 +3491,170 @@
         }
       }
     },
+    "/v1/sandboxes": {
+      "get": {
+        "tags": [
+          "sandboxes"
+        ],
+        "summary": "List the sandboxes, and the kinds that this hub can make.",
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Sandboxes"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sandboxes"
+        ],
+        "summary": "Make a sandbox. It becomes a machine for agents that have the local sandbox as their limit.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSandbox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_SandboxId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sandboxes/{id}": {
+      "delete": {
+        "tags": [
+          "sandboxes"
+        ],
+        "summary": "Delete a sandbox with everything in it.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SandboxId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sandboxes/{id}/start": {
+      "post": {
+        "tags": [
+          "sandboxes"
+        ],
+        "summary": "Start a sandbox.",
+        "operationId": "start",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SandboxId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sandboxes/{id}/stop": {
+      "post": {
+        "tags": [
+          "sandboxes"
+        ],
+        "summary": "Stop a sandbox and its agents. Its files stay.",
+        "operationId": "stop",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SandboxId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/task-changes/{id}/undo": {
       "post": {
         "tags": [
@@ -6102,6 +6266,19 @@
           }
         }
       },
+      "Created_SandboxId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^sbx_[0-9a-f]{32}$"
+          }
+        }
+      },
       "Created_TaskId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -7861,6 +8038,37 @@
             "description": "Without one, it can only be used on machines that have a folder for it."
           }
         }
+      },
+      "NewSandbox": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "image"
+        ],
+        "properties": {
+          "image": {
+            "type": "string",
+            "description": "What it starts from. Needs the coding agents and tools that are to be used in it."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProfileId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "NewTask": {
         "type": "object",
@@ -9876,6 +10084,108 @@
           }
         }
       },
+      "Sandbox": {
+        "type": "object",
+        "required": [
+          "id",
+          "machine",
+          "name",
+          "kind",
+          "image",
+          "is_wanted",
+          "is_running"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/SandboxId"
+          },
+          "image": {
+            "type": "string"
+          },
+          "is_running": {
+            "type": "boolean"
+          },
+          "is_wanted": {
+            "type": "boolean",
+            "description": "Whether the user wants it to run."
+          },
+          "kind": {
+            "type": "string"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId",
+            "description": "Where its agents run."
+          },
+          "name": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it doesn't run although it should."
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProfileId",
+                "description": "What can be reached from inside. Without one, the built-in profile."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SandboxId": {
+        "type": "string",
+        "pattern": "^sbx_[0-9a-f]{32}$"
+      },
+      "SandboxKind": {
+        "type": "object",
+        "required": [
+          "name",
+          "title"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it doesn't work here, and what to do."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Sandboxes": {
+        "type": "object",
+        "required": [
+          "kinds",
+          "sandboxes"
+        ],
+        "properties": {
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SandboxKind"
+            }
+          },
+          "sandboxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sandbox"
+            }
+          }
+        }
+      },
       "Scope": {
         "type": "string",
         "description": "`default`, or the ID of a project or an agent",
@@ -10932,6 +11242,43 @@
                 }
               }
             ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Sandboxes": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "kinds",
+              "sandboxes"
+            ],
+            "properties": {
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SandboxKind"
+                }
+              },
+              "sandboxes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Sandbox"
+                }
+              }
+            }
           },
           "seq": {
             "type": "integer",

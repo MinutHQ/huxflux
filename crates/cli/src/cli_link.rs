@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{path::PathBuf, time::Duration};
 
 use anyhow::{Context, ensure};
 use futures_util::{SinkExt, StreamExt};
@@ -57,8 +57,12 @@ impl Link {
         settings: &Settings,
         code: Option<String>,
         name: Option<String>,
+        token_file: Option<PathBuf>,
     ) -> anyhow::Result<Self> {
-        let pairing = Pairing::prepare(settings, code, name).await?;
+        let pairing = match token_file {
+            Some(file) => Pairing::given(settings, file).await?,
+            None => Pairing::prepare(settings, code, name).await?,
+        };
         Ok(Self { api: HubApi::new(settings.hub.clone())?, pairing })
     }
 

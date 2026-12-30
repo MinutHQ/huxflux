@@ -52,6 +52,7 @@ huxflux-files.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-profiles.workspace = true
+huxflux-sandboxes.workspace = true
 huxflux-store.workspace = true
 huxflux-tasks.workspace = true
 huxflux-testkit.workspace = true

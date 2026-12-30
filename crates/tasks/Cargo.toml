@@ -36,5 +36,6 @@ utoipa-axum.workspace = true
 [dev-dependencies]
 huxflux-access.workspace = true
 huxflux-files.workspace = true
+huxflux-sandboxes.workspace = true
 huxflux-testkit.workspace = true
 tokio.workspace = true

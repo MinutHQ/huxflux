@@ -21,6 +21,7 @@ const HUB_SIDE: &[&str] = &[
     "tools",
     "plugins",
     "machines",
+    "sandboxes",
     "files",
     "workspaces",
     "agents",
@@ -40,6 +41,8 @@ const HUB_SIDE: &[&str] = &[
     "jev",
     // Behind the notification standard, for the same reason.
     "push",
+    // Behind the standard for sandboxes. The program gives it to the hub.
+    "docker",
     "hub",
 ];
 
@@ -52,6 +55,7 @@ pub(crate) const FEATURES: &[&str] = &[
     "tools",
     "plugins",
     "machines",
+    "sandboxes",
     "files",
     "workspaces",
     "agents",

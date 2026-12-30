@@ -17,6 +17,7 @@ mod limits;
 mod projects;
 mod remote;
 mod restarts;
+mod sandboxes;
 mod support;
 mod tasks;
 mod tools;

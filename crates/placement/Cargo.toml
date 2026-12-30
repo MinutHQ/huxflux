@@ -39,5 +39,6 @@ huxflux-access.workspace = true
 huxflux-agents.workspace = true
 huxflux-files.workspace = true
 huxflux-machines.workspace = true
+huxflux-sandboxes.workspace = true
 huxflux-testkit.workspace = true
 huxflux-tools.workspace = true

@@ -151,3 +151,73 @@ jobs:
 
       - name: Test
         run: cargo nextest run --workspace --locked
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      # Only one package is installed here, and pnpm would install the others before each script.
+      pnpm_config_verify_deps_before_run: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: browser-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          restore-keys: browser-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+
+      # Installs the version pinned in rust-toolchain.toml.
+      - name: Setup Rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add wasm32-unknown-unknown
+
+      # The version must be the one in Cargo.lock.
+      - name: Setup wasm-bindgen
+        env:
+          VERSION: 0.2.131
+          SHA256: 98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/wasm-bindgen.tar.gz" "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${VERSION}/wasm-bindgen-${VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/wasm-bindgen.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$HOME/.cargo/bin" --strip-components=1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.3.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile --filter @huxflux/relay-client --filter huxflux
+          pnpm --filter @huxflux/relay-client exec playwright install --with-deps --only-shell chromium
+
+      - name: Lint
+        run: cargo clippy -p huxflux-browser --target wasm32-unknown-unknown --locked -- -D warnings
+
+      # What is in Git must be what these sources give.
+      - name: Build for browsers
+        run: |
+          pnpm --filter @huxflux/relay-client wasm
+          sha256sum packages/relay-client/wasm/*.wasm
+          git diff --exit-code packages/relay-client/wasm
+
+      - name: Build the hub and the relay
+        run: cargo build --locked -p huxflux-cli -p huxflux-relay --bins
+
+      - name: Test
+        run: pnpm --filter @huxflux/relay-client test:browser

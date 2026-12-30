@@ -44,6 +44,17 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | steals a phone | use the hub until the user removes the phone | |
 | reads the hub's files | everything. They have the key, and the hub's own token for this computer | |
 
+### A browser
+
+The relay can read as little as with any other app. But a web page is loaded again each time, so **whoever serves the page must be trusted**: they could change its code, and then use the hub as the user.
+
+- **The relay must never serve the page.** Otherwise it could read everything after all.
+- **To trust nobody else,** host the page yourself. It is only files, so any web server with HTTPS will do, or `localhost`. Apps from a store or an installer don't have this problem.
+- **The pairing link** is after `#` in the address, so it isn't sent to whoever serves the page. The page removes it at once. The browser's history can still have it, but it works only once.
+- **The private key** is encrypted in the browser's storage. That doesn't stop a harmful script in the page or an extension that can read it: both can use the hub, and can copy the key and the token.
+- **No protection from later quantum computers.** The cryptography for browsers has no ML-KEM yet.
+- Any page can connect to a relay, but can't do more there than someone who knows only the hub's address.
+
 **What ends access:** removing an app cuts its open connections at once, and its key and token stop working. Switching the relay off cuts off everyone.
 
 **Not protected:** the push service of a phone's publisher sees when something is sent. Whoever publishes an app can read what that app shows.
@@ -56,8 +67,9 @@ Nothing here has been reviewed by a security expert yet. Do that before the offi
 2. `remote_connection.rs`: what an unknown app can reach, and how a removed one is cut off.
 3. `pair_app` and `add_key`: when a key belongs to an app.
 4. `relay_hubs.rs`: who gets which half of a connection, and the limits.
-5. How the private key is stored: the file `remote-key` that only this user can read, without a password.
-6. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
+5. `browser_page.rs`, `browser_wire.rs` and `packages/relay-client`: whether a page can get past the checks of `tunnel`.
+6. How the private key is stored: the file `remote-key` that only this user can read, without a password.
+7. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
 
 ## What an app must do
 

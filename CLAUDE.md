@@ -65,6 +65,7 @@ packages/
   shared/      Cross-platform types, hooks, API client, websocket logic.
   ui/          Headless / shadcn primitives. Used by web (and mobile where compatible).
   tokens/      Design tokens (CSS variables, TS exports).
+  relay-client/ Reaches a hub through a relay from a web page. Its WebAssembly part comes from crates/browser.
 ```
 
 Web, server, mobile, `packages/shared`, `packages/ui` all use the `domains/` pattern below. Desktop wraps web. Docs and marketing keep their own shape but each has its own CLAUDE.md.

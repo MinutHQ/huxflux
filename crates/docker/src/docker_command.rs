@@ -6,12 +6,14 @@ use huxflux_kernel::SandboxId;
 
 pub(crate) const HOME: &str = "/home/agent";
 pub(crate) const DOORS: &str = "/run/huxflux";
+/// Where a sandbox finds the logins that all of them share, in a folder for each coding agent.
+pub const LOGINS: &str = "/run/logins";
 pub(crate) const PROGRAMS: &str = "/opt/huxflux";
 /// Which containers are sandboxes. Its value is the sandbox's ID.
 pub(crate) const LABEL: &str = "dev.huxflux.sandbox";
 
 /// No container may start without every one of these.
-const LIMITS: [&str; 9] = [
+const LIMITS: [&str; 11] = [
     "--network=none",
     "--cap-drop=ALL",
     "--security-opt=no-new-privileges",
@@ -21,10 +23,23 @@ const LIMITS: [&str; 9] = [
     "--init",
     "--detach",
     "--tmpfs=/tmp:exec,mode=1777",
+    // Some coding agents make a lock next to the folder of their login.
+    "--tmpfs=/run/logins:mode=1777",
+    // Some coding agents encrypt their login with this name.
+    "--hostname=huxflux",
 ];
 
 pub(crate) fn container(id: SandboxId) -> String {
     format!("huxflux-{id}")
+}
+
+/// A folder that all sandboxes share. An agent can put anything there, so it holds nothing but a login.
+#[derive(Clone, Debug)]
+pub struct Login {
+    /// Of the coding agent.
+    pub name: String,
+    /// Folders in it that stay empty in every sandbox.
+    pub closed: Vec<String>,
 }
 
 pub(crate) struct Plan<'a> {
@@ -36,7 +51,13 @@ pub(crate) struct Plan<'a> {
     pub(crate) folder: &'a Path,
     pub(crate) programs: &'a Path,
     pub(crate) environment: &'a BTreeMap<String, String>,
+    pub(crate) logins: &'a [Login],
+    /// Has a folder for each of them, and an empty one.
+    pub(crate) logins_folder: &'a Path,
 }
+
+/// Can't be the name of a coding agent.
+pub(crate) const EMPTY: &str = ".empty";
 
 /// `None` if a folder has a name that Docker would misread.
 pub(crate) fn run(plan: &Plan<'_>) -> Option<Vec<String>> {
@@ -58,6 +79,14 @@ pub(crate) fn run(plan: &Plan<'_>) -> Option<Vec<String>> {
         mount(plan.programs, PROGRAMS, ",readonly")?,
         format!("--env=HOME={HOME}"),
     ]);
+    for login in plan.logins {
+        let inside = format!("{LOGINS}/{}", login.name);
+        arguments.push(mount(&plan.logins_folder.join(&login.name), &inside, "")?);
+        for closed in &login.closed {
+            let empty = plan.logins_folder.join(EMPTY);
+            arguments.push(mount(&empty, &format!("{inside}/{closed}"), ",readonly")?);
+        }
+    }
     arguments.extend(plan.environment.iter().map(|(name, value)| format!("--env={name}={value}")));
     arguments.extend([format!("--entrypoint={PROGRAMS}/hux"), plan.image.to_owned()]);
     Some(arguments)
@@ -71,7 +100,17 @@ mod tests {
         let environment = [("A".to_owned(), "b c".to_owned())].into();
         let (folder, programs) = (Path::new(folder), Path::new("/opt/x"));
         let id = SandboxId::generate();
-        run(&Plan { id, image: "image:1", user: (1000, 1001), folder, programs, environment: &environment })
+        let logins = [Login { name: "claude".into(), closed: vec!["plugins".into()] }];
+        run(&Plan {
+            id,
+            image: "image:1",
+            user: (1000, 1001),
+            folder,
+            programs,
+            environment: &environment,
+            logins: &logins,
+            logins_folder: Path::new("/logins"),
+        })
     }
 
     #[test]
@@ -87,6 +126,8 @@ mod tests {
                 "--mount=type=bind,source=/data/home,target=/home/agent",
                 "--mount=type=bind,source=/data/doors,target=/run/huxflux,readonly",
                 "--mount=type=bind,source=/opt/x,target=/opt/huxflux,readonly",
+                "--mount=type=bind,source=/logins/claude,target=/run/logins/claude",
+                "--mount=type=bind,source=/logins/.empty,target=/run/logins/claude/plugins,readonly",
             ]
         );
         assert!(arguments.contains(&"--user=1000:1001".to_owned()));

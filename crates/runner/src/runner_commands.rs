@@ -43,6 +43,8 @@ pub struct Setup {
     pub private: Vec<PathBuf>,
     /// It runs in a sandbox, whose limits are held from outside. So it adds none.
     pub in_sandbox: bool,
+    /// Has a folder for the login of each harness, which all sandboxes share.
+    pub logins: Option<PathBuf>,
     /// What limits agents on this machine.
     pub restricted: Option<Tool>,
     /// The user's own, for terminals.
@@ -74,6 +76,7 @@ impl Setup {
             user_home: home.parent().unwrap_or(&home).into(),
             private: vec![home.clone()],
             in_sandbox: false,
+            logins: None,
             restricted: None,
             shell: "/bin/sh".into(),
             home,
@@ -141,11 +144,13 @@ impl Tools {
     /// Looked up each time, so an agent installed a moment ago can be used.
     pub(crate) async fn harness(&self, name: &str) -> Result<Harness> {
         let harness = self.setup.harnesses.named(name)?;
-        harness.installed(&self.setup.path).await?.ok_or_else(|| {
+        let mut ready = harness.installed(&self.setup.path).await?.ok_or_else(|| {
             let how = harness.install.as_ref().map(|command| format!(" Run `{command}` there."));
             let text = format!("Install {} on its machine first.{}", harness.title, how.unwrap_or_default());
             Error::not_found("harness_missing", text)
-        })
+        })?;
+        ready.environment.extend(self.setup.share_logins([harness].into_iter()).await?);
+        Ok(ready)
     }
 }
 

@@ -11,7 +11,7 @@ use huxflux_kernel::{Error, Result, SandboxId};
 use huxflux_sandboxes::{Blueprint, Found, SandboxKind};
 use tokio::{fs, process::Command, sync::Mutex, time::timeout};
 
-use crate::docker_command::{DOORS, HOME, LABEL, PROGRAMS, Plan, container, run};
+use crate::docker_command::{DOORS, EMPTY, HOME, LABEL, Login, PROGRAMS, Plan, container, run};
 
 const PATIENCE: Duration = Duration::from_secs(60);
 /// The first start of an image downloads it.
@@ -25,6 +25,9 @@ pub struct Program {
     pub folder: PathBuf,
     /// Has `huxflux` and `hux`, for Linux.
     pub programs: PathBuf,
+    /// What sandboxes share, so that the user signs in once. Nothing here reads it.
+    pub logins: Vec<Login>,
+    pub logins_folder: PathBuf,
     /// The number of the user and of their group.
     pub user: (u32, u32),
 }
@@ -137,6 +140,14 @@ impl SandboxKind for Docker {
         for folder in [&home, &doors] {
             fs::create_dir_all(folder).await?;
         }
+        for login in &self.program.logins {
+            let folder = self.program.logins_folder.join(&login.name);
+            make_private(&folder).await?;
+            for closed in &login.closed {
+                make_private(&folder.join(closed)).await?;
+            }
+        }
+        make_private(&self.program.logins_folder.join(EMPTY)).await?;
         if let Some(token) = &blueprint.token {
             write_private(&doors.join("token"), token.reveal()).await?;
         }
@@ -150,6 +161,8 @@ impl SandboxKind for Docker {
                 folder: &folder,
                 programs: &self.program.programs,
                 environment: &opened.environment,
+                logins: &self.program.logins,
+                logins_folder: &self.program.logins_folder,
             };
             let arguments = run(&plan).ok_or_else(|| {
                 let text = format!("Docker can't use {}, because of its name.", folder.display());
@@ -201,4 +214,19 @@ async fn write_private(path: &Path, text: &str) -> Result<()> {
     tokio::io::AsyncWriteExt::write_all(&mut file, text.as_bytes()).await?;
     file.sync_all().await?;
     Ok(())
+}
+
+/// Agents can change what is in these folders, so this never follows a link there.
+async fn make_private(folder: &Path) -> Result<()> {
+    if let Some(parent) = folder.parent() {
+        fs::create_dir_all(parent).await?;
+    }
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    builder.mode(0o700);
+    match builder.create(folder).await {
+        Err(error) if error.kind() != ErrorKind::AlreadyExists => Err(error.into()),
+        _ if fs::symlink_metadata(folder).await?.is_dir() => Ok(()),
+        _ => Err(Error::conflict("docker_failed", format!("{} isn't a folder.", folder.display()))),
+    }
 }

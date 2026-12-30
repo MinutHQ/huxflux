@@ -17,67 +17,93 @@ use tokio::{fs, process::Command};
 
 const IMAGE: &str = "ubuntu:24.04";
 
+/// Some sandboxes of one hub.
 struct Boxed {
     computer: Computer,
     client: Client,
-    id: String,
-    machine: String,
+    /// The ID of each, and of its machine.
+    all: Vec<(String, String)>,
     _hub: tokio::process::Child,
 }
 
 impl Drop for Boxed {
     /// The hub is gone by then, so nobody else would.
     fn drop(&mut self) {
-        let name = format!("huxflux-{}", self.id);
-        #[expect(clippy::disallowed_methods, reason = "nothing can wait for a future here")]
-        std::process::Command::new("docker")
-            .args(["rm", "--force", &name])
-            .stdout(Stdio::null())
-            .status()
-            .ok();
+        for (id, _) in &self.all {
+            let name = format!("huxflux-{id}");
+            #[expect(clippy::disallowed_methods, reason = "nothing can wait for a future here")]
+            std::process::Command::new("docker")
+                .args(["rm", "--force", &name])
+                .stdout(Stdio::null())
+                .status()
+                .ok();
+        }
     }
 }
 
+/// Its login is in `$LOGIN`, and what else would be read there stays empty.
+fn fake(program: &str) -> Value {
+    json!({ "harnesses": [{
+        "name": "fake", "title": "Fake", "program": program, "arguments": ARGUMENTS,
+        "environment": { SWITCH: "" }, "needs": {},
+        "shared_login": { "at": { "variable": "LOGIN" }, "closed": ["plugins"] },
+    }] })
+}
+
 impl Boxed {
-    /// With a fake agent in it, because the image has none.
-    async fn new() -> Self {
+    async fn new(count: usize) -> Self {
         let computer = Computer::new().await;
+        write_settings(computer.home.path(), &fake("fake")).await;
         let hub = computer.start(&["hub"]).await;
         let client = computer.client().await;
         let overview = client.get("/v1/sandboxes").await.1;
         assert_eq!(overview["kinds"][0]["problem"], json!(null), "without Docker, this is not a pass");
+        let mut boxed = Self { computer, client, all: Vec::new(), _hub: hub };
+        for _ in 0..count {
+            boxed.add().await;
+        }
+        let access = json!({ "scope": "default", "access": { "isolation": "local_sandbox" } });
+        boxed.client.post("/v1/access", &access).await;
+        boxed
+    }
+
+    /// With a fake agent in it, because the image has none.
+    async fn add(&mut self) {
+        let client = &self.client;
         let new = json!({ "name": "Box", "kind": "docker", "image": IMAGE });
         let id = client.post("/v1/sandboxes", &new).await["id"].as_str().unwrap().to_owned();
-        let running = |all: &Value| {
-            assert_eq!(all["sandboxes"][0]["problem"], json!(null));
-            all["sandboxes"][0]["is_running"] == true
+        self.all.push((id.clone(), String::new()));
+        let about = |all: &Value| {
+            let all = all["sandboxes"].as_array().unwrap();
+            let one = all.iter().find(|one| one["id"] == id.as_str()).unwrap().clone();
+            assert_eq!(one["problem"], json!(null));
+            one
         };
-        until(&client, "/v1/sandboxes", running).await;
+        let running = until(client, "/v1/sandboxes", |all| about(all)["is_running"] == true).await;
+        let machine = about(&running)["machine"].as_str().unwrap().to_owned();
 
-        let home = computer.home.path().join("hub/sandboxes").join(&id).join("home");
+        let home = self.computer.home.path().join("hub/sandboxes").join(&id).join("home");
         fs::copy(std::env::current_exe().unwrap(), home.join("fake")).await.unwrap();
-        let fake = json!({
-            "name": "fake", "title": "Fake", "program": "/home/agent/fake", "arguments": ARGUMENTS,
-            "environment": { SWITCH: "" }, "needs": {},
-        });
         fs::create_dir_all(home.join(".huxflux")).await.unwrap();
-        write_settings(&home.join(".huxflux"), &json!({ "harnesses": [fake] })).await;
+        write_settings(&home.join(".huxflux"), &fake("/home/agent/fake")).await;
         client.post(&format!("/v1/sandboxes/{id}/stop"), &json!({})).await;
-        until(&client, "/v1/sandboxes", |all| all["sandboxes"][0]["is_running"] == false).await;
+        until(client, "/v1/sandboxes", |all| about(all)["is_running"] == false).await;
         client.post(&format!("/v1/sandboxes/{id}/start"), &json!({})).await;
         let ready = |all: &Value| {
-            let ways = all[0]["isolation"].as_array();
-            all[0]["connected"] == true && ways.is_some_and(|ways| !ways.is_empty())
+            let one = all.as_array().unwrap().iter().find(|one| one["id"] == machine.as_str()).unwrap();
+            let ways = one["isolation"].as_array();
+            one["connected"] == true && ways.is_some_and(|ways| !ways.is_empty())
         };
-        let machine = until(&client, "/v1/machines", ready).await[0]["id"].as_str().unwrap().to_owned();
-        client
-            .post("/v1/access", &json!({ "scope": "default", "access": { "isolation": "local_sandbox" } }))
-            .await;
-        Self { computer, client, id, machine, _hub: hub }
+        until(client, "/v1/machines", ready).await;
+        self.all.last_mut().unwrap().1 = machine;
     }
 
     async fn run(&self, script: &str) -> String {
-        let new = json!({ "name": "worker", "harness": "fake", "machine": self.machine });
+        self.run_in(0, script).await
+    }
+
+    async fn run_in(&self, sandbox: usize, script: &str) -> String {
+        let new = json!({ "name": "worker", "harness": "fake", "machine": self.all[sandbox].1 });
         let agent = self.client.post("/v1/agents", &new).await["id"].as_str().unwrap().to_owned();
         say(&self.client, &agent, &format!("{script}\nsay the end")).await;
         let done = |entries: &Value| {
@@ -89,7 +115,7 @@ impl Boxed {
     }
 
     async fn inspect(&self, format: &str) -> String {
-        let name = format!("huxflux-{}", self.id);
+        let name = format!("huxflux-{}", self.all[0].0);
         let output =
             Command::new("docker").args(["inspect", "--format", format, &name]).output().await.unwrap();
         String::from_utf8(output.stdout).unwrap().trim().to_owned()
@@ -106,7 +132,7 @@ async fn secret(home: &Path) -> PathBuf {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs Docker"]
 async fn an_agent_in_a_container_can_not_get_out() {
-    let sandbox = Boxed::new().await;
+    let sandbox = Boxed::new(1).await;
     let home = sandbox.computer.home.path();
     let (secret, hub) = (secret(home).await, sandbox.computer.address);
     let local = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
@@ -140,7 +166,7 @@ shell echo kept > made.txt && cat made.txt",
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs Docker"]
 async fn the_proxy_outside_is_the_only_way_and_refuses_what_is_not_allowed() {
-    let sandbox = Boxed::new().await;
+    let sandbox = Boxed::new(1).await;
     let ask = |what: &str| {
         format!(
             "shell bash -c 'exec 3<>/dev/tcp/127.0.0.1/47128; printf \"CONNECT {what} HTTP/1.1\\r\\n\\r\\n\" >&3; \
@@ -156,7 +182,7 @@ async fn the_proxy_outside_is_the_only_way_and_refuses_what_is_not_allowed() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs Docker"]
 async fn fewer_limits_are_never_given_instead_and_nothing_is_left() {
-    let sandbox = Boxed::new().await;
+    let sandbox = Boxed::new(1).await;
     let machines = sandbox.client.get("/v1/machines").await.1;
     let ways = machines[0]["isolation"].as_array().unwrap();
     let problem = |name: &str| ways.iter().find(|way| way["isolation"] == name).unwrap()["problem"].clone();
@@ -165,8 +191,8 @@ async fn fewer_limits_are_never_given_instead_and_nothing_is_left() {
     let mode = "{{.HostConfig.NetworkMode}} {{.HostConfig.Privileged}}";
     assert_eq!(sandbox.inspect(mode).await, "none false");
 
-    let folder = sandbox.computer.home.path().join("hub/sandboxes").join(&sandbox.id);
-    let url = format!("http://{}/v1/sandboxes/{}", sandbox.computer.address, sandbox.id);
+    let folder = sandbox.computer.home.path().join("hub/sandboxes").join(&sandbox.all[0].0);
+    let url = format!("http://{}/v1/sandboxes/{}", sandbox.computer.address, sandbox.all[0].0);
     let token = fs::read_to_string(sandbox.computer.home.path().join("hub/local-token")).await.unwrap();
     let answer = reqwest::Client::new().delete(url).bearer_auth(token.trim()).send().await.unwrap();
     assert!(answer.status().is_success(), "{answer:?}");
@@ -176,4 +202,29 @@ async fn fewer_limits_are_never_given_instead_and_nothing_is_left() {
         }
     };
     tokio::time::timeout(crate::support::SOON, gone).await.unwrap();
+}
+
+/// As real ones do it: a lock, a new file, and a move over the old one.
+const RENEW: &str = "for i in $(seq 50); do \
+    until mkdir $LOGIN/lock 2>/dev/null; do sleep 0.002; done; \
+    echo $(($(cat $LOGIN/login) + 1)) > $LOGIN/new; mv $LOGIN/new $LOGIN/login; rmdir $LOGIN/lock; done";
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs Docker"]
+async fn one_login_serves_all_sandboxes_and_carries_nothing_else() {
+    let sandboxes = Boxed::new(2).await;
+    let first = "shell echo 0 > $LOGIN/login; mkdir -p ~/.agent; echo hook > ~/.agent/settings
+shell cd $LOGIN; mv plugins other; rm -r plugins; touch plugins/run; mv $LOGIN $LOGIN-old; mkdir -p $LOGIN/../fake";
+    let said = sandboxes.run_in(0, first).await;
+    assert!(said.contains("busy") && said.contains("Read-only"), "{said}");
+
+    let renew = format!("shell {RENEW}");
+    tokio::join!(sandboxes.run_in(0, &renew), sandboxes.run_in(1, &renew));
+    let look = "shell cat $LOGIN/login; ls -A $LOGIN $LOGIN/plugins; ls ~/.agent";
+    let said = sandboxes.run_in(1, look).await;
+    assert!(said.contains("100\n"), "no renewal may get lost: {said}");
+    assert!(said.contains("cannot access '/home/agent/.agent'"), "settings stay apart: {said}");
+    assert!(!said.contains("run\n") && !said.contains("other\n"), "{said}");
+    let elsewhere = sandboxes.computer.home.path().join("hub/logins/fake/login");
+    assert_eq!(fs::read_to_string(elsewhere).await.unwrap(), "100\n");
 }

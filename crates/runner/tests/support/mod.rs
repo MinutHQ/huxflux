@@ -48,6 +48,7 @@ pub(crate) fn fake(name: &str, quirks: &str) -> Harness {
         tools: ToolsAs::Mcp,
         questions: Questions { small_models: vec!["small".into()], ..Questions::default() },
         needs: Some(huxflux_harness::Needs::default()),
+        shared_login: None,
     }
 }
 

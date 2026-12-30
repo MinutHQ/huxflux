@@ -8,7 +8,7 @@ use crate::{
     tools::with_tools,
 };
 use huxflux_agents::NewAgent;
-use huxflux_harness::{Harness, Needs, OwnFolder};
+use huxflux_harness::{Harness, LoginAt, Needs, OwnFolder, SharedLogin};
 use huxflux_hux::{INSIDE, run_inside};
 use huxflux_kernel::AgentId;
 use huxflux_policy::{Caller::User, Scope};
@@ -148,6 +148,49 @@ async fn in_a_sandbox_only_its_own_limits_are_accepted() {
         let outcome = machine.outcome(agent).await;
         assert_eq!(outcome, ("failed".into(), Some("limits_unavailable".into())), "{isolation:?}");
     }
+}
+
+#[tokio::test]
+async fn in_a_sandbox_the_login_is_shared_and_nothing_else() {
+    let shared =
+        |at| SharedLogin { at, environment: [("KEEP".into(), "file".into())].into(), closed: Vec::new() };
+    let moved =
+        Harness { shared_login: Some(shared(LoginAt::Variable("LOGIN_AT".into()))), ..fake("moved", "") };
+    let linked =
+        Harness { shared_login: Some(shared(LoginAt::Link(".mine/login".into()))), ..fake("linked", "") };
+    let machine = with_tools("", |setup| {
+        limits(setup);
+        setup.in_sandbox = true;
+        setup.user_home = setup.home.join("user");
+        setup.logins = Some(setup.home.join("logins"));
+        for one in [&moved, &linked] {
+            harness(setup, one);
+        }
+    })
+    .await;
+    limit(&machine.hub, Isolation::LocalSandbox).await;
+    let (home, logins) = (machine.setup.user_home.clone(), machine.setup.logins.clone().unwrap());
+    fs::create_dir_all(logins.join("linked")).await.unwrap();
+    fs::create_dir_all(logins.join("moved")).await.unwrap();
+    let start =
+        async |name: &str| machine.try_create(NewAgent { harness: name.into(), ..machine.new_agent() }).await;
+
+    let agent = start("moved").await;
+    let said_there = said(&machine, agent, "shell echo $LOGIN_AT $KEEP").await;
+    assert!(said_there.contains(&format!("{} file", logins.join("moved").display())), "{said_there}");
+
+    let agent = start("linked").await;
+    let file = home.join(".mine/login");
+    let save = format!("shell echo new > {}", file.display());
+    said(&machine, agent, &save).await;
+    assert_eq!(fs::read_to_string(logins.join("linked/login")).await.unwrap(), "new\n");
+    assert!(!logins.join("moved/login").exists());
+    // Signing out removes the link. A login that the user makes only for this sandbox stays.
+    fs::remove_file(&file).await.unwrap();
+    fs::write(&file, "own").await.unwrap();
+    said(&machine, start("linked").await, &save).await;
+    assert_eq!(fs::read_to_string(&file).await.unwrap(), "new\n");
+    assert!(!fs::symlink_metadata(&file).await.unwrap().is_symlink());
 }
 
 #[tokio::test]

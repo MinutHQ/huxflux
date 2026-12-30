@@ -4,4 +4,5 @@
 mod docker_command;
 mod docker_kind;
 
+pub use docker_command::{LOGINS, Login};
 pub use docker_kind::{Docker, Exits, Opened, Program};

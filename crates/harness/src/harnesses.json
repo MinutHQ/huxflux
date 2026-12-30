@@ -4,6 +4,14 @@
     "title": "Claude",
     "install": "curl -fsSL https://claude.ai/install.sh | bash",
     "sign_in": "claude auth login",
+    "shared_login": {
+      "at": {
+        "variable": "CLAUDE_SECURESTORAGE_CONFIG_DIR"
+      },
+      "closed": [
+        "plugins"
+      ]
+    },
     "uses": {
       "program": "claude",
       "variable": "CLAUDE_CODE_EXECUTABLE"
@@ -92,6 +100,11 @@
     "title": "Codex",
     "install": "npm install -g @openai/codex",
     "sign_in": "codex login",
+    "shared_login": {
+      "at": {
+        "link": ".codex/auth.json"
+      }
+    },
     "uses": {
       "program": "codex",
       "variable": "CODEX_PATH"
@@ -230,6 +243,15 @@
     "title": "Gemini",
     "install": "npm install -g @google/gemini-cli",
     "sign_in": "gemini",
+    "shared_login": {
+      "at": {
+        "link": ".gemini/gemini-credentials.json"
+      },
+      "environment": {
+        "GEMINI_FORCE_ENCRYPTED_FILE_STORAGE": "true",
+        "GEMINI_FORCE_FILE_STORAGE": "true"
+      }
+    },
     "program": "gemini",
     "arguments": [
       "--acp"

@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::Context;
-use huxflux_docker::{Docker, Exits, Opened, Program};
+use huxflux_docker::{Docker, Exits, LOGINS, Opened, Program};
 use huxflux_kernel::Result;
 use huxflux_protocol::Host;
 use huxflux_sandbox::{Credential, Exit, Rules};
@@ -17,6 +17,8 @@ use crate::cli_settings::{Settings, url};
 
 /// Set in a sandbox, where agents need no further limits.
 pub(crate) const IN_SANDBOX: &str = "HUXFLUX_SANDBOX";
+/// Where the logins are that all sandboxes share.
+pub(crate) const SHARED_LOGINS: &str = "HUXFLUX_LOGINS";
 
 struct Ways {
     hub: SocketAddr,
@@ -61,6 +63,7 @@ impl Exits for Ways {
         let exit = Exit::open(rules, self.hub, folder, seen_at, Path::new(home), &command).await?;
         let mut environment = exit.environment.clone();
         environment.insert(IN_SANDBOX.into(), "local".into());
+        environment.insert(SHARED_LOGINS.into(), LOGINS.into());
         Ok(Opened { environment, keep: Box::new(exit) })
     }
 }
@@ -75,6 +78,8 @@ pub(crate) async fn kinds(settings: &Settings, address: SocketAddr) -> anyhow::R
         docker: "docker".into(),
         user: owner(&home).await?,
         folder: home.join("sandboxes"),
+        logins: settings.shared_logins(),
+        logins_folder: home.join("logins"),
         programs: program.parent().map(PathBuf::from).unwrap_or_default(),
     };
     let ways = Ways { hub, harnesses: settings.harness_hosts() };

@@ -8,6 +8,7 @@ use std::{
 
 use anyhow::Context;
 use clap::{Parser, Subcommand, ValueEnum};
+use huxflux_docker::Login;
 use huxflux_harness::Harnesses;
 use huxflux_hub::Limits;
 use huxflux_kernel::Token;
@@ -18,7 +19,10 @@ use serde::Deserialize;
 use tokio::sync::watch;
 use url::Url;
 
-use crate::{cli_api::http_client, cli_sandboxes::IN_SANDBOX};
+use crate::{
+    cli_api::http_client,
+    cli_sandboxes::{IN_SANDBOX, SHARED_LOGINS},
+};
 
 const DEFAULT_ADDRESS: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 4380);
 
@@ -185,12 +189,22 @@ impl Settings {
         // The hub's database and its keys are there too.
         setup.private = vec![self.home.clone()];
         setup.in_sandbox = var_os(IN_SANDBOX).is_some();
+        setup.logins = var_os(SHARED_LOGINS).map(PathBuf::from);
         // Missing only if someone copied `huxflux` alone. Agents that need it then say so.
         if program.is_file() {
             setup.restricted = Some(self.restricted(program.clone()));
             setup.hux = Some(huxflux_runner::Hux { program, http });
         }
         Ok(setup)
+    }
+
+    /// Of the coding agents that can share only their login.
+    pub(crate) fn shared_logins(&self) -> Vec<Login> {
+        let login = |harness: &huxflux_harness::Harness| {
+            let closed = harness.shared_login.as_ref()?.closed.clone();
+            Some(Login { name: harness.name.clone(), closed })
+        };
+        self.harnesses.all().filter_map(login).collect()
     }
 
     /// The services that the known coding agents need.

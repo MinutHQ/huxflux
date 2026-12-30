@@ -37,6 +37,32 @@ pub struct Harness {
     /// What it has to reach when it runs with limits. Without this, it only runs without them.
     #[serde(default)]
     pub needs: Option<Needs>,
+    /// How sandboxes can share its login. Without this, the user signs in to each. Never set it for a harness that
+    /// runs commands from its login file, or whose settings can't stay apart.
+    #[serde(default)]
+    pub shared_login: Option<SharedLogin>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SharedLogin {
+    pub at: LoginAt,
+    /// Makes it keep the login there.
+    #[serde(default)]
+    pub environment: BTreeMap<String, String>,
+    /// Folders next to its login that it would read for something else. They stay empty in every sandbox.
+    #[serde(default)]
+    pub closed: Vec<String>,
+}
+
+/// Huxflux only says where the login is, and never reads it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoginAt {
+    /// An environment variable that moves the login to another folder, and nothing else.
+    Variable(String),
+    /// Its login file, by its path in the user's home. Only if it still saves to the same file through a link.
+    Link(String),
 }
 
 /// Everything else on the machine is hidden from an agent with limits.
@@ -139,6 +165,10 @@ async fn can_run(path: &Path) -> bool {
     data.is_file() && is_allowed
 }
 
+fn is_name(text: &str) -> bool {
+    !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
 /// The harnesses on this machine.
 #[derive(Clone, Debug)]
 pub struct Harnesses(BTreeMap<String, Harness>);
@@ -158,6 +188,12 @@ impl Harnesses {
             let is_plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
             if harness.name.is_empty() || !harness.name.chars().all(is_plain) || harness.program.is_empty() {
                 let text = format!("\"{}\" needs a program, and a name of a-z, 0-9 and -.", harness.name);
+                return Err(Error::invalid("invalid_harness", text));
+            }
+            // They become paths outside of the sandbox.
+            let shared = harness.shared_login.iter();
+            if let Some(name) = shared.flat_map(|login| &login.closed).find(|name| !is_name(name)) {
+                let text = format!("\"{name}\" in {} must be the name of a folder.", harness.name);
                 return Err(Error::invalid("invalid_harness", text));
             }
             self.0.insert(harness.name.clone(), harness);

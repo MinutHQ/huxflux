@@ -7,7 +7,7 @@ use std::{
     },
 };
 
-use huxflux_docker::{Docker, Exits, Opened, Program};
+use huxflux_docker::{Docker, Exits, Login, Opened, Program};
 use huxflux_kernel::{Error, Result, SandboxId, Token};
 use huxflux_protocol::Limits;
 use huxflux_sandboxes::{Blueprint, Found, SandboxKind};
@@ -72,6 +72,8 @@ impl World {
             docker: program,
             folder: folder.path().join("sandboxes"),
             programs: folder.path().into(),
+            logins: vec![Login { name: "claude".into(), closed: vec!["plugins".into()] }],
+            logins_folder: folder.path().join("logins"),
             user: (1000, 1000),
         };
         let docker = Docker::new(program, Box::new(Counted(Arc::clone(&open))));
@@ -155,4 +157,17 @@ async fn the_user_is_told_what_is_missing() {
         fs::remove_file(world.folder.path().join("docker")).await.unwrap();
         assert!(world.docker.check().await.unwrap_err().contains("Install Docker"));
     }
+}
+
+#[tokio::test]
+async fn a_link_that_an_agent_put_into_the_shared_folder_is_not_followed() {
+    let world = World::new().await;
+    world.docker.start(&world.blueprint).await.unwrap();
+    let closed = world.folder.path().join("logins/claude/plugins");
+    assert!(closed.is_dir() && world.folder.path().join("logins/.empty").is_dir());
+    fs::remove_dir(&closed).await.unwrap();
+    fs::symlink("/etc", &closed).await.unwrap();
+    let error = world.docker.start(&world.blueprint).await.unwrap_err();
+    assert!(error.message().contains("isn't a folder"), "{error}");
+    assert_eq!(world.open(), 0);
 }

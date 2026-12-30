@@ -11,7 +11,9 @@ mod harness_session;
 mod harness_transcript;
 
 pub use harness_ask::{Answer, ask};
-pub use harness_definition::{Harness, Harnesses, Needs, OwnFolder, Questions, ToolsAs, Uses};
+pub use harness_definition::{
+    Harness, Harnesses, LoginAt, Needs, OwnFolder, Questions, SharedLogin, ToolsAs, Uses,
+};
 pub use harness_message::{AttachedFile, Message};
 pub use harness_opening::{Launch, Start, ToolServer};
 pub use harness_session::{Added, Session};

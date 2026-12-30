@@ -96,13 +96,15 @@ impl Terminals {
             more_folders: Vec::new(),
         };
         let limited = self.tools.limit_terminal(&limits, spot, script.as_deref()).await?;
-        let (mut command, shell) = match &limited {
-            Some(ready) => {
-                let mut command = Command::new(&ready.program);
-                command.args(&ready.arguments).env_clear().envs(&ready.environment);
-                (command, PathBuf::from(LIMITED_SHELL))
-            }
-            None => (self.own_shell(script.as_deref()), self.tools.setup.shell.clone()),
+        let (mut command, shell) = if let Some(ready) = &limited {
+            let mut command = Command::new(&ready.program);
+            command.args(&ready.arguments).env_clear().envs(&ready.environment);
+            (command, PathBuf::from(LIMITED_SHELL))
+        } else {
+            let mut command = self.own_shell(script.as_deref());
+            // The user signs in there.
+            command.envs(self.tools.setup.share_logins(self.tools.setup.harnesses.all()).await?);
+            (command, self.tools.setup.shell.clone())
         };
         command.current_dir(&place.workspace.folder);
         let is_limited = limited.is_some();

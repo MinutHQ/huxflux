@@ -2268,6 +2268,128 @@
         }
       }
     },
+    "/v1/remote": {
+      "get": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "Get whether the hub can be reached from anywhere, and how.",
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Remote"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "Choose the relay that makes the hub reachable from anywhere.",
+        "operationId": "set_relay",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseRelay"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/remote/key": {
+      "post": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "Let the app that asks connect from anywhere too.",
+        "operationId": "key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/remote/links": {
+      "post": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "Create a link that adds an app from anywhere. It works once, for ten minutes.",
+        "operationId": "link",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingLink"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/repositories": {
       "get": {
         "tags": [
@@ -3317,6 +3439,18 @@
           "waiting_for_reset",
           "unreachable"
         ]
+      },
+      "AddKey": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/PublicKey",
+            "description": "The public key that this app made for itself."
+          }
+        }
       },
       "AddedDevice": {
         "type": "object",
@@ -5710,6 +5844,23 @@
           }
         }
       },
+      "PairingLink": {
+        "type": "object",
+        "required": [
+          "link",
+          "expires_at_ms"
+        ],
+        "properties": {
+          "expires_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "link": {
+            "type": "string",
+            "description": "Show it as a QR code. Whoever sees it can add one app."
+          }
+        }
+      },
       "PassOn": {
         "type": "object",
         "required": [
@@ -6194,6 +6345,10 @@
             }
           }
         ]
+      },
+      "PublicKey": {
+        "type": "string",
+        "description": "Who an app or a hub is. Public, and never changes."
       },
       "Publication": {
         "type": "object",
@@ -6752,6 +6907,92 @@
             "description": "When the list last changed or was read in full. Missing if that never happened."
           }
         }
+      },
+      "Remote": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RemoteState"
+          },
+          {
+            "type": "object",
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "hub": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Where apps find this hub at the relay."
+              },
+              "key": {
+                "$ref": "#/components/schemas/PublicKey",
+                "description": "Shows an app that it is this hub that answers."
+              },
+              "relay": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "RemoteState": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The hub can be reached only in its own network.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "off"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It keeps trying.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "problem": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "connecting"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "connected"
+                ]
+              }
+            }
+          }
+        ]
       },
       "RemoveWorkspace": {
         "type": "object",
@@ -7405,6 +7646,54 @@
                 }
               }
             }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Remote": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RemoteState"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "hub": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Where apps find this hub at the relay."
+                  },
+                  "key": {
+                    "$ref": "#/components/schemas/PublicKey",
+                    "description": "Shows an app that it is this hub that answers."
+                  },
+                  "relay": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            ]
           },
           "seq": {
             "type": "integer",
@@ -9526,6 +9815,18 @@
           "waiting": {
             "type": "boolean",
             "description": "The user chose to wait. Otherwise the user is asked."
+          }
+        }
+      },
+      "UseRelay": {
+        "type": "object",
+        "properties": {
+          "relay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as `https://relay.example.com`. Without one, the hub can be reached only in its own network."
           }
         }
       },

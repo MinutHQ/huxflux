@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use anyhow::{Context, ensure};
 use futures_util::{SinkExt, StreamExt};
-use huxflux_kernel::{Service, Token};
+use huxflux_kernel::{Retry, Service, Token};
 use huxflux_protocol::{HubMessage, RunnerMessage};
 use huxflux_runner::{Channel, Ended, Runner, Timing};
 use reqwest::{
@@ -26,7 +26,6 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     cli_api::{HubApi, explain},
     cli_pairing::Pairing,
-    cli_retry::Retry,
     cli_settings::Settings,
 };
 

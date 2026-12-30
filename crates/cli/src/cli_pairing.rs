@@ -1,13 +1,13 @@
 use std::{io::ErrorKind, path::PathBuf};
 
 use anyhow::{Context, bail};
-use huxflux_kernel::Token;
+use huxflux_kernel::{Token, is_this_computer};
 use serde::{Deserialize, Serialize};
 use tokio::{fs, io::AsyncWriteExt, sync::watch};
 use url::Url;
 
 use crate::{
-    cli_api::{HubApi, is_this_computer},
+    cli_api::HubApi,
     cli_settings::{Device, Settings},
 };
 

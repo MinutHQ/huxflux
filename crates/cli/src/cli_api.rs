@@ -1,7 +1,8 @@
-use std::{io::ErrorKind, net::IpAddr, time::Duration};
+use std::{io::ErrorKind, time::Duration};
 
 use anyhow::{Context, bail};
 use huxflux_hub::local_token_file;
+use huxflux_kernel::is_this_computer;
 use reqwest::{Client, Method, RequestBuilder, Response, redirect::Policy};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -22,6 +23,11 @@ pub(crate) struct HubApi {
 #[derive(Debug, Deserialize)]
 struct Created {
     code: String,
+}
+
+#[derive(Deserialize)]
+struct CreatedLink {
+    link: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -91,7 +97,21 @@ impl HubApi {
         Ok(paired.token)
     }
 
+    /// A link that adds an app from anywhere.
+    pub(crate) async fn create_link(&self) -> anyhow::Result<String> {
+        let created: CreatedLink = self.post("v1/remote/links", &json!({})).await?;
+        Ok(created.link)
+    }
+
+    pub(crate) async fn use_relay(&self, relay: Option<String>) -> anyhow::Result<()> {
+        self.send("v1/remote", &json!({ "relay": relay })).await.map(drop)
+    }
+
     async fn post<T: DeserializeOwned>(&self, path: &str, content: &Value) -> anyhow::Result<T> {
+        Ok(self.send(path, content).await?.json().await?)
+    }
+
+    async fn send(&self, path: &str, content: &Value) -> anyhow::Result<Response> {
         let mut request = self.request(Method::POST, path).timeout(PATIENCE).json(content);
         if let Some(token) = &self.token {
             request = request.bearer_auth(token);
@@ -100,7 +120,7 @@ impl HubApi {
         if !response.status().is_success() {
             bail!(explain(response).await);
         }
-        Ok(response.json().await?)
+        Ok(response)
     }
 
     pub(crate) fn request(&self, method: Method, path: &str) -> RequestBuilder {
@@ -116,27 +136,9 @@ pub(crate) async fn explain(response: Response) -> String {
     }
 }
 
-pub(crate) fn is_this_computer(hub: &Url) -> bool {
-    let host = hub.host_str().unwrap_or_default().trim_matches(['[', ']']);
-    host == "localhost" || host.parse::<IpAddr>().is_ok_and(|address| address.is_loopback())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_proxy_is_not_used_for_this_computer() {
-        for (hub, expected) in [
-            ("http://127.0.0.1:4380", true),
-            ("http://[::1]:4380", true),
-            ("http://localhost", true),
-            ("https://hub.example.com", false),
-            ("http://192.168.1.2:4380", false),
-        ] {
-            assert_eq!(is_this_computer(&hub.parse().unwrap()), expected, "{hub}");
-        }
-    }
 
     #[test]
     fn a_hub_may_be_below_another_address() {

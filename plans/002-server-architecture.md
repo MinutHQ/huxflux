@@ -452,7 +452,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 
 | Later | What |
 |---|---|
-| **Away from the computer** | "Needs you", phone notifications, remote access through a relay |
+| **Away from the computer** | "Needs you", phone notifications, remote access through a [relay](../crates/remote/README.md) |
 | **Safe places to run** | Restricted process, credentials set up once, local sandbox with Docker. See [008](./008-access-and-sandboxes.md). |
 | **Working in a workspace** | File browser, terminal, setup script, app preview, buttons to commit, push and open a pull request |
 | **Tokens** | Tokens per turn with the part from the cache, and usage per account |

@@ -10,6 +10,7 @@ const HUB_SIDE: &[&str] = &[
     // An open protocol that others use too, so it may not depend on anything of ours.
     "openartifacts",
     "kernel",
+    "tunnel",
     "protocol",
     "store",
     "web",
@@ -27,6 +28,7 @@ const HUB_SIDE: &[&str] = &[
     "projects",
     "attention",
     "notifications",
+    "remote",
     "connections",
     // Behind the code host standard, so only the hub may know it.
     "github",
@@ -51,11 +53,14 @@ pub(crate) const FEATURES: &[&str] = &[
     "projects",
     "attention",
     "notifications",
+    "remote",
     "connections",
 ];
 
-/// These run on a user's machine and must never pull in hub code.
+/// These run outside the hub and must never pull in its code.
 const RUNNER_SIDE: &[(&str, &[&str])] = &[
+    // It passes on what it can't read, so there is nothing about the hub that it could need.
+    ("relay", &["kernel"]),
     // It runs in an agent's shell, so it may not know anything that belongs to the user.
     ("hux", &[]),
     ("vcs", &["kernel", "protocol"]),

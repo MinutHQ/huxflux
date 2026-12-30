@@ -7,13 +7,13 @@ const STABLE: Duration = Duration::from_secs(10);
 
 /// How long to wait before trying again: longer each time, and never in step with others.
 #[derive(Debug, Default)]
-pub(crate) struct Retry {
+pub struct Retry {
     failures: u32,
 }
 
 impl Retry {
     /// `worked` is how long the last try went well.
-    pub(crate) fn after(&mut self, worked: Duration) -> Duration {
+    pub fn after(&mut self, worked: Duration) -> Duration {
         if worked >= STABLE {
             self.failures = 0;
         }
@@ -23,7 +23,7 @@ impl Retry {
     }
 
     /// For a failure that trying again soon doesn't solve.
-    pub(crate) fn much_later(&mut self) -> Duration {
+    pub fn much_later(&mut self) -> Duration {
         self.failures = 20;
         self.after(Duration::ZERO)
     }

@@ -714,7 +714,6 @@ dependencies = [
  "anyhow",
  "async-trait",
  "clap",
- "fastrand",
  "futures-util",
  "gethostname",
  "huxflux-harness",
@@ -725,6 +724,7 @@ dependencies = [
  "huxflux-runner",
  "huxflux-testkit",
  "huxflux-tools",
+ "qrcode",
  "reqwest",
  "serde",
  "serde_json",
@@ -842,10 +842,13 @@ dependencies = [
  "huxflux-protocol",
  "huxflux-pulls",
  "huxflux-push",
+ "huxflux-relay",
+ "huxflux-remote",
  "huxflux-store",
  "huxflux-tasks",
  "huxflux-testkit",
  "huxflux-tools",
+ "huxflux-tunnel",
  "huxflux-web",
  "huxflux-workspaces",
  "jiff",
@@ -874,12 +877,14 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "fastrand",
  "getrandom 0.4.4",
  "serde",
  "serde_json",
  "sha2",
  "tokio",
  "tokio-util",
+ "url",
  "utoipa",
  "uuid",
 ]
@@ -1054,6 +1059,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-relay"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "clap",
+ "futures-util",
+ "huxflux-kernel",
+ "huxflux-tunnel",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+]
+
+[[package]]
+name = "huxflux-remote"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "futures-util",
+ "huxflux-access",
+ "huxflux-kernel",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-store",
+ "huxflux-tunnel",
+ "huxflux-web",
+ "hyper",
+ "hyper-util",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tracing",
+ "url",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
 name = "huxflux-runner"
 version = "0.0.0"
 dependencies = [
@@ -1173,6 +1230,25 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "huxflux-tunnel"
+version = "0.0.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.22.1",
+ "futures-util",
+ "huxflux-kernel",
+ "reqwest",
+ "rustls",
+ "serde",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tokio-util",
+ "url",
+ "utoipa",
 ]
 
 [[package]]
@@ -1845,6 +1921,12 @@ checksum = "00f528c9ee4b908f08eb962dc889d0131b4f10de6eecd9e83c18fbaee1bef229"
 dependencies = [
  "unicode-ident",
 ]
+
+[[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quinn"

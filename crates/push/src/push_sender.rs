@@ -1,9 +1,8 @@
-use std::{net::IpAddr, time::Duration};
+use std::time::Duration;
 
 use huxflux_kernel::{Error, Result};
 use huxflux_notifications::Failure;
 use reqwest::{Client, RequestBuilder, Response, StatusCode, header::RETRY_AFTER, redirect::Policy};
-use url::{Host, Url};
 
 const LONGEST: Duration = Duration::from_secs(6);
 
@@ -43,35 +42,4 @@ fn wait(response: &Response) -> Option<i64> {
 
 pub(crate) fn invalid(message: &str) -> Error {
     Error::invalid("invalid_address", message)
-}
-
-/// Only encrypted, except to this computer.
-pub(crate) fn is_safe(url: &Url) -> bool {
-    let is_local = match url.host() {
-        Some(Host::Domain(name)) => name == "localhost",
-        Some(Host::Ipv4(address)) => IpAddr::V4(address).is_loopback(),
-        Some(Host::Ipv6(address)) => IpAddr::V6(address).is_loopback(),
-        None => false,
-    };
-    url.scheme() == "https" || (url.scheme() == "http" && is_local)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn addresses_are_encrypted_or_on_this_computer() {
-        for (url, expected) in [
-            ("https://push.example/1", true),
-            ("http://127.0.0.1:8080/1", true),
-            ("http://[::1]/1", true),
-            ("http://localhost/1", true),
-            ("http://push.example/1", false),
-            ("http://localhost.example/1", false),
-            ("ftp://127.0.0.1/1", false),
-        ] {
-            assert_eq!(is_safe(&Url::parse(url).unwrap()), expected, "{url}");
-        }
-    }
 }

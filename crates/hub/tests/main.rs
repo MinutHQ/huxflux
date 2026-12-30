@@ -9,5 +9,6 @@ mod needs_you;
 mod notifications;
 mod policy;
 mod projects;
+mod remote;
 mod support;
 mod tasks;

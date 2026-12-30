@@ -4,7 +4,6 @@ mod cli_api;
 mod cli_link;
 mod cli_pairing;
 mod cli_processes;
-mod cli_retry;
 mod cli_settings;
 
 use std::io::stderr;
@@ -35,6 +34,12 @@ fn main() -> anyhow::Result<()> {
     result
 }
 
+/// Two rows of the code in each line, dark on light in most terminals.
+fn qr_code(text: &str) -> anyhow::Result<String> {
+    let code = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::L)?;
+    Ok(code.render::<qrcode::render::unicode::Dense1x2>().build())
+}
+
 #[expect(clippy::print_stdout, reason = "for the user, and for the process that started this one")]
 async fn run(arguments: Arguments) -> anyhow::Result<()> {
     let settings = Settings::load(&arguments).await?;
@@ -57,6 +62,15 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
         Command::Pair { device } => {
             let code = HubApi::on_this_computer(&settings).await?.create_code(device).await?;
             println!("{code}");
+            Ok(())
+        }
+        Command::Remote { relay } => {
+            let hub = HubApi::on_this_computer(&settings).await?;
+            if let Some(relay) = relay {
+                return hub.use_relay(Some(relay).filter(|relay| relay != "off")).await;
+            }
+            let link = hub.create_link().await?;
+            println!("{}\n{link}", qr_code(&link)?);
             Ok(())
         }
         Command::Openapi => {

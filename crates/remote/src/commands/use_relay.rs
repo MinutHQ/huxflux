@@ -1,0 +1,32 @@
+use huxflux_kernel::{Result, Token};
+use huxflux_policy::Caller;
+use huxflux_store::{NewEvent, Tx};
+use serde_json::json;
+
+use crate::{
+    remote_model::{Relay, check_url},
+    remote_store,
+};
+
+pub(crate) const RELAY_SET: &str = "remote.relay_set";
+
+/// `None` ends all access from elsewhere at once. Another relay gets another token, and never the old one.
+pub fn use_relay(tx: &mut Tx<'_>, caller: Caller, url: Option<&str>) -> Result<()> {
+    caller.require_user()?;
+    let url = url.map(check_url).transpose()?;
+    let before = remote_store::relay(tx.connection())?;
+    if before.as_ref().map(|relay| &relay.url) == url.as_ref() {
+        return Ok(());
+    }
+    let relay = match url {
+        Some(url) => Some(Relay { url, token: Token::generate("hub")?.reveal().to_owned() }),
+        None => None,
+    };
+    remote_store::save_relay(tx.connection(), relay.as_ref())?;
+    tx.publish(NewEvent {
+        topic: "remote".into(),
+        kind: RELAY_SET,
+        actor: Some(caller.name()),
+        data: json!({ "relay": relay.map(|relay| relay.url) }),
+    })
+}

@@ -1,13 +1,16 @@
 //! IDs, errors, lifecycles, secrets, and the form of agents' settings. Depends on no other Huxflux crate.
 
+mod address;
 mod error;
 mod file_hash;
 mod ids;
 mod name;
+mod retry;
 mod secret;
 mod service;
 mod setting;
 
+pub use address::{is_protected, is_this_computer};
 pub use error::{Error, ErrorKind, Result};
 pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{
@@ -16,6 +19,7 @@ pub use ids::{
     TurnId, WorkspaceId,
 };
 pub use name::check_name;
+pub use retry::Retry;
 pub use secret::{Token, hash_secret, random};
 pub use service::{Service, Supervisor};
 pub use setting::{check_setting, find_setting};

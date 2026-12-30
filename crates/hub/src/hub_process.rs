@@ -1,6 +1,7 @@
 use std::{fs::File, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use anyhow::Context;
+use huxflux_access::Attempts;
 use huxflux_agents::{AgentsListener, UsageService, is_active};
 use huxflux_attention::AttentionService;
 use huxflux_files::{Files, Limits};
@@ -9,16 +10,18 @@ use huxflux_machines::{Timing, disconnect_all};
 use huxflux_notifications::{NotificationsService, Ways};
 use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
+use huxflux_remote::Remote;
 use huxflux_store::{Store, StoreService};
 use huxflux_tasks::TasksListener;
 use huxflux_tools::{Tool, Tools, offer_tools};
+use huxflux_tunnel::Identity;
 use huxflux_web::Web;
 use huxflux_workspaces::Viewers;
 use tokio::{net::TcpListener, time::sleep};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    hub_api::{self, Outside},
+    hub_api::{self, Parts},
     hub_home,
     hub_upkeep::Upkeep,
 };
@@ -46,7 +49,7 @@ pub struct Hub {
     service: StoreService,
     files: Files,
     tools: Vec<Box<dyn Tool>>,
-    outside: Outside,
+    parts: Parts,
     _lock: File,
 }
 
@@ -67,6 +70,7 @@ impl Hub {
             huxflux_tasks::MIGRATIONS,
             huxflux_projects::MIGRATIONS,
             huxflux_notifications::MIGRATIONS,
+            huxflux_remote::MIGRATIONS,
         ];
         let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
         let files = Files::open(&settings.home.join("files"), settings.files)?;
@@ -74,6 +78,11 @@ impl Hub {
             .await
             .with_context(|| format!("listen on {}", settings.listen))?;
         let address = listener.local_addr()?;
+        let attempts = Arc::new(Attempts::default());
+        let failed = |error: huxflux_kernel::Error| anyhow::anyhow!("{error}");
+        let key = hub_home::key(&settings.home, "remote-key", Identity::generate).await?;
+        let remote = Remote::new(Identity::new(&key).map_err(failed)?, Arc::clone(&attempts));
+        let parts = Parts { hosts: CodeHosts::default(), ways: Ways::default(), remote, attempts };
         Ok(Self {
             settings,
             address,
@@ -82,7 +91,7 @@ impl Hub {
             service,
             files,
             tools: own_tools(),
-            outside: Outside::default(),
+            parts,
             _lock: lock,
         })
     }
@@ -102,14 +111,14 @@ impl Hub {
     /// Where to look for the pull requests of agents.
     #[must_use]
     pub fn with_code_hosts(mut self, hosts: CodeHosts) -> Self {
-        self.outside.hosts = hosts;
+        self.parts.hosts = hosts;
         self
     }
 
     /// How to notify the user's devices.
     #[must_use]
     pub fn with_ways(mut self, ways: Ways) -> Self {
-        self.outside.ways = ways;
+        self.parts.ways = ways;
         self
     }
 
@@ -120,12 +129,12 @@ impl Hub {
             listener: self.listener,
             files: self.files.clone(),
             tools: Tools::new(self.tools, is_active).map_err(|error| anyhow::anyhow!("{error}"))?,
-            outside: self.outside.clone(),
+            parts: self.parts.clone(),
         };
         let projects = ProjectsService { store: self.store.clone() };
-        let pulls = PullsService { store: self.store.clone(), hosts: self.outside.hosts };
-        let notifications = NotificationsService { store: self.store.clone(), ways: self.outside.ways };
         let usage = UsageService { store: self.store.clone() };
+        let pulls = PullsService { store: self.store.clone(), hosts: self.parts.hosts };
+        let notifications = NotificationsService { store: self.store.clone(), ways: self.parts.ways };
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
@@ -153,7 +162,7 @@ struct Api {
     listener: TcpListener,
     files: Files,
     tools: Tools,
-    outside: Outside,
+    parts: Parts,
 }
 
 #[async_trait::async_trait]
@@ -163,7 +172,7 @@ impl Service for Api {
     }
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
-        let Self { web, home, listener, files, tools, outside } = *self;
+        let Self { web, home, listener, files, tools, parts } = *self;
         let tools = Arc::new(tools);
         let offered = Arc::clone(&tools);
         // Before any machine connects, because a turn that starts takes these with it.
@@ -172,15 +181,17 @@ impl Service for Api {
         web.store.write(disconnect_all).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         web.store.write(Viewers::start).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         hub_home::allow_this_computer(&web.store, &home).await?;
-        let heard = PullsListener { first: AgentsListener::new(files.clone()), hosts: outside.hosts.clone() };
+        let heard = PullsListener { first: AgentsListener::new(files.clone()), hosts: parts.hosts.clone() };
+        let remote = parts.remote.clone();
         let routes = hub_api::routes(
             web.clone(),
             Arc::new(TasksListener(heard)),
             Timing::default(),
             tools,
             files,
-            outside,
+            parts,
         );
+        web.tasks.spawn(huxflux_remote::serve(web.clone(), remote, routes.clone()));
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());
         let stopping = stop.clone();
         let serving = axum::serve(listener, routes).with_graceful_shutdown(async move {

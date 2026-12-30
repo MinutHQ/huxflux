@@ -60,6 +60,11 @@ pub(crate) enum Command {
     },
     /// Create a code that adds a machine or a client to the hub on this computer
     Pair { device: Device },
+    /// Make the hub on this computer reachable from anywhere, or show a QR code that adds an app
+    Remote {
+        /// The address of the relay to use from now on, or `off`
+        relay: Option<String>,
+    },
     /// Print the description of the API
     Openapi,
 }

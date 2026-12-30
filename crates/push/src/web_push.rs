@@ -1,5 +1,5 @@
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
-use huxflux_kernel::{Error, NotificationId, Result};
+use huxflux_kernel::{Error, NotificationId, Result, is_protected};
 use huxflux_notifications::{Address, Content, Failure, Way};
 use jiff::Timestamp;
 use reqwest::{Client, header::AUTHORIZATION};
@@ -9,7 +9,7 @@ use url::Url;
 
 use crate::{
     push_encryption::{DeviceKeys, encrypt},
-    push_sender::{client, invalid, is_safe, send},
+    push_sender::{client, invalid, send},
     push_vapid::HubKey,
 };
 
@@ -96,7 +96,7 @@ impl Way for WebPush {
     fn accept(&self, address: Value) -> Result<Address> {
         let subscription: Subscription = serde_json::from_value(address)
             .map_err(|_| invalid("Send the browser's push subscription as it is."))?;
-        if !is_safe(&subscription.endpoint) {
+        if !is_protected(&subscription.endpoint) {
             return Err(invalid("The address of a push service must start with https."));
         }
         subscription.device_keys()?.check()?;

@@ -1,7 +1,7 @@
 use std::{env::current_exe, process::Stdio, time::Duration};
 
 use anyhow::{Context, bail};
-use huxflux_kernel::{Service, Supervisor};
+use huxflux_kernel::{Retry, Service, Supervisor};
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
     process::{Child, ChildStdout, Command},
@@ -10,7 +10,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::{cli_retry::Retry, cli_settings::Settings};
+use crate::cli_settings::Settings;
 
 /// How long each process gets to stop. Longer than what its own parts get.
 pub(crate) const GRACE: Duration = Duration::from_secs(25);

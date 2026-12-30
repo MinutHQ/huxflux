@@ -14,6 +14,7 @@ mod changes;
 mod code_hosts;
 mod files;
 mod projects;
+mod remote;
 mod restarts;
 mod support;
 mod tasks;

@@ -143,14 +143,14 @@ For artifacts, the user chooses Huxflux's tools, the harness's own, or none. Hux
 
 Tokens belong to the user, and the harness's prompt cache only works while the start of a conversation stays the same.
 
-- **A message is sent exactly as the user wrote it.** A worker gets no instructions from Huxflux.
+- **A message is sent exactly as the user wrote it.** A worker gets no instructions from Huxflux. A test compares everything an agent is given, in new and resumed conversations.
 - **Definitions of the tools for every worker** stay below about 1,000 tokens together. A test checks it.
 - **Nothing already sent is changed.** New information goes at the end.
 - **Nothing that varies goes at the start:** no time, IDs, line or list of workers.
 - **The list of tools stays the same during a conversation** where possible. Becoming a leader can cost one full read of the conversation in harnesses that load all tools at the start.
 - **News for a leader is combined** into one message when something needs it. It never polls.
-- **Tokens are shown per turn,** with the part that came from the cache. Apps warn before a change of model, which makes the new one read everything again.
-- **To measure:** whether ending an idle program costs the cache when it is resumed.
+- **Tokens are shown per turn,** with the part that came from the cache, if the harness reports them. Pi doesn't, and Gemini doesn't for a turn that was stopped. See [usage](../crates/usage/README.md). Apps warn before a change of model, which makes the new one read everything again.
+- **To measure with a real agent:** whether ending an idle program costs the cache when it is resumed. What we send is the same.
 
 ### Changing harness
 

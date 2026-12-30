@@ -294,7 +294,7 @@ Everything that waits for the user is in **one list, "Needs you"**, across all p
 
 ### Limits the hub always enforces
 
-Maximum workers, running at once and in total; budget in money, tokens or time; and which repositories, machines, harnesses and models may be used. At a limit, the project waits and the user is asked.
+Maximum workers, running at once and in total; budget in tokens or time; and which repositories, machines, harnesses and models may be used. At a limit, the project waits and the user is asked. There is no budget in money, because only Claude and Pi report a cost, and with a subscription it isn't what the user pays. Tokens of Pi aren't known, so they can't count.
 
 ## Worked example
 

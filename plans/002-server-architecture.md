@@ -60,6 +60,7 @@ crates/
   machines/          Runners, sandboxes, enrolment
   workspaces/        Repositories and checkouts, as the hub sees them
   agents/            Agents, conversations, turns
+  usage/             Tokens, cost and usage limits, as far as harnesses report them
   workbench/         Files and terminals of a workspace, for the user
   artifacts/         Things agents make for people, stored or live. See 005.
   pulls/             Pull requests, reviews and checks, for any code host
@@ -459,7 +460,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 | **Away from the computer** | "Needs you", phone notifications, remote access through a [relay](../crates/remote/README.md) |
 | **Safe places to run** | Restricted process, credentials set up once, local sandbox with Docker. See [008](./008-access-and-sandboxes.md). |
 | **Working in a workspace** | File browser, terminal, setup script, app preview, buttons to commit, push and open a pull request |
-| **Tokens** | Tokens per turn with the part from the cache, and usage per account |
+| **Tokens** | Tokens per turn with the part from the cache, sums and usage limits. What is possible depends on the harness, see [usage](../crates/usage/README.md). |
 | **Browser control** | Agents test in a browser on their machine, which every client can watch. See [009](./009-browser-control.md). |
 | **Artifacts** | Documents and web pages, then evidence for tasks |
 | **Extension** | Plugins, more code hosts, microVMs, cloud sandboxes, live artifacts, outside agents, Slack, agents that review pull requests |
@@ -502,10 +503,10 @@ Order: the way into the closed network with tests for what stays closed, then th
 
 Headroom changed what was sent to the model. Huxflux never does that. It saves tokens by adding little and keeping the cache working, see [what we add to a conversation](./004-protocols.md#what-we-add-to-a-conversation).
 
-- Tests check the size of our tool definitions, and that nothing already sent is changed.
-- Tokens per turn are recorded, so an increase shows up.
+- Tests check the size of our tool definitions, and that a conversation starts with nothing else and stays the same.
+- Tokens per turn are recorded where the harness reports them.
 - A copied chat keeps the same start where the harness supports it, so the cache can be reused.
-- Images are made smaller to the size the model uses before they are sent, and the original is kept.
+- An image over 3.75 MB is sent as a link to the file, because models refuse larger ones.
 
 The repository rules in `CLAUDE.md` gain a Rust section in step 1, together with the checks that enforce it.
 

@@ -215,7 +215,7 @@ SQLite, with one writer.
 - **Runner:** one task per agent owns that agent's process and state. Nothing else touches it, so it needs no locks, and a failure stays with that agent.
 - **Hub:** requests run in parallel, and only the writer is serial.
 - **Every queue has a maximum size.** A slow client is disconnected and catches up from its last event, rather than growing the hub's memory. A slow writer slows the runner down.
-- **An idle agent costs a database row.** It has no process, timer or watcher.
+- **An idle agent costs a database row** and a watch on its workspace's line. It has no process or timer.
 
 ## Performance budgets
 
@@ -272,6 +272,14 @@ File watching, Git, GitHub, "is it working?" and message queueing have been unre
 
 They share three causes: the same fact kept in several places, important state kept only in memory, and actions marked as done before they are. Each design below removes the cause, and each row above becomes a test in the new server.
 
+### One reliable way to know each thing
+
+- **Each fact has one source of truth.** Version control knows a workspace's line and what was published. The code host knows pull requests, reviews and checks. The runner knows whether an agent is working. None of them is guessed from chat text or from the commands an agent runs.
+- **A signal only means "read it again".** Every signal leads to the same function, which reads the current state. A repeated, late or reordered signal does no harm.
+- **No timer repairs what a signal should have done.** Where signals can be lost, the loss itself must be noticed, such as the OS reporting dropped file events.
+- **A backup needs a reason that lies outside Huxflux,** and there is one: a rare check of code hosts that send webhooks, because GitHub doesn't resend one that failed to arrive. What it finds is recorded as a fault, not silently fixed.
+- **Tests run with that backup off.** They cover lost connections, repeated and reordered signals, and restarts at the worst moment.
+
 ### Is it working?
 
 - The state of a turn is one value: `queued`, `starting`, `working`, `waiting_for_user`, `stopping`, or ended as `finished`, `failed` or `stopped`.
@@ -306,17 +314,18 @@ The last column shows measured counts and Git commands, not a finished watcher. 
 - On Linux it watches folders, not files, and never enters ignored folders. On macOS and Windows it uses one recursive watch per workspace and drops ignored paths immediately.
 - What is ignored comes from the version control adapter, not from a fixed list of names. Today a tracked folder called `build` is never noticed.
 - A new folder is read once after its watch starts, because files may have appeared before it.
-- A workspace is watched only while a client shows it. Otherwise the list is read when needed, such as at the end of a turn.
-- It also watches what the adapter names, such as Git's own folder, so commits and branch changes are seen.
+- A workspace's files are watched only while a client shows it. Otherwise the list is read when a client asks.
+- **Its line is always watched,** also for idle workers and in the user's own folder. The adapter names the few files that say what the line is and what was published. For Git that is one small file and a folder per workspace, so a rename or switch is seen whoever made it.
+- While the system has no current line for a moment, such as during a rebase, the last one stays, marked with what is going on.
 
 **Refreshing:**
 
 - Only the changed paths are read again. Everything is read at the start, when the base, branch or ignore rules change, when the OS reports lost events, or when very many paths changed.
 - It refreshes after a short pause, and at least every second while changes continue.
 - One refresh runs per workspace at a time and a few per machine. Requests made meanwhile are combined.
-- A full read runs now and then as a safety check. If it differs from the list, that is logged as a bug.
+- Tests compare the list with a full read after every step. The running server doesn't repeat full reads on a timer.
 - **A failed read is an error, never an empty list.** The last known list stays, marked as out of date. Today an error looks like "no changes".
-- If the OS runs out of watches, the workspace is read every few seconds and the user is told how to raise the limit.
+- If the OS runs out of watches, watching isn't possible. The workspace is then read every few seconds, and the user is told how to raise the limit.
 - Clients get what changed, not the whole list each time. A file is identified by its path.
 
 **Budgets,** checked in CI on a generated repository of this size: a change is shown within 500 ms, 20 watched workspaces stay under 100 MB, and nothing blocks the runner for more than 10 ms.
@@ -342,6 +351,7 @@ state(workspace)                        → revision, line, base, clean or not
 changes(workspace, base, paths?)        → changed files. Without paths: all of them
 diff(workspace, base, path) / read(revision, path)
 ignored(paths) / watch_also(workspace)
+published(workspace)                    → commits, remote address, and line if there is one
 save(workspace, message)                → new revision
 merge(workspace, revision)              → merged, or conflicts by path
 publish
@@ -359,7 +369,7 @@ publish
 - The Git adapter reads machine-readable output separated by NUL characters, so unusual file names are safe.
 - Version control and code host are separate: Git works with any code host or none.
 
-### GitHub and other code hosts
+### Code hosts and pull requests
 
 The rules below live in `pulls` and apply to every code host. The standard itself is in [004](./004-protocols.md#code-hosts).
 
@@ -367,6 +377,32 @@ The rules below live in `pulls` and apply to every code host. The standard itsel
 - Something is marked delivered only after the agent's message is saved, in the same transaction.
 - A check result belongs to a commit. The same failure on a new commit is news.
 - "Rate limited" and "not allowed" are different errors. The first waits, the second tells the user.
+
+**Finding a worker's pull requests.** Agents open them however they like, such as with `gh`. Huxflux neither blocks that nor offers a tool of its own.
+
+- The runner sees that something was published and tells the hub what: the commits, the remote address, and the line if there is one.
+- The hub asks the code host that the address belongs to, right away and a few times shortly after.
+- Pull requests are matched by published commits and by every line the worker published, not only its current one. This covers renamed branches, forks, several pull requests, a new one after a closed one, and Jujutsu work without a bookmark.
+- An old pull request is not matched only because its branch had the same name.
+- The user can link one by hand, for a repository Huxflux doesn't know or one without the worker's commits.
+
+**Asking the code host.** These rules are the same for every host and live in the hub.
+
+| Situation | How often, to be tuned |
+|---|---|
+| Just published | Right away, then a few quick follow-ups |
+| Checks are running | About every 30 seconds, slower if they take long |
+| Open, waiting for review | Every few minutes |
+| Quiet for hours | Rarely |
+| Merged or closed, or nothing published | Not at all |
+| Opened in an app | Right away, unless it was just read |
+| Webhooks work | Only the rare check described above |
+
+- **One request per repository,** never one per worker or line. The hub matches the answer to workers itself, and reads details only for what changed.
+- **Unchanged answers are free where the host allows it.** GitHub doesn't count them against its main limit.
+- **Background reading has a budget:** at most about 20% of the host's limit, which the user's other tools share, and less when little is left. What the user asks for goes first.
+- **One queue per account, one request at a time.** If the host says wait, only that account waits. Apps show the last known state and its age.
+- **Tested with a fake host that counts requests:** 100 workers over a simulated day stay within the budget, and work continues correctly after a limit.
 
 ## Packaging
 

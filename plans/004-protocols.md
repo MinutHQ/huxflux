@@ -101,12 +101,52 @@ The hub is an MCP server for its agents. Tools map directly to commands, and an 
 
 | Who | Tools |
 |---|---|
-| Everyone | `ask_user`, `share_file` |
-| Worker on its own | `merge`, `open_pull_request`, `record_grant` |
-| Anyone with a task | `get_my_task`, `report_progress`, `report_blocked`, `submit_task` |
-| Leader | `get_project`, `create_task`, `update_task`, `assign_task`, `start_worker`, `message_worker`, `stop_worker`, `merge`, `open_pull_request`, `record_grant` |
+| Every worker | `publish_artifact`, `read_artifact`, `start_project` |
+| Worker with a task | also `submit_task`, `report_blocked` |
+| Leader | also `get_project`, `create_task`, `update_task`, `assign_task`, `start_worker`, `message_worker`, `stop_worker`, `merge`, `record_grant` |
+| Where the user turned on a plugin | also that plugin's tools |
+
+- **A tool's name and description tell the agent it exists.** No other instructions are added.
+- **Starting other workers always means a project.** `start_project` makes the worker its leader.
+- **Between workers there is no A2A.** An agent can only act through a tool, and the hub delivers the message.
+- **Questions use the harness's own question tool.** Without one, the agent asks in its reply.
+- **A task is the worker's first message,** and the hub sees progress itself, so neither needs a tool.
+- **Pull requests need no tool.** The agent uses what it knows, and the hub [finds them](./002-server-architecture.md#code-hosts-and-pull-requests). Apps have a button.
+- **A login on the machine is outside our rules.** An agent that can use the user's `gh` can also merge with it. `merge` and its policy cover only merges through Huxflux. The app says so, and recommends branch protection.
 
 This replaces today's `<huxflux:…>` tags in the agent's text, where a failed request disappears silently. A tool call always returns a result or an error the agent can act on.
+
+### Overlapping tools
+
+For artifacts, the user chooses Huxflux's tools, the harness's own, or none. Huxflux's are the default, so an agent never sees two tools for one job. A harness entry says how to turn off its own ones. Claude and Gemini have a setting for this. Codex is still to be checked.
+
+## What we add to a conversation
+
+Tokens belong to the user, and the harness's prompt cache only works while the start of a conversation stays the same.
+
+- **A message is sent exactly as the user wrote it.** A worker gets no instructions from Huxflux.
+- **Definitions of the tools for every worker** stay below about 1,000 tokens together. A test checks it.
+- **Nothing already sent is changed.** New information goes at the end.
+- **Nothing that varies goes at the start:** no time, IDs, line or list of workers.
+- **The list of tools stays the same during a conversation** where possible. Becoming a leader can cost one full read of the conversation in harnesses that load all tools at the start.
+- **News for a leader is combined** into one message when something needs it. It never polls.
+- **Tokens are shown per turn,** with the part that came from the cache. Apps warn before a change of model, which makes the new one read everything again.
+- **To measure:** whether ending an idle program costs the cache when it is resumed.
+
+### Changing harness
+
+A worker can change model, effort or harness from its next message. It keeps its conversation, workspace and files.
+
+| Change | What happens |
+|---|---|
+| Model or effort | The session continues, if the harness supports it |
+| Harness | A new session, which starts with a handover |
+| Back to an earlier harness | Its old session continues, and is told what happened since |
+
+- **The handover is the whole conversation,** word for word, with one line for each tool call. Their output is in a file the agent can open. There is no summary, so nothing is reinterpreted and no model is needed. In one long conversation we measured, tool calls were 87% of the text and messages 3.5%.
+- **It has a maximum size.** Beyond that, the agent's oldest replies are only in the file. The user's messages always stay.
+- **At a usage limit, Huxflux asks** before it changes harness. The user can turn on an automatic choice per worker or project.
+- **What is lost:** the old harness's private reasoning, its own commands, skills and permission settings.
 
 ## Outside agents
 
@@ -297,9 +337,10 @@ The server part provides one or more of these:
 | **Artifact kind** | Adds a kind of artifact and how it is shown. See [005](./005-artifacts.md#custom-kinds). |
 | **Hook** | Reacts to events, or approves or refuses an action before it happens |
 | **Version control** | Adds a system other than Git. Runs next to the runner. |
+| **Tools** | Adds tools for agents. The hub passes them on, so they work in every harness that supports MCP. |
 | **Harness** | Adds a coding agent: a program that speaks ACP. Runs next to the runner. |
 
-Agent tools need no plugin type, because any MCP server can be added to a project.
+**Tools** go through the hub's own MCP server, so policy, questions to the user and the transcript work as for built-in ones. Names start with the plugin's, such as `jira_find_issue`. The user chooses who gets them: every worker, one project or only leaders. Before that, the app shows about how many tokens they add. Any other MCP server can still be added to a project without a plugin.
 
 - The user sees and approves a plugin's permissions when installing it, and again if they grow.
 - **Hub permissions are enforced. Operating system access is not, in the first version:** a plugin runs as the user and could ignore its declared network list. The install screen must say this clearly.

@@ -68,7 +68,7 @@ Where our plan differs from what we read there:
 | Lesson | From | In our design |
 |---|---|---|
 | Use MCP Apps instead of inventing frame messages | T3 Code, MCP | One frame for artifacts, plugins and other servers' interfaces |
-| Let the agent check its page before publishing | T3 Code | `artifact_check` |
+| Let the agent check its page before publishing | T3 Code | The answer to `publish_artifact` |
 | Simulators may be on another machine than the agent | T3 Code | A live session names its own machine |
 | Reuse serve-sim for iOS | Expo, Codex | First iOS helper, replaceable |
 | Refuse to publish over a newer version | Claude Code | `base_version` |

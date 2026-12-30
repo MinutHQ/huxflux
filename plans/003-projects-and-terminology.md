@@ -25,7 +25,7 @@ Everything else is optional and has a default: tasks, gates, budgets and policie
 | **Trigger** | An outside event that starts or wakes a worker, with an instruction the user approved | Automation, partly |
 | **Task** | A unit of work with a definition of done, dependencies and one assignee | Task |
 | **Turn** | One run of an agent, from the message that starts it until it stops | Turn, run |
-| **Harness** | The tool that runs an agent, such as Claude Code or Codex | Provider |
+| **Harness** | The tool that runs an agent, such as Claude or Codex. We avoid "provider", which could also mean a code host or a sandbox service. | Provider |
 | **Machine** | Where a runner lives: a laptop, a VM or a sandbox | Implicit |
 | **Sandbox** | A machine that Huxflux creates and removes on the user's cloud account | New |
 | **Workspace** | An agent's own folder to work in, usually an isolated checkout of a repository. Used in the API and code. Apps show its branch, or its folder if it has no branch. | Worktree, location |
@@ -35,6 +35,7 @@ Everything else is optional and has a default: tasks, gates, budgets and policie
 | **Kind** | What an artifact is and how it is shown, such as Markdown or an iOS simulator | Artifact type |
 | **Live session** | A running artifact that people watch and control, such as a simulator | Preview |
 | **Version control** | How a workspace tracks changes: Git, another system or a plain folder | Git |
+| **Line** | A named line of work in version control: a branch in Git, a bookmark in Jujutsu. Apps show the system's own word. | Branch |
 | **Code host** | The service that holds a repository and its pull requests, such as GitHub or GitLab | GitHub |
 | **Pull request** | A proposed change on any code host, including a GitLab merge request | PR |
 | **Check** | An automated result for one commit, such as a test run | CI |
@@ -153,6 +154,8 @@ Three presets, and each action can be changed:
 | Push an artifact to another server | Ask | Ask | If told |
 | Go over the budget | Ask | Ask | Ask |
 | Change the policy | Never | Never | Never |
+
+Opening a pull request and merging are only covered when they go through Huxflux. An agent that can use the user's own login for the code host can do both without it, see [agent tools](./004-protocols.md#agent-tools).
 
 ### 2. What the user says to the leader
 

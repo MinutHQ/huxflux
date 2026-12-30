@@ -32,21 +32,20 @@ A plugin adds more kinds of either form. Built-in kinds are declared the same wa
 
 ## What agents do
 
-Agents use the hub's MCP tools:
+Every worker has two tools:
 
 ```
-artifact_create(kind, title, files)               files are paths in the workspace
-artifact_update(id, base_version, files)          refused if someone published in between
-artifact_read(id, version?) / artifact_list()
-artifact_open(kind, title, options)               start or join a live session
-artifact_capture(id, type)                        screenshot or recording
-artifact_check(id)                                what a person would see: picture and errors
+publish_artifact(kind, title, files, id?, base_version?)   new, or a new version. Returns a picture and any errors
+read_artifact(id?, version?)                               one artifact, or a list without an ID
 ```
 
+Where a live kind works, there are also `open_artifact` (start or join a session) and `capture_artifact` (screenshot or recording).
+
+- **A new version names the one it is based on,** and is refused if someone published in between.
 - **Files are passed by path,** so a large page or model doesn't use up the agent's context.
 - The runner reads the files, inside the agent's workspace only, and sends them to the hub.
 - **An artifact is a copy, not a link.** It still works after the workspace is removed. It is not committed to the repository unless someone asks.
-- `artifact_check` lets an agent see its page before a person does.
+- The answer to `publish_artifact` lets an agent see its page as a person would.
 - Tools are listed only for kinds that work now: no iOS simulator without a Mac that has Xcode.
 
 ## Storage

@@ -71,6 +71,27 @@ pub struct PullDetails {
     pub reviews: Vec<Review>,
     pub threads: Vec<Thread>,
     pub comments: Vec<Comment>,
+    /// What agents weren't told. The user can pass it on.
+    pub held: Vec<Held>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = HeldNews)]
+pub struct Held {
+    pub agent: AgentId,
+    /// `review:` or `comment:` and its ID.
+    pub item: String,
+    pub reason: HeldReason,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = HeldNewsReason)]
+pub enum HeldReason {
+    /// Written with the user's account while an agent worked, so it can be the agent's own.
+    MaybeOwn,
+    /// The author has no rights in the repository.
+    Stranger,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -181,9 +202,9 @@ impl PullRecord {
         };
         let Some(Details { checks, reviews, threads, comments, .. }) = details else {
             let (checks, reviews, threads, comments) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-            return PullDetails { pull, checks, reviews, threads, comments };
+            return PullDetails { pull, checks, reviews, threads, comments, held: Vec::new() };
         };
-        PullDetails { pull, checks, reviews, threads, comments }
+        PullDetails { pull, checks, reviews, threads, comments, held: Vec::new() }
     }
 }
 

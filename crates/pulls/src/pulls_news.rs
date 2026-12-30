@@ -16,6 +16,27 @@ pub(crate) struct News {
     /// The same for the same news, however often it is read.
     pub(crate) key: String,
     text: String,
+    pub(crate) from: From,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum From {
+    /// A check, or someone with a say.
+    Trusted,
+    /// The hub's own account, which is the user's and also what agents use.
+    OwnAccount { at_ms: i64 },
+    /// Anyone on the internet can comment on a public repository, also with instructions for an agent.
+    Stranger,
+}
+
+impl From {
+    const fn of(author: &Author, at_ms: i64) -> Self {
+        match (author.is_own, author.is_trusted) {
+            (true, _) => Self::OwnAccount { at_ms },
+            (false, true) => Self::Trusted,
+            (false, false) => Self::Stranger,
+        }
+    }
 }
 
 /// Everything there is to tell about work since `since_ms`, also what was told before.
@@ -25,11 +46,7 @@ pub(crate) fn news(details: &Details, commit_at_ms: i64, since_ms: i64, now_ms: 
         return Vec::new();
     }
     let mut all = failed_checks(details, commit_at_ms, now_ms);
-    let is_news = |author: &Author, at_ms: i64| {
-        // Anyone on the internet can comment on a public repository, also with instructions for an agent.
-        !author.is_own && author.is_trusted && at_ms >= since_ms
-    };
-    for review in details.reviews.iter().filter(|review| is_news(&review.author, review.at_ms)) {
+    for review in details.reviews.iter().filter(|review| review.at_ms >= since_ms) {
         let what = match review.state {
             ReviewState::Approved => "approved it",
             ReviewState::ChangesRequested => "requested changes",
@@ -37,14 +54,15 @@ pub(crate) fn news(details: &Details, commit_at_ms: i64, since_ms: i64, now_ms: 
             _ => "reviewed it",
         };
         let text = with_quote(&format!("{} {what}", review.author.name), &review.text, &review.url);
-        all.push(News { key: format!("review:{}", review.id), text });
+        let from = From::of(&review.author, review.at_ms);
+        all.push(News { key: format!("review:{}", review.id), text, from });
     }
     let in_threads = details.threads.iter().filter(|thread| !thread.is_resolved);
     let in_threads =
         in_threads.flat_map(|thread| thread.comments.iter().map(move |one| (one, place(thread))));
     let others = details.comments.iter().map(|comment| (comment, String::new()));
     for (comment, place) in in_threads.chain(others) {
-        if is_news(&comment.author, comment.at_ms) {
+        if comment.at_ms >= since_ms {
             all.push(commented(comment, &place));
         }
     }
@@ -64,14 +82,14 @@ fn failed_checks(details: &Details, commit_at_ms: i64, now_ms: i64) -> Vec<News>
         let short: String = commit.chars().take(8).collect();
         let url = check.url.as_ref().map(|url| format!(": {url}")).unwrap_or_default();
         let key = format!("check:{commit}:{}", check.name);
-        News { key, text: format!("Check \"{}\" failed on {short}{url}", check.name) }
+        News { key, text: format!("Check \"{}\" failed on {short}{url}", check.name), from: From::Trusted }
     };
     failed.map(tell).collect()
 }
 
 fn commented(comment: &Comment, place: &str) -> News {
     let text = with_quote(&format!("{} commented{place}", comment.author.name), &comment.text, &comment.url);
-    News { key: format!("comment:{}", comment.id), text }
+    News { key: format!("comment:{}", comment.id), text, from: From::of(&comment.author, comment.at_ms) }
 }
 
 fn place(thread: &Thread) -> String {
@@ -174,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn only_new_words_of_people_with_a_say_are_news() {
+    fn only_new_words_are_news_and_know_whose_they_are() {
         let mut details = details();
         details.comments = vec![
             comment("old", "ann", 9),
@@ -190,7 +208,14 @@ mod tests {
             comments: vec![comment(id, "bob", 10)],
         };
         details.threads = vec![thread("open", false), thread("settled", true)];
-        assert_eq!(keys(&details, 11), ["comment:open", "comment:new"]);
+        let found: Vec<_> = news(&details, 0, 10, 11).into_iter().map(|one| (one.key, one.from)).collect();
+        let expected = [
+            ("comment:open", From::Trusted),
+            ("comment:new", From::Trusted),
+            ("comment:own", From::OwnAccount { at_ms: 10 }),
+            ("comment:bad", From::Stranger),
+        ];
+        assert_eq!(found, expected.map(|(key, from)| (key.to_owned(), from)));
     }
 
     #[test]

@@ -198,7 +198,7 @@ fn apply(tx: &mut Tx<'_>, turn: &Turn, change: Change, failure: Option<Failure>)
     let failure = failure.filter(|_| state == TurnState::Failed);
     let changed = state != turn.state;
     let turn = Turn { state, confirmed, failure, ..turn.clone() };
-    agents_store::save_turn(tx.connection(), &turn)?;
+    agents_store::save_turn(tx.connection(), &turn, tx.now().as_millisecond())?;
     if changed {
         publish(tx, &turn)?;
     }
@@ -244,7 +244,7 @@ fn settle_messages(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
 }
 
 fn save_and_publish(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
-    agents_store::save_turn(tx.connection(), turn)?;
+    agents_store::save_turn(tx.connection(), turn, tx.now().as_millisecond())?;
     publish(tx, turn)
 }
 

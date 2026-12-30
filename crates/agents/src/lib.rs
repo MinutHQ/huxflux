@@ -50,8 +50,8 @@ pub use agents_model::{
 };
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_queries::{
-    agent, agent_in, agents, files, is_active, last_turns, naming, new_line_name, open_questions, settings,
-    switch_cost, transcript, turn_result, user_message, waiting_messages,
+    agent, agent_in, agents, files, had_turn, is_active, last_turns, naming, new_line_name, open_questions,
+    settings, switch_cost, transcript, turn_result, user_message, waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
 pub use agents_sessions::SwitchCost;
@@ -115,5 +115,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 10,
         sql: include_str!("../migrations/0010_usage_limits.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 11,
+        sql: include_str!("../migrations/0011_turn_times.sql"),
     },
 ];

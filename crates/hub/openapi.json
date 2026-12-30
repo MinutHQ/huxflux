@@ -2100,6 +2100,48 @@
         }
       }
     },
+    "/v1/pulls/{id}/pass-on": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Send an agent a review or comment that was held back.",
+        "operationId": "pass_on",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PullId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassOn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/pulls/{id}/refresh": {
       "post": {
         "tags": [
@@ -4412,6 +4454,33 @@
           }
         }
       },
+      "HeldNews": {
+        "type": "object",
+        "required": [
+          "agent",
+          "item",
+          "reason"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "item": {
+            "type": "string",
+            "description": "`review:` or `comment:` and its ID."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/HeldNewsReason"
+          }
+        }
+      },
+      "HeldNewsReason": {
+        "type": "string",
+        "enum": [
+          "maybe_own",
+          "stranger"
+        ]
+      },
       "KnownHarness": {
         "type": "object",
         "required": [
@@ -5641,6 +5710,22 @@
           }
         }
       },
+      "PassOn": {
+        "type": "object",
+        "required": [
+          "agent",
+          "item"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "item": {
+            "type": "string",
+            "description": "From the `held` of the pull request."
+          }
+        }
+      },
       "Preset": {
         "type": "string",
         "enum": [
@@ -6328,7 +6413,8 @@
           "checks",
           "reviews",
           "threads",
-          "comments"
+          "comments",
+          "held"
         ],
         "properties": {
           "checks": {
@@ -6342,6 +6428,13 @@
             "items": {
               "$ref": "#/components/schemas/PullComment"
             }
+          },
+          "held": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeldNews"
+            },
+            "description": "What agents weren't told. The user can pass it on."
           },
           "pull": {
             "$ref": "#/components/schemas/Pull"
@@ -7273,7 +7366,8 @@
               "checks",
               "reviews",
               "threads",
-              "comments"
+              "comments",
+              "held"
             ],
             "properties": {
               "checks": {
@@ -7287,6 +7381,13 @@
                 "items": {
                   "$ref": "#/components/schemas/PullComment"
                 }
+              },
+              "held": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HeldNews"
+                },
+                "description": "What agents weren't told. The user can pass it on."
               },
               "pull": {
                 "$ref": "#/components/schemas/Pull"

@@ -6,6 +6,7 @@ mod asking;
 mod finding;
 mod link_pull;
 mod news;
+mod pass_on_news;
 mod refresh_pull;
 mod service;
 mod support;

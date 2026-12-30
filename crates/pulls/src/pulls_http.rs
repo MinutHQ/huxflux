@@ -7,7 +7,10 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    commands::{link_pull::link_pull, refresh_pull::refresh_pull, unlink_pull::unlink_pull},
+    commands::{
+        link_pull::link_pull, pass_on_news::pass_on_news, refresh_pull::refresh_pull,
+        unlink_pull::unlink_pull,
+    },
     pulls_host::PullState,
     pulls_model::{CodeHosts, HostState, Pull, PullDetails},
     pulls_queries,
@@ -21,6 +24,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(refresh))
         .routes(routes!(link))
         .routes(routes!(unlink))
+        .routes(routes!(pass_on))
         .routes(routes!(hosts))
 }
 
@@ -56,6 +60,13 @@ struct NewLink {
 #[derive(Debug, Deserialize, ToSchema)]
 struct Unlink {
     agent: AgentId,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct PassOn {
+    agent: AgentId,
+    /// From the `held` of the pull request.
+    item: String,
 }
 
 /// List the pull requests that agents work on, newest first.
@@ -118,6 +129,19 @@ async fn unlink(
     Body(content, command): Body<Unlink>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| unlink_pull(tx, caller, id, content.agent)).await
+}
+
+/// Send an agent a review or comment that was held back.
+#[utoipa::path(post, path = "/v1/pulls/{id}/pass-on", tag = "pulls",
+    params(("id" = PullId, Path)), request_body = PassOn, responses((status = 204)))]
+async fn pass_on(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(hosts): Extension<CodeHosts>,
+    Id(id): Id<PullId>,
+    Body(content, command): Body<PassOn>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| pass_on_news(tx, caller, &hosts, id, content.agent, &content.item)).await
 }
 
 /// List the code hosts, with their own words for things and whether they can be reached.

@@ -1,11 +1,18 @@
+use huxflux_agents::had_turn;
 use huxflux_kernel::{AgentId, PullId, Result};
 use rusqlite::Connection;
 
 use crate::{
     pulls_host::Description,
-    pulls_model::{CodeHosts, HostState, Pull, PullDetails, PullRecord, Trouble, pull_not_found},
+    pulls_model::{
+        CodeHosts, Held, HeldReason, HostState, Link, Pull, PullDetails, PullRecord, Trouble, pull_not_found,
+    },
+    pulls_news::{From, news},
     pulls_store,
 };
+
+/// Between the code host and the hub.
+const CLOCKS_DIFFER_MS: i64 = 30_000;
 
 /// Newest first.
 pub fn pulls(connection: &Connection) -> Result<Vec<Pull>> {
@@ -19,7 +26,46 @@ pub fn pulls_of(connection: &Connection, agent: AgentId) -> Result<Vec<Pull>> {
 
 pub fn pull(connection: &Connection, id: PullId) -> Result<PullDetails> {
     let pull = pulls_store::pull(connection, id)?.ok_or_else(pull_not_found)?;
-    view(connection, pull)
+    let held = held(connection, &pull)?;
+    Ok(PullDetails { held, ..view(connection, pull)? })
+}
+
+fn held(connection: &Connection, pull: &PullRecord) -> Result<Vec<Held>> {
+    let Some(details) = &pull.details else { return Ok(Vec::new()) };
+    let links = pulls_store::links(connection, pull.id)?;
+    let mut held = Vec::new();
+    for (link, since_ms) in &links {
+        // Checks that are still awaited are never held, so the time doesn't matter.
+        for one in news(details, pull.commit_at_ms, *since_ms, i64::MAX) {
+            if let Some(reason) = held_because(connection, &links, one.from)?
+                && !pulls_store::was_told(connection, pull.id, link.agent, &one.key)?
+            {
+                held.push(Held { agent: link.agent, item: one.key, reason });
+            }
+        }
+    }
+    Ok(held)
+}
+
+/// Agents use the user's account on the code host. What it wrote counts as the user's only if none of the pull
+/// request's agents was working.
+pub(crate) fn held_because(
+    connection: &Connection,
+    links: &[(Link, i64)],
+    from: From,
+) -> Result<Option<HeldReason>> {
+    match from {
+        From::Trusted => Ok(None),
+        From::Stranger => Ok(Some(HeldReason::Stranger)),
+        From::OwnAccount { at_ms } => {
+            for (link, _) in links {
+                if had_turn(connection, link.agent, at_ms - CLOCKS_DIFFER_MS, at_ms + CLOCKS_DIFFER_MS)? {
+                    return Ok(Some(HeldReason::MaybeOwn));
+                }
+            }
+            Ok(None)
+        }
+    }
 }
 
 /// The code hosts that the user has to sign in to again, with why.

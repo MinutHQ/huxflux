@@ -204,6 +204,12 @@ pub(crate) fn add_told(connection: &Connection, pull: PullId, agent: AgentId, ne
     Ok(connection.prepare_cached(sql)?.execute(values)? > 0)
 }
 
+pub(crate) fn was_told(connection: &Connection, pull: PullId, agent: AgentId, news: &str) -> Result<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM pulls_told WHERE pull = ?1 AND agent = ?2 AND news = ?3)";
+    let values = [&pull.to_string(), &agent.to_string(), news];
+    Ok(connection.prepare_cached(sql)?.query_row(values, |row| row.get(0))?)
+}
+
 fn place_row(row: &Row<'_>) -> rusqlite::Result<Place> {
     Ok(Place {
         name: row.get("name")?,

@@ -113,14 +113,16 @@ pub(crate) fn turn_stopped_by(
     one(connection, &sql, [command.to_string(), machine.to_string()], turn_row)
 }
 
-pub(crate) fn save_turn(connection: &Connection, turn: &Turn) -> Result<()> {
+pub(crate) fn save_turn(connection: &Connection, turn: &Turn, now_ms: i64) -> Result<()> {
     let failure = turn.failure.as_ref();
     connection.execute(
-        "INSERT INTO agents_turns (id, agent, message, state, ended, confirmed, failure_code, failure_message)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+        "INSERT INTO agents_turns (id, agent, message, state, ended, confirmed, failure_code, failure_message,
+             started_at_ms, ended_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, iif(?5, ?9, NULL))
          ON CONFLICT (id) DO UPDATE SET state = excluded.state, ended = excluded.ended,
          confirmed = excluded.confirmed, failure_code = excluded.failure_code,
-         failure_message = excluded.failure_message",
+         failure_message = excluded.failure_message,
+         ended_at_ms = coalesce(ended_at_ms, excluded.ended_at_ms)",
         params![
             turn.id.to_string(),
             turn.agent.to_string(),
@@ -130,9 +132,18 @@ pub(crate) fn save_turn(connection: &Connection, turn: &Turn) -> Result<()> {
             turn.confirmed,
             failure.map(|failure| &failure.code),
             failure.map(|failure| &failure.message),
+            now_ms,
         ],
     )?;
     Ok(())
+}
+
+pub(crate) fn had_turn(connection: &Connection, agent: AgentId, from_ms: i64, to_ms: i64) -> Result<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM agents_turns WHERE agent = ?1
+               AND coalesce(started_at_ms, 0) <= ?3 AND (ended = 0 OR ended_at_ms >= ?2))";
+    Ok(connection
+        .prepare_cached(sql)?
+        .query_row(params![agent.to_string(), from_ms, to_ms], |row| row.get(0))?)
 }
 
 pub(crate) fn set_start(

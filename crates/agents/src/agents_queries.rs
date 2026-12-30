@@ -125,6 +125,11 @@ pub fn open_questions(connection: &Connection, agent: AgentId) -> Result<Vec<Que
     }
 }
 
+/// Whether the agent had a turn at any moment between these two.
+pub fn had_turn(connection: &Connection, agent: AgentId, from_ms: i64, to_ms: i64) -> Result<bool> {
+    agents_store::had_turn(connection, agent, from_ms, to_ms)
+}
+
 /// Of every agent that had a turn, oldest first.
 pub fn last_turns(connection: &Connection) -> Result<Vec<LastTurn>> {
     let turns = agents_store::last_turns(connection)?.into_iter();

@@ -2,6 +2,7 @@
 
 mod commands {
     pub(crate) mod link_pull;
+    pub(crate) mod pass_on_news;
     pub(crate) mod refresh_pull;
     pub(crate) mod unlink_pull;
 }
@@ -17,14 +18,18 @@ mod pulls_reactions;
 mod pulls_schedule;
 mod pulls_store;
 
-pub use commands::{link_pull::link_pull, refresh_pull::refresh_pull, unlink_pull::unlink_pull};
+pub use commands::{
+    link_pull::link_pull, pass_on_news::pass_on_news, refresh_pull::refresh_pull, unlink_pull::unlink_pull,
+};
 pub use pulls_host::{
     Answer, Author, Changes, Check, CheckState, CodeHost, Comment, Description, Details, FoundRepository,
     HostError, HostErrorKind, Merge, Mergeable, PullState, Reason, Request, Review, ReviewState, Summary,
     Thread, Used,
 };
 pub use pulls_http::routes;
-pub use pulls_model::{CodeHosts, HostState, Link, Pull, PullAddress, PullDetails, Trouble};
+pub use pulls_model::{
+    CodeHosts, Held, HeldReason, HostState, Link, Pull, PullAddress, PullDetails, Trouble,
+};
 pub use pulls_queries::{pull, pulls, pulls_of, signed_out};
 pub use pulls_queue::{PullsService, Queue, Step};
 pub use pulls_reactions::PullsListener;

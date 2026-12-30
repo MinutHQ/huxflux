@@ -11,7 +11,7 @@ use crate::{
     pulls_match::{Published, waiting_since, worked_on_since},
     pulls_model::{PullAddress, PullRecord, Trouble, Wanted},
     pulls_news::{message, news},
-    pulls_queries::view,
+    pulls_queries::{held_because, view},
     pulls_reactions::ask_soon,
     pulls_schedule::{MINUTE_MS, Situation, next_read},
     pulls_store::{self, Place},
@@ -187,13 +187,16 @@ pub(crate) fn detailed(
 /// Marks news as told in the transaction that saves the message, so that none is lost or repeated.
 fn tell(tx: &mut Tx<'_>, word: &str, pull: &PullRecord) -> Result<()> {
     let Some(details) = &pull.details else { return Ok(()) };
-    for (link, since_ms) in pulls_store::links(tx.connection(), pull.id)? {
+    let links = pulls_store::links(tx.connection(), pull.id)?;
+    for (link, since_ms) in &links {
         if !is_active(tx.connection(), link.agent)? {
             continue;
         }
         let mut new = Vec::new();
-        for one in news(details, pull.commit_at_ms, since_ms, tx.now().as_millisecond()) {
-            if pulls_store::add_told(tx.connection(), pull.id, link.agent, &one.key)? {
+        for one in news(details, pull.commit_at_ms, *since_ms, tx.now().as_millisecond()) {
+            if held_because(tx.connection(), &links, one.from)?.is_none()
+                && pulls_store::add_told(tx.connection(), pull.id, link.agent, &one.key)?
+            {
                 new.push(one);
             }
         }

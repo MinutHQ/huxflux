@@ -24,6 +24,8 @@ Decides what agents can reach, as explained in [008](../../plans/008-access-and-
 
 The closest choice counts: the agent's own, or else its project's, or else the default. Without any choice, agents run as a restricted process with the built-in profile. A change applies from the next turn on.
 
+**A browser** is part of that choice, and off until the user turns it on: `{ "isolation": "restricted", "browser": true }`. It applies with every kind of limits, also without any. An agent can't give one that it doesn't have.
+
 ## Credentials
 
 - An agent uses a credential when its profile has it. The machine then adds it to the agent's encrypted requests to the listed hosts. The agent never sees it.

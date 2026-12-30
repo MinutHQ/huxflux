@@ -9,6 +9,8 @@ pub(crate) struct Tool {
     description: String,
     options: Map<String, Value>,
     required: Vec<String>,
+    /// The option that takes everything after the name, for a tool with commands of its own.
+    pub(crate) words: Option<String>,
 }
 
 /// `start_project` can also be written as `start-project`.
@@ -29,7 +31,8 @@ impl Tool {
             Some(Value::Object(options)) => options,
             _ => Map::new(),
         };
-        Some(Self { name, description: text_of(&listed, "description"), options, required })
+        let words = listed.pointer("/_meta/huxflux~1words").and_then(Value::as_str).map(Into::into);
+        Some(Self { name, description: text_of(&listed, "description"), options, required, words })
     }
 
     pub(crate) fn is_called(&self, name: &str) -> bool {

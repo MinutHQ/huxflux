@@ -1,0 +1,30 @@
+[package]
+name = "huxflux-pages"
+description = "Lets an agent open web pages in a browser on its machine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+huxflux-hux.workspace = true
+huxflux-kernel.workspace = true
+huxflux-sandbox.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "process"] }
+url.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+huxflux-protocol.workspace = true
+tempfile.workspace = true

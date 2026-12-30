@@ -67,6 +67,8 @@ impl Machine {
             rules: Rules::default(),
             tools: None,
             terminal: false,
+            back: false,
+            makes_sandboxes: false,
         }
     }
 

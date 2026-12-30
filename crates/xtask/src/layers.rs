@@ -94,7 +94,11 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("live", &["kernel", "protocol"]),
     ("harness", &["kernel", "protocol"]),
     ("sandbox", &["kernel", "protocol", "hux"]),
-    ("runner", &["kernel", "protocol", "vcs", "git", "watcher", "live", "harness", "hux", "sandbox"]),
+    ("pages", &["kernel", "hux", "sandbox"]),
+    (
+        "runner",
+        &["kernel", "protocol", "vcs", "git", "watcher", "live", "harness", "hux", "sandbox", "pages"],
+    ),
 ];
 
 const UNRESTRICTED: &[&str] = &["cli", "e2e", "testkit", "trackerkit", "xtask"];

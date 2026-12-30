@@ -1,0 +1,1 @@
+ALTER TABLE profiles_access ADD COLUMN browser INTEGER NOT NULL DEFAULT 0;

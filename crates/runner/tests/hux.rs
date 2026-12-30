@@ -21,11 +21,11 @@ use tokio::{
 
 const NOTE: &str = "Tools of Huxflux are available in your shell. Run `hux` to see them.)";
 
-fn hux(setup: &mut Setup) {
+pub(crate) fn hux(setup: &mut Setup) {
     setup.hux = Some(Hux { program: "/bin/true".into(), http: reqwest::Client::new() });
 }
 
-async fn sockets(machine: &Machine) -> Vec<PathBuf> {
+pub(crate) async fn sockets(machine: &Machine) -> Vec<PathBuf> {
     let mut entries = fs::read_dir(machine.setup.home.join("sockets")).await.unwrap();
     let mut found = Vec::new();
     while let Some(entry) = entries.next_entry().await.unwrap() {
@@ -41,7 +41,7 @@ async fn finished(machine: &Machine, agent: AgentId, message: &str) -> String {
 }
 
 /// The exit code and what was printed.
-async fn command(socket: &Path, arguments: &[&str]) -> (u8, String) {
+pub(crate) async fn command(socket: &Path, arguments: &[&str]) -> (u8, String) {
     let arguments: Vec<_> = arguments.iter().map(ToString::to_string).collect();
     let socket = socket.to_owned();
     let work = spawn_blocking(move || {

@@ -30,6 +30,7 @@ huxflux-linear = { path = "crates/linear" }
 huxflux-machines = { path = "crates/machines" }
 huxflux-notifications = { path = "crates/notifications" }
 huxflux-openartifacts = { path = "crates/openartifacts" }
+huxflux-pages = { path = "crates/pages" }
 huxflux-placement = { path = "crates/placement" }
 huxflux-policy = { path = "crates/policy" }
 huxflux-profiles = { path = "crates/profiles" }

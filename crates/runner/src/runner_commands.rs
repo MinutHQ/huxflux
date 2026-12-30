@@ -47,6 +47,10 @@ pub struct Setup {
     pub logins: Option<PathBuf>,
     /// What limits agents on this machine.
     pub restricted: Option<Tool>,
+    /// Where the browser for agents is, if it isn't in one of the usual places.
+    pub browser: huxflux_pages::Programs,
+    /// What controls that browser, instead of the built-in choice.
+    pub driver: Option<huxflux_pages::Driver>,
     /// The user's own, for terminals.
     pub shell: PathBuf,
     /// Folders to look for programs in, as in `PATH`.
@@ -78,6 +82,8 @@ impl Setup {
             in_sandbox: false,
             logins: None,
             restricted: None,
+            browser: huxflux_pages::Programs::default(),
+            driver: None,
             shell: "/bin/sh".into(),
             home,
             path,

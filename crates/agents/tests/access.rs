@@ -14,8 +14,8 @@ use huxflux_protocol::{
 use huxflux_sandboxes::{Blueprint, Found, Kinds, NewSandbox, SandboxKind, create_sandbox, sandboxes};
 use huxflux_testkit::Hub;
 
-const AS_YOU: Access = Access { isolation: Isolation::AsYou, profile: None };
-const SANDBOX: Access = Access { isolation: Isolation::LocalSandbox, profile: None };
+const AS_YOU: Access = Access { isolation: Isolation::AsYou, profile: None, browser: false };
+const SANDBOX: Access = Access { isolation: Isolation::LocalSandbox, profile: None, browser: false };
 
 async fn choose(hub: &Hub, scope: Scope, access: Access) {
     hub.write(move |tx| set_access(tx, Caller::User, scope, Some(access))).await.unwrap();
@@ -115,8 +115,12 @@ async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
 
     let profile = ProfileContent { name: "A".into(), credentials: vec![id], ..ProfileContent::default() };
     let profile = hub.write(move |tx| create_profile(tx, Caller::User, profile)).await.unwrap();
-    choose(&hub, Scope::Agent(agent), Access { isolation: Isolation::Restricted, profile: Some(profile) })
-        .await;
+    choose(
+        &hub,
+        Scope::Agent(agent),
+        Access { isolation: Isolation::Restricted, profile: Some(profile), browser: false },
+    )
+    .await;
     let (status, header) = get(&token).await;
     assert_eq!((status.as_u16(), &header["value"]), (200, &serde_json::json!("Bearer s3cret")));
     assert_eq!((get(&other).await.0.as_u16(), get("wrong").await.0.as_u16()), (403, 401));
@@ -135,7 +139,12 @@ async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
     assert_eq!(get(&token).await.0, 200);
 
     // Without limits there is no proxy that could add it.
-    choose(&hub, Scope::Agent(agent), Access { isolation: Isolation::AsYou, profile: Some(profile) }).await;
+    choose(
+        &hub,
+        Scope::Agent(agent),
+        Access { isolation: Isolation::AsYou, profile: Some(profile), browser: false },
+    )
+    .await;
     assert_eq!(get(&token).await.0, 403);
 }
 
@@ -151,7 +160,7 @@ async fn an_agent_works_in_a_sandbox_only_while_that_can_not_reach_more() {
     hub.write(move |tx| create_sandbox(tx, Caller::User, &kinds, new)).await.unwrap();
     let machine = hub.read(sandboxes).await[0].machine;
 
-    let own = Access { isolation: Isolation::LocalSandbox, profile: Some(profile) };
+    let own = Access { isolation: Isolation::LocalSandbox, profile: Some(profile), browser: false };
     choose(&hub, Scope::Default, own).await;
     let agent = create(&hub, Caller::User, machine).await;
     let mut runner = hub.connect(machine).await;

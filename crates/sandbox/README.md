@@ -11,6 +11,7 @@ Limits what a program on this machine can reach, as described in [008](../../pla
 | `Places` | What can be read and changed, what stays closed in there, and what is replaced |
 | `Rules` | Which hosts can be reached |
 | `Credential` | What to add to requests for some hosts, outside of the program |
+| `Back`, `Localhost` | Which programs on `localhost` can be reached from another restricted process |
 | `Exit` | The ways out of a whole sandbox, for its hub: the proxy with `Rules`, and one to the hub itself |
 | `chosen_folder` | Checks a folder that the user named |
 
@@ -40,8 +41,25 @@ On Linux, [bubblewrap](https://github.com/containers/bubblewrap) starts [`hux`](
 - Connections with a credential speak HTTP/1.1 only, without WebSockets. Programs with a fixed list of certificates, such as Java's, don't trust them.
 - There is no limit on processor time, memory or disk.
 - It shares the system's kernel. A flaw there opens everything. Sandboxes with a kernel of their own are for that.
-- Programs that make a sandbox themselves, such as a browser, can't do that inside.
+- Programs that make a sandbox themselves, such as a browser, can't do that inside, except where `makes_sandboxes` says so.
+
+## Browsers
+
+A browser protects the computer from pages with a sandbox of its own, which needs namespaces. `Restricted::makes_sandboxes` leaves them open. This gives a program more of the kernel to attack, so only the process that runs a [browser for an agent](../pages) has it, never one with an agent in it.
+
+- **`localhost`** is another one in each restricted process. `Restricted::back` lets the runner connect to programs in there: `hux` inside connects out to a socket and waits for the number of a port. So the runner never opens a socket that the agent could have replaced. `Rules::localhost` says where the proxy of the browser leads to.
+- **Ubuntu 24.04 and later** has a rule for bubblewrap that forbids this. The rule below allows it, for everything that uses bubblewrap. Put it in place of `/etc/apparmor.d/bwrap-userns-restrict`, and load it with `sudo apparmor_parser --replace`. Agents still can't make namespaces, because Huxflux closes them itself.
+
+```
+abi <abi/4.0>,
+include <tunables/global>
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+}
+```
+
+- **On a Mac and in a container** there is no browser yet.
 
 ## Tests
 
-They run a real program that tries to get out, and fail if bubblewrap doesn't work, so nobody takes that for a pass.
+They run a real program that tries to get out, and fail if bubblewrap doesn't work, so nobody takes that for a pass. Those in `browsers.rs` are asked for by name, as [pages](../pages#tests) says, because not every system allows them.

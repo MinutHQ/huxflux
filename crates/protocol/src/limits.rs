@@ -32,6 +32,9 @@ pub struct Limits {
     pub network: Network,
     #[serde(default)]
     pub credentials: Vec<UsedCredential>,
+    /// Whether it gets a browser on its machine. That one has the same network, and none of the credentials.
+    #[serde(default)]
+    pub browser: bool,
 }
 
 impl Limits {

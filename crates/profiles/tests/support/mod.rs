@@ -66,10 +66,10 @@ pub(crate) fn content(name: &str, read: &[&str], network: Network) -> ProfileCon
 }
 
 pub(crate) fn restricted(profile: Option<ProfileId>) -> Access {
-    Access { isolation: Isolation::Restricted, profile }
+    Access { isolation: Isolation::Restricted, profile, browser: false }
 }
 
-pub(crate) const AS_YOU: Access = Access { isolation: Isolation::AsYou, profile: None };
+pub(crate) const AS_YOU: Access = Access { isolation: Isolation::AsYou, profile: None, browser: false };
 
 pub(crate) fn someone(project: Option<ProjectId>) -> Subject {
     Subject { agent: AgentId::generate(), project }

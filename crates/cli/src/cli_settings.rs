@@ -12,6 +12,7 @@ use huxflux_docker::Login;
 use huxflux_harness::Harnesses;
 use huxflux_hub::Limits;
 use huxflux_kernel::Token;
+use huxflux_pages::{Driver, Programs};
 use huxflux_protocol::Host;
 use huxflux_runner::FileServer;
 use huxflux_sandbox::Tool;
@@ -101,6 +102,10 @@ struct SettingsFile {
     programs: BTreeMap<String, PathBuf>,
     /// For the files that the hub stores.
     files: FileLimits,
+    /// Where the browser for agents is, if it isn't in one of the usual places.
+    browser: Programs,
+    /// What controls that browser, instead of the built-in choice.
+    browser_driver: Option<Driver>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -130,6 +135,7 @@ pub(crate) struct Settings {
     harnesses: Harnesses,
     programs: BTreeMap<String, PathBuf>,
     files: Limits,
+    browser: (Programs, Option<Driver>),
 }
 
 impl Settings {
@@ -154,7 +160,16 @@ impl Settings {
             .add(&serde_json::to_string(&file.harnesses)?)
             .map_err(|error| anyhow::anyhow!("{}: {error}", path.display()))?;
         let path = var_os("PATH").map(|path| split_paths(&path).collect()).unwrap_or_default();
-        Ok(Self { home, listen, hub, path, harnesses, programs: file.programs, files: file.files.limits() })
+        Ok(Self {
+            home,
+            listen,
+            hub,
+            path,
+            harnesses,
+            programs: file.programs,
+            files: file.files.limits(),
+            browser: (file.browser, file.browser_driver),
+        })
     }
 
     #[cfg(test)]
@@ -167,6 +182,7 @@ impl Settings {
             harnesses: Harnesses::built_in().unwrap(),
             programs: BTreeMap::new(),
             files: Limits::default(),
+            browser: Default::default(),
         }
     }
 
@@ -178,6 +194,7 @@ impl Settings {
         let mut setup =
             huxflux_runner::Setup::new(self.runner_home(), self.path.clone(), self.harnesses.clone());
         setup.programs.clone_from(&self.programs);
+        (setup.browser, setup.driver) = self.browser.clone();
         let (http, hub) = (http_client(&self.hub)?, self.hub.as_str().trim_end_matches('/').to_owned());
         setup.tools_url = Some(format!("{hub}/v1/mcp"));
         setup.files = Some(FileServer { http: http.clone(), hub, token });

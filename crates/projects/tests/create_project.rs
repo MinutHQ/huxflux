@@ -63,11 +63,11 @@ async fn a_leader_whose_workspace_is_gone_needs_the_user() -> Result<()> {
 
 #[tokio::test]
 async fn everyone_in_it_has_the_limits_of_the_project() {
-    let as_you = Access { isolation: Isolation::AsYou, profile: None };
+    let as_you = Access { isolation: Isolation::AsYou, profile: None, browser: false };
     let team = Team::with(|new| NewProject { access: Some(as_you), ..new }).await;
     assert!(team.call("start_worker", json!({ "message": "Go" })).await.starts_with("Started "));
     let id = team.id;
-    let offline = Some(Access { isolation: Isolation::LocalSandbox, profile: None });
+    let offline = Some(Access { isolation: Isolation::LocalSandbox, profile: None, browser: false });
     run(&team.hub, move |tx| set_access(tx, User, Scope::Project(id), offline)).await.unwrap();
     let members = team.hub.read(move |connection| members(connection, id)).await;
     assert_eq!(members.len(), 2);

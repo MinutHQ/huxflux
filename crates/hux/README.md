@@ -8,7 +8,7 @@ hux save_task --help           the options of one
 hux save_task --title "…"      calls it
 ```
 
-**Public surface:** `run`, `Terminal`, `SOCKET` and the exit codes, and `inside` and `run_inside` for [restricted processes](../sandbox): there, `hux` starts first and connects the program with what is outside. The program itself is in [cli](../cli), so it ships with `huxflux`.
+**Public surface:** `run`, `Terminal`, `SOCKET` and the exit codes, and `run_inside` for [restricted processes](../sandbox): there, `hux` starts first and connects the program with what is outside. The program itself is in [cli](../cli), so it ships with `huxflux`.
 
 ## Rules
 
@@ -17,6 +17,11 @@ hux save_task --title "…"      calls it
 - **A shell never takes "not yet" for success.** When the user has to approve something, it returns at once with exit code 3. Other codes: 0 done, 1 failed, 2 wrong use.
 - **Errors say what to do next,** and go to the error output. With `--json` everything goes to the normal output.
 
+- **A picture is saved by `hux`,** as a new file in the temporary folder. So it is only where the agent can write, and never over another file.
+
 ## Options
+
+A tool can take plain words in place of options, such as `hux browser click e7`. Its definition says so.
+
 
 An option for a list can be given more than once. `-` as a value reads it from the standard input, for long texts. All options can also be one JSON object. Values are checked for their type here, and by the hub for everything else.

@@ -1,0 +1,271 @@
+//! The browser of one agent. It runs in a restricted process of its own, so a bad page has to break out of the
+//! browser's sandbox and of ours, and finds nothing of the agent or the user there.
+
+use std::{collections::BTreeSet, path::PathBuf, process::Stdio, sync::Arc, time::Duration};
+
+use huxflux_hux::{Answered, Asked};
+use huxflux_kernel::{Error, Result};
+use huxflux_sandbox::{Back, Localhost, PROXY_PORT, Places, Ready, Restricted, Rules, Tool};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    process::{Child, ChildStdin, ChildStdout, Command},
+    sync::{Mutex, watch},
+    task::JoinHandle,
+    time::{Instant, sleep_until, timeout},
+};
+
+use crate::{
+    pages_driver::{Driver, Found, Programs},
+    pages_text::{from_page, start_of},
+    pages_words::{HELP, Step, understood},
+};
+
+/// For one command, which can wait 20 seconds itself.
+const PATIENCE: Duration = Duration::from_secs(60);
+/// A picture of a large screen fits.
+const LONGEST_ANSWER: u64 = 24 * 1024 * 1024;
+/// What a driver says when there is nothing to say.
+const DONE: &str = "Done";
+/// The brackets keep it from finding itself.
+const WITHOUT_SANDBOX: &str =
+    "cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0' '\\n' | grep -c -e '^--no-sandbo[x]'";
+
+/// What a browser needs to run on this machine.
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub tool: Tool,
+    pub driver: Driver,
+    pub programs: Programs,
+    pub path: Vec<PathBuf>,
+    pub home: PathBuf,
+    pub scratch: PathBuf,
+    /// It is closed after this long without a command.
+    pub idle: Duration,
+}
+
+/// A part of an answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Part {
+    Text(String),
+    /// A PNG, in base64.
+    Picture(String),
+}
+
+/// Starts the browser at the first command. It ends when this is dropped.
+pub struct Pages {
+    place: Place,
+    rules: Rules,
+    localhost: watch::Sender<Localhost>,
+    open: Arc<Mutex<Option<Open>>>,
+}
+
+struct Open {
+    found: Found,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+    used: Instant,
+    idle: JoinHandle<()>,
+    // The order matters: the process ends before its connections and folders do.
+    _child: Child,
+    _keep: Ready,
+}
+
+impl Drop for Open {
+    fn drop(&mut self) {
+        self.idle.abort();
+    }
+}
+
+impl Pages {
+    /// `rules` are those of the agent, without its credentials: a page may not use them. Until `lead_to`, `localhost`
+    /// is this computer, with the ports that the agent names.
+    pub fn new(place: Place, rules: Rules) -> Self {
+        let (localhost, seen) = watch::channel(Localhost::Here(BTreeSet::new()));
+        let rules = Rules { credentials: Vec::new(), harness: Vec::new(), localhost: Some(seen), ..rules };
+        Self { place, rules, localhost, open: Arc::default() }
+    }
+
+    /// Whether it works on this machine, or else what the user can do.
+    pub async fn check(&self) -> Result<()> {
+        let Place { tool, driver, programs, path, home, .. } = &self.place;
+        let problem = |why| Error::conflict("browser_unavailable", why);
+        tool.check_for_browsers().await.map_err(problem)?;
+        driver.find(programs, path, home).await.map(drop)
+    }
+
+    /// From now on, `localhost` is what runs in there.
+    pub fn lead_to(&self, back: Back) {
+        self.localhost.send_replace(Localhost::Of(back));
+    }
+
+    pub async fn call(&self, words: &[String]) -> Result<Vec<Part>> {
+        let text = |text: &str| Ok(vec![Part::Text(text.into())]);
+        let (name, values, part, own) = match understood(words)? {
+            Step::Help => return text(HELP),
+            Step::Allow(port) => {
+                self.allow(port);
+                return text("Pages can reach it now. Reload to try again.");
+            }
+            Step::Run { name, values, part, own } => (name, values, part, own),
+        };
+        if let Some(own) = own {
+            self.allow(own);
+        }
+        let mut open = self.open.lock().await;
+        if open.is_none() {
+            if name != "open" {
+                let text = "No page is open. Start with `hux browser open <address>`.";
+                return Err(Error::conflict("no_page", text));
+            }
+            *open = Some(self.start().await?);
+        }
+        let Some(browser) = open.as_mut() else { return Err(ended()) };
+        let answers = browser.run(&self.place.driver, name, &values).await;
+        // It can't be used any more if it didn't answer. A command that failed is an answer.
+        let answers = match answers {
+            Ok(answers) => answers,
+            Err(error) => {
+                *open = None;
+                return Err(error);
+            }
+        };
+        drop(open);
+        answered(name, part, &answers)
+    }
+
+    fn allow(&self, port: u16) {
+        self.localhost.send_if_modified(|localhost| match localhost {
+            Localhost::Here(ports) => ports.insert(port),
+            _ => false,
+        });
+    }
+
+    async fn start(&self) -> Result<Open> {
+        self.check().await?;
+        let Place { tool, driver, programs, path, home, scratch, idle } = &self.place;
+        let found = driver.find(programs, path, home).await?;
+        let folder = |program: &PathBuf| program.parent().map(Into::into);
+        let read = [Some(found.driver.clone()), folder(&found.browser)].into_iter().flatten().collect();
+        let mut environment = driver.environment(&found, &format!("http://127.0.0.1:{PROXY_PORT}"));
+        environment.insert("PATH".into(), "/usr/bin:/bin".into());
+        let keep = tool.prepare(Restricted {
+            home: home.clone(),
+            scratch: scratch.clone(),
+            folder: "/tmp".into(),
+            program: String::new(),
+            arguments: Vec::new(),
+            environment,
+            places: Places { read, ..Places::default() },
+            sockets: Vec::new(),
+            rules: self.rules.clone(),
+            tools: None,
+            terminal: false,
+            back: false,
+            makes_sandboxes: true,
+        });
+        let keep = keep.await?;
+        let mut child = Command::new(&keep.program)
+            .args(&keep.arguments)
+            .env_clear()
+            .envs(&keep.environment)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()?;
+        let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
+            return Err(ended());
+        };
+        let idle = tokio::spawn(close_when_idle(Arc::downgrade(&self.open), *idle));
+        let output = BufReader::new(output);
+        Ok(Open { found, input, output, used: Instant::now(), idle, _child: child, _keep: keep })
+    }
+}
+
+async fn close_when_idle(open: std::sync::Weak<Mutex<Option<Open>>>, idle: Duration) {
+    let mut until = Instant::now() + idle;
+    loop {
+        sleep_until(until).await;
+        let Some(open) = open.upgrade() else { return };
+        let mut open = open.lock().await;
+        match open.as_ref().map(|open| open.used + idle) {
+            Some(later) if later > Instant::now() => until = later,
+            _ => {
+                *open = None;
+                return;
+            }
+        }
+    }
+}
+
+impl Open {
+    async fn run(&mut self, driver: &Driver, name: &str, values: &[String]) -> Result<Vec<Answered>> {
+        let mut answers = Vec::new();
+        for command in driver.commands(name, values, &self.found.driver)? {
+            let answered = self.ask(command).await?;
+            let has_failed = answered.code != 0;
+            answers.push(answered);
+            if has_failed {
+                break;
+            }
+        }
+        if name == "open" {
+            self.check_sandbox().await?;
+        }
+        self.used = Instant::now();
+        Ok(answers)
+    }
+
+    /// Drivers leave the browser's own sandbox out in some places, such as in containers.
+    async fn check_sandbox(&mut self) -> Result<()> {
+        let command = ["sh", "-c", WITHOUT_SANDBOX].map(Into::into).into();
+        let found = self.ask(command).await?;
+        if found.text.trim() == "0" {
+            return Ok(());
+        }
+        let text = "The browser started without its own sandbox, so it was closed.";
+        Err(Error::conflict("browser_unavailable", text))
+    }
+
+    async fn ask(&mut self, command: Vec<String>) -> Result<Answered> {
+        let line = serde_json::to_string(&Asked { command })? + "\n";
+        let answering = async {
+            self.input.write_all(line.as_bytes()).await?;
+            loop {
+                let mut line = Vec::new();
+                let read = (&mut self.output).take(LONGEST_ANSWER).read_until(b'\n', &mut line).await?;
+                if read == 0 || !line.ends_with(b"\n") {
+                    return Err(ended());
+                }
+                if let Ok(answered) = serde_json::from_slice(&line) {
+                    return Ok(answered);
+                }
+            }
+        };
+        timeout(PATIENCE, answering).await.map_err(|_| ended())?
+    }
+}
+
+fn ended() -> Error {
+    Error::conflict("browser_ended", "The browser didn't answer and was closed. Open the page again.")
+}
+
+fn answered(name: &str, part: usize, answers: &[Answered]) -> Result<Vec<Part>> {
+    let text: Vec<_> = answers.iter().map(|answered| answered.text.trim()).collect();
+    if let Some(failed) = answers.last().filter(|answered| answered.code != 0) {
+        return Err(Error::conflict("browser_command", from_page(&failed.text, 0)));
+    }
+    Ok(vec![match (name, answers) {
+        ("screenshot", [_, picture]) => Part::Picture(picture.text.trim().into()),
+        ("look", _) => Part::Text(from_page(&text.concat(), part)),
+        // The last ones only clear what was shown.
+        ("errors", [first, second, third, ..]) => {
+            let all = [first, second, third].map(|answered| answered.text.trim());
+            let all: Vec<_> = all.into_iter().filter(|text| !text.is_empty()).collect();
+            Part::Text(from_page(&start_of(&all.join("\n")), 0))
+        }
+        // Everything longer can have something of the page in it, such as its title.
+        _ if text.concat().ends_with(DONE) => Part::Text(DONE.into()),
+        _ => Part::Text(from_page(&start_of(&text.concat()), 0)),
+    }])
+}

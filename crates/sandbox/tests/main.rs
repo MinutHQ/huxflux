@@ -9,6 +9,7 @@
     reason = "a failed test should stop here"
 )]
 
+mod browsers;
 mod credentials;
 mod exits;
 mod files;

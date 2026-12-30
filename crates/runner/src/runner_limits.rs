@@ -18,7 +18,7 @@ use url::Url;
 
 use crate::{
     runner_adapters::{adapter, program_folder},
-    runner_commands::Tools,
+    runner_commands::{Setup, Tools},
     runner_files::credentials,
     runner_systems::built_in,
     runner_terminals::SURROUNDINGS,
@@ -115,12 +115,13 @@ impl Tools {
         places.protect.extend(extra.protect);
         places.instead.extend(extra.instead);
         places.links = extra.links;
-        let url = extra.tools.as_ref().or(setup.tools_url.as_ref()).and_then(|url| url.parse::<Url>().ok());
+        let url = extra.tools.as_ref().and_then(|url| url.parse::<Url>().ok());
         let rules = Rules {
             network: limits.network.clone(),
             harness: extra.hosts,
-            hub: url.as_ref().and_then(place_of),
+            hub: url.as_ref().and_then(place_of).or_else(|| hub_of(setup)),
             credentials: credentials(setup, &limits.credentials).await?,
+            localhost: None,
         };
         let tools = match (&extra.tools, url) {
             (Some(_), Some(url)) => Some(ToolsAddress { url, http: setup.http() }),
@@ -138,6 +139,8 @@ impl Tools {
             rules,
             tools,
             terminal: extra.terminal,
+            back: extra.back,
+            makes_sandboxes: false,
         };
         tool.prepare(restricted).await.map(Some)
     }
@@ -185,7 +188,8 @@ impl Tools {
             Error::conflict("limits_unavailable", text)
         })?;
         let harness = adapter(&self.setup, harness).await?;
-        let mut extra = Extra { hosts: needs.hosts.clone(), ..Extra::default() };
+        let hosts = needs.hosts.clone();
+        let mut extra = Extra { hosts, back: limits.browser, ..Extra::default() };
         let mut environment = harness.environment.clone();
         for program in
             [Some(&harness.program), harness.uses.as_ref().and_then(|uses| environment.get(&uses.variable))]
@@ -308,6 +312,7 @@ struct Extra {
     hosts: Vec<Host>,
     tools: Option<String>,
     terminal: bool,
+    back: bool,
 }
 
 /// Why a program with limits had to end.
@@ -329,6 +334,11 @@ fn later(isolation: Isolation) -> &'static str {
         Isolation::Restricted => "Agents in a sandbox have its limits. Choose the local sandbox.",
         _ => "Cloud sandboxes don't work yet. Choose the restricted process.",
     }
+}
+
+/// Its address, which nothing with limits may reach.
+pub(crate) fn hub_of(setup: &Setup) -> Option<(String, u16)> {
+    place_of(&setup.tools_url.as_ref()?.parse().ok()?)
 }
 
 fn place_of(url: &Url) -> Option<(String, u16)> {

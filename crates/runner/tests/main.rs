@@ -8,6 +8,7 @@
 )]
 
 mod browse;
+mod browser;
 mod changes;
 mod collect;
 mod connection;

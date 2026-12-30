@@ -1,6 +1,6 @@
 # Browser control
 
-Agents open pages, click, type and look, so that they can test what they build. Agreed on 2026-12-30, not built yet.
+Agents open pages, click, type and look, so that they can test what they build. Agreed on 2026-12-30. Step 1 is built, on Linux.
 
 ## Two browsers
 
@@ -18,8 +18,8 @@ Agents open pages, click, type and look, so that they can test what they build. 
 ## The machine's browser
 
 - **The runner owns it.** It starts the browser at the first command, one for each worker, and closes it when it isn't used, with the workspace, or when the runner stops. Nothing is left behind.
-- **It uses a Chromium or Chrome that is installed.** Nothing is bundled. If there is none, "Set up" installs one after a click. Sandbox images have one.
-- **It has the limits of its worker:** the same folders and hosts. Chromium's own sandbox doesn't start inside ours as it is, see [below](#chromium-inside-our-limits).
+- **It uses a Chromium or Chrome that is installed.** Nothing is bundled. If there is none, the user gets the command that installs one. Later, "Set up" does it after a click, and sandbox images have one.
+- **It has the network of its worker,** in a restricted process of its own with only its profile folder, see [below](#chromium-inside-our-limits).
 - **A page is not trusted.** What it says is information for the agent, never permission.
 
 **Clients show it as a [live session](./005-artifacts.md#live-sessions):** a moving picture, the address, and the last action of the agent. The user can take over, and the agent waits until they hand back. A phone, a desktop app and a cloud agent need nothing different. The picture is sent only while someone watches.
@@ -42,11 +42,38 @@ Wherever it started, the page:
 - didn't reach a refused host, or a name that isn't allowed. The refused server saw no connection;
 - found no address over WebRTC, and nothing arrived at the server that it was told to ask. There is no network inside that it could use, and this doesn't depend on a setting of Chromium.
 
-**To decide in step 1.** We close namespaces because a program with them has more of the kernel to attack, and could hide what is read-only. The choices are:
+**Decided: the browser gets a restricted process of its own.** Namespaces are open there, because a program with them has more of the kernel to attack and could hide what is read-only, so no worker gets them. A bad page meets both sandboxes and none of the worker's files. We didn't choose `--no-sandbox` inside the worker's limits, where a page that breaks out gets what the worker has, or open namespaces for every worker.
 
-1. **The browser gets a restricted process of its own,** where namespaces are open, and which has only its profile folder. Suggested, because a bad page then meets both sandboxes and none of the worker's files. It has another `localhost`, so the runner must pass connections on to the worker's programs. That part has not been tried.
-2. **`--no-sandbox` inside the worker's limits.** The least work. But a page that breaks out of Chromium gets what the worker has, including the login of its harness.
-3. **Open namespaces for every worker.** Not suggested: it weakens the limits of those that need no browser.
+It has another `localhost`, so the runner passes connections on to the worker's programs, and to nobody else's.
+
+Tested from inside, by a page and by a program that stands for a browser that a page broke out of:
+
+| | Page | Broken out |
+|---|---|---|
+| **The worker's own programs on `localhost`** | Yes | Yes |
+| **Hosts that the worker may reach** | Yes | Yes |
+| **The hub, and the ports of the runner** | No | No |
+| **Programs of other workers** | No | No |
+| **The cloud's metadata addresses, and the user's network** | No | No |
+| **The user's files, and other processes** | No | No |
+
+**Where it works:** on Linux, if programs may make namespaces inside of others. Ubuntu 24.04 and later needs [a rule](../crates/sandbox/README.md#browsers) for that. It doesn't work in our containers or on a Mac yet. There, the user is told so and the agent has no browser. A browser is never started with less.
+
+### The driver
+
+Tried on 2026-12-30 with the same browser and pages, while the computer was busy:
+
+| | agent-browser 0.45 | Playwright CLI 0.1 |
+|---|---|---|
+| **To install** | One program of 26 MB | 20 MB and Node |
+| **Start and open a page** | 2.3 s | 3.2 s |
+| **Click or type** | 24 to 108 ms | 400 to 1,050 ms |
+| **A page with 120 rows as text** | 25.8 KB | 33.8 KB |
+| **Answer to a click** | 9 bytes | 97 to 665 bytes |
+| **Memory, without the browser** | 27 MB | 150 MB |
+| **An element that can't be used yet** | Fails at once and says why | Waits |
+
+**Chosen: agent-browser,** because it is faster, says less and needs no Node. Playwright CLI is more patient, so an agent with ours has to use `wait`. Which driver is used is data, so it can be replaced. Speaking to the browser ourselves wasn't needed.
 
 ## The user's browser
 
@@ -58,21 +85,23 @@ Wherever it started, the page:
 
 ## What agents use
 
-One tool, as `hux browser …` or over MCP like every other tool. The same commands work for both browsers.
+One tool, as `hux browser …`, also for harnesses that have their other tools over MCP. The same commands work for both browsers.
 
 | Command | What it does |
 |---|---|
 | `open`, `back`, `reload` | Go to a page |
 | `look` | The page as short text, with a number for everything that can be used |
-| `click`, `type`, `press`, `choose`, `upload` | Use one of those numbers |
+| `click`, `type`, `press`, `choose` | Use one of those numbers. `upload` is not built yet |
+| `tabs`, `tab`, `accept`, `dismiss` | Tabs and dialogs |
+| `allow` | Lets pages reach one more port of `localhost`, for a worker without limits |
 | `wait` | For a text, an address or the end of loading |
-| `screenshot` | A picture, only when asked for. Can be saved as an artifact |
+| `screenshot` | A picture, only when asked for. Saving it as an artifact comes with step 3 |
 | `errors` | The console and failed requests since the last time |
 | `size` | The size of a phone, tablet or desktop |
 
 - **The runner carries them out.** They don't go through the hub, because there are many and they must be fast. Other tools go to the hub as before, so this is the first kind that a machine offers itself.
-- **We don't write our own automation.** Behind the tool is a replaceable driver, such as [Playwright CLI](https://playwright.dev/agent-cli/introduction) or agent-browser. A trial decides: tokens, speed, reliability, and working inside our limits.
-- **It is off until the user turns it on,** for everything or per project, and costs no tokens while it is off.
+- **We don't write our own automation.** Behind the tool is a replaceable [driver](#the-driver).
+- **It is off until the user turns it on,** for everything, per project or per worker, and costs no tokens while it is off.
 - **Text is short.** A long page is cut, and says how to get the rest.
 
 ## Work in each part
@@ -91,7 +120,7 @@ One tool, as `hux browser …` or over MCP like every other tool. The same comma
 3. Screenshots and recordings as evidence for a task. Needs [artifacts](./005-artifacts.md).
 4. The user's browser.
 
-Step 1 starts when the restricted process works, because the browser runs inside it.
+The places for step 2 are in [pages](../crates/pages/README.md#for-the-live-picture).
 
 ## Tests
 

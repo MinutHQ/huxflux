@@ -159,6 +159,26 @@ jobs:
           docker pull --quiet ubuntu:24.04
           cargo nextest run --workspace --locked --run-ignored only -E 'package(huxflux-cli) and test(/^sandboxes::/)'
 
+      # A browser makes a sandbox inside of ours. Ubuntu's rule forbids that, so this uses the one from
+      # crates/sandbox/README.md. Before this step, everything was tested with Ubuntu's.
+      - name: Setup a browser for agents
+        run: |
+          nests() { bwrap --unshare-all --uid 1000 --gid 1000 --ro-bind / / --proc /proc bwrap --unshare-all --ro-bind / / true; }
+          if ! nests; then
+            sudo apparmor_parser --remove /etc/apparmor.d/bwrap-userns-restrict || true
+            printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' \
+              'profile bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' '}' > "$RUNNER_TEMP/bwrap"
+            sudo apparmor_parser --replace "$RUNNER_TEMP/bwrap"
+          fi
+          nests
+          npm install --global agent-browser@0.45.1
+          google-chrome-stable --version
+
+      - name: Test the browser for agents
+        run: >-
+          cargo nextest run --workspace --locked --run-ignored only
+          -E 'package(huxflux-pages) or test(/^browsers?::/)'
+
   browser:
     name: Browser tests
     runs-on: ubuntu-24.04

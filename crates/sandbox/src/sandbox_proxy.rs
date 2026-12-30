@@ -11,6 +11,7 @@ use tokio::{
 use url::Url;
 
 use crate::{
+    sandbox_back::{Localhost, is_localhost},
     sandbox_credentials::Opener,
     sandbox_door::{Answers, Stream},
     sandbox_rules::{Rules, Verdict},
@@ -50,8 +51,20 @@ impl Proxy {
         let Some(asked) = understood(&head) else {
             return refuse(stream, "400 Bad Request", "Huxflux doesn't understand this request.").await;
         };
+        if let Some(localhost) = &self.rules.localhost
+            && is_localhost(&asked.host)
+        {
+            let localhost = localhost.borrow().clone();
+            // The hub has the same port under every name of this computer.
+            let is_hub = matches!(localhost, Localhost::Here(_)) && self.rules.is_hubs_port(asked.port);
+            let place = if is_hub { Localhost::Closed } else { localhost }.connect(asked.port).await;
+            return match place {
+                Ok(place) => pass_on(stream, place, &asked, &rest).await,
+                Err((status, why)) => refuse(stream, status, &why).await,
+            };
+        }
         let credentials = self.rules.credentials_for(&asked.host, asked.port);
-        let mut place = match self.connect(&asked.host, asked.port).await {
+        let place = match self.connect(&asked.host, asked.port).await {
             Ok(place) => place,
             Err((status, why)) => return refuse(stream, status, &why).await,
         };
@@ -64,12 +77,7 @@ impl Proxy {
                 Err(why) => refuse(stream, "502 Bad Gateway", &why).await,
             };
         }
-        match &asked.head {
-            Some(head) => place.write_all(head.as_bytes()).await?,
-            None => stream.write_all(CONNECTED).await?,
-        }
-        place.write_all(&rest).await?;
-        copy_bidirectional(stream, &mut place).await.map(drop)
+        pass_on(stream, place, &asked, &rest).await
     }
 
     async fn connect(&self, host: &str, port: u16) -> Result<TcpStream, (&'static str, String)> {
@@ -98,6 +106,20 @@ impl Proxy {
             Err(_) => Err(gone("doesn't answer.")),
         }
     }
+}
+
+async fn pass_on(
+    stream: &mut Box<dyn Stream>,
+    mut place: impl Stream,
+    asked: &Asked,
+    rest: &[u8],
+) -> io::Result<()> {
+    match &asked.head {
+        Some(head) => place.write_all(head.as_bytes()).await?,
+        None => stream.write_all(CONNECTED).await?,
+    }
+    place.write_all(rest).await?;
+    copy_bidirectional(stream, &mut place).await.map(drop)
 }
 
 async fn refuse(stream: &mut (impl AsyncWrite + Unpin), status: &str, why: &str) -> io::Result<()> {

@@ -23,6 +23,10 @@ pub struct Hux {
 /// Added to the first message that a program gets, because nothing else tells the agent.
 pub(crate) const HINT: &str = "(Tools of Huxflux are available in your shell. Run `hux` to see them.)";
 
+/// The same for an agent that has its other tools in another way.
+pub(crate) const BROWSER_HINT: &str =
+    "(You have a browser to test web pages with. Run `hux browser` in your shell to see how.)";
+
 /// Text that starts like this is a command of the harness, and would get the hint as its argument.
 pub(crate) fn takes_hint(message: &str) -> bool {
     !message.trim_start().starts_with('/')
@@ -53,7 +57,7 @@ pub(crate) use unix::{Socket, prepare};
 mod unix {
     use std::{os::unix::fs::DirBuilderExt, sync::Arc, time::Duration};
 
-    use huxflux_kernel::Token;
+    use huxflux_pages::Pages;
     use reqwest::header::CONTENT_TYPE;
     use serde_json::{Value, json};
     use tempfile::TempPath;
@@ -65,6 +69,7 @@ mod unix {
     };
 
     use super::{Client, Harness, Hux, Path, Result, ToolServer, folder, io, sockets, tell};
+    use crate::runner_pages::{BROWSER, called, described};
 
     const AT_ONCE: usize = 16;
     /// The hub accepts no more than this either.
@@ -99,13 +104,20 @@ mod unix {
     }
 
     impl Socket {
-        pub(crate) fn open(home: &Path, hux: &Hux, hub: ToolServer, harness: &mut Harness) -> Result<Self> {
+        /// At least one of `hub` and `pages` is there, or it has nothing to offer.
+        pub(crate) fn open(
+            home: &Path,
+            hux: &Hux,
+            hub: Option<ToolServer>,
+            pages: Option<Arc<Pages>>,
+            harness: &mut Harness,
+        ) -> Result<Self> {
             let file = tempfile::Builder::new()
                 .prefix("")
                 .make_in(sockets(home), |path| UnixListener::bind(path))?;
             let (listener, path) = file.into_parts();
             tell(harness, home, &path)?;
-            let relay = Relay { http: hux.http.clone(), url: hub.url, token: hub.token };
+            let relay = Relay { http: hux.http.clone(), hub, pages };
             Ok(Self { server: tokio::spawn(serve(listener, Arc::new(relay))), _path: path })
         }
     }
@@ -126,8 +138,8 @@ mod unix {
 
     struct Relay {
         http: Client,
-        url: String,
-        token: Token,
+        hub: Option<ToolServer>,
+        pages: Option<Arc<Pages>>,
     }
 
     impl Relay {
@@ -137,7 +149,7 @@ mod unix {
             let mut input = BufReader::new(input.take(MAX_REQUEST));
             let read = timeout(PATIENCE, input.read_until(b'\n', &mut line)).await;
             let answer = match read {
-                Ok(Ok(_)) if line.ends_with(b"\n") => self.pass_on(line).await,
+                Ok(Ok(_)) if line.ends_with(b"\n") => self.call(line).await,
                 Ok(Ok(size)) if size as u64 == MAX_REQUEST => Err("This is too much for one call."),
                 _ => return,
             };
@@ -146,10 +158,32 @@ mod unix {
             output.write_all(format!("{answer}\n").as_bytes()).await.ok();
         }
 
+        /// This machine offers one tool itself, whose calls never reach the hub.
+        async fn call(&self, request: Vec<u8>) -> std::result::Result<Value, &'static str> {
+            let Some(pages) = &self.pages else { return self.pass_on(request).await };
+            let asked: Value = serde_json::from_slice(&request).map_err(|_| "This is no call.")?;
+            let text = |at: &str| asked.pointer(at).and_then(Value::as_str);
+            if text("/params/name") == Some(BROWSER) {
+                return Ok(json!({ "result": called(pages, asked.pointer("/params/arguments")).await }));
+            }
+            if text("/method") != Some("tools/list") {
+                return self.pass_on(request).await;
+            }
+            let mut listed = match self.hub {
+                Some(_) => self.pass_on(request).await?,
+                None => json!({ "result": { "tools": [] } }),
+            };
+            if let Some(Value::Array(tools)) = listed.pointer_mut("/result/tools") {
+                tools.push(described());
+            }
+            Ok(listed)
+        }
+
         /// The hub decides whether this agent may do it. Its refusals have the same form as errors of MCP.
         async fn pass_on(&self, request: Vec<u8>) -> std::result::Result<Value, &'static str> {
             let unclear = "The hub gave no answer. Check whether it was done before you try again.";
-            let post = self.http.post(&self.url).bearer_auth(self.token.reveal()).timeout(PATIENCE);
+            let hub = self.hub.as_ref().ok_or("There is no such tool.")?;
+            let post = self.http.post(&hub.url).bearer_auth(hub.token.reveal()).timeout(PATIENCE);
             let post = post.header(CONTENT_TYPE, "application/json").body(request);
             let response = post.send().await.map_err(|error| {
                 if error.is_connect() {
@@ -177,7 +211,13 @@ mod other {
     pub(crate) struct Socket;
 
     impl Socket {
-        pub(crate) fn open(home: &Path, _: &Hux, _: ToolServer, harness: &mut Harness) -> Result<Self> {
+        pub(crate) fn open(
+            home: &Path,
+            _: &Hux,
+            _: Option<ToolServer>,
+            _: Option<std::sync::Arc<huxflux_pages::Pages>>,
+            harness: &mut Harness,
+        ) -> Result<Self> {
             tell(harness, home, home)?;
             Err(io::Error::other("this system isn't supported yet").into())
         }

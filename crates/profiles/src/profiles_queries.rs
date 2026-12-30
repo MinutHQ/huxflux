@@ -29,11 +29,13 @@ pub(crate) fn content(connection: &Connection, id: Option<ProfileId>) -> Result<
 }
 
 pub(crate) fn limits(connection: &Connection, access: Access) -> Result<Limits> {
-    if access.isolation == Isolation::AsYou {
-        return Ok(Limits::as_you());
-    }
-    let content = content(connection, access.profile)?;
-    Ok(content.limits(access.isolation, used(connection, &content)?))
+    let limits = if access.isolation == Isolation::AsYou {
+        Limits::as_you()
+    } else {
+        let content = content(connection, access.profile)?;
+        content.limits(access.isolation, used(connection, &content)?)
+    };
+    Ok(Limits { browser: access.browser, ..limits })
 }
 
 pub(crate) fn used(connection: &Connection, content: &ProfileContent) -> Result<Vec<UsedCredential>> {
@@ -58,7 +60,7 @@ pub fn limits_of(connection: &Connection, subject: Subject) -> Result<Limits> {
 
 /// What a sandbox with this profile can reach, whoever works in it. An error if the profile is gone.
 pub fn limits_of_sandbox(connection: &Connection, profile: Option<ProfileId>) -> Result<Limits> {
-    limits(connection, Access { isolation: Isolation::LocalSandbox, profile })
+    limits(connection, Access { isolation: Isolation::LocalSandbox, profile, browser: false })
 }
 
 /// `subject` is needed for an agent, because this doesn't know its project.

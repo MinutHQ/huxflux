@@ -10,6 +10,7 @@
 )]
 
 mod artifacts;
+mod browsers;
 mod budgets;
 mod changes;
 mod code_hosts;

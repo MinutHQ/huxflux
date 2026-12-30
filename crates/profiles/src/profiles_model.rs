@@ -46,6 +46,9 @@ pub struct Access {
     /// Without one, the built-in one. Without limits, it has no effect.
     #[serde(default)]
     pub profile: Option<ProfileId>,
+    /// Lets it open web pages in a browser on its machine, to test what it builds. Not the user's own browser.
+    #[serde(default)]
+    pub browser: bool,
 }
 
 /// What applies in a scope, and where that comes from.
@@ -77,7 +80,7 @@ impl ProfileContent {
 
     pub(crate) fn limits(&self, isolation: Isolation, credentials: Vec<UsedCredential>) -> Limits {
         let Self { read, change, network, .. } = self.clone();
-        Limits { isolation, read, change, network, credentials }
+        Limits { isolation, read, change, network, credentials, browser: false }
     }
 }
 
@@ -96,6 +99,10 @@ fn check_folder(folder: &str) -> Result<()> {
 
 /// Whether an agent with `limits` can reach nothing that one with `others` can't.
 pub(crate) fn is_within(limits: &Limits, others: &Limits) -> bool {
+    // The user turns it on, also for agents without limits.
+    if limits.browser && !others.browser {
+        return false;
+    }
     if others.isolation == Isolation::AsYou {
         return true;
     }
@@ -135,7 +142,7 @@ mod tests {
         let network = hosts.map_or(Network::Everything, |hosts| {
             Network::Hosts(hosts.iter().map(|host| host.parse().unwrap()).collect())
         });
-        Limits { isolation, read: folders(read), change: folders(change), network, credentials: Vec::new() }
+        Limits { isolation, read: folders(read), change: folders(change), network, ..Limits::default() }
     }
 
     #[test]
@@ -160,6 +167,13 @@ mod tests {
         assert!(!is_within(&limits(Restricted, &[], &[], Some(&["localhost:5432"])), &all));
         assert!(!is_within(&all, &limits(LocalSandbox, &[], &[], None)));
         assert!(is_within(&limits(AsYou, &["~/x"], &[], None), &Limits::as_you()));
+    }
+
+    #[test]
+    fn a_leader_can_not_give_a_browser_that_it_does_not_have() {
+        let with = |browser| Limits { browser, ..Limits::as_you() };
+        assert!(is_within(&with(true), &with(true)) && is_within(&with(false), &with(true)));
+        assert!(!is_within(&with(true), &with(false)));
     }
 
     #[test]

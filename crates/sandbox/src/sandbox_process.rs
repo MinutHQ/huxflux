@@ -8,12 +8,13 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use huxflux_hux::{INSIDE, inside};
-use huxflux_kernel::Result;
+use huxflux_hux::{INSIDE, Inside};
+use huxflux_kernel::{Error, Result};
 use tempfile::TempDir;
 use tokio::{fs, process::Command};
 
 use crate::{
+    sandbox_back::{Back, way_back},
     sandbox_credentials::Opener,
     sandbox_door::{Address, Door},
     sandbox_linux::{self, LIMITS, NEW_SESSION, explained},
@@ -29,8 +30,8 @@ use crate::{
     sandbox_places::{give_locks, held},
 };
 
-/// Unusual ones, so that they don't get in the way of what an agent starts.
-pub(crate) const PROXY_PORT: u16 = 47128;
+/// The proxy inside. Unusual ones, so that they don't get in the way of what an agent starts.
+pub const PROXY_PORT: u16 = 47128;
 pub(crate) const TOOLS_PORT: u16 = 47129;
 
 /// What a program finds in place of a password that is added outside.
@@ -58,6 +59,11 @@ pub struct Restricted {
     pub tools: Option<ToolsAddress>,
     /// It gets a terminal that was made for it alone.
     pub terminal: bool,
+    /// Whether someone outside can reach the ports in there. Only on Linux.
+    pub back: bool,
+    /// For a browser, which makes a sandbox for each page and doesn't start safely without. It gives the program more
+    /// of the system to attack, so never do this for an agent. Only on Linux.
+    pub makes_sandboxes: bool,
 }
 
 /// What makes programs restricted on this machine.
@@ -80,6 +86,7 @@ pub struct Ready {
     pub environment: BTreeMap<String, String>,
     /// Where the hub's tools are for this program.
     pub tools_url: Option<String>,
+    pub back: Option<Back>,
     replaced: Arc<Mutex<Option<PathBuf>>>,
     #[cfg(target_os = "linux")]
     _guard: Guard,
@@ -111,6 +118,25 @@ impl Tool {
         }
     }
 
+    /// Whether a program can also make sandboxes in there, as browsers do.
+    pub async fn check_for_browsers(&self) -> std::result::Result<(), String> {
+        if cfg!(target_os = "macos") {
+            return Err(NOT_ON_MAC.into());
+        }
+        self.check().await?;
+        let mut limits = LIMITS.map(ToOwned::to_owned).to_vec();
+        limits.extend(["--ro-bind", "/", "/", "--proc", "/proc", "--"].map(ToOwned::to_owned));
+        sandbox_linux::let_make_sandboxes(&mut limits);
+        let mut command = Command::new(&self.program);
+        command.args(limits).arg(&self.program);
+        command.args(["--unshare-user", "--unshare-pid", "--unshare-net", "--ro-bind", "/", "/", "true"]);
+        let output = command.stdin(Stdio::null()).kill_on_drop(true).output().await;
+        match output {
+            Ok(output) if output.status.success() => Ok(()),
+            _ => Err(sandbox_linux::NO_BROWSERS.into()),
+        }
+    }
+
     pub async fn prepare(&self, restricted: Restricted) -> Result<Ready> {
         if cfg!(target_os = "macos") {
             self.on_mac(restricted).await
@@ -139,6 +165,18 @@ impl Tool {
                 open.push((port, path.to_string_lossy().into_owned()));
             }
         }
+        let mut inside = Inside { doors: open, ..Inside::default() };
+        let mut back = None;
+        if restricted.back {
+            let (entrance, way) = way_back();
+            let door = Door::in_folder(&sockets, Arc::new(entrance))?;
+            if let Address::Socket(path) = &door.at {
+                places.read.push(path.to_path_buf());
+                inside.back = Some(path.to_string_lossy().into_owned());
+            }
+            doors.push(door);
+            back = Some(way);
+        }
         let temporary = PathBuf::from("/tmp");
         let own_folders = vec![
             (restricted.home.clone(), own.path().join("home")),
@@ -156,23 +194,29 @@ impl Tool {
             Guard::over(held(&places, &mounts), copies, own.path().into(), Arc::clone(&replaced)).await?;
         let system = sandbox_linux::system().await;
         let mut arguments = sandbox_linux::arguments(&system, &mounts, &restricted.folder);
+        if restricted.makes_sandboxes {
+            sandbox_linux::let_make_sandboxes(&mut arguments);
+        }
         if restricted.terminal {
             // It would take the terminal away. Nobody else uses that one, so there is nothing to protect.
             arguments.retain(|argument| argument != NEW_SESSION);
         }
         arguments.push(self.helper.to_string_lossy().into_owned());
         arguments.extend(self.helper_arguments.iter().cloned());
-        let command = [vec![restricted.program], restricted.arguments].concat();
+        if !restricted.program.is_empty() {
+            inside.command = [vec![restricted.program], restricted.arguments].concat();
+        }
         let mut environment = trusted;
         environment.extend(surroundings(&restricted.home, &temporary, PROXY_PORT));
         environment.extend(restricted.environment);
-        environment.insert(INSIDE.into(), inside(&open, &command));
+        environment.insert(INSIDE.into(), inside.as_text()?);
         let program = self.program.to_string_lossy().into_owned();
         Ok(Ready {
             program,
             arguments,
             environment,
             tools_url,
+            back,
             replaced,
             #[cfg(target_os = "linux")]
             _guard: guard,
@@ -183,6 +227,9 @@ impl Tool {
 
     /// Has never run on a Mac yet.
     async fn on_mac(&self, restricted: Restricted) -> Result<Ready> {
+        if restricted.makes_sandboxes {
+            return Err(Error::conflict("limits_unavailable", NOT_ON_MAC));
+        }
         let own = own_folder(&restricted.scratch).await?;
         let mut places = restricted.places;
         let (proxy, trusted) = self.proxy(restricted.rules, own.path(), &mut places).await?;
@@ -227,6 +274,7 @@ impl Tool {
             arguments,
             environment,
             tools_url,
+            back: None,
             replaced,
             #[cfg(target_os = "linux")]
             _guard: Guard::over(Vec::new(), Vec::new(), own.path().into(), Arc::default()).await?,
@@ -261,6 +309,8 @@ impl Tool {
 pub(crate) fn trusted_in() -> Result<Vec<String>> {
     Ok(serde_json::from_str(TRUSTED)?)
 }
+
+const NOT_ON_MAC: &str = "On macOS, a browser can't run with limits yet.";
 
 fn missing() -> &'static str {
     "Install bubblewrap, for example with `sudo apt install bubblewrap` or `sudo dnf install bubblewrap`."

@@ -46,4 +46,9 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         version: 2,
         sql: include_str!("../migrations/0002_credentials.sql"),
     },
+    huxflux_store::Migration {
+        feature: "profiles",
+        version: 3,
+        sql: include_str!("../migrations/0003_browser.sql"),
+    },
 ];

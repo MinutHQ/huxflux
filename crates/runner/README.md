@@ -59,6 +59,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Questions need an answer now,** such as what is in a folder. They are never saved or repeated, and end with the connection. At most 256 at once.
 - **Files are shown only from inside the workspace,** also through links. Nothing is opened that can block, such as a pipe.
 - **A terminal stays when the hub is away.** The last 1 MiB of its output is kept in memory, so an app that comes back continues where it was. There are at most 10 for a workspace and 50 in all.
+- **A browser is a tool that the machine offers itself.** Its calls never reach the hub. Without the user's choice, nothing about it is told to the agent, so it costs nothing. If it doesn't work here, the user is told why and the agent works without it. See [pages](../pages).
 - **A terminal has the limits of the agent,** unless the user chose otherwise for that one. If they don't work here, it doesn't open. It keeps the ones it was opened with when the user changes the agent's.
 - **Closing a terminal ends its shell** and tells the rest. With limits, everything ends. Without, a program that ignores this goes on, as in any terminal. All are closed before the workspace is removed.
 - Terminals don't work on Windows yet (`not_supported`).

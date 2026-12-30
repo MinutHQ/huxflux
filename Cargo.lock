@@ -884,6 +884,7 @@ dependencies = [
  "huxflux-hub",
  "huxflux-hux",
  "huxflux-kernel",
+ "huxflux-pages",
  "huxflux-protocol",
  "huxflux-relay",
  "huxflux-runner",
@@ -1083,7 +1084,10 @@ dependencies = [
 name = "huxflux-hux"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
+ "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1228,6 +1232,22 @@ dependencies = [
  "serde_json",
  "sha2",
  "utoipa",
+]
+
+[[package]]
+name = "huxflux-pages"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "huxflux-hux",
+ "huxflux-kernel",
+ "huxflux-protocol",
+ "huxflux-sandbox",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
 ]
 
 [[package]]
@@ -1497,6 +1517,7 @@ dependencies = [
  "huxflux-hux",
  "huxflux-kernel",
  "huxflux-machines",
+ "huxflux-pages",
  "huxflux-policy",
  "huxflux-profiles",
  "huxflux-protocol",

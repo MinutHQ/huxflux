@@ -24,6 +24,7 @@ huxflux-git.workspace = true
 huxflux-harness.workspace = true
 huxflux-hux.workspace = true
 huxflux-kernel.workspace = true
+huxflux-pages.workspace = true
 huxflux-protocol.workspace = true
 huxflux-sandbox.workspace = true
 huxflux-vcs.workspace = true

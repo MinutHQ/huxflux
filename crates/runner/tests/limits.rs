@@ -28,7 +28,7 @@ pub(crate) fn hux_if_asked() {
     }
 }
 
-fn limits(setup: &mut Setup) {
+pub(crate) fn limits(setup: &mut Setup) {
     setup.path.extend(["/usr/bin".into(), "/bin".into()]);
     setup.restricted = Some(Tool {
         program: "bwrap".into(),
@@ -58,7 +58,7 @@ pub(crate) async fn limited(change: impl FnOnce(&mut Setup)) -> Machine {
 }
 
 /// What the agent said last.
-async fn said(machine: &Machine, agent: AgentId, message: &str) -> String {
+pub(crate) async fn said(machine: &Machine, agent: AgentId, message: &str) -> String {
     machine.say(agent, message).await;
     let outcome = machine.outcome(agent).await;
     assert_eq!(outcome.0, "finished", "{outcome:?}");
@@ -99,7 +99,12 @@ async fn a_new_choice_applies_from_the_next_turn() {
     let profile = ProfileContent { name: "Mine".into(), read: vec![open], ..ProfileContent::default() };
     let choose = move |tx: &mut huxflux_store::Tx<'_>| {
         let profile = Some(create_profile(tx, User, profile)?);
-        set_access(tx, User, Scope::Agent(agent), Some(Access { isolation: Isolation::Restricted, profile }))
+        set_access(
+            tx,
+            User,
+            Scope::Agent(agent),
+            Some(Access { isolation: Isolation::Restricted, profile, browser: false }),
+        )
     };
     machine.hub.write(choose).await.unwrap();
     assert!(said(&machine, agent, &read(&secret)).await.contains(SECRET));
@@ -280,7 +285,12 @@ async fn an_adapter_is_installed_where_no_agent_can_change_it() {
     let profile = ProfileContent { name: "Mine".into(), read: vec![folder], ..ProfileContent::default() };
     let choose = move |tx: &mut huxflux_store::Tx<'_>| {
         let profile = Some(create_profile(tx, User, profile)?);
-        set_access(tx, User, Scope::Default, Some(Access { isolation: Isolation::Restricted, profile }))
+        set_access(
+            tx,
+            User,
+            Scope::Default,
+            Some(Access { isolation: Isolation::Restricted, profile, browser: false }),
+        )
     };
     machine.hub.write(choose).await.unwrap();
     let agent = machine.agent().await;
@@ -304,7 +314,12 @@ async fn the_network_is_what_the_profile_says() {
     let profile = ProfileContent { name: "Local".into(), network, ..ProfileContent::default() };
     let choose = move |tx: &mut huxflux_store::Tx<'_>| {
         let profile = Some(create_profile(tx, User, profile)?);
-        set_access(tx, User, Scope::Agent(agent), Some(Access { isolation: Isolation::Restricted, profile }))
+        set_access(
+            tx,
+            User,
+            Scope::Agent(agent),
+            Some(Access { isolation: Isolation::Restricted, profile, browser: false }),
+        )
     };
     machine.hub.write(choose).await.unwrap();
     assert!(said(&machine, agent, &ask).await.contains("reached"));

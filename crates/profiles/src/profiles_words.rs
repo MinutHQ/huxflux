@@ -6,6 +6,16 @@ use huxflux_protocol::{Isolation, Limits, Network};
 const SHOWN: usize = 5;
 
 pub(crate) fn meaning(limits: &Limits) -> Vec<String> {
+    let mut meaning = without_browser(limits);
+    if limits.browser {
+        let text =
+            "It can open web pages in a browser of its own on its machine, without any of your logins.";
+        meaning.push(text.into());
+    }
+    meaning
+}
+
+fn without_browser(limits: &Limits) -> Vec<String> {
     let place = match limits.isolation {
         Isolation::AsYou => {
             return vec![
@@ -80,13 +90,16 @@ mod tests {
             change: folders(2),
             network,
             credentials,
+            browser: true,
         };
         let text = meaning(&limits).join(" ");
         assert!(text.contains("change its workspace and ~/0 and ~/1."), "{text}");
         assert!(text.contains("read ~/0, ~/1, ~/2, ~/3, ~/4 and 2 more."), "{text}");
         assert!(text.contains("harness and a.dev."), "{text}");
         assert!(text.contains("use Packages as you at b.dev, without"), "{text}");
-        assert!(meaning(&Limits::as_you()).concat().contains("everything"));
+        assert!(text.contains("a browser of its own"), "{text}");
+        let as_you = meaning(&Limits::as_you()).concat();
+        assert!(as_you.contains("everything") && !as_you.contains("browser"));
         assert!(meaning(&Limits::default()).concat().contains("reach only"));
     }
 }

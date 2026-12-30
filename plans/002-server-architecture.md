@@ -74,6 +74,8 @@ crates/
   live/              Passes on video and input of simulators and other live artifacts
   watcher/           Says which files changed. Knows nothing about version control.
   harness/           Runs coding agents over ACP. Which ones there are is data. Used by the runner.
+  sandbox/           Limits what a program can reach. See 008.
+  pages/             The browser that agents test with. See 009.
   runner/            Runner process
   cli/               The `huxflux` binary
   testkit/           Fake harness, fake runner, temporary store. Dev-dependency only.

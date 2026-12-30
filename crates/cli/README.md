@@ -23,6 +23,8 @@ Arguments go before environment variables, and those before `settings.json` in t
 }
 ```
 
+`browser` and `browser_driver` are explained in [pages](../pages/README.md#what-has-to-be-installed).
+
 ## Rules
 
 - **The hub and the runner are separate processes,** so agents continue while the hub restarts.

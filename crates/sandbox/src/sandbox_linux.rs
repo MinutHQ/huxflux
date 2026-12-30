@@ -51,13 +51,25 @@ pub(crate) const LIMITS: [&str; 7] = [
     "--unshare-all",
     "--unshare-user",
     // With more of them inside, a program could undo what is read-only here.
-    "--disable-userns",
+    NO_SANDBOXES,
     "--cap-drop",
     "ALL",
     "--die-with-parent",
     // Without this, it could type into the terminal that started Huxflux.
     NEW_SESSION,
 ];
+
+const NO_SANDBOXES: &str = "--disable-userns";
+
+/// A browser refuses to make sandboxes as root, which it is in here if Huxflux is that outside.
+pub(crate) fn let_make_sandboxes(arguments: &mut Vec<String>) {
+    arguments.retain(|argument| argument != NO_SANDBOXES);
+    arguments.splice(0..0, ["--uid", "1000", "--gid", "1000"].map(Into::into));
+}
+
+pub(crate) const NO_BROWSERS: &str = "This system doesn't let a browser make its own sandbox inside of a restricted \
+    process, and Huxflux doesn't start one without. On Ubuntu, see \"Browsers\" in \
+    crates/sandbox/README.md for a rule that allows it.";
 
 pub(crate) const NEW_SESSION: &str = "--new-session";
 

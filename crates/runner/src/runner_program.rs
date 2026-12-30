@@ -4,6 +4,7 @@ use std::{collections::BTreeMap, path::PathBuf, pin::pin, sync::Arc};
 
 use huxflux_harness::{Harness, Message, Output, Session, Start, ToolServer, ToolsAs};
 use huxflux_kernel::{Error, Result};
+use huxflux_pages::Pages;
 use huxflux_protocol::{Limits, StartTurn};
 use huxflux_sandbox::Ready;
 use serde_json::Value;
@@ -12,8 +13,9 @@ use tokio::{fs, sync::mpsc};
 use crate::{
     runner_commands::Tools,
     runner_files::files_folder,
-    runner_hux::{HINT, Socket, takes_hint},
+    runner_hux::{BROWSER_HINT, HINT, Socket, takes_hint},
     runner_limits::{Spot, replaced},
+    runner_pages::pages,
     runner_tools::tool_server,
     runner_usage::is_usage,
 };
@@ -32,9 +34,10 @@ pub(crate) struct Program {
     pub(crate) heard: Vec<Output>,
     /// The conversation began in this program.
     pub(crate) from_start: bool,
-    /// Open while the agent uses its tools as commands.
-    commands: Option<Socket>,
-    knows_commands: bool,
+    /// Open while the agent uses its tools as commands. Its browser ends with it.
+    _commands: Option<Socket>,
+    /// What to tell the agent about them, until it was told.
+    hint: Option<&'static str>,
     limits: Limits,
     /// What a program with limits reaches outside. It ends with the program.
     connections: Option<Ready>,
@@ -44,8 +47,13 @@ impl Program {
     pub(crate) async fn start(tools: &Tools, start: &StartTurn) -> Result<Self> {
         let mut harness = tools.harness(&start.harness).await?;
         let mut server = tool_server(tools, start).await?;
+        let (pages, mut notices) = match pages(tools, &start.limits).await {
+            Ok(pages) => (pages.map(Arc::new), Vec::new()),
+            Err(why) => (None, vec![format!("{} has no browser: {why}", harness.title)]),
+        };
         // Whether the program can use MCP is only known once it runs, and its environment can't change then.
-        let mut commands = server.as_ref().map(|server| open_socket(tools, server, &mut harness));
+        let mut commands = (server.is_some() || pages.is_some())
+            .then(|| open_socket(tools, server.clone(), pages.clone(), &mut harness));
         if harness.tools == ToolsAs::Commands {
             server = None;
         }
@@ -62,6 +70,9 @@ impl Program {
         };
         let (mut launch, mut connections) = (None, None);
         if let Some(limited) = tools.limit_harness(&harness, &start.limits, place, server.clone()).await? {
+            if let (Some(pages), Some(back)) = (&pages, &limited.keep.back) {
+                pages.lead_to(back.clone());
+            }
             (launch, server, connections) = (Some(limited.launch), limited.tools, Some(limited.keep));
         }
         let more_folders = vec![files];
@@ -70,13 +81,15 @@ impl Program {
         let options =
             Start { folder, more_folders, session, fork_at, tools: server, for_question: false, launch };
         let (session, outputs) = Session::start(&harness, options).await?;
+        let mut hint = if start.tools.is_empty() { BROWSER_HINT } else { HINT };
         if gets_server && session.takes_tools() {
-            commands = None;
+            hint = BROWSER_HINT;
+            commands = commands.filter(|_| pages.is_some());
         }
-        let (commands, notice) = match commands.transpose() {
-            Ok(commands) => (commands, None),
-            Err(why) => (None, Some(format!("{} can't use the tools of Huxflux: {why}", harness.title))),
-        };
+        let commands = commands.transpose().unwrap_or_else(|why| {
+            notices.push(format!("{} can't use the tools of Huxflux: {why}", harness.title));
+            None
+        });
         Ok(Self {
             harness: start.harness.clone(),
             folder: start.folder.clone(),
@@ -84,11 +97,11 @@ impl Program {
             outputs,
             settings: BTreeMap::new(),
             tools: start.tools.clone(),
-            notice,
+            notice: (!notices.is_empty()).then(|| notices.join(" ")),
             heard: Vec::new(),
             from_start: start.session.is_none(),
-            commands,
-            knows_commands: false,
+            hint: commands.is_some().then_some(hint),
+            _commands: commands,
             limits: start.limits.clone(),
             connections,
         })
@@ -128,9 +141,10 @@ impl Program {
 
     /// The user's message as the agent gets it.
     pub(crate) fn worded(&mut self, mut message: Message) -> Message {
-        if self.commands.is_some() && !self.knows_commands && takes_hint(&message.text) {
-            self.knows_commands = true;
-            message.text = format!("{}\n\n{HINT}", message.text).trim_start().into();
+        if takes_hint(&message.text)
+            && let Some(hint) = self.hint.take()
+        {
+            message.text = format!("{}\n\n{hint}", message.text).trim_start().into();
         }
         message
     }
@@ -138,9 +152,10 @@ impl Program {
 
 fn open_socket(
     tools: &Tools,
-    server: &ToolServer,
+    server: Option<ToolServer>,
+    pages: Option<Arc<Pages>>,
     harness: &mut Harness,
 ) -> std::result::Result<Socket, String> {
     let hux = tools.setup.hux.as_ref().ok_or("`hux` is missing on this machine.")?;
-    Socket::open(&tools.setup.home, hux, server.clone(), harness).map_err(|error| error.to_string())
+    Socket::open(&tools.setup.home, hux, server, pages, harness).map_err(|error| error.to_string())
 }

@@ -235,7 +235,7 @@ impl Machine {
 
 /// How all agents are limited, unless a test says something else about one.
 pub(crate) async fn limit(hub: &Hub, isolation: Isolation) {
-    let access = Some(Access { isolation, profile: None });
+    let access = Some(Access { isolation, profile: None, browser: false });
     hub.write(move |tx| set_access(tx, Caller::User, Scope::Default, access)).await.unwrap();
 }
 

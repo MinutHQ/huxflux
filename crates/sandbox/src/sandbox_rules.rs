@@ -4,7 +4,9 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use huxflux_protocol::{Host, Network, plain_name};
 
-use crate::sandbox_credentials::Credential;
+use tokio::sync::watch;
+
+use crate::{sandbox_back::Localhost, sandbox_credentials::Credential};
 
 const UNENCRYPTED: u16 = 80;
 
@@ -19,6 +21,8 @@ pub struct Rules {
     pub hub: Option<(String, u16)>,
     /// Each opens its hosts, and is added there.
     pub credentials: Vec<Credential>,
+    /// Set for a browser, which has a `localhost` of its own that nobody means. It can change while it runs.
+    pub localhost: Option<watch::Receiver<Localhost>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,9 +65,13 @@ impl Rules {
         self.hub.as_ref().is_some_and(|(hub, own)| *own == port && plain_name(hub) == plain_name(name))
     }
 
+    pub(crate) fn is_hubs_port(&self, port: u16) -> bool {
+        self.hub.as_ref().is_some_and(|(_, own)| *own == port)
+    }
+
     /// Checked for the address that a name turned out to have, because anyone can give a name any address.
     pub(crate) fn may_connect(&self, verdict: Verdict, address: IpAddr, port: u16) -> bool {
-        let is_hubs_port = self.hub.as_ref().is_some_and(|(_, own)| *own == port);
+        let is_hubs_port = self.is_hubs_port(port);
         match verdict {
             Verdict::Refused => false,
             Verdict::Internet => is_public(address),
@@ -130,7 +138,7 @@ mod tests {
 
     fn rules(network: Network) -> Rules {
         let harness = vec!["api.harness.dev".parse().unwrap()];
-        Rules { network, harness, hub: Some(("localhost".into(), 4380)), credentials: Vec::new() }
+        Rules { network, harness, hub: Some(("localhost".into(), 4380)), ..Rules::default() }
     }
 
     fn hosts(hosts: &[&str]) -> Network {

@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, net::SocketAddr, path::Path, sync::Arc};
 
-use huxflux_hux::{INSIDE, inside};
+use huxflux_hux::{INSIDE, Inside};
 use huxflux_kernel::Result;
 use tokio::{fs, io::copy_bidirectional, net::TcpStream};
 
@@ -61,8 +61,10 @@ impl Exit {
             Door::named(&folder.join("proxy"), Arc::new(Proxy { rules, opener: Some(opener) })).await?,
             Door::named(&folder.join("hub"), Arc::new(Through(hub))).await?,
         ];
-        let ports = [(PROXY_PORT, format!("{seen_at}/proxy")), (TOOLS_PORT, format!("{seen_at}/hub"))];
-        environment.insert(INSIDE.into(), inside(&ports, command));
+        let doors_inside =
+            vec![(PROXY_PORT, format!("{seen_at}/proxy")), (TOOLS_PORT, format!("{seen_at}/hub"))];
+        let inside = Inside { doors: doors_inside, back: None, command: command.into() };
+        environment.insert(INSIDE.into(), inside.as_text()?);
         Ok(Self { environment, _doors: doors })
     }
 }

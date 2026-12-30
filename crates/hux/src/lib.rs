@@ -1,6 +1,7 @@
 //! The `hux` command. It knows no tools itself: it asks the runner on this machine, which knows who is asking.
 
 mod hux_inside;
+mod hux_picture;
 mod hux_runner;
 mod hux_tool;
 
@@ -11,7 +12,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-pub use crate::hux_inside::{INSIDE, inside, run_inside};
+pub use crate::hux_inside::{Answered, Asked, INSIDE, Inside, run_inside};
 use crate::{hux_runner::Runner, hux_tool::Tool};
 
 /// Set by the runner. Holds the path of the socket that belongs to this agent.
@@ -64,6 +65,9 @@ fn answer(
     let tool = tools.iter().find(|tool| tool.is_called(&name)).ok_or_else(|| {
         Problem::Use(format!("There is no tool called {name}. Run `hux` to see what there is."))
     })?;
+    if let Some(words) = &tool.words {
+        return call(&runner, tool, &json!({ words: arguments }), is_json);
+    }
     if arguments.iter().any(|argument| matches!(argument.as_str(), "--help" | "-h")) {
         return Ok((DONE, tool.help()));
     }
@@ -75,10 +79,13 @@ fn answer(
     let content = tool.read(arguments, input).map_err(|problem| {
         Problem::Use(format!("{problem} Run `hux {} --help` to see how to use it.", tool.name))
     })?;
-    let result = runner
-        .ask("tools/call", &json!({ "name": tool.name, "arguments": content }))
-        .map_err(Problem::Failed)?;
-    told(&result, is_json || after.is_some())
+    call(&runner, tool, &content, is_json || after.is_some())
+}
+
+fn call(runner: &Runner<'_>, tool: &Tool, content: &Value, is_json: bool) -> Result<(u8, String), Problem> {
+    let params = json!({ "name": tool.name, "arguments": content });
+    let result = runner.ask("tools/call", &params).map_err(Problem::Failed)?;
+    told(&result, is_json)
 }
 
 fn tools(runner: &Runner<'_>) -> Result<Vec<Tool>, Problem> {
@@ -92,7 +99,16 @@ fn tools(runner: &Runner<'_>) -> Result<Vec<Tool>, Problem> {
 /// What a call gave: its exit code and what to print.
 fn told(result: &Value, is_json: bool) -> Result<(u8, String), Problem> {
     let parts = result.get("content").and_then(Value::as_array).into_iter().flatten();
-    let texts: Vec<_> = parts.filter_map(|part| part.get("text")?.as_str()).collect();
+    let mut texts = Vec::new();
+    for part in parts {
+        if let Some(text) = part.get("text").and_then(Value::as_str) {
+            texts.push(text.to_owned());
+        } else if let Some(picture) = part.get("data").and_then(Value::as_str) {
+            let path = hux_picture::save(picture)
+                .map_err(|error| Problem::Failed(format!("The picture can't be saved: {error}")))?;
+            texts.push(format!("Saved as {}", path.display()));
+        }
+    }
     let text = texts.join("\n");
     let waiting_for = result.pointer("/_meta/huxflux~1waiting_for");
     let code = match (result.get("isError"), waiting_for) {

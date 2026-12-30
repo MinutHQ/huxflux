@@ -1,6 +1,6 @@
 use huxflux_kernel::{ProfileId, ProjectId};
 use huxflux_policy::{Caller, Scope};
-use huxflux_profiles::{access_in, access_of, limits_of, set_access};
+use huxflux_profiles::{Access, access_in, access_of, limits_of, set_access};
 use huxflux_protocol::{Isolation, Limits, Network};
 
 use crate::support::{AS_YOU, content, hub, restricted, someone};
@@ -49,4 +49,21 @@ async fn an_agent_can_not_choose_and_a_profile_must_exist() {
     let missing = Some(restricted(Some(ProfileId::generate())));
     let error = hub.write(move |tx| set_access(tx, Caller::User, scope, missing)).await.unwrap_err();
     assert_eq!(error.code(), "profile_not_found");
+}
+
+#[tokio::test]
+async fn a_browser_is_off_until_the_user_turns_it_on() {
+    let (hub, agent) = (hub(), someone(None));
+    let has_browser = async || hub.read(move |connection| limits_of(connection, agent)).await.browser;
+    assert!(!has_browser().await);
+    for access in [restricted(None), AS_YOU] {
+        for browser in [false, true] {
+            hub.set(Scope::Default, Access { browser, ..access }).await;
+            assert_eq!(has_browser().await, browser);
+        }
+    }
+    // A choice that says nothing about it turns it off again.
+    let access: Access = serde_json::from_str(r#"{ "isolation": "as_you" }"#).unwrap();
+    hub.set(Scope::Agent(agent.agent), access).await;
+    assert!(!has_browser().await);
 }

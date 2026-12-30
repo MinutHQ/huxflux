@@ -58,12 +58,13 @@ pub(crate) fn is_used(connection: &Connection, id: ProfileId) -> Result<bool> {
 
 pub(crate) fn access(connection: &Connection, scope: Scope) -> Result<Option<Access>> {
     let access = connection
-        .prepare_cached("SELECT isolation, profile FROM profiles_access WHERE scope = ?1")?
+        .prepare_cached("SELECT isolation, profile, browser FROM profiles_access WHERE scope = ?1")?
         .query_row([scope.to_string()], |row| {
             let profile: Option<String> = row.get("profile")?;
             Ok(Access {
                 isolation: serde_json::from_value(Value::String(row.get("isolation")?)).map_err(broken)?,
                 profile: profile.map(|id| id.parse()).transpose().map_err(broken)?,
+                browser: row.get("browser")?,
             })
         })
         .optional()?;
@@ -72,14 +73,15 @@ pub(crate) fn access(connection: &Connection, scope: Scope) -> Result<Option<Acc
 
 pub(crate) fn save_access(connection: &Connection, scope: Scope, access: Option<Access>) -> Result<()> {
     let scope = scope.to_string();
-    let Some(Access { isolation, profile }) = access else {
+    let Some(Access { isolation, profile, browser }) = access else {
         connection.execute("DELETE FROM profiles_access WHERE scope = ?1", [scope])?;
         return Ok(());
     };
     connection.execute(
-        "INSERT INTO profiles_access (scope, isolation, profile) VALUES (?1, ?2, ?3)
-         ON CONFLICT DO UPDATE SET isolation = excluded.isolation, profile = excluded.profile",
-        params![scope, named(isolation)?, profile.map(|id| id.to_string())],
+        "INSERT INTO profiles_access (scope, isolation, profile, browser) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT DO UPDATE SET isolation = excluded.isolation, profile = excluded.profile,
+             browser = excluded.browser",
+        params![scope, named(isolation)?, profile.map(|id| id.to_string()), browser],
     )?;
     Ok(())
 }

@@ -1,0 +1,72 @@
+//! Gives an agent a browser on this machine, if the user turned it on. The hub has no part in what happens there.
+
+use huxflux_kernel::{Error, Result};
+use huxflux_pages::{Driver, Pages, Part, Place};
+use huxflux_protocol::{Isolation, Limits, Network};
+use huxflux_sandbox::Rules;
+use serde_json::{Value, json};
+
+use crate::{runner_commands::Tools, runner_limits::hub_of};
+
+pub(crate) const BROWSER: &str = "browser";
+
+/// `None` if it is turned off. An error says why it doesn't work here.
+pub(crate) async fn pages(tools: &Tools, limits: &Limits) -> Result<Option<Pages>> {
+    if !limits.browser {
+        return Ok(None);
+    }
+    let setup = &tools.setup;
+    let refused = |why: &str| Error::conflict("browser_unavailable", why);
+    if setup.in_sandbox {
+        return Err(refused("A browser doesn't work in a sandbox yet, because it can't make its own there."));
+    }
+    let tool = setup.restricted.clone();
+    let place = Place {
+        tool: tool.ok_or_else(|| refused("This machine can't restrict what a browser reaches."))?,
+        driver: setup.driver.clone().map_or_else(Driver::built_in, Ok)?,
+        programs: setup.browser.clone(),
+        path: setup.path.clone(),
+        home: setup.user_home.clone(),
+        scratch: setup.home.join("restricted"),
+        idle: setup.idle,
+    };
+    let network = match limits.isolation {
+        // Still without the user's own network, because the pages are not the agent.
+        Isolation::AsYou => Network::Everything,
+        _ => limits.network.clone(),
+    };
+    let rules = Rules { network, hub: hub_of(setup), ..Rules::default() };
+    let pages = Pages::new(place, rules);
+    pages.check().await?;
+    Ok(Some(pages))
+}
+
+/// As the hub describes its tools.
+pub(crate) fn described() -> Value {
+    json!({
+        "name": BROWSER,
+        "description": "A browser to test web pages with. Run it alone to see its commands.",
+        "inputSchema": {
+            "type": "object",
+            "properties": { "words": { "type": "array", "items": { "type": "string" } } },
+        },
+        "_meta": { "huxflux/words": "words" },
+    })
+}
+
+/// The result of a call, as the hub gives them.
+pub(crate) async fn called(pages: &Pages, arguments: Option<&Value>) -> Value {
+    let words = arguments.and_then(|arguments| arguments.get("words")).and_then(Value::as_array);
+    let words = words.into_iter().flatten().filter_map(Value::as_str).map(Into::into);
+    let text = |text: &str| json!({ "type": "text", "text": text });
+    match pages.call(&words.collect::<Vec<_>>()).await {
+        Ok(parts) => {
+            let parts = parts.iter().map(|part| match part {
+                Part::Text(content) => text(content),
+                Part::Picture(data) => json!({ "type": "image", "data": data, "mimeType": "image/png" }),
+            });
+            json!({ "content": parts.collect::<Vec<_>>() })
+        }
+        Err(error) => json!({ "content": [text(error.message())], "isError": true }),
+    }
+}

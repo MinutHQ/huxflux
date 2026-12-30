@@ -1,0 +1,9 @@
+//! Lets an agent open web pages in a browser on its machine, to test what it builds.
+
+mod pages_box;
+mod pages_driver;
+mod pages_text;
+mod pages_words;
+
+pub use pages_box::{Pages, Part, Place};
+pub use pages_driver::{Driver, Programs};

@@ -9,6 +9,7 @@ mod git_merge;
 mod git_names;
 mod git_published;
 mod git_saves;
+mod git_stage;
 mod git_system;
 mod git_workspace;
 

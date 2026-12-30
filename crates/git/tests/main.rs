@@ -4,6 +4,7 @@ mod access;
 mod git;
 mod merge;
 mod names;
+mod nested;
 mod published;
 mod saves;
 mod support;

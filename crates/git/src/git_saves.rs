@@ -14,6 +14,7 @@ use tokio::fs;
 use crate::{
     git_command::{Answer, COPY_FILES, LOCAL, ask_with, commit, failed, git},
     git_line::current_line,
+    git_stage::stage,
 };
 
 /// Larger new files are left out. They are rarely the user's work, and each copy would take their full size.
@@ -114,23 +115,7 @@ impl<'a> Copier<'a> {
 
     /// The files as they are now.
     async fn tree(&self) -> Result<String> {
-        self.git(&["add", "--update"], Vec::new()).await?;
-        let new = self.git(&["ls-files", "--others", "--exclude-standard", "-z"], Vec::new()).await?;
-        let mut kept = Vec::new();
-        for path in new.output.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
-            // Another repository.
-            if path.ends_with(b"/") {
-                continue;
-            }
-            let file = self.folder.join(&*String::from_utf8_lossy(path));
-            if fs::symlink_metadata(file).await.is_ok_and(|file| file.len() <= MAX_NEW_FILE) {
-                kept.extend(path);
-                kept.push(0);
-            }
-        }
-        if !kept.is_empty() {
-            self.git(&["update-index", "--add", "--remove", "-z", "--stdin"], kept).await?;
-        }
+        stage(self.folder, &self.variables, Some(MAX_NEW_FILE), COPY_FILES).await?;
         Ok(self.git(&["write-tree"], Vec::new()).await?.text())
     }
 }

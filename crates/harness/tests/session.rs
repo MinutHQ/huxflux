@@ -46,7 +46,7 @@ pub(crate) async fn talk(quirks: &str) -> Talk {
     start(quirks, in_folder(&std::env::temp_dir())).await.unwrap()
 }
 
-async fn refused(quirks: &str, options: Start) -> Error {
+pub(crate) async fn refused(quirks: &str, options: Start) -> Error {
     match start(quirks, options).await {
         Ok(_) => panic!("it started"),
         Err(error) => error,
@@ -291,19 +291,6 @@ async fn failures_are_explained() {
     }
     assert!(timeout(SOON, talk.outputs.recv()).await.unwrap().is_none());
     assert_eq!(talk.session.prompt("say hi").await.unwrap_err().code(), "harness_ended");
-}
-
-#[tokio::test]
-async fn a_conversation_can_be_continued() {
-    let folder = std::env::temp_dir();
-    let options = |id: &str| Start { session: Some(id.into()), ..in_folder(&folder) };
-    // Loading sends all old messages again. They must not show up twice.
-    for quirks in ["", "no-resume,load"] {
-        let mut talk = start(quirks, options("ses-1")).await.unwrap();
-        assert_eq!(talk.finish("say new").await, "new");
-        assert_eq!(refused(quirks, options("ses-9")).await.code(), "session_lost");
-    }
-    assert_eq!(refused("no-resume", options("ses-1")).await.code(), "session_lost");
 }
 
 #[tokio::test]

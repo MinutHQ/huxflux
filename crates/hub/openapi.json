@@ -206,6 +206,56 @@
         }
       }
     },
+    "/v1/agents/{id}/go-back": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Go back to just before a message. What was said and done since stays as a version, which can be opened again.\nIf the files change too, the agent is `going_back` until its machine has changed them.",
+        "operationId": "return_to",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoBack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Left"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/harness": {
       "get": {
         "tags": [
@@ -375,6 +425,46 @@
         },
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/points": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List the messages that the conversation can go back to, oldest first.",
+        "operationId": "get_points",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Point"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -672,6 +762,94 @@
         },
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/versions": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List what the conversation was before the user went to another moment, newest first.",
+        "operationId": "get_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Version"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Return to a version, such as to undo going back. What the conversation is now becomes a version itself.",
+        "operationId": "change_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Left"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -3497,6 +3675,7 @@
           "stopping",
           "usage_limit",
           "waiting_for_reset",
+          "going_back",
           "unreachable"
         ]
       },
@@ -4670,6 +4849,23 @@
           }
         }
       },
+      "GoBack": {
+        "type": "object",
+        "required": [
+          "to",
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "boolean",
+            "description": "Whether the files go back to that moment as well. Commits and branches always stay."
+          },
+          "to": {
+            "$ref": "#/components/schemas/EntryId",
+            "description": "A message from the list of points. It leaves the conversation too, so that it can be sent in other words."
+          }
+        }
+      },
       "Grant": {
         "allOf": [
           {
@@ -4793,6 +4989,22 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "Left": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VersionId",
+                "description": "The conversation as it was until now. Missing if nothing in it would be lost."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -5903,6 +6115,22 @@
           }
         }
       },
+      "OpenVersion": {
+        "type": "object",
+        "required": [
+          "version",
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "boolean",
+            "description": "Whether the files become what they were then as well."
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionId"
+          }
+        }
+      },
       "Order": {
         "type": "object",
         "properties": {
@@ -6048,6 +6276,27 @@
             }
           }
         ]
+      },
+      "Point": {
+        "type": "object",
+        "description": "A message that the user can go back to. Everything from that message on then leaves the conversation.",
+        "required": [
+          "message",
+          "turn",
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "boolean",
+            "description": "The files can go back to that moment too."
+          },
+          "message": {
+            "$ref": "#/components/schemas/EntryId"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/TurnId"
+          }
+        }
       },
       "Preset": {
         "type": "string",
@@ -8819,6 +9068,46 @@
           }
         }
       },
+      "Snapshot_Vec_Point": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A message that the user can go back to. Everything from that message on then leaves the conversation.",
+              "required": [
+                "message",
+                "turn",
+                "files"
+              ],
+              "properties": {
+                "files": {
+                  "type": "boolean",
+                  "description": "The files can go back to that moment too."
+                },
+                "message": {
+                  "$ref": "#/components/schemas/EntryId"
+                },
+                "turn": {
+                  "$ref": "#/components/schemas/TurnId"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Project": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -9398,6 +9687,53 @@
                       "type": "null"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Version": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "The conversation as it was before the user went to another moment of it.",
+              "required": [
+                "id",
+                "turns",
+                "files",
+                "left_at_ms"
+              ],
+              "properties": {
+                "files": {
+                  "type": "boolean",
+                  "description": "The files can become what they were then too."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/VersionId"
+                },
+                "left_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "turns": {
+                  "type": "integer",
+                  "description": "How many times the agent worked in it.",
+                  "minimum": 0
                 }
               }
             }
@@ -10101,6 +10437,38 @@
             "description": "Such as `https://relay.example.com`. Without one, the hub can be reached only in its own network."
           }
         }
+      },
+      "Version": {
+        "type": "object",
+        "description": "The conversation as it was before the user went to another moment of it.",
+        "required": [
+          "id",
+          "turns",
+          "files",
+          "left_at_ms"
+        ],
+        "properties": {
+          "files": {
+            "type": "boolean",
+            "description": "The files can become what they were then too."
+          },
+          "id": {
+            "$ref": "#/components/schemas/VersionId"
+          },
+          "left_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "turns": {
+            "type": "integer",
+            "description": "How many times the agent worked in it.",
+            "minimum": 0
+          }
+        }
+      },
+      "VersionId": {
+        "type": "string",
+        "pattern": "^ver_[0-9a-f]{32}$"
       },
       "Work": {
         "type": "object",

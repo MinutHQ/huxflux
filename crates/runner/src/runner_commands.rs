@@ -7,12 +7,14 @@ use std::{
 
 use anyhow::Context;
 use huxflux_harness::{Harness, Harnesses};
-use huxflux_kernel::{CommandId, Error, ErrorKind, Result};
+use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES,
     KnownHarness, KnownHarnesses, MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE,
-    RUN_GATES, RemoveWorkspace, RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
+    RESTORE_FILES, RUN_GATES, RemoveWorkspace, RestoreFiles, RunnerCommand, SEND_INPUT, START_TURN,
+    STOP_TURN, SendInput, StopTurn,
 };
+use huxflux_vcs::Systems;
 use huxflux_watcher::Watcher;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -23,6 +25,7 @@ use crate::{
     runner_buffer::{Buffer, BufferService, Write},
     runner_files::{FileServer, share},
     runner_hux::{Hux, prepare},
+    runner_systems::built_in,
     runner_work::Work,
     runner_workspaces::Workspaces,
 };
@@ -84,6 +87,7 @@ pub(crate) struct Tools {
     pub(crate) buffer: Buffer,
     pub(crate) setup: Setup,
     pub(crate) work: Work,
+    pub(crate) systems: Systems,
     /// Commands whose result is not saved yet.
     working_on: Mutex<HashSet<CommandId>>,
 }
@@ -146,7 +150,13 @@ impl Runner {
             prepare(&setup.home, hux).context("prepare the tools of agents")?;
         }
         let known = service.workspaces()?;
-        let tools = Arc::new(Tools { buffer, setup, work: Work::default(), working_on: Mutex::default() });
+        let tools = Arc::new(Tools {
+            buffer,
+            setup,
+            work: Work::default(),
+            systems: built_in(),
+            working_on: Mutex::default(),
+        });
         let runner = Self {
             agents: Arc::new(Agents::new(Arc::clone(&tools))),
             workspaces: Arc::new(Workspaces::new(Arc::clone(&tools))),
@@ -238,6 +248,11 @@ impl Runner {
                 let (run, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
                 self.in_background(id, async move { workspaces.run_gates(run).await });
             }
+            RESTORE_FILES => {
+                let restore: RestoreFiles = content(&kind, data)?;
+                let runner = self.clone();
+                self.in_background(id, async move { runner.restore_files(restore).await });
+            }
             START_TURN => self.agents.start(id, content(&kind, data)?)?,
             SEND_INPUT => {
                 let SendInput { turn, message } = content(&kind, data)?;
@@ -261,14 +276,25 @@ impl Runner {
     }
 
     async fn remove_workspace(&self, remove: RemoveWorkspace) -> Result<()> {
-        if let Some(known) = self.workspaces.known(remove.workspace).await? {
-            self.agents.leave(&known.folder)?;
-        }
+        self.leave(remove.workspace).await?;
         self.workspaces.remove(remove).await
     }
 
+    async fn restore_files(&self, restore: RestoreFiles) -> Result<()> {
+        self.leave(restore.workspace).await?;
+        self.workspaces.restore(&restore).await
+    }
+
+    /// Ends idle programs there. Fails while an agent works.
+    async fn leave(&self, workspace: WorkspaceId) -> Result<()> {
+        match self.tools.known(workspace).await? {
+            Some(known) => self.agents.leave(&known.folder),
+            None => Ok(()),
+        }
+    }
+
     async fn fetch_file(&self, fetch: FetchFile) -> Result<Attachment> {
-        let known = self.workspaces.known(fetch.workspace).await?;
+        let known = self.tools.known(fetch.workspace).await?;
         let known = known.ok_or_else(|| Error::not_found("no_workspace", "The workspace is gone."))?;
         share(&self.tools.setup, &known.folder, &fetch).await
     }

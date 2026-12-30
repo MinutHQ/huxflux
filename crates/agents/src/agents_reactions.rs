@@ -4,9 +4,10 @@ use huxflux_machines::{Listener, send_command};
 use huxflux_policy::Caller;
 use huxflux_protocol::{
     AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE, COMMAND_FAILED,
-    Failure, Outcome, RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn, TURN_ASKED, TURN_CONTEXT,
-    TURN_ENDED, TURN_ENTRY, TURN_TEXT, TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnContext, TurnEnded,
-    TurnEntry, TurnStarted, TurnText, TurnTokens, TurnWithdrawn,
+    FORK_FAILED, Failure, Outcome, RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn, TURN_ASKED,
+    TURN_CONTEXT, TURN_CURSOR, TURN_ENDED, TURN_ENTRY, TURN_SAVED, TURN_TEXT, TURN_TOKENS, TURN_WITHDRAWN,
+    TurnAsked, TurnContext, TurnCursor, TurnEnded, TurnEntry, TurnSaved, TurnStarted, TurnText, TurnTokens,
+    TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{role, save_token};
@@ -14,7 +15,7 @@ use huxflux_tools::{role, save_token};
 use crate::{
     agents_entry_store,
     agents_files::{fetched, store_images},
-    agents_flow::{change_turn, deliver, start_next, workspace_changed},
+    agents_flow::{change_turn, deliver, start_next, start_without_fork, workspace_changed},
     agents_harness_store,
     agents_limits::Tokens,
     agents_limits_store,
@@ -25,6 +26,8 @@ use crate::{
     agents_turn::{Change, TurnState},
     agents_usage::USAGE_LIMIT,
     agents_usage_flow::turn_failed,
+    agents_versions_flow::files_changed,
+    agents_versions_store,
 };
 
 /// Handles everything runners report about workspaces and agents.
@@ -54,6 +57,8 @@ impl Listener for AgentsListener {
             (TURN_ENDED, _) => ended(tx, machine, event.content()?),
             (AGENT_SETTINGS, _) => offered(tx, machine, &event.content()?),
             (TURN_CONTEXT, _) => context(tx, machine, &event.content()?),
+            (TURN_SAVED, _) => saved(tx, machine, event.content()?),
+            (TURN_CURSOR, _) => at_its_end(tx, machine, &event.content()?),
             (AGENT_TITLE, _) => titled(tx, machine, &event.content()?),
             (AGENT_TOKEN, _) => token(tx, machine, &event.content()?),
             (RUNNING, _) => compare(tx, machine, &event.content()?),
@@ -68,10 +73,14 @@ fn command_ended(tx: &mut Tx<'_>, machine: MachineId, command: CommandId, event:
         if turn.state.has_ended() {
             return Ok(());
         }
-        return if done {
-            started(tx, &turn, &event.content()?)
+        if done {
+            return started(tx, &turn, &event.content()?);
+        }
+        let failure: Failure = event.content()?;
+        return if failure.code == FORK_FAILED {
+            start_without_fork(tx, &turn, failure)
         } else {
-            turn_failed(tx, &turn, event.content()?, None)
+            turn_failed(tx, &turn, failure, None)
         };
     }
     if let Some(turn) = agents_store::turn_stopped_by(tx.connection(), machine, command)? {
@@ -85,7 +94,7 @@ fn command_ended(tx: &mut Tx<'_>, machine: MachineId, command: CommandId, event:
         agents_store::return_to_queue(tx.connection(), message.id)?;
         return start_next(tx, message.agent);
     }
-    if answered(tx, machine, command, event)? {
+    if files_changed(tx, machine, command, event)? || answered(tx, machine, command, event)? {
         return Ok(());
     }
     fetched(tx, machine, command, event).map(drop)
@@ -94,7 +103,7 @@ fn command_ended(tx: &mut Tx<'_>, machine: MachineId, command: CommandId, event:
 fn started(tx: &mut Tx<'_>, turn: &Turn, started: &TurnStarted) -> Result<()> {
     if let Some(session) = &started.session {
         let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
-        let known = HarnessSession { session: Some(session.clone()), ..known };
+        let known = HarnessSession { session: Some(session.clone()), fork_at: None, ..known };
         agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &known)?;
     }
     if let Some(message) = agents_store::message(tx.connection(), turn.message)? {
@@ -220,6 +229,16 @@ fn context(tx: &mut Tx<'_>, machine: MachineId, now: &TurnContext) -> Result<()>
     let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
     let known = HarnessSession { tokens: Some(now.tokens), ..known };
     agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &known)
+}
+
+fn saved(tx: &mut Tx<'_>, machine: MachineId, TurnSaved { turn }: TurnSaved) -> Result<()> {
+    let turn = active(tx, machine, turn)?;
+    agents_versions_store::set_saved(tx.connection(), turn.id)
+}
+
+fn at_its_end(tx: &mut Tx<'_>, machine: MachineId, end: &TurnCursor) -> Result<()> {
+    let turn = active(tx, machine, end.turn)?;
+    agents_versions_store::save_end(tx.connection(), turn.id, &end.cursor)
 }
 
 /// Without this check, a machine could act as an agent on another one.

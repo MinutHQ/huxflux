@@ -10,6 +10,9 @@ use crate::{acp_connection::Connection, acp_messages::Abilities, harness_definit
 /// The first start may download the program.
 pub(crate) const START: Duration = Duration::from_mins(5);
 
+/// The agent can't go on from that moment. The conversation has to be handed over instead.
+const FORK_FAILED: &str = "fork_failed";
+
 #[derive(Clone, Debug, Default)]
 pub struct Start {
     pub folder: PathBuf,
@@ -17,6 +20,8 @@ pub struct Start {
     pub more_folders: Vec<PathBuf>,
     /// The conversation to continue.
     pub session: Option<String>,
+    /// Go on from this moment of it, in a new conversation that has everything before. The old one stays as it is.
+    pub fork_at: Option<String>,
     pub tools: Option<ToolServer>,
     /// For one question instead of a conversation, if the harness knows such sessions.
     pub for_question: bool,
@@ -47,11 +52,19 @@ pub(crate) async fn open(
         params.insert("_meta".into(), json!(harness.questions.session));
     }
     let Some(session) = &start.session else {
-        let mut answer = connection.request("session/new", params.into(), START).await?;
-        let id = answer.get("sessionId").and_then(Value::as_str).map(ToOwned::to_owned);
-        let id = id.ok_or_else(|| Error::conflict("harness_failed", "The agent did not start a session."))?;
-        return Ok((id, take_settings(&mut answer)));
+        return begin(connection, "session/new", params).await;
     };
+    if let Some(cursor) = &start.fork_at {
+        if !abilities.fork {
+            return Err(Error::conflict(FORK_FAILED, "This agent can't go on from an earlier moment."));
+        }
+        params.insert("sessionId".into(), session.as_str().into());
+        params.insert("cursorId".into(), cursor.as_str().into());
+        return begin(connection, "session/fork", params).await.map_err(|error| match error.code() {
+            "harness_failed" => Error::conflict(FORK_FAILED, error.message()),
+            _ => error,
+        });
+    }
     let method = abilities.continue_with.ok_or_else(|| {
         Error::conflict("session_lost", "This agent can't continue an earlier conversation.")
     })?;
@@ -62,6 +75,13 @@ pub(crate) async fn open(
             _ => error,
         })?;
     Ok((session.clone(), take_settings(&mut answer)))
+}
+
+async fn begin(connection: &Connection, method: &str, params: Map<String, Value>) -> Result<(String, Value)> {
+    let mut answer = connection.request(method, params.into(), START).await?;
+    let id = answer.get("sessionId").and_then(Value::as_str).map(ToOwned::to_owned);
+    let id = id.ok_or_else(|| Error::conflict("harness_failed", "The agent did not start a session."))?;
+    Ok((id, take_settings(&mut answer)))
 }
 
 fn described(server: &ToolServer) -> Value {

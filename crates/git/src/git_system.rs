@@ -19,6 +19,7 @@ use crate::{
     git_merge::merge,
     git_names::{free_line, rename_line},
     git_published::{beginning, other_folders, published, published_files},
+    git_saves::{restore, save},
     git_workspace::{create, remove, since_s, state, use_folder},
 };
 
@@ -31,7 +32,13 @@ impl VersionControl for Git {
             name: "git",
             title: "Git",
             line_word: Some("branch"),
-            capabilities: &[Capability::Lines, Capability::Download, Capability::Publish, Capability::Merge],
+            capabilities: &[
+                Capability::Lines,
+                Capability::Download,
+                Capability::Publish,
+                Capability::Merge,
+                Capability::Save,
+            ],
         }
     }
 
@@ -114,6 +121,16 @@ impl VersionControl for Git {
     async fn merge(&self, workspace: &Workspace, new: &Merge) -> Result<Merged> {
         self.check(workspace).await?;
         merge(workspace, new).await
+    }
+
+    async fn save(&self, workspace: &Workspace, name: &str) -> Result<()> {
+        self.check(workspace).await?;
+        save(workspace, name).await
+    }
+
+    async fn restore(&self, workspace: &Workspace, saved: &str, keep_as: &str) -> Result<()> {
+        self.check(workspace).await?;
+        restore(workspace, saved, keep_as).await
     }
 
     async fn published(&self, workspace: &Workspace) -> Result<Vec<Published>> {

@@ -89,6 +89,18 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Publish))
     }
 
+    /// Keeps a copy of the files as they are now, for as long as the workspace exists. Does nothing if there is one with
+    /// this name. Leaves out ignored files and new ones that are very large.
+    async fn save(&self, _workspace: &Workspace, _name: &str) -> Result<()> {
+        Err(self.missing(Capability::Save))
+    }
+
+    /// Makes the files as they were in `saved`, and first keeps those of now as `keep_as`. Changes nothing if that would
+    /// touch a file that isn't kept. Lines and revisions stay as they are.
+    async fn restore(&self, _workspace: &Workspace, _saved: &str, _keep_as: &str) -> Result<()> {
+        Err(self.missing(Capability::Save))
+    }
+
     /// How the files differ from `base`, sorted by path. `paths` are files or folders to limit it to.
     /// A renamed file counts as renamed only if both its paths are among them.
     async fn changes(
@@ -144,6 +156,8 @@ pub enum Capability {
     Publish,
     /// Work on one line can be put into another.
     Merge,
+    /// The files can be kept as they are at one moment, and go back to that.
+    Save,
 }
 
 /// Where a workspace is.

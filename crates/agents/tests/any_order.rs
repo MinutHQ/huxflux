@@ -5,13 +5,14 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use crate::support::{end, hub, load, ready_agent, send};
 use huxflux_agents::{
     Activity, Delivery, LimitChoice, UsageService, answer_limit, answer_question, cancel_message,
-    change_harness, open_questions, stop_agent, waiting_messages,
+    change_harness, go_back, open_questions, open_version, points, stop_agent, versions, waiting_messages,
 };
 use huxflux_kernel::{AgentId, CommandId, RequestId, TurnId};
 use huxflux_policy::Caller;
 use huxflux_protocol::{
-    ANSWER, Outcome, RUNNING, RunnerCommand, Running, SEND_INPUT, START_TURN, STOP_TURN, SendInput,
-    StartTurn, StopTurn, TURN_ASKED, TurnAsked, TurnStarted,
+    ANSWER, FORK_FAILED, Outcome, RESTORE_FILES, RUNNING, RunnerCommand, Running, SEND_INPUT, START_TURN,
+    STOP_TURN, SendInput, StartTurn, StopTurn, TURN_ASKED, TURN_CURSOR, TURN_SAVED, TurnAsked, TurnCursor,
+    TurnSaved, TurnStarted,
 };
 use huxflux_testkit::{Hub, Runner};
 
@@ -46,13 +47,22 @@ impl Machine {
         let id = command.id;
         assert!(self.handled.insert(id), "sent again without a reconnect");
         match command.kind.as_str() {
+            RESTORE_FILES if !can_start => self.runner.fail(id, "file_in_the_way").await,
+            RESTORE_FILES => {
+                assert_eq!(self.turn, None, "the files change while the agent works");
+                self.runner.done(id, &()).await;
+            }
+            START_TURN if !can_start && command.data.get("fork_at").is_some_and(|at| !at.is_null()) => {
+                self.runner.fail(id, FORK_FAILED).await;
+            }
             START_TURN if !can_start => self.runner.fail(id, "harness_missing").await,
             START_TURN => {
                 let start: StartTurn = content(command);
                 assert_eq!(self.turn.replace(start.turn), None, "two turns at once");
                 self.first.clone_from(&start.message.text);
                 self.received.push(start.message.text);
-                self.runner.done(id, &TurnStarted { session: None }).await;
+                self.runner.say(TURN_SAVED, &TurnSaved { turn: start.turn }).await;
+                self.runner.done(id, &TurnStarted { session: Some(start.turn.to_string()) }).await;
             }
             SEND_INPUT => {
                 let input: SendInput = content(command);
@@ -79,6 +89,7 @@ impl Machine {
 
     async fn end(&mut self, outcome: Outcome) {
         if let Some(turn) = self.turn.take() {
+            self.runner.say(TURN_CURSOR, &TurnCursor { turn, cursor: "end".into() }).await;
             end(&mut self.runner, turn, outcome).await;
         }
     }
@@ -108,7 +119,7 @@ async fn check(hub: &Hub, agent: AgentId, machine: &Machine, trace: &str) {
 }
 
 async fn user_acts(hub: &Hub, agent: AgentId, random: &mut fastrand::Rng, sent: &mut Vec<String>) {
-    match random.u8(..11) {
+    match random.u8(..13) {
         0..=3 => {
             let delivery = if random.bool() { Delivery::NextTurn } else { Delivery::ThisTurn };
             let mark = if delivery == Delivery::NextTurn { "next" } else { "this" };
@@ -130,6 +141,7 @@ async fn user_acts(hub: &Hub, agent: AgentId, random: &mut fastrand::Rng, sent: 
                 hub.write(move |tx| cancel_message(tx, Caller::User, message.id)).await.unwrap();
             }
         }
+        11 | 12 => travel(hub, agent, random).await,
         7 | 8 => {
             let choice = if random.bool() { LimitChoice::Wait } else { LimitChoice::TryNow };
             // Often there is no limit to choose for.
@@ -146,6 +158,18 @@ async fn user_acts(hub: &Hub, agent: AgentId, random: &mut fastrand::Rng, sent: 
                     .unwrap();
             }
         }
+    }
+}
+
+async fn travel(hub: &Hub, agent: AgentId, random: &mut fastrand::Rng) {
+    let points = hub.read(move |connection| points(connection, agent)).await;
+    let versions = hub.read(move |connection| versions(connection, agent)).await;
+    let (point, version, files) = (random.choice(points), random.choice(versions), random.bool());
+    // Often refused, such as while the agent works.
+    if let Some(version) = version.filter(|_| random.bool()) {
+        drop(hub.write(move |tx| open_version(tx, Caller::User, agent, version.id, files)).await);
+    } else if let Some(point) = point {
+        drop(hub.write(move |tx| go_back(tx, Caller::User, agent, point.message, files)).await);
     }
 }
 

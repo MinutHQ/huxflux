@@ -8,6 +8,7 @@
 )]
 
 mod ask;
+mod conversations;
 mod files;
 mod installed;
 mod session;

@@ -85,6 +85,8 @@ ids! {
     RequestId = "req";
     /// A file that the user wants from an agent's machine.
     FetchId = "fch";
+    /// A conversation as it was before the user went to another moment of it.
+    VersionId = "ver";
     ProjectId = "prj";
     /// Extra permission the user gave an agent in conversation.
     GrantId = "grt";

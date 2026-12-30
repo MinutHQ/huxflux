@@ -374,12 +374,13 @@ changes(workspace, base, paths?)        → changed files. Without paths: all of
 diff(workspace, base, path) / read(revision, path)
 ignored(paths)
 published(workspace)                    → commits, remote address, and line if there is one
-save(workspace, message)                → new revision
+save(workspace, name)                   → keeps the files as they are now
+restore(workspace, saved, keep_as)      → keeps the current ones, then changes them back
 merge(workspace, revision, into)        → merged, or conflicts by path
 publish
 ```
 
-- **Capabilities, not names:** `lines`, `download`, `publish`, `merge`, and later `save`. No code outside an adapter asks "is this Git?".
+- **Capabilities, not names:** `lines`, `download`, `publish`, `merge` and `save`. No code outside an adapter asks "is this Git?".
 - **What is missing limits what is possible, and the user is told.** Without `merge`, a project can have only one worker changing files. Without `publish`, there are no pull requests.
 - **A worker can also work directly in the user's own folder,** if the user chooses that. It uses the branch and changes that are there, only one worker at a time can do it, and the folder is never deleted. Workers started by an agent always get their own workspace. A sandbox has no such folder.
 - **A plain folder is supported too,** with no history: changes are compared with a snapshot taken when the workspace was created. This suits work that isn't code.
@@ -464,7 +465,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 "Needs you", remote access and control of a conversation are core, not plugins.
 
 - **At a usage limit the user is asked:** change harness, or wait. If they wait, the message stays queued and the worker continues by itself when the limit resets. The time comes from the harness. If it gives none, the user is told and continues by hand. If the limit is reached again after waiting, the user is asked again.
-- **Going back never loses work.** The state before it is saved first, so it can be undone. Ignored files are left alone.
+- **Going back never loses work.** The state before it is saved first, so it can be undone. Ignored files are left alone. Commits and branches stay, because others may have them. The user chooses whether the files go back too. The files are kept at the start of every turn, on the machine and outside the repository. The conversation as it was becomes a version that can be opened again.
 - **The relay can't read anything.** Traffic is encrypted between the app and the hub. The official one is hosted like today's proxy. Anyone can host their own, and a private network such as Tailscale works without one.
 - **The hub manages [notifications](./004-protocols.md#notifications),** also for phones. Their text is encrypted for the device.
 

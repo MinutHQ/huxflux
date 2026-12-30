@@ -27,11 +27,13 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `choice_for`, `check_planned`, `offers` | What a new worker gets, if a plan is possible, and the list for a leader |
 | `switch_cost` | How much a harness would have to read again after such a change |
 | `answer_limit` | At a usage limit: wait, stop waiting or try now |
+| `go_back` | Returns to just before an earlier message, with the files if the user wants that |
+| `open_version` | Returns to a version that the user left, such as to undo `go_back` |
 | `UsageService` | Continues agents when their limit resets |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
-| `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `naming`, `is_active` | Reads |
+| `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `points`, `versions`, `files`, `settings`, `naming`, `is_active` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 
@@ -71,6 +73,15 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - If a turn fails before the agent says anything, the handover may be lost, so it is sent again.
 - `switch_cost` adds the length that the harness itself reported and an estimate for the handover, at four bytes per token. It doesn't include the harness's own instructions, and nothing is known about the price.
 - A command of the harness, such as `/compact`, doesn't work in the first message after a change, because the handover comes before it.
+
+## Going back
+
+- The user can go back to just before any message that started a turn. That message leaves the conversation too, so that it can be sent in other words.
+- **Nothing is deleted.** What was there until then becomes a version, and any version can be opened again. Its turns are only hidden. Everything that reads the conversation leaves hidden turns out, also proof of what the user wrote.
+- **Files are a choice.** The machine keeps them as they were at the start of each turn, and once more before it changes them. The conversation changes only when the machine is done, and stays as it is if that fails. Meanwhile the agent starts nothing.
+- Commits, branches and what others see are never undone.
+- **What a harness knows belongs to one version.** Its session goes away with the version that was left and returns with it. If the harness can, the next turn goes on from the end of an earlier turn in a new session. That keeps the prompt cache. Otherwise the conversation is handed over, as after a change of harness.
+- Messages in the queue stay and are sent afterwards. What a usage limit interrupted is given up.
 
 ## Usage limits
 

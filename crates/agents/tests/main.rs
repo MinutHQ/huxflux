@@ -11,6 +11,8 @@ mod change_harness;
 mod choose_for_worker;
 mod create_agent;
 mod fetch_file;
+mod go_back;
+mod open_version;
 mod reactions;
 mod rename_agent;
 mod send_message;

@@ -42,6 +42,8 @@ struct Shared {
     in_turn: bool,
     stopping: bool,
     settings: Value,
+    /// The end of the last turn, for `Start::fork_at`.
+    cursor: Option<String>,
     questions: HashMap<RequestId, OpenQuestion>,
 }
 
@@ -169,6 +171,11 @@ impl Session {
         lock(&self.shared).settings.clone()
     }
 
+    /// The end of the last turn, to go on from there later with `Start::fork_at`. Missing if the agent can't do that.
+    pub fn cursor(&self) -> Option<String> {
+        lock(&self.shared).cursor.clone()
+    }
+
     /// Makes sure that all of these apply, or fails. By ID or category, such as `model` or `mode`.
     pub async fn apply(&self, settings: &BTreeMap<String, Value>) -> Result<()> {
         // One setting can decide what another offers, such as a model its modes. So this repeats while it helps.
@@ -276,8 +283,9 @@ impl Reader {
     }
 
     fn turn_ended(&mut self, ended: Ended) -> Output {
-        self.transcript.turn_ended();
+        let cursor = self.transcript.turn_ended();
         let mut shared = lock(&self.shared);
+        shared.cursor = cursor.filter(|_| matches!(ended, Ended::Finished));
         shared.in_turn = false;
         shared.questions.clear();
         // Some agents report an error when they are stopped.

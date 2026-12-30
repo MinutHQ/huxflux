@@ -1,5 +1,5 @@
 use std::{
-    ffi::OsStr,
+    ffi::{OsStr, OsString},
     io,
     path::Path,
     process::{Output, Stdio},
@@ -39,7 +39,7 @@ impl Answer {
 
 /// For commands whose failure means something. Use `git` if it doesn't.
 pub(crate) async fn ask<A: AsRef<OsStr>>(folder: &Path, arguments: &[A], limit: Duration) -> Result<Answer> {
-    ask_about(folder, arguments, Vec::new(), limit).await
+    ask_with(folder, arguments, Vec::new(), &[], limit).await
 }
 
 /// `input` can be longer than a command line may be. The commands that read it can't take every path literally,
@@ -48,6 +48,17 @@ pub(crate) async fn ask_about<A: AsRef<OsStr>>(
     folder: &Path,
     arguments: &[A],
     input: Vec<u8>,
+    limit: Duration,
+) -> Result<Answer> {
+    ask_with(folder, arguments, input, &[], limit).await
+}
+
+/// `variables` can point Git to another index or place for objects.
+pub(crate) async fn ask_with<A: AsRef<OsStr>>(
+    folder: &Path,
+    arguments: &[A],
+    input: Vec<u8>,
+    variables: &[(&str, OsString)],
     limit: Duration,
 ) -> Result<Answer> {
     let mut command = Command::new("git");
@@ -67,6 +78,7 @@ pub(crate) async fn ask_about<A: AsRef<OsStr>>(
     for name in INHERITED {
         command.env_remove(name);
     }
+    command.envs(variables.iter().map(|(name, value)| (name, value)));
     let output = timeout(limit, run(command, input))
         .await
         .map_err(|_| Error::conflict("took_too_long", "Git did not finish in time."))?

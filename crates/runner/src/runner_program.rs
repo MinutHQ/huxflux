@@ -49,6 +49,7 @@ impl Program {
             folder: start.folder.clone().into(),
             more_folders: vec![files],
             session: start.session.clone(),
+            fork_at: start.fork_at.clone(),
             tools: server,
             for_question: false,
         };
@@ -79,6 +80,7 @@ impl Program {
         self.harness == start.harness
             && self.folder == start.folder
             && self.tools == start.tools
+            && start.fork_at.is_none()
             && Some(self.session.id()) == start.session.as_deref()
             // Only a new program goes back to what the harness itself would choose.
             && self.settings.keys().all(|name| start.settings.contains_key(name))

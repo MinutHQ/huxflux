@@ -18,8 +18,13 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 - The current branch comes from `HEAD`, which every way of renaming or switching replaces. During a rebase it is the branch that Git will return to.
 - What was pushed comes from the logs of the remotes' branches, where Git notes every push, whichever program did it. A push belongs to the worktree where the commit was made, or that has the branch checked out.
 
+- Kept copies are Git trees in the notes of the workspace, not in the repository, so no command of the user shows them. They use the repository's own objects, so only what changed takes space.
+- New files over 100 MB and nested repositories are left out of a copy, and stay as they are when it is restored.
+- Restoring changes neither the branch nor what is staged. It is refused in the middle of a merge or rebase.
+
 ## Quirks
 
+- A kept copy needs the objects of its commit. Git deletes those some weeks after a commit was rewritten and nothing leads to it. Restoring then fails and changes nothing.
 - A push to an address that isn't one of the repository's remotes leaves no trace. Neither does one from a clone that follows a single branch, or with logs turned off.
 - What is ignored is asked of Git, never worked out from `.gitignore`. A change deep inside a nested repository isn't noticed until something else changes.
 - Only a rebase keeps its branch. During `git bisect` there is no current branch.

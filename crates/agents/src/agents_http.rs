@@ -18,6 +18,7 @@ use crate::{
     agents_naming_http, agents_queries,
     agents_sessions::SwitchCost,
     agents_usage::LimitChoice,
+    agents_versions_http,
     commands::{
         answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
         cancel_message::cancel_message, change_harness::change_harness, create_agent::create_agent,
@@ -31,6 +32,7 @@ const MAX_PAGE: u32 = 200;
 pub fn routes() -> OpenApiRouter<Web> {
     agents_naming_http::routes()
         .merge(agents_choices_http::routes())
+        .merge(agents_versions_http::routes())
         .routes(routes!(list, create))
         .routes(routes!(get))
         .routes(routes!(send))

@@ -66,6 +66,8 @@ pub(crate) struct Transcript {
     text: Option<OpenText>,
     tool_calls: HashMap<String, (EntryId, Map<String, Value>)>,
     plan: Option<EntryId>,
+    has_spoken: bool,
+    cursor: Option<String>,
 }
 
 #[derive(Debug)]
@@ -82,6 +84,20 @@ impl Transcript {
         if let Some(fields) = update.as_object_mut() {
             fields.remove("sessionUpdate");
             fields.remove("_meta");
+        }
+        if kind == "cursor_update" {
+            // One from before the first words is about what came before this turn.
+            let can_fork =
+                self.has_spoken && update.pointer("/capabilities/fork").is_some_and(Value::is_object);
+            self.cursor = update.get("cursorId")?.as_str().filter(|_| can_fork).map(ToOwned::to_owned);
+            return None;
+        }
+        if matches!(
+            kind.as_str(),
+            "agent_message_chunk" | "agent_thought_chunk" | "tool_call" | "tool_call_update"
+        ) {
+            self.has_spoken = true;
+            self.cursor = None;
         }
         match kind.as_str() {
             "agent_message_chunk" => self.chunk("text", &mut update),
@@ -139,8 +155,9 @@ impl Transcript {
         self.text = None;
     }
 
-    pub(crate) fn turn_ended(&mut self) {
-        *self = Self::default();
+    /// Returns the name of this moment in the conversation, if the agent can go on from it later.
+    pub(crate) fn turn_ended(&mut self) -> Option<String> {
+        std::mem::take(self).cursor
     }
 }
 
@@ -226,6 +243,25 @@ mod tests {
         ]);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].2, json!({ "entries": [1, 2] }));
+    }
+
+    #[test]
+    fn only_a_cursor_after_the_last_words_is_the_end_of_the_turn() {
+        let cursor = |id: &str| json!({ "sessionUpdate": "cursor_update", "cursorId": id, "capabilities": { "fork": {} } });
+        let end = |updates: Vec<Value>| {
+            let mut transcript = Transcript::default();
+            for update in updates {
+                drop(transcript.read(update));
+            }
+            transcript.turn_ended()
+        };
+        let words = || chunk("agent_message_chunk", None, "Hi.");
+        assert_eq!(end(vec![cursor("before"), words(), cursor("after")]), Some("after".into()));
+        assert_eq!(end(vec![cursor("before"), words()]), None);
+        assert_eq!(end(vec![words(), cursor("middle"), words()]), None);
+        assert_eq!(end(vec![cursor("before")]), None);
+        let fixed = json!({ "sessionUpdate": "cursor_update", "cursorId": "x", "capabilities": {} });
+        assert_eq!(end(vec![words(), cursor("after"), fixed]), None, "the end is where it can't fork");
     }
 
     #[test]

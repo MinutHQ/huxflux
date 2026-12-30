@@ -2,13 +2,14 @@ use std::collections::BTreeMap;
 
 use huxflux_agents::{
     Activity, Agent, AgentsListener, Delivery, NewAgent, NewMessage, agent, create_agent, send_message,
+    transcript,
 };
 use huxflux_files::{Who, save_file, use_file};
 use huxflux_kernel::{AgentId, CommandId, EntryId, FileHash, MachineId, Result, TurnId};
 use huxflux_policy::{Attempted, Caller, Subject};
 use huxflux_protocol::{
-    Outcome, PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, TURN_ENDED, TurnEnded, TurnStarted,
-    WorkspacePrepared,
+    Outcome, PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, TURN_CURSOR, TURN_ENDED, TURN_ENTRY,
+    TURN_SAVED, TurnCursor, TurnEnded, TurnEntry, TurnSaved, TurnStarted, WorkspacePrepared,
 };
 use huxflux_store::{Clock, Migration};
 use huxflux_testkit::{Hub, Runner};
@@ -145,4 +146,28 @@ pub(crate) async fn message_state(hub: &Hub, id: EntryId) -> String {
         Ok(connection.query_row(sql, [id.to_string()], |row| row.get(0))?)
     })
     .await
+}
+
+/// A whole turn: the message, a reply, and an end that the harness can go on from later. Returns the message.
+pub(crate) async fn talk(hub: &Hub, runner: &mut Runner, agent: AgentId, text: &str) -> (EntryId, StartTurn) {
+    let message = say(hub, agent, text).await;
+    let (command, start) = next_start(runner).await;
+    assert_eq!(start.message.text, text);
+    let session = format!("session of {text}");
+    let session = start.session.clone().filter(|_| start.fork_at.is_none()).unwrap_or(session);
+    runner.say(TURN_SAVED, &TurnSaved { turn: start.turn }).await;
+    runner.done(command, &TurnStarted { session: Some(session) }).await;
+    let content = serde_json::json!({ "text": format!("reply to {text}") });
+    let entry = TurnEntry { turn: start.turn, id: EntryId::generate(), kind: "text".into(), content };
+    runner.say(TURN_ENTRY, &entry).await;
+    runner.say(TURN_CURSOR, &TurnCursor { turn: start.turn, cursor: format!("after {text}") }).await;
+    end(runner, start.turn, Outcome::Finished).await;
+    (message, start)
+}
+
+/// What the conversation says now, oldest first.
+pub(crate) async fn said(hub: &Hub, id: AgentId) -> Vec<String> {
+    let entries = hub.read(move |connection| transcript(connection, id, None, 100)).await;
+    let text = |entry: &huxflux_agents::Entry| entry.content.get("text")?.as_str().map(str::to_owned);
+    entries.iter().rev().filter_map(text).collect()
 }

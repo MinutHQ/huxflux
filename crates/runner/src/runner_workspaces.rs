@@ -10,9 +10,7 @@ use huxflux_protocol::{
     FollowChanges, GatesDone, Merge, MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace, RenameLine,
     RepositorySource, RunGates, WorkspacePrepared,
 };
-use huxflux_vcs::{
-    self as vcs, Capability, Merged, NewWorkspace, Revision, Systems, VersionControl, Workspace,
-};
+use huxflux_vcs::{self as vcs, Capability, Merged, NewWorkspace, Revision, VersionControl, Workspace};
 use tokio::fs;
 
 use crate::{
@@ -22,18 +20,34 @@ use crate::{
     runner_gates::Gates,
     runner_lines::{Followed, Lines},
     runner_store::{self, KnownWorkspace},
-    runner_systems::built_in,
 };
 
 pub(crate) struct Workspaces {
-    tools: Arc<Tools>,
-    systems: Systems,
+    pub(crate) tools: Arc<Tools>,
     lines: Lines,
     changes: Changes,
     gates: Gates,
     /// Version control tools fail if two of them change one repository at once.
     in_use: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
-    changing_lines: tokio::sync::Mutex<()>,
+    pub(crate) changing_lines: tokio::sync::Mutex<()>,
+}
+
+impl Tools {
+    pub(crate) async fn known(&self, id: WorkspaceId) -> Result<Option<KnownWorkspace>> {
+        self.buffer.ask(move |connection| runner_store::workspace(connection, id)).await
+    }
+
+    pub(crate) async fn open(&self, id: WorkspaceId) -> Result<Followed> {
+        let known = self.known(id).await?.ok_or_else(|| {
+            Error::not_found("workspace_missing", "This machine doesn't have the workspace.")
+        })?;
+        let workspace = Workspace { folder: known.folder, notes: self.notes(id) };
+        Ok(Followed { id, system: self.systems.named(&known.system)?, workspace })
+    }
+
+    fn notes(&self, id: WorkspaceId) -> PathBuf {
+        self.setup.home.join("notes").join(id.to_string())
+    }
 }
 
 impl Workspaces {
@@ -42,7 +56,6 @@ impl Workspaces {
         let changes = Changes::new(Arc::clone(&tools));
         Self {
             tools,
-            systems: built_in(),
             lines,
             changes,
             gates: Gates::default(),
@@ -55,7 +68,7 @@ impl Workspaces {
     pub(crate) fn follow_all(&self, known: Vec<(WorkspaceId, KnownWorkspace)>) {
         for (id, KnownWorkspace { system, folder, follows_changes }) in known {
             // Fails if a plugin with this system was removed.
-            let Ok(system) = self.systems.named(&system) else { continue };
+            let Ok(system) = self.tools.systems.named(&system) else { continue };
             let followed = Followed { id, system, workspace: Workspace { folder, notes: self.notes(id) } };
             if follows_changes {
                 self.changes.follow(followed.clone());
@@ -68,7 +81,7 @@ impl Workspaces {
         &self,
         FollowChanges { workspace: id, follow }: FollowChanges,
     ) -> Result<()> {
-        let followed = self.open(id).await?;
+        let followed = self.tools.open(id).await?;
         // Saved first. After a crash in between, the hub sends the command again.
         let save = move |connection: &_| runner_store::save_follows_changes(connection, id, follow);
         self.tools.buffer.ask(save).await?;
@@ -81,15 +94,7 @@ impl Workspaces {
     }
 
     pub(crate) async fn read_changes(&self, ReadChanges { workspace: id }: ReadChanges) -> Result<()> {
-        self.changes.read(&self.open(id).await?).await
-    }
-
-    async fn open(&self, id: WorkspaceId) -> Result<Followed> {
-        let known = self.known(id).await?.ok_or_else(|| {
-            Error::not_found("workspace_missing", "This machine doesn't have the workspace.")
-        })?;
-        let workspace = Workspace { folder: known.folder, notes: self.notes(id) };
-        Ok(Followed { id, system: self.systems.named(&known.system)?, workspace })
+        self.changes.read(&self.tools.open(id).await?).await
     }
 
     /// Repeating it after an interruption finishes the job.
@@ -100,7 +105,7 @@ impl Workspaces {
                 Error::invalid("invalid_direct", "Working directly in a folder needs that folder.")
             })?;
             let workspace = Workspace { folder: folder.into(), notes: self.notes(id) };
-            let system = self.systems.detect(&workspace.folder).await?;
+            let system = self.tools.systems.detect(&workspace.folder).await?;
             self.remember(id, system.as_ref(), &workspace.folder).await?;
             system.use_folder(&workspace).await?;
             return self.ready(id, system, workspace).await;
@@ -118,7 +123,7 @@ impl Workspaces {
         };
         let in_use = self.lock_for(&repository);
         let _turn = in_use.lock().await;
-        let system = self.systems.detect(&repository).await?;
+        let system = self.tools.systems.detect(&repository).await?;
         self.remember(id, system.as_ref(), &workspace.folder).await?;
         let line = match line {
             Some(line) => Some(system.free_line(&repository, &line).await?),
@@ -144,10 +149,10 @@ impl Workspaces {
 
     pub(crate) async fn remove(&self, remove: RemoveWorkspace) -> Result<()> {
         let id = remove.workspace;
-        let Some(KnownWorkspace { system, folder, .. }) = self.known(id).await? else { return Ok(()) };
+        let Some(KnownWorkspace { system, folder, .. }) = self.tools.known(id).await? else { return Ok(()) };
         self.gates.stop(id);
         let workspace = Workspace { folder, notes: self.notes(id) };
-        self.systems.named(&system)?.remove_workspace(&workspace, remove.discard_changes).await?;
+        self.tools.systems.named(&system)?.remove_workspace(&workspace, remove.discard_changes).await?;
         match fs::remove_dir_all(files_folder(&self.tools.setup.home, id)).await {
             Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
             _ => {}
@@ -160,7 +165,7 @@ impl Workspaces {
     }
 
     pub(crate) async fn rename_line(&self, RenameLine { workspace: id, line }: RenameLine) -> Result<()> {
-        let followed = self.open(id).await?;
+        let followed = self.tools.open(id).await?;
         let _turn = self.changing_lines.lock().await;
         if followed.system.can(Capability::Lines)
             && followed.system.rename_line(&followed.workspace, &line).await?.is_some()
@@ -172,7 +177,7 @@ impl Workspaces {
 
     pub(crate) async fn merge(&self, merge: Merge) -> Result<MergeDone> {
         let Merge { workspace: id, revision, into, start, message } = merge;
-        let Followed { system, workspace, .. } = self.open(id).await?;
+        let Followed { system, workspace, .. } = self.tools.open(id).await?;
         // One for all repositories, because this is quick and a workspace doesn't say which one it is from.
         let _turn = self.changing_lines.lock().await;
         let merge = vcs::Merge { revision: revision.map(Revision), into, start, message };
@@ -183,11 +188,7 @@ impl Workspaces {
     }
 
     pub(crate) async fn run_gates(&self, run: RunGates) -> Result<GatesDone> {
-        self.gates.run(&self.open(run.workspace).await?, &run.gates).await
-    }
-
-    pub(crate) async fn known(&self, id: WorkspaceId) -> Result<Option<KnownWorkspace>> {
-        self.tools.buffer.ask(move |connection| runner_store::workspace(connection, id)).await
+        self.gates.run(&self.tools.open(run.workspace).await?, &run.gates).await
     }
 
     /// Saved first, so that what an interrupted attempt left can be removed.
@@ -205,7 +206,7 @@ impl Workspaces {
         if let Some(folder) = source.folder.map(PathBuf::from)
             && (source.url.is_none() || fs::try_exists(&folder).await?)
         {
-            let system = self.systems.detect(&folder).await?;
+            let system = self.tools.systems.detect(&folder).await?;
             if system.can(Capability::Download) {
                 let in_use = self.lock_for(&folder);
                 let _turn = in_use.lock().await;
@@ -225,9 +226,9 @@ impl Workspaces {
         let in_use = self.lock_for(&folder);
         let _turn = in_use.lock().await;
         if fs::try_exists(&folder).await? {
-            self.systems.detect(&folder).await?.fetch(&folder).await?;
+            self.tools.systems.detect(&folder).await?.fetch(&folder).await?;
         } else {
-            self.systems.download(url, &folder).await?;
+            self.tools.systems.download(url, &folder).await?;
         }
         Ok(folder)
     }
@@ -241,6 +242,6 @@ impl Workspaces {
     }
 
     fn notes(&self, id: WorkspaceId) -> PathBuf {
-        self.home("notes").join(id.to_string())
+        self.tools.notes(id)
     }
 }

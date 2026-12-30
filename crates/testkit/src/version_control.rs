@@ -248,6 +248,42 @@ pub async fn a_line_gets_a_better_name_that_nobody_has<S: VersionControl>(place:
     assert_eq!(place.changes(&b).await, []);
 }
 
+pub async fn files_go_back_to_a_kept_moment_and_forward_again<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("a").await;
+    let folder = &workspace.folder;
+    if !place.system.can(Capability::Save) {
+        assert_eq!(place.system.save(&workspace, "one").await.unwrap_err().code(), "not_supported");
+        assert_eq!(place.system.restore(&workspace, "one", "x").await.unwrap_err().code(), "not_supported");
+        return;
+    }
+    write(folder, "edit.txt", "first\n").await;
+    for name in NAMES {
+        write(folder, name, "first\n").await;
+    }
+    let first = place.changes(&workspace).await;
+    place.system.save(&workspace, "one").await.unwrap();
+    assert_eq!(place.changes(&workspace).await, first, "keeping a copy changes nothing");
+
+    // At once, so the time of the files doesn't tell that they changed.
+    write(folder, "edit.txt", "other\n").await;
+    write(folder, "later/new.txt", "later\n").await;
+    fs::remove_file(folder.join(NAMES[1])).await.unwrap();
+    fs::remove_file(folder.join("keep.txt")).await.unwrap();
+    let second = place.changes(&workspace).await;
+    place.system.save(&workspace, "one").await.unwrap();
+
+    place.system.restore(&workspace, "one", "two").await.unwrap();
+    assert_eq!(place.changes(&workspace).await, first);
+    assert_eq!(fs::read_to_string(folder.join("edit.txt")).await.unwrap(), "first\n");
+    place.system.restore(&workspace, "two", "three").await.unwrap();
+    assert_eq!(place.changes(&workspace).await, second);
+    assert_eq!(fs::read_to_string(folder.join("edit.txt")).await.unwrap(), "other\n");
+    let missing = place.system.restore(&workspace, "never", "four").await;
+    assert_eq!(missing.unwrap_err().code(), "saved_files_missing");
+    place.system.remove_workspace(&workspace, true).await.unwrap();
+    assert!(!workspace.notes.exists());
+}
+
 /// Takes a function that makes a `Place`.
 #[macro_export]
 macro_rules! version_control_suite {
@@ -266,6 +302,7 @@ macro_rules! version_control_suite {
             a_folder_with_changes_is_never_ignored,
             merging_says_if_it_can_not_be_done,
             a_line_gets_a_better_name_that_nobody_has,
+            files_go_back_to_a_kept_moment_and_forward_again,
         );
     };
     ($place:path: $($name:ident,)*) => {

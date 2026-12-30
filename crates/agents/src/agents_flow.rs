@@ -13,10 +13,10 @@ use crate::{
     agents_limits::is_held,
     agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
     agents_naming_flow::{first_message, name_line, turn_ended},
-    agents_sessions::TurnResult,
+    agents_sessions::{HarnessSession, TurnResult},
     agents_store,
     agents_turn::{Change, TurnState, next},
-    agents_usage_store,
+    agents_usage_store, agents_versions_store,
 };
 
 /// Saves a new message and sends it on its way.
@@ -75,7 +75,10 @@ pub(crate) fn change_turn(
 
 /// Starts a turn with the next message in the queue, unless one is active or it has to wait for something else.
 pub(crate) fn start_next(tx: &mut Tx<'_>, agent: AgentId) -> Result<()> {
-    if is_held(tx.connection(), agent)? || agents_usage_store::limit(tx.connection(), agent)?.is_some() {
+    if is_held(tx.connection(), agent)?
+        || agents_usage_store::limit(tx.connection(), agent)?.is_some()
+        || agents_versions_store::is_moving(tx.connection(), agent)?
+    {
         return Ok(());
     }
     let agent = agents_store::agent(tx.connection(), agent)?.ok_or_else(agent_not_found)?;
@@ -123,6 +126,27 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
             return apply(tx, turn, Change::Failed, Some(failure)).map(drop);
         }
     };
+    let turn = send_start(tx, agent, turn, folder)?;
+    apply(tx, &turn, Change::Sent, None).map(drop)
+}
+
+/// The harness can't go on from the earlier moment, so it starts from nothing and gets everything handed over.
+pub(crate) fn start_without_fork(tx: &mut Tx<'_>, turn: &Turn, failure: Failure) -> Result<()> {
+    let agent = agents_store::agent(tx.connection(), turn.agent)?.ok_or_else(agent_not_found)?;
+    agents_harness_store::save_session(
+        tx.connection(),
+        turn.agent,
+        &turn.harness,
+        &HarnessSession::default(),
+    )?;
+    let folder = workspace(tx.connection(), agent.workspace)?.and_then(|workspace| workspace.folder);
+    match folder {
+        Some(folder) if turn.state == TurnState::Starting => send_start(tx, &agent, turn, folder).map(drop),
+        _ => change_turn(tx, turn, Change::Failed, Some(failure)),
+    }
+}
+
+fn send_start(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn, folder: String) -> Result<Turn> {
     let message = agents_store::message(tx.connection(), turn.message)?
         .ok_or_else(|| Error::not_found("message_not_found", "The turn's message is missing."))?;
     let known = agents_harness_store::session(tx.connection(), agent.id, &agent.harness)?.opened();
@@ -136,6 +160,7 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
         workspace: agent.workspace,
         folder,
         session: known.session,
+        fork_at: known.fork_at,
         handover,
         settings: agent.settings.clone(),
         tools: tool_names(tx.connection(), agent.id)?,
@@ -143,8 +168,7 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
     };
     let command = send_command(tx, agent.machine, START_TURN, serde_json::to_value(start)?)?;
     agents_store::set_start(tx.connection(), turn.id, command, &agent.harness, handover)?;
-    let turn = Turn { harness: agent.harness.clone(), handover, ..turn.clone() };
-    apply(tx, &turn, Change::Sent, None).map(drop)
+    Ok(Turn { harness: agent.harness.clone(), handover, ..turn.clone() })
 }
 
 pub(crate) fn workspace_changed(tx: &mut Tx<'_>, workspace: &Workspace) -> Result<()> {

@@ -45,7 +45,7 @@ pub(crate) fn initialize() -> Value {
         "clientInfo": { "name": "huxflux", "title": "Huxflux", "version": env!("CARGO_PKG_VERSION") },
         "clientCapabilities": {
             "elicitation": { "form": {} },
-            "session": { "configOptions": { "boolean": {} }, "tokenUsage": {} },
+            "session": { "configOptions": { "boolean": {} }, "tokenUsage": {}, "cursors": {} },
         },
     })
 }
@@ -60,6 +60,7 @@ pub(crate) struct Abilities {
     pub(crate) mcp_http: bool,
     pub(crate) images: bool,
     pub(crate) more_folders: bool,
+    pub(crate) fork: bool,
 }
 
 pub(crate) fn abilities(answer: &Value) -> Abilities {
@@ -76,6 +77,7 @@ pub(crate) fn abilities(answer: &Value) -> Abilities {
         mcp_http: has("/agentCapabilities/mcpCapabilities/http"),
         images: has("/agentCapabilities/promptCapabilities/image"),
         more_folders: has("/agentCapabilities/sessionCapabilities/additionalDirectories"),
+        fork: has("/agentCapabilities/sessionCapabilities/fork"),
     }
 }
 
@@ -110,7 +112,8 @@ mod tests {
                 steer: true,
                 mcp_http: false,
                 images: true,
-                more_folders: false
+                more_folders: false,
+                fork: false,
             }
         );
         let claude = json!({
@@ -126,7 +129,8 @@ mod tests {
                 steer: true,
                 mcp_http: true,
                 images: true,
-                more_folders: true
+                more_folders: true,
+                fork: false,
             }
         );
         let least = json!({ "protocolVersion": 1, "agentCapabilities": { "loadSession": false } });
@@ -137,7 +141,8 @@ mod tests {
                 steer: false,
                 mcp_http: false,
                 images: false,
-                more_folders: false
+                more_folders: false,
+                fork: false,
             }
         );
     }

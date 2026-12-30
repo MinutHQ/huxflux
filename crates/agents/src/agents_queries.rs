@@ -17,6 +17,8 @@ use crate::{
     agents_naming_store,
     agents_sessions::SwitchCost,
     agents_store, agents_usage_store,
+    agents_versions::{Point, SavedVersion, Version},
+    agents_versions_store,
 };
 
 pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
@@ -81,6 +83,27 @@ pub(crate) fn handover(connection: &Connection, machine: MachineId, turn: TurnId
     let known = agents_harness_store::session(connection, turn.agent, &turn.harness)?;
     let entries = agents_entry_store::entries_since(connection, turn.agent, known.seen, Some(&turn))?;
     Ok(agents_handover::handover(&entries, MAX_HANDOVER))
+}
+
+/// The messages that the conversation can go back to, oldest first.
+pub fn points(connection: &Connection, id: AgentId) -> Result<Vec<Point>> {
+    agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
+    let turns = agents_versions_store::turns(connection, id)?.into_iter();
+    let turns = turns.filter(|turn| !turn.hidden && turn.entries.is_some());
+    Ok(turns.map(|turn| Point { message: turn.message, turn: turn.id, files: turn.saved }).collect())
+}
+
+/// What the conversation was before the user went to another moment, newest first.
+pub fn versions(connection: &Connection, id: AgentId) -> Result<Vec<Version>> {
+    agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
+    let versions = agents_versions_store::versions(connection, id)?.into_iter();
+    let describe = |version: SavedVersion| Version {
+        id: version.id,
+        turns: version.turns.len(),
+        files: version.saved,
+        left_at_ms: version.left_at_ms,
+    };
+    Ok(versions.map(describe).collect())
 }
 
 /// In the order in which they will be sent.
@@ -162,6 +185,7 @@ fn describe(connection: &Connection, record: AgentRecord, connected: &[MachineId
         activity: activity(
             turn.map(|turn| turn.state),
             usage_limit.as_ref(),
+            agents_versions_store::is_moving(connection, record.id)?,
             connected.contains(&record.machine),
         ),
         usage_limit,

@@ -12,8 +12,8 @@ use huxflux_harness::{Added, Ended, Message, Output, Session};
 use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
     AGENT_SETTINGS, AGENT_TITLE, AgentSettings, AgentTitle, Outcome, StartTurn, TURN_ASKED, TURN_CONTEXT,
-    TURN_ENTRY, TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnContext, TurnEnded, TurnEntry, TurnStarted,
-    TurnText, TurnTokens, TurnWithdrawn,
+    TURN_CURSOR, TURN_ENTRY, TURN_SAVED, TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnContext, TurnCursor,
+    TurnEnded, TurnEntry, TurnSaved, TurnStarted, TurnText, TurnTokens, TurnWithdrawn,
 };
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -29,6 +29,7 @@ use crate::{
     runner_commands::{Tools, failure, lock},
     runner_files::{receive, receive_first},
     runner_program::Program,
+    runner_saves::save,
 };
 
 pub(crate) struct Agent {
@@ -149,11 +150,13 @@ impl Agent {
     }
 
     async fn start(&mut self, command: CommandId, start: StartTurn, stop: CancellationToken) -> Result<()> {
-        let session = tokio::select! {
+        let (tools, name) = (Arc::clone(&self.tools), start.turn.to_string());
+        let (session, is_saved) = tokio::select! {
             biased;
             // Ends the program, if it was just starting.
-            () = stop.cancelled() => Err(Error::conflict("stopped", "It was stopped before it started.")),
-            opened = self.open(&start) => opened,
+            () = stop.cancelled() =>
+                (Err(Error::conflict("stopped", "It was stopped before it started.")), false),
+            both = async { tokio::join!(self.open(&start), save(&tools, start.workspace, &name)) } => both,
         };
         self.tell_settings().await?;
         if let Some(title) = self.open.as_mut().and_then(|open| open.title.take()) {
@@ -173,6 +176,10 @@ impl Agent {
         let started = TurnStarted { session: Some(session.id().into()) };
         self.tools.buffer.add(Write::Started { command, turn: start.turn, started }).await?;
         self.tools.done(command).await?;
+        if is_saved {
+            let data = serde_json::to_value(TurnSaved { turn: start.turn })?;
+            self.tools.buffer.add(Write::Event { kind: TURN_SAVED, data }).await?;
+        }
         self.tell_notice(start.turn).await?;
         let message = self.open.as_mut().map(|open| open.worded(message)).unwrap_or_default();
         if let Err(error) = session.prompt(message).await {
@@ -311,6 +318,10 @@ impl Agent {
         if let Some(tokens) = self.context.take() {
             let data = serde_json::to_value(TurnContext { turn: id, tokens })?;
             self.tools.buffer.add(Write::Event { kind: TURN_CONTEXT, data }).await?;
+        }
+        if let Some(cursor) = self.open.as_ref().and_then(|open| open.session.cursor()) {
+            let data = serde_json::to_value(TurnCursor { turn: id, cursor })?;
+            self.tools.buffer.add(Write::Event { kind: TURN_CURSOR, data }).await?;
         }
         self.tools.buffer.add(Write::Ended(TurnEnded { turn: id, outcome })).await
     }

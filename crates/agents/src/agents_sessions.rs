@@ -1,12 +1,14 @@
 //! What a harness knows of a conversation that others may have continued.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct HarnessSession {
     /// Missing before the first turn. Then the harness knows nothing.
     pub(crate) session: Option<String>,
+    /// The next turn starts a new session, from this moment of that one.
+    pub(crate) fork_at: Option<String>,
     /// The newest entry of the transcript that it knows.
     pub(crate) seen: u64,
     pub(crate) tokens: Option<u64>,
@@ -61,7 +63,7 @@ mod tests {
     use super::*;
 
     fn session(seen: u64) -> HarnessSession {
-        HarnessSession { session: Some("s".into()), seen, tokens: Some(1000) }
+        HarnessSession { session: Some("s".into()), fork_at: None, seen, tokens: Some(1000) }
     }
 
     #[test]

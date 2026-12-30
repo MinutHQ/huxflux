@@ -1,0 +1,174 @@
+//! Copies of the files at one moment. They are in the workspace's notes, so nobody sees them in the repository.
+
+use std::{
+    ffi::OsString,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
+
+use huxflux_kernel::{Error, Result};
+use huxflux_vcs::Workspace;
+use tokio::{fs, runtime::Handle};
+
+use crate::{
+    git_command::{Answer, COPY_FILES, LOCAL, ask_with, failed, git},
+    git_line::current_line,
+};
+
+/// Larger new files are left out. They are rarely the user's work, and each copy would take their full size.
+const MAX_NEW_FILE: u64 = 100 * 1024 * 1024;
+
+pub(crate) async fn save(workspace: &Workspace, name: &str) -> Result<()> {
+    if read(workspace, name).await?.is_some() {
+        return Ok(());
+    }
+    let tree = Copier::open(workspace, name).await?.tree().await?;
+    write(workspace, name, &tree).await
+}
+
+pub(crate) async fn restore(workspace: &Workspace, saved: &str, keep_as: &str) -> Result<()> {
+    if let Some(operation) = current_line(&workspace.folder).await?.operation {
+        let text = format!("Finish the {operation} in this workspace first.");
+        return Err(Error::conflict("operation_running", text));
+    }
+    let then = read(workspace, saved).await?.ok_or_else(|| {
+        Error::not_found("saved_files_missing", "The files from that moment were not kept.")
+    })?;
+    let copier = Copier::open(workspace, keep_as).await?;
+    let now = copier.tree().await?;
+    // After an interruption, the files are half changed. The first copy is the one that counts.
+    if read(workspace, keep_as).await?.is_none() {
+        write(workspace, keep_as, &now).await?;
+    }
+    let added = ["diff-tree", "-r", "-z", "--no-renames", "--diff-filter=A", "--name-only", &now, &then];
+    let added = copier.git(&added, Vec::new()).await?;
+    for path in added.output.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
+        let path = String::from_utf8_lossy(path);
+        // What is there now isn't in the copy, because it is ignored or too large.
+        if is_there(&workspace.folder.join(&*path)).await {
+            let text = format!("{path} is in the way, and Huxflux has no copy of it. Move it first.");
+            return Err(Error::conflict("file_in_the_way", text));
+        }
+    }
+    let answer = copier.ask(&["read-tree", "-m", "-u", &now, &then], Vec::new()).await?;
+    if answer.succeeded {
+        return Ok(());
+    }
+    let text = format!("The files could not be changed back. Git said: {}", answer.problem);
+    Err(Error::conflict("files_not_restored", text))
+}
+
+/// Everything that a copy needs. The workspace's own index stays as it is.
+struct Copier<'a> {
+    folder: &'a Path,
+    index: PathBuf,
+    variables: Vec<(&'static str, OsString)>,
+}
+
+impl<'a> Copier<'a> {
+    async fn open(workspace: &'a Workspace, name: &str) -> Result<Self> {
+        let folder = workspace.folder.as_path();
+        let objects = saves(workspace).join("objects");
+        fs::create_dir_all(&objects).await?;
+        let index = saves(workspace).join(format!("{name}.index"));
+        for left in [index.clone(), index.with_extension("index.lock")] {
+            remove(&left).await?;
+        }
+        let paths = ["rev-parse", "--path-format=absolute", "--git-path", "index", "--git-path", "objects"];
+        let paths = git(folder, &paths, LOCAL).await?.text();
+        let (own_index, own_objects) = paths.split_once('\n').unwrap_or((&paths, ""));
+        copy_with_time(Path::new(own_index), &index).await?;
+        // Quoted, because the list is split at colons.
+        let quoted = format!("\"{}\"", own_objects.replace('\\', "\\\\").replace('"', "\\\""));
+        let variables = vec![
+            ("GIT_INDEX_FILE", index.clone().into_os_string()),
+            ("GIT_OBJECT_DIRECTORY", objects.into_os_string()),
+            ("GIT_ALTERNATE_OBJECT_DIRECTORIES", quoted.into()),
+        ];
+        Ok(Self { folder, index, variables })
+    }
+
+    async fn ask(&self, arguments: &[&str], input: Vec<u8>) -> Result<Answer> {
+        ask_with(self.folder, arguments, input, &self.variables, COPY_FILES).await
+    }
+
+    async fn git(&self, arguments: &[&str], input: Vec<u8>) -> Result<Answer> {
+        let answer = self.ask(arguments, input).await?;
+        if answer.succeeded { Ok(answer) } else { Err(failed(&answer)) }
+    }
+
+    /// The files as they are now.
+    async fn tree(&self) -> Result<String> {
+        self.git(&["add", "--update"], Vec::new()).await?;
+        let new = self.git(&["ls-files", "--others", "--exclude-standard", "-z"], Vec::new()).await?;
+        let mut kept = Vec::new();
+        for path in new.output.split(|byte| *byte == 0).filter(|path| !path.is_empty()) {
+            // Another repository.
+            if path.ends_with(b"/") {
+                continue;
+            }
+            let file = self.folder.join(&*String::from_utf8_lossy(path));
+            if fs::symlink_metadata(file).await.is_ok_and(|file| file.len() <= MAX_NEW_FILE) {
+                kept.extend(path);
+                kept.push(0);
+            }
+        }
+        if !kept.is_empty() {
+            self.git(&["update-index", "--add", "--remove", "-z", "--stdin"], kept).await?;
+        }
+        Ok(self.git(&["write-tree"], Vec::new()).await?.text())
+    }
+}
+
+impl Drop for Copier<'_> {
+    fn drop(&mut self) {
+        // Also when a save takes too long and is given up.
+        if let Ok(runtime) = Handle::try_current() {
+            runtime.spawn(fs::remove_file(self.index.clone()));
+        }
+    }
+}
+
+fn saves(workspace: &Workspace) -> PathBuf {
+    workspace.notes.join("saves")
+}
+
+/// The name of the tree with the files.
+async fn read(workspace: &Workspace, name: &str) -> Result<Option<String>> {
+    match fs::read_to_string(saves(workspace).join(name)).await {
+        Ok(tree) => Ok(Some(tree)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+async fn write(workspace: &Workspace, name: &str, tree: &str) -> Result<()> {
+    let unfinished = saves(workspace).join(format!("{name}.new"));
+    fs::write(&unfinished, tree).await?;
+    fs::rename(unfinished, saves(workspace).join(name)).await?;
+    Ok(())
+}
+
+/// Git looks again at files that are as new as the index, so a copy must not look newer.
+async fn copy_with_time(from: &Path, to: &Path) -> Result<()> {
+    match fs::copy(from, to).await {
+        // Nothing was ever added.
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        copied => copied?,
+    };
+    let time = fs::metadata(from).await?.modified()?;
+    let copy = fs::File::options().write(true).open(to).await?.into_std().await;
+    copy.set_modified(time)?;
+    Ok(())
+}
+
+async fn remove(file: &Path) -> Result<()> {
+    match fs::remove_file(file).await {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
+async fn is_there(path: &Path) -> bool {
+    !fs::symlink_metadata(path).await.is_err_and(|error| error.kind() == ErrorKind::NotFound)
+}

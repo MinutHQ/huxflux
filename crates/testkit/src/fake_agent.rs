@@ -49,6 +49,7 @@ pub fn run_if_asked() {
             running: None,
             session: Value::Null,
             prompt: Value::Null,
+            turns: 0,
         }
         .run();
         exit(0);
@@ -67,6 +68,7 @@ pub(crate) struct Agent {
     /// What it was given for this conversation.
     session: Value,
     prompt: Value,
+    turns: u32,
 }
 
 /// Why the agent stopped waiting.
@@ -121,8 +123,7 @@ impl Agent {
     }
 
     fn say(text: &str) {
-        let content = json!({ "type": "text", "text": text });
-        Self::update("ses-1", &json!({ "sessionUpdate": "agent_message_chunk", "content": content }));
+        Self::update("ses-1", &fake_abilities::words(text));
     }
 
     fn settings(&self) -> Value {
@@ -145,7 +146,8 @@ impl Agent {
                 Self::reply(id, &fake_abilities::described(|quirk| self.has(quirk)));
             }
             "session/new" if self.has("signed-out") => Self::fail(id, -32000, "Authentication required"),
-            "session/new" => {
+            "session/fork" if self.has("forgets") => Self::fail(id, -32602, "No such cursor"),
+            "session/new" | "session/fork" => {
                 Self::reply(id, &json!({ "sessionId": "ses-1", "configOptions": self.settings() }));
             }
             "session/resume" | "session/load" if params["sessionId"] != "ses-1" => {
@@ -173,6 +175,8 @@ impl Agent {
             "session/prompt" => {
                 self.running = Some(id.clone());
                 self.prompt = params["prompt"].clone();
+                self.turns += 1;
+                self.cursor("before");
                 match fake_prompt::name(&params["prompt"]) {
                     Some(name) => self.name(&name),
                     None => self.turn(fake_prompt::script(&params["prompt"])),
@@ -196,6 +200,7 @@ impl Agent {
             "note" => Some(fake_prompt::note(&self.prompt).into()),
             "files" => Some(fake_prompt::files(&self.prompt)),
             "folders" => Some(self.session["additionalDirectories"].to_string()),
+            "forked" => Some(self.session["cursorId"].as_str().unwrap_or("no").into()),
             "meta" => Some(self.session["_meta"].to_string()),
             "token" => Some(fake_tools::token(self.server()).into()),
             _ => None,
@@ -216,9 +221,7 @@ impl Agent {
                 Self::update("ses-1", &update);
             }
             "subagent" => {
-                let update = json!({ "sessionUpdate": "agent_message_chunk",
-                    "content": { "type": "text", "text": rest } });
-                Self::update("ses-2", &update);
+                Self::update("ses-2", &fake_abilities::words(rest));
             }
             "flood" => {
                 let count: u32 = rest.parse().unwrap();
@@ -279,10 +282,7 @@ impl Agent {
                     false
                 }
                 "form" => {
-                    let schema = json!({ "type": "object", "properties": { "name": { "type": "string" } } });
-                    let params = json!({ "sessionId": "ses-1", "mode": "form", "message": rest,
-                        "requestedSchema": schema });
-                    self.request("elicitation/create", &params);
+                    self.request("elicitation/create", &fake_abilities::form(rest));
                     self.hear("answer")
                 }
                 "unknown" => {
@@ -323,7 +323,14 @@ impl Agent {
         Self::update("ses-1", &json!({ "sessionUpdate": "config_option_update", "configOptions": options }));
     }
 
+    fn cursor(&self, place: &str) {
+        if self.has("forks") {
+            Self::update("ses-1", &fake_abilities::cursor(&format!("{place}-{}", self.turns)));
+        }
+    }
+
     fn end(&mut self, result: &Value) {
+        self.cursor("after");
         Self::reply(&self.running.take().unwrap(), result);
     }
 
@@ -334,13 +341,7 @@ impl Agent {
     }
 
     fn ask_permission_only(&mut self, title: &str) {
-        let options = json!([
-            { "optionId": "yes", "name": "Allow", "kind": "allow_once" },
-            { "optionId": "no", "name": "Reject", "kind": "reject_once" },
-        ]);
-        let call = json!({ "toolCallId": "call-1", "title": title });
-        let params = json!({ "sessionId": "ses-1", "toolCall": call, "options": options });
-        self.request("session/request_permission", &params);
+        self.request("session/request_permission", &fake_abilities::permission(title));
     }
 
     fn ask_permission(&mut self, title: &str) -> bool {

@@ -131,6 +131,9 @@ pub struct StartTurn {
     pub folder: String,
     /// The harness's own conversation to continue.
     pub session: Option<String>,
+    /// Go on from this moment of that conversation, in a new one.
+    #[serde(default)]
+    pub fork_at: Option<String>,
     /// The harness hasn't seen the newest part of the conversation. Get it from `/v1/turns/{id}/handover` first.
     #[serde(default)]
     pub handover: bool,

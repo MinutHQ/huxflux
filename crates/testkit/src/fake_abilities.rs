@@ -9,6 +9,9 @@ pub(crate) fn described(has: impl Fn(&str) -> bool) -> Value {
             sessions.insert(ability.into(), json!({}));
         }
     }
+    if has("forks") {
+        sessions.insert("fork".into(), json!({}));
+    }
     json!({
         "protocolVersion": if has("too-new") { 2 } else { 1 },
         "agentCapabilities": {
@@ -43,4 +46,27 @@ pub(crate) fn limit(id: &Value, resets_at: &str) {
     let data = json!({ "errorKind": "rate_limit", "resetsAt": resets_at });
     Agent::send(&json!({ "jsonrpc": "2.0", "id": id,
         "error": { "code": -32003, "message": "Quota exceeded", "data": data } }));
+}
+
+/// A moment that a conversation can go on from.
+pub(crate) fn cursor(id: &str) -> Value {
+    json!({ "sessionUpdate": "cursor_update", "capabilities": { "fork": {} }, "cursorId": id })
+}
+
+pub(crate) fn permission(title: &str) -> Value {
+    let options = json!([
+        { "optionId": "yes", "name": "Allow", "kind": "allow_once" },
+        { "optionId": "no", "name": "Reject", "kind": "reject_once" },
+    ]);
+    let call = json!({ "toolCallId": "call-1", "title": title });
+    json!({ "sessionId": "ses-1", "toolCall": call, "options": options })
+}
+
+pub(crate) fn form(message: &str) -> Value {
+    let schema = json!({ "type": "object", "properties": { "name": { "type": "string" } } });
+    json!({ "sessionId": "ses-1", "mode": "form", "message": message, "requestedSchema": schema })
+}
+
+pub(crate) fn words(text: &str) -> Value {
+    json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": text } })
 }

@@ -6,7 +6,12 @@ use huxflux_kernel::{AgentId, MachineId, Result};
 use rusqlite::{Connection, Row, params};
 use serde_json::Value;
 
-use crate::{agents_rows::json, agents_sessions::HarnessSession, agents_store::one};
+use crate::{
+    agents_rows::json,
+    agents_sessions::HarnessSession,
+    agents_store::{many, one},
+    agents_versions::Sessions,
+};
 
 /// Does nothing if the agent has used it before.
 pub(crate) fn add(connection: &Connection, agent: AgentId, harness: &str) -> Result<()> {
@@ -23,17 +28,26 @@ pub(crate) fn switch(connection: &Connection, agent: AgentId, harness: &str) -> 
     Ok(())
 }
 
+fn session_row(row: &Row<'_>) -> rusqlite::Result<HarnessSession> {
+    Ok(HarnessSession {
+        session: row.get("session")?,
+        fork_at: row.get("fork_at")?,
+        seen: row.get("seen")?,
+        tokens: row.get("tokens")?,
+    })
+}
+
+/// Of every harness that the agent has used.
+pub(crate) fn sessions(connection: &Connection, agent: AgentId) -> Result<Sessions> {
+    let sql = "SELECT * FROM agents_harnesses WHERE agent = ?1";
+    let row = |row: &Row<'_>| Ok((row.get("harness")?, session_row(row)?));
+    Ok(many(connection, sql, [agent.to_string()], row)?.into_iter().collect())
+}
+
 /// Empty if the agent hasn't used this harness.
 pub(crate) fn session(connection: &Connection, agent: AgentId, harness: &str) -> Result<HarnessSession> {
-    let sql = "SELECT session, seen, tokens FROM agents_harnesses WHERE agent = ?1 AND harness = ?2";
-    let row = |row: &Row<'_>| {
-        Ok(HarnessSession {
-            session: row.get("session")?,
-            seen: row.get("seen")?,
-            tokens: row.get("tokens")?,
-        })
-    };
-    Ok(one(connection, sql, [&agent.to_string(), harness], row)?.unwrap_or_default())
+    let sql = "SELECT * FROM agents_harnesses WHERE agent = ?1 AND harness = ?2";
+    Ok(one(connection, sql, [&agent.to_string(), harness], session_row)?.unwrap_or_default())
 }
 
 pub(crate) fn save_session(
@@ -43,8 +57,9 @@ pub(crate) fn save_session(
     now: &HarnessSession,
 ) -> Result<()> {
     connection.execute(
-        "UPDATE agents_harnesses SET session = ?3, seen = ?4, tokens = ?5 WHERE agent = ?1 AND harness = ?2",
-        params![agent.to_string(), harness, now.session, now.seen, now.tokens],
+        "UPDATE agents_harnesses SET session = ?3, fork_at = ?4, seen = ?5, tokens = ?6
+         WHERE agent = ?1 AND harness = ?2",
+        params![agent.to_string(), harness, now.session, now.fork_at, now.seen, now.tokens],
     )?;
     Ok(())
 }

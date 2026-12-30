@@ -11,7 +11,7 @@ use crate::{
     agents_store,
     agents_turn::{Change, TurnState},
     agents_usage::{USAGE_LIMIT, UsageLimit},
-    agents_usage_store,
+    agents_usage_store, agents_versions_store,
 };
 
 /// Ends a turn that failed. At a usage limit, the queue then waits for the user's choice.
@@ -50,6 +50,10 @@ pub(crate) fn close(tx: &mut Tx<'_>, agent: AgentId) -> Result<Option<UsageLimit
 
 /// Does nothing if the agent isn't held up, so it can't continue twice.
 pub(crate) fn continue_work(tx: &mut Tx<'_>, id: AgentId) -> Result<()> {
+    // It continues afterwards, if it is still there.
+    if agents_versions_store::is_moving(tx.connection(), id)? {
+        return Ok(());
+    }
     let Some(limit) = close(tx, id)? else { return Ok(()) };
     let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
     let turn = agents_store::turn(tx.connection(), limit.turn)?;

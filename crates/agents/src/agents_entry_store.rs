@@ -67,6 +67,10 @@ const ENTRY: &str = "SELECT e.position, e.id, e.turn, e.kind,
     ) AS content
     FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id";
 
+/// What isn't in a version that the user left.
+const VISIBLE: &str =
+    "e.agent = ?1 AND e.turn NOT IN (SELECT id FROM agents_turns WHERE agent = ?1 AND hidden = 1)";
+
 /// What came after the entry at `after`, oldest first. Leaves out what the turn itself is about.
 pub(crate) fn entries_since(
     connection: &Connection,
@@ -75,7 +79,7 @@ pub(crate) fn entries_since(
     except: Option<&Turn>,
 ) -> Result<Vec<Entry>> {
     let sql = format!(
-        "{ENTRY} WHERE e.agent = ?1 AND e.position > ?2 AND e.turn IS NOT ?3 AND e.id IS NOT ?4
+        "{ENTRY} WHERE {VISIBLE} AND e.position > ?2 AND e.turn IS NOT ?3 AND e.id IS NOT ?4
          ORDER BY e.position"
     );
     let (turn, message) =
@@ -85,10 +89,12 @@ pub(crate) fn entries_since(
 
 /// The position of the newest entry that a handover can have, or 0. Leaves out one message.
 pub(crate) fn newest(connection: &Connection, agent: AgentId, except: Option<EntryId>) -> Result<u64> {
-    let sql = "SELECT coalesce(max(position), 0) AS newest FROM agents_entries
-               WHERE agent = ?1 AND id IS NOT ?2 AND kind NOT IN ('notice', 'thinking')";
+    let sql = format!(
+        "SELECT coalesce(max(e.position), 0) AS newest FROM agents_entries e
+         WHERE {VISIBLE} AND e.id IS NOT ?2 AND e.kind NOT IN ('notice', 'thinking')"
+    );
     let params = params![agent.to_string(), except.map(|id| id.to_string())];
-    let newest = one(connection, sql, params, |row| row.get("newest"))?;
+    let newest = one(connection, &sql, params, |row| row.get("newest"))?;
     Ok(newest.unwrap_or_default())
 }
 
@@ -106,7 +112,7 @@ pub(crate) fn entries(
     limit: u32,
 ) -> Result<Vec<Entry>> {
     let sql = format!(
-        "{ENTRY} WHERE e.agent = ?1 AND (?2 IS NULL OR e.position < ?2) ORDER BY e.position DESC LIMIT ?3"
+        "{ENTRY} WHERE {VISIBLE} AND (?2 IS NULL OR e.position < ?2) ORDER BY e.position DESC LIMIT ?3"
     );
     many(connection, &sql, params![agent.to_string(), before, limit], entry_row)
 }

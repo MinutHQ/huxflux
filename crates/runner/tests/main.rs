@@ -21,6 +21,7 @@ mod lines;
 mod merge;
 mod names;
 mod published;
+mod setup;
 mod support;
 mod terminals;
 mod tokens;

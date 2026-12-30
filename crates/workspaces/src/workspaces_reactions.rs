@@ -10,10 +10,12 @@ use crate::{
     workspaces_merges::merge_ended,
     workspaces_model::{Reply, Workspace, WorkspaceState, after_reply},
     workspaces_queries::work_in,
-    workspaces_store,
+    workspaces_setup::ended,
+    workspaces_setup_store, workspaces_store,
 };
 
-/// Handles what the runner says about workspaces. Returns the workspace if its state changed.
+/// Handles what the runner says about workspaces. Returns the workspace if its state changed, or if its setup
+/// has ended.
 pub fn react(tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result<Option<Workspace>> {
     if event.kind == WORKSPACE_LINE {
         return line_reported(tx, machine, event.content()?).map(|()| None);
@@ -29,6 +31,10 @@ pub fn react(tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result
     };
     if let Some(merge) = workspaces_store::merge_by(tx.connection(), machine, command)? {
         return merge_ended(tx, merge, event).map(|()| None);
+    }
+    if let Some((id, setup)) = workspaces_setup_store::setup_by(tx.connection(), machine, command)? {
+        ended(tx, id, setup, event)?;
+        return workspaces_store::workspace(tx.connection(), id);
     }
     let Some(workspace) = workspaces_store::waiting_for(tx.connection(), machine, command)? else {
         return Ok(None);

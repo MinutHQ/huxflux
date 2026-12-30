@@ -8,7 +8,7 @@ use huxflux_protocol::{
 };
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::tool_names;
-use huxflux_workspaces::{Workspace, WorkspaceState, workspace};
+use huxflux_workspaces::{Workspace, WorkspaceState, begin_setup, waits_for_setup, workspace};
 
 use crate::{
     agents_access::reach,
@@ -122,6 +122,9 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
     let Workspace { state, folder, failure, .. } = workspace(tx.connection(), agent.workspace)?
         .ok_or_else(|| Error::not_found("workspace_not_found", "The agent's workspace is missing."))?;
     let folder = match (state, folder) {
+        (WorkspaceState::Ready, Some(_)) if waits_for_setup(tx.connection(), agent.workspace)? => {
+            return Ok(());
+        }
         (WorkspaceState::Ready, Some(folder)) => folder,
         (WorkspaceState::Preparing | WorkspaceState::Removing, _) => return Ok(()),
         _ => {
@@ -206,6 +209,8 @@ pub(crate) fn workspace_changed(tx: &mut Tx<'_>, workspace: &Workspace) -> Resul
         return Ok(());
     };
     name_line(tx, &agent)?;
+    let limits = reach(tx.connection(), agent.id)?;
+    begin_setup(tx, workspace, limits)?;
     go_on(tx, agent.id)
 }
 

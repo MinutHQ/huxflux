@@ -3,6 +3,7 @@
 mod workbench_files;
 mod workbench_follow;
 mod workbench_place;
+mod workbench_setup;
 mod workbench_terminals;
 
 use huxflux_web::Web;
@@ -10,5 +11,5 @@ use utoipa_axum::router::OpenApiRouter;
 
 /// These need an `Extension` with the hub's `Live`.
 pub fn routes() -> OpenApiRouter<Web> {
-    workbench_files::routes().merge(workbench_terminals::routes())
+    workbench_files::routes().merge(workbench_setup::routes()).merge(workbench_terminals::routes())
 }

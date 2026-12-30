@@ -6,7 +6,8 @@ use crate::{
     workspaces_lines_store,
     workspaces_merges::Merge,
     workspaces_model::{ProjectLine, Repository, Work, Workspace},
-    workspaces_store,
+    workspaces_setup::{Setup, SetupScript, SetupState},
+    workspaces_setup_store, workspaces_store,
 };
 
 pub fn repositories(connection: &Connection) -> Result<Vec<Repository>> {
@@ -56,4 +57,19 @@ pub fn project_line(
 
 pub fn merges(connection: &Connection, id: WorkspaceId) -> Result<Vec<Merge>> {
     workspaces_store::merges(connection, id)
+}
+
+pub fn setup_script(connection: &Connection, repository: RepositoryId) -> Result<Option<SetupScript>> {
+    workspaces_setup_store::script(connection, repository)
+}
+
+/// `None` if no script ran there.
+pub fn setup(connection: &Connection, id: WorkspaceId) -> Result<Option<Setup>> {
+    workspaces_setup_store::setup(connection, id)
+}
+
+/// Whether messages for the agent in it have to wait.
+pub fn waits_for_setup(connection: &Connection, id: WorkspaceId) -> Result<bool> {
+    let setup = workspaces_setup_store::setup(connection, id)?;
+    Ok(setup.is_some_and(|setup| setup.wait && setup.state == SetupState::Running))
 }

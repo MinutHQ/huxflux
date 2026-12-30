@@ -3331,6 +3331,87 @@
         }
       }
     },
+    "/v1/repositories/{id}/setup": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Get the script that makes new workspaces of the repository usable, if there is one.",
+        "operationId": "get_script",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Option_SetupScript"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Set the script that makes new workspaces of the repository usable, such as by installing packages.",
+        "description": "It has the same limits as the agent. An empty one removes it.",
+        "operationId": "set_script",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupScript"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/repository-choices": {
       "post": {
         "tags": [
@@ -4383,6 +4464,78 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/setup": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Get how the setup script did in a workspace. Missing if there was none.",
+        "operationId": "get_setup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Option_Setup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/setup/run": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Run the setup script of the repository again, as it is now. `workspace.setup_changed` events follow.",
+        "operationId": "run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
         "responses": {
           "204": {},
           "default": {
@@ -9613,6 +9766,77 @@
           }
         }
       },
+      "Setup": {
+        "type": "object",
+        "description": "How the script did in one workspace, the last time.",
+        "required": [
+          "state",
+          "terminal",
+          "wait",
+          "output"
+        ],
+        "properties": {
+          "exit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Missing if it was ended from outside."
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure",
+                "description": "Why it could not run."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output": {
+            "type": "string",
+            "description": "The end of what it printed, once it has ended."
+          },
+          "state": {
+            "$ref": "#/components/schemas/SetupState"
+          },
+          "terminal": {
+            "$ref": "#/components/schemas/TerminalId",
+            "description": "Shows what it prints. Closing it ends the script, and so the wait for it."
+          },
+          "wait": {
+            "type": "boolean",
+            "description": "Whether messages wait for it."
+          }
+        }
+      },
+      "SetupScript": {
+        "type": "object",
+        "required": [
+          "script",
+          "wait"
+        ],
+        "properties": {
+          "script": {
+            "type": "string",
+            "description": "For the shell of the machine, in the workspace's folder. It works if it ends with 0."
+          },
+          "wait": {
+            "type": "boolean",
+            "description": "Whether messages wait until it has ended. They go on if it fails."
+          }
+        }
+      },
+      "SetupState": {
+        "type": "string",
+        "enum": [
+          "running",
+          "done",
+          "failed"
+        ]
+      },
       "Shown": {
         "oneOf": [
           {
@@ -10084,6 +10308,115 @@
                 }
               }
             }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Option_Setup": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "description": "How the script did in one workspace, the last time.",
+                "required": [
+                  "state",
+                  "terminal",
+                  "wait",
+                  "output"
+                ],
+                "properties": {
+                  "exit": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int32",
+                    "description": "Missing if it was ended from outside."
+                  },
+                  "failure": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Failure",
+                        "description": "Why it could not run."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "output": {
+                    "type": "string",
+                    "description": "The end of what it printed, once it has ended."
+                  },
+                  "state": {
+                    "$ref": "#/components/schemas/SetupState"
+                  },
+                  "terminal": {
+                    "$ref": "#/components/schemas/TerminalId",
+                    "description": "Shows what it prints. Closing it ends the script, and so the wait for it."
+                  },
+                  "wait": {
+                    "type": "boolean",
+                    "description": "Whether messages wait for it."
+                  }
+                }
+              }
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Option_SetupScript": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "script",
+                  "wait"
+                ],
+                "properties": {
+                  "script": {
+                    "type": "string",
+                    "description": "For the shell of the machine, in the workspace's folder. It works if it ends with 0."
+                  },
+                  "wait": {
+                    "type": "boolean",
+                    "description": "Whether messages wait until it has ended. They go on if it fails."
+                  }
+                }
+              }
+            ]
           },
           "seq": {
             "type": "integer",

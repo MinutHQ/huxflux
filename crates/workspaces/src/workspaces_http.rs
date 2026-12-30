@@ -11,17 +11,21 @@ use crate::{
     commands::{
         add_repository::add_repository, merge_work::merge_work, read_changes::read_changes,
         remove_workspace::remove_workspace, set_repository_folder::set_repository_folder,
+        set_setup_script::set_setup_script,
     },
     workspaces_changes::ChangedFiles,
     workspaces_merges::{Merge, NewMerge},
     workspaces_model::{Repository, Work, Workspace},
     workspaces_queries,
+    workspaces_setup::{Setup, SetupScript},
 };
 
 pub fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new()
         .routes(routes!(list_repositories, add))
         .routes(routes!(set_folder))
+        .routes(routes!(get_script, set_script))
+        .routes(routes!(get_setup))
         .routes(routes!(list))
         .routes(routes!(get))
         .routes(routes!(work))
@@ -80,6 +84,44 @@ async fn set_folder(
     Body(new, command): Body<NewFolder>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| set_repository_folder(tx, caller, id, new.machine, &new.folder)).await
+}
+
+/// Get the script that makes new workspaces of the repository usable, if there is one.
+#[utoipa::path(get, path = "/v1/repositories/{id}/setup", tag = "workspaces",
+    params(("id" = RepositoryId, Path)), responses((status = 200, body = Snapshot<Option<SetupScript>>)))]
+async fn get_script(
+    State(web): State<Web>,
+    Id(id): Id<RepositoryId>,
+) -> Result<Json<Snapshot<Option<SetupScript>>>, Failed> {
+    web.read(move |connection| workspaces_queries::setup_script(connection, id)).await
+}
+
+/// Set the script that makes new workspaces of the repository usable, such as by installing packages.
+///
+/// It has the same limits as the agent. An empty one removes it.
+#[utoipa::path(post, path = "/v1/repositories/{id}/setup", tag = "workspaces",
+    params(("id" = RepositoryId, Path)), request_body = SetupScript, responses((status = 204)))]
+async fn set_script(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<RepositoryId>,
+    Body(script, command): Body<SetupScript>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| set_setup_script(tx, caller, id, script)).await
+}
+
+/// Get how the setup script did in a workspace. Missing if there was none.
+#[utoipa::path(get, path = "/v1/workspaces/{id}/setup", tag = "workspaces",
+    params(("id" = WorkspaceId, Path)), responses((status = 200, body = Snapshot<Option<Setup>>)))]
+async fn get_setup(
+    State(web): State<Web>,
+    Id(id): Id<WorkspaceId>,
+) -> Result<Json<Snapshot<Option<Setup>>>, Failed> {
+    web.read(move |connection| {
+        find(connection, id)?;
+        workspaces_queries::setup(connection, id)
+    })
+    .await
 }
 
 /// List the workspaces, without those that were removed.

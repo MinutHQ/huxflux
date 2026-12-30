@@ -15,15 +15,20 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `set_project_line`, `project_line`, `project_lines` | Where the finished work of a project comes together in each repository |
 | `merge_work`, `merges` | Put the work into another line, and how that ended |
 | `changed_files`, `read_changes` | The list as last reported, and asking the machine to read it again |
+| `set_setup_script`, `setup_script` | What makes new workspaces of a repository usable, such as installing packages |
+| `begin_setup`, `run_setup` | Runs it once when a workspace is ready, or again because the user asked |
+| `setup`, `waits_for_setup` | How it did, and whether messages wait for it |
 | `Viewers` | Which workspaces apps show. Machines watch files only for those. |
 | `react` | Handles what a runner says. A feature further right calls it and learns whether the state changed. |
 | `repositories`, `workspace` | Reads |
 | `shown_workspaces` | Those that an app shows now |
 | `work_in` | Every line the work was on, and everything that was published from it |
 
-**Events:** `repository.added`, `repository.folder_set`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.shown`, `workspace.merge_changed`, `workspace.removing`, `workspace.removed`.
+**Events:** `repository.added`, `repository.folder_set`, `repository.setup_script_changed`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.removing`, `workspace.removed`.
 
 **Changed files:** `workspace.changes` has only the difference: `files` to add or replace by path, and `gone`. `failure` means that the list is out of date, `delayed` that the machine looks only every few seconds. An app that goes away is remembered for ten seconds, so connecting again costs nothing. Those from before a restart of the hub are forgotten.
+
+**Setup:** only the user writes the script. It runs with the agent's limits, in a terminal that can be watched and closed. Never in the user's own folder. With `wait`, messages stay in the queue until it has ended. If it fails, they go on, and the state and the end of its output say why. It starts over if the machine's program restarts, so it should be safe to repeat.
 
 **Merging:** the policy decides, as `merge_integration` for the line of the agent's own project and as `merge_main` for every other line. An agent names the exact revision, so an approval never covers later work. One merge per workspace at a time. A conflict changes nothing and lists the files.
 

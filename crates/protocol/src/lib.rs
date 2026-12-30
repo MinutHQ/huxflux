@@ -10,6 +10,7 @@ mod runner_gates;
 mod runner_live;
 mod runner_merge;
 mod runner_saves;
+mod runner_setup;
 mod runner_work;
 
 pub use credentials::{CredentialHeader, UsedCredential};
@@ -36,6 +37,7 @@ pub use runner_saves::{
     CopyFiles, FORK_FAILED, RESTORE_FILES, RestoreFiles, SESSION_LOST, TURN_CURSOR, TURN_SAVED, TurnCursor,
     TurnSaved,
 };
+pub use runner_setup::{RUN_SETUP, RunSetup, SetupDone};
 pub use runner_work::{
     AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, ANSWER, ASK, AgentSettings, AgentTitle, AgentToken, Answered,
     Ask, Attachment, FETCH_FILE, Failure, FetchFile, GiveAnswer, HARNESSES, Handover, Input, KnownHarness,

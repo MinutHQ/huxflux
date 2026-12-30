@@ -7,8 +7,10 @@ mod commands {
     pub(crate) mod read_changes;
     pub(crate) mod remove_workspace;
     pub(crate) mod rename_line;
+    pub(crate) mod run_setup;
     pub(crate) mod set_project_line;
     pub(crate) mod set_repository_folder;
+    pub(crate) mod set_setup_script;
 }
 mod workspaces_changes;
 mod workspaces_http;
@@ -17,13 +19,22 @@ mod workspaces_merges;
 mod workspaces_model;
 mod workspaces_queries;
 mod workspaces_reactions;
+mod workspaces_setup;
+mod workspaces_setup_store;
 mod workspaces_store;
 mod workspaces_viewers;
 
 pub use commands::{
-    add_repository::add_repository, create_workspace::create_workspace, merge_work::merge_work,
-    read_changes::read_changes, remove_workspace::remove_workspace, rename_line::rename_line,
-    set_project_line::set_project_line, set_repository_folder::set_repository_folder,
+    add_repository::add_repository,
+    create_workspace::create_workspace,
+    merge_work::merge_work,
+    read_changes::read_changes,
+    remove_workspace::remove_workspace,
+    rename_line::rename_line,
+    run_setup::{begin_setup, run_setup},
+    set_project_line::set_project_line,
+    set_repository_folder::set_repository_folder,
+    set_setup_script::set_setup_script,
 };
 pub use workspaces_changes::{ChangedFiles, Reading};
 pub use workspaces_http::routes;
@@ -32,10 +43,11 @@ pub use workspaces_model::{
     NewWorkspace, ProjectLine, Publication, Repository, Work, Workspace, WorkspaceState,
 };
 pub use workspaces_queries::{
-    changed_files, merges, project_line, project_lines, repositories, shown_workspaces, work_in, workspace,
-    workspaces,
+    changed_files, merges, project_line, project_lines, repositories, setup, setup_script, shown_workspaces,
+    waits_for_setup, work_in, workspace, workspaces,
 };
 pub use workspaces_reactions::react;
+pub use workspaces_setup::{Setup, SetupScript, SetupState};
 pub use workspaces_viewers::{Showing, Viewers};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -68,5 +80,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "workspaces",
         version: 6,
         sql: include_str!("../migrations/0006_project_lines.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 7,
+        sql: include_str!("../migrations/0007_setup.sql"),
     },
 ];

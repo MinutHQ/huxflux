@@ -475,6 +475,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 
 **Clients:** the desktop app and the phone app. Huxflux in a normal browser is left out for now, and the hub doesn't bundle the web app as today's server does. Its API serves any client, and [relay-client](../packages/relay-client/README.md) already connects web pages, so it can come back when it is needed.
 - **Files are shown, not edited, for now.** An editor would need a rule for a file that an agent changes at the same moment. Proposal: save only if the file is still the version that was opened, and otherwise show both.
+- **A setup script belongs to the repository and is written by the user.** It has the agent's limits. The user chooses whether the first message waits for it. A failed setup is shown and doesn't stop the agent, which can often repair it.
 - **A terminal belongs to the user but has the agent's limits.** An agent can leave a script that does more when it runs outside of them. The user can choose a terminal without limits each time.
 
 **Not carried over:** Headroom, Wrapped, server icon generation and feedback. Voice belongs in the apps.

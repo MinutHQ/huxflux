@@ -270,7 +270,7 @@ pub(crate) fn shown(connection: &Connection) -> Result<Vec<WorkspaceId>> {
     Ok(ids.collect::<rusqlite::Result<_>>()?)
 }
 
-fn json<T: DeserializeOwned>(text: &str) -> rusqlite::Result<T> {
+pub(crate) fn json<T: DeserializeOwned>(text: &str) -> rusqlite::Result<T> {
     serde_json::from_str(text)
         .map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error)))
 }

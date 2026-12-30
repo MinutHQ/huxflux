@@ -8,7 +8,10 @@ use std::{
 };
 
 use huxflux_kernel::{Error, ErrorKind, Result, TerminalId, WorkspaceId};
-use huxflux_protocol::{Limits, OpenTerminal, Terminal, TerminalOutput, TerminalPlace, TerminalSize};
+use huxflux_protocol::{
+    Limits, OpenTerminal, RunSetup, SetupDone, Terminal, TerminalEnd, TerminalOutput, TerminalPlace,
+    TerminalSize,
+};
 use tokio::process::Command;
 
 use crate::{
@@ -19,6 +22,10 @@ use crate::{
 
 const MOST_IN_ONE_WORKSPACE: usize = 10;
 const MOST: usize = 50;
+/// Until an app shows it.
+const SETUP_SIZE: TerminalSize = TerminalSize { columns: 120, rows: 30 };
+/// The end, where a script says why it failed.
+const SETUP_OUTPUT: usize = 4 * 1024;
 const LONGEST_WAIT: Duration = Duration::from_secs(30);
 
 pub(crate) struct Terminals {
@@ -60,6 +67,16 @@ impl Terminals {
         self.start(Start { id, workspace, title: None, script: None, limits, size }).await?;
         let opened = lock(&self.all).get(&id).map(|open| open.describe(id));
         opened.ok_or_else(gone)
+    }
+
+    /// Returns when the script has ended. Then the terminal still shows what it printed.
+    pub(crate) async fn run_setup(&self, run: RunSetup) -> Result<SetupDone> {
+        let RunSetup { workspace, terminal: id, script, limits } = run;
+        let (title, script) = (Some("Setup".into()), Some(script));
+        let session = self.start(Start { id, workspace, title, script, limits, size: SETUP_SIZE }).await?;
+        let (TerminalEnd { exit }, output) = session.finished().await;
+        let start = output.ceil_char_boundary(output.len().saturating_sub(SETUP_OUTPUT));
+        Ok(SetupDone { exit, output: output.get(start..).unwrap_or_default().to_owned() })
     }
 
     /// Starting one again with the same ID changes nothing.

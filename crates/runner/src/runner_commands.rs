@@ -11,8 +11,8 @@ use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES,
     ISOLATION, KnownHarness, KnownHarnesses, KnownIsolation, MERGE, PREPARE_WORKSPACE, READ_CHANGES,
-    REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES, RemoveWorkspace, RestoreFiles, RunnerCommand,
-    SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
+    REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES, RUN_SETUP, RemoveWorkspace, RestoreFiles,
+    RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
 };
 use huxflux_sandbox::Tool;
 use huxflux_vcs::Systems;
@@ -271,6 +271,10 @@ impl Runner {
             RUN_GATES => {
                 let (run, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
                 self.in_background(id, async move { workspaces.run_gates(run).await });
+            }
+            RUN_SETUP => {
+                let (run, terminals) = (content(&kind, data)?, Arc::clone(&self.terminals));
+                self.in_background(id, async move { terminals.run_setup(run).await });
             }
             RESTORE_FILES => {
                 let restore: RestoreFiles = content(&kind, data)?;

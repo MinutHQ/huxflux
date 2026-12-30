@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 
 pub(crate) const VERSION: u64 = 1;
 pub(crate) const SIGN_IN_REQUIRED: i64 = -32000;
+/// While a conversation is open, the only thing that a message names is the conversation.
+pub(crate) const NOT_FOUND: i64 = -32002;
 pub(crate) const USAGE_LIMIT: i64 = -32003;
 pub(crate) const UNKNOWN_METHOD: i64 = -32601;
 

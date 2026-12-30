@@ -74,6 +74,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - What was said is handed over word for word, in a block before the user's message, which stays as it was written. Each tool call is one line. What it returned is in a file next to the attached files.
 - The text is at most 240 KB, about 60,000 tokens. Beyond that, the agent's oldest replies are only in the file. The user's messages always stay, however long they are.
 - If a turn fails before the agent says anything, the handover may be lost, so it is sent again.
+- If the harness no longer has its session, the turn starts again in a new one, once, with everything handed over. A notice in the conversation says so. If this shows only after the turn started, that turn fails and the next message starts the new session.
 - `switch_cost` adds the length that the harness itself reported and an estimate for the handover, at four bytes per token. It doesn't include the harness's own instructions, and nothing is known about the price.
 - A command of the harness, such as `/compact`, doesn't work in the first message after a change, because the handover comes before it.
 

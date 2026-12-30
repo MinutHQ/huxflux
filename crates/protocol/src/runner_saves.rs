@@ -10,6 +10,8 @@ pub const TURN_SAVED: &str = "turn.saved";
 pub const TURN_CURSOR: &str = "turn.cursor";
 /// A turn with `fork_at` didn't start, because the harness can't go on from there.
 pub const FORK_FAILED: &str = "fork_failed";
+/// The harness no longer has the conversation. A turn can fail with this before or after it started.
+pub const SESSION_LOST: &str = "session_lost";
 
 /// First keeps the files as they are now. Fails and changes nothing if that would lose one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

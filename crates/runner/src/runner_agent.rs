@@ -51,6 +51,8 @@ struct Turn {
     folder: PathBuf,
     workspace: WorkspaceId,
     stop: CancellationToken,
+    /// Whether the agent said or did anything.
+    replied: bool,
     /// Set once it has been asked to stop. Then the program is ended.
     stop_by: Option<Instant>,
 }
@@ -171,7 +173,14 @@ impl Agent {
         };
         let folder = PathBuf::from(&start.folder);
         self.tools.work.began(&folder, Timestamp::now());
-        self.turn = Some(Turn { id: start.turn, folder, workspace: start.workspace, stop, stop_by: None });
+        self.turn = Some(Turn {
+            id: start.turn,
+            folder,
+            workspace: start.workspace,
+            stop,
+            replied: false,
+            stop_by: None,
+        });
         // Before the message, so that a crash here can't make the agent do it twice.
         let started = TurnStarted { session: Some(session.id().into()) };
         self.tools.buffer.add(Write::Started { command, turn: start.turn, started }).await?;
@@ -252,7 +261,9 @@ impl Agent {
             return Ok(());
         }
         // Agents may still say something after a turn. It belongs to nothing.
-        let Some(turn) = self.turn.as_ref().map(|turn| turn.id) else { return Ok(()) };
+        let Some(current) = &mut self.turn else { return Ok(()) };
+        current.replied |= matches!(output, Output::Text { .. } | Output::Entry { .. });
+        let turn = current.id;
         let write = match output {
             Output::Text { id, text } => Write::Text(TurnText { turn, id, text }),
             Output::Entry { id, kind, content } => {
@@ -318,7 +329,7 @@ impl Agent {
 
     async fn end(&mut self, outcome: Outcome) -> Result<()> {
         self.idle_since = Instant::now();
-        let Some(Turn { id, folder, .. }) = self.turn.take() else { return Ok(()) };
+        let Some(Turn { id, folder, replied, .. }) = self.turn.take() else { return Ok(()) };
         self.forget(id);
         self.tools.work.ended(&folder, Timestamp::now());
         if let Some(tokens) = self.context.take() {
@@ -328,6 +339,10 @@ impl Agent {
         if let Some(cursor) = self.open.as_ref().and_then(|open| open.session.cursor()) {
             let data = serde_json::to_value(TurnCursor { turn: id, cursor })?;
             self.tools.buffer.add(Write::Event { kind: TURN_CURSOR, data }).await?;
+        }
+        if matches!(outcome, Outcome::Failed(_)) && !replied {
+            // It may never answer again. A new program notices if the conversation is gone.
+            self.open = None;
         }
         self.tools.buffer.add(Write::Ended(TurnEnded { turn: id, outcome })).await
     }

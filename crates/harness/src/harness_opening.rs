@@ -12,6 +12,7 @@ pub(crate) const START: Duration = Duration::from_mins(5);
 
 /// The agent can't go on from that moment. The conversation has to be handed over instead.
 const FORK_FAILED: &str = "fork_failed";
+pub(crate) const SESSION_LOST: &str = "session_lost";
 
 #[derive(Clone, Debug, Default)]
 pub struct Start {
@@ -76,13 +77,13 @@ pub(crate) async fn open(
             _ => error,
         });
     }
-    let method = abilities.continue_with.ok_or_else(|| {
-        Error::conflict("session_lost", "This agent can't continue an earlier conversation.")
-    })?;
+    let method = abilities
+        .continue_with
+        .ok_or_else(|| Error::conflict(SESSION_LOST, "This agent can't continue an earlier conversation."))?;
     params.insert("sessionId".into(), session.as_str().into());
     let mut answer =
         connection.request(method, params.into(), START).await.map_err(|error| match error.code() {
-            "harness_failed" => Error::conflict("session_lost", error.message()),
+            "harness_failed" => Error::conflict(SESSION_LOST, error.message()),
             _ => error,
         })?;
     Ok((session.clone(), take_settings(&mut answer)))

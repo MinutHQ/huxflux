@@ -35,6 +35,7 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 - `Start::tools` is an MCP server for the conversation. Its token goes to the program through its input, never on a command line, and is hidden in what the program says. `Session::takes_tools` tells whether the program can use one.
 - `Message::before` is a block before the user's text, such as an earlier conversation.
 - `Start::fork_at` starts a new session from an earlier moment of another one, which stays as it is. `Session::cursor` names the end of the last turn, if the agent can do this. If the agent no longer knows that moment, starting fails with `fork_failed`.
+- A session that the agent no longer has fails with `session_lost`, when it is opened or when it gets a message.
 - An image goes to the model if the agent takes images and it is under 3.75 MB. Any other file is a link to its place on the machine.
 - What the agent can do is read from its first answer, never from its name.
 

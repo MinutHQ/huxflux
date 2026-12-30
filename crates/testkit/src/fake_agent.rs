@@ -150,7 +150,9 @@ impl Agent {
             "session/new" | "session/fork" => {
                 Self::reply(id, &json!({ "sessionId": "ses-1", "configOptions": self.settings() }));
             }
-            "session/resume" | "session/load" if params["sessionId"] != "ses-1" => {
+            "session/resume" | "session/load"
+                if params["sessionId"] != "ses-1" || self.has("loses-sessions") =>
+            {
                 Self::fail(id, -32602, "No such session");
             }
             "session/resume" => Self::reply(id, &json!({ "configOptions": self.settings() })),
@@ -291,6 +293,7 @@ impl Agent {
                 }
                 "end" => return self.end(&json!({ "stopReason": rest })),
                 "fail" => return Self::fail(&self.running.take().unwrap(), -32603, rest),
+                "lose" => return Self::fail(&self.running.take().unwrap(), -32002, rest),
                 "limit" => return fake_abilities::limit(&self.running.take().unwrap(), rest),
                 "crash" => {
                     fake_tools::crash(rest);

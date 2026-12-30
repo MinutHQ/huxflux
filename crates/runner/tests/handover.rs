@@ -73,3 +73,19 @@ async fn another_agent_reads_the_whole_conversation_and_can_open_the_rest() {
     machine.outcome(agent).await;
     assert_eq!(machine.texts(agent).await.pop().unwrap(), "", "it has seen everything");
 }
+
+#[tokio::test]
+async fn an_agent_that_lost_its_session_reads_the_conversation() {
+    let (machine, _) = with_files_and("reads-prose,loses-sessions", 0, |_| {}).await;
+    let agent = machine.agent().await;
+    for (broken, code) in [("fail Gone", "harness_failed"), ("lose Gone", "session_lost")] {
+        machine.say(agent, "say one").await;
+        assert_eq!(machine.outcome(agent).await, ("finished".into(), None));
+        machine.say(agent, broken).await;
+        assert_eq!(machine.outcome(agent).await, ("failed".into(), Some(code.into())));
+        machine.say(agent, "before").await;
+        assert_eq!(machine.outcome(agent).await, ("finished".into(), None), "{code}");
+        let heard = machine.texts(agent).await.pop().unwrap();
+        assert!(heard.contains("User:\nsay one\n\nAgent:\none"), "{heard}");
+    }
+}

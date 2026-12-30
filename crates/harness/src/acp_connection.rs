@@ -19,9 +19,9 @@ use tokio::{
 };
 
 use crate::{
-    acp_messages::{Message, Problem, SIGN_IN_REQUIRED, USAGE_LIMIT},
+    acp_messages::{Message, NOT_FOUND, Problem, SIGN_IN_REQUIRED, USAGE_LIMIT},
     harness_definition::Harness,
-    harness_opening::{Launch, Start},
+    harness_opening::{Launch, SESSION_LOST, Start},
 };
 
 const QUEUE: usize = 64;
@@ -240,6 +240,11 @@ impl Connection {
         if problem.code == USAGE_LIMIT {
             let text = format!("The usage limit of {} is reached. It said: {}", self.title, problem.message);
             return Error::conflict("usage_limit", text);
+        }
+        if problem.code == NOT_FOUND {
+            let text =
+                format!("{} no longer has this conversation. It said: {}", self.title, problem.message);
+            return Error::conflict(SESSION_LOST, text);
         }
         Error::conflict("harness_failed", format!("{} said: {}", self.title, problem.message))
     }

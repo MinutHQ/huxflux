@@ -4,10 +4,10 @@ use huxflux_machines::{Listener, send_command};
 use huxflux_policy::Caller;
 use huxflux_protocol::{
     AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE, COMMAND_FAILED,
-    FORK_FAILED, Failure, Outcome, RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn, TURN_ASKED,
-    TURN_CONTEXT, TURN_CURSOR, TURN_ENDED, TURN_ENTRY, TURN_SAVED, TURN_TEXT, TURN_TOKENS, TURN_WITHDRAWN,
-    TurnAsked, TurnContext, TurnCursor, TurnEnded, TurnEntry, TurnSaved, TurnStarted, TurnText, TurnTokens,
-    TurnWithdrawn,
+    FORK_FAILED, Failure, Outcome, RUNNING, RunnerEvent, Running, SESSION_LOST, STOP_TURN, StopTurn,
+    TURN_ASKED, TURN_CONTEXT, TURN_CURSOR, TURN_ENDED, TURN_ENTRY, TURN_SAVED, TURN_TEXT, TURN_TOKENS,
+    TURN_WITHDRAWN, TurnAsked, TurnContext, TurnCursor, TurnEnded, TurnEntry, TurnSaved, TurnStarted,
+    TurnText, TurnTokens, TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{role, save_token};
@@ -15,7 +15,7 @@ use huxflux_tools::{role, save_token};
 use crate::{
     agents_entry_store,
     agents_files::{fetched, store_images},
-    agents_flow::{change_turn, deliver, start_next, start_without_fork, workspace_changed},
+    agents_flow::{change_turn, deliver, start_anew, start_next, workspace_changed},
     agents_harness_store,
     agents_limits::Tokens,
     agents_limits_store,
@@ -77,8 +77,8 @@ fn command_ended(tx: &mut Tx<'_>, machine: MachineId, command: CommandId, event:
             return started(tx, &turn, &event.content()?);
         }
         let failure: Failure = event.content()?;
-        return if failure.code == FORK_FAILED {
-            start_without_fork(tx, &turn, failure)
+        return if [FORK_FAILED, SESSION_LOST].contains(&failure.code.as_str()) {
+            start_anew(tx, &turn, failure)
         } else {
             turn_failed(tx, &turn, failure, None)
         };

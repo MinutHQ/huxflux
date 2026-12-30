@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use crate::files::with_files_and;
 use crate::support::Machine;
 use huxflux_agents::{
     Activity, Delivery, answer_question, open_questions, set_settings, settings, stop_agent,
@@ -136,12 +137,14 @@ async fn a_program_is_used_again_until_it_was_idle_for_long() {
         assert_eq!(machine.outcome(agent).await, ended("finished", None));
     }
 
-    let machine = Machine::start("no-resume", |setup| setup.idle = Duration::ZERO).await;
+    let (machine, _) = with_files_and("no-resume", 0, |setup| setup.idle = Duration::ZERO).await;
     let agent = machine.agent().await;
     machine.say(agent, "say hi").await;
     assert_eq!(machine.outcome(agent).await, ended("finished", None));
-    machine.say(agent, "say hi").await;
-    assert_eq!(machine.outcome(agent).await, ended("failed", Some("session_lost")));
+    machine.say(agent, "before").await;
+    assert_eq!(machine.outcome(agent).await, ended("finished", None));
+    let heard = machine.texts(agent).await.pop().unwrap();
+    assert!(heard.contains("User:\nsay hi"), "a new session gets everything: {heard}");
 }
 
 #[tokio::test]

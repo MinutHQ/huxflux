@@ -1,9 +1,11 @@
 //! Starting, changing and ending turns, and moving messages from the queue into them.
 
 use huxflux_files::stop_using;
-use huxflux_kernel::{AgentId, Error, Result, TurnId};
+use huxflux_kernel::{AgentId, EntryId, Error, Result, TurnId};
 use huxflux_machines::send_command;
-use huxflux_protocol::{Failure, Input, SEND_INPUT, START_TURN, SendInput, StartTurn};
+use huxflux_protocol::{
+    Failure, Input, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn, TurnEntry,
+};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::tool_names;
 use huxflux_workspaces::{Workspace, WorkspaceState, workspace};
@@ -19,6 +21,9 @@ use crate::{
     agents_turn::{Change, TurnState, next},
     agents_usage_store, agents_versions_store,
 };
+
+const SESSION_LOST_NOTICE: &str = "The agent no longer had this conversation. It goes on in a new session and \
+                                   gets everything that was said.";
 
 /// Saves a new message and sends it on its way.
 pub(crate) fn add_message(
@@ -131,20 +136,43 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
     apply(tx, &turn, Change::Sent, None).map(drop)
 }
 
-/// The harness can't go on from the earlier moment, so it starts from nothing and gets everything handed over.
-pub(crate) fn start_without_fork(tx: &mut Tx<'_>, turn: &Turn, failure: Failure) -> Result<()> {
+/// The harness can't go on with its session, so it starts from nothing and gets everything handed over.
+pub(crate) fn start_anew(tx: &mut Tx<'_>, turn: &Turn, failure: Failure) -> Result<()> {
     let agent = agents_store::agent(tx.connection(), turn.agent)?.ok_or_else(agent_not_found)?;
-    agents_harness_store::save_session(
-        tx.connection(),
-        turn.agent,
-        &turn.harness,
-        &HarnessSession::default(),
-    )?;
+    let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
+    if known.session.is_none() {
+        // It already started from nothing, so trying again would never end.
+        return change_turn(tx, turn, Change::Failed, Some(failure));
+    }
+    forget_session(tx, turn)?;
     let folder = workspace(tx.connection(), agent.workspace)?.and_then(|workspace| workspace.folder);
     match folder {
-        Some(folder) if turn.state == TurnState::Starting => send_start(tx, &agent, turn, folder).map(drop),
+        Some(folder) if turn.state == TurnState::Starting => {
+            if failure.code == SESSION_LOST {
+                tell_user(tx, turn, SESSION_LOST_NOTICE)?;
+            }
+            send_start(tx, &agent, turn, folder).map(drop)
+        }
         _ => change_turn(tx, turn, Change::Failed, Some(failure)),
     }
+}
+
+fn forget_session(tx: &Tx<'_>, turn: &Turn) -> Result<()> {
+    let nothing = HarnessSession::default();
+    agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &nothing)
+}
+
+fn tell_user(tx: &mut Tx<'_>, turn: &Turn, text: &str) -> Result<()> {
+    let content = serde_json::json!({ "text": text });
+    let entry = TurnEntry { turn: turn.id, id: EntryId::generate(), kind: "notice".into(), content };
+    let content = Some(&entry.content);
+    agents_entry_store::add_entry(tx.connection(), turn.agent, turn.id, entry.id, &entry.kind, content)?;
+    tx.publish(NewEvent {
+        topic: format!("agent:{}", turn.agent),
+        kind: "entry.added",
+        actor: None,
+        data: serde_json::to_value(entry)?,
+    })
 }
 
 fn send_start(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn, folder: String) -> Result<Turn> {
@@ -239,6 +267,9 @@ fn apply(tx: &mut Tx<'_>, turn: &Turn, change: Change, failure: Option<Failure>)
 fn remember(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
     if !turn.confirmed {
         return Ok(());
+    }
+    if turn.failure.as_ref().is_some_and(|failure| failure.code == SESSION_LOST) {
+        return forget_session(tx, turn);
     }
     let result = TurnResult {
         handover: turn.handover,

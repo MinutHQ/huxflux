@@ -9,9 +9,9 @@ use anyhow::Context;
 use huxflux_harness::{Harness, Harnesses};
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result};
 use huxflux_protocol::{
-    ANSWER, FOLLOW_CHANGES, Failure, GiveAnswer, HARNESSES, KnownHarness, KnownHarnesses, PREPARE_WORKSPACE,
-    READ_CHANGES, REMOVE_WORKSPACE, RemoveWorkspace, RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN,
-    SendInput, StopTurn,
+    ANSWER, FOLLOW_CHANGES, Failure, GiveAnswer, HARNESSES, KnownHarness, KnownHarnesses, MERGE,
+    PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RemoveWorkspace, RunnerCommand, SEND_INPUT,
+    START_TURN, STOP_TURN, SendInput, StopTurn,
 };
 use huxflux_watcher::Watcher;
 use serde::{Serialize, de::DeserializeOwned};
@@ -209,6 +209,10 @@ impl Runner {
             READ_CHANGES => {
                 let (read, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
                 self.in_background(id, async move { workspaces.read_changes(read).await });
+            }
+            MERGE => {
+                let (merge, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
+                self.in_background(id, async move { workspaces.merge(merge).await });
             }
             START_TURN => self.agents.start(id, content(&kind, data)?)?,
             SEND_INPUT => {

@@ -1344,6 +1344,95 @@
         }
       }
     },
+    "/v1/workspaces/{id}/merges": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "List the merges of the work in a workspace, newest first.",
+        "operationId": "list_merges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Merge"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Merge the work into another line of its repository. A `workspace.merge_changed` event has the result.",
+        "description": "Conflicts change nothing. No files are changed in any workspace, so the line must not be open in one.",
+        "operationId": "merge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMerge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_MergeId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/remove": {
       "post": {
         "tags": [
@@ -1753,6 +1842,19 @@
           }
         }
       },
+      "Created_MergeId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^mrg_[0-9a-f]{32}$"
+          }
+        }
+      },
       "Created_RepositoryId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -2066,6 +2168,84 @@
         "type": "string",
         "pattern": "^mch_[0-9a-f]{32}$"
       },
+      "Merge": {
+        "type": "object",
+        "required": [
+          "id",
+          "workspace",
+          "into",
+          "state",
+          "conflicts",
+          "asked_by",
+          "created_at_ms"
+        ],
+        "properties": {
+          "asked_by": {
+            "type": "string",
+            "description": "`user`, or the agent."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paths of files that were changed on both sides."
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/MergeId"
+          },
+          "into": {
+            "type": "string"
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the line pointed to right after the merge."
+          },
+          "state": {
+            "$ref": "#/components/schemas/MergeState"
+          },
+          "work": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What is or was merged. Missing until it is known."
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          }
+        }
+      },
+      "MergeId": {
+        "type": "string",
+        "pattern": "^mrg_[0-9a-f]{32}$"
+      },
+      "MergeState": {
+        "type": "string",
+        "enum": [
+          "merging",
+          "merged",
+          "conflicts",
+          "failed"
+        ]
+      },
       "Message": {
         "type": "object",
         "required": [
@@ -2208,6 +2388,32 @@
           },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
+          }
+        }
+      },
+      "NewMerge": {
+        "type": "object",
+        "required": [
+          "into"
+        ],
+        "properties": {
+          "into": {
+            "type": "string",
+            "description": "The line that gets the work, such as a branch."
+          },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Exactly this work. Without it, everything that is there now, and then all of it must be saved."
+          },
+          "start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where `into` starts if there is no such line yet."
           }
         }
       },
@@ -3030,6 +3236,90 @@
                     "string",
                     "null"
                   ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Merge": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "workspace",
+                "into",
+                "state",
+                "conflicts",
+                "asked_by",
+                "created_at_ms"
+              ],
+              "properties": {
+                "asked_by": {
+                  "type": "string",
+                  "description": "`user`, or the agent."
+                },
+                "conflicts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Paths of files that were changed on both sides."
+                },
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "failure": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Failure"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "$ref": "#/components/schemas/MergeId"
+                },
+                "into": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What the line pointed to right after the merge."
+                },
+                "state": {
+                  "$ref": "#/components/schemas/MergeState"
+                },
+                "work": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What is or was merged. Missing until it is known."
+                },
+                "workspace": {
+                  "$ref": "#/components/schemas/WorkspaceId"
                 }
               }
             }

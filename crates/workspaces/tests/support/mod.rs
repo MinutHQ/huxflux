@@ -15,8 +15,12 @@ impl Listener for Reactions {
 }
 
 pub(crate) fn hub() -> Hub {
-    let migrations =
-        [huxflux_access::MIGRATIONS, huxflux_machines::MIGRATIONS, huxflux_workspaces::MIGRATIONS];
+    let migrations = [
+        huxflux_access::MIGRATIONS,
+        huxflux_machines::MIGRATIONS,
+        huxflux_policy::MIGRATIONS,
+        huxflux_workspaces::MIGRATIONS,
+    ];
     huxflux_testkit::hub(&migrations, Reactions)
 }
 

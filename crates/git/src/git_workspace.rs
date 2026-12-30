@@ -29,10 +29,10 @@ struct Notes {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct Start {
+pub(crate) struct Start {
     /// The branch it started from. When the work is updated with it, the base moves along.
     branch: Option<String>,
-    commit: String,
+    pub(crate) commit: String,
 }
 
 pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<()> {
@@ -140,6 +140,11 @@ pub(crate) async fn started_from(workspace: &Workspace) -> Result<Option<String>
     Ok(read_notes(workspace).await?.and_then(|notes| notes.start.branch))
 }
 
+/// Where its lines are.
+pub(crate) async fn repository(workspace: &Workspace) -> Result<PathBuf> {
+    Ok(read_notes(workspace).await?.map_or_else(|| workspace.folder.clone(), |notes| notes.repository))
+}
+
 struct Status {
     commit: Option<String>,
     clean: bool,
@@ -189,18 +194,24 @@ async fn undo(workspace: &Workspace, notes: &Notes) -> Result<()> {
     Ok(())
 }
 
-async fn check_line(repository: &Path, line: &str) -> Result<()> {
+/// Returns the full name.
+pub(crate) async fn check_name(repository: &Path, line: &str) -> Result<String> {
     let branch = format!("refs/heads/{line}");
     if line.starts_with('-') || !ask(repository, &["check-ref-format", &branch], LOCAL).await?.succeeded {
         return Err(Error::invalid("invalid_line", format!("{line} is not a valid branch name.")));
     }
+    Ok(branch)
+}
+
+async fn check_line(repository: &Path, line: &str) -> Result<()> {
+    let branch = check_name(repository, line).await?;
     if commit(repository, &branch).await?.is_some() {
         return Err(Error::conflict("line_exists", format!("There already is a branch {line}.")));
     }
     Ok(())
 }
 
-async fn find_start(repository: &Path, base: Option<&str>) -> Result<Start> {
+pub(crate) async fn find_start(repository: &Path, base: Option<&str>) -> Result<Start> {
     let name = match base {
         Some(base) => base.to_owned(),
         None => main_branch(repository).await?,

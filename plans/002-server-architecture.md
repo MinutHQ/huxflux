@@ -374,11 +374,11 @@ diff(workspace, base, path) / read(revision, path)
 ignored(paths)
 published(workspace)                    → commits, remote address, and line if there is one
 save(workspace, message)                → new revision
-merge(workspace, revision)              → merged, or conflicts by path
+merge(workspace, revision, into)        → merged, or conflicts by path
 publish
 ```
 
-- **Capabilities, not names:** `lines`, `download`, and later `save`, `merge` and `publish`. No code outside an adapter asks "is this Git?".
+- **Capabilities, not names:** `lines`, `download`, `publish`, `merge`, and later `save`. No code outside an adapter asks "is this Git?".
 - **What is missing limits what is possible, and the user is told.** Without `merge`, a project can have only one worker changing files. Without `publish`, there are no pull requests.
 - **A worker can also work directly in the user's own folder,** if the user chooses that. It uses the branch and changes that are there, only one worker at a time can do it, and the folder is never deleted. Workers started by an agent always get their own workspace. A sandbox has no such folder.
 - **A plain folder is supported too,** with no history: changes are compared with a snapshot taken when the workspace was created. This suits work that isn't code.

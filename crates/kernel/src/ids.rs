@@ -89,6 +89,7 @@ ids! {
     MachineId = "mch";
     RepositoryId = "rep";
     WorkspaceId = "wsp";
+    MergeId = "mrg";
     /// An instruction from the hub to a runner.
     CommandId = "cmd";
     /// Identifies a runner's on-disk event buffer, so the hub notices if it was lost.

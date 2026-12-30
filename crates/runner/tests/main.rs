@@ -11,6 +11,7 @@ mod changes;
 mod connection;
 mod hux;
 mod lines;
+mod merge;
 mod published;
 mod support;
 mod tools;

@@ -6,7 +6,7 @@ The standard for version control, and plain folders. The runner uses only this, 
 
 | Item | What it is |
 |---|---|
-| `VersionControl` | What a system must be able to do: download, fetch, create and remove workspaces, state, changes, the current line and what was published |
+| `VersionControl` | What a system must be able to do: download, fetch, create and remove workspaces, state, changes, the current line, what was published, and merging |
 | `Capability` | What a system can do beyond that. Ask for this instead of for its name. |
 | `Systems` | The systems on this machine. Finds the right one for a folder. |
 | `PlainFolder` | A folder without version control, compared with a copy made at the start |
@@ -29,4 +29,5 @@ If a system can't follow the standard, change the standard and check that the ot
 - `published` holds only what was sent from this workspace, also when others send work from the same repository. An address never holds a password.
 - Which files count as changed is known only from `changes`. `change_files`, `sets_rules` and `ignored` say what to watch.
 - A folder with tracked files is never ignored, whatever its name.
+- `merge` changes no files in a workspace, and nothing at all on a conflict or when it is interrupted. A line that is open somewhere is refused.
 - Creating and removing can be repeated after a crash.

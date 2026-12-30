@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use huxflux_kernel::Result;
 use huxflux_vcs::{
-    Capability, Change, ChangeKind, CurrentLine, Lines, NewWorkspace, VersionControl, Workspace,
+    Capability, Change, ChangeKind, CurrentLine, Lines, Merge, NewWorkspace, VersionControl, Workspace,
 };
 use tempfile::TempDir;
 use tokio::fs;
@@ -225,6 +225,13 @@ pub async fn a_folder_with_changes_is_never_ignored<S: VersionControl>(place: Pl
     }
 }
 
+pub async fn merging_says_if_it_can_not_be_done<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("a").await;
+    let merge = Merge { revision: None, into: "nothing".into(), start: None, message: "Merge".into() };
+    let expected = if place.system.can(Capability::Merge) { "line_missing" } else { "not_supported" };
+    assert_eq!(place.system.merge(&workspace, &merge).await.unwrap_err().code(), expected);
+}
+
 /// Takes a function that makes a `Place`.
 #[macro_export]
 macro_rules! version_control_suite {
@@ -241,6 +248,7 @@ macro_rules! version_control_suite {
             the_users_own_folder_can_be_used_and_is_never_deleted,
             a_folder_that_is_already_there_is_never_replaced,
             a_folder_with_changes_is_never_ignored,
+            merging_says_if_it_can_not_be_done,
         );
     };
     ($place:path: $($name:ident,)*) => {

@@ -45,6 +45,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **A list of changed files is read after a short pause,** at the latest after a second. Only the changed paths are read, and only differences are sent.
 - **One read per workspace and three per machine at once.** While the hub is away nothing is read, and then once.
 - **A failed read is reported and the list stays.** The next successful one reads everything.
+- **Merges run one after the other** and can be repeated, so a restart in between does no harm.
 - The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
 
 ## Files

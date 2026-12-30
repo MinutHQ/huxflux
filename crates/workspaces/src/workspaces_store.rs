@@ -7,6 +7,7 @@ use serde::de::DeserializeOwned;
 
 use crate::{
     workspaces_changes::Reading,
+    workspaces_merges::{Merge, MergeState},
     workspaces_model::{Publication, Repository, Workspace, WorkspaceState},
 };
 
@@ -313,5 +314,68 @@ pub(crate) fn save_changes(
 pub(crate) fn forget_changes(connection: &Connection, id: WorkspaceId) -> Result<()> {
     connection.execute("DELETE FROM workspaces_changes WHERE workspace = ?1", [id.to_string()])?;
     connection.execute("DELETE FROM workspaces_change_reads WHERE workspace = ?1", [id.to_string()])?;
+    Ok(())
+}
+
+fn merge(row: &Row<'_>) -> rusqlite::Result<Merge> {
+    let state: String = row.get("state")?;
+    let state = MergeState::ALL.into_iter().find(|known| known.as_str() == state);
+    Ok(Merge {
+        id: required(parsed(row, "id")?, "id")?,
+        workspace: required(parsed(row, "workspace")?, "workspace")?,
+        into: row.get("into_line")?,
+        work: row.get("work")?,
+        state: required(state, "state")?,
+        revision: row.get("revision")?,
+        conflicts: json(&row.get::<_, String>("conflicts")?)?,
+        failure: row.get::<_, Option<String>>("failure")?.map(|text| json(&text)).transpose()?,
+        asked_by: row.get("asked_by")?,
+        created_at_ms: row.get("created_at_ms")?,
+    })
+}
+
+pub(crate) fn merges(connection: &Connection, id: WorkspaceId) -> Result<Vec<Merge>> {
+    let sql = "SELECT * FROM workspaces_merges WHERE workspace = ?1 ORDER BY created_at_ms DESC, id DESC";
+    let mut statement = connection.prepare_cached(sql)?;
+    Ok(statement.query_map([id.to_string()], merge)?.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The one that waits for this command.
+pub(crate) fn merge_by(
+    connection: &Connection,
+    machine: MachineId,
+    command: CommandId,
+) -> Result<Option<Merge>> {
+    let sql = "SELECT merges.* FROM workspaces_merges AS merges
+        JOIN workspaces ON workspaces.id = merges.workspace AND workspaces.machine = ?1
+        WHERE merges.command = ?2 AND merges.state = 'merging'";
+    let mut statement = connection.prepare_cached(sql)?;
+    Ok(statement.query_row([machine.to_string(), command.to_string()], merge).optional()?)
+}
+
+pub(crate) fn is_merging(connection: &Connection, id: WorkspaceId) -> Result<bool> {
+    let sql = "SELECT 1 FROM workspaces_merges WHERE workspace = ?1 AND state = 'merging'";
+    Ok(connection.prepare_cached(sql)?.exists([id.to_string()])?)
+}
+
+pub(crate) fn add_merge(connection: &Connection, merge: &Merge, command: CommandId) -> Result<()> {
+    let sql = "INSERT INTO workspaces_merges
+        (id, workspace, into_line, work, state, conflicts, asked_by, created_at_ms, command)
+        VALUES (?1, ?2, ?3, ?4, ?5, '[]', ?6, ?7, ?8)";
+    let Merge { id, workspace, into, work, state, asked_by, created_at_ms, .. } = merge;
+    let (id, workspace, command) = (id.to_string(), workspace.to_string(), command.to_string());
+    let values = params![id, workspace, into, work, state.as_str(), asked_by, created_at_ms, command];
+    connection.execute(sql, values)?;
+    Ok(())
+}
+
+pub(crate) fn save_merge(connection: &Connection, merge: &Merge) -> Result<()> {
+    let sql =
+        "UPDATE workspaces_merges SET work = ?2, state = ?3, revision = ?4, conflicts = ?5, failure = ?6
+        WHERE id = ?1";
+    let Merge { id, work, state, revision, conflicts, failure, .. } = merge;
+    let failure = failure.as_ref().map(serde_json::to_string).transpose()?;
+    let conflicts = serde_json::to_string(conflicts)?;
+    connection.execute(sql, params![id.to_string(), work, state.as_str(), revision, conflicts, failure])?;
     Ok(())
 }

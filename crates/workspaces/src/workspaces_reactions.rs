@@ -7,6 +7,7 @@ use huxflux_store::{NewEvent, Tx};
 
 use crate::{
     workspaces_changes::{changes_reported, prepared},
+    workspaces_merges::merge_ended,
     workspaces_model::{Reply, Workspace, WorkspaceState, after_reply},
     workspaces_queries::work_in,
     workspaces_store,
@@ -26,6 +27,9 @@ pub fn react(tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result
     let (Some(command), COMMAND_DONE | COMMAND_FAILED) = (event.command, event.kind.as_str()) else {
         return Ok(None);
     };
+    if let Some(merge) = workspaces_store::merge_by(tx.connection(), machine, command)? {
+        return merge_ended(tx, merge, event).map(|()| None);
+    }
     let Some(workspace) = workspaces_store::waiting_for(tx.connection(), machine, command)? else {
         return Ok(None);
     };

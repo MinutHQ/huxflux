@@ -1,6 +1,6 @@
 use axum::{Extension, Json, extract::State};
-use huxflux_kernel::{Error, MachineId, RepositoryId, WorkspaceId};
-use huxflux_policy::Caller;
+use huxflux_kernel::{Error, MachineId, MergeId, RepositoryId, WorkspaceId};
+use huxflux_policy::{Attempted, Caller};
 use huxflux_web::{Body, Command, Created, Failed, Id, Reply, Snapshot, Web};
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -9,10 +9,11 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{
-        add_repository::add_repository, read_changes::read_changes, remove_workspace::remove_workspace,
-        set_repository_folder::set_repository_folder,
+        add_repository::add_repository, merge_work::merge_work, read_changes::read_changes,
+        remove_workspace::remove_workspace, set_repository_folder::set_repository_folder,
     },
     workspaces_changes::ChangedFiles,
+    workspaces_merges::{Merge, NewMerge},
     workspaces_model::{Repository, Work, Workspace},
     workspaces_queries,
 };
@@ -27,6 +28,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(remove))
         .routes(routes!(changes))
         .routes(routes!(read))
+        .routes(routes!(list_merges, merge))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -149,4 +151,37 @@ async fn remove(
     Body(content, command): Body<RemoveWorkspace>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| remove_workspace(tx, caller, id, content.discard_changes)).await
+}
+
+/// List the merges of the work in a workspace, newest first.
+#[utoipa::path(get, path = "/v1/workspaces/{id}/merges", tag = "workspaces",
+    params(("id" = WorkspaceId, Path)), responses((status = 200, body = Snapshot<Vec<Merge>>)))]
+async fn list_merges(
+    State(web): State<Web>,
+    Id(id): Id<WorkspaceId>,
+) -> Result<Json<Snapshot<Vec<Merge>>>, Failed> {
+    web.read(move |connection| {
+        find(connection, id)?;
+        workspaces_queries::merges(connection, id)
+    })
+    .await
+}
+
+/// Merge the work into another line of its repository. A `workspace.merge_changed` event has the result.
+///
+/// Conflicts change nothing. No files are changed in any workspace, so the line must not be open in one.
+#[utoipa::path(post, path = "/v1/workspaces/{id}/merges", tag = "workspaces", request_body = NewMerge,
+    params(("id" = WorkspaceId, Path)), responses((status = 200, body = Created<MergeId>)))]
+async fn merge(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<WorkspaceId>,
+    Body(new, command): Body<NewMerge>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| match merge_work(tx, caller, id, new, Vec::new())? {
+        Attempted::Done(id) => Ok(Created { id }),
+        // Only agents need permission, and they don't use this API.
+        Attempted::NotAllowed(_) => Err(Error::denied("not_allowed", "The policy doesn't allow this.")),
+    })
+    .await
 }

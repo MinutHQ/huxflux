@@ -3,6 +3,7 @@ use rusqlite::Connection;
 
 use crate::{
     workspaces_changes::ChangedFiles,
+    workspaces_merges::Merge,
     workspaces_model::{Repository, Work, Workspace},
     workspaces_store,
 };
@@ -32,4 +33,9 @@ pub fn changed_files(connection: &Connection, id: WorkspaceId) -> Result<Changed
         files: workspaces_store::changes(connection, id)?,
         reading: workspaces_store::reading(connection, id)?,
     })
+}
+
+/// Newest first.
+pub fn merges(connection: &Connection, id: WorkspaceId) -> Result<Vec<Merge>> {
+    workspaces_store::merges(connection, id)
 }

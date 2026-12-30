@@ -49,6 +49,12 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Lines))
     }
 
+    /// Puts work from here into another line. Changes no files in any workspace, and nothing at all if there are
+    /// conflicts or it is interrupted. If the line has the work already, it succeeds and changes nothing.
+    async fn merge(&self, _workspace: &Workspace, _merge: &Merge) -> Result<Merged> {
+        Err(self.missing(Capability::Merge))
+    }
+
     /// What was sent elsewhere from this workspace, by any program, since it was made. Leaves out the work of others,
     /// also if it was sent from the same repository. An address holds no password.
     async fn published(&self, _workspace: &Workspace) -> Result<Vec<Published>> {
@@ -124,6 +130,8 @@ pub enum Capability {
     Download,
     /// Work can be sent to another place, where others see it.
     Publish,
+    /// Work on one line can be put into another.
+    Merge,
 }
 
 /// Where a workspace is.
@@ -165,6 +173,28 @@ pub struct CurrentLine {
     pub name: Option<String>,
     /// Why the work is away from this line for a moment, such as `rebase`.
     pub operation: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Merge {
+    /// Must be part of the work here. Without it, everything, and then all of it must be saved.
+    pub revision: Option<Revision>,
+    /// The line that gets the work. No workspace may be on it.
+    pub into: String,
+    /// The line or revision where `into` starts, if there is no such line yet.
+    pub start: Option<String>,
+    pub message: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Merged {
+    Done {
+        work: Revision,
+        /// What the line points to now.
+        result: Revision,
+    },
+    /// The files that both sides changed, sorted.
+    Conflicts(Vec<String>),
 }
 
 /// Work that is on one line at one address.

@@ -6,8 +6,8 @@ use std::{
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{
-    Beginning, Capability, Change, CurrentLine, Description, NewWorkspace, Published, Revision, State,
-    VersionControl, Workspace,
+    Beginning, Capability, Change, CurrentLine, Description, Merge, Merged, NewWorkspace, Published,
+    Revision, State, VersionControl, Workspace,
 };
 use tokio::fs;
 
@@ -16,6 +16,7 @@ use crate::{
     git_command::{LOCAL, NETWORK, ask, git},
     git_ignored::{change_files, ignored},
     git_line::{current_line, line_files},
+    git_merge::merge,
     git_published::{beginning, other_folders, published, published_files},
     git_workspace::{create, remove, since_s, state, use_folder},
 };
@@ -29,7 +30,7 @@ impl VersionControl for Git {
             name: "git",
             title: "Git",
             line_word: Some("branch"),
-            capabilities: &[Capability::Lines, Capability::Download, Capability::Publish],
+            capabilities: &[Capability::Lines, Capability::Download, Capability::Publish, Capability::Merge],
         }
     }
 
@@ -98,6 +99,11 @@ impl VersionControl for Git {
         } else {
             Ok(vec![workspace.folder.join(".git")])
         }
+    }
+
+    async fn merge(&self, workspace: &Workspace, new: &Merge) -> Result<Merged> {
+        self.check(workspace).await?;
+        merge(workspace, new).await
     }
 
     async fn published(&self, workspace: &Workspace) -> Result<Vec<Published>> {

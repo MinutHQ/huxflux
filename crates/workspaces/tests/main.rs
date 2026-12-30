@@ -4,6 +4,7 @@
 
 mod add_repository;
 mod create_workspace;
+mod merge_work;
 mod published;
 mod read_changes;
 mod remove_workspace;

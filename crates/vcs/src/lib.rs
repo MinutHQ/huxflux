@@ -8,7 +8,7 @@ mod vcs_tree;
 pub use huxflux_protocol::{Change, ChangeKind, Lines};
 pub use vcs_folder::PlainFolder;
 pub use vcs_standard::{
-    Beginning, Capability, CurrentLine, Description, NewWorkspace, Published, Revision, State,
+    Beginning, Capability, CurrentLine, Description, Merge, Merged, NewWorkspace, Published, Revision, State,
     VersionControl, Workspace, count_lines, is_within,
 };
 pub use vcs_systems::Systems;

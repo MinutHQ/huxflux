@@ -47,7 +47,8 @@ async fn sending_it_twice_gives_one_grant() {
     assert_eq!(hub.grant(me, lasting(), evidence).await.unwrap(), first);
     assert_eq!(hub.grant(me, once(), evidence).await.unwrap_err().code(), "message_already_used");
     let now = jiff::Timestamp::now();
-    let active = hub.store.read(move |connection| active_grants(connection, me.agent, now)).await.unwrap();
+    let active =
+        hub.store.read(move |connection| active_grants(connection, Some(me.agent), now)).await.unwrap();
     assert_eq!(active, [first]);
 }
 

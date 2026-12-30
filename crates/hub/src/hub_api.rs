@@ -41,6 +41,7 @@ impl Modify for Common {
 
 fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
     let (closed, closed_api) = OpenApiRouter::with_openapi(Description::openapi())
+        .merge(huxflux_policy::routes())
         .merge(huxflux_access::routes())
         .merge(huxflux_machines::routes())
         .merge(huxflux_workspaces::routes())

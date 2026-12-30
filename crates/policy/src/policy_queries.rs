@@ -4,7 +4,7 @@ use rusqlite::Connection;
 
 use crate::{
     policy_levels::{Action, Level, Scope, effective},
-    policy_model::{Grant, Request, Subject},
+    policy_model::{Grant, Request, Setting, Subject},
     policy_store,
 };
 
@@ -18,9 +18,26 @@ pub fn levels_for(connection: &Connection, subject: Subject) -> Result<Vec<(Acti
     Action::ALL.iter().map(|action| Ok((*action, level_for(connection, subject, *action)?))).collect()
 }
 
-pub fn active_grants(connection: &Connection, agent: AgentId, now: Timestamp) -> Result<Vec<Grant>> {
+/// The policy as someone who changes it in this scope should see it.
+pub(crate) fn settings(connection: &Connection, scope: Scope) -> Result<Vec<Setting>> {
+    let level = |action| match scope {
+        Scope::Agent(agent) => level_for(connection, Subject { agent, project: None }, action),
+        Scope::Default | Scope::Project(_) => {
+            let own = policy_store::level(connection, scope, action)?;
+            Ok(effective(action, policy_store::level(connection, Scope::Default, action)?, own, None))
+        }
+    };
+    let setting = |action: &Action| {
+        let set = policy_store::level(connection, scope, *action)?;
+        Ok(Setting { action: *action, level: level(*action)?, set })
+    };
+    Action::ALL.iter().map(setting).collect()
+}
+
+/// Of one agent, or of all.
+pub fn active_grants(connection: &Connection, agent: Option<AgentId>, now: Timestamp) -> Result<Vec<Grant>> {
     let mut grants = policy_store::open_grants(connection, None)?;
-    grants.retain(|grant| grant.agent == agent && grant.is_active(now));
+    grants.retain(|grant| agent.is_none_or(|agent| grant.agent == agent) && grant.is_active(now));
     Ok(grants)
 }
 

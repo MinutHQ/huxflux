@@ -788,10 +788,12 @@ dependencies = [
 name = "huxflux-policy"
 version = "0.0.0"
 dependencies = [
+ "axum",
  "fastrand",
  "huxflux-kernel",
  "huxflux-protocol",
  "huxflux-store",
+ "huxflux-web",
  "jiff",
  "rusqlite",
  "serde",
@@ -799,6 +801,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "utoipa",
+ "utoipa-axum",
 ]
 
 [[package]]

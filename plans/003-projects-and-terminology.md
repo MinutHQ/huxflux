@@ -147,7 +147,6 @@ Three presets, and each action can be changed:
 |---|---|---|---|
 | Start workers, within the approved limits | Always | Always | Always |
 | Merge into the integration branch | Ask | Always | Always |
-| Open a pull request | Ask | If told | Always |
 | Merge into the main branch | Ask | If told | Always |
 | Create a paid sandbox | Ask | If told | Always |
 | Start a project | Ask | Ask | Always |
@@ -155,7 +154,7 @@ Three presets, and each action can be changed:
 | Go over the budget | Ask | Ask | Ask |
 | Change the policy | Never | Never | Never |
 
-Opening a pull request and merging are only covered when they go through Huxflux. An agent that can use the user's own login for the code host can do both without it, see [agent tools](./004-protocols.md#agent-tools).
+Merging is only covered when it goes through Huxflux. An agent that can use the user's own login for the code host can merge without it, see [agent tools](./004-protocols.md#agent-tools).
 
 ### 2. What the user says to the leader
 

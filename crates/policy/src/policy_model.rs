@@ -45,6 +45,16 @@ impl Caller {
     }
 }
 
+/// How freely one action may be done, as seen from a scope.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Setting {
+    pub action: Action,
+    /// What applies there.
+    pub level: Level,
+    /// What was chosen for exactly this scope, if anything.
+    pub set: Option<Level>,
+}
+
 /// Only the user's own words can give permission.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Author {

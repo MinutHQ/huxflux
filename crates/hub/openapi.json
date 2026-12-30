@@ -342,6 +342,78 @@
         }
       }
     },
+    "/v1/approvals": {
+      "get": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "List what agents are waiting for your permission to do.",
+        "operationId": "list_approvals",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Request"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/approvals/{id}/answer": {
+      "post": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Allow or refuse exactly what an agent asked for, once.",
+        "operationId": "answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/clients": {
       "get": {
         "tags": [
@@ -487,6 +559,79 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/grants": {
+      "get": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "List the permissions that you gave in conversation and that still count.",
+        "operationId": "list_grants",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "query",
+            "description": "Without it, those of all agents.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Grant"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/grants/{id}": {
+      "delete": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Take back a permission.",
+        "operationId": "revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GrantId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -697,6 +842,111 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/policy": {
+      "get": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "List how freely agents may do each action.",
+        "operationId": "get_policy",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "`default`, or the ID of a project or an agent. Without it, the default.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Setting"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/policy/levels": {
+      "post": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Change how freely agents may do one action.",
+        "operationId": "change_level",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLevel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/policy/preset": {
+      "post": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Set every action at once, for the default or for a project.",
+        "operationId": "choose_preset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoosePreset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -977,6 +1227,18 @@
   },
   "components": {
     "schemas": {
+      "Action": {
+        "type": "string",
+        "enum": [
+          "StartWorker",
+          "StartProject",
+          "MergeIntegration",
+          "MergeMain",
+          "CreateSandbox",
+          "PushArtifact",
+          "ExceedBudget"
+        ]
+      },
       "Activity": {
         "type": "string",
         "description": "What an agent is doing. Clients show this and never work it out themselves.",
@@ -1042,6 +1304,55 @@
       "AgentId": {
         "type": "string",
         "pattern": "^agt_[0-9a-f]{32}$"
+      },
+      "Answer": {
+        "type": "string",
+        "enum": [
+          "approve",
+          "decline"
+        ]
+      },
+      "ChangeLevel": {
+        "type": "object",
+        "required": [
+          "scope",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "level": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Level",
+                "description": "Without it, what was set in this scope is removed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        }
+      },
+      "ChoosePreset": {
+        "type": "object",
+        "required": [
+          "scope",
+          "preset"
+        ],
+        "properties": {
+          "preset": {
+            "$ref": "#/components/schemas/Preset"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope",
+            "description": "The default or a project."
+          }
+        }
       },
       "Client": {
         "type": "object",
@@ -1223,6 +1534,73 @@
           }
         }
       },
+      "GiveApproval": {
+        "type": "object",
+        "required": [
+          "answer"
+        ],
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Answer"
+          }
+        }
+      },
+      "Grant": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Terms"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "agent",
+              "action",
+              "message",
+              "created_at_ms"
+            ],
+            "properties": {
+              "action": {
+                "$ref": "#/components/schemas/Action"
+              },
+              "agent": {
+                "$ref": "#/components/schemas/AgentId"
+              },
+              "created_at_ms": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "ended_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "id": {
+                "$ref": "#/components/schemas/GrantId"
+              },
+              "message": {
+                "$ref": "#/components/schemas/EntryId"
+              },
+              "project": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "GrantId": {
+        "type": "string",
+        "pattern": "^grt_[0-9a-f]{32}$"
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -1265,6 +1643,16 @@
             "type": "string"
           }
         }
+      },
+      "Level": {
+        "type": "string",
+        "description": "Ordered from strict to free.",
+        "enum": [
+          "Never",
+          "Ask",
+          "IfTold",
+          "Always"
+        ]
       },
       "Machine": {
         "type": "object",
@@ -1547,6 +1935,14 @@
           }
         }
       },
+      "Preset": {
+        "type": "string",
+        "enum": [
+          "Supervised",
+          "Collaborative",
+          "Autonomous"
+        ]
+      },
       "Problem": {
         "type": "object",
         "description": "Every error has this form.",
@@ -1575,6 +1971,10 @@
             "description": "For people."
           }
         }
+      },
+      "ProjectId": {
+        "type": "string",
+        "pattern": "^prj_[0-9a-f]{32}$"
       },
       "Question": {
         "type": "object",
@@ -1627,9 +2027,97 @@
         "type": "string",
         "pattern": "^rep_[0-9a-f]{32}$"
       },
+      "Request": {
+        "type": "object",
+        "required": [
+          "id",
+          "agent",
+          "action",
+          "target",
+          "summary",
+          "state",
+          "created_at_ms"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/RequestId"
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/RequestState"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        }
+      },
       "RequestId": {
         "type": "string",
         "pattern": "^req_[0-9a-f]{32}$"
+      },
+      "RequestState": {
+        "type": "string",
+        "enum": [
+          "Waiting",
+          "Approved",
+          "Declined",
+          "Closed"
+        ]
+      },
+      "Scope": {
+        "type": "string",
+        "description": "`default`, or the ID of a project or an agent",
+        "pattern": "^(default|(prj|agt)_[0-9a-f]{32})$"
+      },
+      "Setting": {
+        "type": "object",
+        "description": "How freely one action may be done, as seen from a scope.",
+        "required": [
+          "action",
+          "level"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level",
+            "description": "What applies there."
+          },
+          "set": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Level",
+                "description": "What was chosen for exactly this scope, if anything."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "Snapshot_Agent": {
         "type": "object",
@@ -1853,6 +2341,77 @@
           }
         }
       },
+      "Snapshot_Vec_Grant": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Terms"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "agent",
+                    "action",
+                    "message",
+                    "created_at_ms"
+                  ],
+                  "properties": {
+                    "action": {
+                      "$ref": "#/components/schemas/Action"
+                    },
+                    "agent": {
+                      "$ref": "#/components/schemas/AgentId"
+                    },
+                    "created_at_ms": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "ended_at_ms": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64"
+                    },
+                    "id": {
+                      "$ref": "#/components/schemas/GrantId"
+                    },
+                    "message": {
+                      "$ref": "#/components/schemas/EntryId"
+                    },
+                    "project": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ProjectId"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Machine": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -2059,6 +2618,118 @@
           }
         }
       },
+      "Snapshot_Vec_Request": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "agent",
+                "action",
+                "target",
+                "summary",
+                "state",
+                "created_at_ms"
+              ],
+              "properties": {
+                "action": {
+                  "$ref": "#/components/schemas/Action"
+                },
+                "agent": {
+                  "$ref": "#/components/schemas/AgentId"
+                },
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/RequestId"
+                },
+                "project": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProjectId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "$ref": "#/components/schemas/RequestState"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Setting": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "How freely one action may be done, as seen from a scope.",
+              "required": [
+                "action",
+                "level"
+              ],
+              "properties": {
+                "action": {
+                  "$ref": "#/components/schemas/Action"
+                },
+                "level": {
+                  "$ref": "#/components/schemas/Level",
+                  "description": "What applies there."
+                },
+                "set": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Level",
+                      "description": "What was chosen for exactly this scope, if anything."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Workspace": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -2239,6 +2910,29 @@
             "format": "int64",
             "description": "The number of the newest event that `data` includes.",
             "minimum": 0
+          }
+        }
+      },
+      "Terms": {
+        "type": "object",
+        "properties": {
+          "expires_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Unix time in milliseconds. Without it, the grant lasts until it is taken back."
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Gates that must have passed, such as `tests`."
+          },
+          "once": {
+            "type": "boolean"
           }
         }
       },

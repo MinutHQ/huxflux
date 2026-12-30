@@ -9,14 +9,6 @@ use crate::{
     policy_model::{Grant, Request, RequestState, Subject, Terms},
 };
 
-fn scope_key(scope: Scope) -> String {
-    match scope {
-        Scope::Default => "default".into(),
-        Scope::Project(project) => project.to_string(),
-        Scope::Agent(agent) => agent.to_string(),
-    }
-}
-
 fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
     column: &str,
@@ -51,7 +43,7 @@ fn text(value: Option<impl Display>) -> Option<String> {
 pub(crate) fn level(connection: &Connection, scope: Scope, action: Action) -> Result<Option<Level>> {
     let level = connection
         .prepare_cached("SELECT level FROM policy_levels WHERE scope = ?1 AND action = ?2")?
-        .query_row(params![scope_key(scope), action.as_str()], |row| {
+        .query_row(params![scope.to_string(), action.as_str()], |row| {
             named(row, "level", Level::ALL, Level::as_str)
         })
         .optional()?;
@@ -64,7 +56,7 @@ pub(crate) fn save_level(
     action: Action,
     level: Option<Level>,
 ) -> Result<()> {
-    let scope = scope_key(scope);
+    let scope = scope.to_string();
     if let Some(level) = level {
         connection.execute(
             "INSERT INTO policy_levels (scope, action, level) VALUES (?1, ?2, ?3)

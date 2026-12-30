@@ -8,6 +8,7 @@ mod commands {
     pub(crate) mod revoke_grant;
     pub(crate) mod set_level;
 }
+mod policy_http;
 mod policy_levels;
 mod policy_model;
 mod policy_queries;
@@ -17,10 +18,11 @@ pub use commands::{
     answer_request::answer_request, apply_preset::apply_preset, authorize::authorize,
     record_grant::record_grant, revoke_grant::revoke_grant, set_level::set_level,
 };
+pub use policy_http::routes;
 pub use policy_levels::{Action, Level, Preset, Scope};
 pub use policy_model::{
-    Answer, Attempt, Attempted, Author, Caller, Decision, Evidence, Grant, Request, RequestState, Subject,
-    Terms,
+    Answer, Attempt, Attempted, Author, Caller, Decision, Evidence, Grant, Request, RequestState, Setting,
+    Subject, Terms,
 };
 pub use policy_queries::{active_grants, level_for, levels_for, waiting_requests};
 

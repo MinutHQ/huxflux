@@ -27,5 +27,4 @@ Puts the features together, serves the API, and starts and stops everything. It 
 
 ## Not here yet
 
-- Approvals. Nothing asks for one until agents can use tools of the hub.
 - TLS. The hub listens only on this computer by default. For other machines, put it behind something that adds TLS.

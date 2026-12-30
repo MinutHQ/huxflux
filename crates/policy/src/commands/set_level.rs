@@ -43,7 +43,7 @@ pub(crate) fn save(
         Scope::Project(project) => format!("project:{project}"),
         Scope::Agent(agent) => format!("agent:{agent}"),
     };
-    let data = serde_json::json!({ "action": action, "level": level });
+    let data = serde_json::json!({ "scope": scope, "action": action, "level": level });
     tx.publish(NewEvent { topic, kind: "policy.changed", actor: Some(caller.name()), data })?;
     end_grants_without_if_told(tx, caller, action)
 }

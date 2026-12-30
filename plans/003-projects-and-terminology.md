@@ -81,6 +81,18 @@ The leader reads what it needs, then proposes the goal, the tasks, how many work
 - **More than was approved needs a new proposal,** showing only what changes.
 - **Merging, pull requests and other actions** still follow the policy below.
 
+### What workers run on
+
+The leader picks the harness, model and effort of each worker by its task, such as one harness for backend and a cheap model for docs.
+
+- **It chooses nothing else.** The permission mode and all other settings stay with the user. If the user has set any of these on a worker, only the user can change its harness.
+- **The user sets what is possible,** for everything or for one project: which harnesses and models, and a default for workers that nobody chose for. A note such as "Codex for backend, Claude for design" is advice for the leader, and nothing enforces it.
+- **Without a choice,** a worker gets the project's default, then the user's, then the harness of its leader.
+- **The leader asks for the list when it needs it:** what is allowed and installed on the machine, the models that each harness offers, and which one is at its usage limit. The list is in no tool definition and no message, so it costs nothing otherwise.
+- **What isn't possible is refused,** together with that list. Nothing is replaced silently. A model that the hub can't know yet is checked by the machine, and the turn fails if it doesn't exist.
+- **Every choice has a short reason,** shown on the worker. A proposal shows what the leader plans to use. The user can change both.
+- **After failed checks,** the leader can move a worker to a stronger model or another harness. It keeps its conversation and files. At a usage limit, the user decides.
+
 ## Life of a task
 
 ```

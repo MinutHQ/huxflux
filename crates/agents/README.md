@@ -17,18 +17,21 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `fetch_file` | Gets a file from the agent's machine for the user, without asking the agent |
 | `tell_agent` | Passes on news from the hub itself, such as a failed check |
 | `rename_agent`, `set_naming` | The user's own name for an agent, and how the others are named |
-| `set_settings` | Chooses the model, effort, permission mode and whatever else the harness offers. Only the user can. |
+| `set_settings` | Chooses the model, effort, permission mode and whatever else the harness offers. Only the user can. Leaders use `choose_for_worker`. |
 | `set_limits`, `check_room` | How many workers of a project work at once, how many tokens it may use, and if it is paused |
 | `limits`, `tokens_of_project`, `busy_workers` | The limits, and what is used of them |
 | `turn_result`, `user_message` | How the last turn of an agent went, and proof that the user wrote something |
 | `change_harness` | Continues with another coding agent from the next turn |
+| `choose_for_worker` | A leader chooses the harness, model and effort of a worker, with a reason |
+| `set_choices`, `choices`, `choices_in` | Which harnesses and models leaders can choose, the default and the user's advice, for everything or one project |
+| `choice_for`, `check_planned`, `offers` | What a new worker gets, if a plan is possible, and the list for a leader |
 | `switch_cost` | How much a harness would have to read again after such a change |
 | `answer_limit` | At a usage limit: wait, stop waiting or try now |
 | `UsageService` | Continues agents when their limit resets |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
 | `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `naming`, `is_active` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.file_changed`, `agent.tokens_used`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 
@@ -45,6 +48,12 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - Images that an agent shows are moved to the [file storage](../files). The transcript has their hash.
 - Agents can write to the agents they started and to the one that started them. They can stop only those they started. A leader reaches everyone in its project.
 - Only leaders start agents. A started agent is a worker in the same project, and gets the leader's own rules.
+
+## What leaders can choose
+
+- Only settings with the ACP category `model` or `thought_level` are open to them, whatever the harness calls them. `category_of` decides. So a permission mode can't get through under another name.
+- `check_choice` runs where every start by an agent passes. The user's own choices for an agent aren't limited.
+- A usage limit is known from the agents that it holds up on the same machine.
 
 ## Limits of a project
 

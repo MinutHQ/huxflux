@@ -3,6 +3,7 @@
 
 mod answer_proposal;
 mod change_project;
+mod choices;
 mod create_project;
 mod merge_into;
 mod move_project;

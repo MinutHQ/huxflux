@@ -22,4 +22,4 @@ pub use name::check_name;
 pub use retry::Retry;
 pub use secret::{Token, hash_secret, random};
 pub use service::{Service, Supervisor};
-pub use setting::{check_setting, find_setting};
+pub use setting::{check_setting, find_setting, setting_values};

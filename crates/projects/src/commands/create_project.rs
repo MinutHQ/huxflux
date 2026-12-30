@@ -4,8 +4,10 @@ use huxflux_policy::{Attempted, Caller};
 use huxflux_store::Tx;
 
 use crate::{
-    projects_flow::{appoint, save, set_rules},
-    projects_model::{NewLeader, NewProject, ProjectLeader, ProjectRecord, ProjectState, check_content},
+    projects_flow::{advice, appoint, save, set_rules},
+    projects_model::{
+        NewLeader, NewProject, ProjectChange, ProjectLeader, ProjectRecord, ProjectState, check_content,
+    },
     projects_store,
 };
 
@@ -60,10 +62,17 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, new: NewProject) -> Resul
                  `start_project`. Workers can start once the user has approved them."
             .into(),
     };
-    let text = format!("You lead the project \"{}\" now.\n\n{}\n\n{next}", project.name, project.goal);
+    let rules = ProjectChange {
+        preset: new.preset,
+        gates: Some(new.gates),
+        choices: Some(new.choices),
+        ..ProjectChange::default()
+    };
+    set_rules(tx, caller, id, &rules)?;
+    let note = advice(tx, id)?;
+    let text = format!("You lead the project \"{}\" now.\n\n{}\n\n{next}{note}", project.name, project.goal);
     projects_store::save_project(tx.connection(), &project)?;
     projects_store::add_news(tx.connection(), id, "project", &text, true)?;
-    set_rules(tx, caller, id, project.preset, Some(&new.gates))?;
     save(tx, caller, &project, "project.created")?;
     Ok(id)
 }

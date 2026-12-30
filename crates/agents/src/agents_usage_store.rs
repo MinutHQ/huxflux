@@ -1,4 +1,6 @@
-use huxflux_kernel::{AgentId, Result};
+use std::collections::BTreeMap;
+
+use huxflux_kernel::{AgentId, MachineId, Result};
 use rusqlite::{Connection, Row, params};
 
 use crate::{
@@ -39,4 +41,18 @@ pub(crate) fn save(connection: &Connection, agent: AgentId, limit: &UsageLimit) 
 pub(crate) fn remove(connection: &Connection, agent: AgentId) -> Result<()> {
     connection.execute("DELETE FROM agents_usage_limits WHERE agent = ?1", [agent.to_string()])?;
     Ok(())
+}
+
+/// The harnesses whose usage limit holds up an agent on this machine now, and until when if that is known.
+pub(crate) fn reached(
+    connection: &Connection,
+    machine: MachineId,
+    now_ms: i64,
+) -> Result<BTreeMap<String, Option<i64>>> {
+    let sql = format!(
+        "{LIMIT} JOIN agents a ON a.id = l.agent
+         WHERE a.machine = ?1 AND (l.resets_at_ms IS NULL OR l.resets_at_ms > ?2) ORDER BY l.resets_at_ms"
+    );
+    let found = many(connection, &sql, params![machine.to_string(), now_ms], row)?;
+    Ok(found.into_iter().map(|held| (held.limit.harness, held.limit.resets_at_ms)).collect())
 }

@@ -1,14 +1,17 @@
-use huxflux_kernel::{AgentId, Error, Result, check_name};
+use huxflux_kernel::{AgentId, Error, ProjectId, Result, check_name};
 use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, authorize, copy_levels};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{Role, role, set_role};
 use huxflux_workspaces::{NewWorkspace, create_workspace};
 
 use crate::{
+    agents_choices::{Choice, category_of},
+    agents_harness_store::offered_to_others,
     agents_limits::check_room,
     agents_model::{AgentRecord, NewAgent, check_content},
     agents_names::{line_name, name_of},
     agents_naming::NameSource,
+    agents_offers::check_choice,
     agents_queries::naming,
     agents_store,
     commands::send_message::send_message,
@@ -38,14 +41,16 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
         }
         (None, None) => return Err(Error::invalid("no_name", "Give the worker a message or a name.")),
     };
-    if new.direct || !new.settings.is_empty() {
-        caller.require_user()?;
+    if let Caller::Agent(_) = caller {
+        check_start(tx, caller, project, &new)?;
     }
     let place = new.repository.map_or_else(|| "an empty folder".into(), |id| id.to_string());
+    let chosen: Vec<_> = new.settings.values().map(|value| format!(" {value}")).collect();
+    let with = format!("{}{}", new.harness, chosen.concat());
     let attempt = Attempt {
         action: Action::StartWorker,
-        target: format!("{} on {} in {place} from {:?}: {name}", new.harness, new.machine, new.base),
-        summary: format!("Start the worker \"{name}\" with {}.", new.harness),
+        target: format!("{with} on {} in {place} from {:?}: {name}", new.machine, new.base),
+        summary: format!("Start the worker \"{name}\" with {with}."),
         passed_gates: Vec::new(),
     };
     match authorize(tx, caller, attempt)? {
@@ -74,6 +79,7 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
             Caller::Agent(subject) => Some(subject.agent),
         },
         settings: new.settings,
+        chosen_because: None,
     };
     agents_store::add_agent(tx.connection(), &agent)?;
     tx.publish(NewEvent {
@@ -92,4 +98,13 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
         send_message(tx, caller, id, message)?;
     }
     Ok(Attempted::Done(id))
+}
+
+/// Leaders choose a harness, model and effort within what the user allows, and nothing else.
+fn check_start(tx: &Tx<'_>, caller: Caller, project: Option<ProjectId>, new: &NewAgent) -> Result<()> {
+    let offered = offered_to_others(tx.connection(), new.machine, &new.harness)?;
+    if new.direct || new.settings.keys().any(|name| category_of(offered.as_ref(), name).is_none()) {
+        caller.require_user()?;
+    }
+    check_choice(tx, new.machine, project, &Choice::of(&new.harness, &new.settings, offered.as_ref()))
 }

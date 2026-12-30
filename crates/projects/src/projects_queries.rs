@@ -1,4 +1,4 @@
-use huxflux_agents::{busy_workers, is_active, tokens_of_project};
+use huxflux_agents::{busy_workers, choices, is_active, tokens_of_project};
 use huxflux_kernel::{ProjectId, Result};
 use huxflux_tasks::project_gates;
 use huxflux_tools::members;
@@ -46,6 +46,7 @@ fn describe(connection: &Connection, record: ProjectRecord) -> Result<Project> {
         busy_workers: busy_workers(connection, record.id)?,
         used: tokens_of_project(connection, record.id)?,
         lines: project_lines(connection, record.id)?,
+        choices: choices(connection, Some(record.id))?,
         gates: project_gates(connection, record.id)?,
         merges: merges.into_iter().map(|record| record.merge).collect(),
         id: record.id,

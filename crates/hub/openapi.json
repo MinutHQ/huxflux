@@ -757,6 +757,66 @@
         }
       }
     },
+    "/v1/choices": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get what leaders can choose for their workers in every project.",
+        "operationId": "get_choices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Choices"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Choose which harnesses and models leaders can use, and what workers get by default. A project can differ.",
+        "operationId": "change_choices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Choices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/clients": {
       "get": {
         "tags": [
@@ -3489,6 +3549,13 @@
           "activity": {
             "$ref": "#/components/schemas/Activity"
           },
+          "chosen_because": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why its leader chose this harness, model or effort. Missing if it didn't, or if the user has changed it."
+          },
           "harness": {
             "type": "string"
           },
@@ -3601,6 +3668,27 @@
       "AgentId": {
         "type": "string",
         "pattern": "^agt_[0-9a-f]{32}$"
+      },
+      "AllowedHarness": {
+        "type": "object",
+        "required": [
+          "harness"
+        ],
+        "properties": {
+          "harness": {
+            "type": "string"
+          },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "In the harness's own words. Without it, all of them."
+          }
+        }
       },
       "Answer": {
         "type": "string",
@@ -3958,6 +4046,67 @@
           "failed",
           "stopped"
         ]
+      },
+      "Choice": {
+        "type": "object",
+        "required": [
+          "harness"
+        ],
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "harness": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "In the harness's own words, like the effort. Without one, the harness decides."
+          }
+        }
+      },
+      "Choices": {
+        "type": "object",
+        "description": "What the user decides about this, for everything or for one project. What a project leaves out is as for everything.",
+        "properties": {
+          "allowed": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AllowedHarness"
+            },
+            "description": "What agents can start others with. Without it, everything that is installed.",
+            "default": null
+          },
+          "default": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Choice",
+                "description": "For workers that nobody chose anything for. Without it, they get the harness of their leader."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Advice for leaders, such as \"Codex for backend, a cheap model for docs\". Nothing enforces it.",
+            "default": null
+          }
+        }
       },
       "Choose": {
         "type": "object",
@@ -5248,7 +5397,7 @@
           },
           "settings": {
             "type": "object",
-            "description": "Values for settings such as `model` or `mode`, by the ID or category that the harness uses. Only the user\ncan choose them.",
+            "description": "Values for settings such as `model` or `mode`, by the ID or category that the harness uses. Leaders\ncan choose only `model` and `thought_level`.",
             "additionalProperties": {},
             "propertyNames": {
               "type": "string"
@@ -5445,6 +5594,10 @@
           "leader"
         ],
         "properties": {
+          "choices": {
+            "$ref": "#/components/schemas/Choices",
+            "description": "Which harnesses and models its workers can have."
+          },
           "gates": {
             "type": "array",
             "items": {
@@ -5877,6 +6030,25 @@
           }
         }
       },
+      "PlannedUse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Choice"
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string",
+                "description": "What it is for, and why."
+              }
+            }
+          }
+        ]
+      },
       "Preset": {
         "type": "string",
         "enum": [
@@ -5926,6 +6098,7 @@
           "busy_workers",
           "used",
           "gates",
+          "choices",
           "lines",
           "merges",
           "created_by",
@@ -5945,6 +6118,10 @@
               "$ref": "#/components/schemas/AgentId"
             },
             "description": "Those that count towards the limit now."
+          },
+          "choices": {
+            "$ref": "#/components/schemas/Choices",
+            "description": "What the leader can choose for its workers. What is missing here is as for everything."
           },
           "created_at_ms": {
             "type": "integer",
@@ -6064,6 +6241,17 @@
         "type": "object",
         "description": "What is missing stays as it is.",
         "properties": {
+          "choices": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Choices",
+                "description": "Replaces all of it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "gates": {
             "type": [
               "array",
@@ -6289,6 +6477,13 @@
             "format": "int64",
             "description": "How many the whole project may use, without those read from a prompt cache. Missing means no limit.",
             "minimum": 0
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedUse"
+            },
+            "description": "What its workers are meant to run on. The leader can still choose otherwise, within what you allow."
           },
           "workers": {
             "type": "integer",
@@ -7216,6 +7411,13 @@
               "activity": {
                 "$ref": "#/components/schemas/Activity"
               },
+              "chosen_because": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why its leader chose this harness, model or effort. Missing if it didn't, or if the user has changed it."
+              },
               "harness": {
                 "type": "string"
               },
@@ -7322,6 +7524,59 @@
                 }
               }
             ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Choices": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What the user decides about this, for everything or for one project. What a project leaves out is as for everything.",
+            "properties": {
+              "allowed": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/AllowedHarness"
+                },
+                "description": "What agents can start others with. Without it, everything that is installed.",
+                "default": null
+              },
+              "default": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Choice",
+                    "description": "For workers that nobody chose anything for. Without it, they get the harness of their leader."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Advice for leaders, such as \"Codex for backend, a cheap model for docs\". Nothing enforces it.",
+                "default": null
+              }
+            }
           },
           "seq": {
             "type": "integer",
@@ -7459,6 +7714,7 @@
               "busy_workers",
               "used",
               "gates",
+              "choices",
               "lines",
               "merges",
               "created_by",
@@ -7478,6 +7734,10 @@
                   "$ref": "#/components/schemas/AgentId"
                 },
                 "description": "Those that count towards the limit now."
+              },
+              "choices": {
+                "$ref": "#/components/schemas/Choices",
+                "description": "What the leader can choose for its workers. What is missing here is as for everything."
               },
               "created_at_ms": {
                 "type": "integer",
@@ -7861,6 +8121,13 @@
               "properties": {
                 "activity": {
                   "$ref": "#/components/schemas/Activity"
+                },
+                "chosen_because": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Why its leader chose this harness, model or effort. Missing if it didn't, or if the user has changed it."
                 },
                 "harness": {
                   "type": "string"
@@ -8574,6 +8841,7 @@
                 "busy_workers",
                 "used",
                 "gates",
+                "choices",
                 "lines",
                 "merges",
                 "created_by",
@@ -8593,6 +8861,10 @@
                     "$ref": "#/components/schemas/AgentId"
                   },
                   "description": "Those that count towards the limit now."
+                },
+                "choices": {
+                  "$ref": "#/components/schemas/Choices",
+                  "description": "What the leader can choose for its workers. What is missing here is as for everything."
                 },
                 "created_at_ms": {
                   "type": "integer",

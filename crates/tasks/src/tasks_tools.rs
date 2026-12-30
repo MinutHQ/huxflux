@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeSet, fmt::Write as _};
 
-use huxflux_agents::agent;
+use huxflux_agents::{Wanted, agent, choice_for};
 use huxflux_kernel::{Error, Result, TaskId};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_store::Tx;
@@ -264,12 +264,9 @@ fn assign(tx: &mut Tx<'_>, caller: Caller, saved: &Saved) -> Result<Attempted<St
         "me" => Assignee::Agent { agent: subject.agent },
         "new" => {
             let own = agent(tx.connection(), subject.agent)?;
-            Assignee::New(NewWorker {
-                harness: own.harness,
-                machine: own.machine,
-                base: None,
-                settings: std::collections::BTreeMap::new(),
-            })
+            let choice = choice_for(tx.connection(), subject.agent, Wanted::default())?;
+            let settings = choice.settings();
+            Assignee::New(NewWorker { harness: choice.harness, machine: own.machine, base: None, settings })
         }
         worker => Assignee::Agent {
             agent: worker

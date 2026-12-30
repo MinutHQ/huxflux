@@ -75,6 +75,8 @@ pub struct Agent {
     pub workspace: WorkspaceId,
     /// Missing when the user started it.
     pub started_by: Option<AgentId>,
+    /// Why its leader chose this harness, model or effort. Missing if it didn't, or if the user has changed it.
+    pub chosen_because: Option<String>,
     pub activity: Activity,
     /// Set while one holds it up.
     pub usage_limit: Option<UsageLimit>,
@@ -103,8 +105,8 @@ pub struct NewAgent {
     /// Work in the user's own folder instead of a new one. Only the user can choose this.
     #[serde(default)]
     pub direct: bool,
-    /// Values for settings such as `model` or `mode`, by the ID or category that the harness uses. Only the user
-    /// can choose them.
+    /// Values for settings such as `model` or `mode`, by the ID or category that the harness uses. Leaders
+    /// can choose only `model` and `thought_level`.
     #[serde(default)]
     pub settings: BTreeMap<String, Value>,
 }
@@ -240,6 +242,7 @@ pub(crate) struct AgentRecord {
     pub(crate) workspace: WorkspaceId,
     pub(crate) started_by: Option<AgentId>,
     pub(crate) settings: BTreeMap<String, Value>,
+    pub(crate) chosen_because: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -354,6 +357,7 @@ mod tests {
             workspace: WorkspaceId::generate(),
             started_by,
             settings: BTreeMap::new(),
+            chosen_because: None,
         };
         let caller = |agent: &AgentRecord| Caller::Agent(Subject { agent: agent.id, project: None });
         let parent = record(None);

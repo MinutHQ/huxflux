@@ -13,7 +13,7 @@ pub fn change_project(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, change: &P
     caller.require_user()?;
     let before = find(tx.connection(), id)?;
     let project = check_content(before.clone().changed(change))?;
-    if project == before && change.preset.is_none() && change.gates.is_none() {
+    if project == before && change.preset.is_none() && change.gates.is_none() && change.choices.is_none() {
         return Ok(());
     }
     if project.goal != before.goal {
@@ -24,6 +24,10 @@ pub fn change_project(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, change: &P
         let text = format!("The user changed the limits: {}.", project.limits());
         projects_store::add_news(tx.connection(), id, "limits", &text, false)?;
     }
-    set_rules(tx, caller, id, change.preset, change.gates.as_deref())?;
+    if change.choices.is_some() {
+        let text = "The user changed what your workers can run on. See `get_project` with `choices`.";
+        projects_store::add_news(tx.connection(), id, "choices", text, false)?;
+    }
+    set_rules(tx, caller, id, change)?;
     save(tx, caller, &project, "project.changed")
 }

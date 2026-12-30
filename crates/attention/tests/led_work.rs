@@ -12,8 +12,13 @@ async fn a_project_is_listed_while_it_needs_the_user() {
     let mut world = World::new().await;
     let ann = world.worker("ann").await;
     let turn = world.start(ann).await;
-    let proposal =
-        Proposal { name: "Dark mode".into(), goal: "Everywhere".into(), workers: 1, tokens: Some(10) };
+    let proposal = Proposal {
+        name: "Dark mode".into(),
+        goal: "Everywhere".into(),
+        workers: 1,
+        tokens: Some(10),
+        uses: Vec::new(),
+    };
     let caller = Caller::Agent(Subject { agent: ann, project: None });
     let Attempted::Done((id, _)) = world.run(move |tx| start_project(tx, caller, &proposal)).await else {
         panic!("it should be proposed")

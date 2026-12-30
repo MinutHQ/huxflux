@@ -11,7 +11,8 @@ use crate::{
         answer_proposal::answer_proposal, change_project::change_project, create_project::create_project,
         move_project::move_project, set_leader::set_leader,
     },
-    projects_model::{NewProject, Project, ProjectChange, ProjectState, ProposalAnswer},
+    projects_model::{NewProject, Project, ProjectChange, ProjectState},
+    projects_proposal::ProposalAnswer,
     projects_queries,
 };
 

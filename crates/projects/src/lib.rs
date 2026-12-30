@@ -14,11 +14,13 @@ mod projects_http;
 mod projects_merging;
 mod projects_model;
 mod projects_news;
+mod projects_proposal;
 mod projects_queries;
 mod projects_reactions;
 mod projects_service;
 mod projects_store;
 mod projects_tools;
+mod projects_worker_tools;
 
 pub use commands::{
     answer_proposal::answer_proposal,
@@ -32,8 +34,9 @@ pub use commands::{
 pub use projects_http::routes;
 pub use projects_model::{
     Attention, NewLeader, NewProject, Project, ProjectChange, ProjectLeader, ProjectMerge, ProjectMergeState,
-    ProjectState, Proposal, ProposalAnswer,
+    ProjectState,
 };
+pub use projects_proposal::{PlannedUse, Proposal, ProposalAnswer};
 pub use projects_queries::{project, projects, waiting_projects};
 pub use projects_service::ProjectsService;
 pub use projects_tools::tools;

@@ -49,6 +49,7 @@ pub(crate) fn agent_row(row: &Row<'_>) -> rusqlite::Result<AgentRecord> {
         machine: id(row, "machine")?,
         workspace: id(row, "workspace")?,
         started_by: optional_id(row, "started_by")?,
+        chosen_because: row.get("chosen_because")?,
         settings: serde_json::from_str(&row.get::<_, String>("settings")?).map_err(broken)?,
     })
 }

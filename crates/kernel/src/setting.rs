@@ -17,9 +17,10 @@ pub fn find_setting<'a>(offered: &'a Value, name: &str) -> Result<&'a Value> {
 /// Returns the setting's ID if it can have this value.
 pub fn check_setting(offered: &Value, name: &str, value: &Value) -> Result<String> {
     let setting = find_setting(offered, name)?;
-    let fits = match setting.get("options") {
-        Some(options) => has_value(options, value),
-        None => value.is_boolean(),
+    let fits = if setting.get("options").is_some() {
+        setting_values(setting).contains(&value)
+    } else {
+        value.is_boolean()
     };
     if !fits {
         return Err(Error::invalid("invalid_setting", format!("{name} can't be set to {value}.")));
@@ -28,14 +29,13 @@ pub fn check_setting(offered: &Value, name: &str, value: &Value) -> Result<Strin
 }
 
 /// Options can be in groups, which have `options` of their own.
-fn has_value(options: &Value, value: &Value) -> bool {
-    let options = options.as_array().map(Vec::as_slice).unwrap_or_default();
-    options.iter().any(|option| match option.get("options") {
-        Some(group) => {
-            group.as_array().is_some_and(|group| group.iter().any(|o| o.get("value") == Some(value)))
-        }
-        None => option.get("value") == Some(value),
-    })
+pub fn setting_values(setting: &Value) -> Vec<&Value> {
+    let options = setting.get("options").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    let inside = |option| match setting_values(option) {
+        group if group.is_empty() => option.get("value").into_iter().collect(),
+        group => group,
+    };
+    options.iter().flat_map(inside).collect()
 }
 
 #[cfg(test)]

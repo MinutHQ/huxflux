@@ -6,7 +6,8 @@ use huxflux_store::Tx;
 use serde_json::Value;
 
 use crate::{
-    agents_harness_store, agents_model::agent_not_found, agents_reactions::settings_changed, agents_store,
+    agents_choices::category_of, agents_choices_store::save_reason, agents_harness_store,
+    agents_model::agent_not_found, agents_reactions::settings_changed, agents_store,
 };
 
 /// Applies from the next turn. `None` leaves a setting to the harness again. What the hub can't check yet, the
@@ -18,6 +19,20 @@ pub fn set_settings(
     changes: BTreeMap<String, Option<Value>>,
 ) -> Result<()> {
     caller.require_user()?;
+    let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
+    let offered = agents_harness_store::offered(tx.connection(), id, &agent.harness)?;
+    if changes.keys().any(|name| category_of(offered.as_ref(), name).is_some()) {
+        save_reason(tx.connection(), id, None)?;
+    }
+    apply_settings(tx, caller, id, changes)
+}
+
+pub(crate) fn apply_settings(
+    tx: &mut Tx<'_>,
+    caller: Caller,
+    id: AgentId,
+    changes: BTreeMap<String, Option<Value>>,
+) -> Result<()> {
     let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
     let offered = agents_harness_store::offered(tx.connection(), id, &agent.harness)?;
     let mut settings = agent.settings.clone();

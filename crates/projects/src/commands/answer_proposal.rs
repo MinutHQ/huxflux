@@ -3,8 +3,9 @@ use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
 use crate::{
-    projects_flow::{find, save, set_rules},
-    projects_model::{ProjectChange, ProjectRecord, ProjectState, Proposal, ProposalAnswer, check_content},
+    projects_flow::{advice, find, save, set_rules},
+    projects_model::{ProjectChange, ProjectRecord, ProjectState, check_content},
+    projects_proposal::{Proposal, ProposalAnswer},
     projects_store,
 };
 
@@ -12,7 +13,7 @@ use crate::{
 pub fn answer_proposal(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, answer: ProposalAnswer) -> Result<()> {
     caller.require_user()?;
     let project = find(tx.connection(), id)?;
-    let Some(Proposal { name, goal, workers, tokens }) = project.proposal.clone() else {
+    let Some(Proposal { name, goal, workers, tokens, .. }) = project.proposal.clone() else {
         return Err(Error::conflict("no_proposal", "The leader hasn't proposed anything."));
     };
     let (project, text) = match answer {
@@ -27,14 +28,15 @@ pub fn answer_proposal(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, answer: P
             let approved = ProjectRecord { tokens, ..project.changed(&proposed) }.changed(&change);
             let state =
                 if approved.state == ProjectState::Draft { ProjectState::Active } else { approved.state };
-            set_rules(tx, caller, id, change.preset, change.gates.as_deref())?;
+            set_rules(tx, caller, id, &change)?;
             let approved = check_content(ProjectRecord { state, proposal: None, ..approved })?;
             let goal = if approved.goal == goal.trim() {
                 String::new()
             } else {
                 format!(" The user changed the goal: {}", approved.goal)
             };
-            let text = format!("The user approved your proposal. Limits: {}.{goal}", approved.limits());
+            let note = advice(tx, id)?;
+            let text = format!("The user approved your proposal. Limits: {}.{goal}{note}", approved.limits());
             (approved, text)
         }
         ProposalAnswer::Decline { comment } => {

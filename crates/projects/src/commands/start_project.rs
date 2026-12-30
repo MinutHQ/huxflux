@@ -1,3 +1,4 @@
+use huxflux_agents::check_planned;
 use huxflux_kernel::{Error, ProjectId, Result};
 use huxflux_policy::{Action, Attempted, Caller, Decision, Level, level_for};
 use huxflux_store::Tx;
@@ -5,7 +6,8 @@ use huxflux_tools::role;
 
 use crate::{
     projects_flow::{appoint, save},
-    projects_model::{ProjectRecord, ProjectState, Proposal, check_proposal},
+    projects_model::{ProjectRecord, ProjectState},
+    projects_proposal::{Proposal, check_proposal},
     projects_store,
 };
 
@@ -21,6 +23,7 @@ pub fn start_project(
         return Err(Error::denied("agents_only", "Create a project and say who leads it."));
     };
     let proposal = check_proposal(proposal)?;
+    proposal.uses.iter().try_for_each(|one| check_planned(tx, subject.agent, &one.choice))?;
     let now = tx.now().as_millisecond();
     if let Some(project) = projects_store::led_by(tx.connection(), subject.agent)? {
         if project.state == ProjectState::Closed {

@@ -13,6 +13,7 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
+    agents_choices_http,
     agents_model::{Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings},
     agents_naming_http, agents_queries,
     agents_sessions::SwitchCost,
@@ -29,6 +30,7 @@ const MAX_PAGE: u32 = 200;
 
 pub fn routes() -> OpenApiRouter<Web> {
     agents_naming_http::routes()
+        .merge(agents_choices_http::routes())
         .routes(routes!(list, create))
         .routes(routes!(get))
         .routes(routes!(send))

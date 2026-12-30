@@ -1,5 +1,8 @@
 //! Agents, their turns, queued messages and questions.
 
+mod agents_choices;
+mod agents_choices_http;
+mod agents_choices_store;
 mod agents_entry_store;
 mod agents_files;
 mod agents_files_store;
@@ -15,6 +18,7 @@ mod agents_naming;
 mod agents_naming_flow;
 mod agents_naming_http;
 mod agents_naming_store;
+mod agents_offers;
 mod agents_queries;
 mod agents_reactions;
 mod agents_rows;
@@ -31,10 +35,12 @@ mod commands {
     pub(crate) mod answer_question;
     pub(crate) mod cancel_message;
     pub(crate) mod change_harness;
+    pub(crate) mod choose_for_worker;
     pub(crate) mod create_agent;
     pub(crate) mod fetch_file;
     pub(crate) mod rename_agent;
     pub(crate) mod send_message;
+    pub(crate) mod set_choices;
     pub(crate) mod set_limits;
     pub(crate) mod set_naming;
     pub(crate) mod set_settings;
@@ -42,6 +48,7 @@ mod commands {
     pub(crate) mod tell_agent;
 }
 
+pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
 pub use agents_http::{machine_routes, routes};
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{
@@ -49,6 +56,7 @@ pub use agents_model::{
     NewMessage, Question, Settings, TurnResult,
 };
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
+pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
 pub use agents_queries::{
     agent, agent_in, agents, files, had_turn, is_active, last_turns, naming, new_line_name, open_questions,
     settings, switch_cost, transcript, turn_result, user_message, waiting_messages,
@@ -60,9 +68,10 @@ pub use agents_usage::{LimitChoice, USAGE_LIMIT, UsageLimit};
 pub use agents_usage_service::UsageService;
 pub use commands::{
     answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
-    cancel_message::cancel_message, change_harness::change_harness, create_agent::create_agent,
-    fetch_file::fetch_file, rename_agent::rename_agent, send_message::send_message, set_limits::set_limits,
-    set_naming::set_naming, set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
+    cancel_message::cancel_message, change_harness::change_harness, choose_for_worker::choose_for_worker,
+    create_agent::create_agent, fetch_file::fetch_file, rename_agent::rename_agent,
+    send_message::send_message, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
+    set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -120,5 +129,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 11,
         sql: include_str!("../migrations/0011_turn_times.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 12,
+        sql: include_str!("../migrations/0012_choices.sql"),
     },
 ];

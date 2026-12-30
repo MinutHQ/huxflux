@@ -28,8 +28,13 @@ async fn a_worker_leads_the_project_that_it_proposes_but_starts_nobody_yet() {
     may(&hub, Level::Ask).await;
     assert!(propose(&hub, agent, wanted()).await.starts_with("Proposed."));
     let project = hub.read(projects).await.remove(0);
-    let proposal =
-        Proposal { name: "Dark mode".into(), goal: "Everywhere".into(), workers: 3, tokens: Some(500) };
+    let proposal = Proposal {
+        name: "Dark mode".into(),
+        goal: "Everywhere".into(),
+        workers: 3,
+        tokens: Some(500),
+        uses: Vec::new(),
+    };
     assert_eq!((project.leader, project.proposal), (agent, Some(proposal)));
     assert_eq!(
         (project.state, project.workers, project.needs_attention),
@@ -68,7 +73,7 @@ async fn a_leader_asks_for_more_and_keeps_its_limits_until_the_answer() {
     team.planned("1").await;
     let (hired, _) = team.hire(1).await;
     assert_eq!(propose(&team.hub, hired, wanted()).await, "other_project", "a worker has a leader");
-    let by_user = Proposal { name: "x".into(), goal: "x".into(), workers: 1, tokens: None };
+    let by_user = Proposal { name: "x".into(), goal: "x".into(), workers: 1, tokens: None, uses: Vec::new() };
     let refused = run(&team.hub, move |tx| start_project(tx, User, &by_user)).await;
     assert_eq!(refused.unwrap_err(), "agents_only");
 }

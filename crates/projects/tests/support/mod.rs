@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use huxflux_agents::{
-    AgentsListener, NamedBy, Naming, NewAgent, NewMessage, agent, create_agent, send_message, set_naming,
-    waiting_messages,
+    AgentsListener, Choices, NamedBy, Naming, NewAgent, NewMessage, agent, create_agent, send_message,
+    set_naming, waiting_messages,
 };
 use huxflux_kernel::{AgentId, MachineId, ProjectId, RepositoryId, Result, Service, TaskId, WorkspaceId};
 use huxflux_policy::{Attempted, Caller, Subject};
@@ -120,6 +120,7 @@ pub(crate) fn new_project(leader: ProjectLeader, workers: Option<u32>) -> NewPro
         workers,
         tokens: None,
         preset: None,
+        choices: Choices::default(),
         gates: vec![Gate::Command(CommandGate {
             name: "tests".into(),
             command: "make test".into(),

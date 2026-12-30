@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use huxflux_agents::Tokens;
+use huxflux_agents::{Choices, Tokens};
 use huxflux_kernel::{
     AgentId, Error, MachineId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId, check_name,
 };
@@ -10,6 +10,8 @@ use huxflux_workspaces::ProjectLine;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
+
+use crate::projects_proposal::Proposal;
 
 const MAX_GOAL: usize = 100_000;
 const MAX_WORKERS: u32 = 100;
@@ -53,17 +55,6 @@ impl ProjectState {
     }
 }
 
-/// What the leader wants. The user approves it, changes it or says no.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Proposal {
-    pub name: String,
-    pub goal: String,
-    /// How many can work at once, besides the leader.
-    pub workers: u32,
-    /// How many the whole project may use, without those read from a prompt cache. Missing means no limit.
-    pub tokens: Option<u64>,
-}
-
 /// Why the user should look at a project.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -99,6 +90,8 @@ pub struct Project {
     pub preset: Option<Preset>,
     /// What tasks have to pass that have no gates of their own. Without any, you review each task.
     pub gates: Vec<Gate>,
+    /// What the leader can choose for its workers. What is missing here is as for everything.
+    pub choices: Choices,
     pub proposal: Option<Proposal>,
     pub proposed_at_ms: Option<i64>,
     /// Where finished work comes together, one per repository.
@@ -163,6 +156,9 @@ pub struct NewProject {
     /// What every task has to pass, unless it has gates of its own. Without any, you review each task.
     #[serde(default)]
     pub gates: Vec<Gate>,
+    /// Which harnesses and models its workers can have.
+    #[serde(default)]
+    pub choices: Choices,
 }
 
 #[derive(Clone, Debug, Deserialize, ToSchema)]
@@ -198,15 +194,8 @@ pub struct ProjectChange {
     pub preset: Option<Preset>,
     /// For tasks without gates of their own.
     pub gates: Option<Vec<Gate>>,
-}
-
-#[derive(Clone, Debug, Deserialize, ToSchema)]
-#[serde(tag = "answer", rename_all = "snake_case")]
-pub enum ProposalAnswer {
-    /// As proposed, except for what is given here.
-    Approve(ProjectChange),
-    /// Everything stays as it is. The leader gets the comment.
-    Decline { comment: Option<String> },
+    /// Replaces all of it.
+    pub choices: Option<Choices>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -265,13 +254,7 @@ pub(crate) fn check_content(record: ProjectRecord) -> Result<ProjectRecord> {
     })
 }
 
-pub(crate) fn check_proposal(proposal: &Proposal) -> Result<Proposal> {
-    check_limits(Some(proposal.workers), proposal.tokens)?;
-    let (name, goal) = (check_name(&proposal.name)?.to_owned(), check_goal(&proposal.goal)?);
-    Ok(Proposal { name, goal, ..*proposal })
-}
-
-fn check_goal(goal: &str) -> Result<String> {
+pub(crate) fn check_goal(goal: &str) -> Result<String> {
     let goal = goal.trim();
     if goal.is_empty() || goal.len() > MAX_GOAL {
         return Err(Error::invalid("invalid_goal", "Give the project a goal that isn't very long."));
@@ -279,7 +262,7 @@ fn check_goal(goal: &str) -> Result<String> {
     Ok(goal.to_owned())
 }
 
-fn check_limits(workers: Option<u32>, tokens: Option<u64>) -> Result<()> {
+pub(crate) fn check_limits(workers: Option<u32>, tokens: Option<u64>) -> Result<()> {
     let fits = workers.is_none_or(|workers| (1..=MAX_WORKERS).contains(&workers));
     if fits && tokens.is_none_or(|tokens| tokens > 0 && i64::try_from(tokens).is_ok()) {
         return Ok(());
@@ -355,7 +338,8 @@ mod tests {
     #[test]
     fn a_project_says_what_it_needs_from_the_user() {
         let used = |new| Tokens { new, cached: 1000 };
-        let proposal = Proposal { name: "x".into(), goal: "y".into(), workers: 1, tokens: None };
+        let proposal =
+            Proposal { name: "x".into(), goal: "y".into(), workers: 1, tokens: None, uses: Vec::new() };
         let proposed = ProjectRecord { proposal: Some(proposal), ..record() };
         for (record, tokens, active, expected) in [
             (record(), 99, true, None),

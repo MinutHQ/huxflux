@@ -1,16 +1,16 @@
 //! How a project changes, and what follows from it.
 
-use huxflux_agents::{Limits, is_active, set_limits};
+use huxflux_agents::{Limits, choices_in, is_active, set_choices, set_limits};
 use huxflux_kernel::{AgentId, Error, ProjectId, Result};
-use huxflux_policy::{Caller, Preset, Scope, Subject, apply_preset};
+use huxflux_policy::{Caller, Scope, Subject, apply_preset};
 use huxflux_store::{NewEvent, Tx};
-use huxflux_tasks::{Gate, set_project_gates};
+use huxflux_tasks::set_project_gates;
 use huxflux_tools::{Role, role, set_role};
 use rusqlite::Connection;
 
 use crate::{
     projects_merging::go_on_merging,
-    projects_model::{ProjectRecord, ProjectState, project_not_found},
+    projects_model::{ProjectChange, ProjectRecord, ProjectState, project_not_found},
     projects_news::tell_leader,
     projects_store,
 };
@@ -64,13 +64,21 @@ pub(crate) fn set_rules(
     tx: &mut Tx<'_>,
     caller: Caller,
     id: ProjectId,
-    preset: Option<Preset>,
-    gates: Option<&[Gate]>,
+    change: &ProjectChange,
 ) -> Result<()> {
-    if let Some(preset) = preset {
+    if let Some(preset) = change.preset {
         apply_preset(tx, caller, Scope::Project(id), preset)?;
     }
-    gates.map_or(Ok(()), |gates| set_project_gates(tx, caller, id, gates))
+    if let Some(gates) = &change.gates {
+        set_project_gates(tx, caller, id, gates)?;
+    }
+    change.choices.as_ref().map_or(Ok(()), |choices| set_choices(tx, caller, Some(id), choices.clone()))
+}
+
+/// The user's own words about what workers run on, as the end of a message to the leader.
+pub(crate) fn advice(tx: &Tx<'_>, id: ProjectId) -> Result<String> {
+    let note = choices_in(tx.connection(), Some(id))?.note;
+    Ok(note.map_or_else(String::new, |note| format!("\n\nThe user about harnesses and models: {note}")))
 }
 
 /// Does what is possible now: the next merges, and news for the leader. Doing it again changes nothing.

@@ -1,16 +1,13 @@
 //! What leaders can do with their project. The commands decide what is allowed, not these.
 
-use std::{collections::BTreeMap, fmt::Write as _};
+use std::fmt::Write as _;
 
-use huxflux_agents::{
-    Delivery, NewAgent, NewMessage, agent, create_agent, is_active, send_message, stop_agent, user_message,
-};
+use huxflux_agents::{agent, is_active, offers, settings, user_message};
 use huxflux_kernel::{AgentId, Error, Result};
 use huxflux_policy::{Action, Attempted, Author, Caller, Evidence, Terms, record_grant};
 use huxflux_store::Tx;
-use huxflux_tasks::{Assignee, Gate, NewWorker, assign_task, task, task_of, task_with_number};
+use huxflux_tasks::{Gate, task, task_of, task_with_number};
 use huxflux_tools::{Definition, Role, Tool};
-use huxflux_workspaces::workspace;
 use jiff::Timestamp;
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -21,10 +18,11 @@ use crate::{
         merge_into::{Work, merge_into},
         start_project::start_project,
     },
-    projects_flow::led_by,
-    projects_merging::waits_for_merge,
-    projects_model::{ProjectMergeState, ProjectState, Proposal, limits},
+    projects_flow::{advice, led_by},
+    projects_model::{ProjectMergeState, ProjectState, limits},
+    projects_proposal::Proposal,
     projects_queries::project,
+    projects_worker_tools::{MessageWorker, StartWorker, StopWorker},
 };
 
 /// `start_project` is for every agent, and the others are for leaders.
@@ -40,15 +38,20 @@ pub fn tools() -> Vec<Box<dyn Tool>> {
     ]
 }
 
-fn read<'a, T: Deserialize<'a>>(arguments: &'a Value) -> Result<T> {
+pub(crate) fn read<'a, T: Deserialize<'a>>(arguments: &'a Value) -> Result<T> {
     T::deserialize(arguments).map_err(|error| Error::invalid("invalid_arguments", error.to_string()))
 }
 
-fn text(description: &str) -> Value {
+pub(crate) fn text(description: &str) -> Value {
     json!({ "type": "string", "description": description })
 }
 
-fn for_leaders(name: &str, description: &str, properties: &Value, required: &[&str]) -> Definition {
+pub(crate) fn for_leaders(
+    name: &str,
+    description: &str,
+    properties: &Value,
+    required: &[&str],
+) -> Definition {
     Definition {
         name: name.into(),
         description: description.into(),
@@ -71,6 +74,16 @@ impl Tool for StartProject {
                 "goal": { "type": "string" },
                 "workers": { "type": "integer", "description": "The most that work at once" },
                 "tokens": { "type": "integer", "description": "The most that all may use together" },
+                "uses": {
+                    "type": "array",
+                    "description": "What workers should run on, if it matters",
+                    "items": { "type": "object", "properties": {
+                        "harness": { "type": "string" },
+                        "model": { "type": "string" },
+                        "effort": { "type": "string" },
+                        "reason": { "type": "string" },
+                    }, "required": ["harness", "reason"] },
+                },
             }, "required": ["name", "goal", "workers"] }),
             roles: Role::ALL.into(),
         }
@@ -98,14 +111,29 @@ impl Tool for StartProject {
 
 struct GetProject;
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Shown {
+    #[serde(default)]
+    choices: bool,
+}
+
 impl Tool for GetProject {
     fn definition(&self) -> Definition {
-        for_leaders("get_project", "Shows your project: limits, workers and merges.", &json!({}), &[])
+        let properties = json!({ "choices": {
+            "type": "boolean", "description": "Also list the harnesses, models and efforts for workers",
+        } });
+        for_leaders("get_project", "Shows your project: limits, workers and merges.", &properties, &[])
     }
 
-    fn call(&self, tx: &mut Tx<'_>, caller: Caller, _: Value) -> Result<Attempted<String>> {
-        let id = led_by(tx.connection(), caller)?.0.id;
-        Ok(Attempted::Done(described(tx.connection(), id)?))
+    fn call(&self, tx: &mut Tx<'_>, caller: Caller, arguments: Value) -> Result<Attempted<String>> {
+        let (project, subject) = led_by(tx.connection(), caller)?;
+        let mut text = described(tx.connection(), project.id)?;
+        if read::<Shown>(&arguments)?.choices {
+            let offers = offers(tx, subject.agent)?;
+            write!(text, "\nWorkers can run on:\n{offers}{}", advice(tx, project.id)?).ok();
+        }
+        Ok(Attempted::Done(text))
     }
 }
 
@@ -157,116 +185,10 @@ fn worker(connection: &Connection, id: AgentId) -> Result<String> {
         None => String::new(),
     };
     let activity = serde_json::to_value(known.activity)?;
-    Ok(format!("{id} \"{}\": {}{own}", known.name, activity.as_str().unwrap_or_default()))
-}
-
-struct StartWorker;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Started {
-    task: Option<u32>,
-    name: Option<String>,
-    message: Option<String>,
-}
-
-impl Tool for StartWorker {
-    fn definition(&self) -> Definition {
-        let properties = json!({
-            "task": { "type": "integer", "description": "Number of the task it works on" },
-            "name": text("Without a task: a short name"),
-            "message": text("Without a task: everything it needs to know"),
-        });
-        let description = "Starts a worker with a workspace of its own, on a task or with a message. You are \
-                           told when it has finished, so never wait for it.";
-        for_leaders("start_worker", description, &properties, &[])
-    }
-
-    fn call(&self, tx: &mut Tx<'_>, caller: Caller, arguments: Value) -> Result<Attempted<String>> {
-        let (project, subject) = led_by(tx.connection(), caller)?;
-        let own = agent(tx.connection(), subject.agent)?;
-        let (harness, machine) = (own.harness, own.machine);
-        let started = match read(&arguments)? {
-            Started { task: Some(number), name: None, message: None } => {
-                let id = task_with_number(tx.connection(), project.id, number)?;
-                if waits_for_merge(tx.connection(), project.id, &task(tx.connection(), id)?.task)? {
-                    let text = "What it builds on is still being merged. You are told when that is done.";
-                    return Err(Error::conflict("not_merged_yet", text));
-                }
-                let new = NewWorker { harness, machine, base: None, settings: BTreeMap::new() };
-                assign_task(tx, caller, id, Assignee::New(new))?
-            }
-            Started { task: None, name, message: Some(text) } => {
-                let place = workspace(tx.connection(), own.workspace)?;
-                let new = NewAgent {
-                    name,
-                    message: Some(NewMessage { text, ..NewMessage::default() }),
-                    harness,
-                    machine,
-                    repository: place.and_then(|place| place.repository),
-                    base: None,
-                    project: Some(project.id),
-                    direct: false,
-                    settings: BTreeMap::new(),
-                };
-                create_agent(tx, caller, new)?
-            }
-            Started { .. } => {
-                return Err(Error::invalid("task_or_message", "Give either `task` or `message`."));
-            }
-        };
-        Ok(match started {
-            Attempted::Done(id) => Attempted::Done(format!("Started {id}.")),
-            Attempted::NotAllowed(decision) => Attempted::NotAllowed(decision),
-        })
-    }
-}
-
-struct MessageWorker;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Said {
-    worker: AgentId,
-    message: String,
-}
-
-impl Tool for MessageWorker {
-    fn definition(&self) -> Definition {
-        let properties = json!({ "worker": text("Its ID"), "message": { "type": "string" } });
-        let description = "Writes to a worker, also while it works. You are told when it has answered.";
-        for_leaders("message_worker", description, &properties, &["worker", "message"])
-    }
-
-    fn call(&self, tx: &mut Tx<'_>, caller: Caller, arguments: Value) -> Result<Attempted<String>> {
-        led_by(tx.connection(), caller)?;
-        let Said { worker, message: text } = read(&arguments)?;
-        let new = NewMessage { text, delivery: Delivery::ThisTurn, ..NewMessage::default() };
-        send_message(tx, caller, worker, new)?;
-        Ok(Attempted::Done("Sent.".into()))
-    }
-}
-
-struct StopWorker;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Stopped {
-    worker: AgentId,
-}
-
-impl Tool for StopWorker {
-    fn definition(&self) -> Definition {
-        let properties = json!({ "worker": text("Its ID") });
-        let description = "Ends what a worker does now. It keeps its task and its work.";
-        for_leaders("stop_worker", description, &properties, &["worker"])
-    }
-
-    fn call(&self, tx: &mut Tx<'_>, caller: Caller, arguments: Value) -> Result<Attempted<String>> {
-        led_by(tx.connection(), caller)?;
-        stop_agent(tx, caller, read::<Stopped>(&arguments)?.worker)?;
-        Ok(Attempted::Done("Stopped.".into()))
-    }
+    let chosen = settings(connection, id)?.chosen;
+    let chosen: Vec<_> = chosen.values().filter_map(Value::as_str).collect();
+    let runs_on = [&[known.harness.as_str()], chosen.as_slice()].concat().join(" ");
+    Ok(format!("{id} \"{}\" ({runs_on}): {}{own}", known.name, activity.as_str().unwrap_or_default()))
 }
 
 struct MergeWork;

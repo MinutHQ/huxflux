@@ -38,6 +38,7 @@ impl World {
             huxflux_files::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
             huxflux_tools::MIGRATIONS,
+            huxflux_plugins::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
             huxflux_artifacts::MIGRATIONS,

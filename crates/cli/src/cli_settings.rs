@@ -22,6 +22,7 @@ use url::Url;
 
 use crate::{
     cli_api::http_client,
+    cli_plugins::PluginLimits,
     cli_sandboxes::{IN_SANDBOX, SHARED_LOGINS},
 };
 
@@ -78,8 +79,19 @@ pub(crate) enum Command {
         #[arg(long, conflicts_with = "relay")]
         page: Option<Url>,
     },
+    /// Help for authors of plugins
+    Plugin {
+        #[command(subcommand)]
+        command: PluginCommand,
+    },
     /// Print the description of the API
     Openapi,
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum PluginCommand {
+    /// Run a plugin from its folder or archive with its limits, and check that it follows the protocol
+    Check { from: PathBuf },
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -213,6 +225,18 @@ impl Settings {
             setup.hux = Some(huxflux_runner::Hux { program, http });
         }
         Ok(setup)
+    }
+
+    pub(crate) fn plugin_limits(&self) -> anyhow::Result<PluginLimits> {
+        let helper = current_exe()?.with_file_name(format!("hux{EXE_SUFFIX}"));
+        Ok(PluginLimits {
+            tool: helper.is_file().then(|| self.restricted(helper)),
+            path: self.path.clone(),
+            user_home: home_dir().context("there is no home folder")?,
+            private: self.home.clone(),
+            scratch: self.home.join("restricted-plugins"),
+            hub: (self.listen.ip().to_string(), self.listen.port()),
+        })
     }
 
     /// Of the coding agents that can share only their login.

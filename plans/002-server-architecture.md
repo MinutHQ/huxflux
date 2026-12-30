@@ -40,7 +40,7 @@ Clients ──HTTP + events──▶ Hub ──plugin protocol──▶ Plugins
 
 - **Hub:** the only owner of durable state. It decides, schedules and serves the API. It never starts an agent process or touches a checkout.
 - **Runner:** owns agent processes, checkouts and terminals on one machine. It makes no product decisions. It keeps working while the hub is away and delivers what it buffered on reconnect.
-- **Plugins:** separate processes that can be killed without harming the hub.
+- **Plugins:** separate processes that can be killed without harming the hub, and that reach only what the user approved.
 
 On a single machine, `huxflux` starts the hub and a runner as two processes. Restarting or updating the hub does not touch running agents. A runner updates only when its agents are idle.
 
@@ -465,7 +465,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 | **Tokens** | Tokens per turn with the part from the cache, sums and usage limits. What is possible depends on the harness, see [usage](../crates/usage/README.md). |
 | **Browser control** | Agents test in a browser on their machine, which every client can watch. See [009](./009-browser-control.md). |
 | **Artifacts** | Documents, web pages, comments and evidence for tasks. See [artifacts](../crates/artifacts/README.md). |
-| **Extension** | Plugins, more code hosts, microVMs, cloud sandboxes, live artifacts, outside agents, Slack, agents that review pull requests |
+| **Extension** | Plugins (server part built: tools, harnesses, notifications, code hosts), more code hosts, microVMs, cloud sandboxes, live artifacts, outside agents, Slack, agents that review pull requests |
 | **Cutover** | Importer, mobile port. Then `apps/server` is deleted. |
 | **Automation** | Schedules and triggers |
 

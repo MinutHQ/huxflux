@@ -6,6 +6,9 @@ use huxflux_agents::{
 };
 use huxflux_attention::Kind;
 use huxflux_kernel::{AgentId, ProjectId};
+use huxflux_plugins::{
+    Approval, Manifest, PluginChange, PluginCopy, PluginId, add_plugin, approve_plugin, change_plugin,
+};
 use huxflux_policy::{Action, Attempted, Caller, Level, Scope, Subject, set_level};
 use huxflux_protocol::{Failure, GatesDone, Outcome, RUN_GATES, RunGates};
 use huxflux_pulls::{Queue, Step, link_pull};
@@ -222,5 +225,30 @@ async fn an_issue_that_is_over_waits_for_a_decision_while_someone_works() {
     assert_eq!((needs.len(), needs[0].kind), (1, Kind::Stuck));
     assert_eq!(needs[0].answer_at, Some(format!("/v1/tasks/{id}/go-on")));
     world.run(move |tx| go_on_with_task(tx, User, id)).await;
+    assert_eq!(world.needs().await, []);
+}
+
+#[tokio::test]
+async fn a_plugin_that_kept_failing_waits_until_it_is_on_again() {
+    let world = World::new().await;
+    let id: PluginId = "acme.notes".parse().unwrap();
+    let about = "id = \"acme.notes\"\nname = \"Notes\"\nversion = \"1\"\nprotocol = 1\n\
+                 server.command = [\"notes\"]\nnotifications.fields = [\"to\"]";
+    let copy =
+        PluginCopy { origin: "/a".into(), copy: "c".into(), manifest: Manifest::parse(about).unwrap() };
+    let approval = Approval { copy: "c".into(), audience: None };
+    let this = id.clone();
+    world.run(move |tx| add_plugin(tx, User, copy)).await;
+    world.run(move |tx| approve_plugin(tx, User, &this, &approval)).await;
+    assert_eq!(world.needs().await, []);
+
+    let give_up = "UPDATE plugins SET is_on = 0, problem = 'It ended.'";
+    world.run(move |tx| Ok(tx.connection().execute(give_up, [])?)).await;
+    let text = "This plugin was turned off, because it kept failing. It ended.";
+    assert_eq!(world.listed().await, one(Kind::Stuck, "Notes", text));
+    assert_eq!(world.needs().await[0].answer_at.as_deref(), Some("/v1/plugins/acme.notes"));
+
+    let on = PluginChange { on: Some(true), ..PluginChange::default() };
+    world.run(move |tx| change_plugin(tx, User, &id, &on)).await;
     assert_eq!(world.needs().await, []);
 }

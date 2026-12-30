@@ -32,6 +32,7 @@ huxflux-notifications = { path = "crates/notifications" }
 huxflux-openartifacts = { path = "crates/openartifacts" }
 huxflux-pages = { path = "crates/pages" }
 huxflux-placement = { path = "crates/placement" }
+huxflux-plugins = { path = "crates/plugins" }
 huxflux-policy = { path = "crates/policy" }
 huxflux-profiles = { path = "crates/profiles" }
 huxflux-projects = { path = "crates/projects" }

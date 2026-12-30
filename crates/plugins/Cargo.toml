@@ -1,0 +1,45 @@
+[package]
+name = "huxflux-plugins"
+description = "Installs plugins and runs them as programs of their own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+flate2 = "1"
+futures-util.workspace = true
+huxflux-kernel.workspace = true
+huxflux-policy.workspace = true
+huxflux-protocol.workspace = true
+huxflux-store.workspace = true
+huxflux-tools.workspace = true
+huxflux-web.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tar = { version = "0.4", default-features = false }
+tokio = { workspace = true, features = ["fs", "io-util", "process"] }
+tokio-util = { workspace = true, features = ["codec"] }
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+tracing.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+
+[dev-dependencies]
+huxflux-machines.workspace = true
+huxflux-testkit.workspace = true
+reqwest.workspace = true
+tempfile.workspace = true

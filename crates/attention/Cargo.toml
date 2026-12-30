@@ -21,6 +21,7 @@ anyhow.workspace = true
 axum.workspace = true
 huxflux-agents.workspace = true
 huxflux-kernel.workspace = true
+huxflux-plugins.workspace = true
 huxflux-policy.workspace = true
 huxflux-profiles.workspace = true
 huxflux-projects.workspace = true

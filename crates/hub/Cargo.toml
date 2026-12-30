@@ -17,6 +17,7 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+huxflux-plugins.workspace = true
 huxflux-jira.workspace = true
 huxflux-linear.workspace = true
 huxflux-trackers.workspace = true
@@ -55,6 +56,7 @@ huxflux-workspaces.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+url.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "net"] }
 tokio-util.workspace = true
 tower-http.workspace = true

@@ -169,3 +169,18 @@ pub(crate) async fn repository(computer: &Computer, client: &Client, machine: &s
     client.post(&format!("/v1/repositories/{id}/folder"), &place).await;
     id
 }
+
+/// Adds the plugin in a folder and approves it. Returns once it runs or failed.
+pub(crate) async fn install(client: &Client, folder: &Path, id: &str) -> Value {
+    client.post("/v1/plugins", &json!({ "from": folder })).await;
+    let find = |plugins: &Value| {
+        plugins.as_array().unwrap().iter().find(|plugin| plugin["id"] == id).unwrap().clone()
+    };
+    let copy = find(&client.get("/v1/plugins").await.1)["waiting"]["copy"].take();
+    client.post(&format!("/v1/plugins/{id}/approve"), &json!({ "copy": copy })).await;
+    let is_settled = |plugins: &Value| {
+        let plugin = find(plugins);
+        plugin["is_running"] == true || !plugin["problem"].is_null()
+    };
+    find(&until(client, "/v1/plugins", is_settled).await)
+}

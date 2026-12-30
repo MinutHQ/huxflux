@@ -17,6 +17,8 @@ mod code_hosts;
 mod files;
 mod isolation;
 mod limits;
+mod plugins;
+mod plugins_add;
 mod projects;
 mod remote;
 mod restarts;

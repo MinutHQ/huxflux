@@ -43,6 +43,7 @@ utoipa-axum.workspace = true
 
 [dev-dependencies]
 huxflux-artifacts.workspace = true
+huxflux-plugins.workspace = true
 huxflux-files.workspace = true
 huxflux-machines.workspace = true
 huxflux-projects.workspace = true

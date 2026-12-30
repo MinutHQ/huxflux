@@ -2874,6 +2874,220 @@
         }
       }
     },
+    "/v1/plugins": {
+      "get": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Get all plugins.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Plugin"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Install a plugin, or update the one with the same ID. If it is new or asks for more access than before, it waits for\napproval and nothing of it runs.",
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPlugin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_String"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugins/{id}": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Turn a plugin on or off, choose which agents get its tools, or give it keys.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Remove a plugin with its keys and everything it saved.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugins/{id}/approve": {
+      "post": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Approve what waits, after the user has seen everything it can reach. It starts at once.",
+        "operationId": "approve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugins/{id}/waiting": {
+      "delete": {
+        "tags": [
+          "plugins"
+        ],
+        "summary": "Refuse what waits for approval. An earlier version goes on.",
+        "operationId": "decline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/policy": {
       "get": {
         "tags": [
@@ -6294,7 +6508,8 @@
           "merge_main",
           "create_sandbox",
           "push_artifact",
-          "exceed_budget"
+          "exceed_budget",
+          "use_plugin"
         ]
       },
       "Activity": {
@@ -6324,6 +6539,19 @@
             "description": "The public key that this app made for itself."
           }
         }
+      },
+      "AddPlugin": {
+        "type": "object",
+        "required": [
+          "from"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "A folder or a `.tar.gz` file on the hub's computer, as a full path."
+          }
+        },
+        "additionalProperties": false
       },
       "AddedDevice": {
         "type": "object",
@@ -6589,6 +6817,30 @@
         "type": "string",
         "format": "password",
         "description": "A key that the user gave the hub for a service. It can't be serialized, so no answer or event can have it."
+      },
+      "Approval": {
+        "type": "object",
+        "required": [
+          "copy"
+        ],
+        "properties": {
+          "audience": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ToolAudience",
+                "description": "Which agents get its tools. Every agent if missing, or as before for an update."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "copy": {
+            "type": "string",
+            "description": "The `copy` that the user was shown."
+          }
+        },
+        "additionalProperties": false
       },
       "Artifact": {
         "type": "object",
@@ -7582,6 +7834,18 @@
           "id": {
             "type": "string",
             "pattern": "^sbx_[0-9a-f]{32}$"
+          }
+        }
+      },
+      "Created_String": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
           }
         }
       },
@@ -10532,6 +10796,220 @@
             }
           }
         ]
+      },
+      "Plugin": {
+        "type": "object",
+        "required": [
+          "id",
+          "is_on",
+          "is_running",
+          "audience",
+          "missing_secrets"
+        ],
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/ToolAudience"
+          },
+          "current": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginAbout",
+                "description": "What the user approved. Missing until then."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_on": {
+            "type": "boolean"
+          },
+          "is_running": {
+            "type": "boolean"
+          },
+          "missing_secrets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "It starts once it has these."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it isn't running."
+          },
+          "waiting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginAbout",
+                "description": "Waits for approval, because it is new or asks for more than before. It doesn't run."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PluginAbout": {
+        "type": "object",
+        "description": "Show all of this before the user approves it.",
+        "required": [
+          "copy",
+          "from",
+          "name",
+          "description",
+          "version",
+          "command",
+          "network",
+          "read",
+          "change",
+          "secrets",
+          "tools",
+          "about_tokens",
+          "harnesses"
+        ],
+        "properties": {
+          "about_tokens": {
+            "type": "integer",
+            "description": "About what its tools add to every conversation that has them.",
+            "minimum": 0
+          },
+          "change": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Folders it can change."
+          },
+          "code_host": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The domain of the code host that it adds."
+          },
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The program that runs on the hub's computer. It reaches only what is listed here."
+          },
+          "copy": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "description": "The folder or archive it came from."
+          },
+          "harnesses": {
+            "type": "array",
+            "items": {},
+            "description": "Coding agents. These run where agents run and with the same limits as others, not with those of the plugin."
+          },
+          "name": {
+            "type": "string"
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Places on the network."
+          },
+          "notifications": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Fields of a device's address, if it can send notifications. Its `way` is the plugin's ID."
+          },
+          "read": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Folders it can read."
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Keys that it asks the user for."
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginTool"
+            }
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "PluginChange": {
+        "type": "object",
+        "description": "What is left out stays as it is.",
+        "properties": {
+          "audience": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ToolAudience"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`true` also starts one again that is on."
+          },
+          "secrets": {
+            "type": "object",
+            "description": "By name. `null` deletes one.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PluginTool": {
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "Point": {
         "type": "object",
@@ -14612,6 +15090,85 @@
           }
         }
       },
+      "Snapshot_Vec_Plugin": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "is_on",
+                "is_running",
+                "audience",
+                "missing_secrets"
+              ],
+              "properties": {
+                "audience": {
+                  "$ref": "#/components/schemas/ToolAudience"
+                },
+                "current": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PluginAbout",
+                      "description": "What the user approved. Missing until then."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "is_on": {
+                  "type": "boolean"
+                },
+                "is_running": {
+                  "type": "boolean"
+                },
+                "missing_secrets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "It starts once it has these."
+                },
+                "problem": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Why it isn't running."
+                },
+                "waiting": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PluginAbout",
+                      "description": "Waits for approval, because it is new or asks for more than before. It doesn't run."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Point": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -16308,6 +16865,29 @@
             "minimum": 0
           }
         }
+      },
+      "ToolAudience": {
+        "type": "object",
+        "description": "Which agents get added tools. Without limits, all of them.",
+        "properties": {
+          "leaders_only": {
+            "type": "boolean",
+            "default": false
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId",
+                "description": "Only agents in this project."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false
       },
       "TrackerChange": {
         "type": "object",

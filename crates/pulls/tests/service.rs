@@ -76,16 +76,13 @@ async fn a_code_host_can_come_and_go_while_the_hub_runs() {
     until_found(&world, worker, &[1]).await;
     // This world's listener doesn't know these hosts, so the work is found when the list changes.
     world.publish_at(worker, "https://two.example/me/app.git", Some("a"), "2").await;
-    added.send_replace(vec![second.clone()]);
+    added.send_replace(vec![second]);
     until_found(&world, worker, &[1, 2]).await;
-    first.requests();
-    first.put(open(3, "b", "3", &world.clock));
-    let third = host("three.example");
-    third.put(open(4, "b", "4", &world.clock));
-    world.publish_at(worker, "https://one.example/me/app.git", Some("b"), "3").await;
-    world.publish_at(worker, "https://three.example/me/app.git", Some("b"), "4").await;
-    added.send_replace(vec![second, third]);
-    until_found(&world, worker, &[1, 2, 4]).await;
-    assert_eq!(first.requests().len(), 0, "nobody asks one that is gone");
+    let is_left_alone = async {
+        while Arc::strong_count(&first) > 1 {
+            tokio::task::yield_now().await;
+        }
+    };
+    timeout(Duration::from_secs(20), is_left_alone).await.expect("nobody asks one that is gone");
     assert!(!running.is_finished());
 }

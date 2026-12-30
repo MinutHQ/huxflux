@@ -8,6 +8,7 @@ use huxflux_files::Files;
 use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Live, Timing};
 use huxflux_notifications::Ways;
+use huxflux_plugins::Plugins;
 use huxflux_pulls::CodeHosts;
 use huxflux_remote::Remote;
 use huxflux_sandboxes::Kinds;
@@ -69,6 +70,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_placement::routes())
         .merge(huxflux_attention::routes())
         .merge(huxflux_notifications::routes())
+        .merge(huxflux_plugins::routes())
         .merge(huxflux_remote::routes())
         .merge(hub_events::routes())
         .split_for_parts();
@@ -111,6 +113,7 @@ pub(crate) struct Parts {
     pub(crate) deciders: Deciders,
     pub(crate) kinds: Kinds,
     pub(crate) trackers: Trackers,
+    pub(crate) plugins: Plugins,
     pub(crate) remote: Remote,
     /// Wrong pairing codes, wherever they come from.
     pub(crate) attempts: Arc<Attempts>,
@@ -149,6 +152,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.deciders))
         .layer(Extension(parts.kinds))
         .layer(Extension(parts.trackers))
+        .layer(Extension(parts.plugins))
         .layer(Extension(parts.remote))
         .layer(Extension(parts.attempts))
         .layer(Extension(parts.views))

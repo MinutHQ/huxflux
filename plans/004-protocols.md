@@ -332,25 +332,29 @@ A plugin is one package with one manifest. It has a **server part**, and may als
 Both parts are installed, updated, approved and removed together, so their versions always match.
 
 ```toml
-id = "acme.sandbox"
+id = "acme.notes"
+name = "Notes"
 version = "1.2.0"
 protocol = 1
 
 [server]
-command = ["./acme-sandbox"]
-provides = ["sandbox"]
-
-[client]                          # leave out for a server-only plugin
-entry = "client/index.html"
-places = ["settings", "machine.panel"]
+command = ["./start"]
 
 [permissions]
 network = ["api.acme.dev"]
+read = ["~/notes"]
 secrets = ["ACME_API_KEY"]
-events = ["machine.*"]
+
+[[tools]]
+name = "notes_add"
+description = "Save a note."
 ```
 
-The server part provides one or more of these:
+**Built so far:** the server part with tools, harnesses, ways to send notifications, and code hosts. The [guide for authors](../crates/plugins/GUIDE.md) has the whole manifest and every message. Everything that a plugin adds is in the manifest, so the user can read it before anything runs, and agents keep the same tools while a plugin restarts.
+
+**Left for later,** each as a new section of the manifest and new methods: client parts, sandboxes, integrations, artifact kinds, hooks, version control, requests from a plugin to the hub, and a marketplace.
+
+The server part will provide one or more of these:
 
 | Type | What it does |
 |---|---|
@@ -363,13 +367,15 @@ The server part provides one or more of these:
 | **Tools** | Adds tools for agents. The hub passes them on, so they work in every harness that supports MCP. |
 | **Harness** | Adds a coding agent: a program that speaks ACP. Runs next to the runner. |
 
-**Tools** go through the hub's own MCP server, so policy, questions to the user and the transcript work as for built-in ones. Names start with the plugin's, such as `jira_find_issue`. The user chooses who gets them: every worker, one project or only leaders. Before that, the app shows about how many tokens they add. Any other MCP server can still be added to a project without a plugin.
+**Tools** go through the hub's own MCP server, so policy, questions to the user and the transcript work as for built-in ones. Names start with the plugin's, such as `jira_find_issue`. The user chooses who gets them: every worker, one project or only leaders. Without a choice, every agent gets them. Before that, the app shows about how many tokens they add. Any other MCP server can still be added to a project without a plugin.
 
 - The user sees and approves a plugin's permissions when installing it, and again if they grow.
-- **Hub permissions are enforced. Operating system access is not, in the first version:** a plugin runs as the user and could ignore its declared network list. The install screen must say this clearly.
+- **Operating system access is enforced** with the same restricted process as for agents. A plugin sees its own files, one folder to write in, and the folders and hosts it asked for. It can't reach the hub's address or other plugins. Where a computer can't limit a program, plugins with a server part don't start.
+- **An update is used at once only if it comes from the same place and asks for no more.** Otherwise it waits for the user, and the old version goes on.
+- **A harness is a program that is already installed on the machine,** and it runs with the limits of its agent, not those of the plugin.
 - A plugin that crashes is restarted with increasing delays. One that keeps crashing is turned off, and the user is told.
 - A hook that doesn't answer in time counts as a refusal if it guards an action. Otherwise it is skipped.
-- GitHub support is built as a plugin and ships with Huxflux, to prove the protocol is good enough for real use.
+- GitHub support stays a crate of the hub for now. See [moving it](#moving-github-into-a-plugin).
 
 ### Client parts
 
@@ -450,6 +456,23 @@ One implementation can't show that a standard is neutral. **GitHub and GitLab ar
 
 Bitbucket, Azure DevOps and Forgejo are checked against the model on paper before then, so that gaps show up early.
 
+#### Moving GitHub into a plugin
+
+**Proposal, not decided.** A plugin can already be a code host, with the same rules and the same queue as GitHub. Moving GitHub would prove the protocol, and let others change it without building the hub. What stands against it now:
+
+- **The sign-in.** GitHub goes through `gh`, which reads its login from the user's home and system keychain. A plugin can't reach those, and giving it the folder would give it the login. It would need its own sign-in, or a way to ask the hub to run `gh`.
+- **Another program to keep running.** Every request passes through one more process, and if that fails, all pull requests wait.
+- **Nothing to gain for the user** until someone wants to change it.
+
+It moves when all of these are true:
+
+1. The GitHub tests with injected faults, and the one that simulates a day with 100 workers, pass through the plugin with no more requests than today.
+2. News isn't later than today, measured with the same tests, and a plugin that is killed during any request loses nothing.
+3. The sign-in works without the plugin ever reading the login.
+4. A second host, GitLab, has been built as a plugin and needed no change to the protocol.
+
+Start with GitLab, which has no crate yet and loses nothing if the protocol has to change.
+
 Issue trackers such as Jira and Linear follow the same pattern later, with a model of their own.
 
 ### Sandbox plugins
@@ -486,6 +509,6 @@ The hub decides about notifications, so every app behaves the same.
 
 - **gRPC:** harder to use from a browser or a script, and JSON is fast enough at our scale.
 - **A2A between a leader and its workers:** they share one hub, which already tracks their tasks, permissions and budgets. A2A is for agents outside it.
-- **WebAssembly plugins:** sandboxed, but plugin authors get fewer languages and libraries. Worth revisiting to solve the operating system access problem above.
+- **WebAssembly plugins:** sandboxed, but plugin authors get fewer languages and libraries. Worth revisiting for computers that can't limit a program.
 - **Client-only plugins:** every plugin has a server part. That can be added later without changing the manifest.
 - **Client plugins that load code directly into the app:** more flexible, but a plugin could then read everything, and each app redesign would break it.

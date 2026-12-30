@@ -1,0 +1,14 @@
+id = "example.ntfy"
+name = "ntfy"
+description = "Sends notifications to a topic on ntfy.sh, for any phone or computer that follows it."
+version = "1.0.0"
+protocol = 1
+
+[server]
+command = ["python3", "main.py"]
+
+[permissions]
+network = ["ntfy.sh"]
+
+[notifications]
+fields = ["topic"]

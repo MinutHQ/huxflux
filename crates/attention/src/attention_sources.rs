@@ -2,6 +2,7 @@
 
 use huxflux_agents::{TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions};
 use huxflux_kernel::Result;
+use huxflux_plugins::turned_off;
 use huxflux_policy::waiting_requests;
 use huxflux_projects::waiting_projects;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
@@ -16,7 +17,7 @@ use crate::attention_model::{Kind, Need, asked};
 type Source = fn(&Connection) -> Result<Vec<Need>>;
 
 pub(crate) const SOURCES: &[Source] =
-    &[approvals, questions, usage_limits, failures, work, led_work, sign_ins, relay, pull_requests];
+    &[approvals, questions, usage_limits, failures, work, led_work, sign_ins, relay, plugins, pull_requests];
 
 fn approvals(connection: &Connection) -> Result<Vec<Need>> {
     let need = |request: huxflux_policy::Request| Need {
@@ -182,6 +183,19 @@ fn relay(connection: &Connection) -> Result<Vec<Need>> {
         )
     };
     Ok(relay_signed_out(connection)?.into_iter().map(need).collect())
+}
+
+fn plugins(connection: &Connection) -> Result<Vec<Need>> {
+    let need = |(id, name, problem): (huxflux_plugins::PluginId, String, String)| Need {
+        answer_at: Some(format!("/v1/plugins/{id}")),
+        ..Need::new(
+            Kind::Stuck,
+            format!("plugin:{id}"),
+            name,
+            format!("This plugin was turned off, because it kept failing. {problem}"),
+        )
+    };
+    Ok(turned_off(connection)?.into_iter().map(need).collect())
 }
 
 fn pull_requests(connection: &Connection) -> Result<Vec<Need>> {

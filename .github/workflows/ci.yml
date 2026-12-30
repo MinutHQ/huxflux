@@ -126,6 +126,12 @@ jobs:
       - name: Setup Rust
         run: rustup show active-toolchain || rustup toolchain install
 
+      # Runs an example plugin.
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Setup nextest
         env:
           VERSION: 0.9.155

@@ -20,12 +20,16 @@ What agents can do in Huxflux, as tools they call. The hub is a server for them 
 
 ## Add a tool
 
-Implement `Tool` in the feature that has the command, and add it to `own_tools` in `hub`. `Hub::with_tools` adds others, as plugins will.
+Implement `Tool` in the feature that has the command, and add it to `own_tools` in `hub`. `Hub::with_tools` adds others.
 
 - **Pass on `caller`.** Never read who is calling from the arguments, because the agent wrote them.
 - **The command asks `authorize`,** not the tool or this crate. So the rule is the same however the command is reached, and an approval is used once. Test each tool with a policy that asks and one that refuses.
 - **What takes time belongs in `before_call`,** such as getting files from the agent's machine. It runs before the transaction and changes nothing. Check what it returns again in `call`.
 - **Keep the text short.** Every conversation pays for it. A test in `hub` limits what all workers get to about 1,000 tokens.
+
+## Tools of plugins
+
+`add_tools` saves what a [plugin](../plugins/README.md) offers, and to whom. A call asks the user's rules about `use_plugin` first and then goes to `Outside`, after the transaction has ended. They come after the hub's own tools in every list, so adding one keeps the start of the list as it was.
 
 ## Rules
 

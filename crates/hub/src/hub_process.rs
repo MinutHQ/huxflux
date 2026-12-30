@@ -11,6 +11,7 @@ use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Live, Timing, disconnect_all};
 use huxflux_notifications::{NotificationsService, Ways};
 use huxflux_placement::PlacementService;
+use huxflux_plugins::{NoLimits, Plugins, PluginsService};
 use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
 use huxflux_remote::Remote;
@@ -23,12 +24,13 @@ use huxflux_tunnel::Identity;
 use huxflux_usage::UsageListener;
 use huxflux_web::Web;
 use huxflux_workspaces::Viewers;
-use tokio::{net::TcpListener, time::sleep};
+use tokio::{net::TcpListener, sync::watch, time::sleep};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
     hub_api::{self, Parts},
     hub_home,
+    hub_plugins::Added,
     hub_upkeep::Upkeep,
 };
 
@@ -74,6 +76,7 @@ impl Hub {
             huxflux_files::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
             huxflux_tools::MIGRATIONS,
+            huxflux_plugins::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
             huxflux_usage::MIGRATIONS,
             huxflux_artifacts::MIGRATIONS,
@@ -94,12 +97,16 @@ impl Hub {
         let failed = |error: huxflux_kernel::Error| anyhow::anyhow!("{error}");
         let key = hub_home::key(&settings.home, "remote-key", Identity::generate).await?;
         let remote = Remote::new(Identity::new(&key).map_err(failed)?, Arc::clone(&attempts));
+        let folder = settings.home.join("plugins");
+        let timing = huxflux_plugins::Timing::default();
+        let plugins = Plugins::new(store.clone(), folder, Arc::new(NoLimits), timing);
         let parts = Parts {
             hosts: CodeHosts::default(),
             ways: Ways::default(),
             deciders: Deciders::default(),
             kinds: Kinds::default(),
             trackers: Trackers::default(),
+            plugins,
             remote,
             attempts,
             live: Live::default(),
@@ -158,6 +165,15 @@ impl Hub {
         self
     }
 
+    /// Lets plugins run, with what holds their limits on this computer.
+    #[must_use]
+    pub fn with_plugins(mut self, limits: Arc<dyn huxflux_plugins::Limits>) -> Self {
+        let folder = self.settings.home.join("plugins");
+        self.parts.plugins =
+            Plugins::new(self.store.clone(), folder, limits, huxflux_plugins::Timing::default());
+        self
+    }
+
     /// Which sandboxes it can make for agents.
     #[must_use]
     pub fn with_sandboxes(mut self, kinds: Kinds) -> Self {
@@ -165,13 +181,19 @@ impl Hub {
         self
     }
 
-    pub async fn run(self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
+    pub async fn run(mut self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
+        let ((ways, more_ways), (hosts, more_hosts)) = (watch::channel(vec![]), watch::channel(vec![]));
+        self.parts.ways = self.parts.ways.with_added(more_ways);
+        self.parts.hosts = self.parts.hosts.with_added(more_hosts);
+        let added = Added { store: self.store.clone(), plugins: self.parts.plugins.clone(), ways, hosts };
         let api = Api {
             web: Web::new(self.store.clone()),
             home: self.settings.home,
             listener: self.listener,
             files: self.files.clone(),
-            tools: Tools::new(self.tools, is_active).map_err(|error| anyhow::anyhow!("{error}"))?,
+            tools: Tools::new(self.tools, is_active)
+                .map_err(|error| anyhow::anyhow!("{error}"))?
+                .with_outside(Arc::new(self.parts.plugins.clone())),
             parts: self.parts.clone(),
         };
         let projects = ProjectsService { store: self.store.clone() };
@@ -196,6 +218,8 @@ impl Hub {
             .with(notifications)
             .with(usage)
             .with(sandboxes)
+            .with(PluginsService(self.parts.plugins))
+            .with(added)
             .with(api)
             .run(stop)
             .await

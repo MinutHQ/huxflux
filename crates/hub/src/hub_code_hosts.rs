@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use huxflux_github::{Github, Program};
+use huxflux_github::{Github, Program, split_address};
 use huxflux_pulls::CodeHosts;
 use huxflux_store::Clock;
 
@@ -10,4 +10,11 @@ use huxflux_store::Clock;
 pub fn built_in_code_hosts() -> CodeHosts {
     let domain = "github.com";
     CodeHosts::new(vec![Arc::new(Github::new(domain, Arc::new(Program::new(domain)), Clock::default()))])
+}
+
+/// The host and the repository that work was published to.
+pub(crate) fn published_to(address: &str) -> Option<(String, String)> {
+    let (host, path) = split_address(address)?;
+    let path = path.trim_matches('/');
+    Some((host.to_ascii_lowercase(), path.strip_suffix(".git").unwrap_or(path).into()))
 }

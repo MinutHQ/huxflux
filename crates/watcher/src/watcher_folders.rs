@@ -79,8 +79,8 @@ impl Watcher {
         Self { os: None }
     }
 
-    /// Every change from here on is noticed, also to a file or folder that doesn't exist yet. Read the files after this.
-    /// After a change, watch again before reading, because the folder may be another one by now.
+    /// Notices every later change, also to a file that doesn't exist yet. Read the files after this. After a change,
+    /// watch again before reading, because the folder may be another one. `*` stands for everything directly in it.
     pub async fn watch(&self, files: Vec<PathBuf>) -> Result<Watch> {
         let os = self.os.clone().ok_or_else(|| {
             Error::conflict(
@@ -176,11 +176,15 @@ fn wake(interests: &HashMap<u64, Interest>, event: &notify::Result<Event>) {
     // Without a path, or if the OS dropped events, anything may have changed.
     let paths = event.as_ref().ok().filter(|event| !event.need_rescan() && !event.paths.is_empty());
     for interest in interests.values() {
-        let is_about = |path: &PathBuf| interest.files.iter().any(|file| file.starts_with(path));
+        let is_about = |path: &PathBuf| interest.files.iter().any(|file| concerns(path, file));
         if paths.is_none_or(|event| event.paths.iter().any(is_about)) {
             interest.changed.notify_one();
         }
     }
+}
+
+fn concerns(path: &Path, file: &Path) -> bool {
+    file.starts_with(path) || (file.ends_with("*") && path.parent() == file.parent())
 }
 
 fn cannot_watch(error: &notify::Error) -> Error {

@@ -1,58 +1,11 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-use std::path::{Path, PathBuf};
-
+use crate::support::{commit_all, downloaded, from, git, head, line, place};
 use huxflux_git::Git;
 use huxflux_testkit::{
-    version_control::{Place, change, write},
+    version_control::{change, write},
     version_control_suite,
 };
-use huxflux_vcs::{ChangeKind, NewWorkspace, PlainFolder, Systems, VersionControl, Workspace};
+use huxflux_vcs::{ChangeKind, PlainFolder, Systems, VersionControl, Workspace};
 use tokio::{fs, process::Command};
-
-async fn git(folder: &Path, arguments: &[&str]) -> String {
-    let output = Command::new("git").current_dir(folder).args(arguments).output().await.unwrap();
-    assert!(output.status.success(), "{arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
-    String::from_utf8(output.stdout).unwrap().trim_end().to_owned()
-}
-
-async fn commit_all(folder: &Path) -> String {
-    git(folder, &["add", "--all"]).await;
-    let who = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
-    let commit = ["commit", "--quiet", "--allow-empty", "--message", "work"];
-    git(folder, &[&who[..], &commit].concat()).await;
-    git(folder, &["rev-parse", "HEAD"]).await
-}
-
-async fn make(folder: PathBuf) {
-    git(&folder, &["init", "--quiet", "--initial-branch=main"]).await;
-    commit_all(&folder).await;
-}
-
-async fn place() -> Place<Git> {
-    Place::new(Git, make).await
-}
-
-fn from(repository: &Path, line: &str, base: Option<&str>) -> NewWorkspace {
-    let line = Some(line.to_owned());
-    NewWorkspace { repository: repository.to_owned(), line, base: base.map(Into::into) }
-}
-
-/// A copy of the repository, as if it had been downloaded.
-async fn downloaded(place: &Place<Git>) -> PathBuf {
-    let copy = place.repository.with_file_name("copy");
-    Git.download(&place.repository.to_string_lossy(), &copy).await.unwrap();
-    copy
-}
-
-async fn head(workspace: &Workspace) -> String {
-    git(&workspace.folder, &["rev-parse", "HEAD"]).await
-}
-
-async fn line(workspace: &Workspace) -> (Option<String>, Option<String>) {
-    let line = Git.current_line(workspace).await.unwrap();
-    (line.name, line.operation)
-}
 
 version_control_suite!(place);
 

@@ -73,6 +73,17 @@ async fn other_files_and_reading_do_not_count() {
 }
 
 #[tokio::test]
+async fn a_star_stands_for_everything_directly_in_a_folder() {
+    let (_top, folder) = place();
+    let watcher = Watcher::new();
+    let watch = on(&watcher, &folder.join("*")).await;
+    fs::create_dir(folder.join("new")).await.unwrap();
+    assert!(is_woken(&watch).await);
+    fs::write(folder.join("new/deeper"), "1").await.unwrap();
+    assert!(stays_quiet(&watch).await);
+}
+
+#[tokio::test]
 async fn a_folder_can_appear_and_come_back_later() {
     let (_top, top) = place();
     let file = top.join("a/b/file");

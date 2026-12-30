@@ -2,6 +2,7 @@
 
 use std::{
     future::{Future, pending},
+    path::PathBuf,
     pin::Pin,
     sync::{Arc, Mutex, Weak},
     time::Duration,
@@ -13,6 +14,7 @@ use huxflux_protocol::{
     AGENT_SETTINGS, AgentSettings, Outcome, StartTurn, TURN_ASKED, TURN_ENTRY, TURN_WITHDRAWN, TurnAsked,
     TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
 };
+use jiff::Timestamp;
 use serde_json::{Value, json};
 use tokio::{
     sync::mpsc,
@@ -41,6 +43,7 @@ pub(crate) struct Agent {
 
 struct Turn {
     id: TurnId,
+    folder: PathBuf,
     stop: CancellationToken,
     /// Set once it has been asked to stop. Then the program is ended.
     stop_by: Option<Instant>,
@@ -150,7 +153,9 @@ impl Agent {
                 return self.tools.reply(command, Err::<(), _>(error)).await;
             }
         };
-        self.turn = Some(Turn { id: start.turn, stop, stop_by: None });
+        let folder = PathBuf::from(&start.folder);
+        self.tools.work.began(&folder, Timestamp::now());
+        self.turn = Some(Turn { id: start.turn, folder, stop, stop_by: None });
         // Before the message, so that a crash here can't make the agent do it twice.
         let started = TurnStarted { session: Some(session.id().into()) };
         self.tools.buffer.add(Write::Started { command, turn: start.turn, started }).await?;
@@ -266,8 +271,9 @@ impl Agent {
 
     async fn end(&mut self, outcome: Outcome) -> Result<()> {
         self.idle_since = Instant::now();
-        let Some(Turn { id, .. }) = self.turn.take() else { return Ok(()) };
+        let Some(Turn { id, folder, .. }) = self.turn.take() else { return Ok(()) };
         self.forget(id);
+        self.tools.work.ended(&folder, Timestamp::now());
         self.tools.buffer.add(Write::Ended(TurnEnded { turn: id, outcome })).await
     }
 

@@ -33,11 +33,11 @@ pub(crate) async fn line_files(folder: &Path) -> Result<Vec<PathBuf>> {
 }
 
 /// A worktree has a folder of its own for this, inside the repository.
-async fn own_files(folder: &Path) -> Result<PathBuf> {
+pub(crate) async fn own_files(folder: &Path) -> Result<PathBuf> {
     Ok(git(folder, &["rev-parse", "--absolute-git-dir"], LOCAL).await?.text().into())
 }
 
-async fn checked_out(folder: &Path) -> Result<Option<String>> {
+pub(crate) async fn checked_out(folder: &Path) -> Result<Option<String>> {
     let answer = ask(folder, &["symbolic-ref", "--quiet", "HEAD"], LOCAL).await?;
     match (answer.succeeded, answer.problem.is_empty()) {
         (true, _) => Ok(Some(short(&answer.text()))),

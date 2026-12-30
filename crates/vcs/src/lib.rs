@@ -7,7 +7,7 @@ mod vcs_tree;
 
 pub use vcs_folder::PlainFolder;
 pub use vcs_standard::{
-    Capability, Change, ChangeKind, CurrentLine, Description, Lines, NewWorkspace, Revision, State,
-    VersionControl, Workspace, count_lines, is_within,
+    Beginning, Capability, Change, ChangeKind, CurrentLine, Description, Lines, NewWorkspace, Published,
+    Revision, State, VersionControl, Workspace, count_lines, is_within,
 };
 pub use vcs_systems::Systems;

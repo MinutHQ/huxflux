@@ -5,7 +5,7 @@ use std::{collections::BTreeSet, path::Path};
 use huxflux_kernel::{CommandId, Error, Result, Service, SpoolId, TurnId, WorkspaceId};
 use huxflux_protocol::{
     COMMAND_DONE, COMMAND_FAILED, Failure, RUNNING, RunnerEvent, Running, TURN_ENDED, TURN_TEXT, TurnEnded,
-    TurnStarted, TurnText, WORKSPACE_LINE, WorkspaceLine,
+    TurnStarted, TurnText, WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceLine, WorkspacePublished,
 };
 use rusqlite::Connection;
 use serde::Serialize;
@@ -51,6 +51,7 @@ pub(crate) enum Write {
     Ended(TurnEnded),
     /// Skipped if the hub was told the same before.
     Line(WorkspaceLine),
+    Published(WorkspacePublished),
     Running,
 }
 
@@ -246,6 +247,14 @@ impl Writer {
                 let data = serde_json::to_string(&line)?;
                 if runner_store::save_line(&self.connection, line.workspace, &data)? {
                     self.add(WORKSPACE_LINE, None, &line)?;
+                }
+                Ok(())
+            }
+            Write::Published(work) => {
+                let is_empty = work.other_lines.is_empty() && work.published.is_empty();
+                let data = if is_empty { None } else { Some(serde_json::to_string(&work)?) };
+                if runner_store::save_published(&self.connection, work.workspace, data.as_deref())? {
+                    self.add(WORKSPACE_PUBLISHED, None, &work)?;
                 }
                 Ok(())
             }

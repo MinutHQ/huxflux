@@ -11,8 +11,9 @@ pub use runner::{
 };
 pub use runner_work::{
     AGENT_SETTINGS, AGENT_TOKEN, ANSWER, AgentSettings, AgentToken, Failure, GiveAnswer, HARNESSES, Input,
-    KnownHarness, KnownHarnesses, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, REMOVE_WORKSPACE, RUNNING,
-    RemoveWorkspace, RepositorySource, Running, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn,
-    StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry,
-    TurnStarted, TurnText, TurnWithdrawn, WORKSPACE_LINE, WorkspaceLine, WorkspacePrepared,
+    KnownHarness, KnownHarnesses, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, Published, REMOVE_WORKSPACE,
+    RUNNING, RemoveWorkspace, RepositorySource, Running, SEND_INPUT, START_TURN, STOP_TURN, SendInput,
+    StartTurn, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT, TURN_WITHDRAWN, TurnAsked, TurnEnded,
+    TurnEntry, TurnStarted, TurnText, TurnWithdrawn, WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceLine,
+    WorkspacePrepared, WorkspacePublished,
 };

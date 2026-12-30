@@ -21,6 +21,8 @@ pub const TURN_WITHDRAWN: &str = "turn.withdrawn";
 pub const TURN_ENDED: &str = "turn.ended";
 /// What a workspace is on now, such as a branch.
 pub const WORKSPACE_LINE: &str = "workspace.line";
+/// What was sent from a workspace to where others see it, such as by a push.
+pub const WORKSPACE_PUBLISHED: &str = "workspace.published";
 /// What an agent can be set to and what applies. Sent when its program starts, and after every change.
 pub const AGENT_SETTINGS: &str = "agent.settings";
 /// The hash of the token that an agent's program gets for the hub's tools. Sent before the program has it.
@@ -69,6 +71,25 @@ pub struct WorkspaceLine {
     pub line: Option<String>,
     /// Why the work is away from this line for a moment, in the version control system's own word.
     pub operation: Option<String>,
+}
+
+/// Content of `workspace.published`: everything the machine still knows of. The hub also keeps what was in earlier ones.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkspacePublished {
+    pub workspace: WorkspaceId,
+    /// The lines of other folders that the agent made for the same repository.
+    pub other_lines: Vec<String>,
+    pub published: Vec<Published>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Published {
+    /// Without a password.
+    pub address: String,
+    /// Its name at that address.
+    pub line: Option<String>,
+    /// What the line pointed to each time, newest first.
+    pub commits: Vec<String>,
 }
 
 /// Succeeds if there is nothing to remove. Fails if changes would be lost and `discard_changes` is false.

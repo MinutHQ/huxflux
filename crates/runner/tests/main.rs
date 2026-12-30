@@ -10,6 +10,7 @@
 mod connection;
 mod hux;
 mod lines;
+mod published;
 mod support;
 mod tools;
 mod turns;

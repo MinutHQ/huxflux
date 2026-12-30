@@ -11,7 +11,7 @@ use tokio::fs;
 
 use crate::{
     runner_commands::{Tools, lock},
-    runner_lines::Lines,
+    runner_lines::{Followed, Lines},
     runner_store::{self, KnownWorkspace},
     runner_systems::built_in,
 };
@@ -35,7 +35,8 @@ impl Workspaces {
         for (id, KnownWorkspace { system, folder }) in known {
             // Fails if a plugin with this system was removed.
             if let Ok(system) = self.systems.named(&system) {
-                self.lines.follow(id, system, Workspace { folder, notes: self.notes(id) });
+                let workspace = Workspace { folder, notes: self.notes(id) };
+                self.lines.follow(Followed { id, system, workspace });
             }
         }
     }
@@ -80,8 +81,9 @@ impl Workspaces {
     ) -> Result<WorkspacePrepared> {
         let folder = workspace.folder.to_string_lossy().into_owned();
         // Before the reply, so that nobody sees a workspace that is ready but on the wrong line.
-        self.lines.report(id, system.as_ref(), &workspace).await?;
-        self.lines.follow(id, system, workspace);
+        let followed = Followed { id, system, workspace };
+        self.lines.report(followed.clone()).await?;
+        self.lines.follow(followed);
         Ok(WorkspacePrepared { folder })
     }
 
@@ -92,6 +94,7 @@ impl Workspaces {
         self.systems.named(&system)?.remove_workspace(&workspace, remove.discard_changes).await?;
         self.tools.buffer.ask(move |connection| runner_store::forget_workspace(connection, id)).await?;
         self.lines.forget(id);
+        self.tools.work.forget(&workspace.folder);
         Ok(())
     }
 

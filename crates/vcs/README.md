@@ -6,7 +6,7 @@ The standard for version control, and plain folders. The runner uses only this, 
 
 | Item | What it is |
 |---|---|
-| `VersionControl` | What a system must be able to do: download, fetch, create and remove workspaces, state, changes and the current line |
+| `VersionControl` | What a system must be able to do: download, fetch, create and remove workspaces, state, changes, the current line and what was published |
 | `Capability` | What a system can do beyond that. Ask for this instead of for its name. |
 | `Systems` | The systems on this machine. Finds the right one for a folder. |
 | `PlainFolder` | A folder without version control, compared with a copy made at the start |
@@ -26,4 +26,5 @@ If a system can't follow the standard, change the standard and check that the ot
 - The user's own folder is used as it is and never deleted. A folder may be deleted only if the notes say that we made it.
 - A `Revision` means something only to the system it came from.
 - The current line is known only from `current_line`. `line_files` says when to read it again.
+- `published` holds only what was sent from this workspace, also when others send work from the same repository. An address never holds a password.
 - Creating and removing can be repeated after a crash.

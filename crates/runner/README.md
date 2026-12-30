@@ -2,7 +2,7 @@
 
 Runs agents and their workspaces on one machine: a laptop, a server or a sandbox. It decides nothing about the product, and agents keep working while the hub is away.
 
-**Owns:** agent programs, workspace folders, reporting which line each workspace is on, and the buffer of events that the hub may not have saved yet.
+**Owns:** agent programs, workspace folders, reporting which line each workspace is on and what was published from it, and the buffer of events that the hub may not have saved yet.
 
 **Public surface**
 
@@ -39,6 +39,8 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **The line of every workspace is always followed,** also of idle ones, by one task that watches, reads and waits. Prepared workspaces get theirs before they are ready.
 - **The hub is told about a line once.** What it was told is saved together with the event, so a change while the runner was off is found at the next start.
 - A line that can't be read stays as it was. Reading is tried again every 5 seconds, unless the workspace is gone. The same goes for machines that can't watch files.
+- **What was published is reported like the line:** the whole list, only when it changed. It is read again after a push, after a change of line and after every turn, because a push to another name changes no file that is watched.
+- **A folder that an agent made next to its workspace counts as its work.** Nothing says who made it, so it must have appeared during a turn of that agent. It must also start from the agent's work, or no other agent may have been working in that repository. Otherwise it belongs to nobody.
 - The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
 
 ## Files

@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{NewWorkspace, Revision, State, Workspace};
@@ -20,6 +23,9 @@ struct Notes {
     line: Option<String>,
     start: Start,
     ready: bool,
+    /// Work from before this belongs to someone else.
+    #[serde(default)]
+    since_s: u64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -43,8 +49,14 @@ pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<
         check_line(repository, line).await?;
     }
     let start = find_start(repository, new.base.as_deref()).await?;
-    let notes =
-        Notes { own: true, repository: repository.clone(), line: new.line.clone(), start, ready: false };
+    let notes = Notes {
+        own: true,
+        repository: repository.clone(),
+        line: new.line.clone(),
+        start,
+        ready: false,
+        since_s: now_s(),
+    };
     save_notes(workspace, &notes).await?;
 
     let folder = workspace.folder.to_string_lossy();
@@ -69,7 +81,14 @@ pub(crate) async fn use_folder(workspace: &Workspace) -> Result<()> {
     }
     let commit = commit(&workspace.folder, "HEAD").await?.ok_or_else(|| no_start("HEAD"))?;
     let start = Start { branch: None, commit };
-    let notes = Notes { own: false, repository: workspace.folder.clone(), line: None, start, ready: true };
+    let notes = Notes {
+        own: false,
+        repository: workspace.folder.clone(),
+        line: None,
+        start,
+        ready: true,
+        since_s: now_s(),
+    };
     save_notes(workspace, &notes).await
 }
 
@@ -105,6 +124,15 @@ pub(crate) async fn state(workspace: &Workspace) -> Result<State> {
     let shared = ask(folder, &["merge-base", &revision, from], LOCAL).await?;
     let base = if shared.succeeded { shared.text() } else { notes.start.commit };
     Ok(State { revision: Revision(revision), base: Revision(base), clean: status.clean })
+}
+
+/// Git saves times in whole seconds too.
+fn now_s() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs())
+}
+
+pub(crate) async fn since_s(workspace: &Workspace) -> Result<u64> {
+    Ok(read_notes(workspace).await?.map_or(0, |notes| notes.since_s))
 }
 
 struct Status {

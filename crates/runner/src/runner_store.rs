@@ -1,11 +1,15 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, ensure};
 use huxflux_kernel::{CommandId, SpoolId, WorkspaceId};
 use huxflux_protocol::RunnerEvent;
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
-const VERSION: u32 = 1;
+const MIGRATIONS: [&str; 2] =
+    [include_str!("../migrations/0001_runner.sql"), include_str!("../migrations/0002_published.sql")];
 
 #[derive(Clone)]
 pub(crate) struct KnownWorkspace {
@@ -21,17 +25,20 @@ pub(crate) fn open(path: &Path) -> anyhow::Result<Connection> {
     connection.pragma_update(None, "journal_mode", "WAL").with_context(open)?;
     // After a power failure the hub would otherwise know events that this machine has forgotten.
     connection.pragma_update(None, "synchronous", "FULL")?;
+    connection.pragma_update(None, "foreign_keys", true)?;
     let tx = connection.transaction()?;
-    let version: u32 = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    ensure!(version <= VERSION, "{} was made by a newer version of Huxflux", path.display());
+    let version: usize = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    ensure!(version <= MIGRATIONS.len(), "{} was made by a newer version of Huxflux", path.display());
+    for migration in MIGRATIONS.iter().skip(version) {
+        tx.execute_batch(migration)?;
+    }
     if version == 0 {
-        tx.execute_batch(include_str!("../migrations/0001_runner.sql"))?;
         tx.execute(
             "INSERT INTO runner_buffer (only_one, id) VALUES (1, ?1)",
             [SpoolId::generate().to_string()],
         )?;
-        tx.pragma_update(None, "user_version", VERSION)?;
     }
+    tx.pragma_update(None, "user_version", MIGRATIONS.len())?;
     tx.commit()?;
     Ok(connection)
 }
@@ -138,6 +145,48 @@ pub(crate) fn workspaces(connection: &Connection) -> rusqlite::Result<Vec<(Works
 pub(crate) fn save_line(connection: &Connection, id: WorkspaceId, line: &str) -> rusqlite::Result<bool> {
     let sql = "UPDATE runner_workspaces SET line = ?2 WHERE id = ?1 AND line IS NOT ?2";
     Ok(connection.prepare_cached(sql)?.execute(params![id.to_string(), line])? > 0)
+}
+
+/// Like `save_line`. Without anything published, only a change is reported.
+pub(crate) fn save_published(
+    connection: &Connection,
+    id: WorkspaceId,
+    published: Option<&str>,
+) -> rusqlite::Result<bool> {
+    let sql = "UPDATE runner_workspaces SET published = ?2 WHERE id = ?1 AND published IS NOT ?2";
+    Ok(connection.prepare_cached(sql)?.execute(params![id.to_string(), published])? > 0)
+}
+
+pub(crate) fn extra_folders(connection: &Connection, id: WorkspaceId) -> rusqlite::Result<Vec<PathBuf>> {
+    let sql = "SELECT folder FROM runner_extra_folders WHERE workspace = ?1 ORDER BY folder";
+    let read = |row: &Row<'_>| Ok(PathBuf::from(row.get::<_, String>(0)?));
+    connection.prepare_cached(sql)?.query_map([id.to_string()], read)?.collect()
+}
+
+/// Every folder whose work belongs to some workspace.
+pub(crate) fn known_folders(connection: &Connection) -> rusqlite::Result<HashSet<PathBuf>> {
+    let sql = "SELECT folder FROM runner_workspaces UNION SELECT folder FROM runner_extra_folders";
+    let read = |row: &Row<'_>| Ok(PathBuf::from(row.get::<_, String>(0)?));
+    connection.prepare_cached(sql)?.query_map([], read)?.collect()
+}
+
+pub(crate) fn add_extra_folder(
+    connection: &Connection,
+    id: WorkspaceId,
+    folder: &Path,
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "INSERT INTO runner_extra_folders (folder, workspace) SELECT ?2, id FROM runner_workspaces
+         WHERE id = ?1 ON CONFLICT DO NOTHING",
+        params![id.to_string(), folder.to_string_lossy()],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn forget_extra_folder(connection: &Connection, folder: &Path) -> rusqlite::Result<()> {
+    let sql = "DELETE FROM runner_extra_folders WHERE folder = ?1";
+    connection.execute(sql, [folder.to_string_lossy()])?;
+    Ok(())
 }
 
 pub(crate) fn forget_workspace(connection: &Connection, id: WorkspaceId) -> rusqlite::Result<()> {

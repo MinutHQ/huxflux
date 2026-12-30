@@ -1303,6 +1303,46 @@
           }
         }
       }
+    },
+    "/v1/workspaces/{id}/work": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "List every line that work in the workspace was on, and what was sent from it to other places.",
+        "operationId": "work",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Work"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2090,6 +2130,43 @@
       "ProjectId": {
         "type": "string",
         "pattern": "^prj_[0-9a-f]{32}$"
+      },
+      "Publication": {
+        "type": "object",
+        "description": "Work that was sent to a line at an address, such as by a push.",
+        "required": [
+          "address",
+          "commits",
+          "first_at_ms",
+          "last_at_ms"
+        ],
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "commits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the line pointed to each time, oldest first."
+          },
+          "first_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its name there, which can differ from the one in the workspace."
+          }
+        }
       },
       "Question": {
         "type": "object",
@@ -3013,6 +3090,45 @@
           }
         }
       },
+      "Snapshot_Work": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Everything that happened in a workspace so far, not only what is there now.",
+            "required": [
+              "lines",
+              "published"
+            ],
+            "properties": {
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Every line it was on, oldest first. Includes those of other folders that the agent made."
+              },
+              "published": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Publication"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Workspace": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -3129,6 +3245,29 @@
       "TurnId": {
         "type": "string",
         "pattern": "^trn_[0-9a-f]{32}$"
+      },
+      "Work": {
+        "type": "object",
+        "description": "Everything that happened in a workspace so far, not only what is there now.",
+        "required": [
+          "lines",
+          "published"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every line it was on, oldest first. Includes those of other folders that the agent made."
+          },
+          "published": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Publication"
+            }
+          }
+        }
       },
       "Workspace": {
         "type": "object",

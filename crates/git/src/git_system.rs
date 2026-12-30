@@ -6,7 +6,8 @@ use std::{
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{
-    Capability, Change, CurrentLine, Description, NewWorkspace, Revision, State, VersionControl, Workspace,
+    Beginning, Capability, Change, CurrentLine, Description, NewWorkspace, Published, Revision, State,
+    VersionControl, Workspace,
 };
 use tokio::fs;
 
@@ -14,7 +15,8 @@ use crate::{
     git_changes::changes,
     git_command::{LOCAL, NETWORK, ask, git},
     git_line::{current_line, line_files},
-    git_workspace::{create, remove, state, use_folder},
+    git_published::{beginning, other_folders, published, published_files},
+    git_workspace::{create, remove, since_s, state, use_folder},
 };
 
 pub struct Git;
@@ -26,7 +28,7 @@ impl VersionControl for Git {
             name: "git",
             title: "Git",
             line_word: Some("branch"),
-            capabilities: &[Capability::Lines, Capability::Download],
+            capabilities: &[Capability::Lines, Capability::Download, Capability::Publish],
         }
     }
 
@@ -95,6 +97,32 @@ impl VersionControl for Git {
         } else {
             Ok(vec![workspace.folder.join(".git")])
         }
+    }
+
+    async fn published(&self, workspace: &Workspace) -> Result<Vec<Published>> {
+        self.check(workspace).await?;
+        published(&workspace.folder, since_s(workspace).await?).await
+    }
+
+    async fn published_files(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {
+        if self.detect(&workspace.folder).await? {
+            published_files(&workspace.folder, since_s(workspace).await?).await
+        } else {
+            Ok(Vec::new())
+        }
+    }
+
+    async fn other_folders(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {
+        self.check(workspace).await?;
+        other_folders(&workspace.folder).await
+    }
+
+    async fn beginning(&self, workspace: &Workspace, folder: &Path) -> Result<Option<Beginning>> {
+        self.check(workspace).await?;
+        if !self.detect(folder).await? {
+            return Ok(None);
+        }
+        beginning(&workspace.folder, since_s(workspace).await?, folder).await
     }
 
     async fn changes(

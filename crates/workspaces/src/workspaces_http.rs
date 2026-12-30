@@ -11,7 +11,7 @@ use crate::{
         add_repository::add_repository, remove_workspace::remove_workspace,
         set_repository_folder::set_repository_folder,
     },
-    workspaces_model::{Repository, Workspace},
+    workspaces_model::{Repository, Work, Workspace},
     workspaces_queries,
 };
 
@@ -21,6 +21,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(set_folder))
         .routes(routes!(list))
         .routes(routes!(get))
+        .routes(routes!(work))
         .routes(routes!(remove))
 }
 
@@ -89,6 +90,18 @@ async fn get(State(web): State<Web>, Id(id): Id<WorkspaceId>) -> Result<Json<Sna
     web.read(move |connection| {
         workspaces_queries::workspace(connection, id)?
             .ok_or_else(|| Error::not_found("workspace_not_found", "There is no such workspace."))
+    })
+    .await
+}
+
+/// List every line that work in the workspace was on, and what was sent from it to other places.
+#[utoipa::path(get, path = "/v1/workspaces/{id}/work", tag = "workspaces",
+    params(("id" = WorkspaceId, Path)), responses((status = 200, body = Snapshot<Work>)))]
+async fn work(State(web): State<Web>, Id(id): Id<WorkspaceId>) -> Result<Json<Snapshot<Work>>, Failed> {
+    web.read(move |connection| {
+        workspaces_queries::workspace(connection, id)?
+            .ok_or_else(|| Error::not_found("workspace_not_found", "There is no such workspace."))?;
+        workspaces_queries::work_in(connection, id)
     })
     .await
 }

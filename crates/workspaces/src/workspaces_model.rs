@@ -64,6 +64,26 @@ pub struct Workspace {
     pub failure: Option<Failure>,
 }
 
+/// Everything that happened in a workspace so far, not only what is there now.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Work {
+    /// Every line it was on, oldest first. Includes those of other folders that the agent made.
+    pub lines: Vec<String>,
+    pub published: Vec<Publication>,
+}
+
+/// Work that was sent to a line at an address, such as by a push.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Publication {
+    pub address: String,
+    /// Its name there, which can differ from the one in the workspace.
+    pub line: Option<String>,
+    /// What the line pointed to each time, oldest first.
+    pub commits: Vec<String>,
+    pub first_at_ms: i64,
+    pub last_at_ms: i64,
+}
+
 /// Without a repository, it is an empty folder.
 #[derive(Clone, Debug, Default)]
 pub struct NewWorkspace {

@@ -20,6 +20,7 @@ use crate::{
     runner_agents::{Agents, Job},
     runner_buffer::{Buffer, BufferService, Write},
     runner_hux::{Hux, prepare},
+    runner_work::Work,
     runner_workspaces::Workspaces,
 };
 
@@ -75,6 +76,7 @@ pub struct Runner {
 pub(crate) struct Tools {
     pub(crate) buffer: Buffer,
     pub(crate) setup: Setup,
+    pub(crate) work: Work,
     /// Commands whose result is not saved yet.
     working_on: Mutex<HashSet<CommandId>>,
 }
@@ -137,7 +139,7 @@ impl Runner {
             prepare(&setup.home, hux).context("prepare the tools of agents")?;
         }
         let known = service.workspaces()?;
-        let tools = Arc::new(Tools { buffer, setup, working_on: Mutex::default() });
+        let tools = Arc::new(Tools { buffer, setup, work: Work::default(), working_on: Mutex::default() });
         let runner = Self {
             agents: Arc::new(Agents::new(Arc::clone(&tools))),
             workspaces: Arc::new(Workspaces::new(Arc::clone(&tools))),

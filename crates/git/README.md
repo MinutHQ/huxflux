@@ -13,8 +13,11 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 - Removing a workspace keeps its branch if it has commits.
 - An existing branch is never taken over.
 - The current branch comes from `HEAD`, which every way of renaming or switching replaces. During a rebase it is the branch that Git will return to.
+- What was pushed comes from the logs of the remotes' branches, where Git notes every push, whichever program did it. A push belongs to the worktree where the commit was made, or that has the branch checked out.
 
 ## Quirks
+
+- A push to an address that isn't one of the repository's remotes leaves no trace. Neither does one from a clone that follows a single branch, or with logs turned off.
 
 - Only a rebase keeps its branch. During `git bisect` there is no current branch.
 - Git's newer storage format, `reftable`, keeps `HEAD` in another file. It is watched too, but not tested.

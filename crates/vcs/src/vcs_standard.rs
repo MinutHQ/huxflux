@@ -48,6 +48,28 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Lines))
     }
 
+    /// What was sent elsewhere from this workspace, by any program, since it was made. Leaves out the work of others,
+    /// also if it was sent from the same repository. An address holds no password.
+    async fn published(&self, _workspace: &Workspace) -> Result<Vec<Published>> {
+        Err(self.missing(Capability::Publish))
+    }
+
+    /// Like `line_files`, for `published`. It may miss work that was sent to a line with an unusual name, so read it
+    /// again when the agent stops working too.
+    async fn published_files(&self, _workspace: &Workspace) -> Result<Vec<PathBuf>> {
+        Err(self.missing(Capability::Publish))
+    }
+
+    /// Other folders with work from the same repository, except the repository's own.
+    async fn other_folders(&self, _workspace: &Workspace) -> Result<Vec<PathBuf>> {
+        Err(self.missing(Capability::Publish))
+    }
+
+    /// How the work in one of the `other_folders` began. Missing if this isn't known.
+    async fn beginning(&self, _workspace: &Workspace, _folder: &Path) -> Result<Option<Beginning>> {
+        Err(self.missing(Capability::Publish))
+    }
+
     /// How the files differ from `base`, sorted by path. `paths` are files or folders to limit it to.
     async fn changes(
         &self,
@@ -83,6 +105,8 @@ pub enum Capability {
     /// Work can have a name of its own, such as a branch.
     Lines,
     Download,
+    /// Work can be sent to another place, where others see it.
+    Publish,
 }
 
 /// Where a workspace is.
@@ -124,6 +148,24 @@ pub struct CurrentLine {
     pub name: Option<String>,
     /// Why the work is away from this line for a moment, such as `rebase`.
     pub operation: Option<String>,
+}
+
+/// Work that is on one line at one address.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Published {
+    pub address: String,
+    /// Its name there, which can differ from the one here.
+    pub line: Option<String>,
+    /// What the line pointed to each time, newest first. Not every revision in between.
+    pub revisions: Vec<Revision>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Beginning {
+    /// In whole seconds, because some systems save no more.
+    pub at_ms: i64,
+    /// It is inside the workspace, or started from work that was made there.
+    pub from_here: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

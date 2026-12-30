@@ -13,7 +13,8 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `remove_workspace` | Unsaved changes are kept unless the user discards them |
 | `react` | Handles what a runner says. A feature further right calls it and learns whether the state changed. |
 | `repositories`, `workspace` | Reads |
+| `work_in` | Every line the work was on, and everything that was published from it |
 
-**Events:** `repository.added`, `repository.folder_set`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.removing`, `workspace.removed`.
+**Events:** `repository.added`, `repository.folder_set`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.removing`, `workspace.removed`.
 
-**Rules:** a worker can work directly in the user's own folder, one at a time. That needs a folder on that machine, so it never applies in a sandbox. A new workspace never gets a line that another one in the repository is on. After that, the line is whatever the machine reports. A reply counts only if it answers the latest command about that workspace, from its own machine.
+**Rules:** a worker can work directly in the user's own folder, one at a time. That needs a folder on that machine, so it never applies in a sandbox. A new workspace never gets a line that another one in the repository is on. After that, the line is whatever the machine reports. Lines and published work are only added, never removed, because the machine forgets them when a branch is deleted. A reply counts only if it answers the latest command about that workspace, from its own machine.

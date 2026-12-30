@@ -17,12 +17,19 @@ pub use commands::{
     set_repository_folder::set_repository_folder,
 };
 pub use workspaces_http::routes;
-pub use workspaces_model::{NewWorkspace, Repository, Workspace, WorkspaceState};
-pub use workspaces_queries::{repositories, workspace, workspaces};
+pub use workspaces_model::{NewWorkspace, Publication, Repository, Work, Workspace, WorkspaceState};
+pub use workspaces_queries::{repositories, work_in, workspace, workspaces};
 pub use workspaces_reactions::react;
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "workspaces",
-    version: 1,
-    sql: include_str!("../migrations/0001_workspaces.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 1,
+        sql: include_str!("../migrations/0001_workspaces.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 2,
+        sql: include_str!("../migrations/0002_published.sql"),
+    },
+];

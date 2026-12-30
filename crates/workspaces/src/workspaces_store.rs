@@ -4,7 +4,7 @@ use huxflux_kernel::{CommandId, MachineId, RepositoryId, Result, WorkspaceId};
 use huxflux_protocol::Failure;
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
-use crate::workspaces_model::{Repository, Workspace, WorkspaceState};
+use crate::workspaces_model::{Publication, Repository, Workspace, WorkspaceState};
 
 fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
@@ -177,4 +177,56 @@ pub(crate) fn save(connection: &Connection, workspace: &Workspace, command: Opti
         ],
     )?;
     Ok(())
+}
+
+/// False if it was known.
+pub(crate) fn add_line(connection: &Connection, id: WorkspaceId, line: &str) -> Result<bool> {
+    let sql = "INSERT INTO workspaces_lines (workspace, line) VALUES (?1, ?2) ON CONFLICT DO NOTHING";
+    Ok(connection.prepare_cached(sql)?.execute([&id.to_string(), line])? > 0)
+}
+
+pub(crate) fn lines(connection: &Connection, id: WorkspaceId) -> Result<Vec<String>> {
+    let sql = "SELECT line FROM workspaces_lines WHERE workspace = ?1 ORDER BY position";
+    let mut statement = connection.prepare_cached(sql)?;
+    Ok(statement.query_map([id.to_string()], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
+}
+
+/// False if it was known.
+pub(crate) fn add_published(
+    connection: &Connection,
+    id: WorkspaceId,
+    address: &str,
+    line: Option<&str>,
+    commit: &str,
+    at_ms: i64,
+) -> Result<bool> {
+    let added = connection
+        .prepare_cached(
+            "INSERT INTO workspaces_published (workspace, address, line, revision, at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING",
+        )?
+        .execute(params![id.to_string(), address, line.unwrap_or_default(), commit, at_ms])?;
+    Ok(added > 0)
+}
+
+pub(crate) fn published(connection: &Connection, id: WorkspaceId) -> Result<Vec<Publication>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT address, line, revision, at_ms FROM workspaces_published WHERE workspace = ?1
+         ORDER BY address, line, position",
+    )?;
+    let mut rows = statement.query([id.to_string()])?;
+    let mut all: Vec<Publication> = Vec::new();
+    while let Some(row) = rows.next()? {
+        let (address, line, at_ms): (String, String, i64) = (row.get(0)?, row.get(1)?, row.get(3)?);
+        let line = (!line.is_empty()).then_some(line);
+        let last = all.last_mut().filter(|last| last.address == address && last.line == line);
+        if let Some(last) = last {
+            last.commits.push(row.get(2)?);
+            last.last_at_ms = at_ms;
+        } else {
+            let commits = vec![row.get(2)?];
+            all.push(Publication { address, line, commits, first_at_ms: at_ms, last_at_ms: at_ms });
+        }
+    }
+    Ok(all)
 }

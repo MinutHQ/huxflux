@@ -2,122 +2,106 @@
 
 use std::{
     collections::HashMap,
-    future::pending,
+    path::PathBuf,
     sync::{Arc, Mutex},
-    time::Duration,
 };
 
+use async_trait::async_trait;
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::WorkspaceLine;
 use huxflux_vcs::{Capability, CurrentLine, VersionControl, Workspace};
-use huxflux_watcher::Watch;
-use tokio::{
-    sync::Semaphore,
-    time::{sleep, timeout},
-};
+use tokio::sync::{Notify, Semaphore, SemaphorePermit};
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::{
     runner_buffer::Write,
     runner_commands::{Tools, lock},
+    runner_follow::{Subject, follow},
+    runner_published::PublishedFrom,
 };
 
-/// One operation often changes several files, and a rebase changes one of them for every commit.
-const PAUSE: Duration = Duration::from_millis(50);
-/// When reading failed, or this machine can't watch files.
-const AGAIN: Duration = Duration::from_secs(5);
 const READS_AT_ONCE: usize = 4;
 
 pub(crate) struct Lines {
-    reader: Arc<Reader>,
-    followed: Mutex<HashMap<WorkspaceId, AbortOnDropHandle<()>>>,
+    tools: Arc<Tools>,
+    reads: Arc<Reads>,
+    followed: Mutex<HashMap<WorkspaceId, Vec<AbortOnDropHandle<()>>>>,
 }
 
-struct Reader {
+pub(crate) struct Reads(Semaphore);
+
+/// A workspace, and the system that knows about it.
+#[derive(Clone)]
+pub(crate) struct Followed {
+    pub(crate) id: WorkspaceId,
+    pub(crate) system: Arc<dyn VersionControl>,
+    pub(crate) workspace: Workspace,
+}
+
+struct LineOf {
+    of: Followed,
     tools: Arc<Tools>,
-    reads: Semaphore,
+    reads: Arc<Reads>,
+}
+
+impl Reads {
+    pub(crate) async fn place(&self) -> Result<SemaphorePermit<'_>> {
+        self.0.acquire().await.map_err(Error::internal)
+    }
 }
 
 impl Lines {
     pub(crate) fn new(tools: Arc<Tools>) -> Self {
-        let reader = Reader { tools, reads: Semaphore::new(READS_AT_ONCE) };
-        Self { reader: Arc::new(reader), followed: Mutex::default() }
+        let reads = Arc::new(Reads(Semaphore::new(READS_AT_ONCE)));
+        Self { tools, reads, followed: Mutex::default() }
     }
 
-    pub(crate) async fn report(
-        &self,
-        id: WorkspaceId,
-        system: &dyn VersionControl,
-        workspace: &Workspace,
-    ) -> Result<()> {
-        self.reader.report(id, system, workspace).await
+    pub(crate) async fn report(&self, of: Followed) -> Result<()> {
+        self.line_of(of).report().await
     }
 
     /// Replaces an earlier task for the same workspace.
-    pub(crate) fn follow(&self, id: WorkspaceId, system: Arc<dyn VersionControl>, workspace: Workspace) {
-        if !system.can(Capability::Lines) {
-            return;
+    pub(crate) fn follow(&self, of: Followed) {
+        let (id, mut tasks) = (of.id, Vec::new());
+        let watcher = &self.tools.setup.watcher;
+        if of.system.can(Capability::Lines) {
+            let (line, watcher) = (self.line_of(of.clone()), watcher.clone());
+            tasks.push(tokio::spawn(async move { follow(&line, &watcher, Arc::new(Notify::new())).await }));
         }
-        let reader = Arc::clone(&self.reader);
-        let task = tokio::spawn(async move { reader.follow(id, system.as_ref(), &workspace).await });
-        lock(&self.followed).insert(id, AbortOnDropHandle::new(task));
+        if of.system.can(Capability::Publish) {
+            let after_turns = self.tools.work.after_turns(&of.workspace.folder);
+            let published = PublishedFrom::new(of, Arc::clone(&self.tools), Arc::clone(&self.reads));
+            let watcher = watcher.clone();
+            tasks.push(tokio::spawn(async move { follow(&published, &watcher, after_turns).await }));
+        }
+        lock(&self.followed).insert(id, tasks.into_iter().map(AbortOnDropHandle::new).collect());
     }
 
     pub(crate) fn forget(&self, id: WorkspaceId) {
         lock(&self.followed).remove(&id);
     }
+
+    fn line_of(&self, of: Followed) -> LineOf {
+        LineOf { of, tools: Arc::clone(&self.tools), reads: Arc::clone(&self.reads) }
+    }
 }
 
-impl Reader {
-    async fn follow(&self, id: WorkspaceId, system: &dyn VersionControl, workspace: &Workspace) {
-        let mut watch = None;
-        loop {
-            // Watched before it is read, so that no change falls between the two.
-            let watched = self.watch(system, workspace).await;
-            let can_wait = watched.is_ok();
-            // The old watch is dropped only now, so that folders which both need stay watched.
-            watch = watched.ok().or(watch);
-            let read = self.report(id, system, workspace).await;
-            // A workspace that is gone keeps its last line. The watch tells if it comes back.
-            let is_settled = read.is_ok() || read.is_err_and(|error| error.code() == "workspace_missing");
-            if can_wait && is_settled {
-                changed(watch.as_ref()).await;
-            } else {
-                // Whether it was the time or a change makes no difference.
-                timeout(AGAIN, changed(watch.as_ref())).await.ok();
-            }
-            sleep(PAUSE).await;
-        }
+#[async_trait]
+impl Subject for LineOf {
+    async fn files(&self) -> Result<Vec<PathBuf>> {
+        let _place = self.reads.place().await?;
+        self.of.system.line_files(&self.of.workspace).await
     }
 
-    async fn watch(&self, system: &dyn VersionControl, workspace: &Workspace) -> Result<Watch> {
-        let files = {
-            let _place = self.reads.acquire().await.map_err(Error::internal)?;
-            system.line_files(workspace).await?
-        };
-        self.tools.setup.watcher.watch(files).await
-    }
-
-    async fn report(
-        &self,
-        id: WorkspaceId,
-        system: &dyn VersionControl,
-        workspace: &Workspace,
-    ) -> Result<()> {
+    async fn report(&self) -> Result<()> {
+        let Followed { id, system, workspace } = &self.of;
         let CurrentLine { name, operation } = if system.can(Capability::Lines) {
-            let _place = self.reads.acquire().await.map_err(Error::internal)?;
+            let _place = self.reads.place().await?;
             system.current_line(workspace).await?
         } else {
             CurrentLine::default()
         };
-        let line = WorkspaceLine { workspace: id, line: name, operation };
+        let line = WorkspaceLine { workspace: *id, line: name, operation };
         self.tools.buffer.add(Write::Line(line)).await
-    }
-}
-
-async fn changed(watch: Option<&Watch>) {
-    match watch {
-        Some(watch) => watch.changed().await,
-        None => pending().await,
     }
 }

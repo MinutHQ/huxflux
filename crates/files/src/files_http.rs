@@ -22,7 +22,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     commands::{add_part::add_part, start_upload::start_upload},
     files_disk::Files,
-    files_model::{Upload, Who, disposition, file_not_found, place},
+    files_model::{StoredFile, Upload, Who, disposition, file_not_found, place},
     files_store,
 };
 
@@ -148,21 +148,35 @@ async fn download(
 ) -> Result<Response, Failed> {
     let found = web.store.read(move |connection| files_store::file_for(connection, who, hash));
     let file = found.await?.ok_or_else(file_not_found)?;
-    let response = ServeFile::new(files.path(hash)).try_call(request).await.map_err(Error::internal)?;
-    if response.status() == StatusCode::NOT_FOUND {
-        return Err(Error::internal(anyhow::anyhow!("the content of {hash} is missing")).into());
+    let mut response = files.content(hash, request).await?;
+    make_harmless(&mut response, &file, name.as_deref())?;
+    Ok(response)
+}
+
+impl Files {
+    /// The content without a type, or the part of it that `request` asks for. The caller has checked who asks, and
+    /// adds the headers that make it safe.
+    pub async fn content(&self, hash: FileHash, request: Request) -> Result<Response> {
+        let response = ServeFile::new(self.path(hash)).try_call(request).await.map_err(Error::internal)?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(Error::internal(anyhow::anyhow!("the content of {hash} is missing")));
+        }
+        Ok(response.into_response())
     }
-    let mut response = response.into_response();
-    let shown = disposition(file.media_type.is_some(), name.as_deref());
+}
+
+/// Files come from anywhere, so nothing in the answer may run.
+fn make_harmless(response: &mut Response, file: &StoredFile, name: Option<&str>) -> Result<()> {
+    let shown = disposition(file.media_type.is_some(), name);
     let media_type = file.media_type.as_deref().unwrap_or("application/octet-stream");
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_str(media_type).map_err(Error::internal)?);
     headers.insert(CONTENT_DISPOSITION, HeaderValue::from_str(&shown).map_err(Error::internal)?);
-    // Files come from anywhere. A browser must not guess a type or run anything in them.
+    // Or a browser guesses a type.
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     headers.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static("default-src 'none'; sandbox"));
     headers.insert(REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
     // The content of an address never changes.
     headers.insert(CACHE_CONTROL, HeaderValue::from_static("private, max-age=31536000, immutable"));
-    Ok(response)
+    Ok(())
 }

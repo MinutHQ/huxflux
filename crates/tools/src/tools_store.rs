@@ -65,7 +65,9 @@ pub(crate) fn save_token_hash(connection: &Connection, agent: AgentId, hash: &st
 
 pub(crate) fn offered(connection: &Connection, role: Role) -> Result<Vec<String>> {
     let mut query =
-        connection.prepare_cached("SELECT name FROM tools_offered WHERE role = ?1 ORDER BY name")?;
+        connection.prepare_cached(
+            "SELECT name FROM tools_offered WHERE role = ?1 AND name NOT IN (SELECT name FROM tools_off) ORDER BY name",
+        )?;
     let names = query.query_map([role.as_str()], |row| row.get(0))?;
     Ok(names.collect::<rusqlite::Result<_>>()?)
 }
@@ -78,5 +80,25 @@ pub(crate) fn clear_offered(connection: &Connection) -> Result<()> {
 pub(crate) fn add_offered(connection: &Connection, role: Role, name: &str) -> Result<()> {
     let sql = "INSERT INTO tools_offered (role, name) VALUES (?1, ?2)";
     connection.execute(sql, params![role.as_str(), name])?;
+    Ok(())
+}
+
+pub(crate) fn is_off(connection: &Connection, name: &str) -> Result<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM tools_off WHERE name = ?1)";
+    Ok(connection.prepare_cached(sql)?.query_row([name], |row| row.get(0))?)
+}
+
+pub(crate) fn off(connection: &Connection) -> Result<Vec<String>> {
+    let mut query = connection.prepare_cached("SELECT name FROM tools_off")?;
+    Ok(query.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn set_off(connection: &Connection, name: &str, off: bool) -> Result<()> {
+    let sql = if off {
+        "INSERT INTO tools_off (name) VALUES (?1) ON CONFLICT DO NOTHING"
+    } else {
+        "DELETE FROM tools_off WHERE name = ?1"
+    };
+    connection.execute(sql, [name])?;
     Ok(())
 }

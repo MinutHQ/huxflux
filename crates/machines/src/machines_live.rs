@@ -19,7 +19,7 @@ use tokio::{
 const QUEUE: usize = 64;
 
 /// What machines answer with, so that clients get the same codes from every version of the runner.
-const FAILURES: [(ErrorKind, &str); 23] = [
+const FAILURES: [(ErrorKind, &str); 24] = [
     (ErrorKind::NotFound, "file_missing"),
     (ErrorKind::NotFound, "no_workspace"),
     (ErrorKind::NotFound, "workspace_missing"),
@@ -28,6 +28,7 @@ const FAILURES: [(ErrorKind, &str); 23] = [
     (ErrorKind::Invalid, "invalid_path"),
     (ErrorKind::Invalid, "not_a_folder"),
     (ErrorKind::Invalid, "not_a_file"),
+    (ErrorKind::Invalid, "too_large"),
     (ErrorKind::Invalid, "unknown_question"),
     (ErrorKind::Conflict, "limits_unavailable"),
     (ErrorKind::Conflict, "not_supported"),

@@ -2,10 +2,10 @@
 
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
-    CLOSE_TERMINAL, COMMIT_WORK, CommitWork, CommittedWork, FIND_FILES, FindFiles, LIST_FOLDER,
-    LIST_TERMINALS, ListTerminals, LiveAnswer, LiveQuestion, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE,
-    READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, TerminalPlace, WRITE_TERMINAL,
-    WorkspacePath, WorkspacePlace, WriteTerminal,
+    CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CollectFiles, CommitWork, CommittedWork, FIND_FILES,
+    FindFiles, LIST_FOLDER, LIST_TERMINALS, ListTerminals, LiveAnswer, LiveQuestion, OPEN_TERMINAL,
+    PUSH_WORK, PushedWork, READ_FILE, READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal,
+    TerminalPlace, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use crate::{
     runner_browse::{find, list, read},
+    runner_collect::collect,
     runner_commands::{Runner, failure},
     runner_terminal::Job,
 };
@@ -43,6 +44,11 @@ impl Runner {
                 let FindFiles { workspace, text, limit } = content(kind, data)?;
                 let place = self.tools.open(workspace).await?;
                 answer(find(place.system.as_ref(), &place.workspace, &text, limit).await?)
+            }
+            COLLECT_FILES => {
+                let wanted: CollectFiles = content(kind, data)?;
+                let top = self.folder(wanted.workspace).await?;
+                answer(collect(&self.tools.setup, top, wanted).await?)
             }
             COMMIT_WORK => {
                 let CommitWork { workspace, message } = content(kind, data)?;

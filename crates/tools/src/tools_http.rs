@@ -14,11 +14,12 @@ use huxflux_web::{Failed, Web};
 use serde_json::Value;
 
 use crate::{
-    commands::call_tool::call_tool,
+    commands::{call_tool::call_tool, prepare_call::prepare_call},
     tools_mcp::{self, Asked, Refusal, Request},
     tools_model::{Told, explain},
     tools_queries::authenticate,
     tools_registry::Tools,
+    tools_store,
 };
 
 /// `/v1/mcp`, where the hub's agents call their tools with their own token.
@@ -53,7 +54,10 @@ async fn serve(web: Web, tools: Arc<Tools>, headers: &HeaderMap, body: &[u8]) ->
         Asked::Discover => tools_mcp::discovered(),
         Asked::Initialize { version } => tools_mcp::initialized(version),
         Asked::Ping => Value::Object(serde_json::Map::new()),
-        Asked::List => tools_mcp::listed(tools.definitions(identity.role)),
+        Asked::List => {
+            let off = web.store.read(tools_store::off).await?;
+            tools_mcp::listed(tools.definitions(identity.role).filter(|tool| !off.contains(&tool.name)))
+        }
         Asked::Call { name, arguments } => {
             return call(web, tools, token, &request, name.clone(), arguments.clone()).await;
         }
@@ -69,7 +73,11 @@ async fn call(
     name: String,
     arguments: Value,
 ) -> Result<Response, Failed> {
-    let done = web.store.write(move |tx| call_tool(tx, &tools, &token, &name, arguments)).await;
+    let done = async {
+        let arguments = prepare_call(&web.store, &tools, &token, &name, arguments).await?;
+        web.store.write(move |tx| call_tool(tx, &tools, &token, &name, arguments)).await
+    };
+    let done = done.await;
     let told = match done {
         Ok(result) => explain(result),
         Err(error) if error.kind() == ErrorKind::Unauthenticated => return Err(error.into()),

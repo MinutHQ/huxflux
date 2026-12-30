@@ -9,6 +9,7 @@
 
 mod browse;
 mod changes;
+mod collect;
 mod connection;
 mod copies;
 mod files;

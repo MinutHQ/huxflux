@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::{Extension, Json, Router, extract::DefaultBodyLimit, middleware::from_fn_with_state};
 use huxflux_access::{Attempts, require_client};
+use huxflux_artifacts::Views;
 use huxflux_decisions::Deciders;
 use huxflux_files::Files;
 use huxflux_kernel::{Error, ErrorKind};
@@ -59,6 +60,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_agents::routes())
         .merge(huxflux_usage::routes())
         .merge(huxflux_workbench::routes())
+        .merge(huxflux_artifacts::routes())
         .merge(huxflux_pulls::routes())
         .merge(huxflux_tasks::routes())
         .merge(huxflux_trackers::routes())
@@ -112,6 +114,10 @@ pub(crate) struct Parts {
     pub(crate) remote: Remote,
     /// Wrong pairing codes, wherever they come from.
     pub(crate) attempts: Arc<Attempts>,
+    /// The machines that are connected.
+    pub(crate) live: Live,
+    /// Artifacts that are open in a browser.
+    pub(crate) views: Views,
 }
 
 pub(crate) fn routes(
@@ -123,7 +129,6 @@ pub(crate) fn routes(
     parts: Parts,
 ) -> Router {
     let (closed, open, api) = described();
-    let live = Live::default();
     let not_found =
         async || Failed(Error::not_found("no_such_endpoint", "This hub has nothing at this address."));
     let wrong_method = async || {
@@ -133,9 +138,10 @@ pub(crate) fn routes(
         .route_layer(from_fn_with_state(web.clone(), require_client))
         .merge(open)
         .route("/v1/openapi.json", axum::routing::get(async move || Json(api)))
-        .merge(huxflux_machines::runner_routes(listener, live.clone(), timing))
+        .merge(huxflux_machines::runner_routes(listener, parts.live.clone(), timing))
         .merge(huxflux_agents::machine_routes())
         .merge(huxflux_tools::routes(tools))
+        .merge(huxflux_artifacts::view_routes())
         .fallback(not_found)
         .method_not_allowed_fallback(wrong_method)
         .layer(Extension(parts.hosts))
@@ -145,8 +151,9 @@ pub(crate) fn routes(
         .layer(Extension(parts.trackers))
         .layer(Extension(parts.remote))
         .layer(Extension(parts.attempts))
+        .layer(Extension(parts.views))
         .layer(Extension(Viewers::default()))
-        .layer(Extension(live))
+        .layer(Extension(parts.live))
         .layer(Extension(files))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         // Safe for any website, because a browser never adds a token by itself.

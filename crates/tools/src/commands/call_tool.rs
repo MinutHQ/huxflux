@@ -14,5 +14,5 @@ pub fn call_tool(
     arguments: Value,
 ) -> Result<Attempted<String>> {
     let identity = authenticate(tx.connection(), tools, token)?;
-    tools.find(identity.role, name)?.call(tx, Caller::Agent(identity.subject), arguments)
+    tools.usable(tx.connection(), identity.role, name)?.call(tx, Caller::Agent(identity.subject), arguments)
 }

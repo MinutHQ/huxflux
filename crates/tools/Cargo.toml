@@ -16,6 +16,7 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
 axum.workspace = true
 huxflux-access.workspace = true
 huxflux-kernel.workspace = true

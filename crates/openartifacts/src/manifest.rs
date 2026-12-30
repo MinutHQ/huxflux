@@ -1,0 +1,221 @@
+use std::{
+    collections::BTreeSet,
+    fmt::{self, Write as _},
+};
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
+use utoipa::ToSchema;
+
+use crate::check_path;
+
+pub const FORMAT: u32 = 1;
+
+/// Describes one version. It names every file by its hash, so its own hash proves the whole content.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Manifest {
+    pub format: u32,
+    /// Such as `markdown`, or `com.acme.molecule` for one that isn't part of the protocol.
+    pub kind: String,
+    pub title: String,
+    /// The path of the file to open.
+    pub entry: String,
+    pub files: Vec<PackedFile>,
+    /// What it shows, for whoever can't see it.
+    pub text: String,
+    /// The path of a small picture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<String>,
+    /// Hosts that it wants to reach. Not a permission.
+    #[serde(default)]
+    pub network: Vec<String>,
+    /// A claim, which nobody has checked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_by: Option<Maker>,
+    /// From a newer version of the protocol.
+    #[serde(flatten)]
+    #[schema(ignore)]
+    pub more: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct PackedFile {
+    pub path: String,
+    #[serde(rename = "type")]
+    pub media_type: String,
+    pub size: u64,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Maker {
+    pub name: String,
+}
+
+/// A manifest that will never change.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sealed {
+    pub id: String,
+    /// Keep exactly these.
+    pub json: String,
+}
+
+/// Why something isn't a package.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Problem {
+    Unreadable(String),
+    Format(u32),
+    WrongId,
+    Path(String),
+    Twice(String),
+    Missing(String),
+    Hash(String),
+    Empty(&'static str),
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unreadable(why) => write!(f, "This is not a manifest: {why}"),
+            Self::Format(format) => write!(f, "Format {format} isn't known here."),
+            Self::WrongId => f.write_str("The manifest doesn't fit its ID."),
+            Self::Path(path) => write!(f, "{path:?} can't be the path of a file in an artifact."),
+            Self::Twice(path) => write!(f, "There are two files called {path}."),
+            Self::Missing(path) => write!(f, "{path} isn't among the files."),
+            Self::Hash(path) => write!(f, "The hash of {path} isn't a SHA-256."),
+            Self::Empty(what) => write!(f, "The {what} is missing."),
+        }
+    }
+}
+
+impl std::error::Error for Problem {}
+
+impl Manifest {
+    pub fn file(&self, path: &str) -> Option<&PackedFile> {
+        self.files.iter().find(|file| file.path == path)
+    }
+
+    pub fn size(&self) -> u64 {
+        self.files.iter().fold(0, |sum, file| sum.saturating_add(file.size))
+    }
+
+    fn check(&self) -> Result<(), Problem> {
+        if self.format != FORMAT {
+            return Err(Problem::Format(self.format));
+        }
+        for (what, text) in [("kind", &self.kind), ("title", &self.title), ("text", &self.text)] {
+            if text.trim().is_empty() {
+                return Err(Problem::Empty(what));
+            }
+        }
+        let mut paths = BTreeSet::new();
+        for file in &self.files {
+            check_path(&file.path)?;
+            if !paths.insert(&file.path) {
+                return Err(Problem::Twice(file.path.clone()));
+            }
+            let is_digit = |byte: u8| matches!(byte, b'0'..=b'9' | b'a'..=b'f');
+            if file.sha256.len() != 64 || !file.sha256.bytes().all(is_digit) {
+                return Err(Problem::Hash(file.path.clone()));
+            }
+        }
+        for path in [Some(&self.entry), self.preview.as_ref()].into_iter().flatten() {
+            if !paths.contains(path) {
+                return Err(Problem::Missing(path.clone()));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn seal(&self) -> Result<Sealed, Problem> {
+        self.check()?;
+        let json = serde_json::to_string(self).map_err(|error| Problem::Unreadable(error.to_string()))?;
+        Ok(Sealed { id: id_of(&json), json })
+    }
+
+    pub fn open(id: &str, json: &str) -> Result<Self, Problem> {
+        if id_of(json) != id {
+            return Err(Problem::WrongId);
+        }
+        let manifest: Self =
+            serde_json::from_str(json).map_err(|error| Problem::Unreadable(error.to_string()))?;
+        manifest.check()?;
+        Ok(manifest)
+    }
+}
+
+fn id_of(json: &str) -> String {
+    Sha256::digest(json).iter().fold(String::new(), |mut text, byte| {
+        write!(text, "{byte:02x}").ok();
+        text
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(path: &str) -> PackedFile {
+        PackedFile { path: path.into(), media_type: "text/html".into(), size: 5, sha256: "a".repeat(64) }
+    }
+
+    fn manifest() -> Manifest {
+        Manifest {
+            format: FORMAT,
+            kind: "html".into(),
+            title: "Sales".into(),
+            entry: "index.html".into(),
+            files: vec![file("index.html"), file("a/app.js")],
+            text: "Sales per region.".into(),
+            preview: None,
+            network: Vec::new(),
+            made_by: Some(Maker { name: "Report agent".into() }),
+            more: Map::new(),
+        }
+    }
+
+    #[test]
+    fn the_id_proves_the_whole_content() {
+        let sealed = manifest().seal().unwrap();
+        assert_eq!(sealed.id, "9680b3b5f9ec6323d4ce93df0510caa4a464f581456a2bd3a21338adc2da8ed6");
+        assert!(sealed.json.contains(r#""madeBy":{"name":"Report agent"}"#), "{}", sealed.json);
+        assert_eq!(Manifest::open(&sealed.id, &sealed.json), Ok(manifest()));
+        assert_eq!(manifest().size(), 10);
+        let changed = sealed.json.replace("aaaa\"", "aaab\"");
+        assert_eq!(Manifest::open(&sealed.id, &changed), Err(Problem::WrongId));
+        let mut other = manifest();
+        other.files[1].size += 1;
+        assert_ne!(other.seal().unwrap().id, sealed.id);
+    }
+
+    #[test]
+    fn what_a_newer_version_adds_is_kept() {
+        let json = manifest().seal().unwrap().json.replacen('{', r#"{"later":[1],"#, 1);
+        let opened = Manifest::open(&id_of(&json), &json).unwrap();
+        assert_eq!(opened.more["later"], serde_json::json!([1]));
+        assert!(opened.seal().unwrap().json.contains(r#""later":[1]"#));
+    }
+
+    #[test]
+    fn a_broken_package_is_never_sealed_or_opened() {
+        let with = |change: fn(&mut Manifest)| {
+            let mut wrong = manifest();
+            change(&mut wrong);
+            let json = serde_json::to_string(&wrong).unwrap();
+            let opened = Manifest::open(&id_of(&json), &json).unwrap_err();
+            assert_eq!(wrong.seal().unwrap_err(), opened);
+            opened
+        };
+        assert_eq!(with(|wrong| wrong.format = 2), Problem::Format(2));
+        assert_eq!(with(|wrong| wrong.text = " ".into()), Problem::Empty("text"));
+        assert_eq!(with(|wrong| wrong.entry = "app.js".into()), Problem::Missing("app.js".into()));
+        assert_eq!(with(|wrong| wrong.preview = Some("p.png".into())), Problem::Missing("p.png".into()));
+        assert_eq!(with(|wrong| wrong.files.push(file("index.html"))), Problem::Twice("index.html".into()));
+        assert_eq!(with(|wrong| wrong.files.push(file("../x"))), Problem::Path("../x".into()));
+        assert_eq!(with(|wrong| wrong.files[0].sha256 = "A".repeat(64)), Problem::Hash("index.html".into()));
+        assert_eq!(with(|wrong| wrong.files.clear()), Problem::Missing("index.html".into()));
+        assert!(matches!(Manifest::open(&id_of("{"), "{"), Err(Problem::Unreadable(_))));
+    }
+}

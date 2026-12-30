@@ -14,7 +14,8 @@ What agents can do in Huxflux, as tools they call. The hub is a server for them 
 | `role`, `members` | What an agent is and in which project, and everyone in a project |
 | `save_token` | An agent's new token. It replaces the earlier one. |
 | `set_role` | For the feature that decides about projects |
-| `call_tool` | Runs a tool as the agent of a token |
+| `prepare_call`, `call_tool` | Runs a tool as the agent of a token |
+| `turn_tools`, `is_on` | For the feature whose tools these are, when the user doesn't want them |
 | `routes` | `/v1/mcp`, which accepts only agents' tokens |
 
 ## Add a tool
@@ -23,11 +24,13 @@ Implement `Tool` in the feature that has the command, and add it to `own_tools` 
 
 - **Pass on `caller`.** Never read who is calling from the arguments, because the agent wrote them.
 - **The command asks `authorize`,** not the tool or this crate. So the rule is the same however the command is reached, and an approval is used once. Test each tool with a policy that asks and one that refuses.
+- **What takes time belongs in `before_call`,** such as getting files from the agent's machine. It runs before the transaction and changes nothing. Check what it returns again in `call`.
 - **Keep the text short.** Every conversation pays for it. A test in `hub` limits what all workers get to about 1,000 tokens.
 
 ## Rules
 
 - **An agent without tools isn't told about the hub,** so it costs nothing.
+- **A tool that the user has turned off costs nothing.** No agent is told about it from its next turn, and calls to it fail at once.
 - **A token acts for one agent.** The machine makes it when it starts the agent's program and sends only the hash. The hub never has the token except in a call.
 - **A token ends with its agent.** Every call asks whether the agent still has a workspace and a machine, in the same transaction as the work.
 - **A tool of another role doesn't exist** for an agent.

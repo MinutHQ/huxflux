@@ -1,7 +1,7 @@
 //! Questions that a connected machine answers at once. Nothing about them is saved, so there is no answer if the
 //! connection breaks. What must happen in any case is a command instead.
 
-use huxflux_kernel::{TerminalId, WorkspaceId};
+use huxflux_kernel::{FileHash, TerminalId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -11,6 +11,7 @@ use crate::{Failure, Limits};
 pub const LIST_FOLDER: &str = "list_folder";
 pub const READ_FILE: &str = "read_file";
 pub const FIND_FILES: &str = "find_files";
+pub const COLLECT_FILES: &str = "collect_files";
 pub const OPEN_TERMINAL: &str = "open_terminal";
 pub const LIST_TERMINALS: &str = "list_terminals";
 pub const READ_TERMINAL: &str = "read_terminal";
@@ -113,6 +114,30 @@ pub struct FoundFiles {
     pub paths: Vec<String>,
     /// False if the workspace is too large to look at everything, or more fit than are listed.
     pub complete: bool,
+}
+
+/// Send copies of these to the hub, so that they stay when the workspace is gone. Content of `collect_files`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectFiles {
+    pub workspace: WorkspaceId,
+    /// Files and folders in the workspace. Links are never followed.
+    pub paths: Vec<String>,
+    pub max_files: usize,
+    /// For all of them together.
+    pub max_bytes: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectedFiles {
+    /// In the order in which they were asked for. Those of a folder are in the order of their names.
+    pub files: Vec<CollectedFile>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CollectedFile {
+    /// From the top of the workspace, with `/` in between.
+    pub path: String,
+    pub hash: FileHash,
 }
 
 /// The hub chooses the ID, so that asking twice opens one.

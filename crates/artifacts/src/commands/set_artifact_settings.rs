@@ -1,0 +1,14 @@
+use huxflux_kernel::Result;
+use huxflux_policy::Caller;
+use huxflux_store::Tx;
+use huxflux_tools::turn_tools;
+
+use crate::{artifacts_model::ArtifactSettings, artifacts_store, artifacts_tools::TOOL_NAMES};
+
+/// What is already there stays, also if it is larger than the new limit.
+pub fn set_artifact_settings(tx: &mut Tx<'_>, caller: Caller, new: ArtifactSettings) -> Result<()> {
+    caller.require_user()?;
+    new.check()?;
+    turn_tools(tx, &TOOL_NAMES, new.tools)?;
+    artifacts_store::set_max_mb(tx.connection(), new.max_mb)
+}

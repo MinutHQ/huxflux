@@ -65,7 +65,7 @@ pub(crate) async fn receive(setup: &Setup, workspace: WorkspaceId, input: Input)
 async fn obtain(setup: &Setup, folder: &Path, file: &Attachment) -> Result<PathBuf> {
     let path = folder.join(file.name_on_disk());
     // The agent may have changed its copy.
-    if !matches!(measure(&path).await, Ok((hash, _)) if hash == file.hash) {
+    if !is(&path, file.hash).await {
         server(setup)?.download(file, &path).await?;
     }
     Ok(path)
@@ -109,7 +109,7 @@ pub(crate) async fn share(setup: &Setup, folder: &Path, wanted: &FetchFile) -> R
     if !fs::metadata(&path).await?.is_file() {
         return Err(missing());
     }
-    let (hash, size) = server(setup)?.upload(&path).await?;
+    let (hash, size) = server(setup)?.upload(&mut File::open(&path).await?).await?;
     // The hub finds out the type itself.
     Ok(Attachment { hash, name, size, media_type: None })
 }
@@ -124,13 +124,19 @@ pub(crate) async fn credentials(setup: &Setup, used: &[UsedCredential]) -> Resul
     Ok(credentials)
 }
 
-fn server(setup: &Setup) -> Result<&FileServer> {
+pub(crate) fn server(setup: &Setup) -> Result<&FileServer> {
     let text = "This machine can't exchange files with the hub.";
     setup.files.as_ref().ok_or_else(|| Error::conflict("no_file_server", text))
 }
 
-async fn measure(path: &Path) -> Result<(FileHash, u64)> {
-    let (mut file, mut hasher, mut size) = (File::open(path).await?, FileHasher::default(), 0);
+async fn is(path: &Path, hash: FileHash) -> bool {
+    let Ok(mut file) = File::open(path).await else { return false };
+    measure(&mut file).await.is_ok_and(|(found, _)| found == hash)
+}
+
+/// From where it is now to its end.
+async fn measure(file: &mut File) -> Result<(FileHash, u64)> {
+    let (mut hasher, mut size) = (FileHasher::default(), 0);
     let mut buffer = vec![0; 256 * 1024];
     loop {
         let count = file.read(&mut buffer).await?;
@@ -313,10 +319,11 @@ impl FileServer {
         if *received < file.size { Err(Trouble::lost()) } else { Ok(()) }
     }
 
-    async fn upload(&self, path: &Path) -> Result<(FileHash, u64)> {
-        let (hash, size) = measure(path).await?;
-        let (mut content, mut sent, mut attempts) = (File::open(path).await?, 0, Attempts::default());
-        while let Err(trouble) = self.continue_upload(&mut content, hash, size, &mut sent).await {
+    /// The file has just been opened.
+    pub(crate) async fn upload(&self, content: &mut File) -> Result<(FileHash, u64)> {
+        let (hash, size) = measure(content).await?;
+        let (mut sent, mut attempts) = (0, Attempts::default());
+        while let Err(trouble) = self.continue_upload(content, hash, size, &mut sent).await {
             attempts.again(trouble, sent).await?;
         }
         Ok((hash, size))

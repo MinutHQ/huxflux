@@ -66,7 +66,7 @@ impl Wire {
 }
 
 /// A machine that can reach the hub's files. The first `lost` answers with content break off.
-async fn with_files(quirks: &str, lost: usize) -> (Machine, Wire) {
+pub(crate) async fn with_files(quirks: &str, lost: usize) -> (Machine, Wire) {
     with_files_and(quirks, lost, |_| {}).await
 }
 
@@ -128,7 +128,7 @@ async fn fetch(machine: &Machine, agent: AgentId, path: &str) -> AgentFile {
     timeout(SOON, answered).await.unwrap()
 }
 
-async fn folder(machine: &Machine, agent: AgentId) -> PathBuf {
+pub(crate) async fn folder(machine: &Machine, agent: AgentId) -> PathBuf {
     wait_while(machine, agent, WorkspaceState::Preparing).await;
     machine.setup.home.join("workspaces").join(workspace_of(machine, agent).await.id.to_string())
 }

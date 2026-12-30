@@ -1,0 +1,216 @@
+use huxflux_kernel::{AgentId, ArtifactId, CommentId, Error, FileHash, ProjectId, Result};
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
+pub(crate) const MAX_FILES: usize = 500;
+pub(crate) const MAX_VERSIONS: u32 = 200;
+pub(crate) const MAX_PER_AGENT: u32 = 200;
+pub(crate) const MAX_COMMENTS: usize = 100;
+const MAX_TITLE: usize = 200;
+const MAX_TEXT: usize = 2_000;
+const MAX_COMMENT: usize = 4_000;
+const MAX_QUOTE: usize = 1_000;
+const MAX_MB: u32 = 1024;
+
+/// Something that an agent made for people to look at.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Artifact {
+    pub id: ArtifactId,
+    /// What agents call it.
+    pub number: u32,
+    /// Such as `html`. See `/v1/kinds`.
+    pub kind: String,
+    pub title: String,
+    /// Who made it first, and gets the comments.
+    pub agent: AgentId,
+    pub project: Option<ProjectId>,
+    /// The number of the newest version.
+    pub version: u32,
+    pub created_at_ms: i64,
+    pub updated_at_ms: i64,
+}
+
+/// A saved set of files, which never changes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Version {
+    pub number: u32,
+    /// The SHA-256 of its manifest.
+    pub hash: String,
+    /// Of all files, in bytes.
+    pub size: u64,
+    pub made_by: AgentId,
+    pub created_at_ms: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
+pub struct ArtifactDetails {
+    #[serde(flatten)]
+    pub artifact: Artifact,
+    /// The oldest first.
+    pub versions: Vec<Version>,
+    /// The oldest first.
+    pub comments: Vec<Comment>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
+pub struct Comment {
+    pub id: CommentId,
+    pub version: u32,
+    pub place: Option<Place>,
+    pub text: String,
+    pub created_at_ms: i64,
+    /// Missing until it is sent to the agent.
+    pub sent_at_ms: Option<i64>,
+}
+
+/// What a comment is about.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Place {
+    /// Words in the artifact.
+    Quote { text: String },
+    /// A part of a picture or page. Everything is a share of its width or height, from 0 to 1.
+    Area { x: f64, y: f64, width: f64, height: f64 },
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, ToSchema)]
+pub struct NewComment {
+    pub version: u32,
+    pub place: Option<Place>,
+    pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ArtifactSettings {
+    /// Whether agents get the tools for artifacts. Without them, artifacts cost no tokens.
+    pub tools: bool,
+    /// The most that one version can have, from 1 to 1024.
+    pub max_mb: u32,
+}
+
+/// The most that one version can have, unless the user chooses something else.
+pub(crate) const DEFAULT_MAX_MB: u32 = 50;
+
+/// A file that has arrived from the agent's machine.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceivedFile {
+    /// In the workspace.
+    pub path: String,
+    pub hash: FileHash,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NewVersion {
+    /// Missing for a new artifact.
+    pub artifact: Option<ArtifactId>,
+    /// The version it continues. A must if there is an `artifact`.
+    pub base: Option<u32>,
+    /// Can be missing if there is an `artifact`. It then keeps what it has. So can `text` and `kind`.
+    pub title: Option<String>,
+    /// For whoever can't see it.
+    pub text: Option<String>,
+    pub kind: Option<String>,
+    pub files: Vec<ReceivedFile>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Published {
+    pub id: ArtifactId,
+    pub number: u32,
+    pub version: u32,
+    /// False if the newest version was the same already.
+    pub is_new: bool,
+}
+
+pub(crate) fn artifact_not_found() -> Error {
+    Error::not_found("artifact_not_found", "There is no such artifact.")
+}
+
+pub(crate) fn version_not_found() -> Error {
+    Error::not_found("version_not_found", "The artifact has no such version.")
+}
+
+pub(crate) fn invalid(text: impl Into<String>) -> Error {
+    Error::invalid("invalid_artifact", text)
+}
+
+fn within(text: &str, most: usize, what: &str) -> Result<String> {
+    let text = text.trim();
+    let count = text.chars().count();
+    if text.is_empty() || count > most {
+        return Err(invalid(format!("Give {what} of 1 to {most} characters. This one has {count}.")));
+    }
+    Ok(text.into())
+}
+
+pub(crate) fn check_title(title: &str) -> Result<String> {
+    let title = within(title, MAX_TITLE, "a title")?;
+    if title.chars().any(char::is_control) { Err(invalid("A title is one line.")) } else { Ok(title) }
+}
+
+pub(crate) fn check_text(text: &str) -> Result<String> {
+    within(text, MAX_TEXT, "a `text` that says what it shows,")
+}
+
+impl NewComment {
+    pub(crate) fn checked(self) -> Result<Self> {
+        let place = match self.place {
+            Some(Place::Quote { text }) => Some(Place::Quote { text: within(&text, MAX_QUOTE, "a quote")? }),
+            Some(Place::Area { x, y, width, height }) => {
+                let is_share = |part: &f64| (0.0..=1.0).contains(part);
+                let ends = [x + width, y + height];
+                if ![x, y, width, height].iter().chain(&ends).all(is_share) {
+                    return Err(invalid("An area has to be inside of the picture, in shares from 0 to 1."));
+                }
+                self.place
+            }
+            None => None,
+        };
+        Ok(Self { version: self.version, place, text: within(&self.text, MAX_COMMENT, "a comment")? })
+    }
+}
+
+impl ArtifactSettings {
+    pub(crate) fn check(self) -> Result<()> {
+        if (1..=MAX_MB).contains(&self.max_mb) {
+            Ok(())
+        } else {
+            Err(Error::invalid("invalid_settings", format!("Choose from 1 to {MAX_MB} MB.")))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_comment_has_words_and_a_place_that_exists() {
+        let comment = |text: &str, place| NewComment { version: 1, place, text: text.into() }.checked();
+        assert_eq!(comment(" Too red ", None).unwrap().text, "Too red");
+        assert!(comment(" ", None).is_err());
+        assert!(comment(&"a".repeat(MAX_COMMENT + 1), None).is_err());
+        let area = |x, width| Some(Place::Area { x, y: 0.0, width, height: 1.0 });
+        assert!(comment("a", area(0.5, 0.5)).is_ok());
+        for (x, width) in [(0.6, 0.5), (-0.1, 0.5), (f64::NAN, 0.1), (0.0, f64::INFINITY)] {
+            assert!(comment("a", area(x, width)).is_err(), "{x} {width}");
+        }
+        assert!(comment("a", Some(Place::Quote { text: String::new() })).is_err());
+    }
+
+    #[test]
+    fn a_title_is_one_short_line() {
+        assert_eq!(check_title(" Sales ").unwrap(), "Sales");
+        for wrong in ["", " ", "a\nb", "a\u{1b}[31m", &"a".repeat(MAX_TITLE + 1)] {
+            assert!(check_title(wrong).is_err(), "{wrong:?}");
+        }
+        assert!(check_title(&"é".repeat(MAX_TITLE)).is_ok());
+    }
+
+    #[test]
+    fn a_version_can_not_be_without_a_limit() {
+        for (max_mb, fits) in [(0, false), (1, true), (1024, true), (1025, false)] {
+            assert_eq!(ArtifactSettings { tools: true, max_mb }.check().is_ok(), fits, "{max_mb}");
+        }
+    }
+}

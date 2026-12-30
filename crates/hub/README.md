@@ -14,6 +14,7 @@ Puts the features together, serves the API, and starts and stops everything. It 
 | `/v1/runner` | Machines, with their own token |
 | `/v1/mcp` | Agents, with their own token. For their [tools](../tools/README.md). |
 | `/v1/uploads`, `/v1/files` | Paired clients and machines. Each [file](../files) says who may read it. |
+| `/view/…` | Whoever has an address that a client asked for. Shows one [artifact](../artifacts) for an hour. |
 | Everything else | Paired clients |
 
 ## Rules

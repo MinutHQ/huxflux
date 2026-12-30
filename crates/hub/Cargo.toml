@@ -26,6 +26,7 @@ axum.workspace = true
 futures-util.workspace = true
 huxflux-access.workspace = true
 huxflux-agents.workspace = true
+huxflux-artifacts.workspace = true
 huxflux-attention.workspace = true
 huxflux-decisions.workspace = true
 huxflux-files.workspace = true

@@ -24,6 +24,11 @@ pub fn tool_names(connection: &Connection, agent: AgentId) -> Result<Vec<String>
     tools_store::offered(connection, role(connection, agent)?.0)
 }
 
+/// Whether the user lets agents have this tool.
+pub fn is_on(connection: &Connection, name: &str) -> Result<bool> {
+    Ok(!tools_store::is_off(connection, name)?)
+}
+
 /// The agent that a token belongs to.
 pub(crate) fn authenticate(connection: &Connection, tools: &Tools, token: &str) -> Result<Identity> {
     let unknown = || {

@@ -4,7 +4,7 @@
 
 use std::{
     collections::HashSet,
-    io::{self, ErrorKind, Write},
+    io::{self, ErrorKind, Read, Write},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
 };
@@ -86,6 +86,13 @@ impl Files {
         file.as_file().sync_data()?;
         file.persist(self.path(hash))?;
         Ok(())
+    }
+
+    /// The start of a file, for the hub itself. Call it in a write to the database.
+    pub fn start_of(&self, hash: FileHash, most: u64) -> io::Result<Vec<u8>> {
+        let mut content = Vec::new();
+        std::fs::File::open(self.path(hash))?.take(most).read_to_end(&mut content)?;
+        Ok(content)
     }
 
     /// Call it in a write to the database.

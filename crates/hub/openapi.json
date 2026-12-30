@@ -1240,6 +1240,431 @@
         }
       }
     },
+    "/v1/artifact-comments/{id}": {
+      "delete": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Delete a comment that wasn't sent yet.",
+        "operationId": "uncomment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CommentId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact-settings": {
+      "get": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "See whether agents can make artifacts, and how large.",
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_ArtifactSettings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Choose whether agents can make artifacts, and how large. It applies from each agent's next turn.",
+        "operationId": "change_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtifactSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts": {
+      "get": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "List artifacts, newest first.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The `number` of the last one you have. Without it, the newest are returned.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Artifact"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}": {
+      "get": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Get an artifact with its versions and comments.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_ArtifactDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Delete an artifact with all of its versions and comments.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/comments": {
+      "post": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Comment on a version. The agent gets it once you send the comments.",
+        "operationId": "comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_CommentId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/comments/send": {
+      "post": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Send all new comments to the agent that made the artifact, as one message.",
+        "operationId": "send",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_EntryId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/versions/{number}": {
+      "get": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Get the manifest of a version, which names its files.",
+        "description": "Its `hash` is the SHA-256 of exactly these bytes. Download the files from `/v1/files/{hash}`.",
+        "operationId": "get_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Manifest"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/view": {
+      "post": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Get an address that shows a web page in a frame, for an hour.",
+        "description": "A browser without the `Connection-Allowlist` header lets the page use WebRTC. Ask the user there first.",
+        "operationId": "view",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Wanted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Address"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/choices": {
       "get": {
         "tags": [
@@ -1933,6 +2358,39 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Created_TaskId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/kinds": {
+      "get": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "List the kinds of artifacts, and how each is shown.",
+        "operationId": "list_kinds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Kind"
+                  }
                 }
               }
             }
@@ -5881,6 +6339,29 @@
           }
         }
       },
+      "Address": {
+        "type": "object",
+        "required": [
+          "path",
+          "version",
+          "until_ms"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "To put behind the hub's address and show in a frame. It works without a token, so don't pass it on."
+          },
+          "until_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Agent": {
         "type": "object",
         "required": [
@@ -6104,6 +6585,119 @@
         "type": "string",
         "format": "password",
         "description": "A key that the user gave the hub for a service. It can't be serialized, so no answer or event can have it."
+      },
+      "Artifact": {
+        "type": "object",
+        "description": "Something that an agent made for people to look at.",
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "title",
+          "agent",
+          "version",
+          "created_at_ms",
+          "updated_at_ms"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentId",
+            "description": "Who made it first, and gets the comments."
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ArtifactId"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Such as `html`. See `/v1/kinds`."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "What agents call it.",
+            "minimum": 0
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the newest version.",
+            "minimum": 0
+          }
+        }
+      },
+      "ArtifactDetails": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Artifact"
+          },
+          {
+            "type": "object",
+            "required": [
+              "versions",
+              "comments"
+            ],
+            "properties": {
+              "comments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Comment"
+                },
+                "description": "The oldest first."
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Version"
+                },
+                "description": "The oldest first."
+              }
+            }
+          }
+        ]
+      },
+      "ArtifactId": {
+        "type": "string",
+        "pattern": "^art_[0-9a-f]{32}$"
+      },
+      "ArtifactSettings": {
+        "type": "object",
+        "required": [
+          "tools",
+          "max_mb"
+        ],
+        "properties": {
+          "max_mb": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The most that one version can have, from 1 to 1024.",
+            "minimum": 0
+          },
+          "tools": {
+            "type": "boolean",
+            "description": "Whether agents get the tools for artifacts. Without them, artifacts cost no tokens."
+          }
+        }
       },
       "Assignee": {
         "oneOf": [
@@ -6720,15 +7314,11 @@
         "type": "object",
         "required": [
           "id",
-          "author",
+          "version",
           "text",
           "created_at_ms"
         ],
         "properties": {
-          "author": {
-            "type": "string",
-            "description": "`user`, `hub`, an agent, or `issue:` and the name of someone who wrote in the issue tracker."
-          },
           "created_at_ms": {
             "type": "integer",
             "format": "int64"
@@ -6736,8 +7326,31 @@
           "id": {
             "$ref": "#/components/schemas/CommentId"
           },
+          "place": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sent_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing until it is sent to the agent."
+          },
           "text": {
             "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -7346,6 +7959,13 @@
           }
         }
       },
+      "Form": {
+        "type": "string",
+        "description": "Whether it consists of files, or is something that runs. So far, all consist of files.",
+        "enum": [
+          "stored"
+        ]
+      },
       "FoundFiles": {
         "type": "object",
         "required": [
@@ -7713,6 +8333,42 @@
           }
         }
       },
+      "Kind": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "form",
+          "shown",
+          "entries",
+          "single"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The media types that it can open first. Empty for any."
+          },
+          "form": {
+            "$ref": "#/components/schemas/Form"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shown": {
+            "$ref": "#/components/schemas/Shown"
+          },
+          "single": {
+            "type": "boolean",
+            "description": "Whether it is only that one file."
+          }
+        }
+      },
       "KnownHarness": {
         "type": "object",
         "required": [
@@ -7918,6 +8574,82 @@
       "MachineId": {
         "type": "string",
         "pattern": "^mch_[0-9a-f]{32}$"
+      },
+      "Maker": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Manifest": {
+        "type": "object",
+        "description": "Describes one version. It names every file by its hash, so its own hash proves the whole content.",
+        "required": [
+          "format",
+          "kind",
+          "title",
+          "entry",
+          "files",
+          "text"
+        ],
+        "properties": {
+          "entry": {
+            "type": "string",
+            "description": "The path of the file to open."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackedFile"
+            }
+          },
+          "format": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "description": "Such as `markdown`, or `com.acme.molecule` for one that isn't part of the protocol."
+          },
+          "madeBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Maker",
+                "description": "A claim, which nobody has checked."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Hosts that it wants to reach. Not a permission."
+          },
+          "preview": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The path of a small picture."
+          },
+          "text": {
+            "type": "string",
+            "description": "What it shows, for whoever can't see it."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
       },
       "Merge": {
         "type": "object",
@@ -8604,11 +9336,27 @@
       "NewComment": {
         "type": "object",
         "required": [
+          "version",
           "text"
         ],
         "properties": {
+          "place": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "text": {
             "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -9433,6 +10181,31 @@
           }
         }
       },
+      "PackedFile": {
+        "type": "object",
+        "required": [
+          "path",
+          "type",
+          "size",
+          "sha256"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
       "PairClient": {
         "type": "object",
         "required": [
@@ -9569,6 +10342,65 @@
             }
           }
         }
+      },
+      "Place": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Words in the artifact.",
+            "required": [
+              "text",
+              "type"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "quote"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A part of a picture or page. Everything is a share of its width or height, from 0 to 1.",
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height",
+              "type"
+            ],
+            "properties": {
+              "height": {
+                "type": "number",
+                "format": "double"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "area"
+                ]
+              },
+              "width": {
+                "type": "number",
+                "format": "double"
+              },
+              "x": {
+                "type": "number",
+                "format": "double"
+              },
+              "y": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          }
+        ],
+        "description": "What a comment is about."
       },
       "Placed": {
         "type": "object",
@@ -11781,6 +12613,87 @@
           }
         }
       },
+      "Snapshot_ArtifactDetails": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Artifact"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "versions",
+                  "comments"
+                ],
+                "properties": {
+                  "comments": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Comment"
+                    },
+                    "description": "The oldest first."
+                  },
+                  "versions": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Version"
+                    },
+                    "description": "The oldest first."
+                  }
+                }
+              }
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_ArtifactSettings": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "tools",
+              "max_mb"
+            ],
+            "properties": {
+              "max_mb": {
+                "type": "integer",
+                "format": "int32",
+                "description": "The most that one version can have, from 1 to 1024.",
+                "minimum": 0
+              },
+              "tools": {
+                "type": "boolean",
+                "description": "Whether agents get the tools for artifacts. Without them, artifacts cost no tokens."
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_ChangedFiles": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -12923,6 +13836,85 @@
                 },
                 "path": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Artifact": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Something that an agent made for people to look at.",
+              "required": [
+                "id",
+                "number",
+                "kind",
+                "title",
+                "agent",
+                "version",
+                "created_at_ms",
+                "updated_at_ms"
+              ],
+              "properties": {
+                "agent": {
+                  "$ref": "#/components/schemas/AgentId",
+                  "description": "Who made it first, and gets the comments."
+                },
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ArtifactId"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "Such as `html`. See `/v1/kinds`."
+                },
+                "number": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "What agents call it.",
+                  "minimum": 0
+                },
+                "project": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProjectId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updated_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "version": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "The number of the newest version.",
+                  "minimum": 0
                 }
               }
             }
@@ -15626,6 +16618,20 @@
       "VersionId": {
         "type": "string",
         "pattern": "^ver_[0-9a-f]{32}$"
+      },
+      "Wanted": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The newest one if it is missing.",
+            "minimum": 0
+          }
+        }
       },
       "Work": {
         "type": "object",

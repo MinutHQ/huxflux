@@ -1,6 +1,6 @@
 # files
 
-Files that users and agents send each other. Artifacts will be stored here too.
+Files that users and agents send each other. [Artifacts](../artifacts) are stored here too.
 
 **Owns:** the content of files, uploads that aren't finished, who may read a file, and what still uses it. Tables start with `files`.
 
@@ -11,6 +11,7 @@ Files that users and agents send each other. Artifacts will be stored here too.
 | `Files` | The folder with the content. `remove_unused` cleans it up. |
 | `use_file` | Keeps a file for something, such as a message, and gives others access |
 | `stop_using` | Ends that |
+| `Files::content`, `start_of` | Content for a feature that has checked who asks, and that makes it safe itself |
 | `save_file` | Stores small content that the hub already holds, such as an image from an agent |
 | `routes` | Uploads and downloads, for clients and machines |
 | `StoredFile`, `Upload`, `Who`, `Limits` | Data |

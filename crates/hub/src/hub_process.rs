@@ -3,11 +3,12 @@ use std::{fs::File, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 use anyhow::Context;
 use huxflux_access::Attempts;
 use huxflux_agents::{AgentsListener, UsageService, is_active};
+use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
 use huxflux_decisions::Deciders;
 use huxflux_files::{Files, Limits};
 use huxflux_kernel::{Service, Supervisor};
-use huxflux_machines::{Timing, disconnect_all};
+use huxflux_machines::{Live, Timing, disconnect_all};
 use huxflux_notifications::{NotificationsService, Ways};
 use huxflux_placement::PlacementService;
 use huxflux_projects::ProjectsService;
@@ -75,6 +76,7 @@ impl Hub {
             huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
             huxflux_usage::MIGRATIONS,
+            huxflux_artifacts::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
             huxflux_trackers::MIGRATIONS,
@@ -100,6 +102,8 @@ impl Hub {
             trackers: Trackers::default(),
             remote,
             attempts,
+            live: Live::default(),
+            views: Views::default(),
         };
         Ok(Self {
             settings,
@@ -107,8 +111,8 @@ impl Hub {
             listener,
             store,
             service,
+            tools: own_tools(&parts.live, &files),
             files,
-            tools: own_tools(),
             parts,
             _lock: lock,
         })
@@ -198,8 +202,9 @@ impl Hub {
     }
 }
 
-fn own_tools() -> Vec<Box<dyn Tool>> {
+fn own_tools(live: &Live, files: &Files) -> Vec<Box<dyn Tool>> {
     let mut tools = huxflux_tasks::tools();
+    tools.extend(huxflux_artifacts::tools(live, files));
     tools.extend(huxflux_projects::tools());
     tools
 }
@@ -267,7 +272,9 @@ mod tests {
     use super::*;
 
     fn described(role: Role) -> Vec<String> {
-        let tools = Tools::new(own_tools(), is_active).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let files = Files::open(folder.path(), Limits::default()).unwrap();
+        let tools = Tools::new(own_tools(&Live::default(), &files), is_active).unwrap();
         tools.definitions(role).map(|tool| tool.described().to_string()).collect()
     }
 

@@ -29,10 +29,11 @@ pub use runner_changes::{
 };
 pub use runner_gates::{CommandGate, GateResult, GatesDone, RUN_GATES, RunGates, Unfit};
 pub use runner_live::{
-    CLOSE_TERMINAL, EntryKind, FIND_FILES, FileContent, FindFiles, FolderEntry, FolderList, FoundFiles,
-    LIST_FOLDER, LIST_TERMINALS, ListTerminals, LiveAnswer, LiveQuestion, OPEN_TERMINAL, OpenTerminal,
-    READ_FILE, READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, Shown, Terminal, TerminalEnd,
-    TerminalOutput, TerminalPlace, TerminalSize, WRITE_TERMINAL, WorkspacePath, WriteTerminal,
+    CLOSE_TERMINAL, COLLECT_FILES, CollectFiles, CollectedFile, CollectedFiles, EntryKind, FIND_FILES,
+    FileContent, FindFiles, FolderEntry, FolderList, FoundFiles, LIST_FOLDER, LIST_TERMINALS, ListTerminals,
+    LiveAnswer, LiveQuestion, OPEN_TERMINAL, OpenTerminal, READ_FILE, READ_TERMINAL, RESIZE_TERMINAL,
+    ReadTerminal, ResizeTerminal, Shown, Terminal, TerminalEnd, TerminalOutput, TerminalPlace, TerminalSize,
+    WRITE_TERMINAL, WorkspacePath, WriteTerminal,
 };
 pub use runner_merge::{MERGE, Merge, MergeDone};
 pub use runner_saves::{

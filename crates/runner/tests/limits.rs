@@ -293,7 +293,9 @@ async fn a_conflict_can_be_solved_in_a_workspace_that_shares_its_repository() {
 
     // These would change only what this agent sees, and delete what everyone needs.
     let before = git(&folder, &["for-each-ref"]).await;
-    for command in ["shell git pack-refs --all 2>&1", "shell git branch -D other 2>&1", "shell git gc 2>&1"] {
+    // Some versions of Git skip in silence what `gc` can't do.
+    said(&machine, agent, "shell git gc 2>&1").await;
+    for command in ["shell git pack-refs --all 2>&1", "shell git branch -D other 2>&1"] {
         let answer = said(&machine, agent, command).await;
         assert!(!answer.ends_with("[0]"), "{command}: {answer}");
     }

@@ -4110,6 +4110,163 @@
         }
       }
     },
+    "/v1/workspaces/{id}/file": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Read a file of a workspace, as it is now on its machine. Long texts are cut.",
+        "operationId": "file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "From the top of the workspace, such as `src/main.rs`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/files": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Find files of a workspace by their path. Leaves out what version control ignores.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "description": "Words that the path must have, in any order.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundFiles"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/folder": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "List what is in one folder of a workspace, as it is now on its machine.",
+        "operationId": "folder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "From the top of the workspace, such as `src/app`. Without it, the top.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/merges": {
       "get": {
         "tags": [
@@ -4221,6 +4378,296 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RemoveWorkspace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/terminals": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "List the terminals of a workspace, oldest first. They end with the runner on their machine.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Terminal"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Open a terminal in the folder of a workspace.",
+        "operationId": "open",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTerminal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Terminal"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/terminals/{terminal}": {
+      "delete": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "End a terminal and what runs in it.",
+        "operationId": "close",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "terminal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TerminalId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/terminals/{terminal}/input": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Type into a terminal. Send one request at a time, or they can arrive in another order.",
+        "operationId": "input",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "terminal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TerminalId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/terminals/{terminal}/output": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Follow what a terminal prints, as Server-Sent Events named `output` and `ended`. Reconnect with the last `id`.\nIf `from` isn't that number, what came in between is no longer kept, so clear the screen first.",
+        "operationId": "output",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "terminal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TerminalId"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The last `id` you have. Without it, everything that is kept is sent.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalNews"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/terminals/{terminal}/size": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Tell a terminal how large it is shown.",
+        "operationId": "resize",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "terminal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TerminalId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminalSize"
               }
             }
           },
@@ -5547,6 +5994,14 @@
         "type": "string",
         "pattern": "^ent_[0-9a-f]{32}$"
       },
+      "EntryKind": {
+        "type": "string",
+        "enum": [
+          "folder",
+          "file",
+          "closed"
+        ]
+      },
       "Event": {
         "type": "object",
         "description": "Clients resume from the last `seq` they saw.",
@@ -5607,6 +6062,27 @@
         "type": "string",
         "pattern": "^fch_[0-9a-f]{32}$"
       },
+      "FileContent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Shown"
+          },
+          {
+            "type": "object",
+            "required": [
+              "size"
+            ],
+            "properties": {
+              "size": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Of the whole file, in bytes.",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
       "FileHash": {
         "type": "string",
         "pattern": "^[0-9a-f]{64}$"
@@ -5625,6 +6101,78 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "FolderEntry": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "link"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind",
+            "description": "What a link leads to, if it is one."
+          },
+          "link": {
+            "type": "boolean",
+            "description": "Whether it is a link to another place."
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "In bytes, for files.",
+            "minimum": 0
+          }
+        }
+      },
+      "FolderList": {
+        "type": "object",
+        "required": [
+          "entries",
+          "left_out"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FolderEntry"
+            },
+            "description": "Folders first, then by name."
+          },
+          "left_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many more there are than fit in the list.",
+            "minimum": 0
+          }
+        }
+      },
+      "FoundFiles": {
+        "type": "object",
+        "required": [
+          "paths",
+          "complete"
+        ],
+        "properties": {
+          "complete": {
+            "type": "boolean",
+            "description": "False if the workspace is too large to look at everything, or more fit than are listed."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The best ones first. Ignored files are left out."
           }
         }
       },
@@ -7035,6 +7583,20 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "NewTerminal": {
+        "type": "object",
+        "required": [
+          "size"
+        ],
+        "properties": {
+          "reach": {
+            "$ref": "#/components/schemas/Reach"
+          },
+          "size": {
+            "$ref": "#/components/schemas/TerminalSize"
           }
         }
       },
@@ -8542,6 +9104,14 @@
           }
         }
       },
+      "Reach": {
+        "type": "string",
+        "description": "What programs in the terminal can reach.",
+        "enum": [
+          "agent",
+          "everything"
+        ]
+      },
       "Reading": {
         "type": "object",
         "description": "How far the list can be trusted.",
@@ -9042,6 +9612,86 @@
             "description": "The agent hasn't started yet, so `offered` is from another agent with the same harness and machine."
           }
         }
+      },
+      "Shown": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "text",
+              "cut",
+              "type"
+            ],
+            "properties": {
+              "cut": {
+                "type": "boolean",
+                "description": "The file is longer than this."
+              },
+              "text": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "media_type",
+              "base64",
+              "type"
+            ],
+            "properties": {
+              "base64": {
+                "type": "string"
+              },
+              "media_type": {
+                "type": "string",
+                "example": "image/png"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "image"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Neither text nor an image that can be shown.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "binary"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An image that is too large to show here.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "too_large"
+                ]
+              }
+            }
+          }
+        ]
       },
       "Snapshot_AccessInfo": {
         "type": "object",
@@ -11900,6 +12550,125 @@
           "done",
           "closed"
         ]
+      },
+      "Terminal": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "size",
+          "limited",
+          "started_at_ms"
+        ],
+        "properties": {
+          "ended": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TerminalEnd",
+                "description": "Missing while it runs."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/TerminalId"
+          },
+          "limited": {
+            "type": "boolean",
+            "description": "Whether it reaches only what the agent of this workspace reaches."
+          },
+          "size": {
+            "$ref": "#/components/schemas/TerminalSize"
+          },
+          "started_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "description": "Such as the name of the shell."
+          }
+        }
+      },
+      "TerminalEnd": {
+        "type": "object",
+        "properties": {
+          "exit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Missing if it was ended from outside."
+          }
+        }
+      },
+      "TerminalId": {
+        "type": "string",
+        "pattern": "^trm_[0-9a-f]{32}$"
+      },
+      "TerminalInput": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "As a terminal sends it: Enter is `\\r`, and Ctrl-C is `\\u0003`."
+          }
+        }
+      },
+      "TerminalNews": {
+        "type": "object",
+        "description": "The data of `output` has the first two, and that of `ended` the last.",
+        "required": [
+          "from",
+          "base64"
+        ],
+        "properties": {
+          "base64": {
+            "type": "string",
+            "description": "Any bytes, because output can be cut inside a letter."
+          },
+          "exit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Missing if it was ended from outside."
+          },
+          "from": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where this begins, in bytes from the start of the terminal.",
+            "minimum": 0
+          }
+        }
+      },
+      "TerminalSize": {
+        "type": "object",
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "properties": {
+          "columns": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1
+          }
+        }
       },
       "Terms": {
         "type": "object",

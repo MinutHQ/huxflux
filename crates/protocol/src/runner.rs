@@ -1,6 +1,8 @@
 use huxflux_kernel::{CommandId, Error, Result, SpoolId};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
+use crate::{LiveAnswer, LiveQuestion};
+
 pub const PROTOCOL_VERSION: u32 = 1;
 
 /// The runner carried out a command. It must remember the command until the hub acknowledges this event.
@@ -12,6 +14,7 @@ pub const COMMAND_FAILED: &str = "command.failed";
 pub enum RunnerMessage {
     Hello(Hello),
     Event(RunnerEvent),
+    Answer(LiveAnswer),
     Pong,
 }
 
@@ -60,6 +63,7 @@ pub enum HubMessage {
         last_event: u64,
     },
     Command(RunnerCommand),
+    Ask(LiveQuestion),
     Ping,
     Refused {
         code: String,

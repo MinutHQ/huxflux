@@ -66,6 +66,7 @@ impl Machine {
             sockets: Vec::new(),
             rules: Rules::default(),
             tools: None,
+            terminal: false,
         }
     }
 

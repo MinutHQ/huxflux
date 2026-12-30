@@ -42,6 +42,13 @@ pub(crate) async fn ignored(top: &Path, folders: &[String]) -> Result<Vec<String
     Ok(found)
 }
 
+pub(crate) async fn files(top: &Path, most: usize) -> Result<Vec<String>> {
+    let arguments = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"];
+    let answer = git(top, &arguments, LOCAL).await?;
+    let paths = answer.output.split(|byte| *byte == 0).filter(|path| !path.is_empty()).take(most);
+    Ok(paths.map(|path| String::from_utf8_lossy(path).into_owned()).collect())
+}
+
 async fn is_nested(top: &Path, folder: &str, known: &mut HashMap<String, bool>) -> Result<bool> {
     for (end, _) in folder.match_indices('/') {
         let Some(above) = folder.get(..end) else { continue };

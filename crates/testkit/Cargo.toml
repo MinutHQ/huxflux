@@ -21,6 +21,7 @@ huxflux-store.workspace = true
 huxflux-tools.workspace = true
 huxflux-vcs.workspace = true
 rcgen.workspace = true
+huxflux-web.workspace = true
 reqwest.workspace = true
 rusqlite.workspace = true
 rustls = { workspace = true, features = ["aws_lc_rs", "tls12"] }

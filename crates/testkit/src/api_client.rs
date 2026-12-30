@@ -21,6 +21,10 @@ impl Client {
         Self { url: url.to_owned(), token, http }
     }
 
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
     pub fn request(&self, method: Method, path: &str) -> RequestBuilder {
         let request = self.http.request(method, format!("{}{path}", self.url));
         match &self.token {
@@ -57,7 +61,11 @@ impl Client {
     }
 
     pub async fn follow(&self, query: &str) -> Events {
-        let response = self.request(Method::GET, &format!("/v1/events{query}")).send().await.unwrap();
+        self.follow_at(&format!("/v1/events{query}")).await
+    }
+
+    pub async fn follow_at(&self, path: &str) -> Events {
+        let response = self.request(Method::GET, path).send().await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         Events { response, text: String::new() }
     }

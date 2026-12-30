@@ -1,15 +1,15 @@
 use std::{collections::VecDeque, sync::Arc, time::Duration};
 
 use huxflux_kernel::{CommandId, MachineId, SpoolId};
-use huxflux_machines::{Channel, Listener, Timing, serve_runner};
+use huxflux_machines::{Channel, Listener, Live, Timing, serve_runner};
 use huxflux_protocol::{
     COMMAND_DONE, COMMAND_FAILED, Failure, Hello, HubMessage, PROTOCOL_VERSION, RunnerCommand, RunnerEvent,
     RunnerMessage,
 };
 use huxflux_store::Store;
+use huxflux_web::Web;
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::{sync::mpsc, time::timeout};
-use tokio_util::sync::CancellationToken;
 
 /// Does nothing by itself: a test decides how it answers.
 pub struct Runner {
@@ -26,19 +26,20 @@ struct Link {
 }
 
 impl Link {
-    fn open(store: Store, listener: Arc<dyn Listener>, machine: MachineId) -> Self {
+    fn open(store: Store, listener: Arc<dyn Listener>, live: Live, machine: MachineId) -> Self {
         let (sender, incoming) = mpsc::channel(64);
         let (outgoing, receiver) = mpsc::channel(64);
         let channel = Channel { incoming, outgoing };
-        let stop = CancellationToken::new();
-        tokio::spawn(serve_runner(store, listener, machine, channel, Timing::default(), stop));
+        tokio::spawn(async move {
+            serve_runner(Web::new(store), listener, &live, machine, channel, Timing::default()).await
+        });
         Self { sender, receiver }
     }
 }
 
 impl Runner {
-    pub(crate) async fn connect(store: Store, listener: Arc<dyn Listener>, machine: MachineId) -> Self {
-        let link = Link::open(store, listener, machine);
+    pub(crate) async fn connect(hub: &crate::Hub, machine: MachineId) -> Self {
+        let link = hub.link(machine);
         let mut runner =
             Self { machine, spool: SpoolId::generate(), newest: 0, commands: VecDeque::new(), link };
         runner.greet().await;
@@ -124,6 +125,6 @@ impl crate::Hub {
     }
 
     fn link(&self, machine: MachineId) -> Link {
-        Link::open(self.store.clone(), self.listener(), machine)
+        Link::open(self.store.clone(), self.listener(), self.live.clone(), machine)
     }
 }

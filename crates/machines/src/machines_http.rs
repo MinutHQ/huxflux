@@ -24,6 +24,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     commands::{pair_machine::pair_machine, remove_machine::remove_machine},
     machines_connection::{Channel, Listener, Timing, serve_runner},
+    machines_live::Live,
     machines_model::Machine,
     machines_queries,
 };
@@ -44,9 +45,9 @@ pub fn open_routes() -> OpenApiRouter<Web> {
 type Upgrade = Result<WebSocketUpgrade, WebSocketUpgradeRejection>;
 
 /// `/v1/runner`, where machines connect with their own token.
-pub fn runner_routes(listener: Arc<dyn Listener>, timing: Timing) -> Router<Web> {
+pub fn runner_routes(listener: Arc<dyn Listener>, live: Live, timing: Timing) -> Router<Web> {
     let connect = async move |State(web): State<Web>, headers: HeaderMap, upgrade: Upgrade| {
-        connect(web, listener, timing, &headers, upgrade).await
+        connect(web, listener, live, timing, &headers, upgrade).await
     };
     Router::new().route("/v1/runner", get(connect))
 }
@@ -98,6 +99,7 @@ async fn pair(
 async fn connect(
     web: Web,
     listener: Arc<dyn Listener>,
+    live: Live,
     timing: Timing,
     headers: &HeaderMap,
     upgrade: Upgrade,
@@ -112,7 +114,7 @@ async fn connect(
         let (sender, incoming) = mpsc::channel(QUEUE);
         let (outgoing, receiver) = mpsc::channel(QUEUE);
         let channel = Channel { incoming, outgoing };
-        let served = serve_runner(web.store, listener, machine, channel, timing, web.stop);
+        let served = serve_runner(web, listener, &live, machine, channel, timing);
         match tokio::join!(served, carry(socket, sender, receiver)).0 {
             Ok(ended) => tracing::info!(%machine, ?ended, "a machine disconnected"),
             Err(error) => tracing::error!(%machine, "a machine's connection failed: {error}"),

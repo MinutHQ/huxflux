@@ -3,11 +3,12 @@ use std::{path::Path, sync::Arc, time::Duration};
 use huxflux_access::{Device, create_pairing_code};
 use huxflux_kernel::{Error, MachineId, Result, SpoolId, Supervisor};
 use huxflux_machines::{
-    Channel, Ended, Listener, MIGRATIONS, Machine, Timing, machines, pair_machine, serve_runner,
+    Channel, Ended, Listener, Live, MIGRATIONS, Machine, Timing, machines, pair_machine, serve_runner,
 };
 use huxflux_policy::Caller;
 use huxflux_protocol::{Hello, HubMessage, PROTOCOL_VERSION, RunnerEvent, RunnerMessage};
 use huxflux_store::{Migration, Replay, Store, Tx};
+use huxflux_web::Web;
 use tempfile::TempDir;
 use tokio::{sync::mpsc, task::JoinHandle, time::timeout};
 use tokio_util::sync::CancellationToken;
@@ -31,6 +32,7 @@ impl Listener for Recorder {
 
 pub(crate) struct Hub {
     pub(crate) store: Store,
+    pub(crate) live: Live,
     pub(crate) stop: CancellationToken,
     pub(crate) timing: Timing,
     directory: Option<TempDir>,
@@ -49,7 +51,7 @@ pub(crate) fn hub_in(directory: &Path) -> Hub {
     let stop = CancellationToken::new();
     let stopped = stop.clone().cancelled_owned();
     tokio::spawn(Supervisor::new(Duration::from_secs(5)).with(service).run(stopped));
-    Hub { store, stop, timing: Timing::default(), directory: None }
+    Hub { store, live: Live::default(), stop, timing: Timing::default(), directory: None }
 }
 
 impl Hub {
@@ -96,14 +98,12 @@ impl Hub {
     pub(crate) fn open(&self, machine: MachineId) -> Link {
         let (sender, incoming) = mpsc::channel(64);
         let (outgoing, receiver) = mpsc::channel(64);
-        let served = tokio::spawn(serve_runner(
-            self.store.clone(),
-            Arc::new(Recorder),
-            machine,
-            Channel { incoming, outgoing },
-            self.timing,
-            self.stop.clone(),
-        ));
+        let web = Web { stop: self.stop.clone(), ..Web::new(self.store.clone()) };
+        let (live, timing) = (self.live.clone(), self.timing);
+        let channel = Channel { incoming, outgoing };
+        let served = tokio::spawn(async move {
+            serve_runner(web, Arc::new(Recorder), &live, machine, channel, timing).await
+        });
         Link { sender, receiver, served }
     }
 

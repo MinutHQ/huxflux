@@ -28,6 +28,7 @@ use crate::{
     runner_files::{FileServer, share},
     runner_hux::{Hux, prepare},
     runner_systems::built_in,
+    runner_terminals::Terminals,
     runner_work::Work,
     runner_workspaces::Workspaces,
 };
@@ -42,6 +43,8 @@ pub struct Setup {
     pub private: Vec<PathBuf>,
     /// What limits agents on this machine.
     pub restricted: Option<Tool>,
+    /// The user's own, for terminals.
+    pub shell: PathBuf,
     /// Folders to look for programs in, as in `PATH`.
     pub path: Vec<PathBuf>,
     pub harnesses: Harnesses,
@@ -69,6 +72,7 @@ impl Setup {
             user_home: home.parent().unwrap_or(&home).into(),
             private: vec![home.clone()],
             restricted: None,
+            shell: "/bin/sh".into(),
             home,
             path,
             harnesses,
@@ -93,10 +97,11 @@ impl Setup {
 /// Everything on this machine. Its agents end when the last copy is dropped.
 #[derive(Clone)]
 pub struct Runner {
-    tools: Arc<Tools>,
+    pub(crate) tools: Arc<Tools>,
     agents: Arc<Agents>,
     workspaces: Arc<Workspaces>,
     asking: Arc<Asking>,
+    pub(crate) terminals: Arc<Terminals>,
 }
 
 pub(crate) struct Tools {
@@ -177,6 +182,7 @@ impl Runner {
             agents: Arc::new(Agents::new(Arc::clone(&tools))),
             workspaces: Arc::new(Workspaces::new(Arc::clone(&tools))),
             asking: Arc::new(Asking::new(Arc::clone(&tools))),
+            terminals: Arc::new(Terminals::new(Arc::clone(&tools))),
             tools,
         };
         runner.workspaces.follow_all(known);
@@ -294,8 +300,15 @@ impl Runner {
     }
 
     async fn remove_workspace(&self, remove: RemoveWorkspace) -> Result<()> {
-        self.leave(remove.workspace).await?;
-        self.workspaces.remove(remove).await
+        let workspace = remove.workspace;
+        self.leave(workspace).await?;
+        // Otherwise it can be refused, and then nothing should have ended.
+        if remove.discard_changes {
+            self.terminals.close_all(workspace).await;
+        }
+        self.workspaces.remove(remove).await?;
+        self.terminals.close_all(workspace).await;
+        Ok(())
     }
 
     async fn restore_files(&self, restore: RestoreFiles) -> Result<()> {

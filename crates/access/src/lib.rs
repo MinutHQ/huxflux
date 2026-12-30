@@ -1,6 +1,7 @@
 //! Who may connect: pairing codes, and the apps that use the API.
 
 mod access_attempts;
+mod access_follow;
 mod access_http;
 mod access_model;
 mod access_queries;
@@ -15,6 +16,7 @@ mod commands {
 }
 
 pub use access_attempts::Attempts;
+pub use access_follow::until_removed;
 pub use access_http::{bearer, open_routes, require_client, routes};
 pub use access_model::{Client, Device, PairingCode};
 pub use access_queries::{authenticate_client, clients};

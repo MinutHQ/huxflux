@@ -60,6 +60,7 @@ crates/
   machines/          Runners, sandboxes, enrolment
   workspaces/        Repositories and checkouts, as the hub sees them
   agents/            Agents, conversations, turns
+  workbench/         Files and terminals of a workspace, for the user
   artifacts/         Things agents make for people, stored or live. See 005.
   pulls/             Pull requests, reviews and checks, for any code host
   github/            GitHub, following the code host standard. Only the hub knows it.
@@ -85,7 +86,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-openartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← artifacts ← pulls ← tasks ← projects ← connections ← github ← hub
+openartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← workbench ← artifacts ← pulls ← tasks ← projects ← connections ← github ← hub
 ```
 
 `runner`, `harness`, `vcs`, `git`, `watcher` and `live` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
@@ -473,6 +474,8 @@ Projects need nothing from the other two tracks. They meet when a project publis
 - **The hub manages [notifications](./004-protocols.md#notifications),** also for phones. Their text is encrypted for the device.
 
 **Clients:** the desktop app and the phone app. Huxflux in a normal browser is left out for now, and the hub doesn't bundle the web app as today's server does. Its API serves any client, and [relay-client](../packages/relay-client/README.md) already connects web pages, so it can come back when it is needed.
+- **Files are shown, not edited, for now.** An editor would need a rule for a file that an agent changes at the same moment. Proposal: save only if the file is still the version that was opened, and otherwise show both.
+- **A terminal belongs to the user but has the agent's limits.** An agent can leave a script that does more when it runs outside of them. The user can choose a terminal without limits each time.
 
 **Not carried over:** Headroom, Wrapped, server icon generation and feedback. Voice belongs in the apps.
 

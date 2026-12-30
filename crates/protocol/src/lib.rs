@@ -7,6 +7,7 @@ mod limits;
 mod runner;
 mod runner_changes;
 mod runner_gates;
+mod runner_live;
 mod runner_merge;
 mod runner_saves;
 mod runner_work;
@@ -24,6 +25,12 @@ pub use runner_changes::{
     WorkspaceChanges,
 };
 pub use runner_gates::{CommandGate, GateResult, GatesDone, RUN_GATES, RunGates, Unfit};
+pub use runner_live::{
+    CLOSE_TERMINAL, EntryKind, FIND_FILES, FileContent, FindFiles, FolderEntry, FolderList, FoundFiles,
+    LIST_FOLDER, LIST_TERMINALS, ListTerminals, LiveAnswer, LiveQuestion, OPEN_TERMINAL, OpenTerminal,
+    READ_FILE, READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, Shown, Terminal, TerminalEnd,
+    TerminalOutput, TerminalPlace, TerminalSize, WRITE_TERMINAL, WorkspacePath, WriteTerminal,
+};
 pub use runner_merge::{MERGE, Merge, MergeDone};
 pub use runner_saves::{
     CopyFiles, FORK_FAILED, RESTORE_FILES, RestoreFiles, SESSION_LOST, TURN_CURSOR, TURN_SAVED, TurnCursor,

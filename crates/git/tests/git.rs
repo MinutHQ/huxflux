@@ -308,6 +308,10 @@ async fn only_folders_without_tracked_files_are_ignored() {
     commit_all(&folder.join("nested")).await;
     git(folder, &["add", "nested"]).await;
     let all = ["build", "build/cache", "modules", "modules/a", "logs", "docs", "nested", "nested/deep"];
+    let mut names = Git.files(&workspace, 100).await.unwrap();
+    names.retain(|name| !["keep.txt", "edit.txt", "docs/delete.txt"].contains(&name.as_str()));
+    names.sort_unstable();
+    assert_eq!(names, [".gitignore", "build/kept", "nested"], "one that is ignored but kept counts");
     let mut found = ask(&all).await;
     found.sort_unstable();
     assert_eq!(found, ["build/cache", "modules", "modules/a", "nested/deep"]);

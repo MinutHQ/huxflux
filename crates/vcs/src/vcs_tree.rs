@@ -2,7 +2,7 @@
 #![expect(clippy::disallowed_methods, reason = "runs on a thread for blocking work")]
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     fs, io,
     path::{Path, PathBuf},
     time::Duration,
@@ -37,6 +37,27 @@ fn items(top: &Path) -> io::Result<BTreeMap<String, Item>> {
         }
     }
     Ok(found)
+}
+
+/// Folder by folder from the top, so that the first ones are not the deepest.
+pub(crate) fn files(top: &Path, most: usize) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut folders = VecDeque::from([(top.to_owned(), String::new())]);
+    while let Some((folder, prefix)) = folders.pop_front() {
+        // One that can't be opened, or was deleted a moment ago, hides only itself.
+        let Ok(entries) = fs::read_dir(&folder) else { continue };
+        for entry in entries.flatten() {
+            let path = format!("{prefix}{}", entry.file_name().to_string_lossy());
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                folders.push_back((entry.path(), format!("{path}/")));
+            } else if found.len() == most {
+                return found;
+            } else {
+                found.push(path);
+            }
+        }
+    }
+    found
 }
 
 pub(crate) fn copy(from: &Path, to: &Path) -> io::Result<()> {

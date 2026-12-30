@@ -55,6 +55,12 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Adapters are installed in a folder that no agent can change,** because `npx` would run what an agent left in its cache.
 - **Gates run in the worker's folder,** one check at a time. A command ends with everything it started, at the latest after its time limit. The result names the revision, or says why it can't.
 - **Merges run one after the other** and can be repeated, so a restart in between does no harm.
+- **Questions need an answer now,** such as what is in a folder. They are never saved or repeated, and end with the connection. At most 256 at once.
+- **Files are shown only from inside the workspace,** also through links. Nothing is opened that can block, such as a pipe.
+- **A terminal stays when the hub is away.** The last 1 MiB of its output is kept in memory, so an app that comes back continues where it was. There are at most 10 for a workspace and 50 in all.
+- **A terminal has the limits of the agent,** unless the user chose otherwise for that one. If they don't work here, it doesn't open. It keeps the ones it was opened with when the user changes the agent's.
+- **Closing a terminal ends its shell** and tells the rest. With limits, everything ends. Without, a program that ignores this goes on, as in any terminal. All are closed before the workspace is removed.
+- Terminals don't work on Windows yet (`not_supported`).
 - The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
 
 ## Files
@@ -72,6 +78,6 @@ They use a real hub, real Git and a fake agent that runs as a real program. In `
 - A setup step per repository, such as installing dependencies.
 - Sending the usage to the hub.
 - Telling the user that a machine can't watch the line of a workspace. For changed files it does.
-- The content of a change: a diff, or a file.
-- Terminals, which installing and signing in to agents need.
+- The content of a change as a diff.
+- A terminal outside of a workspace, which installing and signing in to agents need.
 - Programs that an agent started and left behind.

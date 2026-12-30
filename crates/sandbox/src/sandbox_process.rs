@@ -16,7 +16,7 @@ use tokio::{fs, process::Command};
 use crate::{
     sandbox_credentials::Opener,
     sandbox_door::{Address, Door},
-    sandbox_linux::{self, LIMITS, explained},
+    sandbox_linux::{self, LIMITS, NEW_SESSION, explained},
     sandbox_mac,
     sandbox_places::{Places, mounts},
     sandbox_proxy::Proxy,
@@ -56,6 +56,8 @@ pub struct Restricted {
     pub sockets: Vec<PathBuf>,
     pub rules: Rules,
     pub tools: Option<ToolsAddress>,
+    /// It gets a terminal that was made for it alone.
+    pub terminal: bool,
 }
 
 /// What makes programs restricted on this machine.
@@ -154,6 +156,10 @@ impl Tool {
             Guard::over(held(&places, &mounts), copies, own.path().into(), Arc::clone(&replaced)).await?;
         let system = sandbox_linux::system().await;
         let mut arguments = sandbox_linux::arguments(&system, &mounts, &restricted.folder);
+        if restricted.terminal {
+            // It would take the terminal away. Nobody else uses that one, so there is nothing to protect.
+            arguments.retain(|argument| argument != NEW_SESSION);
+        }
         arguments.push(self.helper.to_string_lossy().into_owned());
         arguments.extend(self.helper_arguments.iter().cloned());
         let command = [vec![restricted.program], restricted.arguments].concat();

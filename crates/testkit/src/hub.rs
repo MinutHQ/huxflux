@@ -3,7 +3,7 @@ use std::{sync::Arc, time::Duration};
 use huxflux_access::{Device, create_pairing_code};
 use huxflux_files::{Files, Limits};
 use huxflux_kernel::{MachineId, Result, Supervisor};
-use huxflux_machines::{Listener, pair_machine};
+use huxflux_machines::{Listener, Live, pair_machine};
 use huxflux_policy::Caller;
 use huxflux_store::{Clock, Migration, Replay, Store, Tx};
 use rusqlite::Connection;
@@ -14,6 +14,7 @@ use crate::Runner;
 pub struct Hub {
     pub store: Store,
     pub files: Files,
+    pub live: Live,
     listener: Arc<dyn Listener>,
     _directory: TempDir,
 }
@@ -37,7 +38,7 @@ pub fn hub_with_clock<L: Listener>(
     let (store, service) =
         Store::open_with_clock(&directory.path().join("hub.db"), &migrations.concat(), clock).unwrap();
     tokio::spawn(Supervisor::new(Duration::from_secs(5)).with(service).run(std::future::pending()));
-    Hub { store, listener: Arc::new(listener(&files)), files, _directory: directory }
+    Hub { store, live: Live::default(), listener: Arc::new(listener(&files)), files, _directory: directory }
 }
 
 impl Hub {
@@ -66,7 +67,7 @@ impl Hub {
     }
 
     pub async fn connect(&self, machine: MachineId) -> Runner {
-        Runner::connect(self.store.clone(), self.listener(), machine).await
+        Runner::connect(self, machine).await
     }
 
     pub(crate) fn listener(&self) -> Arc<dyn Listener> {

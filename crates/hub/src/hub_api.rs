@@ -5,7 +5,7 @@ use huxflux_access::{Attempts, require_client};
 use huxflux_decisions::Deciders;
 use huxflux_files::Files;
 use huxflux_kernel::{Error, ErrorKind};
-use huxflux_machines::{Listener, Timing};
+use huxflux_machines::{Listener, Live, Timing};
 use huxflux_notifications::Ways;
 use huxflux_pulls::CodeHosts;
 use huxflux_remote::Remote;
@@ -54,6 +54,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_machines::routes())
         .merge(huxflux_workspaces::routes())
         .merge(huxflux_agents::routes())
+        .merge(huxflux_workbench::routes())
         .merge(huxflux_pulls::routes())
         .merge(huxflux_tasks::routes())
         .merge(huxflux_projects::routes())
@@ -115,6 +116,7 @@ pub(crate) fn routes(
     parts: Parts,
 ) -> Router {
     let (closed, open, api) = described();
+    let live = Live::default();
     let not_found =
         async || Failed(Error::not_found("no_such_endpoint", "This hub has nothing at this address."));
     let wrong_method = async || {
@@ -124,7 +126,7 @@ pub(crate) fn routes(
         .route_layer(from_fn_with_state(web.clone(), require_client))
         .merge(open)
         .route("/v1/openapi.json", axum::routing::get(async move || Json(api)))
-        .merge(huxflux_machines::runner_routes(listener, timing))
+        .merge(huxflux_machines::runner_routes(listener, live.clone(), timing))
         .merge(huxflux_agents::machine_routes())
         .merge(huxflux_tools::routes(tools))
         .fallback(not_found)
@@ -135,6 +137,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.remote))
         .layer(Extension(parts.attempts))
         .layer(Extension(Viewers::default()))
+        .layer(Extension(live))
         .layer(Extension(files))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         // Safe for any website, because a browser never adds a token by itself.

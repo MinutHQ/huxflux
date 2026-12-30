@@ -175,6 +175,9 @@ impl Settings {
         setup.files = Some(FileServer { http: http.clone(), hub, token });
         let program = current_exe()?.with_file_name(format!("hux{EXE_SUFFIX}"));
         setup.user_home = home_dir().context("there is no home folder")?;
+        if let Some(shell) = var_os("SHELL").map(PathBuf::from).filter(|shell| shell.is_absolute()) {
+            setup.shell = shell;
+        }
         // The hub's database and its keys are there too.
         setup.private = vec![self.home.clone()];
         // Missing only if someone copied `huxflux` alone. Agents that need it then say so.

@@ -8,7 +8,7 @@ We reuse a standard where one fits, and publish a small specification where none
 |---|---|---|
 | Client → hub | HTTP and JSON, described by OpenAPI | Standard format, our API |
 | Hub → client | Server-Sent Events | Standard format, our events |
-| Terminal ⇄ client | WebSocket | Standard format |
+| Terminal ⇄ client | Server-Sent Events for output, requests for input. A WebSocket can't pass the relay. | Standard format |
 | Our agents → hub | MCP | Standard |
 | Outside agent or assistant → hub | MCP, to use Huxflux as a tool | Standard |
 | Work that outlives one MCP call | MCP Tasks extension | Standard |
@@ -264,10 +264,14 @@ hub → runner   welcome     last event received
 hub → runner   command     id, kind, content
 runner → hub   event       sequence number, kind, content, command it answers
 hub → runner   ack         events saved up to this number
+hub → runner   ask         id, kind, content of a question that somebody waits for
+runner → hub   answer      id, content or failure
 both           ping / pong
 ```
 
-Commands: `prepare_workspace`, `start_turn`, `send_input`, `answer`, `stop_turn`, `run_gates`, `merge`, `open_terminal`, `read_file`, `diff`, `remove_workspace`.
+Commands: `prepare_workspace`, `start_turn`, `send_input`, `answer`, `stop_turn`, `run_gates`, `merge`, `diff`, `remove_workspace`.
+
+Questions: `list_folder`, `read_file`, `find_files`, and to open, list, read, write, resize and close terminals. They are never saved or sent again, and fail if the machine is away.
 
 - **Nothing is lost.** The runner writes events to disk and keeps them until the hub confirms they are saved.
 - **Nothing is done twice.** Commands have IDs, and are sent again after every reconnect until the runner reports `command.done` or `command.failed`. The runner remembers a command until the hub has acknowledged that report. The hub saves what an event causes and its number together, so an event sent twice counts once.

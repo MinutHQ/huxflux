@@ -10,7 +10,7 @@ use tokio::{fs, task::spawn_blocking, time::timeout};
 
 use crate::{
     Change, Description, NewWorkspace, Revision, State, VersionControl, Workspace,
-    vcs_tree::{compare, copy},
+    vcs_tree::{compare, copy, files},
 };
 
 /// A folder without version control. A copy made at the start is what changes are compared with.
@@ -106,6 +106,14 @@ impl VersionControl for PlainFolder {
         let (start, folder, paths) =
             (start(workspace), workspace.folder.clone(), paths.map(<[String]>::to_vec));
         blocking(move || compare(&start, &folder, paths.as_deref())).await
+    }
+
+    async fn files(&self, workspace: &Workspace, most: usize) -> Result<Vec<String>> {
+        let folder = workspace.folder.clone();
+        if !fs::try_exists(&folder).await? {
+            return Err(Error::not_found("workspace_missing", "The workspace's folder is gone."));
+        }
+        blocking(move || Ok(files(&folder, most))).await
     }
 }
 

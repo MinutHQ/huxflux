@@ -12,6 +12,7 @@ Who may connect: pairing codes for machines and apps, and the apps themselves.
 | `Attempts` | Limits wrong codes, for the whole hub together |
 | `pair_client`, `add_client`, `remove_client` | Apps and their tokens |
 | `require_client` | Lets only paired clients through, and says who is calling |
+| `until_removed` | For answers that stay open: returns when a client may no longer read them |
 | `bearer`, `new_token`, `hash_token` | For features with their own tokens |
 | `authenticate_client`, `clients` | Reads |
 

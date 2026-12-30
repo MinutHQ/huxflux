@@ -12,6 +12,7 @@ mod commands {
 }
 mod machines_connection;
 mod machines_http;
+mod machines_live;
 mod machines_model;
 mod machines_queries;
 mod machines_store;
@@ -22,6 +23,7 @@ pub use commands::{
 };
 pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};
 pub use machines_http::{open_routes, routes, runner_routes};
+pub use machines_live::Live;
 pub use machines_model::Machine;
 pub use machines_queries::{authenticate, check_isolation, machines};
 

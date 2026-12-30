@@ -145,6 +145,10 @@ pub trait VersionControl: Send + Sync + 'static {
         Ok(AgentAccess::default())
     }
 
+    /// The files in the workspace without the ignored ones, in no order. Stops after `most`. Can name a file that was
+    /// deleted, or a folder that is a repository of its own.
+    async fn files(&self, workspace: &Workspace, most: usize) -> Result<Vec<String>>;
+
     fn can(&self, capability: Capability) -> bool {
         self.describe().capabilities.contains(&capability)
     }

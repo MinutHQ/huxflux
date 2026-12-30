@@ -5,6 +5,7 @@
 mod broken_connections;
 mod connect;
 mod disconnect;
+mod live;
 mod pair_machine;
 mod receive_events;
 mod remove_machine;

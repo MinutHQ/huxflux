@@ -21,6 +21,7 @@ use crate::{
     runner_commands::Tools,
     runner_files::credentials,
     runner_systems::built_in,
+    runner_terminals::SURROUNDINGS,
 };
 
 /// What gets limited, and where it works.
@@ -127,6 +128,7 @@ impl Tools {
             sockets: extra.sockets,
             rules,
             tools,
+            terminal: extra.terminal,
         };
         tool.prepare(restricted).await.map(Some)
     }
@@ -262,11 +264,25 @@ impl Tools {
         place: Spot<'_>,
         script: &str,
     ) -> Result<Option<Ready>> {
+        self.restrict(limits, place, self.script(script)?, Extra::default()).await
+    }
+
+    /// The same for a program that gets a terminal of its own. By default, that is a shell.
+    pub(crate) async fn limit_terminal(
+        &self,
+        limits: &Limits,
+        place: Spot<'_>,
+        script: Option<&str>,
+    ) -> Result<Option<Ready>> {
+        let mut command = self.script(script.unwrap_or(ANY_SHELL))?;
+        command.environment.extend(SURROUNDINGS.map(|(name, value)| (name.into(), value.into())));
+        self.restrict(limits, place, command, Extra { terminal: true, ..Extra::default() }).await
+    }
+
+    fn script(&self, script: &str) -> Result<Command> {
         let path = std::env::join_paths(&self.setup.path)?.to_string_lossy().into_owned();
         let environment = BTreeMap::from([("PATH".to_owned(), path)]);
-        let arguments = vec!["-c".into(), script.into()];
-        let command = Command { program: "/bin/sh".into(), arguments, environment };
-        self.restrict(limits, place, command, Extra::default()).await
+        Ok(Command { program: "/bin/sh".into(), arguments: vec!["-c".into(), script.into()], environment })
     }
 }
 
@@ -281,6 +297,7 @@ struct Extra {
     sockets: Vec<PathBuf>,
     hosts: Vec<Host>,
     tools: Option<String>,
+    terminal: bool,
 }
 
 /// Why a program with limits had to end.
@@ -292,6 +309,9 @@ pub(crate) fn replaced(path: &Path) -> Error {
     );
     Error::conflict("limits_changed", text)
 }
+
+/// The user's own can be somewhere that is closed, and so are its settings.
+const ANY_SHELL: &str = "command -v bash >/dev/null && exec bash; exec sh";
 
 fn later(isolation: Isolation) -> &'static str {
     match isolation {

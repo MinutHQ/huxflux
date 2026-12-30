@@ -1,0 +1,25 @@
+# workbench
+
+What the user does by hand in a workspace, next to its agent: look at files and use terminals. Agents can't use any of it.
+
+**Owns:** no data. The machine of the workspace answers while somebody waits, through `Live` of [machines](../machines/README.md), so nothing here works while it is away (`machine_not_connected`).
+
+**Public surface:** `routes`, which need `Live` as an `Extension`.
+
+**API**, all under `/v1/workspaces/{id}`:
+
+| Endpoint | What it does |
+|---|---|
+| `GET folder?path=` | What is in one folder. At most 2000 entries, and `left_out` says how many more there are. |
+| `GET file?path=` | A text (the first 1 MiB), an image (up to 4 MiB), or that it can't be shown |
+| `GET files?text=&limit=` | Files whose path has all the words, best first. Without the ignored ones. |
+| `GET terminals`, `POST terminals` | List them, or open one |
+| `GET terminals/{terminal}/output?after=` | What it prints, as Server-Sent Events. The `id` counts bytes, so a client continues where it was. |
+| `POST terminals/{terminal}/input`, `…/size` | Type, or say how large it is shown |
+| `DELETE terminals/{terminal}` | End it and what runs in it |
+
+- Links in a workspace are followed only if they stay in it. Others are shown as `closed`.
+- **A terminal reaches the same as the agent of the workspace.** An agent can leave a script there that does more than it could do itself, so running that outside of its limits must be the user's own choice: `"reach": "everything"`.
+- Requests and Server-Sent Events also work through the relay, where a WebSocket would not.
+- Input isn't repeated by itself: a client sends the next piece when the last one was accepted. If a request fails, nobody knows whether the text arrived, so show that instead of sending it again.
+- The hub asks for the next piece of output only after the client took the last one, so it keeps nothing in memory.

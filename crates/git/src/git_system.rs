@@ -15,7 +15,7 @@ use crate::{
     git_access::agent_access,
     git_changes::changes,
     git_command::{LOCAL, NETWORK, ask, git},
-    git_ignored::{change_files, ignored},
+    git_ignored::{change_files, files, ignored},
     git_line::{current_line, line_files},
     git_merge::merge,
     git_names::{free_line, rename_line},
@@ -186,6 +186,11 @@ impl VersionControl for Git {
     async fn ignored(&self, workspace: &Workspace, folders: &[String]) -> Result<Vec<String>> {
         self.check(workspace).await?;
         ignored(&workspace.folder, folders).await
+    }
+
+    async fn files(&self, workspace: &Workspace, most: usize) -> Result<Vec<String>> {
+        self.check(workspace).await?;
+        files(&workspace.folder, most).await
     }
 
     async fn change_files(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {

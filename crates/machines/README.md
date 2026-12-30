@@ -12,6 +12,7 @@ Runners: pairing, their connection, and the commands and events that travel over
 | `remove_machine` | Ends its connection and its token |
 | `send_command` | Queues a command in the same transaction as the change that needs it |
 | `serve_runner` | Serves one connection until it ends, whichever side opened it |
+| `Live` | Asks a connected machine something while somebody waits, such as what is in a folder. Never saved or repeated, and fails if the machine is away. |
 | `Listener` | How a later feature reacts to runners, in the transaction that marks the message as received |
 | `disconnect_all` | Call it when the hub starts |
 | `routes`, `open_routes`, `runner_routes` | The API, and the WebSocket for runners |

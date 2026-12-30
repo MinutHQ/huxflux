@@ -1,0 +1,156 @@
+//! Files and terminals of a workspace as an app uses them: a real hub and runner, and only HTTP in between.
+#![cfg(target_os = "linux")]
+
+use crate::support::{Computer, agent, machine, signal, until};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use huxflux_testkit::{Client, Events};
+use reqwest::Method;
+use serde_json::{Value, json};
+use tokio::process::Child;
+
+struct Bench {
+    _computer: Computer,
+    _hub: Child,
+    runner: Child,
+    client: Client,
+    path: String,
+    folder: std::path::PathBuf,
+}
+
+async fn bench() -> Bench {
+    let computer = Computer::new().await;
+    let hub = computer.start(&["hub"]).await;
+    let runner = computer.start(&["runner"]).await;
+    let client = computer.client().await;
+    let machine = machine(&client).await;
+    agent(&client, &machine).await;
+    let workspaces = until(&client, "/v1/workspaces", |all| all[0]["state"] == "ready").await;
+    let path = format!("/v1/workspaces/{}", workspaces[0]["id"].as_str().unwrap());
+    let folder = workspaces[0]["folder"].as_str().unwrap().into();
+    Bench { _computer: computer, _hub: hub, runner, client, path, folder }
+}
+
+impl Bench {
+    async fn read(&self, path: &str) -> Value {
+        let (status, reply) =
+            self.client.send(Method::GET, &format!("{}/{path}", self.path), &Value::Null).await;
+        assert!(status.is_success(), "{path}: {status} {reply}");
+        reply
+    }
+
+    async fn refused(&self, method: Method, path: &str, content: &Value) -> (u16, String) {
+        self.client.refused(method, &format!("{}/{path}", self.path), content).await
+    }
+}
+
+/// Reads until everything together has `wanted`. Returns the last ID too.
+async fn printed(events: &mut Events, wanted: &str) -> (u64, String) {
+    let mut content = Vec::new();
+    loop {
+        let frame = events.next().await.unwrap();
+        assert_eq!(frame.kind, "output", "{frame:?}");
+        content.extend(STANDARD.decode(frame.data["base64"].as_str().unwrap()).unwrap());
+        let text = String::from_utf8_lossy(&content);
+        if text.contains(wanted) {
+            return (frame.id.unwrap(), text.into_owned());
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_looks_at_the_files() {
+    let bench = bench().await;
+    tokio::fs::create_dir(bench.folder.join("src")).await.unwrap();
+    tokio::fs::write(bench.folder.join("src/a b.txt"), "one\n").await.unwrap();
+    let entry = |name: &str, kind: &str, size: Value| json!({ "name": name, "kind": kind, "link": false, "size": size });
+    assert_eq!(
+        bench.read("folder").await,
+        json!({ "entries": [entry("src", "folder", Value::Null)], "left_out": 0 })
+    );
+    assert_eq!(bench.read("folder?path=src").await["entries"], json!([entry("a b.txt", "file", json!(4))]));
+    let text = json!({ "size": 4, "type": "text", "text": "one\n", "cut": false });
+    assert_eq!(bench.read("file?path=src/a%20b.txt").await, text);
+    assert_eq!(bench.read("files?text=b.txt").await, json!({ "paths": ["src/a b.txt"], "complete": true }));
+
+    let none = &Value::Null;
+    for (path, expected) in [
+        ("file?path=../x", (400, "invalid_path")),
+        ("file?path=nothing", (404, "file_missing")),
+        ("file", (400, "invalid_query")),
+    ] {
+        assert_eq!(bench.refused(Method::GET, path, none).await, (expected.0, expected.1.into()), "{path}");
+    }
+    let unknown = "/v1/workspaces/wsp_00000000000070008000000000000000/folder";
+    let refused = bench.client.refused(Method::GET, unknown, none).await;
+    assert_eq!(refused, (404, "workspace_not_found".into()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_uses_a_terminal_and_comes_back_to_it() {
+    let bench = bench().await;
+    // Agents have no limits in these tests, so neither has this one.
+    let new = json!({ "size": { "columns": 80, "rows": 24 } });
+    let terminals = format!("{}/terminals", bench.path);
+    let id = bench.client.post(&terminals, &new).await["id"].as_str().unwrap().to_owned();
+    let (output, input) = (format!("{terminals}/{id}/output"), format!("{terminals}/{id}/input"));
+    let mut events = bench.client.follow_at(&output).await;
+    bench.client.post(&input, &json!({ "text": "pwd; echo one$((1 + 1))\r" })).await;
+    let (newest, text) = printed(&mut events, "one2").await;
+    assert!(text.contains(bench.folder.to_str().unwrap()), "{text}");
+    drop(events);
+
+    bench.client.post(&input, &json!({ "text": "echo two$((1 + 1))\r" })).await;
+    let mut events = bench.client.follow_at(&format!("{output}?after={newest}")).await;
+    let (_, news) = printed(&mut events, "two2").await;
+    assert!(!news.contains("one2"), "{news}");
+    let size = json!({ "columns": 100, "rows": 30 });
+    bench.client.post(&format!("{terminals}/{id}/size"), &size).await;
+    let open = bench.read("terminals").await;
+    assert_eq!(
+        (&open[0]["size"], &open[0]["limited"], &open[0]["ended"]),
+        (&size, &json!(false), &Value::Null)
+    );
+
+    bench.client.post(&input, &json!({ "text": "exit 4\r" })).await;
+    let ended = loop {
+        let frame = events.next().await.unwrap();
+        if frame.kind == "ended" {
+            break frame.data;
+        }
+    };
+    assert_eq!(ended, json!({ "exit": 4 }));
+    assert_eq!(events.next().await, None, "the stream ends too");
+    let gone = format!("terminals/{id}");
+    let (status, _) =
+        bench.client.send(Method::DELETE, &format!("{}/{gone}", bench.path), &Value::Null).await;
+    assert_eq!(status.as_u16(), 204);
+    let refused = bench.refused(Method::GET, &format!("{gone}/output"), &Value::Null).await;
+    assert_eq!(refused, (404, "terminal_not_found".into()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_that_was_removed_sees_nothing_more_of_a_terminal() {
+    let bench = bench().await;
+    let code = bench.client.post("/v1/pairing-codes", &json!({ "device": "client" })).await["code"].clone();
+    let paired = bench.client.post("/v1/clients/pair", &json!({ "code": code, "name": "phone" })).await;
+    let phone = Client::new(bench.client.url(), Some(paired["token"].as_str().unwrap().into()));
+    let new = json!({ "size": { "columns": 80, "rows": 24 } });
+    let terminals = format!("{}/terminals", bench.path);
+    let id = bench.client.post(&terminals, &new).await["id"].as_str().unwrap().to_owned();
+    let mut events = phone.follow_at(&format!("{terminals}/{id}/output")).await;
+    bench.client.post(&format!("{terminals}/{id}/input"), &json!({ "text": "echo a$((1 + 1))\r" })).await;
+    printed(&mut events, "a2").await;
+    let client = paired["id"].as_str().unwrap();
+    let removed = bench.client.send(Method::DELETE, &format!("/v1/clients/{client}"), &Value::Null).await;
+    assert!(removed.0.is_success(), "{removed:?}");
+    while events.next().await.is_some() {}
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_that_is_away_is_said_at_once() {
+    let bench = bench().await;
+    signal(bench.runner.id().unwrap(), "KILL").await;
+    until(&bench.client, "/v1/machines", |machines| machines[0]["connected"] == false).await;
+    let refused = bench.refused(Method::GET, "folder", &Value::Null).await;
+    assert_eq!(refused, (409, "machine_not_connected".into()));
+}

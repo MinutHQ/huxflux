@@ -56,8 +56,10 @@ pub(crate) const LIMITS: [&str; 7] = [
     "ALL",
     "--die-with-parent",
     // Without this, it could type into the terminal that started Huxflux.
-    "--new-session",
+    NEW_SESSION,
 ];
+
+pub(crate) const NEW_SESSION: &str = "--new-session";
 
 /// What `/bin` and the like are on this machine: folders, or links into `/usr`.
 #[derive(Clone, Debug, PartialEq, Eq)]

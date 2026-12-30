@@ -7,6 +7,7 @@
     reason = "a failed test should stop here"
 )]
 
+mod browse;
 mod changes;
 mod connection;
 mod copies;
@@ -21,6 +22,7 @@ mod merge;
 mod names;
 mod published;
 mod support;
+mod terminals;
 mod tokens;
 mod tools;
 mod turns;

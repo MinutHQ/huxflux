@@ -103,6 +103,7 @@ ids! {
     /// A change to a task, which can be undone.
     ChangeId = "chg";
     MergeId = "mrg";
+    TerminalId = "trm";
     /// An instruction from the hub to a runner.
     CommandId = "cmd";
     /// Identifies a runner's on-disk event buffer, so the hub notices if it was lost.

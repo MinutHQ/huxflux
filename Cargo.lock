@@ -812,6 +812,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "base64 0.22.1",
  "clap",
  "futures-util",
  "gethostname",
@@ -976,6 +977,7 @@ dependencies = [
  "huxflux-tools",
  "huxflux-tunnel",
  "huxflux-web",
+ "huxflux-workbench",
  "huxflux-workspaces",
  "jiff",
  "reqwest",
@@ -1310,6 +1312,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "futures-util",
  "huxflux-access",
  "huxflux-agents",
@@ -1332,6 +1335,7 @@ dependencies = [
  "huxflux-web",
  "huxflux-workspaces",
  "jiff",
+ "pty-process",
  "reqwest",
  "rusqlite",
  "rustix",
@@ -1425,6 +1429,7 @@ dependencies = [
  "huxflux-store",
  "huxflux-tools",
  "huxflux-vcs",
+ "huxflux-web",
  "rcgen",
  "reqwest",
  "rusqlite",
@@ -1522,6 +1527,29 @@ dependencies = [
  "tower",
  "tracing",
  "utoipa",
+]
+
+[[package]]
+name = "huxflux-workbench"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-store",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "utoipa",
+ "utoipa-axum",
 ]
 
 [[package]]
@@ -2222,6 +2250,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00f528c9ee4b908f08eb962dc889d0131b4f10de6eecd9e83c18fbaee1bef229"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "pty-process"
+version = "0.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5f0cff49b5194f464ce14bfaef7d6dba180889934e9bfa37ca5f2528ea515c0b"
+dependencies = [
+ "rustix",
+ "tokio",
 ]
 
 [[package]]

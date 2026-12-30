@@ -225,6 +225,20 @@ pub async fn a_folder_with_changes_is_never_ignored<S: VersionControl>(place: Pl
     }
 }
 
+pub async fn every_file_has_a_name_to_look_for<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("one").await;
+    for name in NAMES {
+        write(&workspace.folder, name, "new").await;
+    }
+    let mut found = place.system.files(&workspace, 100).await.unwrap();
+    found.sort();
+    let mut expected: Vec<&str> =
+        ["keep.txt", "edit.txt", "docs/delete.txt"].into_iter().chain(NAMES).collect();
+    expected.sort_unstable();
+    assert_eq!(found, expected);
+    assert_eq!(place.system.files(&workspace, 2).await.unwrap().len(), 2);
+}
+
 pub async fn merging_says_if_it_can_not_be_done<S: VersionControl>(place: Place<S>) {
     let workspace = place.create("a").await;
     let merge = Merge { revision: None, into: "nothing".into(), start: None, message: "Merge".into() };
@@ -341,6 +355,7 @@ macro_rules! version_control_suite {
             the_users_own_folder_can_be_used_and_is_never_deleted,
             a_folder_that_is_already_there_is_never_replaced,
             a_folder_with_changes_is_never_ignored,
+            every_file_has_a_name_to_look_for,
             merging_says_if_it_can_not_be_done,
             a_line_gets_a_better_name_that_nobody_has,
             files_go_back_to_a_kept_moment_and_forward_again,

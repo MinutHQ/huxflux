@@ -1,0 +1,222 @@
+//! Terminals for the user in workspaces. They live here, so they go on while nobody looks or the hub is away.
+
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use huxflux_kernel::{Error, ErrorKind, Result, TerminalId, WorkspaceId};
+use huxflux_protocol::{Limits, OpenTerminal, Terminal, TerminalOutput, TerminalPlace, TerminalSize};
+use tokio::process::Command;
+
+use crate::{
+    runner_commands::{Tools, lock},
+    runner_limits::Spot,
+    runner_terminal::{Job, Session},
+};
+
+const MOST_IN_ONE_WORKSPACE: usize = 10;
+const MOST: usize = 50;
+const LONGEST_WAIT: Duration = Duration::from_secs(30);
+
+pub(crate) struct Terminals {
+    tools: Arc<Tools>,
+    all: Mutex<HashMap<TerminalId, Open>>,
+    /// One at a time, so that the limits hold.
+    opening: tokio::sync::Mutex<()>,
+}
+
+#[derive(Clone)]
+struct Open {
+    workspace: WorkspaceId,
+    title: String,
+    limited: bool,
+    started_at_ms: i64,
+    session: Session,
+}
+
+/// What to start in a terminal.
+pub(crate) struct Start {
+    pub(crate) id: TerminalId,
+    pub(crate) workspace: WorkspaceId,
+    pub(crate) title: Option<String>,
+    /// Otherwise a shell for the user.
+    pub(crate) script: Option<String>,
+    pub(crate) limits: Limits,
+    pub(crate) size: TerminalSize,
+}
+
+impl Terminals {
+    pub(crate) fn new(tools: Arc<Tools>) -> Self {
+        Self { tools, all: Mutex::default(), opening: tokio::sync::Mutex::default() }
+    }
+
+    pub(crate) async fn open(
+        &self,
+        OpenTerminal { id, workspace, limits, size }: OpenTerminal,
+    ) -> Result<Terminal> {
+        self.start(Start { id, workspace, title: None, script: None, limits, size }).await?;
+        let opened = lock(&self.all).get(&id).map(|open| open.describe(id));
+        opened.ok_or_else(gone)
+    }
+
+    /// Starting one again with the same ID changes nothing.
+    pub(crate) async fn start(&self, start: Start) -> Result<Session> {
+        let Start { id, workspace, title, script, limits, size } = start;
+        let _turn = self.opening.lock().await;
+        if let Some(open) = lock(&self.all).get(&id) {
+            return Ok(open.session.clone());
+        }
+        self.make_room(workspace)?;
+        let place = self.tools.open(workspace).await?;
+        let name = id.to_string();
+        let spot = Spot {
+            name: &name,
+            folder: &place.workspace.folder,
+            notes: Some(place.workspace.notes.clone()),
+            more_folders: Vec::new(),
+        };
+        let limited = self.tools.limit_terminal(&limits, spot, script.as_deref()).await?;
+        let (mut command, shell) = match &limited {
+            Some(ready) => {
+                let mut command = Command::new(&ready.program);
+                command.args(&ready.arguments).env_clear().envs(&ready.environment);
+                (command, PathBuf::from(LIMITED_SHELL))
+            }
+            None => (self.own_shell(script.as_deref()), self.tools.setup.shell.clone()),
+        };
+        command.current_dir(&place.workspace.folder);
+        let is_limited = limited.is_some();
+        let session = Session::start(command, size, limited)?;
+        let name = shell.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let open = Open {
+            workspace,
+            title: title.unwrap_or(name),
+            limited: is_limited,
+            started_at_ms: jiff::Timestamp::now().as_millisecond(),
+            session: session.clone(),
+        };
+        lock(&self.all).insert(id, open);
+        Ok(session)
+    }
+
+    /// Forgets the oldest one that has ended if there are too many.
+    fn make_room(&self, workspace: WorkspaceId) -> Result<()> {
+        let mut all = lock(&self.all);
+        for (most, only_here) in [(MOST_IN_ONE_WORKSPACE, true), (MOST, false)] {
+            let counted = |open: &Open| !only_here || open.workspace == workspace;
+            if all.values().filter(|open| counted(open)).count() < most {
+                continue;
+            }
+            // IDs sort by time.
+            let ended = all.iter().filter(|(_, open)| counted(open) && open.session.ended().is_some());
+            let oldest = ended.map(|(id, _)| *id).min().ok_or_else(|| {
+                let text = "Too many terminals are open. Close one first.";
+                Error::new(ErrorKind::Limited, "too_many_terminals", text)
+            })?;
+            all.remove(&oldest);
+        }
+        Ok(())
+    }
+
+    fn own_shell(&self, script: Option<&str>) -> Command {
+        let mut command;
+        if let Some(script) = script {
+            command = Command::new("/bin/sh");
+            command.args(["-c", script]);
+        } else {
+            command = Command::new(&self.tools.setup.shell);
+            // Like a terminal on a Mac does, because this process may not have the user's settings.
+            command.arg("-l");
+        }
+        command.envs(SURROUNDINGS);
+        command
+    }
+
+    /// Oldest first.
+    pub(crate) fn list(&self, workspace: WorkspaceId) -> Vec<Terminal> {
+        let all = lock(&self.all);
+        let mut found: Vec<_> = all
+            .iter()
+            .filter(|(_, open)| open.workspace == workspace)
+            .map(|(id, open)| open.describe(*id))
+            .collect();
+        found.sort_by_key(|terminal| terminal.id);
+        found
+    }
+
+    fn at(&self, TerminalPlace { workspace, terminal }: TerminalPlace) -> Result<Session> {
+        let all = lock(&self.all);
+        let open = all.get(&terminal).filter(|open| open.workspace == workspace);
+        open.map(|open| open.session.clone()).ok_or_else(gone)
+    }
+
+    pub(crate) async fn read(
+        &self,
+        place: TerminalPlace,
+        after: u64,
+        wait_ms: u64,
+    ) -> Result<TerminalOutput> {
+        let wait = Duration::from_millis(wait_ms).min(LONGEST_WAIT);
+        Ok(self.at(place)?.read(after, wait).await)
+    }
+
+    pub(crate) async fn pass(&self, place: TerminalPlace, job: Job) -> Result<()> {
+        self.at(place)?.pass(job).await
+    }
+
+    pub(crate) fn close(&self, place: TerminalPlace) {
+        if let Ok(session) = self.at(place) {
+            session.end();
+            lock(&self.all).remove(&place.terminal);
+        }
+    }
+
+    /// Returns when everything there has ended, so that the folder can be removed.
+    pub(crate) async fn close_all(&self, workspace: WorkspaceId) {
+        let _turn = self.opening.lock().await;
+        let mut closed = Vec::new();
+        lock(&self.all).retain(|_, open| {
+            if open.workspace == workspace {
+                open.session.end();
+                closed.push(open.session.clone());
+            }
+            open.workspace != workspace
+        });
+        for session in closed {
+            session.finished().await;
+        }
+    }
+}
+
+impl Drop for Terminals {
+    fn drop(&mut self) {
+        for open in lock(&self.all).values() {
+            open.session.end();
+        }
+    }
+}
+
+impl Open {
+    fn describe(&self, id: TerminalId) -> Terminal {
+        Terminal {
+            id,
+            title: self.title.clone(),
+            size: self.session.size(),
+            limited: self.limited,
+            started_at_ms: self.started_at_ms,
+            ended: self.session.ended(),
+        }
+    }
+}
+
+/// Every system has it at this place, unlike the user's own.
+const LIMITED_SHELL: &str = "/bin/sh";
+
+pub(crate) const SURROUNDINGS: [(&str, &str); 2] = [("TERM", "xterm-256color"), ("COLORTERM", "truecolor")];
+
+fn gone() -> Error {
+    Error::not_found("terminal_not_found", "There is no such terminal any more.")
+}

@@ -20,5 +20,6 @@ mod restarts;
 mod support;
 mod tasks;
 mod tools;
+mod workbench;
 
 huxflux_testkit::fake_agent!();

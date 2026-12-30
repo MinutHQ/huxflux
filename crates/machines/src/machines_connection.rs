@@ -3,6 +3,7 @@ use std::{sync::Arc, time::Duration};
 use huxflux_kernel::{Error, ErrorKind, MachineId, Result};
 use huxflux_protocol::{Event, HubMessage, RunnerEvent, RunnerMessage};
 use huxflux_store::{Store, Tx};
+use huxflux_web::Web;
 use tokio::{
     sync::{broadcast::error::RecvError, mpsc},
     time::{Instant, MissedTickBehavior, interval, timeout},
@@ -15,6 +16,7 @@ use crate::{
         disconnect::disconnect,
         receive_events::{CONNECTION_ENDED, receive_events, skip_event},
     },
+    machines_live::{Calls, Live},
     machines_store,
 };
 
@@ -75,13 +77,14 @@ struct Session {
 
 /// Serves one connection until it ends. The caller has already authenticated the machine.
 pub async fn serve_runner(
-    store: Store,
+    web: Web,
     listener: Arc<dyn Listener>,
+    live: &Live,
     machine: MachineId,
     channel: Channel,
     timing: Timing,
-    stop: CancellationToken,
 ) -> Result<Ended> {
+    let Web { store, stop, .. } = web;
     let Channel { mut incoming, outgoing } = channel;
     let hello = match timeout(timing.patience, incoming.recv()).await {
         Ok(Some(RunnerMessage::Hello(hello))) => hello,
@@ -103,7 +106,8 @@ pub async fn serve_runner(
     let connection = opened.connection;
     let mut session =
         Session { store: store.clone(), listener, machine, connection, outgoing, timing, last_command: 0 };
-    let ended = session.run(incoming, events, opened.last_event, stop).await;
+    let calls = live.connected(machine, connection);
+    let ended = session.run(incoming, calls, events, opened.last_event, stop).await;
     store.write(move |tx| disconnect(tx, machine, connection)).await?;
     ended
 }
@@ -112,6 +116,7 @@ impl Session {
     async fn run(
         &mut self,
         mut incoming: mpsc::Receiver<RunnerMessage>,
+        mut calls: Calls,
         mut events: tokio::sync::broadcast::Receiver<Arc<Event>>,
         last_event: u64,
         stop: CancellationToken,
@@ -132,8 +137,9 @@ impl Session {
                 () = stop.cancelled() => Some(Ended::Stopping),
                 count = incoming.recv_many(&mut messages, MAX_BATCH) => {
                     last_heard = Instant::now();
-                    if count == 0 { Some(Ended::Closed) } else { self.receive(&mut messages).await? }
+                    if count == 0 { Some(Ended::Closed) } else { self.receive(&mut messages, &mut calls).await? }
                 }
+                question = calls.next() => self.send(question).await,
                 event = events.recv() => match event {
                     Ok(event) => self.react(&event).await?,
                     Err(RecvError::Lagged(_)) => self.send_waiting_commands().await?,
@@ -150,11 +156,19 @@ impl Session {
         }
     }
 
-    async fn receive(&mut self, messages: &mut Vec<RunnerMessage>) -> Result<Option<Ended>> {
+    async fn receive(
+        &mut self,
+        messages: &mut Vec<RunnerMessage>,
+        calls: &mut Calls,
+    ) -> Result<Option<Ended>> {
         let events: Vec<RunnerEvent> = messages
             .drain(..)
             .filter_map(|message| match message {
                 RunnerMessage::Event(event) => Some(event),
+                RunnerMessage::Answer(answer) => {
+                    calls.answered(answer);
+                    None
+                }
                 RunnerMessage::Hello(_) | RunnerMessage::Pong => None,
             })
             .collect();

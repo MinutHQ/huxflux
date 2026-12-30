@@ -128,3 +128,27 @@ fn the_saved_description_of_the_api_is_up_to_date() {
     let how = "If the change is intended, run `cargo run -p huxflux-cli --bin huxflux -- openapi > crates/hub/openapi.json`.";
     assert!(huxflux_hub::openapi().unwrap() == saved, "The API has changed. {how}");
 }
+
+/// Finds names from the code that were described instead of the words that requests and answers use.
+#[test]
+fn every_described_word_is_one_that_the_api_uses() {
+    fn words(value: &Value, found: &mut Vec<String>) {
+        if let Some(words) = value["enum"].as_array() {
+            found.extend(words.iter().filter_map(Value::as_str).map(Into::into));
+        }
+        let inner: Vec<_> = match value {
+            Value::Object(fields) => fields.values().collect(),
+            Value::Array(items) => items.iter().collect(),
+            _ => return,
+        };
+        for value in inner {
+            words(value, found);
+        }
+    }
+    let api: Value = serde_json::from_str(&huxflux_hub::openapi().unwrap()).unwrap();
+    let mut found = Vec::new();
+    words(&api, &mut found);
+    assert!(found.len() > 50);
+    found.retain(|word| word.chars().any(char::is_uppercase));
+    assert_eq!(found, [""; 0]);
+}

@@ -3654,13 +3654,13 @@
       "Action": {
         "type": "string",
         "enum": [
-          "StartWorker",
-          "StartProject",
-          "MergeIntegration",
-          "MergeMain",
-          "CreateSandbox",
-          "PushArtifact",
-          "ExceedBudget"
+          "start_worker",
+          "start_project",
+          "merge_integration",
+          "merge_main",
+          "create_sandbox",
+          "push_artifact",
+          "exceed_budget"
         ]
       },
       "Activity": {
@@ -5012,10 +5012,10 @@
         "type": "string",
         "description": "Ordered from strict to free.",
         "enum": [
-          "Never",
-          "Ask",
-          "IfTold",
-          "Always"
+          "never",
+          "ask",
+          "if_told",
+          "always"
         ]
       },
       "LimitChoice": {
@@ -6301,9 +6301,9 @@
       "Preset": {
         "type": "string",
         "enum": [
-          "Supervised",
-          "Collaborative",
-          "Autonomous"
+          "supervised",
+          "collaborative",
+          "autonomous"
         ]
       },
       "Problem": {
@@ -7536,10 +7536,10 @@
       "RequestState": {
         "type": "string",
         "enum": [
-          "Waiting",
-          "Approved",
-          "Declined",
-          "Closed"
+          "waiting",
+          "approved",
+          "declined",
+          "closed"
         ]
       },
       "Review": {

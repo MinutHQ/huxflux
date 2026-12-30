@@ -14,7 +14,7 @@ macro_rules! text_enum {
     ($(#[$doc:meta])* $name:ident { $($(#[$value_doc:meta])* $value:ident = $text:literal,)* }) => {
         $(#[$doc])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
-        pub enum $name { $($(#[$value_doc])* #[serde(rename = $text)] $value,)* }
+        pub enum $name { $($(#[$value_doc])* #[serde(rename = $text)] #[schema(rename = $text)] $value,)* }
 
         impl $name {
             pub const ALL: &[Self] = &[$(Self::$value),*];

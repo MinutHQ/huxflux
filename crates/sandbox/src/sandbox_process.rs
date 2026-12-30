@@ -24,7 +24,10 @@ use crate::{
     sandbox_tools::ToolsAddress,
 };
 #[cfg(target_os = "linux")]
-use crate::{sandbox_guard::Guard, sandbox_places::held};
+use crate::{
+    sandbox_guard::Guard,
+    sandbox_places::{give_locks, held},
+};
 
 /// Unusual ones, so that they don't get in the way of what an agent starts.
 const PROXY_PORT: u16 = 47128;
@@ -139,13 +142,16 @@ impl Tool {
             (restricted.home.clone(), own.path().join("home")),
             (temporary.clone(), own.path().join("tmp")),
         ];
-        let mounts = mounts(&places, own_folders).await?;
+        let mut mounts = mounts(&places, own_folders).await?;
+        #[cfg(target_os = "linux")]
+        let copies = give_locks(&places.locked, &mut mounts, own.path()).await?;
         for (at, to) in &places.links {
             link(&own.path().join("home"), &restricted.home, at, to).await?;
         }
         let replaced = Arc::default();
         #[cfg(target_os = "linux")]
-        let guard = Guard::over(held(&places, &mounts), own.path().into(), Arc::clone(&replaced)).await?;
+        let guard =
+            Guard::over(held(&places, &mounts), copies, own.path().into(), Arc::clone(&replaced)).await?;
         let system = sandbox_linux::system().await;
         let mut arguments = sandbox_linux::arguments(&system, &mounts, &restricted.folder);
         arguments.push(self.helper.to_string_lossy().into_owned());
@@ -186,6 +192,8 @@ impl Tool {
         // Nothing can be put in place of something else here, so both are the real ones.
         places.read.extend(places.instead.iter().map(|instead| instead.source.clone()));
         places.instead.clear();
+        // A single file can be opened there, also one that doesn't exist yet.
+        places.change.extend(places.locked.drain(..).map(|locked| locked.lock));
         let replaced = [&home, &temporary].map(|path| (path.clone(), path.clone())).into();
         let mounts = mounts(&places, replaced).await?;
         // The program looks in its own home for the folders of the user's that it was given.
@@ -215,7 +223,7 @@ impl Tool {
             tools_url,
             replaced,
             #[cfg(target_os = "linux")]
-            _guard: Guard::over(Vec::new(), own.path().into(), Arc::default()).await?,
+            _guard: Guard::over(Vec::new(), Vec::new(), own.path().into(), Arc::default()).await?,
             _doors: doors,
             _own: own,
         })

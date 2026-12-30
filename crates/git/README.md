@@ -25,7 +25,7 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 ## Agents with limits
 
 - An agent can save its work and make branches, but not change what Git runs for others: hooks, settings and links to other repositories are closed. It can still move every branch of the repository, because all workspaces share them.
-- In a workspace of its own, it can't delete branches, because Git keeps those in a file next to the closed settings. Since Git 2.56, every commit there prints an error about `packed-refs.lock`, which has no effect.
+- In a workspace of its own, it can't delete a branch or pack references, because that rewrites `packed-refs` for everyone. It can lock that file, because Git does so after a cherry-pick, a stash, and since 2.56 every commit.
 - The user's name and address for commits are passed on. Nothing else of the user's settings is.
 - Our own Git calls never run hooks or a file monitor, and don't look into nested repositories, because an agent can write those.
 - `commondir` is made in a repository that the agent works in directly. It says `.`, which is what Git assumes without it. If it were missing, an agent could make one that leads to its own hooks.

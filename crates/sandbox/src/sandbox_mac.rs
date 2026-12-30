@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn nothing_is_allowed_that_is_not_named() {
-        let mount = |path: &str, change| (path.into(), Mount { source: path.into(), change, own: false });
+        let mount = |path: &str, change| (path.into(), Mount::new(path.into(), change));
         let mounts = Mounts::from([
             mount("/w", true),
             mount("/w/.git", true),

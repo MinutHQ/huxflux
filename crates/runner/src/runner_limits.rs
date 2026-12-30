@@ -9,7 +9,9 @@ use huxflux_harness::{Harness, Launch, OwnFolder, ToolServer};
 use huxflux_hux::SOCKET;
 use huxflux_kernel::{Error, Result};
 use huxflux_protocol::{Host, Isolation, IsolationWay, Limits};
-use huxflux_sandbox::{Instead, Places, Protected, Ready, Restricted, Rules, ToolsAddress, chosen_folder};
+use huxflux_sandbox::{
+    Instead, Locked, Places, Protected, Ready, Restricted, Rules, ToolsAddress, chosen_folder,
+};
 use huxflux_vcs::Workspace;
 use tokio::fs;
 use url::Url;
@@ -90,6 +92,11 @@ impl Tools {
                 path,
                 content,
                 matters: true,
+            }));
+            places.locked.extend(access.locked.into_iter().map(|locked| Locked {
+                file: locked.file,
+                lock: locked.lock,
+                draft: locked.draft,
             }));
             environment.extend(access.environment);
         }

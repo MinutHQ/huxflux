@@ -2,6 +2,7 @@
 //! and many programs save a file by putting a new one in its place.
 
 use std::{
+    io::ErrorKind,
     os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
@@ -29,9 +30,10 @@ impl Drop for Guard {
 }
 
 impl Guard {
-    /// `mark` is something in the arguments of only this program.
+    /// `copies` are files that the program has its own copy of, which follows them. `mark` is something in the arguments of only this program.
     pub(crate) async fn over(
         paths: Vec<PathBuf>,
+        copies: Vec<(PathBuf, PathBuf)>,
         mark: PathBuf,
         replaced: Arc<Mutex<Option<PathBuf>>>,
     ) -> Result<Self> {
@@ -39,9 +41,17 @@ impl Guard {
         for path in paths {
             known.push((identity(&path).await, path));
         }
+        let mut followed = Vec::new();
+        for (from, to) in copies {
+            followed.push((identity(&from).await, from, to));
+        }
+        for (_, from, to) in &followed {
+            copy(from, to).await?;
+        }
         let changed = Arc::new(Notify::new());
         let mut watcher = notify::recommended_watcher({
-            let paths: Vec<_> = known.iter().map(|(_, path)| path.clone()).collect();
+            let known = known.iter().map(|(_, path)| path);
+            let paths: Vec<_> = known.chain(followed.iter().map(|(_, from, _)| from)).cloned().collect();
             let changed = Arc::clone(&changed);
             move |event: notify::Result<Event>| {
                 let is_other = event.is_ok_and(|event| {
@@ -53,7 +63,9 @@ impl Guard {
             }
         })
         .map_err(Error::internal)?;
-        let mut folders: Vec<_> = known.iter().filter_map(|(_, path)| path.parent()).collect();
+        let mut folders: Vec<_> = known.iter().map(|(_, path)| path).collect();
+        folders.extend(followed.iter().map(|(_, from, _)| from));
+        let mut folders: Vec<_> = folders.into_iter().filter_map(|path| path.parent()).collect();
         folders.sort_unstable();
         folders.dedup();
         for folder in folders {
@@ -65,6 +77,14 @@ impl Guard {
             async move {
                 loop {
                     changed.notified().await;
+                    for (before, from, to) in &mut followed {
+                        let now = identity(from).await;
+                        if now != *before {
+                            // The old copy stays if this fails, and the next change tries again.
+                            copy(from, to).await.ok();
+                        }
+                        *before = now;
+                    }
                     for (before, path) in &mut known {
                         let now = identity(path).await;
                         if now != *before {
@@ -85,6 +105,22 @@ impl Guard {
         });
         Ok(Self { task: task.abort_handle(), _watcher: watcher })
     }
+}
+
+/// In one step, so that the program never sees half of it.
+async fn copy(from: &Path, to: &Path) -> Result<()> {
+    // Where the program can't reach, or it could leave a link there that leads this outside.
+    let Some(new) = to.parent().map(|folder| folder.with_extension("next")) else { return Ok(()) };
+    match fs::copy(from, &new).await {
+        Ok(_) => fs::rename(&new, to).await?,
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            if fs::try_exists(to).await? {
+                fs::remove_file(to).await?;
+            }
+        }
+        Err(error) => return Err(error.into()),
+    }
+    Ok(())
 }
 
 async fn identity(path: &Path) -> Identity {

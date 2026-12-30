@@ -97,8 +97,13 @@ pub(crate) fn arguments(system: &[System], mounts: &Mounts, folder: &Path) -> Ve
     }
     add("--proc", &[Path::new("/proc")]);
     add("--dev", &[Path::new("/dev")]);
-    for (path, Mount { source, change, .. }) in mounts {
-        add(if *change { "--bind" } else { "--ro-bind" }, &[source, path]);
+    for (path, Mount { source, change, optional, .. }) in mounts {
+        let option = match (change, optional) {
+            (true, _) => "--bind",
+            (false, false) => "--ro-bind",
+            (false, true) => "--ro-bind-try",
+        };
+        add(option, &[source, path]);
     }
     add("--remount-ro", &[Path::new("/")]);
     add("--chdir", &[folder]);
@@ -136,7 +141,7 @@ mod tests {
 
     #[test]
     fn folders_come_before_what_is_in_them() {
-        let mount = |path: &str, change| (path.into(), Mount { source: path.into(), change, own: false });
+        let mount = |path: &str, change| (path.into(), Mount::new(path.into(), change));
         let mounts = Mounts::from([mount("/w/.git/hooks", false), mount("/w", true), mount("/w/.git", true)]);
         let system =
             [System::Folder("/usr".into()), System::Link { at: "/bin".into(), to: "usr/bin".into() }];

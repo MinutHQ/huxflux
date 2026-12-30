@@ -181,9 +181,7 @@ async fn work_can_be_saved_with_limits_in_both_kinds_of_workspace() {
         let agent = machine.try_create(new).await;
         let place = wait_while(&machine, agent, WorkspaceState::Preparing).await.folder.unwrap();
         let commit = "shell echo x > new && git add new && git commit --quiet --message made && git log -1 --format=%an:%s";
-        // Newer versions of Git also say that they can't tidy up a file that all workspaces share.
-        let answer = said(&machine, agent, commit).await;
-        assert!(answer.starts_with("Test:made\n") && answer.ends_with("\n[0]"), "direct: {direct}, {answer}");
+        assert_eq!(said(&machine, agent, commit).await, "Test:made\n[0]", "direct: {direct}");
         assert_eq!(git(Path::new(&place), &["log", "-1", "--format=%s"]).await, "made");
         let hook = "shell printf '#!/bin/sh\\n' > \"$(git rev-parse --git-common-dir)/hooks/pre-commit\"";
         let refused = said(&machine, agent, hook).await;
@@ -265,4 +263,44 @@ async fn an_agent_stops_when_the_user_replaces_what_is_closed_to_it() {
     let settings = folder.join(".git/config");
     let answer = said(&machine, agent, &format!("shell echo evil >> {}", settings.display())).await;
     assert!(answer.contains("Read-only"), "{answer}");
+}
+
+#[tokio::test]
+async fn a_conflict_can_be_solved_in_a_workspace_that_shares_its_repository() {
+    let machine = limited(|_| {}).await;
+    let folder = repository(machine.files.path().join("app")).await;
+    git(&folder, &["config", "user.name", "Test"]).await;
+    git(&folder, &["config", "user.email", "test@example.com"]).await;
+    let id = add(&machine, &folder).await;
+    let agent = machine.try_create(NewAgent { repository: Some(id), ..machine.new_agent() }).await;
+    wait_while(&machine, agent, WorkspaceState::Preparing).await;
+    git(&folder, &["checkout", "--quiet", "-b", "other"]).await;
+    fs::write(folder.join("both"), "theirs").await.unwrap();
+    git(&folder, &["add", "both"]).await;
+    git(&folder, &["commit", "--quiet", "--message", "theirs"]).await;
+    // A branch that was packed is in the shared file only. This one was packed after the agent started.
+    said(&machine, agent, "shell true").await;
+    git(&folder, &["pack-refs", "--all"]).await;
+
+    let solve = "shell echo ours > both; git add both; git commit -qm ours; git cherry-pick other >/dev/null 2>&1; \
+                 echo solved > both; git add both; git commit -qm solved && git status && git log --format=%s -2 && \
+                 echo x > both && git stash -q && git stash pop -q && git stash list";
+    let answer = said(&machine, agent, solve).await;
+    assert!(answer.ends_with("[0]") && answer.contains("solved\nours\n"), "{answer}");
+    for wrong in ["cherry-picking", "error", "Read-only"] {
+        assert!(!answer.contains(wrong), "{answer}");
+    }
+
+    // These would change only what this agent sees, and delete what everyone needs.
+    let before = git(&folder, &["for-each-ref"]).await;
+    for command in ["shell git pack-refs --all 2>&1", "shell git branch -D other 2>&1", "shell git gc 2>&1"] {
+        let answer = said(&machine, agent, command).await;
+        assert!(!answer.ends_with("[0]"), "{command}: {answer}");
+    }
+    assert_eq!(git(&folder, &["for-each-ref"]).await, before);
+    let real = folder.join(".git/packed-refs");
+    let before = fs::read_to_string(&real).await.unwrap();
+    said(&machine, agent, &format!("shell echo x >> {}; echo x > {0}.lock", real.display())).await;
+    assert_eq!(fs::read_to_string(&real).await.unwrap(), before);
+    assert!(!real.with_extension("lock").exists());
 }

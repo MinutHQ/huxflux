@@ -1,6 +1,6 @@
 //! What a program can read and change.
 
-use huxflux_sandbox::{Instead, Protected};
+use huxflux_sandbox::{Instead, Locked, Protected};
 use tokio::{fs, time::timeout};
 
 use crate::support::{Machine, SECRET, SOON, command, run, tool, until};
@@ -159,4 +159,46 @@ async fn it_ends_when_something_closed_is_replaced_from_outside() {
         assert!(!machine.work.join("survived").exists());
         fs::remove_file(machine.work.join("started")).await.unwrap();
     }
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_file_can_be_locked_in_a_folder_that_stays_closed() {
+    let machine = Machine::new().await;
+    let shared = machine.home.join("shared");
+    fs::create_dir_all(shared.join("hooks")).await.unwrap();
+    for name in ["list", "config"] {
+        fs::write(shared.join(name), "one").await.unwrap();
+    }
+    let script = "cd ~/shared; echo > list.lock && rm list.lock && echo locked; ls; cat list
+        for file in config hooks/x list.new; do echo evil > $file; done; mv config moved; mv config other-config
+        echo evil > new; echo evil > list; rm list
+        for name in list list.next ../beside-0.next; do ln -sf ~/victim $name; done
+        echo > ~/code/app/planted; until grep -qs two list; do sleep 0.01; done; echo followed";
+    let mut shell = machine.shell(script);
+    let beside = |name: &str| shared.join(name);
+    shell.places.read = vec![shared.clone()];
+    shell.places.locked =
+        vec![Locked { file: beside("list"), lock: beside("list.lock"), draft: beside("list.new") }];
+    let ready = tool().prepare(shell).await.unwrap();
+    let program = command(&ready).stdout(std::process::Stdio::piped()).spawn().unwrap();
+    until(&machine.work.join("planted")).await;
+    fs::write(machine.home.join("victim"), "safe").await.unwrap();
+    fs::write(machine.home.join("next"), "two").await.unwrap();
+    fs::rename(machine.home.join("next"), beside("list")).await.unwrap();
+
+    let output = timeout(SOON, program.wait_with_output()).await.unwrap().unwrap();
+    let output = String::from_utf8(output.stdout).unwrap();
+    assert!(output.contains("locked\nconfig\nhooks\nlist\nlist.new\none"), "{output}");
+    assert!(output.ends_with("followed\n") && ready.replaced().is_none(), "{output}");
+    for (file, content) in [("shared/config", "one"), ("shared/list", "two"), ("victim", "safe")] {
+        assert_eq!(machine.read(file).await, content, "{file}");
+    }
+    let mut left = fs::read_dir(&shared).await.unwrap();
+    let mut names = Vec::new();
+    while let Some(entry) = left.next_entry().await.unwrap() {
+        names.push(entry.file_name().into_string().unwrap());
+    }
+    names.sort_unstable();
+    assert_eq!(names, ["config", "hooks", "list"]);
 }

@@ -197,7 +197,18 @@ pub struct AgentAccess {
     /// Could make this system run something, so the agent may only read them. If one is missing, it is made with this
     /// content, or as a folder.
     pub protect: Vec<(PathBuf, Option<&'static str>)>,
+    pub locked: Vec<Locked>,
     pub environment: BTreeMap<String, String>,
+}
+
+/// A file that an agent only reads, in a folder that it can't change, and that this system locks all the same.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Locked {
+    pub file: PathBuf,
+    /// Made next to it for a moment.
+    pub lock: PathBuf,
+    /// Where new content is written first. Stays closed, because the agent would lose what it writes there.
+    pub draft: PathBuf,
 }
 
 #[derive(Clone, Debug)]

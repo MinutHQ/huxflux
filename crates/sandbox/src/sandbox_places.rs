@@ -19,6 +19,8 @@ pub struct Places {
     pub protect: Vec<Protected>,
     /// What the program finds at a path instead of what is there.
     pub instead: Vec<Instead>,
+    /// Files that can only be read, but have to be locked by making a file next to them.
+    pub locked: Vec<Locked>,
     /// Links in the user's home, and what they lead to. That has to be in one of the others.
     pub links: Vec<(PathBuf, PathBuf)>,
 }
@@ -34,6 +36,14 @@ pub struct Protected {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Locked {
+    pub file: PathBuf,
+    pub lock: PathBuf,
+    /// Where a program writes what would replace the file. It is closed, so that this fails.
+    pub draft: PathBuf,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Instead {
     pub at: PathBuf,
     pub source: PathBuf,
@@ -46,6 +56,14 @@ pub(crate) struct Mount {
     pub(crate) change: bool,
     /// Made for this program only, so nothing in it needs protection.
     pub(crate) own: bool,
+    /// Left out if it is gone when the program starts.
+    pub(crate) optional: bool,
+}
+
+impl Mount {
+    pub(crate) fn new(source: PathBuf, change: bool) -> Self {
+        Self { source, change, own: false, optional: false }
+    }
 }
 
 /// By the path where the program finds it, with every folder before what is in it.
@@ -121,8 +139,8 @@ pub async fn chosen_folder(text: &str, home: &Path, private: &[PathBuf], change:
 /// `own` are paths that get a new, empty folder for this program.
 pub(crate) async fn mounts(places: &Places, own: Vec<(PathBuf, PathBuf)>) -> Result<Mounts> {
     let mut mounts = Mounts::new();
-    let real = |path: &PathBuf, change| (path.clone(), Mount { source: path.clone(), change, own: false });
-    mounts.extend(own.into_iter().map(|(at, source)| (at, Mount { source, change: true, own: true })));
+    let real = |path: &PathBuf, change| (path.clone(), Mount::new(path.clone(), change));
+    mounts.extend(own.into_iter().map(|(at, source)| (at, Mount { own: true, ..Mount::new(source, true) })));
     for path in &places.read {
         if fs::try_exists(path).await? {
             mounts.extend([real(path, false)]);
@@ -140,7 +158,7 @@ pub(crate) async fn mounts(places: &Places, own: Vec<(PathBuf, PathBuf)>) -> Res
         mounts.extend([real(path, false)]);
     }
     for Instead { at, source, change } in &places.instead {
-        mounts.insert(at.clone(), Mount { source: source.clone(), change: *change, own: false });
+        mounts.insert(at.clone(), Mount::new(source.clone(), *change));
     }
     pin(&mut mounts);
     for path in mounts.keys() {
@@ -173,15 +191,47 @@ fn around<'a>(mounts: &'a Mounts, path: &Path) -> Option<(&'a PathBuf, &'a Mount
     path.ancestors().skip(1).find_map(|folder| mounts.get_key_value(folder))
 }
 
+/// The program gets a folder of its own in place of the one around each file, with what is in the real one. Returns
+/// what to keep up to date in there, and where.
+#[cfg(target_os = "linux")]
+pub(crate) async fn give_locks(
+    locked: &[Locked],
+    mounts: &mut Mounts,
+    scratch: &Path,
+) -> Result<Vec<(PathBuf, PathBuf)>> {
+    let mut copies = Vec::new();
+    for (number, Locked { file, draft, .. }) in locked.iter().enumerate() {
+        let (Some(folder), Some(name)) = (file.parent(), file.file_name()) else { continue };
+        let (own, closed) = (scratch.join(format!("beside-{number}")), scratch.join("closed"));
+        fs::create_dir_all(&own).await?;
+        fs::create_dir_all(&closed).await?;
+        let mut entries = fs::read_dir(folder).await?;
+        while let Some(entry) = entries.next_entry().await? {
+            let (path, kind) = (entry.path(), entry.file_type().await?);
+            let is_lock = path.extension().is_some_and(|extension| extension == "lock");
+            if path != *file && path != *draft && !is_lock && (kind.is_file() || kind.is_dir()) {
+                let mount = Mount { optional: true, ..Mount::new(path.clone(), false) };
+                mounts.entry(path).or_insert(mount);
+            }
+        }
+        copies.push((file.clone(), own.join(name)));
+        mounts.insert(folder.into(), Mount { own: true, ..Mount::new(own, true) });
+        mounts.insert(draft.clone(), Mount::new(closed, false));
+    }
+    Ok(copies)
+}
+
 /// A folder can be moved away together with what is protected in it, and another put in its place. Not if it is a
 /// mount itself.
 fn pin(mounts: &mut Mounts) {
     let mut pins = Vec::new();
     for path in mounts.keys() {
-        let Some((root, Mount { source, change: true, own: false })) = around(mounts, path) else { continue };
+        let Some((root, Mount { source, change: true, own: false, .. })) = around(mounts, path) else {
+            continue;
+        };
         for folder in path.ancestors().skip(1).take_while(|folder| folder != root) {
             let Ok(rest) = folder.strip_prefix(root) else { continue };
-            pins.push((folder.to_owned(), Mount { source: source.join(rest), change: true, own: false }));
+            pins.push((folder.to_owned(), Mount::new(source.join(rest), true)));
         }
     }
     for (path, mount) in pins {
@@ -191,7 +241,7 @@ fn pin(mounts: &mut Mounts) {
 
 /// An earlier program could have left a link there, to be given what it leads to.
 async fn without_links(mounts: &Mounts, path: &Path) -> Result<()> {
-    let Some((root, Mount { source, change: true, own: false })) = around(mounts, path) else {
+    let Some((root, Mount { source, change: true, own: false, .. })) = around(mounts, path) else {
         return Ok(());
     };
     let mut part = source.clone();

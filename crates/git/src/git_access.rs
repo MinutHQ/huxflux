@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use huxflux_kernel::Result;
-use huxflux_vcs::{AgentAccess, Workspace};
+use huxflux_vcs::{AgentAccess, Locked, Workspace};
 
 use crate::git_command::{LOCAL, ask, git};
 
@@ -40,6 +40,13 @@ pub(crate) async fn agent_access(workspace: &Workspace) -> Result<AgentAccess> {
     let settings = ["commondir", "gitdir", "config.worktree"];
     access.protect.extend(settings.map(|name| (own.join(name), Some(""))));
     access.change.push(own);
+    // Git takes this lock whenever it deletes a reference, also one that is only in this workspace. Without it, an
+    // agent could never finish a cherry-pick.
+    access.locked.push(Locked {
+        file: shared.join("packed-refs"),
+        lock: shared.join("packed-refs.lock"),
+        draft: shared.join("packed-refs.new"),
+    });
     access.read.push(shared);
     Ok(access)
 }

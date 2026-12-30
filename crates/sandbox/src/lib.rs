@@ -13,7 +13,7 @@ mod sandbox_rules;
 mod sandbox_tools;
 
 pub use sandbox_credentials::Credential;
-pub use sandbox_places::{Instead, Places, Protected, chosen_folder};
+pub use sandbox_places::{Instead, Locked, Places, Protected, chosen_folder};
 pub use sandbox_process::{Ready, Restricted, Tool};
 pub use sandbox_rules::Rules;
 pub use sandbox_tools::ToolsAddress;

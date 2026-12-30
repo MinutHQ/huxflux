@@ -18,7 +18,7 @@ use crate::{
     projects_merging::{about, add, checked_work, go_on_merging, merge_ended},
     projects_model::{ProjectState, runs_low},
     projects_news::{quote, tell_leader},
-    projects_store,
+    projects_store::{self, Urgency},
 };
 
 /// Finished tasks to look at after events were missed.
@@ -46,7 +46,8 @@ pub(crate) fn matters(event: &Event) -> bool {
         "turn.changed" => matches!(state, "finished" | "failed" | "stopped"),
         "message.changed" => state != "waiting",
         "workspace.merge_changed" => state != "merging",
-        "approval.answered" => true,
+        // It may be open again, with news that has waited.
+        "approval.answered" | "project.changed" => true,
         _ => false,
     }
 }
@@ -100,33 +101,36 @@ fn task_changed(tx: &mut Tx<'_>, event: &Event) -> Result<Option<ProjectId>> {
     }
     let by_leader = event.actor.as_deref() == Some(record.leader.to_string().as_str());
     let by_user = event.actor.as_deref() == Some("user");
-    if let Some((text, wakes)) =
+    if let Some((text, urgency)) =
         task_news(&task, event.kind == "task.created", by_user).filter(|_| !by_leader)
     {
-        projects_store::add_news(tx.connection(), project, &about(Some(id)), &text, wakes)?;
+        projects_store::add_news(tx.connection(), project, &about(Some(id)), &text, urgency)?;
     }
     Ok(Some(project))
 }
 
-/// What to say about a task, and whether it is worth a turn.
-fn task_news(task: &Task, is_new: bool, by_user: bool) -> Option<(String, bool)> {
+/// What to say about a task, and how urgent it is.
+fn task_news(task: &Task, is_new: bool, by_user: bool) -> Option<(String, Urgency)> {
     let named = format!("#{} \"{}\"", task.number, task.title);
     match task.state {
-        TaskState::Done => {
-            Some((format!("{named} is done. It has no work that was checked and could be merged."), true))
-        }
+        TaskState::Done => Some((
+            format!("{named} is done. It has no work that was checked and could be merged."),
+            Urgency::IfUseful,
+        )),
         TaskState::Blocked => {
             let blocked = task.blocked.as_ref().filter(|blocked| blocked.waits_for == Unblocker::Leader)?;
-            Some((format!("{named} is blocked and needs you: {}", quote(&blocked.reason)), true))
+            Some((format!("{named} is blocked and needs you: {}", quote(&blocked.reason)), Urgency::Now))
         }
-        TaskState::Closed => Some((format!("The user closed {named}."), false)),
+        TaskState::Closed => Some((format!("The user closed {named}."), Urgency::WithOthers)),
         TaskState::Planned | TaskState::Ready if by_user && is_new => {
-            Some((format!("The user added {named}."), true))
+            Some((format!("The user added {named}."), Urgency::Now))
         }
         TaskState::Planned | TaskState::Ready if by_user => {
-            Some((format!("The user opened {named} again."), true))
+            Some((format!("The user opened {named} again."), Urgency::Now))
         }
-        TaskState::Planned | TaskState::Ready if is_new => Some((format!("A worker added {named}."), false)),
+        TaskState::Planned | TaskState::Ready if is_new => {
+            Some((format!("A worker added {named}."), Urgency::WithOthers))
+        }
         TaskState::Planned | TaskState::Ready | TaskState::Working | TaskState::Checking => None,
     }
 }
@@ -150,7 +154,7 @@ fn turn_ended(tx: &mut Tx<'_>, id: AgentId) -> Result<Option<ProjectId>> {
     };
     let of_leader = turn.asked_by == Some(record.leader);
     if let Some(text) = stopped_news(&worker.name, id, own.as_ref(), &turn, of_leader) {
-        projects_store::add_news(connection, project, &about_agent(id, own.as_ref()), &text, true)?;
+        projects_store::add_news(connection, project, &about_agent(id, own.as_ref()), &text, Urgency::Now)?;
     }
     Ok(Some(project))
 }
@@ -225,7 +229,7 @@ fn tokens_used(tx: &mut Tx<'_>, id: ProjectId) -> Result<Option<ProjectId>> {
          with `start_project`.",
         used.new
     );
-    projects_store::add_news(tx.connection(), id, "tokens", &text, true)?;
+    projects_store::add_news(tx.connection(), id, "tokens", &text, Urgency::Now)?;
     Ok(Some(id))
 }
 
@@ -239,7 +243,7 @@ pub(crate) fn catch_up(tx: &mut Tx<'_>) -> Result<()> {
         let started = |state| matches!(state, TaskState::Working | TaskState::Blocked | TaskState::Checking);
         if tasks(tx.connection(), &filter)?.iter().any(|task| started(task.state)) {
             let text = "The hub was off and may have missed something. Look at the project.";
-            projects_store::add_news(tx.connection(), record.id, "missed", text, true)?;
+            projects_store::add_news(tx.connection(), record.id, "missed", text, Urgency::Now)?;
         }
         for sent in projects_store::open_merges(tx.connection(), record.id)? {
             let known = merges(tx.connection(), sent.merge.workspace)?;
@@ -262,12 +266,13 @@ pub(crate) fn catch_up(tx: &mut Tx<'_>) -> Result<()> {
     Ok(())
 }
 
-/// Comes after all reactions, so that what happened together is one message.
-pub(crate) fn tell_leaders(tx: &mut Tx<'_>) -> Result<()> {
+/// Comes after all reactions, so that what happened together is one message. Says whether some of it waits.
+pub(crate) fn tell_leaders(tx: &mut Tx<'_>) -> Result<bool> {
     for project in projects_store::projects_with_news(tx.connection())? {
         tell_leader(tx, &project)?;
     }
-    Ok(())
+    let left = projects_store::projects_with_news(tx.connection())?;
+    Ok(left.iter().any(|project| project.state.is_open()))
 }
 
 #[cfg(test)]

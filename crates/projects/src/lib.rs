@@ -41,8 +41,15 @@ pub use projects_queries::{project, projects, waiting_projects};
 pub use projects_service::ProjectsService;
 pub use projects_tools::tools;
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "projects",
-    version: 1,
-    sql: include_str!("../migrations/0001_projects.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "projects",
+        version: 1,
+        sql: include_str!("../migrations/0001_projects.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "projects",
+        version: 2,
+        sql: include_str!("../migrations/0002_patient_news.sql"),
+    },
+];

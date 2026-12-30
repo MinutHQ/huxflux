@@ -1,9 +1,11 @@
 use crate::support::{Team, User, caller, merged, react, run, say};
 use huxflux_agents::{USAGE_LIMIT, cancel_message, waiting_messages};
-use huxflux_projects::Attention;
-use huxflux_protocol::{Failure, Outcome, TURN_TOKENS, TurnTokens};
+use huxflux_kernel::{RequestId, Service};
+use huxflux_projects::{Attention, ProjectChange, ProjectsService, change_project};
+use huxflux_protocol::{Failure, Outcome, TURN_ASKED, TURN_TOKENS, TurnAsked, TurnTokens};
 use huxflux_tasks::{block_task, close_task};
 use serde_json::json;
+use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
 async fn an_idle_project_and_ordinary_progress_cost_nothing() {
@@ -158,4 +160,83 @@ async fn a_worker_at_its_usage_limit_is_for_the_user_and_not_for_the_leader() {
     let failure = Failure { code: USAGE_LIMIT.into(), message: "Used up.".into() };
     team.end(&start, Outcome::Failed(failure)).await;
     assert!(team.is_quiet().await);
+}
+
+#[tokio::test]
+async fn a_finished_task_waits_while_others_work_and_nothing_can_start() {
+    let mut team = Team::new(Some(2)).await;
+    let (one, two) = (team.planned("1").await, team.planned("2").await);
+    let first = team.hire(1).await.1;
+    let second = team.hire(2).await.1;
+    team.check(one, &first, "r1", true).await;
+    team.merge(merged()).await;
+    assert!(team.is_quiet().await, "it could only say that it waits");
+    team.check(two, &second, "r2", true).await;
+    team.merge(merged()).await;
+    let heard = team.hear(team.leader).await;
+    assert!(heard.contains("- #1 \"1\" is done") && heard.contains("- #2 \"2\" is done"), "{heard}");
+    assert!(heard.ends_with("Nothing else is planned or running."), "{heard}");
+    assert!(team.is_quiet().await);
+}
+
+#[tokio::test]
+async fn a_finished_task_is_told_at_once_if_another_can_start() {
+    let mut team = Team::new(Some(2)).await;
+    let one = team.planned("1").await;
+    for title in ["2", "3"] {
+        team.planned(title).await;
+    }
+    let first = team.hire(1).await.1;
+    team.hire(2).await;
+    team.check(one, &first, "r1", true).await;
+    team.merge(merged()).await;
+    assert!(team.hear(team.leader).await.ends_with("Ready to start: #3."));
+}
+
+#[tokio::test]
+async fn a_ready_task_is_no_reason_without_room_for_it() {
+    let mut team = Team::new(Some(2)).await;
+    let one = team.planned("1").await;
+    for title in ["2", "3"] {
+        team.planned(title).await;
+    }
+    let first = team.hire(1).await.1;
+    let (_, second) = team.hire(2).await;
+    let (id, one_worker) = (team.id, ProjectChange { workers: Some(1), ..ProjectChange::default() });
+    run(&team.hub, move |tx| change_project(tx, User, id, &one_worker)).await.unwrap();
+    team.check(one, &first, "r1", true).await;
+    team.merge(merged()).await;
+    assert!(team.is_quiet().await);
+    let more = ProjectChange { workers: Some(2), ..ProjectChange::default() };
+    run(&team.hub, move |tx| change_project(tx, User, id, &more)).await.unwrap();
+    let heard = team.hear(team.leader).await;
+    assert!(heard.contains("#1 \"1\" is done") && heard.ends_with("Ready to start: #3."), "{heard}");
+
+    let failure = Failure { code: "x".into(), message: "Out of memory.".into() };
+    team.end(&second, Outcome::Failed(failure)).await;
+    assert!(team.hear(team.leader).await.contains("Out of memory."), "a problem never waits");
+}
+
+#[tokio::test]
+async fn waiting_news_is_told_when_the_others_wait_for_the_user() {
+    let mut team = Team::new(Some(2)).await;
+    let one = team.planned("1").await;
+    team.planned("2").await;
+    let first = team.hire(1).await.1;
+    let (_, second) = team.hire(2).await;
+    let stop = CancellationToken::new();
+    team.check(one, &first, "r1", true).await;
+    team.merge(merged()).await;
+    assert!(team.is_quiet().await);
+
+    // No event that projects usually care about follows, so the running service has to notice it.
+    let service = Box::new(ProjectsService { store: team.hub.store.clone() }).run(stop.clone());
+    let running = tokio::spawn(service);
+    let content = json!({ "kind": "form", "message": "Which color?" });
+    let asked = TurnAsked { turn: second.turn, question: RequestId::generate(), content };
+    team.runner.say(TURN_ASKED, &asked).await;
+    let told = team.start(team.leader).await;
+    assert!(told.message.text.contains("#1 \"1\" is done"), "{}", told.message.text);
+    stop.cancel();
+    running.await.unwrap().unwrap();
 }

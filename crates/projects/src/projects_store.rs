@@ -14,7 +14,24 @@ const SHOWN: u32 = 20;
 pub(crate) struct News {
     pub(crate) id: i64,
     pub(crate) text: String,
-    pub(crate) wakes: bool,
+    pub(crate) urgency: Urgency,
+}
+
+/// When the leader hears about something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Urgency {
+    /// With the next message that is worth a turn.
+    WithOthers,
+    /// As soon as it can start something, or nobody works any more.
+    IfUseful,
+    /// As soon as it has time.
+    Now,
+}
+
+impl Urgency {
+    pub(crate) const fn wakes(self) -> bool {
+        !matches!(self, Self::WithOthers)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -125,12 +142,12 @@ pub(crate) fn add_news(
     project: ProjectId,
     about: &str,
     text: &str,
-    wakes: bool,
+    urgency: Urgency,
 ) -> Result<()> {
     forget_news(connection, project, about)?;
     connection.execute(
-        "INSERT INTO projects_news (project, about, text, wakes) VALUES (?1, ?2, ?3, ?4)",
-        params![project.to_string(), about, text, wakes],
+        "INSERT INTO projects_news (project, about, text, wakes, can_wait) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![project.to_string(), about, text, urgency.wakes(), urgency == Urgency::IfUseful],
     )?;
     Ok(())
 }
@@ -145,8 +162,14 @@ pub(crate) fn forget_news(connection: &Connection, project: ProjectId, about: &s
 
 pub(crate) fn unsent_news(connection: &Connection, project: ProjectId) -> Result<Vec<News>> {
     let sql = "SELECT * FROM projects_news WHERE project = ?1 AND message IS NULL ORDER BY id";
-    let read =
-        |row: &Row<'_>| Ok(News { id: row.get("id")?, text: row.get("text")?, wakes: row.get("wakes")? });
+    let read = |row: &Row<'_>| {
+        let urgency = match (row.get("wakes")?, row.get("can_wait")?) {
+            (false, _) => Urgency::WithOthers,
+            (true, true) => Urgency::IfUseful,
+            (true, false) => Urgency::Now,
+        };
+        Ok(News { id: row.get("id")?, text: row.get("text")?, urgency })
+    };
     many(connection, sql, [project.to_string()], read)
 }
 

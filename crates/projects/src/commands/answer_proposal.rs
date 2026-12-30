@@ -6,7 +6,7 @@ use crate::{
     projects_flow::{advice, find, save, set_rules},
     projects_model::{ProjectChange, ProjectRecord, ProjectState, check_content},
     projects_proposal::{Proposal, ProposalAnswer},
-    projects_store,
+    projects_store::{self, Urgency},
 };
 
 /// The one question before a project starts, or before it gets more. The leader is told.
@@ -45,6 +45,6 @@ pub fn answer_proposal(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, answer: P
             (ProjectRecord { proposal: None, ..project }, text)
         }
     };
-    projects_store::add_news(tx.connection(), id, "proposal", &text, true)?;
+    projects_store::add_news(tx.connection(), id, "proposal", &text, Urgency::Now)?;
     save(tx, caller, &project, "project.changed")
 }

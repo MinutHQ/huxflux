@@ -30,11 +30,9 @@ async fn finished_tasks_are_merged_one_at_a_time_and_the_leader_hears_it_once() 
 
     let merge = team.merge(merged()).await;
     assert_eq!((merge.revision.as_deref(), &merge.into), (Some("r2"), &line));
-    let start = team.start(team.leader).await;
-    assert_eq!(start.message.text, format!("#1 \"1\" is done and its work is merged into {line}."));
-    team.end(&start, Outcome::Finished).await;
-    let text = format!("#2 \"2\" is done and its work is merged into {line}.");
-    assert_eq!(team.hear(team.leader).await, format!("{text}\n\nNothing else is planned or running."));
+    let text = |number| format!("\n- #{number} \"{number}\" is done and its work is merged into {line}.");
+    let news = format!("News from the project:{}{}", text(1), text(2));
+    assert_eq!(team.hear(team.leader).await, format!("{news}\n\nNothing else is planned or running."));
     assert!(team.is_quiet().await);
 }
 
@@ -197,4 +195,17 @@ async fn a_closed_project_merges_the_rest_once_it_is_open_again() {
     assert!(team.is_quiet().await);
     run(&team.hub, move |tx| move_project(tx, User, id, ProjectState::Active)).await.unwrap();
     assert_eq!(team.merge(merged()).await.revision.as_deref(), Some("r2"));
+}
+
+#[tokio::test]
+async fn a_merge_that_the_leader_asked_for_is_told_while_others_work() {
+    let mut team = Team::new(Some(1)).await;
+    team.planned("1").await;
+    team.hire(1).await;
+    let leader = caller(&team.hub, team.leader).await;
+    let own = Work::Own { revision: "mine".into() };
+    let started = run(&team.hub, move |tx| merge_into(tx, leader, own, None)).await.unwrap();
+    assert!(matches!(started, Attempted::Done(_)));
+    team.merge(merged()).await;
+    assert!(team.hear(team.leader).await.contains("merged into"));
 }

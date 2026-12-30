@@ -8,7 +8,7 @@ use crate::{
     projects_flow::{appoint, save},
     projects_model::{ProjectRecord, ProjectState},
     projects_proposal::{Proposal, check_proposal},
-    projects_store,
+    projects_store::{self, Urgency},
 };
 
 /// An agent's proposal: a project that it wants to lead, or other limits for the one it leads.
@@ -62,7 +62,7 @@ pub fn start_project(
         // Agents see new tools only from their next turn on.
         let text =
             format!("The project is approved. Limits: {}. You can start workers now.", project.limits());
-        projects_store::add_news(tx.connection(), project.id, "proposal", &text, true)?;
+        projects_store::add_news(tx.connection(), project.id, "proposal", &text, Urgency::Now)?;
     }
     save(tx, caller, &project, "project.created")?;
     Ok(Attempted::Done((project.id, project.state)))

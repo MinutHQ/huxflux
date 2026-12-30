@@ -14,7 +14,7 @@ use rusqlite::Connection;
 
 use crate::{
     projects_model::{ProjectMerge, ProjectMergeState, ProjectRecord, ProjectState},
-    projects_store::{self, MergeRecord},
+    projects_store::{self, MergeRecord, Urgency},
 };
 
 /// Exactly the work that the gates have passed. Nothing if it wasn't checked or has no version control.
@@ -116,7 +116,7 @@ fn give_up(tx: &mut Tx<'_>, record: &MergeRecord, problem: &str) -> Result<()> {
     projects_store::save_merge(tx.connection(), record.id, ProjectMergeState::NotMerged, Some(problem))?;
     let what = named(tx.connection(), &record.merge)?;
     let text = format!("{what} is not merged into {}. {problem}", record.merge.line);
-    projects_store::add_news(tx.connection(), record.project, &about(record.merge.task), &text, true)
+    projects_store::add_news(tx.connection(), record.project, &about(record.merge.task), &text, Urgency::Now)
 }
 
 /// Whose merge it was. The caller then settles the project.
@@ -131,7 +131,11 @@ pub(crate) fn merge_ended(tx: &mut Tx<'_>, merge: &Merge) -> Result<Option<Proje
             projects_store::save_merge(tx.connection(), record.id, ProjectMergeState::Merged, None)?;
             let what = named(tx.connection(), &record.merge)?;
             let text = format!("{what} is merged into {}.", merge.into);
-            projects_store::add_news(tx.connection(), project, &about(record.merge.task), &text, true)?;
+            let line = project_line(tx.connection(), project, record.merge.repository)?;
+            // The leader waits for a merge that it asked for itself.
+            let by_hub = record.merge.task.is_some() && line.is_some_and(|line| line.line == merge.into);
+            let urgency = if by_hub { Urgency::IfUseful } else { Urgency::Now };
+            projects_store::add_news(tx.connection(), project, &about(record.merge.task), &text, urgency)?;
         }
         MergeState::Conflicts => {
             let paths = merge.conflicts.join(", ");

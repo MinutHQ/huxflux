@@ -8,7 +8,7 @@ use huxflux_tools::{Role, set_role};
 use crate::{
     projects_flow::{appoint, find, save},
     projects_model::{ProjectRecord, ProjectState},
-    projects_store,
+    projects_store::{self, Urgency},
 };
 
 /// Another agent takes over. The hub knows the plan and what happened, so nothing depends on the old leader.
@@ -34,6 +34,6 @@ pub fn set_leader(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, agent: AgentId
          `list_tasks`.",
         project.name, project.goal
     );
-    projects_store::add_news(tx.connection(), id, "project", &text, true)?;
+    projects_store::add_news(tx.connection(), id, "project", &text, Urgency::Now)?;
     save(tx, caller, &ProjectRecord { leader: agent, ..project }, "project.changed")
 }

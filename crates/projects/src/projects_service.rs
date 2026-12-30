@@ -12,6 +12,9 @@ use crate::{
 /// Events read from the database at once.
 const PAGE: u32 = 500;
 
+/// Events about what is said come often, and change nothing here.
+const TEXT: &str = "entry.";
+
 /// Follows what happens and lets projects react to it. Each event counts once, also over a restart.
 pub struct ProjectsService {
     pub store: Store,
@@ -26,11 +29,12 @@ impl Service for ProjectsService {
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
         // Before reading, so that nothing falls in between.
         let mut live = self.store.subscribe();
-        let mut seen = self.store.read(projects_store::seen).await.map_err(|error| failed(&error))?;
-        seen = self.handle_all(seen).await?;
-        // The hub may have stopped after a reaction and before this.
-        self.tell_leaders().await?;
-        seen = self.handle_all(seen).await?;
+        let seen = self.store.read(projects_store::seen).await.map_err(|error| failed(&error))?;
+        // The hub may have stopped after a reaction and before the leaders were told.
+        let mut now = Position { seen, has_waiting_news: true };
+        self.handle_all(&mut now).await?;
+        self.tell_leaders(&mut now).await?;
+        self.handle_all(&mut now).await?;
         loop {
             let heard = tokio::select! {
                 () = stop.cancelled() => return Ok(()),
@@ -38,12 +42,24 @@ impl Service for ProjectsService {
             };
             match heard {
                 Err(RecvError::Closed) => return Ok(()),
-                Ok(event) if event.seq <= seen => {}
+                Ok(event) if event.seq <= now.seen => {}
                 // Most events end here, without asking the database.
-                Ok(event) if event.seq == seen + 1 && !matters(&event) => seen = event.seq,
-                Ok(_) | Err(RecvError::Lagged(_)) => seen = self.handle_all(seen).await?,
+                Ok(event) if event.seq == now.seen + 1 && !now.counts(&event) => now.seen = event.seq,
+                Ok(_) | Err(RecvError::Lagged(_)) => self.handle_all(&mut now).await?,
             }
         }
+    }
+}
+
+struct Position {
+    seen: u64,
+    /// News waits for something to change. Any event can be that, so none is left out until it was told.
+    has_waiting_news: bool,
+}
+
+impl Position {
+    fn counts(&self, event: &Event) -> bool {
+        matters(event) || self.has_waiting_news && !event.kind.starts_with(TEXT)
     }
 }
 
@@ -52,40 +68,44 @@ fn failed(error: &huxflux_kernel::Error) -> anyhow::Error {
 }
 
 impl ProjectsService {
-    /// Everything after `seen`, and what follows from it. Returns the last event.
-    async fn handle_all(&self, mut seen: u64) -> anyhow::Result<u64> {
+    /// Everything that happened since, and what follows from it.
+    async fn handle_all(&self, now: &mut Position) -> anyhow::Result<()> {
         let mut has_reacted = false;
         loop {
-            let events = match self.store.events_after(seen, PAGE).await.map_err(|error| failed(&error))? {
-                Replay::Events(events) => events,
-                Replay::Reset => {
-                    seen = self.start_again().await?;
-                    has_reacted = true;
-                    continue;
-                }
-            };
+            let events =
+                match self.store.events_after(now.seen, PAGE).await.map_err(|error| failed(&error))? {
+                    Replay::Events(events) => events,
+                    Replay::Reset => {
+                        now.seen = self.start_again().await?;
+                        has_reacted = true;
+                        continue;
+                    }
+                };
             let Some(last) = events.last().map(|event| event.seq) else {
                 if !has_reacted {
-                    return Ok(seen);
+                    return Ok(());
                 }
                 has_reacted = false;
-                self.tell_leaders().await?;
+                self.tell_leaders(now).await?;
                 continue;
             };
             let is_full = events.len() >= PAGE as usize;
-            for event in events.into_iter().filter(matters) {
-                self.handle(event).await?;
-                has_reacted = true;
+            for event in events {
+                has_reacted |= now.counts(&event);
+                if matters(&event) {
+                    self.handle(event).await?;
+                }
             }
-            seen = last;
+            now.seen = last;
             if is_full {
-                self.save(seen).await?;
+                self.save(last).await?;
             }
         }
     }
 
-    async fn tell_leaders(&self) -> anyhow::Result<()> {
-        self.store.write(tell_leaders).await.map_err(|error| failed(&error))
+    async fn tell_leaders(&self, now: &mut Position) -> anyhow::Result<()> {
+        now.has_waiting_news = self.store.write(tell_leaders).await.map_err(|error| failed(&error))?;
+        Ok(())
     }
 
     /// The work and the event's number are saved together, so it is neither lost nor done twice.
@@ -119,5 +139,33 @@ impl ProjectsService {
             Ok(newest)
         });
         caught_up.await.map_err(|error| failed(&error))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn as_long_as_news_waits_only_text_is_left_out() {
+        let event = |kind: &str| Event {
+            seq: 1,
+            at_ms: 0,
+            topic: "agent:x".into(),
+            kind: kind.into(),
+            actor: None,
+            data: json!({}),
+        };
+        for (kind, always, while_waiting) in [
+            ("approval.answered", true, true),
+            ("question.asked", false, true),
+            ("machine.removed", false, true),
+            ("entry.text", false, false),
+        ] {
+            let counts = |has_waiting_news| Position { seen: 0, has_waiting_news }.counts(&event(kind));
+            assert_eq!((counts(false), counts(true)), (always, while_waiting), "{kind}");
+        }
     }
 }

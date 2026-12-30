@@ -23,7 +23,7 @@ A goal with a leader, limits and workers, and how their finished work comes toge
 - **Every change goes through `save` in `projects_flow.rs`,** which also hands the limits to [agents](../agents). They are enforced there, where every start passes, and not here.
 - **`settle` does whatever is possible now:** the next merge, then news for the leader. It can run at any time and as often as needed, because doing it again changes nothing. After events, leaders are told last, so what happened together is one message.
 - **An event and its effects are saved together,** with the number of the event. So after a restart, nothing is lost or done twice.
-- **The leader is woken only if something needs it.** Its own actions, ordinary progress, failed gates and conflicts don't. News waits while it works, and then comes as one message.
+- **The leader is woken only if something needs it.** Its own actions, ordinary progress, failed gates and conflicts don't. A finished task waits while others are worked on and nothing can start. As long as news waits, every event is looked at, so none is forgotten. News also waits while it works, and then comes as one message.
 - **News counts as told once the leader has received it.** If a message fails, its news goes along with the next one, and never causes another by itself.
 - **One merge per repository at a time,** of exactly the version that was checked. Conflicts go back to the worker once the project has room for it.
 - **Merges are the leader's,** also when the hub starts them. So the policy and grants of the leader count, with a rule of its own for the project's line.

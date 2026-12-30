@@ -9,7 +9,7 @@ use crate::{
     projects_model::{
         NewLeader, NewProject, ProjectChange, ProjectLeader, ProjectRecord, ProjectState, check_content,
     },
-    projects_store,
+    projects_store::{self, Urgency},
 };
 
 /// Starts a project with a new or existing agent as its leader, which gets the goal as a message.
@@ -80,7 +80,7 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, new: NewProject) -> Resul
     let note = advice(tx, id)?;
     let text = format!("You lead the project \"{}\" now.\n\n{}\n\n{next}{note}", project.name, project.goal);
     projects_store::save_project(tx.connection(), &project)?;
-    projects_store::add_news(tx.connection(), id, "project", &text, true)?;
+    projects_store::add_news(tx.connection(), id, "project", &text, Urgency::Now)?;
     save(tx, caller, &project, "project.created")?;
     Ok(id)
 }

@@ -1,11 +1,13 @@
 //! What agents make for people to look at: its versions, comments and safe viewing.
 
 mod artifacts_access;
+mod artifacts_app_http;
 mod artifacts_http;
 mod artifacts_kinds;
 mod artifacts_model;
 mod artifacts_pack;
 mod artifacts_page;
+mod artifacts_policy;
 mod artifacts_queries;
 mod artifacts_store;
 mod artifacts_tools;

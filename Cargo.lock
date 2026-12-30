@@ -930,6 +930,7 @@ dependencies = [
  "huxflux-sandboxes",
  "huxflux-testkit",
  "huxflux-tools",
+ "huxflux-tunnel",
  "qrcode",
  "reqwest",
  "serde",

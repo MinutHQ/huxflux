@@ -1,30 +1,24 @@
-//! Shows a page that an agent made, in a frame of an outer page of ours. `sandbox` gives both an origin that nobody
-//! else has, without storage. The outer page decides which addresses the frame may go to.
+//! Shows a page that an agent made at an address of the hub.
 
 use axum::{
     Extension, Router,
     extract::{Path, Request, State},
-    http::{HeaderMap, HeaderName, HeaderValue, header},
+    http::{HeaderMap, HeaderValue, header},
     response::{Html, IntoResponse, Response},
     routing::get,
 };
 use huxflux_access::clients;
 use huxflux_files::Files;
 use huxflux_kernel::{Error, Result};
-use huxflux_openartifacts::{Manifest, PackedFile};
+use huxflux_openartifacts::Manifest;
 use huxflux_web::{Failed, Web};
 use jiff::Timestamp;
 
 use crate::{
+    artifacts_policy::{outer_headers, outer_page, page_headers, typed},
     artifacts_queries::manifest,
     artifacts_view::{View, Views, ended},
 };
-
-/// What the page never gets, whatever the browser would otherwise ask the user.
-const NO_DEVICES: &str = "accelerometer=(), bluetooth=(), camera=(), clipboard-read=(), clipboard-write=(), \
-                          display-capture=(), geolocation=(), gyroscope=(), hid=(), local-fonts=(), \
-                          magnetometer=(), microphone=(), midi=(), payment=(), \
-                          publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=()";
 
 /// These need no token, because a browser can't send one. They need an `Extension` with `Views` and one with `Files`.
 pub fn view_routes() -> Router<Web> {
@@ -51,17 +45,8 @@ async fn show(
 ) -> Result<Response, Failed> {
     let manifest = opened(&web, &views, &secret).await?;
     let own = own_place(&headers, &secret)?;
-    let policy = format!(
-        "default-src 'none'; style-src 'unsafe-inline'; frame-src {own}; base-uri 'none'; form-action 'none'; \
-         sandbox allow-scripts"
-    );
-    let page = format!(
-        "<!doctype html><title>Artifact</title><style>html,body,iframe{{margin:0;border:0;padding:0;width:100%;\
-         height:100%;display:block}}</style><iframe sandbox=\"allow-scripts\" src=\"c/{}\"></iframe>",
-        encoded(&manifest.entry)
-    );
-    let mut response = Html(page).into_response();
-    protect(response.headers_mut(), &policy)?;
+    let mut response = Html(outer_page(&manifest.entry)).into_response();
+    response.headers_mut().extend(outer_headers(&own)?);
     Ok(response)
 }
 
@@ -80,21 +65,8 @@ async fn content(
     let mut response = files.content(hash, request).await?;
     let media_type = HeaderValue::from_str(&typed(file)).map_err(Error::internal)?;
     response.headers_mut().insert(header::CONTENT_TYPE, media_type);
-    protect(response.headers_mut(), &page_policy(&own))?;
-    // The only thing that stops WebRTC. Not on the outer page: Chrome 153 then crashes when the inner one uses WebRTC.
-    let hosts = HeaderValue::from_static("(response-origin)");
-    response.headers_mut().insert(HeaderName::from_static("connection-allowlist"), hosts);
+    response.headers_mut().extend(page_headers(&own)?);
     Ok(response)
-}
-
-/// The page may use its own files and what it makes itself, and nothing else.
-fn page_policy(own: &str) -> String {
-    let some = format!("data: blob: {own}");
-    format!(
-        "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' {some}; style-src 'unsafe-inline' {some}; \
-         img-src {some}; font-src {some}; media-src {some}; connect-src {some}; worker-src {some}; \
-         base-uri 'none'; form-action 'none'; webrtc 'block'; sandbox allow-scripts"
-    )
 }
 
 /// The policy names this one folder. The rest of the hub has the same address, so `'self'` would open all of it.
@@ -109,38 +81,6 @@ fn own_place(headers: &HeaderMap, secret: &str) -> Result<String> {
         return Err(Error::invalid("address_unsupported", text));
     }
     Ok(format!("{host}/view/{secret}/c/"))
-}
-
-fn protect(headers: &mut HeaderMap, policy: &str) -> Result<()> {
-    headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_str(policy).map_err(Error::internal)?);
-    for (name, value) in [
-        ("permissions-policy", NO_DEVICES),
-        ("x-content-type-options", "nosniff"),
-        ("x-dns-prefetch-control", "off"),
-        ("referrer-policy", "no-referrer"),
-        ("cache-control", "no-store"),
-        // The page has no origin, so scripts and fonts of its own count as someone else's.
-        ("access-control-allow-origin", "*"),
-    ] {
-        headers.insert(HeaderName::from_static(name), HeaderValue::from_static(value));
-    }
-    Ok(())
-}
-
-fn typed(file: &PackedFile) -> String {
-    let is_text = file.media_type.starts_with("text/")
-        || matches!(file.media_type.as_str(), "image/svg+xml" | "application/json" | "application/xml");
-    if is_text { format!("{}; charset=utf-8", file.media_type) } else { file.media_type.clone() }
-}
-
-/// As part of an address, which then needs no escaping in HTML.
-fn encoded(path: &str) -> String {
-    let letter = |byte: u8| match byte {
-        b'-' | b'.' | b'_' | b'~' | b'/' => char::from(byte).to_string(),
-        _ if byte.is_ascii_alphanumeric() => char::from(byte).to_string(),
-        _ => format!("%{byte:02X}"),
-    };
-    path.bytes().map(letter).collect()
 }
 
 #[cfg(test)]
@@ -159,11 +99,5 @@ mod tests {
             assert_eq!(place(wrong), Err("address_unsupported"), "{wrong}");
         }
         assert!(own_place(&HeaderMap::new(), "s").is_err());
-    }
-
-    #[test]
-    fn a_name_can_not_leave_its_attribute() {
-        assert_eq!(encoded("a/b c.html"), "a/b%20c.html");
-        assert_eq!(encoded("\"><script>é"), "%22%3E%3Cscript%3E%C3%A9");
     }
 }

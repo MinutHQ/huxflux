@@ -64,9 +64,10 @@ impl Listener {
     }
 }
 
-async fn open(address: &str, how: &str) -> Value {
+async fn open(address: &str, how: &str, token: &str) -> Value {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pages/open.cjs");
-    let opened = Command::new("node").arg(script).args([address, how]).kill_on_drop(true).output();
+    let opened =
+        Command::new("node").arg(script).args([address, how]).env("TOKEN", token).kill_on_drop(true).output();
     let opened = timeout(Duration::from_secs(60), opened)
         .await
         .unwrap_or_else(|_| panic!("{address} should load {how}"))
@@ -98,14 +99,18 @@ async fn a_hostile_page_reaches_nothing_but_its_own_files() {
         say(&client, &agent, &format!("{copy}\ntool publish_artifact {call}")).await;
         let made = until(&client, "/v1/artifacts", |all| all[0]["title"] == title).await;
         let view = format!("/v1/artifacts/{}/view", made[0]["id"].as_str().unwrap());
-        client.post(&view, &json!({})).await["path"].as_str().unwrap().to_owned()
+        let id = made[0]["id"].as_str().unwrap().to_owned();
+        (client.post(&view, &json!({})).await["path"].as_str().unwrap().to_owned(), id)
     };
-    let other = publish("other", "<b>secret</b>").await;
+    let (other, _) = publish("other", "<b>secret</b>").await;
     let hostile = listener.page(&format!("{other}c/index.html"));
-    let address = format!("{}{}", client.url(), publish("hostile", &hostile).await);
+    let (address, id) = publish("hostile", &hostile).await;
+    let address = format!("{}{address}", client.url());
+    let for_app = format!("{}/v1/artifacts/{id}/page?scheme=https", client.url());
+    let token = tokio::fs::read_to_string(computer.home.path().join("hub/local-token")).await.unwrap();
 
-    for how in ["framed", "alone"] {
-        let opened = open(&address, how).await;
+    for (how, address) in [("framed", &address), ("alone", &address), ("app", &for_app)] {
+        let opened = open(address, how, token.trim()).await;
         let expected = json!({
             "origin": "null", "storage": "SecurityError", "session": "SecurityError", "cookie": "SecurityError",
             "database": "SecurityError", "parent": "SecurityError", "top": "SecurityError", "popup": "TypeError",
@@ -123,7 +128,7 @@ async fn a_hostile_page_reaches_nothing_but_its_own_files() {
     let file = folder.path().join("bare.html");
     // The form would leave the page before it has tried everything.
     tokio::fs::write(&file, hostile.replace("form.submit()", "0")).await.unwrap();
-    open(&format!("file://{}", file.display()), "bare").await;
+    open(&format!("file://{}", file.display()), "bare", "").await;
     let heard = listener.take().join("\n");
     for expected in ["udp", "/fetch", "/beacon", "/image", "/socket", "/frame", "/popup"] {
         assert!(heard.contains(expected), "{expected} is missing in {heard}");

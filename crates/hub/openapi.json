@@ -1563,6 +1563,71 @@
         }
       }
     },
+    "/v1/artifacts/{id}/page": {
+      "get": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Get everything to show a web page in an app that can't open the hub's address, such as through a relay.",
+        "description": "Read \"In an app\" in the README of artifacts first: what the app does decides whether this is safe.",
+        "operationId": "app_page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "The newest one if it is missing.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "scheme",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Under which addresses the app's web view lets the app answer.",
+              "enum": [
+                "own",
+                "https"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/artifacts/{id}/versions/{number}": {
       "get": {
         "tags": [
@@ -6973,6 +7038,90 @@
         "format": "password",
         "description": "A key that the user gave the hub for a service. It can't be serialized, so no answer or event can have it."
       },
+      "AppFile": {
+        "type": "object",
+        "required": [
+          "path",
+          "content_type",
+          "hash",
+          "size"
+        ],
+        "properties": {
+          "content_type": {
+            "type": "string",
+            "description": "The `Content-Type`. Never use another one."
+          },
+          "hash": {
+            "type": "string",
+            "description": "The SHA-256 of the content, which is at `/v1/files/{hash}`."
+          },
+          "path": {
+            "type": "string",
+            "description": "Behind `folder`, there with escapes such as `%20`."
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "AppPage": {
+        "type": "object",
+        "description": "A page that the app shows, with every address that exists for it.",
+        "required": [
+          "version",
+          "address",
+          "html",
+          "headers",
+          "folder",
+          "files",
+          "file_headers"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "To open in a web view that has nothing else in it. The app answers here with `html` and `headers`."
+          },
+          "file_headers": {
+            "type": "object",
+            "description": "For each of the files, besides its own type.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppFile"
+            }
+          },
+          "folder": {
+            "type": "string",
+            "description": "Behind this and in `files` is everything else that the app answers. All other addresses don't exist."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "html": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Approval": {
         "type": "object",
         "required": [
@@ -7117,6 +7266,13 @@
           "max_mb"
         ],
         "properties": {
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of hidden files and folders that agents may publish, such as `.well-known`. All others are refused."
+          },
           "max_mb": {
             "type": "integer",
             "format": "int32",
@@ -7266,13 +7422,6 @@
                 "description": "From the top of the workspace, with `/` between folders."
               }
             }
-          "hidden": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Names of hidden files and folders that agents may publish, such as `.well-known`. All others are refused."
-          },
           }
         ]
       },
@@ -12888,12 +13037,17 @@
       },
       "Review": {
         "type": "object",
+        "description": "The user's answer about work that was checked.",
         "required": [
           "approve"
         ],
         "properties": {
           "approve": {
             "type": "boolean"
+          },
+          "artifacts_are_fine": {
+            "type": "boolean",
+            "description": "If you don't approve: what the worker showed is still right. Otherwise, it has to show something new."
           },
           "comment": {
             "type": [
@@ -13313,7 +13467,6 @@
           {
             "type": "object",
             "description": "A header of its own, such as `X-Api-Key`.",
-        "description": "The user's answer about work that was checked.",
             "required": [
               "header"
             ],
@@ -13321,10 +13474,6 @@
               "header": {
                 "type": "object",
                 "description": "A header of its own, such as `X-Api-Key`.",
-          "artifacts_are_fine": {
-            "type": "boolean",
-            "description": "If you don't approve: what the worker showed is still right. Otherwise, it has to show something new."
-          },
                 "required": [
                   "name"
                 ],
@@ -13817,6 +13966,13 @@
               "max_mb"
             ],
             "properties": {
+              "hidden": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Names of hidden files and folders that agents may publish, such as `.well-known`. All others are refused."
+              },
               "max_mb": {
                 "type": "integer",
                 "format": "int32",
@@ -13966,13 +14122,6 @@
             "type": "integer",
             "format": "int64",
             "description": "The number of the newest event that `data` includes.",
-              "hidden": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "Names of hidden files and folders that agents may publish, such as `.well-known`. All others are refused."
-              },
             "minimum": 0
           }
         }

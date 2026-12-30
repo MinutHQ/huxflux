@@ -6,6 +6,7 @@ use rusqlite::Connection;
 
 use crate::{
     artifacts_access::sees,
+    artifacts_kinds::{Shown, kind_named},
     artifacts_model::{
         Artifact, ArtifactDetails, ArtifactSettings, DEFAULT_MAX_MB, artifact_not_found, version_not_found,
     },
@@ -73,6 +74,23 @@ pub fn manifest(connection: &Connection, id: ArtifactId, version: u32) -> Result
 pub fn made_since(connection: &Connection, agent: AgentId, since_ms: i64) -> Result<Vec<Made>> {
     let made = artifacts_store::made_since(connection, agent, since_ms)?;
     Ok(made.into_iter().map(|(artifact, version)| Made { artifact, version }).collect())
+}
+
+/// A version that needs a frame. The newest one if none is named.
+pub(crate) fn page(
+    connection: &Connection,
+    caller: Caller,
+    id: ArtifactId,
+    version: Option<u32>,
+) -> Result<(u32, Manifest)> {
+    let artifact = find(connection, caller, id)?;
+    let version = version.unwrap_or(artifact.version);
+    let (manifest, _) = manifest(connection, id, version)?;
+    if kind_named(&manifest.kind)?.shown != Shown::InFrame {
+        let text = "Only web pages need this. Show or download the files of this one.";
+        return Err(Error::conflict("not_a_page", text));
+    }
+    Ok((version, manifest))
 }
 
 pub fn settings(connection: &Connection) -> Result<ArtifactSettings> {

@@ -57,4 +57,5 @@ base64.workspace = true
 axum.workspace = true
 huxflux-relay.workspace = true
 huxflux-tools.workspace = true
+huxflux-tunnel.workspace = true
 huxflux-testkit.workspace = true

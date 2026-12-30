@@ -7,6 +7,7 @@
     reason = "a failed test should stop here"
 )]
 
+mod app_view;
 mod comment_artifact;
 mod over_http;
 mod publish_artifact;

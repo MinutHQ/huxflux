@@ -39,19 +39,19 @@ pub(crate) async fn serve() -> Server {
 }
 
 impl Server {
-    async fn open(&self, id: ArtifactId) -> String {
+    pub(crate) async fn open(&self, id: ArtifactId) -> String {
         let answer = self.client.post(&format!("/v1/artifacts/{id}/view"), &json!({})).await;
         answer["path"].as_str().unwrap().to_owned()
     }
 
     /// As a browser does, without any token.
-    async fn load(&self, path: &str) -> Response {
+    pub(crate) async fn load(&self, path: &str) -> Response {
         let http = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(10)).build().unwrap();
         http.get(format!("{}{path}", self.url)).send().await.unwrap()
     }
 }
 
-fn header(response: &Response, name: &str) -> String {
+pub(crate) fn header(response: &Response, name: &str) -> String {
     response.headers().get(name).map(|value| value.to_str().unwrap().to_owned()).unwrap_or_default()
 }
 

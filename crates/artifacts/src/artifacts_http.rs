@@ -14,9 +14,10 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    artifacts_kinds::{Kind, Shown, kind_named, kinds},
+    artifacts_app_http::{__path_app_page, app_page},
+    artifacts_kinds::{Kind, kinds},
     artifacts_model::{Artifact, ArtifactDetails, ArtifactSettings, NewComment, version_not_found},
-    artifacts_queries::{self, Filter, find, manifest},
+    artifacts_queries::{self, Filter, find, manifest, page},
     artifacts_view::{LASTS_MS, View, Views},
     commands::{
         comment_artifact::comment_artifact, remove_artifact::remove_artifact, remove_comment::remove_comment,
@@ -33,6 +34,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(get, remove))
         .routes(routes!(get_version))
         .routes(routes!(view))
+        .routes(routes!(app_page))
         .routes(routes!(comment))
         .routes(routes!(send))
         .routes(routes!(uncomment))
@@ -136,17 +138,8 @@ async fn view(
     Id(id): Id<ArtifactId>,
     Body(wanted, _): Body<Wanted>,
 ) -> Result<Json<Address>, Failed> {
-    let read = web.store.read(move |connection| {
-        let artifact = find(connection, caller, id)?;
-        let version = wanted.version.unwrap_or(artifact.version);
-        let (manifest, _) = manifest(connection, id, version)?;
-        if kind_named(&manifest.kind)?.shown != Shown::InFrame {
-            let text = "Only web pages need this. Show or download the files of this one.";
-            return Err(Error::conflict("not_a_page", text));
-        }
-        Ok(version)
-    });
-    let version = read.await?;
+    let read = web.store.read(move |connection| page(connection, caller, id, wanted.version));
+    let (version, _) = read.await?;
     let now_ms = Timestamp::now().as_millisecond();
     let until_ms = now_ms + LASTS_MS;
     let secret = views.open(View { artifact: id, version, client, until_ms }, now_ms)?;

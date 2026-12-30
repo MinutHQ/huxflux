@@ -99,7 +99,7 @@ impl Workspaces {
 
     /// Repeating it after an interruption finishes the job.
     pub(crate) async fn prepare(&self, prepare: PrepareWorkspace) -> Result<WorkspacePrepared> {
-        let PrepareWorkspace { workspace: id, repository, line, base, direct, copy } = prepare;
+        let PrepareWorkspace { workspace: id, repository, line, base, from, direct, copy } = prepare;
         if let Some(copy) = copy {
             return self.copy(id, copy, repository, line).await;
         }
@@ -110,7 +110,7 @@ impl Workspaces {
             let workspace = Workspace { folder: folder.into(), notes: self.notes(id) };
             let system = self.tools.systems.detect(&workspace.folder).await?;
             self.remember(id, system.as_ref(), &workspace.folder).await?;
-            system.use_folder(&workspace).await?;
+            system.use_folder(&workspace, base.as_deref()).await?;
             return self.ready(id, system, workspace).await;
         }
         let workspace =
@@ -132,7 +132,7 @@ impl Workspaces {
             Some(line) => Some(system.free_line(&repository, &line).await?),
             None => None,
         };
-        system.create_workspace(&workspace, &NewWorkspace { repository, line, base }).await?;
+        system.create_workspace(&workspace, &NewWorkspace { repository, line, base, from }).await?;
         self.ready(id, system, workspace).await
     }
 

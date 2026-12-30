@@ -82,12 +82,12 @@ impl VersionControl for Git {
         create(workspace, new).await
     }
 
-    async fn use_folder(&self, workspace: &Workspace) -> Result<()> {
+    async fn use_folder(&self, workspace: &Workspace, base: Option<&str>) -> Result<()> {
         if !self.detect(&workspace.folder).await? {
             let text = format!("There is no Git repository at {}.", workspace.folder.display());
             return Err(Error::not_found("repository_missing", text));
         }
-        use_folder(workspace).await
+        use_folder(workspace, base).await
     }
 
     async fn remove_workspace(&self, workspace: &Workspace, discard_changes: bool) -> Result<()> {

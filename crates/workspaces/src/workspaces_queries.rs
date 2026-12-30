@@ -1,17 +1,25 @@
-use huxflux_kernel::{ProjectId, RepositoryId, Result, WorkspaceId};
+use huxflux_kernel::{MachineId, ProjectId, RepositoryId, Result, WorkspaceId};
 use rusqlite::Connection;
 
 use crate::{
     workspaces_changes::ChangedFiles,
-    workspaces_lines_store,
+    workspaces_earlier_store, workspaces_lines_store,
     workspaces_merges::Merge,
-    workspaces_model::{ProjectLine, Repository, Work, Workspace},
+    workspaces_model::{ProjectLine, Repository, Work, Workspace, check_folder},
     workspaces_setup::{Setup, SetupScript, SetupState},
     workspaces_setup_store, workspaces_store,
 };
 
 pub fn repositories(connection: &Connection) -> Result<Vec<Repository>> {
     workspaces_store::repositories(connection)
+}
+
+pub fn repository_in(
+    connection: &Connection,
+    machine: MachineId,
+    folder: &str,
+) -> Result<Option<RepositoryId>> {
+    workspaces_earlier_store::repository_in(connection, machine, check_folder(folder)?)
 }
 
 /// Without those that were removed.

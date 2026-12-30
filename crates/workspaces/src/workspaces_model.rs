@@ -14,6 +14,8 @@ pub struct Repository {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkspaceState {
+    /// For work that began elsewhere. It is made once the agent has something to do.
+    Planned,
     Preparing,
     Ready,
     Failed,
@@ -22,11 +24,12 @@ pub enum WorkspaceState {
 }
 
 impl WorkspaceState {
-    pub(crate) const ALL: [Self; 5] =
-        [Self::Preparing, Self::Ready, Self::Failed, Self::Removing, Self::Removed];
+    pub(crate) const ALL: [Self; 6] =
+        [Self::Planned, Self::Preparing, Self::Ready, Self::Failed, Self::Removing, Self::Removed];
 
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
+            Self::Planned => "planned",
             Self::Preparing => "preparing",
             Self::Ready => "ready",
             Self::Failed => "failed",
@@ -37,6 +40,7 @@ impl WorkspaceState {
 
     pub(crate) const fn event(self) -> &'static str {
         match self {
+            Self::Planned => "workspace.planned",
             Self::Preparing => "workspace.created",
             Self::Ready => "workspace.ready",
             Self::Failed => "workspace.failed",
@@ -117,6 +121,18 @@ pub struct NewWorkspace {
     pub direct: bool,
     /// Start like another workspace on the same machine. `base` then only says what the work is meant for.
     pub copy: Option<CopyFiles>,
+}
+
+/// Work that began somewhere else, such as in an earlier version of this program.
+#[derive(Clone, Debug, Default)]
+pub struct EarlierWork {
+    pub repository: Option<RepositoryId>,
+    /// What the work is compared with.
+    pub base: Option<String>,
+    /// The one that has the work so far. It is only read, and may be gone.
+    pub from: Option<String>,
+    /// The new one, on which the work goes on.
+    pub line: Option<String>,
 }
 
 /// The runner's answer to the last command about this workspace.
@@ -222,12 +238,13 @@ mod tests {
 
     #[test]
     fn every_state_and_reply_is_decided() {
-        use WorkspaceState::{Failed, Preparing, Ready, Removed, Removing};
+        use WorkspaceState::{Failed, Planned, Preparing, Ready, Removed, Removing};
         let replies = || {
             let failure = Failure { code: "unsaved_changes".into(), message: String::new() };
             [Reply::Prepared { folder: "/w".into() }, Reply::Removed, Reply::Failed(failure)]
         };
         let table = [
+            (Planned, None, [None; 3]),
             (Preparing, None, [Some(Ready), None, Some(Failed)]),
             (Removing, Some("/w"), [None, Some(Removed), Some(Ready)]),
             (Removing, None, [None, Some(Removed), Some(Failed)]),

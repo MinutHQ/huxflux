@@ -2,8 +2,11 @@
 
 mod commands {
     pub(crate) mod add_repository;
+    pub(crate) mod adopt_workspace;
+    pub(crate) mod begin_workspace;
     pub(crate) mod create_workspace;
     pub(crate) mod merge_work;
+    pub(crate) mod plan_workspace;
     pub(crate) mod read_changes;
     pub(crate) mod remove_workspace;
     pub(crate) mod rename_line;
@@ -13,6 +16,7 @@ mod commands {
     pub(crate) mod set_setup_script;
 }
 mod workspaces_changes;
+mod workspaces_earlier_store;
 mod workspaces_http;
 mod workspaces_lines_store;
 mod workspaces_merges;
@@ -26,8 +30,11 @@ mod workspaces_viewers;
 
 pub use commands::{
     add_repository::add_repository,
+    adopt_workspace::adopt_workspace,
+    begin_workspace::begin_workspace,
     create_workspace::create_workspace,
     merge_work::merge_work,
+    plan_workspace::plan_workspace,
     read_changes::read_changes,
     remove_workspace::remove_workspace,
     rename_line::rename_line,
@@ -40,11 +47,11 @@ pub use workspaces_changes::{ChangedFiles, Reading};
 pub use workspaces_http::routes;
 pub use workspaces_merges::{Merge, MergeState, NewMerge};
 pub use workspaces_model::{
-    NewWorkspace, ProjectLine, Publication, Repository, Work, Workspace, WorkspaceState,
+    EarlierWork, NewWorkspace, ProjectLine, Publication, Repository, Work, Workspace, WorkspaceState,
 };
 pub use workspaces_queries::{
-    changed_files, merges, project_line, project_lines, repositories, setup, setup_script, shown_workspaces,
-    waits_for_setup, work_in, workspace, workspaces,
+    changed_files, merges, project_line, project_lines, repositories, repository_in, setup, setup_script,
+    shown_workspaces, waits_for_setup, work_in, workspace, workspaces,
 };
 pub use workspaces_reactions::react;
 pub use workspaces_setup::{Setup, SetupScript, SetupState};
@@ -85,5 +92,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "workspaces",
         version: 7,
         sql: include_str!("../migrations/0007_setup.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 8,
+        sql: include_str!("../migrations/0008_planned.sql"),
     },
 ];

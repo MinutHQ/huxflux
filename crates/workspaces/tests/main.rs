@@ -3,8 +3,11 @@
 #![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
 
 mod add_repository;
+mod adopt_workspace;
+mod begin_workspace;
 mod create_workspace;
 mod merge_work;
+mod plan_workspace;
 mod published;
 mod read_changes;
 mod remove_workspace;

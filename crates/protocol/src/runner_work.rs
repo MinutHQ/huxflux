@@ -58,7 +58,11 @@ pub struct PrepareWorkspace {
     /// A new one. It gets a number if there already is one with this name.
     pub line: Option<String>,
     pub base: Option<String>,
-    /// Work in the repository's folder on this machine instead of a new one. It has no `line` or `base`.
+    /// Begin with the work on this line, if it is still there. The work is compared with `base` all the same.
+    #[serde(default)]
+    pub from: Option<String>,
+    /// Work in the repository's folder on this machine instead of a new one. It has no `line`, and `base` only says
+    /// what the work is compared with.
     pub direct: bool,
     /// Start like another workspace on this machine was, instead of from `base`.
     #[serde(default)]

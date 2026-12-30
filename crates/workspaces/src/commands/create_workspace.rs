@@ -1,4 +1,4 @@
-use huxflux_kernel::{Error, MachineId, Result, WorkspaceId};
+use huxflux_kernel::{Error, MachineId, RepositoryId, Result, WorkspaceId};
 use huxflux_machines::send_command;
 use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace, RepositorySource};
 use huxflux_store::Tx;
@@ -31,19 +31,7 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
         }
         None => base,
     };
-    let source = match repository {
-        None => None,
-        Some(id) => {
-            let known = workspaces_store::repository_by_id(tx.connection(), id)?
-                .ok_or_else(|| Error::not_found("repository_not_found", "There is no such repository."))?;
-            let folder = workspaces_store::folder(tx.connection(), id, machine)?;
-            if known.url.is_none() && folder.is_none() {
-                let text = "This repository has no address and no folder on this machine.";
-                return Err(Error::conflict("repository_not_on_machine", text));
-            }
-            Some(RepositorySource { id, url: known.url, folder })
-        }
-    };
+    let source = repository.map(|id| source(tx, machine, id)).transpose()?;
     let used_folder = if direct { Some(folder_to_use(tx, machine, source.as_ref())?) } else { None };
     let line = match (repository, line) {
         (Some(repository), Some(line)) => {
@@ -57,6 +45,7 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
         repository: source,
         line: line.clone(),
         base: base.clone(),
+        from: None,
         direct,
         copy,
     };
@@ -77,13 +66,31 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
     Ok(id)
 }
 
+/// Where the machine finds the repository.
+pub(crate) fn source(tx: &Tx<'_>, machine: MachineId, id: RepositoryId) -> Result<RepositorySource> {
+    let known = workspaces_store::repository_by_id(tx.connection(), id)?
+        .ok_or_else(|| Error::not_found("repository_not_found", "There is no such repository."))?;
+    let folder = workspaces_store::folder(tx.connection(), id, machine)?;
+    if known.url.is_none() && folder.is_none() {
+        let text = "This repository has no address and no folder on this machine.";
+        return Err(Error::conflict("repository_not_on_machine", text));
+    }
+    Ok(RepositorySource { id, url: known.url, folder })
+}
+
 fn folder_to_use(tx: &Tx<'_>, machine: MachineId, source: Option<&RepositorySource>) -> Result<String> {
     let folder = source.and_then(|source| source.folder.clone()).ok_or_else(|| {
         Error::conflict("no_folder_on_machine", "This repository has no folder on this machine to work in.")
     })?;
-    if workspaces_store::folder_is_used(tx.connection(), machine, &folder)? {
-        let text = "Another worker already works in this folder. Remove it first, or start this one on its own branch.";
-        return Err(Error::conflict("folder_in_use", text));
-    }
+    check_unused(tx, machine, &folder)?;
     Ok(folder)
+}
+
+pub(crate) fn check_unused(tx: &Tx<'_>, machine: MachineId, folder: &str) -> Result<()> {
+    if !workspaces_store::folder_is_used(tx.connection(), machine, folder)? {
+        return Ok(());
+    }
+    let text =
+        "Another worker already works in this folder. Remove it first, or start this one on its own branch.";
+    Err(Error::conflict("folder_in_use", text))
 }

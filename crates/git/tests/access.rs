@@ -81,7 +81,7 @@ async fn in_the_users_own_folder_only_the_settings_are_closed() {
     let place = place().await;
     let mut workspace = place.workspace("own");
     workspace.folder.clone_from(&place.repository);
-    Git.use_folder(&workspace).await.unwrap();
+    Git.use_folder(&workspace, None).await.unwrap();
     let access = Git.agent_access(&workspace).await.unwrap();
     assert!(access.read.is_empty() && access.change.is_empty());
     let protected: Vec<_> = access.protect.iter().map(|(path, _)| path.clone()).collect();

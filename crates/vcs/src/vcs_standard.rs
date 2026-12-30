@@ -33,7 +33,8 @@ pub trait VersionControl: Send + Sync + 'static {
     async fn create_workspace(&self, workspace: &Workspace, new: &NewWorkspace) -> Result<()>;
 
     /// Makes the user's own folder at `workspace.folder` a workspace, as it is now. Changes nothing in it.
-    async fn use_folder(&self, workspace: &Workspace) -> Result<()>;
+    /// The work is compared with `base`, or with how the folder is now if there is no such line.
+    async fn use_folder(&self, workspace: &Workspace, base: Option<&str>) -> Result<()>;
 
     /// A folder from `use_folder` is kept as it is. Otherwise, fails with `unsaved_changes` if work would be lost, unless `discard_changes` is true.
     /// Succeeds if there is nothing to remove.
@@ -236,6 +237,8 @@ pub struct NewWorkspace {
     pub line: Option<String>,
     /// Where to start: a line or a revision. By default, the repository's main line.
     pub base: Option<String>,
+    /// Begin with the work on this line instead, if it is still there. `base` is what the work is compared with.
+    pub from: Option<String>,
 }
 
 /// Has a meaning only to the system it came from.

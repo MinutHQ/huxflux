@@ -8,6 +8,7 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 
 - A workspace is a Git worktree with its own branch.
 - Work starts from the remote's version of the base branch, or from the local one if that has everything the remote has.
+- Work can go on from an earlier branch: the new one starts at its tip, and the earlier one stays as it is. If it is gone, the work starts from the base, and if that is gone too, from the main branch.
 - The base is where the work and that branch last had the same history, so it moves when the work is updated.
 - Unsaved work means files that aren't committed, or commits that no branch or tag leads to.
 - Removing a workspace keeps its branch if it has commits.

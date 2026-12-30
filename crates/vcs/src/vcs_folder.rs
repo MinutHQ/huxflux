@@ -58,7 +58,7 @@ impl VersionControl for PlainFolder {
         Ok(())
     }
 
-    async fn use_folder(&self, workspace: &Workspace) -> Result<()> {
+    async fn use_folder(&self, workspace: &Workspace, _base: Option<&str>) -> Result<()> {
         if fs::try_exists(ready(workspace)).await? {
             return Ok(());
         }

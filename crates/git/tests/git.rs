@@ -86,7 +86,7 @@ async fn in_the_users_folder_everything_since_the_start_is_shown() {
     let place = place().await;
     write(&place.repository, "edit.txt", "the user was busy\n").await;
     let workspace = Workspace { folder: place.repository.clone(), notes: place.workspace("a").notes };
-    Git.use_folder(&workspace).await.unwrap();
+    Git.use_folder(&workspace, None).await.unwrap();
     let edited = change("edit.txt", ChangeKind::Edited, 1, 3);
     assert_eq!(place.changes(&workspace).await, std::slice::from_ref(&edited));
     write(&workspace.folder, "new.txt", "x\n").await;

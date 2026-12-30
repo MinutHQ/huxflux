@@ -171,7 +171,7 @@ async fn in_the_users_own_folder_only_later_work_counts() {
     assert!(old.env("GIT_COMMITTER_DATE", "2020-01-01T00:00:00Z").status().await.unwrap().success());
     let mut workspace = work.place.workspace("a");
     workspace.folder.clone_from(&work.copy);
-    Git.use_folder(&workspace).await.unwrap();
+    Git.use_folder(&workspace, None).await.unwrap();
     let new = commit(&work.copy, "1").await;
     git(&work.copy, &["push", "--quiet", "origin", "HEAD~1:refs/heads/before", "HEAD:refs/heads/after"])
         .await;

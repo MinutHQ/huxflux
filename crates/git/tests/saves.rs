@@ -125,7 +125,7 @@ async fn the_users_own_folder_keeps_its_files_when_its_copies_go() {
     let place = place().await;
     let mut workspace = place.workspace("a");
     workspace.folder.clone_from(&place.repository);
-    Git.use_folder(&workspace).await.unwrap();
+    Git.use_folder(&workspace, None).await.unwrap();
     write(&workspace.folder, "new.txt", "x\n").await;
     Git.save(&workspace, "one").await.unwrap();
     fs::remove_file(workspace.folder.join("new.txt")).await.unwrap();

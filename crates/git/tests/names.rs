@@ -41,7 +41,7 @@ async fn a_branch_that_someone_else_named_or_opened_is_left_alone() {
     assert_eq!(git(&workspace.folder, &["branch", "--list", "me/b"]).await, "");
 
     let own = Workspace { folder: place.repository.clone(), notes: place.workspace("own").notes };
-    Git.use_folder(&own).await.unwrap();
+    Git.use_folder(&own, None).await.unwrap();
     assert_eq!(Git.rename_line(&own, "me/b").await.unwrap(), None, "the user's own folder");
 }
 

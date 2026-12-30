@@ -57,13 +57,21 @@ pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<
     if let Some(line) = &new.line {
         check_line(repository, line).await?;
     }
-    let start = find_start(repository, new.base.as_deref()).await?;
+    let start = match find_start(repository, new.base.as_deref()).await {
+        // Earlier work can go on, also if what it was meant for is gone.
+        Err(_) if new.from.is_some() => find_start(repository, None).await?,
+        start => start?,
+    };
+    let made_from = match &new.from {
+        Some(line) => existing(repository, line).await?.map(|from| from.commit),
+        None => None,
+    };
     let notes = Notes {
         own: true,
         repository: repository.clone(),
         line: new.line.clone(),
         start,
-        made_from: None,
+        made_from,
         ready: false,
         since_s: now_s(),
     };
@@ -131,12 +139,21 @@ async fn add(workspace: &Workspace, notes: &Notes) -> Result<()> {
     }
 }
 
-pub(crate) async fn use_folder(workspace: &Workspace) -> Result<()> {
+pub(crate) async fn use_folder(workspace: &Workspace, base: Option<&str>) -> Result<()> {
     if read_notes(workspace).await?.is_some() {
         return Ok(());
     }
-    let commit = commit(&workspace.folder, "HEAD").await?.ok_or_else(|| no_start("HEAD"))?;
-    let start = Start { branch: None, commit };
+    let base = match base {
+        Some(line) => existing(&workspace.folder, line).await?,
+        None => None,
+    };
+    let start = match base {
+        Some(start) => start,
+        None => {
+            let commit = commit(&workspace.folder, "HEAD").await?.ok_or_else(|| no_start("HEAD"))?;
+            Start { branch: None, commit }
+        }
+    };
     let notes = Notes {
         own: false,
         repository: workspace.folder.clone(),
@@ -281,6 +298,10 @@ pub(crate) async fn find_start(repository: &Path, base: Option<&str>) -> Result<
         Some(base) => base.to_owned(),
         None => main_branch(repository).await?,
     };
+    existing(repository, &name).await?.ok_or_else(|| no_start(&name))
+}
+
+async fn existing(repository: &Path, name: &str) -> Result<Option<Start>> {
     let (remote, local) = (format!("refs/remotes/origin/{name}"), format!("refs/heads/{name}"));
     let found = (commit(repository, &remote).await?, commit(repository, &local).await?);
     let (branch, commit) = match found {
@@ -292,11 +313,11 @@ pub(crate) async fn find_start(repository: &Path, base: Option<&str>) -> Result<
         (Some(theirs), None) => (Some(remote), theirs),
         (None, Some(ours)) => (Some(local), ours),
         (None, None) => {
-            let other = commit(repository, &name).await?;
-            (None, other.ok_or_else(|| no_start(&name))?)
+            let Some(other) = commit(repository, name).await? else { return Ok(None) };
+            (None, other)
         }
     };
-    Ok(Start { branch, commit })
+    Ok(Some(Start { branch, commit }))
 }
 
 async fn main_branch(repository: &Path) -> Result<String> {

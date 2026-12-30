@@ -26,7 +26,12 @@ async fn an_interrupted_copy_starts_over() {
 #[tokio::test]
 async fn it_has_only_one_version_to_start_from() {
     let place = place().await;
-    let new = NewWorkspace { repository: place.repository.clone(), line: None, base: Some("main".into()) };
+    let new = NewWorkspace {
+        repository: place.repository.clone(),
+        line: None,
+        base: Some("main".into()),
+        from: None,
+    };
     let refused = place.system.create_workspace(&place.workspace("a"), &new).await;
     assert_eq!(refused.unwrap_err().code(), "not_supported");
     let refused = place.system.fetch(&place.repository).await;

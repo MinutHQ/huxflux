@@ -35,7 +35,7 @@ pub(crate) async fn place() -> Place<Git> {
 
 pub(crate) fn from(repository: &Path, line: &str, base: Option<&str>) -> NewWorkspace {
     let line = Some(line.to_owned());
-    NewWorkspace { repository: repository.to_owned(), line, base: base.map(Into::into) }
+    NewWorkspace { repository: repository.to_owned(), line, base: base.map(Into::into), from: None }
 }
 
 /// A copy of the repository, as if it had been downloaded.

@@ -72,10 +72,10 @@ fn gates_ended(tx: &mut Tx<'_>, mut record: CheckRecord, event: &RunnerEvent) ->
     }
 }
 
-/// Only from this task: a worker may have shown something for an earlier one.
+/// A worker may also have shown something for an earlier task, or that the user rejected.
 fn evidence(connection: &Connection, task: &TaskRecord) -> Result<Vec<Evidence>> {
     let Some(worker) = task.fields.worker else { return Ok(Vec::new()) };
-    let Some(since) = tasks_store::assigned_at_ms(connection, task.id, worker)? else {
+    let Some(since) = tasks_store::shown_since_ms(connection, task.id, worker)? else {
         return Ok(Vec::new());
     };
     let made = made_since(connection, worker, since)?.into_iter();

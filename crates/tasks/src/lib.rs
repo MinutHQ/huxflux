@@ -62,8 +62,8 @@ pub use tasks_choice::{Confirmed, RepositoryChoice, RepositoryOption, Undecided}
 pub use tasks_http::routes;
 pub use tasks_issue::{Progress, TaskIssue};
 pub use tasks_model::{
-    ArtifactGate, Assignee, Blocked, Comment, Gate, NewTask, NewWorker, Task, TaskChange, TaskDetails,
-    TaskEdit, Unblocker, Worker,
+    ArtifactGate, Assignee, Blocked, Comment, Gate, NewTask, NewWorker, Review, Task, TaskChange,
+    TaskDetails, TaskEdit, Unblocker, Worker,
 };
 pub use tasks_queries::{
     Filter, TaskNow, comments_after, confirmed_repositories, finished_tasks, has_finished_work, passed_gates,
@@ -98,5 +98,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "tasks",
         version: 5,
         sql: include_str!("../migrations/0005_evidence.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "tasks",
+        version: 6,
+        sql: include_str!("../migrations/0006_rejected_artifacts.sql"),
     },
 ];

@@ -14,7 +14,7 @@ use crate::{
         create_task::create_task, finish_task::finish_task, go_on_with_task::go_on_with_task,
         order_task::order_task, reopen_task::reopen_task, review_task::review_task, undo_change::undo_change,
     },
-    tasks_model::{Assignee, NewTask, Task, TaskChange, TaskDetails},
+    tasks_model::{Assignee, NewTask, Review, Task, TaskChange, TaskDetails},
     tasks_queries::{self, Filter},
 };
 
@@ -69,13 +69,6 @@ enum Move {
     Closed,
     /// Back on the board, without a worker.
     Open,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-struct Review {
-    approve: bool,
-    /// What has to be different. Needed unless you approve.
-    comment: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -191,7 +184,7 @@ async fn review(
     Id(id): Id<TaskId>,
     Body(new, command): Body<Review>,
 ) -> Result<Reply, Failed> {
-    web.run(command, move |tx| review_task(tx, caller, id, new.approve, new.comment.as_deref())).await
+    web.run(command, move |tx| review_task(tx, caller, id, &new)).await
 }
 
 /// Move a task on the board.

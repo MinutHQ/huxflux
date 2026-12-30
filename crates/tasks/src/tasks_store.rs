@@ -362,10 +362,18 @@ pub(crate) fn changes(connection: &Connection, task: TaskId) -> Result<Vec<TaskE
     )
 }
 
-/// When this worker got the task, the last time.
-pub(crate) fn assigned_at_ms(connection: &Connection, task: TaskId, worker: AgentId) -> Result<Option<i64>> {
-    let sql = "SELECT max(created_at_ms) FROM tasks_changes WHERE task = ?1 AND after ->> 'worker' = ?2";
+/// What the worker showed from here on counts: since it got the task, and after the user's last rejection.
+pub(crate) fn shown_since_ms(connection: &Connection, task: TaskId, worker: AgentId) -> Result<Option<i64>> {
+    let sql = "SELECT max(max(created_at_ms), coalesce((SELECT max(artifacts_rejected_at_ms) + 1
+                                                        FROM tasks_checks WHERE task = ?1), 0))
+               FROM tasks_changes WHERE task = ?1 AND after ->> 'worker' = ?2";
     Ok(connection.query_row(sql, [task.to_string(), worker.to_string()], |row| row.get(0))?)
+}
+
+pub(crate) fn reject_artifacts(connection: &Connection, task: TaskId, round: u32, at_ms: i64) -> Result<()> {
+    let sql = "UPDATE tasks_checks SET artifacts_rejected_at_ms = ?3 WHERE task = ?1 AND round = ?2";
+    connection.execute(sql, params![task.to_string(), round, at_ms])?;
+    Ok(())
 }
 
 pub(crate) fn change(connection: &Connection, change: ChangeId) -> Result<Option<(TaskId, TaskEdit)>> {

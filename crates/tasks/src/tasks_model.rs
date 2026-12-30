@@ -27,6 +27,27 @@ const MAX_SECONDS: u32 = 2 * 60 * 60;
 /// The name of the user's review, wherever a gate is named.
 pub(crate) const REVIEW: &str = "review";
 
+/// The user's answer about work that was checked.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]
+pub struct Review {
+    pub approve: bool,
+    /// What has to be different. Needed unless you approve.
+    pub comment: Option<String>,
+    /// If you don't approve: what the worker showed is still right. Otherwise, it has to show something new.
+    #[serde(default)]
+    pub artifacts_are_fine: bool,
+}
+
+impl Review {
+    pub fn approve() -> Self {
+        Self { approve: true, ..Self::default() }
+    }
+
+    pub fn reject(comment: impl Into<String>) -> Self {
+        Self { comment: Some(comment.into()), ..Self::default() }
+    }
+}
+
 /// What must pass before a task is done. Without any, the user reviews the work.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]

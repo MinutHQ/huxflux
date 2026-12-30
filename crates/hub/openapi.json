@@ -13306,6 +13306,7 @@
           {
             "type": "object",
             "description": "A header of its own, such as `X-Api-Key`.",
+        "description": "The user's answer about work that was checked.",
             "required": [
               "header"
             ],
@@ -13313,6 +13314,10 @@
               "header": {
                 "type": "object",
                 "description": "A header of its own, such as `X-Api-Key`.",
+          "artifacts_are_fine": {
+            "type": "boolean",
+            "description": "If you don't approve: what the worker showed is still right. Otherwise, it has to show something new."
+          },
                 "required": [
                   "name"
                 ],

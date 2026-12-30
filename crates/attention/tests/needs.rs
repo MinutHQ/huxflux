@@ -13,8 +13,8 @@ use huxflux_policy::{Action, Attempted, Caller, Level, Scope, Subject, set_level
 use huxflux_protocol::{Failure, GatesDone, Outcome, RUN_GATES, RunGates};
 use huxflux_pulls::{Queue, Step, link_pull};
 use huxflux_tasks::{
-    Assignee, IssueNews, NewTask, TaskIssue, assign_task, block_task, check_task, close_task, continue_task,
-    create_task, follow_issue, go_on_with_task, review_task,
+    Assignee, IssueNews, NewTask, Review, TaskIssue, assign_task, block_task, check_task, close_task,
+    continue_task, create_task, follow_issue, go_on_with_task, review_task,
 };
 use huxflux_tools::{Role, set_role};
 use huxflux_workspaces::remove_workspace;
@@ -174,7 +174,7 @@ async fn a_task_waits_for_a_solution_and_for_each_review() {
         assert_eq!((needs.len(), needs[0].kind), (1, Kind::Review));
         assert_eq!(needs[0].answer_at, Some(format!("/v1/tasks/{id}/review")));
         keys.push(needs[0].key.clone());
-        world.run(move |tx| review_task(tx, User, id, false, Some("Again"))).await;
+        world.run(move |tx| review_task(tx, User, id, &Review::reject("Again"))).await;
         assert_eq!(world.needs().await, []);
     }
     assert_ne!(keys[0], keys[1], "the second review is news");

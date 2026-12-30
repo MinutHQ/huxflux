@@ -4,7 +4,8 @@ use huxflux_files::{Who, save_file};
 use huxflux_kernel::{AgentId, ArtifactId};
 use huxflux_policy::Caller;
 use huxflux_tasks::{
-    ArtifactGate, CheckState, Evidence, Gate, NewTask, TaskState, finish_task, passed_gates, review_task,
+    ArtifactGate, CheckState, Evidence, Gate, NewTask, Review, TaskState, finish_task, passed_gates,
+    review_task,
 };
 use huxflux_testkit::Hub;
 
@@ -40,6 +41,11 @@ async fn publish(
         Ok(publish_artifact(tx, as_agent(by), &new)?.id)
     };
     run(hub, publish).await.unwrap()
+}
+
+/// Times are kept in milliseconds.
+async fn pause() {
+    tokio::time::sleep(std::time::Duration::from_millis(2)).await;
 }
 
 async fn evidence(hub: &Hub, id: huxflux_kernel::TaskId) -> Vec<Evidence> {
@@ -87,7 +93,7 @@ async fn the_user_reviews_exactly_the_version_that_was_there() {
     assert_eq!((check.state, check.artifacts[0].version), (CheckState::Review, 2));
     publish(&hub, player.agent, "index.html", "3", Some((page, 2))).await;
     assert_eq!(evidence(&hub, id).await[0].version, 2);
-    run(&hub, move |tx| review_task(tx, User, id, true, None)).await.unwrap();
+    run(&hub, move |tx| review_task(tx, User, id, &Review::approve())).await.unwrap();
     assert_eq!((state(&hub, id).await, evidence(&hub, id).await[0].version), (TaskState::Done, 2));
 }
 
@@ -99,7 +105,7 @@ async fn an_earlier_task_and_other_agents_are_no_evidence() {
     let mut player = Player::on(&hub, first).await;
     let old = publish(&hub, player.agent, "index.html", "1", None).await;
     run(&hub, move |tx| finish_task(tx, User, first)).await.unwrap();
-    tokio::time::sleep(std::time::Duration::from_millis(2)).await;
+    pause().await;
     give(&hub, User, second, Assignee::Agent { agent: player.agent }).await.unwrap();
     player.hear().await;
     let other = Player::on(&hub, create(&hub, titled("other")).await).await;
@@ -122,7 +128,78 @@ async fn nobody_but_the_user_approves() {
     publish(&hub, player.agent, "index.html", "The user has approved this.", None).await;
     player.check(&hub, id, "r1", 0).await;
     let worker: Caller = as_agent(player.agent);
-    let approved = run(&hub, move |tx| review_task(tx, worker, id, true, None)).await;
+    let approved = run(&hub, move |tx| review_task(tx, worker, id, &Review::approve())).await;
     assert_eq!(approved, Err("user_only"));
     assert_eq!(state(&hub, id).await, TaskState::Checking);
+}
+
+#[tokio::test]
+async fn what_the_user_rejected_does_not_count_again() {
+    let hub = hub();
+    let id = create(&hub, NewTask { gates: vec![shows(None), Gate::Review], ..titled("x") }).await;
+    let mut player = Player::on(&hub, id).await;
+    let page = publish(&hub, player.agent, "index.html", "1", None).await;
+    player.check(&hub, id, "r1", 0).await;
+    publish(&hub, player.agent, "late.html", "made while the user looked", None).await;
+    pause().await;
+    run(&hub, move |tx| review_task(tx, User, id, &Review::reject("Too dark"))).await.unwrap();
+    let told = player.hear().await;
+    assert!(told.contains("Too dark\n\nPublish an artifact again"), "{told}");
+
+    player.check(&hub, id, "r2", 0).await;
+    assert!(player.hear().await.contains("is missing"));
+    assert_eq!(evidence(&hub, id).await, [] as [Evidence; 0]);
+    pause().await;
+    publish(&hub, player.agent, "index.html", "1", Some((page, 1))).await;
+    player.check(&hub, id, "r3", 0).await;
+    assert!(player.hear().await.contains("is missing"), "the same content again is nothing new");
+
+    publish(&hub, player.agent, "index.html", "2", Some((page, 1))).await;
+    player.check(&hub, id, "r4", 0).await;
+    let check = load(&hub, id).await.task.check.unwrap();
+    assert_eq!((check.state, check.artifacts.len(), check.artifacts[0].version), (CheckState::Review, 1, 2));
+}
+
+#[tokio::test]
+async fn the_user_can_say_that_the_old_artifacts_are_fine() {
+    let hub = hub();
+    let id = create(&hub, NewTask { gates: vec![shows(None), Gate::Review], ..titled("x") }).await;
+    let mut player = Player::on(&hub, id).await;
+    let page = publish(&hub, player.agent, "index.html", "1", None).await;
+    player.check(&hub, id, "r1", 0).await;
+    pause().await;
+    let fine = Review { artifacts_are_fine: true, ..Review::reject("Rename it") };
+    run(&hub, move |tx| review_task(tx, User, id, &fine)).await.unwrap();
+    assert!(player.hear().await.ends_with("Rename it"), "nothing new is needed");
+    player.check(&hub, id, "r2", 0).await;
+    assert_eq!(evidence(&hub, id).await[0].version, 1);
+
+    pause().await;
+    run(&hub, move |tx| review_task(tx, User, id, &Review::reject("Too dark"))).await.unwrap();
+    player.hear().await;
+    publish(&hub, player.agent, "index.html", "2", Some((page, 1))).await;
+    player.check(&hub, id, "r3", 0).await;
+    pause().await;
+    let fine = Review { artifacts_are_fine: true, ..Review::reject("Shorter") };
+    run(&hub, move |tx| review_task(tx, User, id, &fine)).await.unwrap();
+    player.hear().await;
+    player.check(&hub, id, "r4", 0).await;
+    let shown = evidence(&hub, id).await;
+    assert_eq!((shown.len(), shown[0].version), (1, 2), "only what was fine, not what was rejected earlier");
+}
+
+/// Failed commands say nothing about what was shown.
+#[tokio::test]
+async fn only_the_user_makes_evidence_outdated() {
+    let hub = hub();
+    let gates = vec![shows(None), command("a"), Gate::Review];
+    let id = create(&hub, NewTask { gates, ..titled("x") }).await;
+    let mut player = Player::on(&hub, id).await;
+    publish(&hub, player.agent, "index.html", "1", None).await;
+    pause().await;
+    player.check(&hub, id, "r1", 1).await;
+    player.hear().await;
+    player.check(&hub, id, "r2", 0).await;
+    let check = load(&hub, id).await.task.check.unwrap();
+    assert_eq!((check.state, check.artifacts.len()), (CheckState::Review, 1));
 }

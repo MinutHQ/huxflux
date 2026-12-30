@@ -14,6 +14,7 @@ use tokio::fs;
 use crate::{
     git_changes::changes,
     git_command::{LOCAL, NETWORK, ask, git},
+    git_ignored::{change_files, ignored},
     git_line::{current_line, line_files},
     git_published::{beginning, other_folders, published, published_files},
     git_workspace::{create, remove, since_s, state, use_folder},
@@ -136,6 +137,21 @@ impl VersionControl for Git {
             return Err(Error::invalid("unknown_revision", "This is not a Git commit."));
         }
         changes(&workspace.folder, &base.0, paths).await
+    }
+
+    async fn ignored(&self, workspace: &Workspace, folders: &[String]) -> Result<Vec<String>> {
+        self.check(workspace).await?;
+        ignored(&workspace.folder, folders).await
+    }
+
+    async fn change_files(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {
+        self.check(workspace).await?;
+        change_files(workspace).await
+    }
+
+    fn sets_rules(&self, path: &str) -> bool {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        [".gitignore", ".gitattributes", ".gitmodules"].contains(&name)
     }
 }
 

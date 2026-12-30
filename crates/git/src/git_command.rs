@@ -1,7 +1,13 @@
-use std::{ffi::OsStr, io, path::Path, process::Stdio, time::Duration};
+use std::{
+    ffi::OsStr,
+    io,
+    path::Path,
+    process::{Output, Stdio},
+    time::Duration,
+};
 
 use huxflux_kernel::{Error, ErrorKind, Result};
-use tokio::{process::Command, time::timeout};
+use tokio::{io::AsyncWriteExt, process::Command, time::timeout};
 
 pub(crate) const LOCAL: Duration = Duration::from_mins(1);
 pub(crate) const COPY_FILES: Duration = Duration::from_mins(10);
@@ -33,22 +39,35 @@ impl Answer {
 
 /// For commands whose failure means something. Use `git` if it doesn't.
 pub(crate) async fn ask<A: AsRef<OsStr>>(folder: &Path, arguments: &[A], limit: Duration) -> Result<Answer> {
+    ask_about(folder, arguments, Vec::new(), limit).await
+}
+
+/// `input` can be longer than a command line may be. The commands that read it can't take every path literally,
+/// so start each one with `./`.
+pub(crate) async fn ask_about<A: AsRef<OsStr>>(
+    folder: &Path,
+    arguments: &[A],
+    input: Vec<u8>,
+    limit: Duration,
+) -> Result<Answer> {
     let mut command = Command::new("git");
     command
-        .arg("--literal-pathspecs")
         .arg("-C")
         .arg(folder)
         .args(arguments)
         .env("LC_ALL", "C")
+        .env("GIT_LITERAL_PATHSPECS", if input.is_empty() { "1" } else { "0" })
         .env("GIT_TERMINAL_PROMPT", "0")
         // Reading must never make a command of the agent fail because the index is locked.
         .env("GIT_OPTIONAL_LOCKS", "0")
-        .stdin(Stdio::null())
+        .stdin(if input.is_empty() { Stdio::null() } else { Stdio::piped() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .kill_on_drop(true);
     for name in INHERITED {
         command.env_remove(name);
     }
-    let output = timeout(limit, command.output())
+    let output = timeout(limit, run(command, input))
         .await
         .map_err(|_| Error::conflict("took_too_long", "Git did not finish in time."))?
         .map_err(|error| match error.kind() {
@@ -60,6 +79,18 @@ pub(crate) async fn ask<A: AsRef<OsStr>>(folder: &Path, arguments: &[A], limit: 
     let problem = String::from_utf8_lossy(&output.stderr);
     let problem = problem.lines().rfind(|line| !line.trim().is_empty()).unwrap_or_default().to_owned();
     Ok(Answer { succeeded: output.status.success(), output: output.stdout, problem })
+}
+
+async fn run(mut command: Command, input: Vec<u8>) -> io::Result<Output> {
+    let mut program = command.spawn()?;
+    let stdin = program.stdin.take();
+    let write = async {
+        if let Some(mut stdin) = stdin {
+            // Fails if the program ended early, and then its answer says why.
+            stdin.write_all(&input).await.ok();
+        }
+    };
+    tokio::join!(write, program.wait_with_output()).1
 }
 
 pub(crate) async fn git<A: AsRef<OsStr>>(folder: &Path, arguments: &[A], limit: Duration) -> Result<Answer> {

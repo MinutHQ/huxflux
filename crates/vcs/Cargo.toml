@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 huxflux-kernel.workspace = true
+huxflux-protocol.workspace = true
 serde.workspace = true
 similar.workspace = true
 tokio = { workspace = true, features = ["fs"] }

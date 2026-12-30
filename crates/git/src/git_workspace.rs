@@ -135,6 +135,11 @@ pub(crate) async fn since_s(workspace: &Workspace) -> Result<u64> {
     Ok(read_notes(workspace).await?.map_or(0, |notes| notes.since_s))
 }
 
+/// The branch it is compared with, such as `refs/heads/main`.
+pub(crate) async fn started_from(workspace: &Workspace) -> Result<Option<String>> {
+    Ok(read_notes(workspace).await?.and_then(|notes| notes.start.branch))
+}
+
 struct Status {
     commit: Option<String>,
     clean: bool,

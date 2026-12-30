@@ -7,6 +7,7 @@ use huxflux_machines::{Timing, disconnect_all};
 use huxflux_store::{Store, StoreService};
 use huxflux_tools::{Tool, Tools, offer_tools};
 use huxflux_web::Web;
+use huxflux_workspaces::Viewers;
 use tokio::{net::TcpListener, time::sleep};
 use tokio_util::sync::CancellationToken;
 
@@ -106,6 +107,7 @@ impl Service for Api {
         let offer = web.store.write(move |tx| offer_tools(tx, &offered)).await;
         offer.map_err(|error| anyhow::anyhow!("{error}"))?;
         web.store.write(disconnect_all).await.map_err(|error| anyhow::anyhow!("{error}"))?;
+        web.store.write(Viewers::start).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         hub_home::allow_this_computer(&web.store, &home).await?;
         let routes = hub_api::routes(web.clone(), Arc::new(AgentsListener), Timing::default(), tools);
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());

@@ -333,7 +333,7 @@ The last column shows measured counts and Git commands, not a finished watcher. 
 - On Linux it watches folders, not files, and never enters ignored folders. On macOS and Windows it uses one recursive watch per workspace and drops ignored paths immediately.
 - What is ignored comes from the version control adapter, not from a fixed list of names. Today a tracked folder called `build` is never noticed.
 - A new folder is read once after its watch starts, because files may have appeared before it.
-- A workspace's files are watched only while a client shows it. Otherwise the list is read when a client asks.
+- A workspace's files are watched only while a client shows it. The client names it in `show` on its event stream. Otherwise the list is read when a client asks.
 - **Its line is always watched,** also for idle workers and in the user's own folder. The adapter names the few files that say what the line is and what was published. For Git that is one small file and a folder per workspace, so a rename or switch is seen whoever made it.
 - While the system has no current line for a moment, such as during a rebase, the last one stays, marked with what is going on.
 

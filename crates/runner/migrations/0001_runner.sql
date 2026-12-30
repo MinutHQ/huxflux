@@ -18,5 +18,7 @@ CREATE TABLE runner_workspaces (
     system TEXT NOT NULL,
     folder TEXT NOT NULL,
     -- What the hub was told about its line, so that a change is reported once, also after a restart.
-    line TEXT
+    line TEXT,
+    -- Whether the hub wants to hear about its changed files, so that this continues after a restart.
+    follows_changes INTEGER NOT NULL DEFAULT 0
 ) STRICT;

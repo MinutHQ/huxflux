@@ -925,6 +925,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "huxflux-kernel",
+ "huxflux-protocol",
  "huxflux-testkit",
  "serde",
  "similar",
@@ -936,6 +937,7 @@ dependencies = [
 name = "huxflux-watcher"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "huxflux-kernel",
  "notify",
  "tempfile",

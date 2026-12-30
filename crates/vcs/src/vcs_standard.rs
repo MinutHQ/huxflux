@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
+use huxflux_protocol::Change;
 use serde::{Deserialize, Serialize};
 
 /// A system for version control. Every system must pass the suite in `testkit::version_control`.
@@ -71,12 +72,28 @@ pub trait VersionControl: Send + Sync + 'static {
     }
 
     /// How the files differ from `base`, sorted by path. `paths` are files or folders to limit it to.
+    /// A renamed file counts as renamed only if both its paths are among them.
     async fn changes(
         &self,
         workspace: &Workspace,
         base: &Revision,
         paths: Option<&[String]>,
     ) -> Result<Vec<Change>>;
+
+    /// Which of these folders inside the workspace only hold files that never count as changes.
+    async fn ignored(&self, _workspace: &Workspace, _folders: &[String]) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// What else decides which files have changed. If one of these does, all must be read again.
+    async fn change_files(&self, _workspace: &Workspace) -> Result<Vec<PathBuf>> {
+        Ok(Vec::new())
+    }
+
+    /// Does this file in the workspace decide which others are ignored?
+    fn sets_rules(&self, _path: &str) -> bool {
+        false
+    }
 
     fn can(&self, capability: Capability) -> bool {
         self.describe().capabilities.contains(&capability)
@@ -166,32 +183,6 @@ pub struct Beginning {
     pub at_ms: i64,
     /// It is inside the workspace, or started from work that was made there.
     pub from_here: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Change {
-    /// From the top of the workspace, with `/` between folders.
-    pub path: String,
-    #[serde(flatten)]
-    pub kind: ChangeKind,
-    /// Missing for files that aren't text or are very large.
-    pub lines: Option<Lines>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum ChangeKind {
-    Added,
-    Edited,
-    Deleted,
-    Renamed { from: String },
-    Conflicted,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-pub struct Lines {
-    pub added: u64,
-    pub removed: u64,
 }
 
 /// `None` if it isn't text.

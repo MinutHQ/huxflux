@@ -215,6 +215,16 @@ pub async fn a_folder_that_is_already_there_is_never_replaced<S: VersionControl>
     assert!(workspace.folder.join("mine.txt").exists());
 }
 
+pub async fn a_folder_with_changes_is_never_ignored<S: VersionControl>(place: Place<S>) {
+    let workspace = place.create("a").await;
+    write(&workspace.folder, "src/deep/new.txt", "x").await;
+    let folders = ["docs", "src", "src/deep"].map(ToOwned::to_owned);
+    assert_eq!(place.system.ignored(&workspace, &folders).await.unwrap(), [""; 0]);
+    for file in place.system.change_files(&workspace).await.unwrap() {
+        assert!(file.is_absolute(), "{}", file.display());
+    }
+}
+
 /// Takes a function that makes a `Place`.
 #[macro_export]
 macro_rules! version_control_suite {
@@ -230,6 +240,7 @@ macro_rules! version_control_suite {
             a_missing_repository_is_an_error,
             the_users_own_folder_can_be_used_and_is_never_deleted,
             a_folder_that_is_already_there_is_never_replaced,
+            a_folder_with_changes_is_never_ignored,
         );
     };
     ($place:path: $($name:ident,)*) => {

@@ -1,13 +1,9 @@
-#![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
-
-use std::{
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{path::Path, time::Duration};
 
 use huxflux_watcher::{Watch, Watcher};
-use tempfile::TempDir;
 use tokio::{fs, time::timeout};
+
+use crate::support::place;
 
 async fn is_woken(watch: &Watch) -> bool {
     timeout(Duration::from_secs(10), watch.changed()).await.is_ok()
@@ -19,12 +15,6 @@ async fn stays_quiet(watch: &Watch) -> bool {
 
 async fn on(watcher: &Watcher, file: &Path) -> Watch {
     watcher.watch(vec![file.into()]).await.unwrap()
-}
-
-fn place() -> (TempDir, PathBuf) {
-    let top = tempfile::tempdir().unwrap();
-    let path = top.path().canonicalize().unwrap();
-    (top, path)
 }
 
 #[tokio::test]

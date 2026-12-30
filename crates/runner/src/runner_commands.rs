@@ -9,8 +9,9 @@ use anyhow::Context;
 use huxflux_harness::{Harness, Harnesses};
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result};
 use huxflux_protocol::{
-    ANSWER, Failure, GiveAnswer, HARNESSES, KnownHarness, KnownHarnesses, PREPARE_WORKSPACE,
-    REMOVE_WORKSPACE, RemoveWorkspace, RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
+    ANSWER, FOLLOW_CHANGES, Failure, GiveAnswer, HARNESSES, KnownHarness, KnownHarnesses, PREPARE_WORKSPACE,
+    READ_CHANGES, REMOVE_WORKSPACE, RemoveWorkspace, RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN,
+    SendInput, StopTurn,
 };
 use huxflux_watcher::Watcher;
 use serde::{Serialize, de::DeserializeOwned};
@@ -199,6 +200,15 @@ impl Runner {
                 let remove: RemoveWorkspace = content(&kind, data)?;
                 let runner = self.clone();
                 self.in_background(id, async move { runner.remove_workspace(remove).await });
+            }
+            // Waited for, so that a later one can't overtake it.
+            FOLLOW_CHANGES => {
+                let done = self.workspaces.follow_changes(content(&kind, data)?).await;
+                self.tools.reply(id, done).await?;
+            }
+            READ_CHANGES => {
+                let (read, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
+                self.in_background(id, async move { workspaces.read_changes(read).await });
             }
             START_TURN => self.agents.start(id, content(&kind, data)?)?,
             SEND_INPUT => {

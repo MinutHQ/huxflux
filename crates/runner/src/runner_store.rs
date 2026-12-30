@@ -15,6 +15,7 @@ const MIGRATIONS: [&str; 2] =
 pub(crate) struct KnownWorkspace {
     pub(crate) system: String,
     pub(crate) folder: PathBuf,
+    pub(crate) follows_changes: bool,
 }
 
 pub(crate) fn open(path: &Path) -> anyhow::Result<Connection> {
@@ -124,21 +125,36 @@ pub(crate) fn workspace(
     connection: &Connection,
     id: WorkspaceId,
 ) -> rusqlite::Result<Option<KnownWorkspace>> {
-    let sql = "SELECT system, folder FROM runner_workspaces WHERE id = ?1";
+    let sql = "SELECT * FROM runner_workspaces WHERE id = ?1";
     connection.query_row(sql, [id.to_string()], workspace_row).optional()
 }
 
 fn workspace_row(row: &Row<'_>) -> rusqlite::Result<KnownWorkspace> {
-    Ok(KnownWorkspace { system: row.get("system")?, folder: row.get::<_, String>("folder")?.into() })
+    Ok(KnownWorkspace {
+        system: row.get("system")?,
+        folder: row.get::<_, String>("folder")?.into(),
+        follows_changes: row.get("follows_changes")?,
+    })
 }
 
 pub(crate) fn workspaces(connection: &Connection) -> rusqlite::Result<Vec<(WorkspaceId, KnownWorkspace)>> {
-    let mut statement = connection.prepare("SELECT id, system, folder FROM runner_workspaces")?;
+    let mut statement = connection.prepare("SELECT * FROM runner_workspaces")?;
     let read = |row: &Row<'_>| {
         let id: String = row.get("id")?;
         Ok((id.parse().map_err(broken)?, workspace_row(row)?))
     };
     statement.query_map([], read)?.collect()
+}
+
+/// `follows_changes` is changed only here.
+pub(crate) fn save_follows_changes(
+    connection: &Connection,
+    id: WorkspaceId,
+    follows: bool,
+) -> rusqlite::Result<()> {
+    let sql = "UPDATE runner_workspaces SET follows_changes = ?2 WHERE id = ?1";
+    connection.execute(sql, params![id.to_string(), follows])?;
+    Ok(())
 }
 
 /// False if this was reported before, or the workspace is gone.

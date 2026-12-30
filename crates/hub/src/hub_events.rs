@@ -13,10 +13,11 @@ use axum::{
 };
 use futures_util::{Stream, stream::unfold};
 use huxflux_access::{CLIENT_REMOVED, clients};
-use huxflux_kernel::{Error, Result};
+use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::Event;
 use huxflux_store::{Replay, Store, current_seq};
 use huxflux_web::{Failed, Query, Sender, Web};
+use huxflux_workspaces::Viewers;
 use serde::Deserialize;
 use tokio::sync::broadcast::{Receiver, error::RecvError};
 use tokio_util::sync::CancellationToken;
@@ -36,6 +37,8 @@ struct Follow {
     after: Option<u64>,
     /// Separated by commas: `agent` for all agents, or `agent:agt_…` for one. Without it, everything.
     topics: Option<String>,
+    /// Workspaces whose changed files are kept up to date as long as you follow, separated by commas.
+    show: Option<String>,
 }
 
 /// Follow what happens, as Server-Sent Events.
@@ -46,14 +49,25 @@ struct Follow {
 async fn follow(
     State(web): State<Web>,
     Extension(sender): Extension<Sender>,
+    Extension(viewers): Extension<Viewers>,
     Query(query): Query<Follow>,
     headers: HeaderMap,
 ) -> Result<Sse<impl Stream<Item = Result<Frame, Infallible>>>, Failed> {
     // Browsers send this themselves when they reconnect, and it is newer than what is in the address.
     let resumed = headers.get("last-event-id").and_then(|id| id.to_str().ok()?.parse().ok());
+    let shown = query.show.as_deref().map(workspaces).transpose()?.unwrap_or_default();
+    let showing = viewers.show(&web, shown).await?;
     let follower = Follower::start(web, sender, resumed.or(query.after), query.topics.as_deref()).await?;
-    let frames = unfold(follower, async |mut follower| Some((Ok(follower.next().await?), follower)));
+    let frames = unfold((follower, showing), async |(mut follower, showing)| {
+        Some((Ok(follower.next().await?), (follower, showing)))
+    });
     Ok(Sse::new(frames).keep_alive(KeepAlive::new().interval(Duration::from_secs(15))))
+}
+
+fn workspaces(text: &str) -> Result<Vec<WorkspaceId>> {
+    text.split(',')
+        .map(|id| id.trim().parse().map_err(|error| Error::invalid("invalid_id", format!("{error}"))))
+        .collect()
 }
 
 /// `None` follows everything.

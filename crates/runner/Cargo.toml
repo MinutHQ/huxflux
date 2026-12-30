@@ -46,3 +46,4 @@ huxflux-testkit.workspace = true
 huxflux-tools.workspace = true
 huxflux-web.workspace = true
 huxflux-workspaces.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

@@ -266,3 +266,61 @@ async fn the_right_system_is_found_for_a_folder() {
     assert_eq!(missing.err().unwrap().code(), "repository_missing");
     assert_eq!(systems.named("svn").err().unwrap().code(), "unknown_version_control");
 }
+
+#[tokio::test]
+async fn only_folders_without_tracked_files_are_ignored() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    let folder = &workspace.folder;
+    let ask = async |folders: &[&str]| {
+        let folders: Vec<String> = folders.iter().map(ToString::to_string).collect();
+        Git.ignored(&workspace, &folders).await.unwrap()
+    };
+    write(folder, ".gitignore", "build/\nmodules/\n*.log\n:!odd/\n").await;
+    for path in ["build/kept", "build/cache/x", "modules/a/x", "logs/x.log", "nested/deep/x", ":!odd/x"] {
+        write(folder, path, "x").await;
+    }
+    git(folder, &["add", "--force", "build/kept"]).await;
+    git(&folder.join("nested"), &["init", "--quiet"]).await;
+    commit_all(&folder.join("nested")).await;
+    git(folder, &["add", "nested"]).await;
+    let all = ["build", "build/cache", "modules", "modules/a", "logs", "docs", "nested", "nested/deep"];
+    let mut found = ask(&all).await;
+    found.sort_unstable();
+    assert_eq!(found, ["build/cache", "modules", "modules/a", "nested/deep"]);
+    assert_eq!(ask(&["logs", ":!fine", "*"]).await, [""; 0]);
+    assert_eq!(ask(&["docs", ":!odd"]).await, [":!odd"]);
+    assert_eq!(ask(&[".git", "docs/.git/x"]).await, [".git", "docs/.git/x"]);
+}
+
+/// Every one of these can change the list without a change to a file in the workspace.
+#[tokio::test]
+async fn the_files_that_decide_what_changed_are_known() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    let folder = &workspace.folder;
+    let content = async || {
+        let mut all = Vec::new();
+        for file in Git.change_files(&workspace).await.unwrap() {
+            all.push(fs::read(file).await.unwrap_or_default());
+        }
+        all
+    };
+    write(folder, "new.txt", "x").await;
+    let mut before = content().await;
+    let mut has_changed = async |what: &str| {
+        let now = content().await;
+        assert_ne!(before, now, "{what}");
+        before = now;
+    };
+    git(folder, &["add", "new.txt"]).await;
+    has_changed("added").await;
+    commit_all(folder).await;
+    has_changed("committed").await;
+    commit_all(&place.repository).await;
+    has_changed("the base moved").await;
+    git(folder, &["reset", "--quiet", "--soft", "main"]).await;
+    has_changed("on another commit").await;
+    git(&place.repository, &["pack-refs", "--all"]).await;
+    has_changed("packed").await;
+}

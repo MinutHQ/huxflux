@@ -9,6 +9,8 @@ use huxflux_kernel::{Error, Result};
 use notify::{Config, ErrorKind, Event, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher as _};
 use tokio::{sync::Notify, task::spawn_blocking};
 
+use crate::watcher_tree::Seen;
+
 /// One for the whole program, because an OS allows only a few. Copies are the same watcher.
 #[derive(Clone)]
 pub struct Watcher {
@@ -16,7 +18,7 @@ pub struct Watcher {
     os: Option<Arc<Os>>,
 }
 
-struct Os {
+pub(crate) struct Os {
     interests: Interests,
     /// Never locked by the code that receives events, which would then wait for itself.
     folders: Mutex<Folders>,
@@ -24,16 +26,23 @@ struct Os {
 
 struct Folders {
     watcher: RecommendedWatcher,
-    /// How many watches need each folder.
-    needed: HashMap<PathBuf, usize>,
+    needed: HashMap<PathBuf, Needed>,
     next: u64,
+}
+
+#[derive(Default)]
+struct Needed {
+    /// How many watches need this folder.
+    times: usize,
+    /// One of them needs everything below it too.
+    deep: bool,
 }
 
 type Interests = Arc<Mutex<HashMap<u64, Interest>>>;
 
-struct Interest {
-    files: Vec<PathBuf>,
-    changed: Arc<Notify>,
+pub(crate) enum Interest {
+    Files { files: Vec<PathBuf>, changed: Arc<Notify> },
+    Tree(Arc<Seen>),
 }
 
 /// A watch on some files, until it is dropped.
@@ -44,7 +53,7 @@ pub struct Watch {
     changed: Arc<Notify>,
 }
 
-fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
     value.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -82,12 +91,7 @@ impl Watcher {
     /// Notices every later change, also to a file that doesn't exist yet. Read the files after this. After a change,
     /// watch again before reading, because the folder may be another one. `*` stands for everything directly in it.
     pub async fn watch(&self, files: Vec<PathBuf>) -> Result<Watch> {
-        let os = self.os.clone().ok_or_else(|| {
-            Error::conflict(
-                "cannot_watch",
-                "This machine can't watch any files. Too many programs may do so.",
-            )
-        })?;
+        let os = self.os()?;
         let start = move || {
             let mut watch = Watch::new(os);
             files.iter().try_for_each(|file| watch.add(file))?;
@@ -96,39 +100,75 @@ impl Watcher {
         spawn_blocking(start).await.map_err(Error::internal)?
     }
 
+    pub(crate) fn os(&self) -> Result<Arc<Os>> {
+        let text = "This machine can't watch any files. Too many programs may do so.";
+        self.os.clone().ok_or_else(|| Error::conflict("cannot_watch", text))
+    }
+
     /// How many folders are watched now.
     pub fn folders(&self) -> usize {
         self.os.as_ref().map_or(0, |os| lock(&os.folders).needed.len())
     }
 }
 
-impl Watch {
-    fn new(os: Arc<Os>) -> Self {
-        let changed = Arc::new(Notify::new());
+impl Os {
+    pub(crate) fn begin(&self, interest: Interest) -> u64 {
         let id = {
-            let mut folders = lock(&os.folders);
+            let mut folders = lock(&self.folders);
             folders.next += 1;
             folders.next
         };
-        lock(&os.interests).insert(id, Interest { files: Vec::new(), changed: Arc::clone(&changed) });
+        lock(&self.interests).insert(id, interest);
+        id
+    }
+
+    pub(crate) fn end(&self, id: u64) {
+        lock(&self.interests).remove(&id);
+    }
+
+    /// Call it again for a folder that may have been deleted and made again. Then it is not `new`.
+    pub(crate) fn hold(&self, folder: &Path, deep: bool, new: bool) -> notify::Result<()> {
+        let mut folders = lock(&self.folders);
+        let deep = deep || folders.needed.get(folder).is_some_and(|needed| needed.deep);
+        let mode = if deep { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+        folders.watcher.watch(folder, mode)?;
+        let needed = folders.needed.entry(folder.into()).or_default();
+        needed.deep = deep;
+        needed.times += usize::from(new);
+        Ok(())
+    }
+
+    pub(crate) fn release(&self, folder: &Path) {
+        let mut folders = lock(&self.folders);
+        let Some(needed) = folders.needed.get_mut(folder) else { return };
+        needed.times -= 1;
+        if needed.times == 0 {
+            folders.needed.remove(folder);
+            // Fails if the folder is gone, which ended the watch.
+            folders.watcher.unwatch(folder).ok();
+        }
+    }
+}
+
+impl Watch {
+    fn new(os: Arc<Os>) -> Self {
+        let changed = Arc::new(Notify::new());
+        let id = os.begin(Interest::Files { files: Vec::new(), changed: Arc::clone(&changed) });
         Self { os, id, folders: Vec::new(), changed }
     }
 
     fn add(&mut self, file: &Path) -> Result<()> {
         loop {
             let (folder, real_file) = nearest_folder(file)?;
-            if let Some(interest) = lock(&self.os.interests).get_mut(&self.id) {
-                interest.files.push(real_file);
+            if let Some(Interest::Files { files, .. }) = lock(&self.os.interests).get_mut(&self.id) {
+                files.push(real_file);
             }
             let is_new = !self.folders.contains(&folder);
-            let mut folders = lock(&self.os.folders);
             // Also if it is known, because it may have been deleted and made again.
-            let started = folders.watcher.watch(&folder, RecursiveMode::NonRecursive);
+            let started = self.os.hold(&folder, false, is_new);
             if started.is_ok() && is_new {
-                *folders.needed.entry(folder.clone()).or_default() += 1;
                 self.folders.push(folder.clone());
             }
-            drop(folders);
             // A folder further down may have appeared, or this one may be gone, just before the watch began.
             if nearest_folder(file)?.0 == folder {
                 return started.map_err(|error| cannot_watch(&error));
@@ -144,16 +184,9 @@ impl Watch {
 
 impl Drop for Watch {
     fn drop(&mut self) {
-        lock(&self.os.interests).remove(&self.id);
-        let mut folders = lock(&self.os.folders);
+        self.os.end(self.id);
         for folder in &self.folders {
-            let Some(needed) = folders.needed.get_mut(folder) else { continue };
-            *needed -= 1;
-            if *needed == 0 {
-                folders.needed.remove(folder);
-                // Fails if the folder is gone, which ended the watch.
-                folders.watcher.unwatch(folder).ok();
-            }
+            self.os.release(folder);
         }
     }
 }
@@ -176,9 +209,14 @@ fn wake(interests: &HashMap<u64, Interest>, event: &notify::Result<Event>) {
     // Without a path, or if the OS dropped events, anything may have changed.
     let paths = event.as_ref().ok().filter(|event| !event.need_rescan() && !event.paths.is_empty());
     for interest in interests.values() {
-        let is_about = |path: &PathBuf| interest.files.iter().any(|file| concerns(path, file));
-        if paths.is_none_or(|event| event.paths.iter().any(is_about)) {
-            interest.changed.notify_one();
+        match interest {
+            Interest::Files { files, changed } => {
+                let is_about = |path: &PathBuf| files.iter().any(|file| concerns(path, file));
+                if paths.is_none_or(|event| event.paths.iter().any(is_about)) {
+                    changed.notify_one();
+                }
+            }
+            Interest::Tree(seen) => seen.note(paths.map(|event| event.paths.as_slice())),
         }
     }
 }
@@ -187,7 +225,7 @@ fn concerns(path: &Path, file: &Path) -> bool {
     file.starts_with(path) || (file.ends_with("*") && path.parent() == file.parent())
 }
 
-fn cannot_watch(error: &notify::Error) -> Error {
+pub(crate) fn cannot_watch(error: &notify::Error) -> Error {
     let text = match error.kind {
         ErrorKind::MaxFilesWatch => {
             "This machine can't watch more folders. Raise fs.inotify.max_user_watches.".to_owned()
@@ -233,7 +271,7 @@ mod tests {
     #[tokio::test]
     async fn dropped_events_with_a_place_count_everywhere() {
         let changed = Arc::new(Notify::new());
-        let interest = Interest { files: vec!["/a/file".into()], changed: Arc::clone(&changed) };
+        let interest = Interest::Files { files: vec!["/a/file".into()], changed: Arc::clone(&changed) };
         let event = Event::new(EventKind::Other).add_path("/b".into()).set_flag(Flag::Rescan);
         wake(&HashMap::from([(1, interest)]), &Ok(event));
         timeout(Duration::from_secs(1), changed.notified()).await.unwrap();

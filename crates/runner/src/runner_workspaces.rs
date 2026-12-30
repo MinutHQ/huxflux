@@ -5,11 +5,14 @@ use std::{
 };
 
 use huxflux_kernel::{Error, RepositoryId, Result, WorkspaceId};
-use huxflux_protocol::{PrepareWorkspace, RemoveWorkspace, RepositorySource, WorkspacePrepared};
+use huxflux_protocol::{
+    FollowChanges, PrepareWorkspace, ReadChanges, RemoveWorkspace, RepositorySource, WorkspacePrepared,
+};
 use huxflux_vcs::{Capability, NewWorkspace, Systems, VersionControl, Workspace};
 use tokio::fs;
 
 use crate::{
+    runner_changes::Changes,
     runner_commands::{Tools, lock},
     runner_lines::{Followed, Lines},
     runner_store::{self, KnownWorkspace},
@@ -20,6 +23,7 @@ pub(crate) struct Workspaces {
     tools: Arc<Tools>,
     systems: Systems,
     lines: Lines,
+    changes: Changes,
     /// Version control tools fail if two of them change one repository at once.
     in_use: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
 }
@@ -27,18 +31,49 @@ pub(crate) struct Workspaces {
 impl Workspaces {
     pub(crate) fn new(tools: Arc<Tools>) -> Self {
         let lines = Lines::new(Arc::clone(&tools));
-        Self { tools, systems: built_in(), lines, in_use: Mutex::default() }
+        let changes = Changes::new(Arc::clone(&tools));
+        Self { tools, systems: built_in(), lines, changes, in_use: Mutex::default() }
     }
 
     /// The lines may have changed while the runner was off.
     pub(crate) fn follow_all(&self, known: Vec<(WorkspaceId, KnownWorkspace)>) {
-        for (id, KnownWorkspace { system, folder }) in known {
+        for (id, KnownWorkspace { system, folder, follows_changes }) in known {
             // Fails if a plugin with this system was removed.
-            if let Ok(system) = self.systems.named(&system) {
-                let workspace = Workspace { folder, notes: self.notes(id) };
-                self.lines.follow(Followed { id, system, workspace });
+            let Ok(system) = self.systems.named(&system) else { continue };
+            let followed = Followed { id, system, workspace: Workspace { folder, notes: self.notes(id) } };
+            if follows_changes {
+                self.changes.follow(followed.clone());
             }
+            self.lines.follow(followed);
         }
+    }
+
+    pub(crate) async fn follow_changes(
+        &self,
+        FollowChanges { workspace: id, follow }: FollowChanges,
+    ) -> Result<()> {
+        let followed = self.open(id).await?;
+        // Saved first. After a crash in between, the hub sends the command again.
+        let save = move |connection: &_| runner_store::save_follows_changes(connection, id, follow);
+        self.tools.buffer.ask(save).await?;
+        if follow {
+            self.changes.follow(followed);
+        } else {
+            self.changes.stop(id);
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn read_changes(&self, ReadChanges { workspace: id }: ReadChanges) -> Result<()> {
+        self.changes.read(&self.open(id).await?).await
+    }
+
+    async fn open(&self, id: WorkspaceId) -> Result<Followed> {
+        let known = self.known(id).await?.ok_or_else(|| {
+            Error::not_found("workspace_missing", "This machine doesn't have the workspace.")
+        })?;
+        let workspace = Workspace { folder: known.folder, notes: self.notes(id) };
+        Ok(Followed { id, system: self.systems.named(&known.system)?, workspace })
     }
 
     /// Repeating it after an interruption finishes the job.
@@ -89,12 +124,13 @@ impl Workspaces {
 
     pub(crate) async fn remove(&self, remove: RemoveWorkspace) -> Result<()> {
         let id = remove.workspace;
-        let Some(KnownWorkspace { system, folder }) = self.known(id).await? else { return Ok(()) };
+        let Some(KnownWorkspace { system, folder, .. }) = self.known(id).await? else { return Ok(()) };
         let workspace = Workspace { folder, notes: self.notes(id) };
         self.systems.named(&system)?.remove_workspace(&workspace, remove.discard_changes).await?;
         self.tools.buffer.ask(move |connection| runner_store::forget_workspace(connection, id)).await?;
         self.lines.forget(id);
         self.tools.work.forget(&workspace.folder);
+        self.changes.stop(id);
         Ok(())
     }
 
@@ -104,7 +140,11 @@ impl Workspaces {
 
     /// Saved first, so that what an interrupted attempt left can be removed.
     async fn remember(&self, id: WorkspaceId, system: &dyn VersionControl, folder: &Path) -> Result<()> {
-        let known = KnownWorkspace { system: system.describe().name.into(), folder: folder.into() };
+        let known = KnownWorkspace {
+            system: system.describe().name.into(),
+            folder: folder.into(),
+            follows_changes: false,
+        };
         self.tools.buffer.ask(move |connection| runner_store::save_workspace(connection, id, &known)).await
     }
 

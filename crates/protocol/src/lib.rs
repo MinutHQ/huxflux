@@ -2,12 +2,17 @@
 
 mod event;
 mod runner;
+mod runner_changes;
 mod runner_work;
 
 pub use event::Event;
 pub use runner::{
     COMMAND_DONE, COMMAND_FAILED, Hello, HubMessage, PROTOCOL_VERSION, RunnerCommand, RunnerEvent,
     RunnerMessage,
+};
+pub use runner_changes::{
+    Change, ChangeKind, FOLLOW_CHANGES, FollowChanges, Lines, READ_CHANGES, ReadChanges, WORKSPACE_CHANGES,
+    WorkspaceChanges,
 };
 pub use runner_work::{
     AGENT_SETTINGS, AGENT_TOKEN, ANSWER, AgentSettings, AgentToken, Failure, GiveAnswer, HARNESSES, Input,

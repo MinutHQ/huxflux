@@ -27,4 +27,6 @@ If a system can't follow the standard, change the standard and check that the ot
 - A `Revision` means something only to the system it came from.
 - The current line is known only from `current_line`. `line_files` says when to read it again.
 - `published` holds only what was sent from this workspace, also when others send work from the same repository. An address never holds a password.
+- Which files count as changed is known only from `changes`. `change_files`, `sets_rules` and `ignored` say what to watch.
+- A folder with tracked files is never ignored, whatever its name.
 - Creating and removing can be repeated after a crash.

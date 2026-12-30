@@ -627,6 +627,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "show",
+            "in": "query",
+            "description": "Workspaces whose changed files are kept up to date as long as you follow, separated by commas.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1262,6 +1271,79 @@
         }
       }
     },
+    "/v1/workspaces/{id}/changes": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "List the files that differ from what the work started from, as its machine last read them.",
+        "description": "To keep it up to date, follow the events with `show` set to this workspace.",
+        "operationId": "changes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_ChangedFiles"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/changes/read": {
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Read the changed files again now. A `workspace.changes` event follows, also if nothing is new.",
+        "operationId": "read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/remove": {
       "post": {
         "tags": [
@@ -1432,6 +1514,114 @@
           "decline"
         ]
       },
+      "Change": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ChangeKind"
+          },
+          {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "lines": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Lines",
+                    "description": "Missing for files that aren't text or are very large."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string",
+                "description": "From the top of the workspace, with `/` between folders."
+              }
+            }
+          }
+        ]
+      },
+      "ChangeKind": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "added"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "edited"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "deleted"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "renamed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "conflicted"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "ChangeLevel": {
         "type": "object",
         "required": [
@@ -1473,6 +1663,28 @@
             }
           }
         }
+      },
+      "ChangedFiles": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Reading"
+          },
+          {
+            "type": "object",
+            "required": [
+              "files"
+            ],
+            "properties": {
+              "files": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Change"
+                },
+                "description": "Sorted by path."
+              }
+            }
+          }
+        ]
       },
       "ChoosePreset": {
         "type": "object",
@@ -1789,6 +2001,25 @@
           "IfTold",
           "Always"
         ]
+      },
+      "Lines": {
+        "type": "object",
+        "required": [
+          "added",
+          "removed"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
       },
       "Machine": {
         "type": "object",
@@ -2186,6 +2417,51 @@
           }
         }
       },
+      "Reading": {
+        "type": "object",
+        "description": "How far the list can be trusted.",
+        "required": [
+          "left_out"
+        ],
+        "properties": {
+          "delayed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure",
+                "description": "Why the machine can't notice changes at once. It then looks every few seconds."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure",
+                "description": "Why the files couldn't be read. The list is then out of date."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many more files changed than fit in the list.",
+            "minimum": 0
+          },
+          "read_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the list last changed or was read in full. Missing if that never happened."
+          }
+        }
+      },
       "RemoveWorkspace": {
         "type": "object",
         "properties": {
@@ -2391,6 +2667,44 @@
                 "$ref": "#/components/schemas/WorkspaceId"
               }
             }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_ChangedFiles": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Reading"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "files"
+                ],
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Change"
+                    },
+                    "description": "Sorted by path."
+                  }
+                }
+              }
+            ]
           },
           "seq": {
             "type": "integer",

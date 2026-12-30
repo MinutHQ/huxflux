@@ -1,11 +1,12 @@
 use huxflux_kernel::{CommandId, Error, MachineId, Result, WorkspaceId};
 use huxflux_protocol::{
-    COMMAND_DONE, COMMAND_FAILED, Published, RunnerEvent, WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceLine,
-    WorkspacePrepared, WorkspacePublished,
+    COMMAND_DONE, COMMAND_FAILED, Published, RunnerEvent, WORKSPACE_CHANGES, WORKSPACE_LINE,
+    WORKSPACE_PUBLISHED, WorkspaceLine, WorkspacePrepared, WorkspacePublished,
 };
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    workspaces_changes::{changes_reported, prepared},
     workspaces_model::{Reply, Workspace, WorkspaceState, after_reply},
     workspaces_queries::work_in,
     workspaces_store,
@@ -18,6 +19,9 @@ pub fn react(tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result
     }
     if event.kind == WORKSPACE_PUBLISHED {
         return published(tx, machine, &event.content()?).map(|()| None);
+    }
+    if event.kind == WORKSPACE_CHANGES {
+        return changes_reported(tx, machine, event.content()?).map(|()| None);
     }
     let (Some(command), COMMAND_DONE | COMMAND_FAILED) = (event.command, event.kind.as_str()) else {
         return Ok(None);
@@ -35,6 +39,11 @@ pub fn react(tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result
     };
     let workspace = after_reply(&workspace, reply)?;
     save_and_publish(tx, &workspace, None)?;
+    match workspace.state {
+        WorkspaceState::Ready => prepared(tx, &workspace)?,
+        WorkspaceState::Removed => workspaces_store::forget_changes(tx.connection(), workspace.id)?,
+        _ => {}
+    }
     Ok(Some(workspace))
 }
 

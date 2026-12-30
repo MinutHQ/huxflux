@@ -2,6 +2,7 @@
 
 mod git_changes;
 mod git_command;
+mod git_ignored;
 mod git_line;
 mod git_published;
 mod git_system;

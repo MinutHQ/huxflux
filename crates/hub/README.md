@@ -19,6 +19,7 @@ Puts the features together, serves the API, and starts and stops everything. It 
 
 - **An endpoint needs a token unless it is in the list above.** A test goes through every endpoint.
 - **Events are never skipped.** A client that reads slowly gets them from the database. One that was away for more than a week, or that knows events this hub doesn't, gets `reset` and loads its data again.
+- **`show` on the event stream keeps changed files up to date,** for as long as the client is connected.
 - **Every stream ends when the hub stops,** so clients reconnect at once instead of waiting for a timeout.
 - Only one hub can use a folder.
 

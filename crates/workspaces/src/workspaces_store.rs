@@ -1,10 +1,14 @@
 use std::str::FromStr;
 
 use huxflux_kernel::{CommandId, MachineId, RepositoryId, Result, WorkspaceId};
-use huxflux_protocol::Failure;
+use huxflux_protocol::{Change, Failure};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
+use serde::de::DeserializeOwned;
 
-use crate::workspaces_model::{Publication, Repository, Workspace, WorkspaceState};
+use crate::{
+    workspaces_changes::Reading,
+    workspaces_model::{Publication, Repository, Workspace, WorkspaceState},
+};
 
 fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
@@ -229,4 +233,85 @@ pub(crate) fn published(connection: &Connection, id: WorkspaceId) -> Result<Vec<
         }
     }
     Ok(all)
+}
+
+pub(crate) fn is_shown(connection: &Connection, id: WorkspaceId) -> Result<bool> {
+    let sql = "SELECT 1 FROM workspaces WHERE id = ?1 AND shown = 1";
+    Ok(connection.prepare_cached(sql)?.exists([id.to_string()])?)
+}
+
+pub(crate) fn save_shown(connection: &Connection, id: WorkspaceId, shown: bool) -> Result<()> {
+    let sql = "UPDATE workspaces SET shown = ?2 WHERE id = ?1";
+    connection.execute(sql, params![id.to_string(), shown])?;
+    Ok(())
+}
+
+pub(crate) fn shown(connection: &Connection) -> Result<Vec<WorkspaceId>> {
+    let mut statement = connection.prepare("SELECT id FROM workspaces WHERE shown = 1")?;
+    let ids = statement.query_map([], |row| required(parsed(row, "id")?, "id"))?;
+    Ok(ids.collect::<rusqlite::Result<_>>()?)
+}
+
+fn json<T: DeserializeOwned>(text: &str) -> rusqlite::Result<T> {
+    serde_json::from_str(text)
+        .map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error)))
+}
+
+pub(crate) fn changes(connection: &Connection, id: WorkspaceId) -> Result<Vec<Change>> {
+    let sql = "SELECT change FROM workspaces_changes WHERE workspace = ?1 ORDER BY path";
+    let mut statement = connection.prepare_cached(sql)?;
+    let changes = statement.query_map([id.to_string()], |row| json(&row.get::<_, String>(0)?))?;
+    Ok(changes.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn reading(connection: &Connection, id: WorkspaceId) -> Result<Reading> {
+    let read = |row: &Row<'_>| {
+        let failure =
+            |column: &str| row.get::<_, Option<String>>(column)?.map(|text| json(&text)).transpose();
+        Ok(Reading {
+            read_at_ms: row.get("read_at_ms")?,
+            left_out: row.get("left_out")?,
+            failure: failure("failure")?,
+            delayed: failure("delayed")?,
+        })
+    };
+    let found = connection
+        .prepare_cached("SELECT * FROM workspaces_change_reads WHERE workspace = ?1")?
+        .query_row([id.to_string()], read)
+        .optional()?;
+    Ok(found.unwrap_or_default())
+}
+
+pub(crate) fn save_changes(
+    connection: &Connection,
+    id: WorkspaceId,
+    files: &[Change],
+    gone: &[String],
+    reading: &Reading,
+) -> Result<()> {
+    let id = id.to_string();
+    let mut remove =
+        connection.prepare_cached("DELETE FROM workspaces_changes WHERE workspace = ?1 AND path = ?2")?;
+    for path in gone {
+        remove.execute([&id, path])?;
+    }
+    let mut save = connection.prepare_cached(
+        "INSERT OR REPLACE INTO workspaces_changes (workspace, path, change) VALUES (?1, ?2, ?3)",
+    )?;
+    for change in files {
+        save.execute([&id, &change.path, &serde_json::to_string(change)?])?;
+    }
+    let text = |failure: &Option<Failure>| failure.as_ref().map(serde_json::to_string).transpose();
+    connection.execute(
+        "INSERT OR REPLACE INTO workspaces_change_reads (workspace, read_at_ms, left_out, failure, delayed)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![id, reading.read_at_ms, reading.left_out, text(&reading.failure)?, text(&reading.delayed)?],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn forget_changes(connection: &Connection, id: WorkspaceId) -> Result<()> {
+    connection.execute("DELETE FROM workspaces_changes WHERE workspace = ?1", [id.to_string()])?;
+    connection.execute("DELETE FROM workspaces_change_reads WHERE workspace = ?1", [id.to_string()])?;
+    Ok(())
 }

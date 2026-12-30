@@ -2,7 +2,7 @@
 
 Runs agents and their workspaces on one machine: a laptop, a server or a sandbox. It decides nothing about the product, and agents keep working while the hub is away.
 
-**Owns:** agent programs, workspace folders, reporting which line each workspace is on and what was published from it, and the buffer of events that the hub may not have saved yet.
+**Owns:** agent programs, workspace folders, reporting which line each workspace is on, what was published from it and which files changed, and the buffer of events that the hub may not have saved yet.
 
 **Public surface**
 
@@ -41,6 +41,10 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - A line that can't be read stays as it was. Reading is tried again every 5 seconds, unless the workspace is gone. The same goes for machines that can't watch files.
 - **What was published is reported like the line:** the whole list, only when it changed. It is read again after a push, after a change of line and after every turn, because a push to another name changes no file that is watched.
 - **A folder that an agent made next to its workspace counts as its work.** Nothing says who made it, so it must have appeared during a turn of that agent. It must also start from the agent's work, or no other agent may have been working in that repository. Otherwise it belongs to nobody.
+- **Files are watched only where the hub says so,** which is while an app shows them. That survives a restart.
+- **A list of changed files is read after a short pause,** at the latest after a second. Only the changed paths are read, and only differences are sent.
+- **One read per workspace and three per machine at once.** While the hub is away nothing is read, and then once.
+- **A failed read is reported and the list stays.** The next successful one reads everything.
 - The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
 
 ## Files
@@ -57,6 +61,7 @@ They use a real hub, real Git and a fake agent that runs as a real program. In `
 
 - A setup step per repository, such as installing dependencies.
 - Sending the usage to the hub.
-- Telling the user that a machine can't watch files.
+- Telling the user that a machine can't watch the line of a workspace. For changed files it does.
+- The content of a change: a diff, or a file.
 - Terminals, which installing and signing in to agents need.
 - Programs that an agent started and left behind.

@@ -7,6 +7,7 @@
     reason = "a failed test should stop here"
 )]
 
+mod changes;
 mod connection;
 mod hux;
 mod lines;

@@ -18,7 +18,7 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 ## Quirks
 
 - A push to an address that isn't one of the repository's remotes leaves no trace. Neither does one from a clone that follows a single branch, or with logs turned off.
-
+- What is ignored is asked of Git, never worked out from `.gitignore`. A change deep inside a nested repository isn't noticed until something else changes.
 - Only a rebase keeps its branch. During `git bisect` there is no current branch.
 - Git's newer storage format, `reftable`, keeps `HEAD` in another file. It is watched too, but not tested.
 - Git searches the folders above for a repository. Without the check in `git_system.rs`, a broken workspace would show another repository's changes.

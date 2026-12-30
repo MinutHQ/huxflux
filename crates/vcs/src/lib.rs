@@ -5,9 +5,10 @@ mod vcs_standard;
 mod vcs_systems;
 mod vcs_tree;
 
+pub use huxflux_protocol::{Change, ChangeKind, Lines};
 pub use vcs_folder::PlainFolder;
 pub use vcs_standard::{
-    Beginning, Capability, Change, ChangeKind, CurrentLine, Description, Lines, NewWorkspace, Published,
-    Revision, State, VersionControl, Workspace, count_lines, is_within,
+    Beginning, Capability, CurrentLine, Description, NewWorkspace, Published, Revision, State,
+    VersionControl, Workspace, count_lines, is_within,
 };
 pub use vcs_systems::Systems;

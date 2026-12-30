@@ -3,6 +3,8 @@
 mod runner_agent;
 mod runner_agents;
 mod runner_buffer;
+mod runner_change_list;
+mod runner_changes;
 mod runner_commands;
 mod runner_connection;
 mod runner_follow;

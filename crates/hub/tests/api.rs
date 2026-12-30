@@ -57,6 +57,7 @@ async fn everything_can_be_done_over_http() {
 async fn mistakes_get_an_error_with_a_stable_code() {
     let home = hub().await;
     let gone = "agt_00000000000000000000000000000000";
+    let gone_workspace = "wsp_00000000000000000000000000000000";
     let cases = [
         (Method::GET, "/v1/nothing".to_owned(), Value::Null, 404, "no_such_endpoint"),
         (Method::DELETE, "/v1/agents".into(), Value::Null, 400, "wrong_method"),
@@ -70,6 +71,15 @@ async fn mistakes_get_an_error_with_a_stable_code() {
         (Method::POST, "/v1/repositories".into(), json!({}), 400, "invalid_body"),
         (Method::POST, "/v1/repositories".into(), json!({ "name": "" }), 400, "invalid_name"),
         (Method::GET, "/v1/events?topics=".into(), Value::Null, 400, "invalid_topics"),
+        (Method::GET, "/v1/events?show=x".into(), Value::Null, 400, "invalid_id"),
+        (Method::GET, format!("/v1/events?show={gone_workspace}"), Value::Null, 404, "workspace_not_found"),
+        (
+            Method::GET,
+            format!("/v1/workspaces/{gone_workspace}/changes"),
+            Value::Null,
+            404,
+            "workspace_not_found",
+        ),
     ];
     for (method, path, content, status, code) in cases {
         let refused = home.client.refused(method.clone(), &path, &content).await;
@@ -99,7 +109,6 @@ async fn a_repeated_request_makes_one_agent_also_across_a_restart() {
 #[test]
 fn the_saved_description_of_the_api_is_up_to_date() {
     let saved = include_str!("../openapi.json").trim_end();
-    let how =
-        "If the change is intended, run `cargo run -p huxflux-cli -- openapi > crates/hub/openapi.json`.";
+    let how = "If the change is intended, run `cargo run -p huxflux-cli --bin huxflux -- openapi > crates/hub/openapi.json`.";
     assert!(huxflux_hub::openapi().unwrap() == saved, "The API has changed. {how}");
 }

@@ -6,6 +6,7 @@ use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Timing};
 use huxflux_tools::Tools;
 use huxflux_web::{Failed, Problem, Web};
+use huxflux_workspaces::Viewers;
 use serde::Serialize;
 use tower_http::cors::CorsLayer;
 use utoipa::{
@@ -95,6 +96,7 @@ pub(crate) fn routes(web: Web, listener: Arc<dyn Listener>, timing: Timing, tool
         .fallback(not_found)
         .method_not_allowed_fallback(wrong_method)
         .layer(Extension(Arc::new(Attempts::default())))
+        .layer(Extension(Viewers::default()))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         // Safe for any website, because a browser never adds a token by itself.
         .layer(CorsLayer::permissive())

@@ -1,16 +1,18 @@
 use axum::{Extension, Json, extract::State};
 use huxflux_kernel::{Error, MachineId, RepositoryId, WorkspaceId};
 use huxflux_policy::Caller;
-use huxflux_web::{Body, Created, Failed, Id, Reply, Snapshot, Web};
+use huxflux_web::{Body, Command, Created, Failed, Id, Reply, Snapshot, Web};
+use rusqlite::Connection;
 use serde::Deserialize;
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{
-        add_repository::add_repository, remove_workspace::remove_workspace,
+        add_repository::add_repository, read_changes::read_changes, remove_workspace::remove_workspace,
         set_repository_folder::set_repository_folder,
     },
+    workspaces_changes::ChangedFiles,
     workspaces_model::{Repository, Work, Workspace},
     workspaces_queries,
 };
@@ -23,6 +25,8 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(get))
         .routes(routes!(work))
         .routes(routes!(remove))
+        .routes(routes!(changes))
+        .routes(routes!(read))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -87,9 +91,26 @@ async fn list(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Workspace>>>, 
 #[utoipa::path(get, path = "/v1/workspaces/{id}", tag = "workspaces",
     params(("id" = WorkspaceId, Path)), responses((status = 200, body = Snapshot<Workspace>)))]
 async fn get(State(web): State<Web>, Id(id): Id<WorkspaceId>) -> Result<Json<Snapshot<Workspace>>, Failed> {
+    web.read(move |connection| find(connection, id)).await
+}
+
+fn find(connection: &Connection, id: WorkspaceId) -> huxflux_kernel::Result<Workspace> {
+    workspaces_queries::workspace(connection, id)?
+        .ok_or_else(|| Error::not_found("workspace_not_found", "There is no such workspace."))
+}
+
+/// List the files that differ from what the work started from, as its machine last read them.
+///
+/// To keep it up to date, follow the events with `show` set to this workspace.
+#[utoipa::path(get, path = "/v1/workspaces/{id}/changes", tag = "workspaces",
+    params(("id" = WorkspaceId, Path)), responses((status = 200, body = Snapshot<ChangedFiles>)))]
+async fn changes(
+    State(web): State<Web>,
+    Id(id): Id<WorkspaceId>,
+) -> Result<Json<Snapshot<ChangedFiles>>, Failed> {
     web.read(move |connection| {
-        workspaces_queries::workspace(connection, id)?
-            .ok_or_else(|| Error::not_found("workspace_not_found", "There is no such workspace."))
+        find(connection, id)?;
+        workspaces_queries::changed_files(connection, id)
     })
     .await
 }
@@ -104,6 +125,18 @@ async fn work(State(web): State<Web>, Id(id): Id<WorkspaceId>) -> Result<Json<Sn
         workspaces_queries::work_in(connection, id)
     })
     .await
+}
+
+/// Read the changed files again now. A `workspace.changes` event follows, also if nothing is new.
+#[utoipa::path(post, path = "/v1/workspaces/{id}/changes/read", tag = "workspaces",
+    params(("id" = WorkspaceId, Path)), responses((status = 204)))]
+async fn read(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<WorkspaceId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| read_changes(tx, caller, id)).await
 }
 
 /// Remove a workspace. Its machine refuses if changes would be lost, unless they are to be discarded.

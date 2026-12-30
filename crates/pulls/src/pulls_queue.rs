@@ -233,8 +233,8 @@ fn save_found(tx: &mut Tx<'_>, host: &Description, job: &Job, found: Found) -> R
             detailed(tx, host, name, numbers, &details)?;
         }
     }
-    // Before it was read for the first time, nothing is known that could say when to read it.
-    if is_same && place.current.is_some() && place.read_at_ms > 0 {
+    // Without a cursor the list is needed as soon as possible, whatever else was read meanwhile.
+    if is_same && place.current.is_some() && place.cursor.is_some() {
         place.next_at_ms = next_time(tx, &host.id, name, place.read_at_ms)?;
     }
     pulls_store::save_place(tx.connection(), &host.id, &place)
@@ -319,12 +319,12 @@ impl Service for PullsService {
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
         let Self { store, hosts } = *self;
+        // First, because it wakes no queue that has already planned.
+        follow_all(&store, hosts.clone()).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         let mut queues = JoinSet::new();
         for host in &hosts.0 {
             queues.spawn(Queue::new(store.clone(), Arc::clone(host)).run());
         }
-        // The queues listen by now or will plan anyway, so what this adds is not missed.
-        follow_all(&store, hosts).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         tokio::select! {
             () = stop.cancelled() => Ok(()),
             Some(ended) = queues.join_next() => Ok(ended?),

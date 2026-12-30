@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use crate::support::{MINUTE, World, open};
-use huxflux_pulls::{PullState, Queue};
+use huxflux_pulls::{PullState, Queue, Step};
 
 #[tokio::test]
 async fn work_split_into_three_and_a_stack_are_all_found() {
@@ -67,6 +67,26 @@ async fn work_that_is_published_during_a_request_is_not_missed() {
     world.host.requests();
     world.settle().await;
     assert_eq!(world.numbers(second).await, [1]);
+}
+
+#[tokio::test]
+async fn reading_details_does_not_put_off_a_list_that_is_needed_now() {
+    let mut world = World::new().await;
+    let worker = world.worker().await;
+    world.publish(worker, "a", "1").await;
+    world.host.put(open(1, "a", "1", &world.clock));
+    world.host.put(open(2, "b", "2", &world.clock));
+    assert_eq!(world.queue.step().await.unwrap(), Step::Asked);
+
+    let queue = Queue::new(world.hub.store.clone(), world.host.clone());
+    world.host.hold();
+    let asking = tokio::spawn(async move { queue.step().await.unwrap() });
+    world.host.until_held().await;
+    world.publish(worker, "b", "2").await;
+    world.host.release();
+    asking.await.unwrap();
+    world.settle().await;
+    assert_eq!(world.numbers(worker).await, [1, 2]);
 }
 
 #[tokio::test]

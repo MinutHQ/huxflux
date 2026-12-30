@@ -1,13 +1,10 @@
 use std::{collections::BTreeMap, str::FromStr};
 
-use huxflux_kernel::{AgentId, PullId, Result, WorkspaceId};
+use huxflux_kernel::{AgentId, Limit, PullId, Result, WorkspaceId};
 use rusqlite::{Connection, OptionalExtension, Params, Row, params, types::Type};
 use serde::de::DeserializeOwned;
 
-use crate::{
-    pulls_model::{Link, PullRecord, Trouble, Wanted},
-    pulls_schedule::Limit,
-};
+use crate::pulls_model::{Link, PullRecord, Trouble, Wanted};
 
 /// What is known about a repository on a code host.
 #[derive(Clone, Debug, Default)]

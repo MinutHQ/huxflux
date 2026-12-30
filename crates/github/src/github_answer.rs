@@ -1,6 +1,7 @@
 //! What an answer cost, and what an error means.
 
-use huxflux_pulls::{HostError, HostErrorKind, Used};
+use huxflux_kernel::Used;
+use huxflux_pulls::{HostError, HostErrorKind};
 use jiff::Timestamp;
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;

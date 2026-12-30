@@ -17,6 +17,7 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+huxflux-kernel.workspace = true
 huxflux-pulls.workspace = true
 huxflux-store.workspace = true
 jiff.workspace = true
@@ -32,7 +33,6 @@ fastrand.workspace = true
 huxflux-access.workspace = true
 huxflux-agents.workspace = true
 huxflux-files.workspace = true
-huxflux-kernel.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-profiles.workspace = true

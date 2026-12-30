@@ -1,6 +1,4 @@
-//! When to ask a code host again, and how much of its limit that may use.
-
-use crate::pulls_host::Used;
+//! When to ask a code host again.
 
 pub(crate) const SECOND_MS: i64 = 1000;
 pub(crate) const MINUTE_MS: i64 = 60 * SECOND_MS;
@@ -11,8 +9,6 @@ const DAY_MS: i64 = 24 * HOUR_MS;
 const FOLLOW_UPS_MS: [i64; 5] = [0, 5 * SECOND_MS, 15 * SECOND_MS, 45 * SECOND_MS, 2 * MINUTE_MS];
 /// Work that has no pull request by then will probably never get one.
 const GIVE_UP_MS: i64 = 7 * DAY_MS;
-/// The part of a limit that reading in the background may use. The user's other tools need the rest.
-const SHARE: u32 = 5;
 
 /// What is going on in one repository. All times are in milliseconds.
 #[derive(Clone, Copy, Debug, Default)]
@@ -43,54 +39,6 @@ pub(crate) fn next_read(now: &Situation) -> Option<i64> {
     let steps = [(HOUR_MS, 3 * MINUTE_MS), (DAY_MS, 10 * MINUTE_MS)];
     let quiet = now.active.max(waiting).map(|active| every(steps, 30 * MINUTE_MS, active));
     [follow_up, checks, quiet].into_iter().flatten().min()
-}
-
-/// Twice as long each time, up to `longest_ms`.
-pub(crate) fn wait_after(failures: u32, first_ms: i64, longest_ms: i64) -> i64 {
-    first_ms.saturating_mul(1 << failures.saturating_sub(1).min(20)).min(longest_ms)
-}
-
-/// How much of a limit was used, by the hub and by everyone else with the same sign-in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Limit {
-    pub(crate) size: u32,
-    pub(crate) remaining: u32,
-    pub(crate) resets_at_ms: i64,
-    /// By reading in the background, since the last reset.
-    pub(crate) own: u32,
-    pub(crate) last_at_ms: i64,
-}
-
-impl Limit {
-    pub(crate) fn after(before: Option<Self>, used: Used, is_background: bool, now_ms: i64) -> Self {
-        // Some hosts move the reset by a second between answers.
-        let same = before.filter(|limit| (limit.resets_at_ms - used.resets_at_ms).abs() < MINUTE_MS);
-        let cost = if is_background { used.cost } else { 0 };
-        Self {
-            size: used.size,
-            remaining: used.remaining,
-            resets_at_ms: used.resets_at_ms,
-            own: same.map_or(0, |limit| limit.own).saturating_add(cost),
-            last_at_ms: now_ms,
-        }
-    }
-
-    /// When the next request in the background may be sent. Can be in the past.
-    pub(crate) fn free_at_ms(&self, now_ms: i64) -> i64 {
-        if now_ms >= self.resets_at_ms {
-            return now_ms;
-        }
-        let share = self.size / SHARE;
-        let left = share.saturating_sub(self.own).min(self.remaining / 2);
-        if left == 0 {
-            return self.resets_at_ms;
-        }
-        if left > share / 2 {
-            return now_ms;
-        }
-        // Spread, so that news doesn't stop for the rest of the hour.
-        self.last_at_ms + (self.resets_at_ms - self.last_at_ms) / i64::from(left)
-    }
 }
 
 #[cfg(test)]
@@ -138,35 +86,5 @@ mod tests {
         };
         assert_eq!([after(1, true), after(20, true), after(50, true)], [30 * S, M, 3 * M]);
         assert_eq!([after(1, false), after(300, false), after(3000, false)], [3 * M, 10 * M, 30 * M]);
-    }
-
-    fn limit(remaining: u32, own: u32) -> Limit {
-        Limit { size: 5000, remaining, resets_at_ms: HOUR_MS, own, last_at_ms: 0 }
-    }
-
-    #[test]
-    fn the_background_keeps_to_its_share() {
-        assert_eq!(limit(5000, 0).free_at_ms(S), S);
-        assert_eq!(limit(4000, 1000).free_at_ms(S), HOUR_MS, "its share is used up");
-        assert_eq!(limit(4250, 750).free_at_ms(S), HOUR_MS / 250, "spread over the hour");
-        assert_eq!(limit(1, 0).free_at_ms(S), HOUR_MS, "others used the rest");
-        assert_eq!(limit(200, 0).free_at_ms(S), HOUR_MS / 100, "little is left");
-        assert_eq!(limit(0, 5000).free_at_ms(HOUR_MS), HOUR_MS, "the limit is new again");
-    }
-
-    #[test]
-    fn only_the_background_counts_towards_its_share_and_only_until_the_reset() {
-        let used = |resets_at_ms| Used { cost: 2, size: 5000, remaining: 10, resets_at_ms };
-        let first = Limit::after(None, used(HOUR_MS), true, 1);
-        let second = Limit::after(Some(first), used(HOUR_MS + S), true, 2);
-        assert_eq!((first.own, second.own), (2, 4));
-        assert_eq!(Limit::after(Some(second), used(HOUR_MS), false, 3).own, 4);
-        assert_eq!(Limit::after(Some(second), used(2 * HOUR_MS), true, 3).own, 2);
-    }
-
-    #[test]
-    fn waiting_gets_longer_up_to_a_limit() {
-        let waits = [1, 2, 3, 40].map(|failures| wait_after(failures, 5 * S, M));
-        assert_eq!(waits, [5 * S, 10 * S, 20 * S, M]);
     }
 }

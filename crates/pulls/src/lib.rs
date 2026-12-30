@@ -26,7 +26,7 @@ pub use commands::{
 pub use pulls_host::{
     Answer, Author, Changes, Check, CheckState, CodeHost, Comment, Description, Details, FoundRepository,
     HostCapability, HostError, HostErrorKind, Merge, Mergeable, NewPull, PullState, Reason, Request, Review,
-    ReviewState, Summary, Thread, Used,
+    ReviewState, Summary, Thread,
 };
 pub use pulls_http::routes;
 pub use pulls_model::{

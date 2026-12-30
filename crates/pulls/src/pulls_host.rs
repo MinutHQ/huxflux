@@ -1,6 +1,7 @@
 //! The standard for code hosts. A host only translates: what counts as news, when to ask and what to tell is
 //! decided here, so that every host gets the same tested behaviour.
 
+use huxflux_kernel::Used;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -80,15 +81,6 @@ pub struct Answer<T> {
     pub result: Result<T, HostError>,
     /// `None` if the host didn't say, for example because it could not be reached.
     pub used: Option<Used>,
-}
-
-/// What a request cost, and how much is left of the limit it counts against.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Used {
-    pub cost: u32,
-    pub size: u32,
-    pub remaining: u32,
-    pub resets_at_ms: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

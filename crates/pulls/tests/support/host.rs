@@ -6,9 +6,10 @@ use std::{
     },
 };
 
+use huxflux_kernel::Used;
 use huxflux_pulls::{
     Answer, Author, Changes, Check, CheckState, CodeHost, Comment, Description, Details, FoundRepository,
-    HostCapability, HostError, HostErrorKind, Merge, Mergeable, NewPull, PullState, Request, Summary, Used,
+    HostCapability, HostError, HostErrorKind, Merge, Mergeable, NewPull, PullState, Request, Summary,
 };
 use huxflux_store::Clock;
 use tokio::sync::Notify;

@@ -1,8 +1,9 @@
 //! Translates what GitHub says about pull requests.
 
+use huxflux_kernel::Used;
 use huxflux_pulls::{
     Author, Check, CheckState, Comment, Details, HostError, HostErrorKind, Merge, Mergeable, PullState,
-    Reason, Review, ReviewState, Summary, Thread, Used,
+    Reason, Review, ReviewState, Summary, Thread,
 };
 use jiff::Timestamp;
 use serde_json::Value;

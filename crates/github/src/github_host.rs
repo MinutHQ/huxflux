@@ -1,8 +1,9 @@
 use std::{sync::Arc, time::Duration};
 
+use huxflux_kernel::Used;
 use huxflux_pulls::{
     Answer, Changes, CodeHost, Description, Details, FoundRepository, HostCapability, HostError,
-    HostErrorKind, NewPull, Request, Summary, Used,
+    HostErrorKind, NewPull, Request, Summary,
 };
 use huxflux_store::Clock;
 use tokio::time::timeout;

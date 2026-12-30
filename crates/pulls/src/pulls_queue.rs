@@ -2,7 +2,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use huxflux_kernel::{Result, Service};
+use huxflux_kernel::{Limit, Result, Service, Used, wait_after};
 use huxflux_store::{NewEvent, Store, Tx};
 use rusqlite::Connection;
 use serde_json::json;
@@ -17,11 +17,10 @@ use crate::{
     pulls_answers::{changed, detailed, found_repository, next_time, publish},
     pulls_host::{
         Answer, Changes, CodeHost, Description, Details, FoundRepository, HostError, HostErrorKind, Request,
-        Used,
     },
     pulls_model::{CodeHosts, Trouble, Wanted},
     pulls_reactions::follow_all,
-    pulls_schedule::{HOUR_MS, Limit, MINUTE_MS, SECOND_MS, wait_after},
+    pulls_schedule::{HOUR_MS, MINUTE_MS, SECOND_MS},
     pulls_store::{self, Place},
 };
 

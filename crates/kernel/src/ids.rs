@@ -100,6 +100,8 @@ ids! {
     RepositoryId = "rep";
     WorkspaceId = "wsp";
     TaskId = "tsk";
+    /// A connection to an issue tracker.
+    TrackerId = "trk";
     /// A remark on a task.
     CommentId = "cmt";
     /// A change to a task, which can be undone.

@@ -1,9 +1,9 @@
-use huxflux_kernel::{Error, RepositoryId, Result};
+use huxflux_kernel::{Error, RepositoryId, Result, check_name};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
-    workspaces_model::{Repository, check_name, check_url},
+    workspaces_model::{Repository, check_url},
     workspaces_store,
 };
 

@@ -2,15 +2,16 @@
 
 mod support;
 
+use huxflux_access::{Device, create_pairing_code};
 use huxflux_kernel::ErrorKind;
-use huxflux_machines::{authenticate, create_pairing_code, pair_machine};
+use huxflux_machines::{authenticate, pair_machine};
 use huxflux_policy::Caller;
 use support::hub;
 
 #[tokio::test]
 async fn a_code_pairs_one_machine() {
     let hub = hub();
-    let code = hub.write(|tx| create_pairing_code(tx, Caller::User)).await.unwrap().code;
+    let code = hub.write(|tx| create_pairing_code(tx, Caller::User, Device::Machine)).await.unwrap().code;
     let typed = code.to_lowercase().replace('-', " ");
     let (id, token) = hub.write(move |tx| pair_machine(tx, &typed, " laptop ")).await.unwrap();
 
@@ -24,16 +25,9 @@ async fn a_code_pairs_one_machine() {
 }
 
 #[tokio::test]
-async fn a_wrong_name_does_not_use_up_the_code_but_time_does() {
+async fn a_code_for_a_client_does_not_add_a_machine() {
     let hub = hub();
-    let code = hub.write(|tx| create_pairing_code(tx, Caller::User)).await.unwrap().code;
-    let first = code.clone();
-    let unnamed = hub.write(move |tx| pair_machine(tx, &first, " ")).await;
-    assert_eq!(unnamed.unwrap_err().code(), "invalid_name");
-
-    hub.write(|tx| Ok(tx.connection().execute("UPDATE machines_pairing_codes SET expires_at_ms = 1", [])?))
-        .await
-        .unwrap();
-    let expired = hub.write(move |tx| pair_machine(tx, &code, "laptop")).await;
-    assert_eq!(expired.unwrap_err().code(), "invalid_code");
+    let code = hub.write(|tx| create_pairing_code(tx, Caller::User, Device::Client)).await.unwrap().code;
+    let refused = hub.write(move |tx| pair_machine(tx, &code, "laptop")).await;
+    assert_eq!(refused.unwrap_err().code(), "invalid_code");
 }

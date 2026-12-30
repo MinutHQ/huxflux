@@ -1,0 +1,170 @@
+use axum::{Extension, Json, extract::State};
+use huxflux_kernel::{AgentId, EntryId, Error, RequestId};
+use huxflux_policy::{Attempted, Caller};
+use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Snapshot, Web};
+use serde::Deserialize;
+use serde_json::Value;
+use utoipa::ToSchema;
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{
+    agents_model::{Agent, Entry, Message, NewAgent, NewMessage, Question},
+    agents_queries,
+    commands::{
+        answer_question::answer_question, cancel_message::cancel_message, create_agent::create_agent,
+        send_message::send_message, stop_agent::stop_agent,
+    },
+};
+
+const MAX_PAGE: u32 = 200;
+
+pub fn routes() -> OpenApiRouter<Web> {
+    OpenApiRouter::new()
+        .routes(routes!(list, create))
+        .routes(routes!(get))
+        .routes(routes!(send))
+        .routes(routes!(stop))
+        .routes(routes!(get_transcript))
+        .routes(routes!(get_queue))
+        .routes(routes!(get_questions))
+        .routes(routes!(cancel))
+        .routes(routes!(answer))
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Page {
+    /// The `position` of the oldest entry you have. Without it, the newest entries are returned.
+    before: Option<u64>,
+    /// At most 200.
+    #[param(default = 50)]
+    limit: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct GiveAnswer {
+    /// In the form that the question asks for.
+    answer: Value,
+}
+
+/// List the agents and what they are doing.
+#[utoipa::path(get, path = "/v1/agents", tag = "agents",
+    responses((status = 200, body = Snapshot<Vec<Agent>>)))]
+async fn list(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Agent>>>, Failed> {
+    web.read(agents_queries::agents).await
+}
+
+/// Start a worker with its own workspace. It waits for its first message.
+#[utoipa::path(post, path = "/v1/agents", tag = "agents", request_body = NewAgent,
+    responses((status = 200, body = Created<AgentId>)))]
+async fn create(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Body(new, command): Body<NewAgent>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| match create_agent(tx, caller, new)? {
+        Attempted::Done(id) => Ok(Created { id }),
+        // Only agents need permission, and they don't use this API.
+        Attempted::NotAllowed(_) => Err(Error::denied("not_allowed", "The policy doesn't allow this.")),
+    })
+    .await
+}
+
+/// Get one agent.
+#[utoipa::path(get, path = "/v1/agents/{id}", tag = "agents", params(("id" = AgentId, Path)),
+    responses((status = 200, body = Snapshot<Agent>)))]
+async fn get(State(web): State<Web>, Id(id): Id<AgentId>) -> Result<Json<Snapshot<Agent>>, Failed> {
+    web.read(move |connection| agents_queries::agent(connection, id)).await
+}
+
+/// Send a message for the next turn, or into the running one.
+#[utoipa::path(post, path = "/v1/agents/{id}/messages", tag = "agents", params(("id" = AgentId, Path)),
+    request_body = NewMessage, responses((status = 200, body = Created<EntryId>)))]
+async fn send(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<AgentId>,
+    Body(new, command): Body<NewMessage>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| Ok(Created { id: send_message(tx, caller, id, new)? })).await
+}
+
+/// End the current turn. Messages in the queue are kept, and the next one starts a new turn.
+#[utoipa::path(post, path = "/v1/agents/{id}/stop", tag = "agents", params(("id" = AgentId, Path)),
+    responses((status = 204)))]
+async fn stop(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<AgentId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| stop_agent(tx, caller, id)).await
+}
+
+/// Get what was said and done, newest first.
+#[utoipa::path(get, path = "/v1/agents/{id}/transcript", tag = "agents",
+    params(("id" = AgentId, Path), Page), responses((status = 200, body = Snapshot<Vec<Entry>>)))]
+async fn get_transcript(
+    State(web): State<Web>,
+    Id(id): Id<AgentId>,
+    Query(page): Query<Page>,
+) -> Result<Json<Snapshot<Vec<Entry>>>, Failed> {
+    let limit = page.limit.unwrap_or(50).min(MAX_PAGE);
+    web.read(move |connection| {
+        agents_queries::agent(connection, id)?;
+        agents_queries::transcript(connection, id, page.before, limit)
+    })
+    .await
+}
+
+/// List the messages that no turn has received yet, in the order in which they will be sent.
+#[utoipa::path(get, path = "/v1/agents/{id}/queue", tag = "agents", params(("id" = AgentId, Path)),
+    responses((status = 200, body = Snapshot<Vec<Message>>)))]
+async fn get_queue(
+    State(web): State<Web>,
+    Id(id): Id<AgentId>,
+) -> Result<Json<Snapshot<Vec<Message>>>, Failed> {
+    web.read(move |connection| {
+        agents_queries::agent(connection, id)?;
+        agents_queries::waiting_messages(connection, id)
+    })
+    .await
+}
+
+/// List the questions that the agent is waiting for.
+#[utoipa::path(get, path = "/v1/agents/{id}/questions", tag = "agents", params(("id" = AgentId, Path)),
+    responses((status = 200, body = Snapshot<Vec<Question>>)))]
+async fn get_questions(
+    State(web): State<Web>,
+    Id(id): Id<AgentId>,
+) -> Result<Json<Snapshot<Vec<Question>>>, Failed> {
+    web.read(move |connection| {
+        agents_queries::agent(connection, id)?;
+        agents_queries::open_questions(connection, id)
+    })
+    .await
+}
+
+/// Take a message out of the queue.
+#[utoipa::path(post, path = "/v1/messages/{id}/cancel", tag = "agents", params(("id" = EntryId, Path)),
+    responses((status = 204)))]
+async fn cancel(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<EntryId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| cancel_message(tx, caller, id)).await
+}
+
+/// Answer a question from an agent.
+#[utoipa::path(post, path = "/v1/questions/{id}/answer", tag = "agents", params(("id" = RequestId, Path)),
+    request_body = GiveAnswer, responses((status = 204)))]
+async fn answer(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<RequestId>,
+    Body(content, command): Body<GiveAnswer>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| answer_question(tx, caller, id, content.answer)).await
+}

@@ -77,7 +77,8 @@ pub struct NewMessage {
     pub text: String,
     #[serde(default)]
     pub delivery: Delivery,
-    /// Sending again with the same key does nothing.
+    /// Sending again with the same key does nothing. Over HTTP, `Idempotency-Key` does this for every command.
+    #[serde(skip)]
     pub key: Option<String>,
 }
 
@@ -192,14 +193,6 @@ fn out_of_reach() -> Error {
 
 pub(crate) fn agent_not_found() -> Error {
     Error::not_found("agent_not_found", "There is no such agent.")
-}
-
-pub(crate) fn check_new(new: &NewAgent) -> Result<()> {
-    let name = new.name.trim();
-    if name.is_empty() || name.chars().count() > 100 {
-        return Err(Error::invalid("invalid_name", "Use a name of 1 to 100 characters."));
-    }
-    Ok(())
 }
 
 pub(crate) fn check_text(text: &str) -> Result<()> {

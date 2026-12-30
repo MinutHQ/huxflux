@@ -14,6 +14,7 @@ const HUB_SIDE: &[&str] = &[
     "store",
     "web",
     "policy",
+    "access",
     "plugins",
     "machines",
     "workspaces",
@@ -29,6 +30,7 @@ const HUB_SIDE: &[&str] = &[
 /// Crates that own data and rules, and follow the feature layout.
 pub(crate) const FEATURES: &[&str] = &[
     "policy",
+    "access",
     "plugins",
     "machines",
     "workspaces",

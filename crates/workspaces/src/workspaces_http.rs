@@ -1,0 +1,106 @@
+use axum::{Extension, Json, extract::State};
+use huxflux_kernel::{Error, MachineId, RepositoryId, WorkspaceId};
+use huxflux_policy::Caller;
+use huxflux_web::{Body, Created, Failed, Id, Reply, Snapshot, Web};
+use serde::Deserialize;
+use utoipa::ToSchema;
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{
+    commands::{
+        add_repository::add_repository, remove_workspace::remove_workspace,
+        set_repository_folder::set_repository_folder,
+    },
+    workspaces_model::{Repository, Workspace},
+    workspaces_queries,
+};
+
+pub fn routes() -> OpenApiRouter<Web> {
+    OpenApiRouter::new()
+        .routes(routes!(list_repositories, add))
+        .routes(routes!(set_folder))
+        .routes(routes!(list))
+        .routes(routes!(get))
+        .routes(routes!(remove))
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct NewRepository {
+    name: String,
+    /// Without one, it can only be used on machines that have a folder for it.
+    url: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct NewFolder {
+    machine: MachineId,
+    /// The full path on that machine.
+    folder: String,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct RemoveWorkspace {
+    #[serde(default)]
+    discard_changes: bool,
+}
+
+/// List the repositories.
+#[utoipa::path(get, path = "/v1/repositories", tag = "workspaces",
+    responses((status = 200, body = Snapshot<Vec<Repository>>)))]
+async fn list_repositories(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Repository>>>, Failed> {
+    web.read(workspaces_queries::repositories).await
+}
+
+/// Add a repository.
+#[utoipa::path(post, path = "/v1/repositories", tag = "workspaces", request_body = NewRepository,
+    responses((status = 200, body = Created<RepositoryId>)))]
+async fn add(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Body(new, command): Body<NewRepository>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| Ok(Created { id: add_repository(tx, caller, &new.name, new.url.as_deref())? }))
+        .await
+}
+
+/// Say where a machine already has a copy of the repository.
+#[utoipa::path(post, path = "/v1/repositories/{id}/folder", tag = "workspaces",
+    params(("id" = RepositoryId, Path)), request_body = NewFolder, responses((status = 204)))]
+async fn set_folder(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<RepositoryId>,
+    Body(new, command): Body<NewFolder>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| set_repository_folder(tx, caller, id, new.machine, &new.folder)).await
+}
+
+/// List the workspaces, without those that were removed.
+#[utoipa::path(get, path = "/v1/workspaces", tag = "workspaces",
+    responses((status = 200, body = Snapshot<Vec<Workspace>>)))]
+async fn list(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Workspace>>>, Failed> {
+    web.read(workspaces_queries::workspaces).await
+}
+
+/// Get one workspace.
+#[utoipa::path(get, path = "/v1/workspaces/{id}", tag = "workspaces",
+    params(("id" = WorkspaceId, Path)), responses((status = 200, body = Snapshot<Workspace>)))]
+async fn get(State(web): State<Web>, Id(id): Id<WorkspaceId>) -> Result<Json<Snapshot<Workspace>>, Failed> {
+    web.read(move |connection| {
+        workspaces_queries::workspace(connection, id)?
+            .ok_or_else(|| Error::not_found("workspace_not_found", "There is no such workspace."))
+    })
+    .await
+}
+
+/// Remove a workspace. Its machine refuses if changes would be lost, unless they are to be discarded.
+#[utoipa::path(post, path = "/v1/workspaces/{id}/remove", tag = "workspaces",
+    params(("id" = WorkspaceId, Path)), request_body = RemoveWorkspace, responses((status = 204)))]
+async fn remove(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<WorkspaceId>,
+    Body(content, command): Body<RemoveWorkspace>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| remove_workspace(tx, caller, id, content.discard_changes)).await
+}

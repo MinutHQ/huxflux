@@ -101,14 +101,6 @@ pub(crate) fn after_reply(workspace: &Workspace, reply: Reply) -> Result<Workspa
     })
 }
 
-pub(crate) fn check_name(name: &str) -> Result<&str> {
-    let name = name.trim();
-    if name.is_empty() || name.chars().count() > 100 {
-        return Err(Error::invalid("invalid_name", "Use a name of 1 to 100 characters."));
-    }
-    Ok(name)
-}
-
 /// The address is passed to version control tools, some of which run commands for unusual addresses.
 pub(crate) fn check_url(url: &str) -> Result<&str> {
     let url = url.trim();

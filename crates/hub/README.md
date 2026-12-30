@@ -1,0 +1,31 @@
+# hub
+
+Puts the features together, serves the API, and starts and stops everything. It has no rules about the product.
+
+**Public surface:** `Hub::open` and `Hub::run`, `Settings`, `openapi`, and `local_token_file`.
+
+## The API
+
+[openapi.json](./openapi.json) describes it. A test fails when it is out of date. A running hub serves the same file at `/v1/openapi.json`.
+
+| Path | For |
+|---|---|
+| `/v1/clients/pair`, `/v1/machines/pair`, `/v1/health`, `/v1/openapi.json` | Anyone |
+| `/v1/runner` | Machines, with their own token |
+| Everything else | Paired clients |
+
+## Rules
+
+- **An endpoint needs a token unless it is in the list above.** A test goes through every endpoint.
+- **Events are never skipped.** A client that reads slowly gets them from the database. One that was away for more than a week, or that knows events this hub doesn't, gets `reset` and loads its data again.
+- **Every stream ends when the hub stops,** so clients reconnect at once instead of waiting for a timeout.
+- Only one hub can use a folder.
+
+## Files
+
+`Settings::home` holds `hub.db`, `hub.lock`, and `local-token`: access for programs of the same user on this computer. That is how the first pairing code is made.
+
+## Not here yet
+
+- Approvals. Nothing asks for one until agents can use tools of the hub.
+- TLS. The hub listens only on this computer by default. For other machines, put it behind something that adds TLS.

@@ -6,6 +6,7 @@ mod commands {
     pub(crate) mod remove_workspace;
     pub(crate) mod set_repository_folder;
 }
+mod workspaces_http;
 mod workspaces_model;
 mod workspaces_queries;
 mod workspaces_reactions;
@@ -15,8 +16,9 @@ pub use commands::{
     add_repository::add_repository, create_workspace::create_workspace, remove_workspace::remove_workspace,
     set_repository_folder::set_repository_folder,
 };
+pub use workspaces_http::routes;
 pub use workspaces_model::{NewWorkspace, Repository, Workspace, WorkspaceState};
-pub use workspaces_queries::{repositories, workspace};
+pub use workspaces_queries::{repositories, workspace, workspaces};
 pub use workspaces_reactions::react;
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {

@@ -1,0 +1,76 @@
+use axum::{
+    Json,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use huxflux_kernel::Result;
+use huxflux_store::{Store, Tx, current_seq};
+use rusqlite::Connection;
+use serde::Serialize;
+use serde_json::Value;
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
+use utoipa::ToSchema;
+
+use crate::{Command, Failed, web_command};
+
+/// What endpoints work with.
+#[derive(Clone)]
+pub struct Web {
+    pub store: Store,
+    /// Ends connections that would otherwise stay open.
+    pub stop: CancellationToken,
+    /// Work that goes on after its request, such as a runner's connection. The hub waits for it.
+    pub tasks: TaskTracker,
+}
+
+/// Follow the events after `seq` to keep `data` up to date.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Snapshot<T> {
+    /// The number of the newest event that `data` includes.
+    pub seq: u64,
+    pub data: T,
+}
+
+/// The ID of what a command made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Created<T> {
+    pub id: T,
+}
+
+/// The result of a command, or nothing.
+#[derive(Clone, Debug)]
+pub struct Reply(pub(crate) Value);
+
+impl IntoResponse for Reply {
+    fn into_response(self) -> Response {
+        match self.0 {
+            Value::Null => StatusCode::NO_CONTENT.into_response(),
+            value => Json(value).into_response(),
+        }
+    }
+}
+
+impl Web {
+    pub fn new(store: Store) -> Self {
+        Self { store, stop: CancellationToken::new(), tasks: TaskTracker::new() }
+    }
+
+    pub async fn read<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T> + Send + 'static,
+    ) -> Result<Json<Snapshot<T>>, Failed> {
+        let read = self
+            .store
+            .read(|connection| Ok(Snapshot { seq: current_seq(connection)?, data: work(connection)? }));
+        Ok(Json(read.await?))
+    }
+
+    /// If the same command was already carried out, returns what it returned then.
+    pub async fn run<T: Serialize>(
+        &self,
+        command: Command,
+        work: impl FnOnce(&mut Tx<'_>) -> Result<T> + Send + 'static,
+    ) -> Result<Reply, Failed> {
+        Ok(Reply(self.store.write(move |tx| web_command::once(tx, &command, work)).await?))
+    }
+}

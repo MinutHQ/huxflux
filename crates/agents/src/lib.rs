@@ -1,6 +1,7 @@
 //! Agents, their turns, queued messages and questions.
 
 mod agents_flow;
+mod agents_http;
 mod agents_model;
 mod agents_queries;
 mod agents_reactions;
@@ -14,6 +15,7 @@ mod commands {
     pub(crate) mod stop_agent;
 }
 
+pub use agents_http::routes;
 pub use agents_model::{
     Activity, Agent, Delivery, Entry, Message, MessageState, NewAgent, NewMessage, Question,
 };

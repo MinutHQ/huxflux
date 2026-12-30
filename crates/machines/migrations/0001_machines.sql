@@ -9,12 +9,9 @@ CREATE TABLE machines (
     last_seen_at_ms INTEGER,
     version TEXT,
     spool TEXT,
-    last_event INTEGER NOT NULL DEFAULT 0
-) STRICT;
-
-CREATE TABLE machines_pairing_codes (
-    code_hash TEXT PRIMARY KEY,
-    expires_at_ms INTEGER NOT NULL
+    last_event INTEGER NOT NULL DEFAULT 0,
+    -- The coding agents it reported, as JSON.
+    harnesses TEXT NOT NULL DEFAULT '[]'
 ) STRICT;
 
 -- Only unfinished commands. A finished one is deleted.

@@ -26,7 +26,7 @@ const READERS: usize = 4;
 #[derive(Clone)]
 pub struct Store {
     queue: mpsc::Sender<Message>,
-    published: broadcast::Sender<Event>,
+    published: broadcast::Sender<Arc<Event>>,
     readers: Arc<Readers>,
 }
 
@@ -36,7 +36,7 @@ pub struct StoreService {
     queue: mpsc::Receiver<Message>,
     /// Weak, so that this service does not keep its own queue open.
     stop: mpsc::WeakSender<Message>,
-    published: broadcast::Sender<Event>,
+    published: broadcast::Sender<Arc<Event>>,
 }
 
 struct Readers {
@@ -98,7 +98,7 @@ impl Store {
     }
 
     /// New events as they are saved. Subscribe first, then replay, to leave no gap.
-    pub fn subscribe(&self) -> broadcast::Receiver<Event> {
+    pub fn subscribe(&self) -> broadcast::Receiver<Arc<Event>> {
         self.published.subscribe()
     }
 

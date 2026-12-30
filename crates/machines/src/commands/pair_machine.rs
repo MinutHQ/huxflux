@@ -1,17 +1,15 @@
-use huxflux_kernel::{Error, MachineId, Result};
+use huxflux_access::{Device, hash_token, new_token, use_pairing_code};
+use huxflux_kernel::{MachineId, Result, check_name};
 use huxflux_store::{NewEvent, Tx};
 
-use crate::{machines_model::check_name, machines_secrets, machines_store};
+use crate::machines_store;
 
 /// Returns the machine's token. Only its hash is saved, so it can't be shown again.
 pub fn pair_machine(tx: &mut Tx<'_>, code: &str, name: &str) -> Result<(MachineId, String)> {
     let name = check_name(name)?;
-    let now = tx.now();
-    if !machines_store::use_code(tx.connection(), &machines_secrets::hash_code(code), now)? {
-        return Err(Error::denied("invalid_code", "The code is wrong, used or expired. Create a new one."));
-    }
-    let (id, token) = (MachineId::generate(), machines_secrets::new_token()?);
-    machines_store::add_machine(tx.connection(), id, name, &machines_secrets::hash_token(&token), now)?;
+    use_pairing_code(tx, code, Device::Machine)?;
+    let (id, token) = (MachineId::generate(), new_token(Device::Machine)?);
+    machines_store::add_machine(tx.connection(), id, name, &hash_token(&token), tx.now())?;
     tx.publish(NewEvent {
         topic: format!("machine:{id}"),
         kind: "machine.paired",

@@ -97,6 +97,13 @@ pub(crate) fn save_folder(
     Ok(())
 }
 
+pub(crate) fn workspaces(connection: &Connection) -> Result<Vec<Workspace>> {
+    let mut statement =
+        connection.prepare_cached("SELECT * FROM workspaces WHERE state <> 'removed' ORDER BY id")?;
+    let workspaces = statement.query_map([], workspace_row)?.collect::<rusqlite::Result<_>>()?;
+    Ok(workspaces)
+}
+
 pub(crate) fn workspace(connection: &Connection, id: WorkspaceId) -> Result<Option<Workspace>> {
     let found = connection
         .prepare_cached("SELECT * FROM workspaces WHERE id = ?1")?

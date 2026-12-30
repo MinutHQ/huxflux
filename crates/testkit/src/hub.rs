@@ -1,7 +1,8 @@
 use std::{sync::Arc, time::Duration};
 
+use huxflux_access::{Device, create_pairing_code};
 use huxflux_kernel::{MachineId, Result, Supervisor};
-use huxflux_machines::{Listener, create_pairing_code, pair_machine};
+use huxflux_machines::{Listener, pair_machine};
 use huxflux_policy::Caller;
 use huxflux_store::{Migration, Replay, Store, Tx};
 use rusqlite::Connection;
@@ -38,7 +39,8 @@ impl Hub {
     }
 
     pub async fn pair(&self) -> MachineId {
-        let code = self.write(|tx| create_pairing_code(tx, Caller::User)).await.unwrap().code;
+        let code =
+            self.write(|tx| create_pairing_code(tx, Caller::User, Device::Machine)).await.unwrap().code;
         self.write(move |tx| pair_machine(tx, &code, "laptop")).await.unwrap().0
     }
 

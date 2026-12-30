@@ -88,6 +88,7 @@ impl Machine {
     pub(crate) async fn start(quirks: &str, change: impl FnOnce(&mut Setup)) -> Self {
         let migrations = [
             huxflux_policy::MIGRATIONS,
+            huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
             huxflux_agents::MIGRATIONS,

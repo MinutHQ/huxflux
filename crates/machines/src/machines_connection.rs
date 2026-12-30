@@ -112,7 +112,7 @@ impl Session {
     async fn run(
         &mut self,
         mut incoming: mpsc::Receiver<RunnerMessage>,
-        mut events: tokio::sync::broadcast::Receiver<Event>,
+        mut events: tokio::sync::broadcast::Receiver<Arc<Event>>,
         last_event: u64,
         stop: CancellationToken,
     ) -> Result<Ended> {

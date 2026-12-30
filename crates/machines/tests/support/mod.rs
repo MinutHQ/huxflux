@@ -2,10 +2,10 @@
 
 use std::{path::Path, sync::Arc, time::Duration};
 
+use huxflux_access::{Device, create_pairing_code};
 use huxflux_kernel::{Error, MachineId, Result, SpoolId, Supervisor};
 use huxflux_machines::{
-    Channel, Ended, Listener, MIGRATIONS, Machine, Timing, create_pairing_code, machines, pair_machine,
-    serve_runner,
+    Channel, Ended, Listener, MIGRATIONS, Machine, Timing, machines, pair_machine, serve_runner,
 };
 use huxflux_policy::Caller;
 use huxflux_protocol::{Hello, HubMessage, PROTOCOL_VERSION, RunnerEvent, RunnerMessage};
@@ -46,7 +46,7 @@ pub(crate) fn hub() -> Hub {
 }
 
 pub(crate) fn hub_in(directory: &Path) -> Hub {
-    let migrations = [MIGRATIONS, &[SEEN]].concat();
+    let migrations = [huxflux_access::MIGRATIONS, MIGRATIONS, &[SEEN]].concat();
     let (store, service) = Store::open(&directory.join("hub.db"), &migrations).unwrap();
     let stop = CancellationToken::new();
     let stopped = stop.clone().cancelled_owned();
@@ -63,7 +63,8 @@ impl Hub {
     }
 
     pub(crate) async fn pair(&self, name: &'static str) -> (MachineId, String) {
-        let code = self.write(|tx| create_pairing_code(tx, Caller::User)).await.unwrap().code;
+        let code =
+            self.write(|tx| create_pairing_code(tx, Caller::User, Device::Machine)).await.unwrap().code;
         self.write(move |tx| pair_machine(tx, &code, name)).await.unwrap()
     }
 

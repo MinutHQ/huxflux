@@ -1,0 +1,2326 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Huxflux hub",
+    "description": "Everything the official apps do goes through this API.",
+    "license": {
+      "name": ""
+    },
+    "version": "0.0.0"
+  },
+  "paths": {
+    "/v1/agents": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List the agents and what they are doing.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Agent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Start a worker with its own workspace. It waits for its first message.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAgent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_AgentId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get one agent.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Agent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/messages": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Send a message for the next turn, or into the running one.",
+        "operationId": "send",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_EntryId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/questions": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List the questions that the agent is waiting for.",
+        "operationId": "get_questions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Question"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/queue": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List the messages that no turn has received yet, in the order in which they will be sent.",
+        "operationId": "get_queue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Message"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/stop": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "End the current turn. Messages in the queue are kept, and the next one starts a new turn.",
+        "operationId": "stop",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/transcript": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get what was said and done, newest first.",
+        "operationId": "get_transcript",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The `position` of the oldest entry you have. Without it, the newest entries are returned.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/clients": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "summary": "List the apps and scripts that can use the hub.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Client"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/clients/pair": {
+      "post": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Get a token for a new client with a pairing code.",
+        "operationId": "pair",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairedClient"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/v1/clients/{id}": {
+      "delete": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Take back a client's access.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ClientId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Follow what happens, as Server-Sent Events.",
+        "description": "Reconnect with the last `id`. After `reset`, load your data again and follow from its `seq`.",
+        "operationId": "follow",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The last event you have, or the `seq` of what you loaded. Without it, only new events are sent.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "topics",
+            "in": "query",
+            "description": "Separated by commas: `agent` for all agents, or `agent:agt_…` for one. Without it, everything.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "tags": [
+          "hub"
+        ],
+        "summary": "Check that the hub answers.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/v1/machines": {
+      "get": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "List the machines, whether they are connected, and the coding agents on them.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Machine"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/pair": {
+      "post": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Get a token for a new machine with a pairing code.",
+        "operationId": "pair",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairMachine"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairedMachine"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
+    "/v1/machines/{id}": {
+      "delete": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Take back a machine's access. What runs on it is not stopped.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/messages/{id}/cancel": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Take a message out of the queue.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EntryId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pairing-codes": {
+      "post": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Create a code that adds a machine or a client. It works once, for ten minutes.",
+        "operationId": "create_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingCode"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/questions/{id}/answer": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Answer a question from an agent.",
+        "operationId": "answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/repositories": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "List the repositories.",
+        "operationId": "list_repositories",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Repository"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Add a repository.",
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRepository"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_RepositoryId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/repositories/{id}/folder": {
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Say where a machine already has a copy of the repository.",
+        "operationId": "set_folder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFolder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "List the workspaces, without those that were removed.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Workspace"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Get one workspace.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Workspace"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/remove": {
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Remove a workspace. Its machine refuses if changes would be lost, unless they are to be discarded.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveWorkspace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Activity": {
+        "type": "string",
+        "description": "What an agent is doing. Clients show this and never work it out themselves.",
+        "enum": [
+          "idle",
+          "queued",
+          "starting",
+          "working",
+          "waiting_for_user",
+          "stopping",
+          "unreachable"
+        ]
+      },
+      "Agent": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "harness",
+          "machine",
+          "workspace",
+          "activity",
+          "waiting_messages"
+        ],
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/Activity"
+          },
+          "harness": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "started_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId",
+                "description": "Missing when the user started it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting_messages": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Messages that no turn has received yet.",
+            "minimum": 0
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          }
+        }
+      },
+      "AgentId": {
+        "type": "string",
+        "pattern": "^agt_[0-9a-f]{32}$"
+      },
+      "Client": {
+        "type": "object",
+        "description": "An app or script that uses the API.",
+        "required": [
+          "id",
+          "name",
+          "created_at_ms"
+        ],
+        "properties": {
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ClientId"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ClientId": {
+        "type": "string",
+        "pattern": "^cln_[0-9a-f]{32}$"
+      },
+      "Created_AgentId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^agt_[0-9a-f]{32}$"
+          }
+        }
+      },
+      "Created_EntryId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^ent_[0-9a-f]{32}$"
+          }
+        }
+      },
+      "Created_RepositoryId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^rep_[0-9a-f]{32}$"
+          }
+        }
+      },
+      "Delivery": {
+        "type": "string",
+        "enum": [
+          "next_turn",
+          "this_turn"
+        ]
+      },
+      "Device": {
+        "type": "string",
+        "description": "What a pairing code adds. A code for one kind can't be used for the other.",
+        "enum": [
+          "machine",
+          "client"
+        ]
+      },
+      "Entry": {
+        "type": "object",
+        "description": "One item in the transcript.",
+        "required": [
+          "position",
+          "id",
+          "turn",
+          "kind",
+          "content"
+        ],
+        "properties": {
+          "content": {},
+          "id": {
+            "$ref": "#/components/schemas/EntryId"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`message` for a message to the agent. Other kinds come from the harness."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Load older entries with this.",
+            "minimum": 0
+          },
+          "turn": {
+            "$ref": "#/components/schemas/TurnId"
+          }
+        }
+      },
+      "EntryId": {
+        "type": "string",
+        "pattern": "^ent_[0-9a-f]{32}$"
+      },
+      "Event": {
+        "type": "object",
+        "description": "Clients resume from the last `seq` they saw.",
+        "required": [
+          "seq",
+          "at_ms",
+          "topic",
+          "type",
+          "data"
+        ],
+        "properties": {
+          "actor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who caused it. Missing when it was the hub itself."
+          },
+          "at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in milliseconds."
+          },
+          "data": {},
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Always increases. Gaps are possible and mean nothing.",
+            "minimum": 0
+          },
+          "topic": {
+            "type": "string",
+            "description": "What it is about, such as `agent:agt_…`. Clients filter on this."
+          },
+          "type": {
+            "type": "string",
+            "description": "What happened, such as `turn.finished`. Clients must ignore types they don't know."
+          }
+        }
+      },
+      "Failure": {
+        "type": "object",
+        "description": "Content of a `command.failed` event.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "GiveAnswer": {
+        "type": "object",
+        "required": [
+          "answer"
+        ],
+        "properties": {
+          "answer": {
+            "description": "In the form that the question asks for."
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "KnownHarness": {
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "installed"
+        ],
+        "properties": {
+          "install": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Commands for the user to run in a terminal on that machine."
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sign_in": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Machine": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "connected",
+          "harnesses"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "harnesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnownHarness"
+            },
+            "description": "The coding agents it knows, as it last reported them."
+          },
+          "id": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "last_seen_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Unix time in milliseconds. Missing until it connects for the first time."
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MachineId": {
+        "type": "string",
+        "pattern": "^mch_[0-9a-f]{32}$"
+      },
+      "Message": {
+        "type": "object",
+        "required": [
+          "id",
+          "agent",
+          "text",
+          "state",
+          "sent_at_ms"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId",
+                "description": "Missing when it is from the user."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/EntryId"
+          },
+          "sent_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MessageState"
+          },
+          "text": {
+            "type": "string"
+          },
+          "turn": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TurnId",
+                "description": "The turn it is on its way to."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MessageState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "delivered",
+          "cancelled",
+          "failed"
+        ]
+      },
+      "NewAgent": {
+        "type": "object",
+        "required": [
+          "name",
+          "harness",
+          "machine"
+        ],
+        "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direct": {
+            "type": "boolean",
+            "description": "Work in the user's own folder instead of a new one. Only the user can choose this."
+          },
+          "harness": {
+            "type": "string"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId",
+                "description": "Without one, the agent gets an empty folder."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "NewCode": {
+        "type": "object",
+        "required": [
+          "device"
+        ],
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/Device"
+          }
+        }
+      },
+      "NewFolder": {
+        "type": "object",
+        "required": [
+          "machine",
+          "folder"
+        ],
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "The full path on that machine."
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          }
+        }
+      },
+      "NewMessage": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "delivery": {
+            "$ref": "#/components/schemas/Delivery"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "NewRepository": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Without one, it can only be used on machines that have a folder for it."
+          }
+        }
+      },
+      "PairClient": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PairMachine": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PairedClient": {
+        "type": "object",
+        "required": [
+          "id",
+          "token"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ClientId"
+          },
+          "token": {
+            "type": "string",
+            "description": "Shown only this once."
+          }
+        }
+      },
+      "PairedMachine": {
+        "type": "object",
+        "required": [
+          "id",
+          "token"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "token": {
+            "type": "string",
+            "description": "Shown only this once."
+          }
+        }
+      },
+      "PairingCode": {
+        "type": "object",
+        "required": [
+          "code",
+          "expires_at_ms"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expires_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "Every error has this form.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ProblemDetails"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable, so clients may act on it."
+          },
+          "message": {
+            "type": "string",
+            "description": "For people."
+          }
+        }
+      },
+      "Question": {
+        "type": "object",
+        "required": [
+          "id",
+          "turn",
+          "content"
+        ],
+        "properties": {
+          "answer": {},
+          "content": {},
+          "id": {
+            "$ref": "#/components/schemas/RequestId"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/TurnId"
+          }
+        }
+      },
+      "RemoveWorkspace": {
+        "type": "object",
+        "properties": {
+          "discard_changes": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Repository": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/RepositoryId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RepositoryId": {
+        "type": "string",
+        "pattern": "^rep_[0-9a-f]{32}$"
+      },
+      "RequestId": {
+        "type": "string",
+        "pattern": "^req_[0-9a-f]{32}$"
+      },
+      "Snapshot_Agent": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "harness",
+              "machine",
+              "workspace",
+              "activity",
+              "waiting_messages"
+            ],
+            "properties": {
+              "activity": {
+                "$ref": "#/components/schemas/Activity"
+              },
+              "harness": {
+                "type": "string"
+              },
+              "id": {
+                "$ref": "#/components/schemas/AgentId"
+              },
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              },
+              "name": {
+                "type": "string"
+              },
+              "started_by": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentId",
+                    "description": "Missing when the user started it."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "waiting_messages": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Messages that no turn has received yet.",
+                "minimum": 0
+              },
+              "workspace": {
+                "$ref": "#/components/schemas/WorkspaceId"
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Agent": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "harness",
+                "machine",
+                "workspace",
+                "activity",
+                "waiting_messages"
+              ],
+              "properties": {
+                "activity": {
+                  "$ref": "#/components/schemas/Activity"
+                },
+                "harness": {
+                  "type": "string"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/AgentId"
+                },
+                "machine": {
+                  "$ref": "#/components/schemas/MachineId"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "started_by": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentId",
+                      "description": "Missing when the user started it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "waiting_messages": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Messages that no turn has received yet.",
+                  "minimum": 0
+                },
+                "workspace": {
+                  "$ref": "#/components/schemas/WorkspaceId"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Client": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An app or script that uses the API.",
+              "required": [
+                "id",
+                "name",
+                "created_at_ms"
+              ],
+              "properties": {
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ClientId"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Entry": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One item in the transcript.",
+              "required": [
+                "position",
+                "id",
+                "turn",
+                "kind",
+                "content"
+              ],
+              "properties": {
+                "content": {},
+                "id": {
+                  "$ref": "#/components/schemas/EntryId"
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "`message` for a message to the agent. Other kinds come from the harness."
+                },
+                "position": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Load older entries with this.",
+                  "minimum": 0
+                },
+                "turn": {
+                  "$ref": "#/components/schemas/TurnId"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Machine": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "connected",
+                "harnesses"
+              ],
+              "properties": {
+                "connected": {
+                  "type": "boolean"
+                },
+                "harnesses": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KnownHarness"
+                  },
+                  "description": "The coding agents it knows, as it last reported them."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/MachineId"
+                },
+                "last_seen_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Unix time in milliseconds. Missing until it connects for the first time."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Message": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "agent",
+                "text",
+                "state",
+                "sent_at_ms"
+              ],
+              "properties": {
+                "agent": {
+                  "$ref": "#/components/schemas/AgentId"
+                },
+                "author": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentId",
+                      "description": "Missing when it is from the user."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "$ref": "#/components/schemas/EntryId"
+                },
+                "sent_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/MessageState"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "turn": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TurnId",
+                      "description": "The turn it is on its way to."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Question": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "turn",
+                "content"
+              ],
+              "properties": {
+                "answer": {},
+                "content": {},
+                "id": {
+                  "$ref": "#/components/schemas/RequestId"
+                },
+                "turn": {
+                  "$ref": "#/components/schemas/TurnId"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Repository": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/RepositoryId"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Workspace": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "machine",
+                "state"
+              ],
+              "properties": {
+                "base": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "failure": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Failure",
+                      "description": "Why it could not be prepared or removed."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "folder": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Known once it has been ready."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/WorkspaceId"
+                },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "machine": {
+                  "$ref": "#/components/schemas/MachineId"
+                },
+                "repository": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RepositoryId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "$ref": "#/components/schemas/WorkspaceState"
+                },
+                "used_folder": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The user's own folder, if it works directly in that. Nothing in it is ever removed."
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Workspace": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "machine",
+              "state"
+            ],
+            "properties": {
+              "base": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "failure": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Failure",
+                    "description": "Why it could not be prepared or removed."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "folder": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Known once it has been ready."
+              },
+              "id": {
+                "$ref": "#/components/schemas/WorkspaceId"
+              },
+              "line": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              },
+              "repository": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RepositoryId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "state": {
+                "$ref": "#/components/schemas/WorkspaceState"
+              },
+              "used_folder": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The user's own folder, if it works directly in that. Nothing in it is ever removed."
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "TurnId": {
+        "type": "string",
+        "pattern": "^trn_[0-9a-f]{32}$"
+      },
+      "Workspace": {
+        "type": "object",
+        "required": [
+          "id",
+          "machine",
+          "state"
+        ],
+        "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure",
+                "description": "Why it could not be prepared or removed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Known once it has been ready."
+          },
+          "id": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkspaceState"
+          },
+          "used_folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The user's own folder, if it works directly in that. Nothing in it is ever removed."
+          }
+        }
+      },
+      "WorkspaceId": {
+        "type": "string",
+        "pattern": "^wsp_[0-9a-f]{32}$"
+      },
+      "WorkspaceState": {
+        "type": "string",
+        "enum": [
+          "preparing",
+          "ready",
+          "failed",
+          "removing",
+          "removed"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "token": []
+    }
+  ]
+}

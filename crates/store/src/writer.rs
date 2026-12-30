@@ -1,6 +1,9 @@
 //! The only code that changes the database. Runs on its own thread.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::{
+    panic::{AssertUnwindSafe, catch_unwind},
+    sync::Arc,
+};
 
 use huxflux_kernel::{Error, Result};
 use huxflux_protocol::Event;
@@ -76,7 +79,7 @@ pub(crate) fn job<T: Send + 'static>(
 pub(crate) fn run(
     connection: &Connection,
     queue: &mut mpsc::Receiver<Message>,
-    published: &broadcast::Sender<Event>,
+    published: &broadcast::Sender<Arc<Event>>,
 ) -> anyhow::Result<()> {
     let mut messages = Vec::with_capacity(MAX_BATCH);
     while queue.blocking_recv_many(&mut messages, MAX_BATCH) > 0 {
@@ -101,7 +104,7 @@ pub(crate) fn run(
 fn run_batch(
     connection: &Connection,
     jobs: Vec<Job>,
-    published: &broadcast::Sender<Event>,
+    published: &broadcast::Sender<Arc<Event>>,
 ) -> anyhow::Result<()> {
     if jobs.is_empty() {
         return Ok(());
@@ -125,7 +128,7 @@ fn run_batch(
     if failure.is_none() {
         for event in tx.events {
             // Fails only when nobody is subscribed.
-            published.send(event).ok();
+            published.send(Arc::new(event)).ok();
         }
     } else if !connection.is_autocommit() {
         connection.execute_batch("ROLLBACK")?;

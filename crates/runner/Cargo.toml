@@ -25,6 +25,7 @@ tokio = { workspace = true, features = ["fs"] }
 tokio-util.workspace = true
 
 [dev-dependencies]
+huxflux-access.workspace = true
 huxflux-agents.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true

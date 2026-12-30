@@ -1,10 +1,7 @@
 use huxflux_kernel::{Error, MachineId, Result, SpoolId};
-use huxflux_protocol::{Hello, PROTOCOL_VERSION};
+use huxflux_protocol::{Hello, KnownHarness, PROTOCOL_VERSION};
 use serde::Serialize;
 use utoipa::ToSchema;
-
-pub(crate) const PAIRING_CODE_LIFETIME_MS: i64 = 10 * 60 * 1000;
-const MAX_NAME: usize = 100;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Machine {
@@ -14,12 +11,8 @@ pub struct Machine {
     /// Unix time in milliseconds. Missing until it connects for the first time.
     pub last_seen_at_ms: Option<i64>,
     pub version: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
-pub struct PairingCode {
-    pub code: String,
-    pub expires_at_ms: i64,
+    /// The coding agents it knows, as it last reported them.
+    pub harnesses: Vec<KnownHarness>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,14 +44,6 @@ pub(crate) fn check_protocol(hello: &Hello) -> Result<()> {
     ))
 }
 
-pub(crate) fn check_name(name: &str) -> Result<&str> {
-    let name = name.trim();
-    if name.is_empty() || name.chars().count() > MAX_NAME {
-        return Err(Error::invalid("invalid_name", format!("Use a name of 1 to {MAX_NAME} characters.")));
-    }
-    Ok(name)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,14 +71,6 @@ mod tests {
         for (spool, saved, newest, last_event, events_lost) in cases {
             assert_eq!(resume(spool, saved, &hello(same, newest)), Resume { last_event, events_lost });
         }
-    }
-
-    #[test]
-    fn names_are_trimmed_and_limited() {
-        assert_eq!(check_name(" laptop ").ok(), Some("laptop"));
-        assert!(check_name("  ").is_err());
-        assert!(check_name(&"å".repeat(100)).is_ok());
-        assert!(check_name(&"å".repeat(101)).is_err());
     }
 
     #[test]

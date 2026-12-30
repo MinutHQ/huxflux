@@ -1,0 +1,111 @@
+use std::sync::Arc;
+
+use axum::{Extension, Json, Router, extract::DefaultBodyLimit, middleware::from_fn_with_state};
+use huxflux_access::{Attempts, require_client};
+use huxflux_kernel::{Error, ErrorKind};
+use huxflux_machines::{Listener, Timing};
+use huxflux_web::{Failed, Problem, Web};
+use serde::Serialize;
+use tower_http::cors::CorsLayer;
+use utoipa::{
+    Modify, OpenApi, ToSchema,
+    openapi::{
+        ContentBuilder, Ref, ResponseBuilder,
+        security::{HttpAuthScheme, HttpBuilder, SecurityScheme},
+    },
+};
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::hub_events;
+
+/// A message to an agent can hold a long text, such as a log.
+const MAX_BODY: usize = 8 * 1024 * 1024;
+
+#[derive(OpenApi)]
+#[openapi(
+    info(title = "Huxflux hub", description = "Everything the official apps do goes through this API."),
+    security(("token" = [])),
+    components(schemas(Problem)),
+    modifiers(&Common)
+)]
+struct Description;
+
+struct Common;
+
+impl Modify for Common {
+    fn modify(&self, api: &mut utoipa::openapi::OpenApi) {
+        let token = SecurityScheme::Http(HttpBuilder::new().scheme(HttpAuthScheme::Bearer).build());
+        api.components.get_or_insert_default().add_security_scheme("token", token);
+    }
+}
+
+fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
+    let (closed, closed_api) = OpenApiRouter::with_openapi(Description::openapi())
+        .merge(huxflux_access::routes())
+        .merge(huxflux_machines::routes())
+        .merge(huxflux_workspaces::routes())
+        .merge(huxflux_agents::routes())
+        .merge(hub_events::routes())
+        .split_for_parts();
+    let (open, open_api) = OpenApiRouter::new()
+        .merge(huxflux_access::open_routes())
+        .merge(huxflux_machines::open_routes())
+        .routes(routes!(health))
+        .split_for_parts();
+    let mut api = closed_api.merge_from(open_api);
+    add_errors(&mut api);
+    (closed, open, api)
+}
+
+/// Any request can fail, and always in the same form.
+fn add_errors(api: &mut utoipa::openapi::OpenApi) {
+    let problem = ContentBuilder::new().schema(Some(Ref::from_schema_name("Problem"))).build();
+    let error = ResponseBuilder::new()
+        .description("An error, with a code that doesn't change")
+        .content("application/json", problem)
+        .build();
+    for path in api.paths.paths.values_mut() {
+        let methods = [&mut path.get, &mut path.post, &mut path.delete];
+        for operation in methods.into_iter().flatten() {
+            operation.responses.responses.insert("default".into(), error.clone().into());
+        }
+    }
+}
+
+/// The description of the API, in the `OpenAPI` format.
+pub fn openapi() -> anyhow::Result<String> {
+    Ok(described().2.to_pretty_json()?)
+}
+
+pub(crate) fn routes(web: Web, listener: Arc<dyn Listener>, timing: Timing) -> Router {
+    let (closed, open, api) = described();
+    let not_found =
+        async || Failed(Error::not_found("no_such_endpoint", "This hub has nothing at this address."));
+    let wrong_method = async || {
+        Failed(Error::new(ErrorKind::Invalid, "wrong_method", "This address doesn't support this method."))
+    };
+    closed
+        .route_layer(from_fn_with_state(web.clone(), require_client))
+        .merge(open)
+        .route("/v1/openapi.json", axum::routing::get(async move || Json(api)))
+        .merge(huxflux_machines::runner_routes(listener, timing))
+        .fallback(not_found)
+        .method_not_allowed_fallback(wrong_method)
+        .layer(Extension(Arc::new(Attempts::default())))
+        .layer(DefaultBodyLimit::max(MAX_BODY))
+        // Safe for any website, because a browser never adds a token by itself.
+        .layer(CorsLayer::permissive())
+        .with_state(web)
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct Health {
+    version: String,
+}
+
+/// Check that the hub answers.
+#[utoipa::path(get, path = "/v1/health", tag = "hub", security(()),
+    responses((status = 200, body = Health)))]
+async fn health() -> Json<Health> {
+    Json(Health { version: env!("CARGO_PKG_VERSION").into() })
+}

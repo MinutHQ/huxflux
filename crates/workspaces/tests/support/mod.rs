@@ -17,7 +17,9 @@ impl Listener for Reactions {
 }
 
 pub(crate) fn hub() -> Hub {
-    huxflux_testkit::hub(&[huxflux_machines::MIGRATIONS, huxflux_workspaces::MIGRATIONS], Reactions)
+    let migrations =
+        [huxflux_access::MIGRATIONS, huxflux_machines::MIGRATIONS, huxflux_workspaces::MIGRATIONS];
+    huxflux_testkit::hub(&migrations, Reactions)
 }
 
 pub(crate) const URL: &str = "https://example.com/app.git";

@@ -1,0 +1,34 @@
+//! Who may connect: pairing codes, and the apps that use the API.
+
+mod access_attempts;
+mod access_http;
+mod access_model;
+mod access_queries;
+mod access_secrets;
+mod access_store;
+mod commands {
+    pub(crate) mod add_client;
+    pub(crate) mod create_pairing_code;
+    pub(crate) mod pair_client;
+    pub(crate) mod remove_client;
+    pub(crate) mod use_pairing_code;
+}
+
+pub use access_attempts::Attempts;
+pub use access_http::{bearer, open_routes, require_client, routes};
+pub use access_model::{Client, Device, PairingCode};
+pub use access_queries::{authenticate_client, clients};
+pub use access_secrets::{hash_token, new_token};
+pub use commands::{
+    add_client::add_client,
+    create_pairing_code::create_pairing_code,
+    pair_client::pair_client,
+    remove_client::{CLIENT_REMOVED, remove_client},
+    use_pairing_code::use_pairing_code,
+};
+
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
+    feature: "access",
+    version: 1,
+    sql: include_str!("../migrations/0001_access.sql"),
+}];

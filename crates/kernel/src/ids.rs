@@ -93,7 +93,8 @@ ids! {
     CommandId = "cmd";
     /// Identifies a runner's on-disk event buffer, so the hub notices if it was lost.
     SpoolId = "spl";
-    TokenId = "tok";
+    /// An app or script that uses the hub's API.
+    ClientId = "cln";
 }
 
 #[cfg(test)]

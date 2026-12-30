@@ -1,23 +1,23 @@
-use huxflux_kernel::{AgentId, Result};
+use huxflux_kernel::{AgentId, Result, check_name};
 use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, authorize};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_workspaces::{NewWorkspace, create_workspace};
 
 use crate::{
-    agents_model::{AgentRecord, NewAgent, check_new},
+    agents_model::{AgentRecord, NewAgent},
     agents_store,
 };
 
 pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<Attempted<AgentId>> {
-    check_new(&new)?;
+    let name = check_name(&new.name)?.to_owned();
     if new.direct {
         caller.require_user()?;
     }
     let place = new.repository.map_or_else(|| "an empty folder".into(), |id| id.to_string());
     let attempt = Attempt {
         action: Action::StartWorker,
-        target: format!("{} on {} in {place} from {:?}: {}", new.harness, new.machine, new.base, new.name),
-        summary: format!("Start the worker \"{}\" with {}.", new.name.trim(), new.harness),
+        target: format!("{} on {} in {place} from {:?}: {name}", new.harness, new.machine, new.base),
+        summary: format!("Start the worker \"{name}\" with {}.", new.harness),
         passed_gates: Vec::new(),
     };
     match authorize(tx, caller, attempt)? {
@@ -33,7 +33,7 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
     let workspace = create_workspace(tx, new.machine, workspace)?;
     let agent = AgentRecord {
         id,
-        name: new.name.trim().to_owned(),
+        name,
         harness: new.harness,
         machine: new.machine,
         workspace,

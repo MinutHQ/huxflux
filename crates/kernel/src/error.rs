@@ -9,6 +9,8 @@ pub enum ErrorKind {
     Denied,
     NotFound,
     Conflict,
+    /// Too many attempts. Trying again later can work.
+    Limited,
     Internal,
 }
 

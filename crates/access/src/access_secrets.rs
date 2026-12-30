@@ -3,6 +3,8 @@ use std::fmt::Write;
 use huxflux_kernel::{Error, Result};
 use sha2::{Digest, Sha256};
 
+use crate::access_model::Device;
+
 /// 32 characters, without those that are easily confused: 0, O, 1 and I.
 const CODE_ALPHABET: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
@@ -19,9 +21,10 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// The prefix lets secret scanners recognise a leaked token.
-pub(crate) fn new_token() -> Result<String> {
-    Ok(format!("huxflux_machine_{}", hex(&random::<32>()?)))
+/// The start of a token lets secret scanners recognise one that leaked. Save only its hash.
+pub fn new_token(device: Device) -> Result<String> {
+    let kind = device.as_str();
+    Ok(format!("huxflux_{kind}_{}", hex(&random::<32>()?)))
 }
 
 pub(crate) fn new_code() -> Result<String> {
@@ -32,7 +35,7 @@ pub(crate) fn new_code() -> Result<String> {
     Ok(format!("{}-{}", half(), half()))
 }
 
-pub(crate) fn hash_token(token: &str) -> String {
+pub fn hash_token(token: &str) -> String {
     hex(&Sha256::digest(token))
 }
 

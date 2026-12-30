@@ -1,5 +1,5 @@
 use huxflux_kernel::{CommandId, MachineId, Result, SpoolId};
-use huxflux_protocol::RunnerCommand;
+use huxflux_protocol::{KnownHarness, RunnerCommand};
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
@@ -23,6 +23,7 @@ fn machine(row: &Row<'_>) -> rusqlite::Result<Machine> {
         connected: row.get("connected")?,
         last_seen_at_ms: row.get("last_seen_at_ms")?,
         version: row.get("version")?,
+        harnesses: serde_json::from_str(&row.get::<_, String>("harnesses")?).map_err(broken)?,
     })
 }
 
@@ -58,19 +59,14 @@ pub(crate) fn remove_machine(connection: &Connection, id: MachineId) -> Result<b
     Ok(connection.execute("DELETE FROM machines WHERE id = ?1", [id.to_string()])? > 0)
 }
 
-pub(crate) fn add_code(connection: &Connection, code_hash: &str, expires_at_ms: i64) -> Result<()> {
-    connection.execute(
-        "INSERT INTO machines_pairing_codes (code_hash, expires_at_ms) VALUES (?1, ?2)",
-        params![code_hash, expires_at_ms],
-    )?;
-    Ok(())
-}
-
-/// Also forgets every expired code.
-pub(crate) fn use_code(connection: &Connection, code_hash: &str, now: Timestamp) -> Result<bool> {
-    connection
-        .execute("DELETE FROM machines_pairing_codes WHERE expires_at_ms <= ?1", [now.as_millisecond()])?;
-    Ok(connection.execute("DELETE FROM machines_pairing_codes WHERE code_hash = ?1", [code_hash])? > 0)
+/// Whether they are different from the last ones.
+pub(crate) fn save_harnesses(
+    connection: &Connection,
+    id: MachineId,
+    harnesses: &[KnownHarness],
+) -> Result<bool> {
+    let sql = "UPDATE machines SET harnesses = ?2 WHERE id = ?1 AND harnesses <> ?2";
+    Ok(connection.execute(sql, params![id.to_string(), serde_json::to_string(harnesses)?])? > 0)
 }
 
 pub(crate) fn link(connection: &Connection, id: MachineId) -> Result<Option<Link>> {

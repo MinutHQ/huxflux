@@ -1,0 +1,55 @@
+//! A real hub on a free port, and a client that uses only HTTP.
+
+#![allow(dead_code, reason = "each test file uses its own part")]
+
+use std::{net::SocketAddr, path::PathBuf, time::Duration};
+
+use huxflux_hub::{Hub, Settings, local_token_file};
+use huxflux_testkit::Client;
+use reqwest::Method;
+use tempfile::TempDir;
+use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
+
+pub(crate) const SOON: Duration = Duration::from_secs(10);
+
+pub(crate) struct Running {
+    pub(crate) url: String,
+    stop: oneshot::Sender<()>,
+    ended: JoinHandle<anyhow::Result<()>>,
+}
+
+pub(crate) async fn start(home: PathBuf) -> Running {
+    let hub = Hub::open(Settings { home, listen: SocketAddr::from(([127, 0, 0, 1], 0)) }).await.unwrap();
+    let url = format!("http://{}", hub.address());
+    let (stop, stopped) = oneshot::channel();
+    let ended = tokio::spawn(hub.run(async { stopped.await.unwrap() }));
+    Running { url, stop, ended }
+}
+
+impl Running {
+    pub(crate) async fn end(self) {
+        self.stop.send(()).unwrap();
+        timeout(SOON, self.ended).await.expect("the hub should stop").unwrap().unwrap();
+    }
+}
+
+pub(crate) struct Home {
+    pub(crate) folder: TempDir,
+    pub(crate) hub: Running,
+    /// Has the token that the hub made for this computer.
+    pub(crate) client: Client,
+}
+
+pub(crate) async fn hub() -> Home {
+    let folder = TempDir::new().unwrap();
+    let hub = start(folder.path().into()).await;
+    let client = local_client(&hub, &folder).await;
+    Home { folder, hub, client }
+}
+
+pub(crate) async fn local_client(hub: &Running, folder: &TempDir) -> Client {
+    // Answered only once the token is there.
+    Client::new(&hub.url, None).request(Method::GET, "/v1/health").send().await.unwrap();
+    let token = tokio::fs::read_to_string(local_token_file(folder.path())).await.unwrap();
+    Client::new(&hub.url, Some(token))
+}

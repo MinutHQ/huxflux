@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use anyhow::{Context, ensure};
 use futures_util::{SinkExt, StreamExt};
-use huxflux_kernel::Service;
+use huxflux_kernel::{Service, Token};
 use huxflux_protocol::{HubMessage, RunnerMessage};
 use huxflux_runner::{Channel, Ended, Runner, Timing};
 use reqwest::{
@@ -10,7 +10,7 @@ use reqwest::{
     header::{CONNECTION, SEC_WEBSOCKET_ACCEPT, SEC_WEBSOCKET_KEY, SEC_WEBSOCKET_VERSION, UPGRADE},
 };
 use tokio::{
-    sync::mpsc,
+    sync::{mpsc, watch},
     time::{Instant, sleep, timeout},
 };
 use tokio_tungstenite::{
@@ -61,6 +61,11 @@ impl Link {
     ) -> anyhow::Result<Self> {
         let pairing = Pairing::prepare(settings, code, name).await?;
         Ok(Self { api: HubApi::new(settings.hub.clone())?, pairing })
+    }
+
+    /// This machine's token, also after it was paired again.
+    pub(crate) fn token(&self) -> watch::Receiver<Token> {
+        self.pairing.followed_token()
     }
 
     pub(crate) fn with(self, runner: Runner) -> LinkService {

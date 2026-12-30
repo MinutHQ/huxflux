@@ -8,8 +8,8 @@ use std::{
     time::Duration,
 };
 
-use huxflux_harness::{Added, Ended, Output, Session};
-use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId};
+use huxflux_harness::{Added, Ended, Message, Output, Session};
+use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
     AGENT_SETTINGS, AgentSettings, Outcome, StartTurn, TURN_ASKED, TURN_ENTRY, TURN_WITHDRAWN, TurnAsked,
     TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
@@ -26,6 +26,7 @@ use crate::{
     runner_agents::{Job, Known, not_running},
     runner_buffer::Write,
     runner_commands::{Tools, failure, lock},
+    runner_files::receive,
     runner_program::Program,
 };
 
@@ -44,6 +45,7 @@ pub(crate) struct Agent {
 struct Turn {
     id: TurnId,
     folder: PathBuf,
+    workspace: WorkspaceId,
     stop: CancellationToken,
     /// Set once it has been asked to stop. Then the program is ended.
     stop_by: Option<Instant>,
@@ -108,10 +110,12 @@ impl Agent {
     async fn begin(&mut self, job: Job) -> Result<()> {
         match job {
             Job::Start { command, start, stop } => return self.start(command, start, stop).await,
-            Job::Input { command, turn, text } => match self.session_for(turn) {
-                Ok(session) => {
+            Job::Input { command, turn, message } => match self.session_for(turn) {
+                Ok((session, workspace)) => {
+                    let tools = Arc::clone(&self.tools);
                     let result = Box::pin(async move {
-                        match session.add(command, &text).await? {
+                        let message = receive(&tools.setup, workspace, message).await?;
+                        match session.add(command, message).await? {
                             Added::ToThisTurn => Ok(()),
                             Added::TooLate => Err(not_running()),
                         }
@@ -121,7 +125,7 @@ impl Agent {
                 Err(error) => self.tools.reply(command, Err::<(), _>(error)).await?,
             },
             Job::Answer { command, turn, question, answer } => match self.session_for(turn) {
-                Ok(session) => {
+                Ok((session, _)) => {
                     let result = Box::pin(async move { session.answer(question, &answer).await });
                     self.request = Some(Request { command, result });
                 }
@@ -131,9 +135,11 @@ impl Agent {
         Ok(())
     }
 
-    fn session_for(&self, turn: TurnId) -> Result<Arc<Session>> {
+    fn session_for(&self, turn: TurnId) -> Result<(Arc<Session>, WorkspaceId)> {
         match (&self.turn, &self.open) {
-            (Some(current), Some(open)) if current.id == turn => Ok(Arc::clone(&open.session)),
+            (Some(current), Some(open)) if current.id == turn => {
+                Ok((Arc::clone(&open.session), current.workspace))
+            }
             _ => Err(not_running()),
         }
     }
@@ -143,11 +149,11 @@ impl Agent {
             biased;
             // Ends the program, if it was just starting.
             () = stop.cancelled() => Err(Error::conflict("stopped", "It was stopped before it started.")),
-            session = self.open(&start) => session,
+            opened = self.open(&start) => opened,
         };
         self.tell_settings().await?;
-        let session = match session {
-            Ok(session) => session,
+        let (session, message) = match session {
+            Ok(opened) => opened,
             Err(error) => {
                 self.forget(start.turn);
                 return self.tools.reply(command, Err::<(), _>(error)).await;
@@ -155,15 +161,14 @@ impl Agent {
         };
         let folder = PathBuf::from(&start.folder);
         self.tools.work.began(&folder, Timestamp::now());
-        self.turn = Some(Turn { id: start.turn, folder, stop, stop_by: None });
+        self.turn = Some(Turn { id: start.turn, folder, workspace: start.workspace, stop, stop_by: None });
         // Before the message, so that a crash here can't make the agent do it twice.
         let started = TurnStarted { session: Some(session.id().into()) };
         self.tools.buffer.add(Write::Started { command, turn: start.turn, started }).await?;
         self.tools.done(command).await?;
         self.tell_notice(start.turn).await?;
-        let message = start.message.text;
         let message = self.open.as_mut().map(|open| open.worded(message)).unwrap_or_default();
-        if let Err(error) = session.prompt(&message).await {
+        if let Err(error) = session.prompt(message).await {
             self.open = None;
             self.end(Outcome::Failed(failure(&error))).await?;
         }
@@ -171,7 +176,8 @@ impl Agent {
     }
 
     /// The program that is running, if it has this conversation. Otherwise a new one.
-    async fn open(&mut self, start: &StartTurn) -> Result<Arc<Session>> {
+    async fn open(&mut self, start: &StartTurn) -> Result<(Arc<Session>, Message)> {
+        let message = receive(&self.tools.setup, start.workspace, start.message.clone()).await?;
         if !self.open.as_ref().is_some_and(|open| open.fits(start)) {
             // The earlier program ends first.
             self.open = None;
@@ -179,7 +185,7 @@ impl Agent {
         }
         let Some(open) = &mut self.open else { return Err(not_running()) };
         open.apply(&start.settings).await?;
-        Ok(Arc::clone(&open.session))
+        Ok((Arc::clone(&open.session), message))
     }
 
     async fn tell_notice(&mut self, turn: TurnId) -> Result<()> {

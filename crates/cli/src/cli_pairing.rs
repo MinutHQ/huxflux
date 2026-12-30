@@ -1,8 +1,9 @@
 use std::{io::ErrorKind, path::PathBuf};
 
 use anyhow::{Context, bail};
+use huxflux_kernel::Token;
 use serde::{Deserialize, Serialize};
-use tokio::{fs, io::AsyncWriteExt};
+use tokio::{fs, io::AsyncWriteExt, sync::watch};
 use url::Url;
 
 use crate::{
@@ -16,6 +17,7 @@ pub(crate) struct Pairing {
     settings: Settings,
     name: String,
     saved: Saved,
+    token: watch::Sender<Token>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -39,16 +41,23 @@ impl Pairing {
             (None, Some(saved)) if is_same_hub(&saved.hub, &settings.hub) => saved,
             (None, _) => pair_locally(&settings, &name).await?,
         };
-        Ok(Self { settings, name, saved })
+        let token = watch::Sender::new(saved.token.clone().into());
+        Ok(Self { settings, name, saved, token })
     }
 
     pub(crate) fn token(&self) -> &str {
         &self.saved.token
     }
 
+    /// Follows `renew`.
+    pub(crate) fn followed_token(&self) -> watch::Receiver<Token> {
+        self.token.subscribe()
+    }
+
     /// For when the hub no longer knows this machine. Works only with a hub on this computer.
     pub(crate) async fn renew(&mut self) -> anyhow::Result<()> {
         self.saved = pair_locally(&self.settings, &self.name).await?;
+        self.token.send_replace(self.saved.token.clone().into());
         Ok(())
     }
 }

@@ -1,8 +1,9 @@
 use crate::support::{
-    activity, end, hub, load, message_state, next_start, ready_agent, say, start, working_agent,
+    activity, can_read, end, hub, load, message_state, next_start, ready_agent, say, start, working_agent,
 };
 use huxflux_agents::{Activity, is_active, transcript};
-use huxflux_kernel::{AgentId, EntryId, Token};
+use huxflux_files::Who;
+use huxflux_kernel::{AgentId, EntryId, FileHash, Token};
 use huxflux_machines::remove_machine;
 use huxflux_policy::Caller;
 use huxflux_protocol::{
@@ -55,6 +56,28 @@ async fn a_turn_the_hub_has_ended_is_stopped_on_the_machine() {
     runner.say(RUNNING, &Running { turns: vec![turn] }).await;
     let (_, stop) = runner.expect::<StopTurn>(STOP_TURN).await;
     assert_eq!(stop.turn, turn);
+}
+
+#[tokio::test]
+async fn images_from_an_agent_are_stored_as_files() {
+    let hub = hub();
+    let (agent, mut runner, turn) = working_agent(&hub).await;
+    let image = json!({ "type": "image", "mimeType": "image/gif", "data": "R0lGODlh" });
+    let not_an_image = json!({ "type": "image", "data": "%%%" });
+    let call = json!({ "title": "Look", "content": [{ "type": "content", "content": image }, not_an_image] });
+    let id = EntryId::generate();
+    for title in ["Look", "Looked"] {
+        let mut content = call.clone();
+        content["title"] = title.into();
+        runner.say(TURN_ENTRY, &TurnEntry { turn, id, kind: "tool_call".into(), content }).await;
+    }
+    let content = hub.read(move |c| transcript(c, agent, None, 1)).await[0].content.clone();
+    let hash = FileHash::of(b"GIF89a");
+    let file = json!({ "hash": hash, "size": 6, "media_type": "image/gif" });
+    let stored = json!({ "type": "image", "mimeType": "image/gif", "file": file });
+    let expected = json!([{ "type": "content", "content": stored }, not_an_image]);
+    assert_eq!((&content["title"], &content["content"]), (&json!("Looked"), &expected));
+    assert!(can_read(&hub, Who::User, hash).await);
 }
 
 #[tokio::test]

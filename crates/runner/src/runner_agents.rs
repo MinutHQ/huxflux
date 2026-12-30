@@ -7,7 +7,7 @@ use std::{
 };
 
 use huxflux_kernel::{AgentId, CommandId, Error, RequestId, Result, TurnId};
-use huxflux_protocol::StartTurn;
+use huxflux_protocol::{Input, StartTurn};
 use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -21,7 +21,7 @@ const JOBS: usize = 64;
 
 pub(crate) enum Job {
     Start { command: CommandId, start: StartTurn, stop: CancellationToken },
-    Input { command: CommandId, turn: TurnId, text: String },
+    Input { command: CommandId, turn: TurnId, message: Input },
     Answer { command: CommandId, turn: TurnId, question: RequestId, answer: Value },
 }
 

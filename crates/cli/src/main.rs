@@ -48,7 +48,7 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
         }
         Command::Runner { code, name } => {
             let link = Link::prepare(&settings, code, name).await?;
-            let (runner, buffer) = Runner::open(settings.runner()?)?;
+            let (runner, buffer) = Runner::open(settings.runner(link.token())?)?;
             println!("ready");
             let link = link.with(runner);
             Supervisor::new(GRACE).with(buffer).with(link).run(stop_requested(has_parent)).await

@@ -2,14 +2,15 @@
 
 use std::{collections::BTreeMap, pin::pin, sync::Arc};
 
-use huxflux_harness::{Harness, Output, Session, Start, ToolServer, ToolsAs};
+use huxflux_harness::{Harness, Message, Output, Session, Start, ToolServer, ToolsAs};
 use huxflux_kernel::Result;
 use huxflux_protocol::StartTurn;
 use serde_json::Value;
-use tokio::sync::mpsc;
+use tokio::{fs, sync::mpsc};
 
 use crate::{
     runner_commands::Tools,
+    runner_files::files_folder,
     runner_hux::{HINT, Socket, takes_hint},
     runner_tools::tool_server,
 };
@@ -39,8 +40,15 @@ impl Program {
             server = None;
         }
         let gets_server = server.is_some();
-        let options =
-            Start { folder: start.folder.clone().into(), session: start.session.clone(), tools: server };
+        // Also when it is still empty, because a program can't be told about it later.
+        let files = files_folder(&tools.setup.home, start.workspace);
+        fs::create_dir_all(&files).await?;
+        let options = Start {
+            folder: start.folder.clone().into(),
+            more_folders: vec![files],
+            session: start.session.clone(),
+            tools: server,
+        };
         let (session, outputs) = Session::start(&harness, options).await?;
         if gets_server && session.takes_tools() {
             commands = None;
@@ -86,12 +94,12 @@ impl Program {
     }
 
     /// The user's message as the agent gets it.
-    pub(crate) fn worded(&mut self, message: String) -> String {
-        if self.commands.is_none() || self.knows_commands || !takes_hint(&message) {
-            return message;
+    pub(crate) fn worded(&mut self, mut message: Message) -> Message {
+        if self.commands.is_some() && !self.knows_commands && takes_hint(&message.text) {
+            self.knows_commands = true;
+            message.text = format!("{}\n\n{HINT}", message.text).trim_start().into();
         }
-        self.knows_commands = true;
-        format!("{message}\n\n{HINT}")
+        message
     }
 }
 

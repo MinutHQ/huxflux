@@ -37,8 +37,10 @@ tokio-util.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
+futures-util.workspace = true
 huxflux-access.workspace = true
 huxflux-agents.workspace = true
+huxflux-files.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-store.workspace = true

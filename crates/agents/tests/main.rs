@@ -7,6 +7,7 @@ mod answer_question;
 mod any_order;
 mod cancel_message;
 mod create_agent;
+mod fetch_file;
 mod reactions;
 mod send_message;
 mod set_settings;

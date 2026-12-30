@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use huxflux_kernel::{AgentId, EntryId, RepositoryId, RequestId, TurnId, WorkspaceId};
+use huxflux_kernel::{AgentId, EntryId, FileHash, RepositoryId, RequestId, TurnId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -13,6 +13,7 @@ pub const START_TURN: &str = "start_turn";
 pub const SEND_INPUT: &str = "send_input";
 pub const ANSWER: &str = "answer";
 pub const STOP_TURN: &str = "stop_turn";
+pub const FETCH_FILE: &str = "fetch_file";
 
 pub const TURN_ENTRY: &str = "turn.entry";
 pub const TURN_TEXT: &str = "turn.text";
@@ -105,6 +106,7 @@ pub struct StartTurn {
     pub turn: TurnId,
     pub agent: AgentId,
     pub harness: String,
+    pub workspace: WorkspaceId,
     pub folder: String,
     /// The harness's own conversation to continue.
     pub session: Option<String>,
@@ -121,6 +123,27 @@ pub struct StartTurn {
 pub struct Input {
     pub id: EntryId,
     pub text: String,
+    /// The machine downloads them from the hub.
+    #[serde(default)]
+    pub files: Vec<Attachment>,
+}
+
+/// A file in the hub's storage, with the name it has here.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Attachment {
+    pub hash: FileHash,
+    pub name: String,
+    pub size: u64,
+    /// Set only for images that are safe to show.
+    pub media_type: Option<String>,
+}
+
+/// Upload a file from a workspace to the hub. The result is an `Attachment`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FetchFile {
+    pub workspace: WorkspaceId,
+    /// From the workspace's folder, or absolute. It must be a file that belongs to the workspace.
+    pub path: String,
 }
 
 /// Content of `command.done` for `start_turn`.

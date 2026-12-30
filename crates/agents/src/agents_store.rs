@@ -187,14 +187,15 @@ pub(crate) fn set_stop_command(connection: &Connection, turn: TurnId, command: C
 
 pub(crate) fn add_message(connection: &Connection, message: &Message, key: Option<&str>) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents_messages (id, agent, author, approval, text, send_key, sent_at_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO agents_messages (id, agent, author, approval, text, files, send_key, sent_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
             message.id.to_string(),
             message.agent.to_string(),
             message.author.map(|id| id.to_string()),
             message.approval.map(|id| id.to_string()),
             message.text,
+            serde_json::to_string(&message.files)?,
             key,
             message.sent_at_ms,
         ],
@@ -353,7 +354,8 @@ pub(crate) fn entries(
                        json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))
                     FROM agents_entry_text t WHERE t.entry = e.id HAVING count(*) > 0),
                    e.content,
-                   json_object('text', m.text, 'author', m.author, 'approval', m.approval)
+                   json_object('text', m.text, 'files', json(m.files), 'author', m.author,
+                       'approval', m.approval)
                ) AS content
                FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id
                WHERE e.agent = ?1 AND (?2 IS NULL OR e.position < ?2) ORDER BY e.position DESC LIMIT ?3";

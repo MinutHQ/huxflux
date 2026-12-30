@@ -37,11 +37,14 @@ pub(crate) fn initialize() -> Value {
 
 /// What the agent can do, from its answer to `initialize`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "each says something else")]
 pub(crate) struct Abilities {
     /// The method that continues an earlier conversation.
     pub(crate) continue_with: Option<&'static str>,
     pub(crate) steer: bool,
     pub(crate) mcp_http: bool,
+    pub(crate) images: bool,
+    pub(crate) more_folders: bool,
 }
 
 pub(crate) fn abilities(answer: &Value) -> Abilities {
@@ -56,11 +59,9 @@ pub(crate) fn abilities(answer: &Value) -> Abilities {
         },
         steer: has("/_meta/steering/supported"),
         mcp_http: has("/agentCapabilities/mcpCapabilities/http"),
+        images: has("/agentCapabilities/promptCapabilities/image"),
+        more_folders: has("/agentCapabilities/sessionCapabilities/additionalDirectories"),
     }
-}
-
-pub(crate) fn text(text: &str) -> Value {
-    json!([{ "type": "text", "text": text }])
 }
 
 #[cfg(test)]
@@ -72,22 +73,44 @@ mod tests {
         let pi = json!({
             "_meta": { "steering": { "supported": true } },
             "agentCapabilities": { "loadSession": true, "sessionCapabilities": { "list": {}, "close": {} },
-                "mcpCapabilities": { "http": false } },
+                "mcpCapabilities": { "http": false }, "promptCapabilities": { "image": true } },
         });
         assert_eq!(
             abilities(&pi),
-            Abilities { continue_with: Some("session/load"), steer: true, mcp_http: false }
+            Abilities {
+                continue_with: Some("session/load"),
+                steer: true,
+                mcp_http: false,
+                images: true,
+                more_folders: false
+            }
         );
         let claude = json!({
             "_meta": { "steering": { "supported": true } },
-            "agentCapabilities": { "loadSession": true, "sessionCapabilities": { "resume": {} },
+            "agentCapabilities": { "loadSession": true, "promptCapabilities": { "image": true },
+                "sessionCapabilities": { "additionalDirectories": {}, "resume": {} },
                 "mcpCapabilities": { "http": true, "sse": true } },
         });
         assert_eq!(
             abilities(&claude),
-            Abilities { continue_with: Some("session/resume"), steer: true, mcp_http: true }
+            Abilities {
+                continue_with: Some("session/resume"),
+                steer: true,
+                mcp_http: true,
+                images: true,
+                more_folders: true
+            }
         );
         let least = json!({ "protocolVersion": 1, "agentCapabilities": { "loadSession": false } });
-        assert_eq!(abilities(&least), Abilities { continue_with: None, steer: false, mcp_http: false });
+        assert_eq!(
+            abilities(&least),
+            Abilities {
+                continue_with: None,
+                steer: false,
+                mcp_http: false,
+                images: false,
+                more_folders: false
+            }
+        );
     }
 }

@@ -1,15 +1,19 @@
 use std::collections::BTreeMap;
 
 use huxflux_kernel::{
-    AgentId, EntryId, Error, MachineId, RepositoryId, RequestId, Result, TurnId, WorkspaceId,
+    AgentId, EntryId, Error, FetchId, FileHash, MachineId, RepositoryId, RequestId, Result, TurnId,
+    WorkspaceId,
 };
 use huxflux_policy::Caller;
-use huxflux_protocol::Failure;
+use huxflux_protocol::{Attachment, Failure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
 use crate::agents_turn::TurnState;
+
+pub(crate) const MAX_FILES: usize = 20;
+const MAX_FILE_NAME: usize = 255;
 
 /// What an agent is doing. Clients show this and never work it out themselves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -91,12 +95,32 @@ pub enum Delivery {
 
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 pub struct NewMessage {
+    /// Can be empty if there are files.
     pub text: String,
+    /// At most 20, uploaded before.
+    #[serde(default)]
+    pub files: Vec<NewAttachment>,
     #[serde(default)]
     pub delivery: Delivery,
     /// Sending again with the same key does nothing. Over HTTP, `Idempotency-Key` does this for every command.
     #[serde(skip)]
     pub key: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, ToSchema)]
+pub struct NewAttachment {
+    pub hash: FileHash,
+    pub name: String,
+}
+
+/// A file from the agent's machine. It is still on its way if it has neither a `file` nor a `failure`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct AgentFile {
+    pub id: FetchId,
+    pub agent: AgentId,
+    pub path: String,
+    pub file: Option<Attachment>,
+    pub failure: Option<Failure>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -132,6 +156,7 @@ pub struct Message {
     /// Set when the hub wrote this, to pass on your answer to that request. These are not the user's own words.
     pub approval: Option<RequestId>,
     pub text: String,
+    pub files: Vec<Attachment>,
     pub state: MessageState,
     pub sent_at_ms: i64,
     /// The turn it is on its way to.
@@ -215,11 +240,24 @@ pub(crate) fn agent_not_found() -> Error {
     Error::not_found("agent_not_found", "There is no such agent.")
 }
 
-pub(crate) fn check_text(text: &str) -> Result<()> {
-    if text.trim().is_empty() {
+pub(crate) fn check_content(text: &str, files: usize) -> Result<()> {
+    if text.trim().is_empty() && files == 0 {
         return Err(Error::invalid("empty_message", "Write a message first."));
     }
     Ok(())
+}
+
+/// Only what no system could use as a name. The machine makes a safe one for its own folder.
+pub(crate) fn check_file_name(name: &str) -> Result<&str> {
+    let name = name.trim();
+    let is_wrong = name.is_empty()
+        || name.len() > MAX_FILE_NAME
+        || name.chars().any(|c| c.is_control() || matches!(c, '/' | '\\'));
+    if is_wrong {
+        let text = format!("Give each file a name of at most {MAX_FILE_NAME} bytes, without folders.");
+        return Err(Error::invalid("invalid_file_name", text));
+    }
+    Ok(name)
 }
 
 #[cfg(test)]
@@ -236,6 +274,21 @@ mod tests {
             assert_eq!(activity(Some(state), false), offline, "{state:?}");
         }
         assert_eq!(activity(None, false), Activity::Idle);
+    }
+
+    #[test]
+    fn a_message_needs_text_or_a_file() {
+        assert!(check_content(" \n", 0).is_err());
+        assert!(check_content("", 1).is_ok());
+        assert!(check_content("hi", 0).is_ok());
+    }
+
+    #[test]
+    fn a_file_name_is_not_a_path() {
+        assert_eq!(check_file_name(" 写真 1.png ").ok(), Some("写真 1.png"));
+        for wrong in ["", " ", "a/b", "..\\b", "a\nb", &"x".repeat(256)] {
+            assert!(check_file_name(wrong).is_err(), "{wrong:?}");
+        }
     }
 
     #[test]

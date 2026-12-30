@@ -13,7 +13,7 @@ use huxflux_agents::{
 use huxflux_harness::{Harness, Harnesses, ToolsAs};
 use huxflux_kernel::{AgentId, EntryId, MachineId, RepositoryId, Result, Supervisor};
 use huxflux_policy::{Attempted, Caller};
-use huxflux_runner::{Channel, Ended, Runner, Setup, Timing};
+use huxflux_runner::{Channel, Ended, FileServer, Runner, Setup, Timing};
 use huxflux_testkit::{
     Hub,
     fake_agent::{ARGUMENTS, SWITCH},
@@ -24,6 +24,7 @@ use huxflux_workspaces::{
 use tempfile::TempDir;
 use tokio::{
     process::Command,
+    sync::watch,
     task::JoinHandle,
     time::{sleep, timeout},
 };
@@ -92,14 +93,19 @@ impl Machine {
             huxflux_policy::MIGRATIONS,
             huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
+            huxflux_files::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
             huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
         ];
-        let hub = huxflux_testkit::hub(&migrations, AgentsListener);
-        let id = hub.pair().await;
+        let hub = huxflux_testkit::hub_with_files(&migrations, |files| AgentsListener::new(files.clone()));
+        let (id, token) = hub.pair_with_token().await;
         let files = TempDir::new().unwrap();
         let mut setup = setup(files.path(), quirks);
+        let token = watch::Sender::new(token.into()).subscribe();
+        // Nothing answers there, unless a test puts something else here.
+        let nowhere = "http://127.0.0.1:9".into();
+        setup.files = Some(FileServer { http: reqwest::Client::new(), hub: nowhere, token });
         change(&mut setup);
         let process = Process::start(setup.clone());
         let connection = connect(&hub, id, &process.runner);
@@ -155,7 +161,7 @@ impl Machine {
     }
 
     pub(crate) async fn send(&self, to: AgentId, text: &str, delivery: Delivery) -> EntryId {
-        let new = NewMessage { text: text.into(), delivery, key: None };
+        let new = NewMessage { text: text.into(), delivery, ..NewMessage::default() };
         self.hub.write(move |tx| send_message(tx, Caller::User, to, new)).await.unwrap()
     }
 

@@ -1,5 +1,6 @@
 //! Starting, changing and ending turns, and moving messages from the queue into them.
 
+use huxflux_files::stop_using;
 use huxflux_kernel::{AgentId, Error, Result, TurnId};
 use huxflux_machines::send_command;
 use huxflux_protocol::{Failure, Input, SEND_INPUT, START_TURN, SendInput, StartTurn};
@@ -42,9 +43,13 @@ fn send_into_turn(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message) -> Re
     if matches!(turn.state, TurnState::Queued | TurnState::Stopping) {
         return Ok(());
     }
-    let input = SendInput { turn: turn.id, message: Input { id: message.id, text: message.text.clone() } };
+    let input = SendInput { turn: turn.id, message: input(message.clone()) };
     let command = send_command(tx, agent.machine, SEND_INPUT, serde_json::to_value(input)?)?;
     agents_store::send_into(tx.connection(), message.id, turn.id, Some(command))
+}
+
+fn input(message: Message) -> Input {
+    Input { id: message.id, text: message.text, files: message.files }
 }
 
 /// The only way a turn changes. When it ends, the next message in the queue starts a new one.
@@ -103,11 +108,12 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
         turn: turn.id,
         agent: agent.id,
         harness: agent.harness.clone(),
+        workspace: agent.workspace,
         folder,
         session: agent.session.clone(),
         settings: agent.settings.clone(),
         tools: tool_names(tx.connection(), agent.id)?,
-        message: Input { id: message.id, text: message.text },
+        message: input(message),
     };
     let command = send_command(tx, agent.machine, START_TURN, serde_json::to_value(start)?)?;
     agents_store::set_start_command(tx.connection(), turn.id, command)?;
@@ -137,6 +143,9 @@ pub(crate) fn deliver(tx: &mut Tx<'_>, message: &Message, turn: TurnId) -> Resul
 
 pub(crate) fn set_message_state(tx: &mut Tx<'_>, message: &Message, state: MessageState) -> Result<()> {
     agents_store::save_message_state(tx.connection(), message.id, state)?;
+    if state == MessageState::Cancelled {
+        stop_using(tx, &message.id.to_string())?;
+    }
     tx.publish(NewEvent {
         topic: format!("agent:{}", message.agent),
         kind: "message.changed",

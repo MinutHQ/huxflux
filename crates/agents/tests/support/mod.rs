@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use huxflux_agents::{
     Activity, Agent, AgentsListener, Delivery, NewAgent, NewMessage, agent, create_agent, send_message,
 };
-use huxflux_kernel::{AgentId, CommandId, EntryId, MachineId, Result, TurnId};
+use huxflux_files::{Who, save_file, use_file};
+use huxflux_kernel::{AgentId, CommandId, EntryId, FileHash, MachineId, Result, TurnId};
 use huxflux_policy::{Attempted, Caller, Subject};
 use huxflux_protocol::{
     Outcome, PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, TURN_ENDED, TurnEnded, TurnStarted,
@@ -16,11 +17,12 @@ pub(crate) fn hub() -> Hub {
         huxflux_policy::MIGRATIONS,
         huxflux_access::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
+        huxflux_files::MIGRATIONS,
         huxflux_workspaces::MIGRATIONS,
         huxflux_tools::MIGRATIONS,
         huxflux_agents::MIGRATIONS,
     ];
-    huxflux_testkit::hub(&migrations, AgentsListener)
+    huxflux_testkit::hub_with_files(&migrations, |files| AgentsListener::new(files.clone()))
 }
 
 pub(crate) fn as_agent(agent: AgentId) -> Caller {
@@ -96,8 +98,19 @@ pub(crate) async fn send(
     text: &str,
     delivery: Delivery,
 ) -> Result<EntryId> {
-    let new = NewMessage { text: text.into(), delivery, key: None };
+    let new = NewMessage { text: text.into(), delivery, ..NewMessage::default() };
     hub.write(move |tx| send_message(tx, caller, to, new)).await
+}
+
+/// Puts a file into the hub's storage, as if this one had uploaded it.
+pub(crate) async fn upload(hub: &Hub, content: &'static [u8], by: Who) -> FileHash {
+    let files = hub.files.clone();
+    hub.write(move |tx| save_file(tx, &files, content, by, "upload")).await.unwrap().hash
+}
+
+/// Whether this one may download it.
+pub(crate) async fn can_read(hub: &Hub, who: Who, hash: FileHash) -> bool {
+    hub.write(move |tx| use_file(tx, who, hash, &[], "test").map(drop)).await.is_ok()
 }
 
 pub(crate) async fn load(hub: &Hub, id: AgentId) -> Agent {

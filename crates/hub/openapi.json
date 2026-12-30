@@ -117,6 +117,95 @@
         }
       }
     },
+    "/v1/agents/{id}/files": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List the files that you asked for, newest first.",
+        "operationId": "get_files",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_AgentFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get a file from the agent's machine, such as a report it wrote.",
+        "description": "The event `agent.file_changed` says when it is here. Download it with its hash from `/v1/files`.",
+        "operationId": "fetch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GetFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_FetchId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/messages": {
       "post": {
         "tags": [
@@ -647,6 +736,63 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/files/{hash}": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Download a file, or a part of it with `Range`.",
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FileHash"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The name to save it under.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The part that `Range` asked for"
           },
           "default": {
             "description": "An error, with a code that doesn't change",
@@ -1201,6 +1347,114 @@
         }
       }
     },
+    "/v1/uploads": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Start uploads, or find out how to continue them.",
+        "description": "Files are known by the SHA-256 of their content. What the hub already has from you needs no upload.",
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartUploads"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Uploads"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/uploads/{hash}": {
+      "put": {
+        "tags": [
+          "files"
+        ],
+        "summary": "Send the next part of a file.",
+        "description": "Put its place in `Content-Range`, such as `bytes 0-99/250`. Leave that out to send the whole file.",
+        "operationId": "send_part",
+        "parameters": [
+          {
+            "name": "hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FileHash"
+            }
+          },
+          {
+            "name": "content-range",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces": {
       "get": {
         "tags": [
@@ -1592,6 +1846,46 @@
           }
         }
       },
+      "AgentFile": {
+        "type": "object",
+        "description": "A file from the agent's machine. It is still on its way if it has neither a `file` nor a `failure`.",
+        "required": [
+          "id",
+          "agent",
+          "path"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Attachment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/FetchId"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
       "AgentId": {
         "type": "string",
         "pattern": "^agt_[0-9a-f]{32}$"
@@ -1602,6 +1896,35 @@
           "approve",
           "decline"
         ]
+      },
+      "Attachment": {
+        "type": "object",
+        "description": "A file in the hub's storage, with the name it has here.",
+        "required": [
+          "hash",
+          "name",
+          "size"
+        ],
+        "properties": {
+          "hash": {
+            "$ref": "#/components/schemas/FileHash"
+          },
+          "media_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set only for images that are safe to show."
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
       },
       "Change": {
         "allOf": [
@@ -1842,6 +2165,19 @@
           }
         }
       },
+      "Created_FetchId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^fch_[0-9a-f]{32}$"
+          }
+        }
+      },
       "Created_MergeId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -1970,6 +2306,43 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "FetchId": {
+        "type": "string",
+        "pattern": "^fch_[0-9a-f]{32}$"
+      },
+      "FileHash": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "FileToUpload": {
+        "type": "object",
+        "required": [
+          "hash",
+          "size"
+        ],
+        "properties": {
+          "hash": {
+            "$ref": "#/components/schemas/FileHash"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "GetFile": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "From the agent's folder, or absolute. Files outside its workspace are refused."
           }
         }
       },
@@ -2252,6 +2625,7 @@
           "id",
           "agent",
           "text",
+          "files",
           "state",
           "sent_at_ms"
         ],
@@ -2280,6 +2654,12 @@
                 "type": "null"
               }
             ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
           },
           "id": {
             "$ref": "#/components/schemas/EntryId"
@@ -2364,6 +2744,21 @@
           }
         }
       },
+      "NewAttachment": {
+        "type": "object",
+        "required": [
+          "hash",
+          "name"
+        ],
+        "properties": {
+          "hash": {
+            "$ref": "#/components/schemas/FileHash"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "NewCode": {
         "type": "object",
         "required": [
@@ -2426,8 +2821,16 @@
           "delivery": {
             "$ref": "#/components/schemas/Delivery"
           },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewAttachment"
+            },
+            "description": "At most 20, uploaded before."
+          },
           "text": {
-            "type": "string"
+            "type": "string",
+            "description": "Can be empty if there are files."
           }
         }
       },
@@ -3028,6 +3431,65 @@
           }
         }
       },
+      "Snapshot_Vec_AgentFile": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A file from the agent's machine. It is still on its way if it has neither a `file` nor a `failure`.",
+              "required": [
+                "id",
+                "agent",
+                "path"
+              ],
+              "properties": {
+                "agent": {
+                  "$ref": "#/components/schemas/AgentId"
+                },
+                "failure": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Failure"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "file": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Attachment"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "$ref": "#/components/schemas/FetchId"
+                },
+                "path": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Client": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -3348,6 +3810,7 @@
                 "id",
                 "agent",
                 "text",
+                "files",
                 "state",
                 "sent_at_ms"
               ],
@@ -3376,6 +3839,12 @@
                       "type": "null"
                     }
                   ]
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attachment"
+                  }
                 },
                 "id": {
                   "$ref": "#/components/schemas/EntryId"
@@ -3823,6 +4292,21 @@
           }
         }
       },
+      "StartUploads": {
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileToUpload"
+            },
+            "description": "At most 100."
+          }
+        }
+      },
       "Terms": {
         "type": "object",
         "properties": {
@@ -3849,6 +4333,56 @@
       "TurnId": {
         "type": "string",
         "pattern": "^trn_[0-9a-f]{32}$"
+      },
+      "Upload": {
+        "type": "object",
+        "required": [
+          "hash",
+          "size",
+          "received",
+          "present"
+        ],
+        "properties": {
+          "hash": {
+            "$ref": "#/components/schemas/FileHash"
+          },
+          "present": {
+            "type": "boolean",
+            "description": "The file is complete, so there is nothing left to send."
+          },
+          "received": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The next part starts at this byte.",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Uploads": {
+        "type": "object",
+        "required": [
+          "files",
+          "max_part"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Upload"
+            },
+            "description": "In the order of the request."
+          },
+          "max_part": {
+            "type": "integer",
+            "description": "The most bytes to send in one part.",
+            "minimum": 0
+          }
+        }
       },
       "Work": {
         "type": "object",

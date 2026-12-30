@@ -9,9 +9,9 @@ use anyhow::Context;
 use huxflux_harness::{Harness, Harnesses};
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result};
 use huxflux_protocol::{
-    ANSWER, FOLLOW_CHANGES, Failure, GiveAnswer, HARNESSES, KnownHarness, KnownHarnesses, MERGE,
-    PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RemoveWorkspace, RunnerCommand, SEND_INPUT,
-    START_TURN, STOP_TURN, SendInput, StopTurn,
+    ANSWER, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES, KnownHarness,
+    KnownHarnesses, MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RemoveWorkspace, RunnerCommand,
+    SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
 };
 use huxflux_watcher::Watcher;
 use serde::{Serialize, de::DeserializeOwned};
@@ -20,6 +20,7 @@ use serde_json::Value;
 use crate::{
     runner_agents::{Agents, Job},
     runner_buffer::{Buffer, BufferService, Write},
+    runner_files::{FileServer, share},
     runner_hux::{Hux, prepare},
     runner_work::Work,
     runner_workspaces::Workspaces,
@@ -36,6 +37,8 @@ pub struct Setup {
     pub tools_url: Option<String>,
     /// For agents that get those tools as commands.
     pub hux: Option<Hux>,
+    /// For files that are sent to agents or that the user gets from them.
+    pub files: Option<FileServer>,
     /// Where an agent is, by harness name, if it isn't in `path`.
     pub programs: BTreeMap<String, PathBuf>,
     /// An agent's program is ended after this long without work. Its conversation continues later.
@@ -56,6 +59,7 @@ impl Setup {
             harnesses,
             tools_url: None,
             hux: None,
+            files: None,
             programs: BTreeMap::new(),
             idle: Duration::from_mins(10),
             grace: Duration::from_secs(10),
@@ -214,10 +218,15 @@ impl Runner {
                 let (merge, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
                 self.in_background(id, async move { workspaces.merge(merge).await });
             }
+            FETCH_FILE => {
+                let fetch: FetchFile = content(&kind, data)?;
+                let runner = self.clone();
+                self.in_background(id, async move { runner.fetch_file(fetch).await });
+            }
             START_TURN => self.agents.start(id, content(&kind, data)?)?,
             SEND_INPUT => {
                 let SendInput { turn, message } = content(&kind, data)?;
-                self.agents.pass(turn, Job::Input { command: id, turn, text: message.text })?;
+                self.agents.pass(turn, Job::Input { command: id, turn, message })?;
             }
             ANSWER => {
                 let GiveAnswer { turn, question, answer } = content(&kind, data)?;
@@ -241,6 +250,12 @@ impl Runner {
             self.agents.leave(&known.folder)?;
         }
         self.workspaces.remove(remove).await
+    }
+
+    async fn fetch_file(&self, fetch: FetchFile) -> Result<Attachment> {
+        let known = self.workspaces.known(fetch.workspace).await?;
+        let known = known.ok_or_else(|| Error::not_found("no_workspace", "The workspace is gone."))?;
+        share(&self.tools.setup, &known.folder, &fetch).await
     }
 
     fn in_background<T: Serialize + Send>(

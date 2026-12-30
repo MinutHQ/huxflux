@@ -83,6 +83,8 @@ ids! {
     /// One item in an agent's transcript.
     EntryId = "ent";
     RequestId = "req";
+    /// A file that the user wants from an agent's machine.
+    FetchId = "fch";
     ProjectId = "prj";
     /// Extra permission the user gave an agent in conversation.
     GrantId = "grt";

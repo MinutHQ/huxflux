@@ -1,0 +1,25 @@
+//! Files in messages: uploads that can continue, storage by content, and safe downloads.
+
+mod commands {
+    pub(crate) mod add_part;
+    pub(crate) mod remove_unused;
+    pub(crate) mod save_file;
+    pub(crate) mod start_upload;
+    pub(crate) mod stop_using;
+    pub(crate) mod use_file;
+}
+mod files_disk;
+mod files_http;
+mod files_model;
+mod files_store;
+
+pub use commands::{save_file::save_file, stop_using::stop_using, use_file::use_file};
+pub use files_disk::Files;
+pub use files_http::routes;
+pub use files_model::{Limits, StoredFile, Upload, Who};
+
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
+    feature: "files",
+    version: 1,
+    sql: include_str!("../migrations/0001_files.sql"),
+}];

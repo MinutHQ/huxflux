@@ -1,10 +1,12 @@
+use huxflux_files::Who;
 use huxflux_kernel::{AgentId, EntryId, Error, Result};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
 use crate::{
+    agents_files::attach,
     agents_flow::add_message,
-    agents_model::{Message, MessageState, NewMessage, agent_not_found, check_can_message, check_text},
+    agents_model::{Message, MessageState, NewMessage, agent_not_found, check_can_message, check_content},
     agents_queries::has_workspace,
     agents_store,
 };
@@ -17,12 +19,14 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         Caller::Agent(subject) => Some(subject.agent),
     };
     let sender = author.map(|id| agents_store::agent(tx.connection(), id)).transpose()?.flatten();
-    check_can_message(caller, &agent, sender.and_then(|sender| sender.started_by))?;
-    check_text(&new.text)?;
+    check_can_message(caller, &agent, sender.as_ref().and_then(|sender| sender.started_by))?;
+    check_content(&new.text, new.files.len())?;
     if let Some(key) = &new.key
         && let Some(sent) = agents_store::message_with_key(tx.connection(), to, key)?
     {
-        return if sent.text == new.text && sent.author == author {
+        let has_same_files =
+            sent.files.iter().map(|file| file.hash).eq(new.files.iter().map(|file| file.hash));
+        return if sent.text == new.text && has_same_files && sent.author == author {
             Ok(sent.id)
         } else {
             Err(Error::conflict("key_reused", "Another message was sent with this key."))
@@ -32,12 +36,17 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         return Err(Error::conflict("no_workspace", "The agent has no workspace to work in."));
     }
 
+    let id = EntryId::generate();
+    let owner = sender.map_or(Who::User, |sender| Who::Machine(sender.machine));
+    let readers = [Who::Machine(agent.machine), Who::User];
+    let files = attach(tx, new.files, owner, &readers, &id.to_string())?;
     let message = Message {
-        id: EntryId::generate(),
+        id,
         agent: to,
         author,
         approval: None,
         text: new.text,
+        files,
         state: MessageState::Waiting,
         sent_at_ms: tx.now().as_millisecond(),
         turn: None,

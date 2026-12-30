@@ -3,12 +3,14 @@
 mod acp_connection;
 mod acp_messages;
 mod harness_definition;
+mod harness_message;
 mod harness_opening;
 mod harness_question;
 mod harness_session;
 mod harness_transcript;
 
 pub use harness_definition::{Harness, Harnesses, ToolsAs, Uses};
+pub use harness_message::{AttachedFile, Message};
 pub use harness_opening::{Start, ToolServer};
 pub use harness_session::{Added, Session};
 pub use harness_transcript::{Ended, Output};

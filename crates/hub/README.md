@@ -13,6 +13,7 @@ Puts the features together, serves the API, and starts and stops everything. It 
 | `/v1/clients/pair`, `/v1/machines/pair`, `/v1/health`, `/v1/openapi.json` | Anyone |
 | `/v1/runner` | Machines, with their own token |
 | `/v1/mcp` | Agents, with their own token. For their [tools](../tools/README.md). |
+| `/v1/uploads`, `/v1/files` | Paired clients and machines. Each [file](../files) says who may read it. |
 | Everything else | Paired clients |
 
 ## Rules
@@ -25,7 +26,7 @@ Puts the features together, serves the API, and starts and stops everything. It 
 
 ## Files
 
-`Settings::home` holds `hub.db`, `hub.lock`, and `local-token`: access for programs of the same user on this computer. That is how the first pairing code is made.
+`Settings::home` holds `hub.db`, `hub.lock`, `files/`, and `local-token`: access for programs of the same user on this computer. That is how the first pairing code is made.
 
 ## Not here yet
 

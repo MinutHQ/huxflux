@@ -9,6 +9,7 @@
 
 mod changes;
 mod connection;
+mod files;
 mod hux;
 mod lines;
 mod merge;

@@ -4,7 +4,7 @@
 use std::{fs, path::Path, process::Stdio, sync::Mutex};
 
 use crate::support::{Computer, agent, machine, say, transcript, until};
-use huxflux_hub::{Hub, Settings};
+use huxflux_hub::{Hub, Limits, Settings};
 use huxflux_testkit::{Client, Knock};
 use huxflux_tools::Role;
 use reqwest::Method;
@@ -57,7 +57,7 @@ async fn an_agent_uses_a_tool_once_the_user_allows_it() {
     let home = computer.home.path();
     let log = fs::File::create(home.join("hub.log")).unwrap();
     tracing_subscriber::fmt().with_env_filter("trace").with_writer(Mutex::new(log)).init();
-    let settings = Settings { home: home.join("hub"), listen: computer.address };
+    let settings = Settings { home: home.join("hub"), listen: computer.address, files: Limits::default() };
     let hub = Hub::open(settings).await.unwrap();
     let hub = hub.with_tools(vec![Box::new(Knock { name: "knock", roles: vec![Role::Worker] })]);
     tokio::spawn(hub.run(std::future::pending()));
@@ -138,7 +138,11 @@ async fn a_worker_costs_nothing_extra_while_the_hub_has_no_tools() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_without_mcp_uses_the_same_tools_as_commands() {
     let computer = Computer::with("no-mcp").await;
-    let settings = Settings { home: computer.home.path().join("hub"), listen: computer.address };
+    let settings = Settings {
+        home: computer.home.path().join("hub"),
+        listen: computer.address,
+        files: Limits::default(),
+    };
     let hub = Hub::open(settings).await.unwrap();
     let hub = hub.with_tools(vec![Box::new(Knock { name: "knock", roles: vec![Role::Worker] })]);
     tokio::spawn(hub.run(std::future::pending()));

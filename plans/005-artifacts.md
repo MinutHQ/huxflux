@@ -156,7 +156,7 @@ Huxflux has one user, so it doesn't share artifacts itself. The user pushes one 
 
 - **`artifacts`** is a feature crate after `agents`. It owns artifacts, versions, comments, kinds and the state of live sessions. `pulls` and `tasks` may use it.
 - **`openartifacts`** holds the protocol: packages, hashes and messages. It uses no other Huxflux crate, so it can move to a repository of its own.
-- **File storage** is part of `store`, because messages have attachments too.
+- **File storage** is its own crate, `files`, because messages have attachments too.
 - **`live`** runs on the runner's side. It starts helpers and passes on video and input, and knows nothing about specific kinds.
 
 ## Tests

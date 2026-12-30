@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 huxflux-access.workspace = true
+huxflux-files.workspace = true
 huxflux-kernel.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true

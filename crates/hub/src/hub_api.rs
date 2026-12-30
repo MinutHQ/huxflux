@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::{Extension, Json, Router, extract::DefaultBodyLimit, middleware::from_fn_with_state};
 use huxflux_access::{Attempts, require_client};
+use huxflux_files::Files;
 use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Timing};
 use huxflux_tools::Tools;
@@ -53,6 +54,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
     let (open, open_api) = OpenApiRouter::new()
         .merge(huxflux_access::open_routes())
         .merge(huxflux_machines::open_routes())
+        .merge(huxflux_files::routes())
         .routes(routes!(health))
         .split_for_parts();
     let mut api = closed_api.merge_from(open_api);
@@ -68,7 +70,7 @@ fn add_errors(api: &mut utoipa::openapi::OpenApi) {
         .content("application/json", problem)
         .build();
     for path in api.paths.paths.values_mut() {
-        let methods = [&mut path.get, &mut path.post, &mut path.delete];
+        let methods = [&mut path.get, &mut path.post, &mut path.put, &mut path.delete];
         for operation in methods.into_iter().flatten() {
             operation.responses.responses.insert("default".into(), error.clone().into());
         }
@@ -80,7 +82,13 @@ pub fn openapi() -> anyhow::Result<String> {
     Ok(described().2.to_pretty_json()?)
 }
 
-pub(crate) fn routes(web: Web, listener: Arc<dyn Listener>, timing: Timing, tools: Arc<Tools>) -> Router {
+pub(crate) fn routes(
+    web: Web,
+    listener: Arc<dyn Listener>,
+    timing: Timing,
+    tools: Arc<Tools>,
+    files: Files,
+) -> Router {
     let (closed, open, api) = described();
     let not_found =
         async || Failed(Error::not_found("no_such_endpoint", "This hub has nothing at this address."));
@@ -97,6 +105,7 @@ pub(crate) fn routes(web: Web, listener: Arc<dyn Listener>, timing: Timing, tool
         .method_not_allowed_fallback(wrong_method)
         .layer(Extension(Arc::new(Attempts::default())))
         .layer(Extension(Viewers::default()))
+        .layer(Extension(files))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         // Safe for any website, because a browser never adds a token by itself.
         .layer(CorsLayer::permissive())

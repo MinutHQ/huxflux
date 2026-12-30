@@ -74,8 +74,9 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
             continue;
         }
         let at = index + 1;
-        if feature.is_some() && own_name != "store" && SQL_CALLS.iter().any(|call| line.contains(call)) {
-            problems.push(format!("{path}:{at}: SQL belongs in the feature's <feature>_store.rs"));
+        if feature.is_some() && !is_store(own_name) && SQL_CALLS.iter().any(|call| line.contains(call)) {
+            problems
+                .push(format!("{path}:{at}: SQL belongs in <feature>_store.rs or <feature>_<part>_store.rs"));
         }
         if let Some((feature, _)) = feature {
             let code = line.trim_start();
@@ -85,7 +86,8 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
             if code.starts_with("pub use huxflux_") {
                 problems.push(format!("{path}:{at}: don't pass on another crate's items"));
             }
-            if code.starts_with("pub use ") && code.contains(&format!("{feature}_store")) {
+            let source = code.strip_prefix("pub use ").and_then(|rest| rest.split("::").next());
+            if source.is_some_and(|module| module.starts_with(feature) && is_store(module)) {
                 problems.push(format!("{path}:{at}: a feature's store is never public"));
             }
         }
@@ -94,6 +96,10 @@ fn check_file(path: &str, text: &str) -> Vec<String> {
         }
     }
     problems
+}
+
+fn is_store(name: &str) -> bool {
+    name == "store" || name.ends_with("_store")
 }
 
 /// Also the parts of names, so `GitHub` and `use_git` contain `git`, but `digit` doesn't.
@@ -160,6 +166,7 @@ mod tests {
         let sql = "fn f() { tx.execute(\"DELETE FROM agents\", []); }";
         assert_eq!(check_file("crates/agents/src/commands/stop.rs", sql).len(), 1);
         assert_eq!(check_file("crates/agents/src/agents_store.rs", sql), NONE);
+        assert_eq!(check_file("crates/agents/src/agents_files_store.rs", sql), NONE);
         assert_eq!(check_file("crates/agents/tests/stop.rs", sql), NONE);
     }
 
@@ -181,6 +188,7 @@ mod tests {
         assert_eq!(problems("pub mod tasks_model;"), 1);
         assert_eq!(problems("pub use huxflux_agents::Agent;"), 1);
         assert_eq!(problems("pub use tasks_store::insert;"), 1);
+        assert_eq!(problems("pub use tasks_files_store::insert;"), 1);
     }
 
     #[test]

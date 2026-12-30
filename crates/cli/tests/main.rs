@@ -11,6 +11,7 @@
 
 mod budgets;
 mod changes;
+mod files;
 mod restarts;
 mod support;
 mod tools;

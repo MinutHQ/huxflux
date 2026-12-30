@@ -90,5 +90,5 @@ async fn a_message_from_the_user_does_not_look_like_an_answer() {
         move |connection: &rusqlite::Connection| huxflux_agents::transcript(connection, agent, None, 10);
     start(&mut runner, "hello").await;
     let content = hub.read(read).await[0].content.clone();
-    assert_eq!(content, json!({ "text": "hello", "author": null, "approval": null }));
+    assert_eq!(content, json!({ "text": "hello", "files": [], "author": null, "approval": null }));
 }

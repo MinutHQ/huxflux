@@ -25,23 +25,23 @@ fn fake(quirks: &str) -> Harness {
     }
 }
 
-struct Talk {
-    session: Session,
+pub(crate) struct Talk {
+    pub(crate) session: Session,
     outputs: Receiver<Output>,
 }
 
-fn in_folder(folder: &Path) -> Start {
+pub(crate) fn in_folder(folder: &Path) -> Start {
     Start { folder: folder.into(), ..Start::default() }
 }
 
-async fn start(quirks: &str, start: Start) -> Result<Talk> {
+pub(crate) async fn start(quirks: &str, start: Start) -> Result<Talk> {
     let (session, outputs) = timeout(SOON, Session::start(&fake(quirks), start)).await.unwrap()?;
     let mut talk = Talk { session, outputs };
     assert!(matches!(talk.next().await, Output::Settings(_)), "the settings come first");
     Ok(talk)
 }
 
-async fn talk(quirks: &str) -> Talk {
+pub(crate) async fn talk(quirks: &str) -> Talk {
     start(quirks, in_folder(&std::env::temp_dir())).await.unwrap()
 }
 
@@ -58,7 +58,7 @@ impl Talk {
     }
 
     /// Everything that was said until the turn ended.
-    async fn rest(&mut self) -> (String, Ended) {
+    pub(crate) async fn rest(&mut self) -> (String, Ended) {
         let mut said = String::new();
         loop {
             match self.next().await {
@@ -71,7 +71,7 @@ impl Talk {
         }
     }
 
-    async fn finish(&mut self, message: &str) -> String {
+    pub(crate) async fn finish(&mut self, message: &str) -> String {
         self.session.prompt(message).await.unwrap();
         let (said, ended) = self.rest().await;
         assert!(matches!(ended, Ended::Finished), "{ended:?}");

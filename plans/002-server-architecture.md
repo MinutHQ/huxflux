@@ -241,7 +241,7 @@ An untuned Rust test of the bare loop saved about 75,000 events per second from 
 | Only allowed dependencies between crates | CI check on `Cargo.toml` |
 | No `unsafe`, `unwrap` or `panic!` outside tests | Workspace lints |
 | No blocking calls or unbounded queues | Clippy disallowed-methods list |
-| SQL only in `<feature>_store.rs` and `migrations/` | CI check |
+| SQL only in `<feature>_store.rs`, or `<feature>_<part>_store.rs` when that gets too long, and in `migrations/` | CI check |
 | Public protocol changes are deliberate | CI compares the generated schema with the committed one |
 | Dependency licences and known vulnerabilities | `cargo deny` |
 | Wordy comments | Vale, with our own rules in `.vale/Huxflux/` |

@@ -1,6 +1,7 @@
 //! IDs, errors, lifecycles, secrets, and the form of agents' settings. Depends on no other Huxflux crate.
 
 mod error;
+mod file_hash;
 mod ids;
 mod name;
 mod secret;
@@ -8,8 +9,9 @@ mod service;
 mod setting;
 
 pub use error::{Error, ErrorKind, Result};
+pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{
-    AgentId, ClientId, CommandId, EntryId, GrantId, MachineId, MergeId, ParseIdError, ProjectId,
+    AgentId, ClientId, CommandId, EntryId, FetchId, GrantId, MachineId, MergeId, ParseIdError, ProjectId,
     RepositoryId, RequestId, SpoolId, TurnId, WorkspaceId,
 };
 pub use name::check_name;

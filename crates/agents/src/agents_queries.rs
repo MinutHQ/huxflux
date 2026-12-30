@@ -3,7 +3,10 @@ use huxflux_workspaces::{WorkspaceState, workspace};
 use rusqlite::Connection;
 
 use crate::{
-    agents_model::{Agent, AgentRecord, Entry, Message, Question, Settings, activity, agent_not_found},
+    agents_files_store,
+    agents_model::{
+        Agent, AgentFile, AgentRecord, Entry, Message, Question, Settings, activity, agent_not_found,
+    },
     agents_store,
 };
 
@@ -45,6 +48,11 @@ pub fn settings(connection: &Connection, id: AgentId) -> Result<Settings> {
 /// In the order in which they will be sent.
 pub fn waiting_messages(connection: &Connection, agent: AgentId) -> Result<Vec<Message>> {
     agents_store::waiting_messages(connection, agent)
+}
+
+/// The files that the user asked for, newest first.
+pub fn files(connection: &Connection, agent: AgentId) -> Result<Vec<AgentFile>> {
+    agents_files_store::files_of(connection, agent)
 }
 
 pub fn open_questions(connection: &Connection, agent: AgentId) -> Result<Vec<Question>> {

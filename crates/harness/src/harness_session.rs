@@ -11,8 +11,9 @@ use tokio::sync::mpsc;
 
 use crate::{
     acp_connection::{Answer, Connection, Incoming, WeakConnection, lock},
-    acp_messages::{Abilities, STEER, UNKNOWN_METHOD, VERSION, abilities, initialize, text},
+    acp_messages::{Abilities, STEER, UNKNOWN_METHOD, VERSION, abilities, initialize},
     harness_definition::Harness,
+    harness_message::Message,
     harness_opening::{START, Start, open},
     harness_question::OpenQuestion,
     harness_transcript::{Ended, Output, Transcript},
@@ -91,7 +92,8 @@ impl Session {
     }
 
     /// Starts a turn. `Output::Ended` tells how it went.
-    pub async fn prompt(&self, message: &str) -> Result<()> {
+    pub async fn prompt(&self, message: impl Into<Message>) -> Result<()> {
+        let message = message.into().blocks(self.abilities.images).await?;
         {
             let mut shared = lock(&self.shared);
             if shared.in_turn {
@@ -103,7 +105,7 @@ impl Session {
             shared.in_turn = true;
             shared.stopping = false;
         }
-        let params = json!({ "sessionId": self.id, "prompt": text(message) });
+        let params = json!({ "sessionId": self.id, "prompt": message });
         let sent = self.connection.start_turn("session/prompt", params).await;
         if sent.is_err() {
             lock(&self.shared).in_turn = false;
@@ -112,7 +114,7 @@ impl Session {
     }
 
     /// Adds a message to the running turn. `Output::Added` marks its place in what the agent says.
-    pub async fn add(&self, command: CommandId, message: &str) -> Result<Added> {
+    pub async fn add(&self, command: CommandId, message: impl Into<Message>) -> Result<Added> {
         if !self.abilities.steer {
             let text = "This agent takes new messages only between turns.";
             return Err(Error::conflict("not_supported", text));
@@ -120,9 +122,10 @@ impl Session {
         if !lock(&self.shared).in_turn {
             return Ok(Added::TooLate);
         }
+        let message = message.into().blocks(self.abilities.images).await?;
         let params = json!({
             "sessionId": self.id,
-            "prompt": text(message),
+            "prompt": message,
             // Otherwise it would start a turn that we don't know about.
             "_meta": { "steering": { "idleBehavior": "promptRequired" } },
         });

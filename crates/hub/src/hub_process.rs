@@ -2,6 +2,7 @@ use std::{fs::File, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use anyhow::Context;
 use huxflux_agents::{AgentsListener, is_active};
+use huxflux_files::{Files, Limits};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Timing, disconnect_all};
 use huxflux_store::{Store, StoreService};
@@ -24,6 +25,7 @@ pub struct Settings {
     /// For the hub's own files.
     pub home: PathBuf,
     pub listen: SocketAddr,
+    pub files: Limits,
 }
 
 /// Opened, and not serving yet. Requests that already arrive wait for `run`.
@@ -33,6 +35,7 @@ pub struct Hub {
     listener: TcpListener,
     store: Store,
     service: StoreService,
+    files: Files,
     tools: Vec<Box<dyn Tool>>,
     _lock: File,
 }
@@ -46,16 +49,18 @@ impl Hub {
             huxflux_policy::MIGRATIONS,
             huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
+            huxflux_files::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
             huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
         ];
         let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
+        let files = Files::open(&settings.home.join("files"), settings.files)?;
         let listener = TcpListener::bind(settings.listen)
             .await
             .with_context(|| format!("listen on {}", settings.listen))?;
         let address = listener.local_addr()?;
-        Ok(Self { settings, address, listener, store, service, tools: own_tools(), _lock: lock })
+        Ok(Self { settings, address, listener, store, service, files, tools: own_tools(), _lock: lock })
     }
 
     /// Says which port it got if the settings left that open.
@@ -75,9 +80,15 @@ impl Hub {
             web: Web::new(self.store.clone()),
             home: self.settings.home,
             listener: self.listener,
+            files: self.files.clone(),
             tools: Tools::new(self.tools, is_active).map_err(|error| anyhow::anyhow!("{error}"))?,
         };
-        Supervisor::new(GRACE).with(self.service).with(Upkeep(self.store)).with(api).run(stop).await
+        Supervisor::new(GRACE)
+            .with(self.service)
+            .with(Upkeep { store: self.store, files: self.files })
+            .with(api)
+            .run(stop)
+            .await
     }
 }
 
@@ -90,6 +101,7 @@ struct Api {
     web: Web,
     home: PathBuf,
     listener: TcpListener,
+    files: Files,
     tools: Tools,
 }
 
@@ -100,7 +112,7 @@ impl Service for Api {
     }
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
-        let Self { web, home, listener, tools } = *self;
+        let Self { web, home, listener, files, tools } = *self;
         let tools = Arc::new(tools);
         let offered = Arc::clone(&tools);
         // Before any machine connects, because a turn that starts takes these with it.
@@ -109,7 +121,8 @@ impl Service for Api {
         web.store.write(disconnect_all).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         web.store.write(Viewers::start).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         hub_home::allow_this_computer(&web.store, &home).await?;
-        let routes = hub_api::routes(web.clone(), Arc::new(AgentsListener), Timing::default(), tools);
+        let agents = Arc::new(AgentsListener::new(files.clone()));
+        let routes = hub_api::routes(web.clone(), agents, Timing::default(), tools, files);
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());
         let stopping = stop.clone();
         let serving = axum::serve(listener, routes).with_graceful_shutdown(async move {

@@ -33,6 +33,8 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **An agent hears about `hux` once per program,** in one line after the user's message. That is at the end, so it doesn't break the prompt cache. The transcript shows only what the user wrote.
 - **A change of tools starts a new program** at the next turn, because programs read the list once.
 - **Stopping never waits in a queue.** An agent that doesn't stop in time has its program ended.
+- **Files of a message are here before the agent gets it,** or the turn fails. An agent sees images if it can, and gets a link to any other file. If it changed its copy, it gets a new one when the file is sent again.
+- **Only files of a workspace are sent to the hub,** also through links, and only when the user asks. That costs the agent no tokens.
 - **Idle programs are ended** and the conversation continues in a new one.
 - **A full buffer pauses agents.** Nothing is dropped.
 - **An agent is looked up each time it is started,** so one that was just installed works at once.
@@ -52,7 +54,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 
 `Setup::tools_url` is where agents on this machine reach the hub's tools. `Setup::hux` is for those that get them as commands.
 
-`Setup::home` holds `runner.db`, `workspaces/`, `repositories/` that were downloaded, and `notes/` of the version control systems, `bin/` with only `hux`, and `sockets/`, which only this user can open. Only one runner can use it.
+`Setup::files` is where the hub keeps files. `Setup::home` holds `runner.db`, `workspaces/`, `repositories/` that were downloaded, and `notes/` of the version control systems, `files/` that agents received, by workspace, `bin/` with only `hux`, and `sockets/`, which only this user can open. Only one runner can use it.
 
 ## Tests
 

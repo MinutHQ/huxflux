@@ -1,5 +1,7 @@
 //! Agents, their turns, queued messages and questions.
 
+mod agents_files;
+mod agents_files_store;
 mod agents_flow;
 mod agents_http;
 mod agents_model;
@@ -13,6 +15,7 @@ mod commands {
     pub(crate) mod answer_question;
     pub(crate) mod cancel_message;
     pub(crate) mod create_agent;
+    pub(crate) mod fetch_file;
     pub(crate) mod send_message;
     pub(crate) mod set_settings;
     pub(crate) mod stop_agent;
@@ -20,15 +23,18 @@ mod commands {
 
 pub use agents_http::routes;
 pub use agents_model::{
-    Activity, Agent, Delivery, Entry, Message, MessageState, NewAgent, NewMessage, Question, Settings,
+    Activity, Agent, AgentFile, Delivery, Entry, Message, MessageState, NewAgent, NewAttachment, NewMessage,
+    Question, Settings,
 };
-pub use agents_queries::{agent, agents, is_active, open_questions, settings, transcript, waiting_messages};
+pub use agents_queries::{
+    agent, agents, files, is_active, open_questions, settings, transcript, waiting_messages,
+};
 pub use agents_reactions::AgentsListener;
 pub use agents_turn::TurnState;
 pub use commands::{
     answer_approval::answer_approval, answer_question::answer_question, cancel_message::cancel_message,
-    create_agent::create_agent, send_message::send_message, set_settings::set_settings,
-    stop_agent::stop_agent,
+    create_agent::create_agent, fetch_file::fetch_file, send_message::send_message,
+    set_settings::set_settings, stop_agent::stop_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -46,5 +52,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 3,
         sql: include_str!("../migrations/0003_approvals.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 4,
+        sql: include_str!("../migrations/0004_files.sql"),
     },
 ];

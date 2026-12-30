@@ -1,0 +1,159 @@
+//! Files on disk. A complete one only appears and disappears in a write to the database, so the two agree.
+
+#![expect(clippy::disallowed_methods, reason = "the blocking calls run on the database's own thread")]
+
+use std::{
+    collections::HashSet,
+    io::{self, ErrorKind, Write},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
+};
+
+use anyhow::Context;
+use huxflux_kernel::{Error, FileHash, FileHasher, Result};
+use tokio::{
+    fs,
+    io::{AsyncReadExt, AsyncWriteExt},
+};
+
+use crate::files_model::{Limits, StoredFile, Who, image_type};
+
+const CHUNK: usize = 256 * 1024;
+
+/// The hub's file storage. Copies share one state.
+#[derive(Clone, Debug)]
+pub struct Files {
+    folder: Arc<Path>,
+    pub(crate) limits: Limits,
+    busy: Arc<Mutex<HashSet<PathBuf>>>,
+}
+
+/// An upload that is being changed. Only one request can do that at a time.
+pub(crate) struct Unfinished {
+    path: PathBuf,
+    busy: Arc<Mutex<HashSet<PathBuf>>>,
+}
+
+impl Drop for Unfinished {
+    fn drop(&mut self) {
+        self.busy.lock().unwrap_or_else(PoisonError::into_inner).remove(&self.path);
+    }
+}
+
+impl Files {
+    /// Blocks for a moment, so call it at the start.
+    pub fn open(folder: &Path, limits: Limits) -> anyhow::Result<Self> {
+        let files = Self { folder: folder.into(), limits, busy: Arc::default() };
+        // What `write` was working on when the hub stopped.
+        let halves = files.unfinished().join("halves");
+        ignore_missing(std::fs::remove_dir_all(&halves)).context("clean the folder for files")?;
+        std::fs::create_dir_all(halves).context("create the folder for files")?;
+        Ok(files)
+    }
+
+    fn unfinished(&self) -> PathBuf {
+        self.folder.join("unfinished")
+    }
+
+    pub(crate) fn path(&self, hash: FileHash) -> PathBuf {
+        self.folder.join(hash.to_string())
+    }
+
+    /// `None` while another request works on it.
+    pub(crate) fn claim(&self, hash: &str, who: &str) -> Option<Unfinished> {
+        let path = self.unfinished().join(format!("{hash}-{who}"));
+        let is_free = self.busy.lock().unwrap_or_else(PoisonError::into_inner).insert(path.clone());
+        is_free.then(|| Unfinished { path, busy: Arc::clone(&self.busy) })
+    }
+
+    pub(crate) fn claim_upload(&self, hash: FileHash, who: Who) -> Result<Unfinished> {
+        self.claim(&hash.to_string(), &who.to_string())
+            .ok_or_else(|| Error::conflict("upload_busy", "Another request is sending this file."))
+    }
+
+    /// The hashes of all complete files, and the hash and owner of all others.
+    pub(crate) async fn all(&self) -> io::Result<(Vec<FileHash>, Vec<(String, String)>)> {
+        let hashes = names(&self.folder).await?.iter().filter_map(|name| name.parse().ok()).collect();
+        let unfinished = names(&self.unfinished()).await?;
+        let split = |name: &String| name.split_once('-').map(|(hash, who)| (hash.into(), who.into()));
+        Ok((hashes, unfinished.iter().filter_map(split).collect()))
+    }
+
+    /// Call it in a write to the database.
+    pub(crate) fn write(&self, hash: FileHash, content: &[u8]) -> io::Result<()> {
+        let mut file = tempfile::NamedTempFile::new_in(self.unfinished().join("halves"))?;
+        file.write_all(content)?;
+        file.as_file().sync_data()?;
+        file.persist(self.path(hash))?;
+        Ok(())
+    }
+
+    /// Call it in a write to the database.
+    pub(crate) fn remove(&self, hash: FileHash) -> io::Result<()> {
+        ignore_missing(std::fs::remove_file(self.path(hash)))
+    }
+}
+
+impl Unfinished {
+    pub(crate) async fn received(&self) -> io::Result<u64> {
+        match fs::metadata(&self.path).await {
+            Ok(file) => Ok(file.len()),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(0),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(crate) async fn add(&self, content: &[u8]) -> io::Result<()> {
+        let mut file = fs::OpenOptions::new().append(true).create(true).open(&self.path).await?;
+        file.write_all(content).await?;
+        file.flush().await
+    }
+
+    /// Reads all of it, because the parts can be from before a restart.
+    pub(crate) async fn check(&self) -> io::Result<StoredFile> {
+        // An empty file has no parts.
+        let mut file = fs::OpenOptions::new().read(true).append(true).create(true).open(&self.path).await?;
+        file.sync_data().await?;
+        let (mut hash, mut size, mut media_type) = (FileHasher::default(), 0, None);
+        let mut buffer = vec![0; CHUNK];
+        loop {
+            let read = file.read(&mut buffer).await?;
+            let chunk = buffer.get(..read).unwrap_or_default();
+            if chunk.is_empty() {
+                return Ok(StoredFile { hash: hash.finish(), size, media_type });
+            }
+            if size == 0 {
+                media_type = image_type(chunk).map(Into::into);
+            }
+            hash.update(chunk);
+            size += chunk.len() as u64;
+        }
+    }
+
+    pub(crate) async fn discard(&self) -> io::Result<()> {
+        ignore_missing(fs::remove_file(&self.path).await)
+    }
+
+    /// Call it in a write to the database.
+    pub(crate) fn remove(&self) -> io::Result<()> {
+        ignore_missing(std::fs::remove_file(&self.path))
+    }
+
+    /// Call it in a write to the database.
+    pub(crate) fn complete(&self, files: &Files, hash: FileHash) -> io::Result<()> {
+        std::fs::rename(&self.path, files.path(hash))
+    }
+}
+
+fn ignore_missing(result: io::Result<()>) -> io::Result<()> {
+    result.or_else(|error| if error.kind() == ErrorKind::NotFound { Ok(()) } else { Err(error) })
+}
+
+async fn names(folder: &Path) -> io::Result<Vec<String>> {
+    let mut entries = fs::read_dir(folder).await?;
+    let mut names = Vec::new();
+    while let Some(entry) = entries.next_entry().await? {
+        names.extend(entry.file_name().into_string());
+    }
+    Ok(names)
+}

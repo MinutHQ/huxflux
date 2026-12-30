@@ -9,7 +9,11 @@ use std::{
 use anyhow::Context;
 use clap::{Parser, Subcommand, ValueEnum};
 use huxflux_harness::Harnesses;
+use huxflux_hub::Limits;
+use huxflux_kernel::Token;
+use huxflux_runner::FileServer;
 use serde::Deserialize;
+use tokio::sync::watch;
 use url::Url;
 
 use crate::cli_api::http_client;
@@ -78,6 +82,25 @@ struct SettingsFile {
     harnesses: Vec<serde_json::Value>,
     /// Where an agent is, by name, if it isn't in `PATH`.
     programs: BTreeMap<String, PathBuf>,
+    /// For the files that the hub stores.
+    files: FileLimits,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct FileLimits {
+    max_file_mb: Option<u32>,
+    max_total_gb: Option<u32>,
+}
+
+impl FileLimits {
+    fn limits(self) -> Limits {
+        let default = Limits::default();
+        Limits {
+            max_file: self.max_file_mb.map_or(default.max_file, |size| u64::from(size) << 20),
+            max_total: self.max_total_gb.map_or(default.max_total, |size| u64::from(size) << 30),
+        }
+    }
 }
 
 /// Read once, when the program starts.
@@ -89,6 +112,7 @@ pub(crate) struct Settings {
     path: Vec<PathBuf>,
     harnesses: Harnesses,
     programs: BTreeMap<String, PathBuf>,
+    files: Limits,
 }
 
 impl Settings {
@@ -113,7 +137,7 @@ impl Settings {
             .add(&serde_json::to_string(&file.harnesses)?)
             .map_err(|error| anyhow::anyhow!("{}: {error}", path.display()))?;
         let path = var_os("PATH").map(|path| split_paths(&path).collect()).unwrap_or_default();
-        Ok(Self { home, listen, hub, path, harnesses, programs: file.programs })
+        Ok(Self { home, listen, hub, path, harnesses, programs: file.programs, files: file.files.limits() })
     }
 
     #[cfg(test)]
@@ -125,22 +149,25 @@ impl Settings {
             path: Vec::new(),
             harnesses: Harnesses::built_in().unwrap(),
             programs: BTreeMap::new(),
+            files: Limits::default(),
         }
     }
 
     pub(crate) fn hub(&self) -> huxflux_hub::Settings {
-        huxflux_hub::Settings { home: self.home.join("hub"), listen: self.listen }
+        huxflux_hub::Settings { home: self.home.join("hub"), listen: self.listen, files: self.files }
     }
 
-    pub(crate) fn runner(&self) -> anyhow::Result<huxflux_runner::Setup> {
+    pub(crate) fn runner(&self, token: watch::Receiver<Token>) -> anyhow::Result<huxflux_runner::Setup> {
         let mut setup =
             huxflux_runner::Setup::new(self.runner_home(), self.path.clone(), self.harnesses.clone());
         setup.programs.clone_from(&self.programs);
-        setup.tools_url = Some(format!("{}/v1/mcp", self.hub.as_str().trim_end_matches('/')));
+        let (http, hub) = (http_client(&self.hub)?, self.hub.as_str().trim_end_matches('/').to_owned());
+        setup.tools_url = Some(format!("{hub}/v1/mcp"));
+        setup.files = Some(FileServer { http: http.clone(), hub, token });
         let program = current_exe()?.with_file_name(format!("hux{EXE_SUFFIX}"));
         // Missing only if someone copied `huxflux` alone. Agents that need it then say so.
         if program.is_file() {
-            setup.hux = Some(huxflux_runner::Hux { program, http: http_client(&self.hub)? });
+            setup.hux = Some(huxflux_runner::Hux { program, http });
         }
         Ok(setup)
     }
@@ -164,6 +191,10 @@ pub(crate) fn url(mut address: SocketAddr) -> String {
 mod tests {
     use super::*;
 
+    fn token() -> watch::Receiver<Token> {
+        watch::Sender::new("token".to_owned().into()).subscribe()
+    }
+
     async fn load(file: Option<&str>, arguments: &[&str]) -> anyhow::Result<Settings> {
         let home = tempfile::tempdir()?;
         if let Some(file) = file {
@@ -176,7 +207,10 @@ mod tests {
 
     #[tokio::test]
     async fn arguments_go_before_the_file_and_the_file_before_defaults() {
-        let file = Some(r#"{ "listen": "127.0.0.1:5000", "programs": { "claude": "/opt/claude" } }"#);
+        let file = Some(
+            r#"{ "listen": "127.0.0.1:5000", "programs": { "claude": "/opt/claude" },
+            "files": { "max_file_mb": 1 } }"#,
+        );
         for (file, arguments, expected) in [
             (None, vec![], "127.0.0.1:4380"),
             (file, vec![], "127.0.0.1:5000"),
@@ -185,9 +219,14 @@ mod tests {
             let settings = load(file, &arguments).await.unwrap();
             assert_eq!(settings.hub().listen.to_string(), expected);
             assert_eq!(settings.hub.as_str(), format!("http://{expected}/"));
-            assert_eq!(settings.runner().unwrap().tools_url.unwrap(), format!("http://{expected}/v1/mcp"));
+            assert_eq!(
+                settings.runner(token()).unwrap().tools_url.unwrap(),
+                format!("http://{expected}/v1/mcp")
+            );
         }
-        let setup = load(file, &[]).await.unwrap().runner().unwrap();
+        let limits = load(file, &[]).await.unwrap().hub().files;
+        assert_eq!(limits, Limits { max_file: 1024 * 1024, ..Limits::default() });
+        let setup = load(file, &[]).await.unwrap().runner(token()).unwrap();
         assert_eq!(setup.programs["claude"], PathBuf::from("/opt/claude"));
     }
 

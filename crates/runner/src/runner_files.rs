@@ -1,0 +1,314 @@
+//! Moves files between this machine and the hub. Large ones continue where they were when a connection breaks.
+
+use std::{
+    io::{self, SeekFrom},
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+use huxflux_harness::{AttachedFile, Message};
+use huxflux_kernel::{Error, FileHash, FileHasher, Result, Token, WorkspaceId};
+use huxflux_protocol::{Attachment, FetchFile, Input};
+use reqwest::{
+    Client, Method, RequestBuilder, Response, StatusCode,
+    header::{CONTENT_RANGE, RANGE},
+};
+use serde::Deserialize;
+use serde_json::json;
+use tokio::{
+    fs::{self, File},
+    io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
+    sync::watch,
+    time::{sleep, timeout},
+};
+
+use crate::runner_commands::Setup;
+
+const PATIENCE: Duration = Duration::from_mins(1);
+/// Tries in a row that bring nothing. The pauses between them add up to about 15 seconds.
+const TRIES: u32 = 6;
+const FIRST_PAUSE: Duration = Duration::from_millis(250);
+/// Small enough to arrive in time over a slow connection.
+const PART: u64 = 1024 * 1024;
+const MAX_NAME: usize = 80;
+
+/// Where the hub keeps files, as this machine reaches it.
+#[derive(Clone, Debug)]
+pub struct FileServer {
+    pub http: Client,
+    /// Without a slash at the end.
+    pub hub: String,
+    /// This machine's own. It changes when the machine is paired again.
+    pub token: watch::Receiver<Token>,
+}
+
+/// Files for the agents of one workspace. They are kept as long as the workspace.
+pub(crate) fn files_folder(home: &Path, workspace: WorkspaceId) -> PathBuf {
+    home.join("files").join(workspace.to_string())
+}
+
+/// Gets the files that came with a message.
+pub(crate) async fn receive(setup: &Setup, workspace: WorkspaceId, input: Input) -> Result<Message> {
+    let mut message = Message { text: input.text, files: Vec::new() };
+    if input.files.is_empty() {
+        return Ok(message);
+    }
+    let folder = files_folder(&setup.home, workspace);
+    fs::create_dir_all(&folder).await?;
+    for file in input.files {
+        let path = folder.join(name_on_disk(&file));
+        // The agent may have changed its copy.
+        if !matches!(measure(&path).await, Ok((hash, _)) if hash == file.hash) {
+            server(setup)?.download(&file, &path).await?;
+        }
+        message.files.push(AttachedFile { path, name: file.name, image_type: file.media_type });
+    }
+    Ok(message)
+}
+
+/// Sends a file from the workspace, or one that the agent received. Links to anywhere else are refused.
+pub(crate) async fn share(setup: &Setup, folder: &Path, wanted: &FetchFile) -> Result<Attachment> {
+    let missing = || Error::not_found("file_missing", format!("There is no file {}.", wanted.path));
+    let path = fs::canonicalize(folder.join(&wanted.path)).await.map_err(|_| missing())?;
+    let name = path.file_name().ok_or_else(missing)?.to_string_lossy().into_owned();
+    let allowed = [folder.to_owned(), files_folder(&setup.home, wanted.workspace)];
+    let mut is_allowed = false;
+    for folder in allowed {
+        is_allowed |= fs::canonicalize(folder).await.is_ok_and(|folder| path.starts_with(folder));
+    }
+    if !is_allowed {
+        let text = "Only files in the agent's workspace can be downloaded.";
+        return Err(Error::denied("outside_workspace", text));
+    }
+    if !fs::metadata(&path).await?.is_file() {
+        return Err(missing());
+    }
+    let (hash, size) = server(setup)?.upload(&path).await?;
+    // The hub finds out the type itself.
+    Ok(Attachment { hash, name, size, media_type: None })
+}
+
+fn server(setup: &Setup) -> Result<&FileServer> {
+    let text = "This machine can't exchange files with the hub.";
+    setup.files.as_ref().ok_or_else(|| Error::conflict("no_file_server", text))
+}
+
+/// Works in every system and needs no quoting in a shell. The hash keeps files with equal names apart.
+fn name_on_disk(file: &Attachment) -> String {
+    let safe = |c: char| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' };
+    let name: Vec<char> = file.name.chars().map(safe).collect();
+    // The end, because it tells the type.
+    let name: String = name.iter().skip(name.len().saturating_sub(MAX_NAME)).collect();
+    let hash: String = file.hash.to_string().chars().take(8).collect();
+    format!("{hash}-{name}")
+}
+
+async fn measure(path: &Path) -> Result<(FileHash, u64)> {
+    let (mut file, mut hasher, mut size) = (File::open(path).await?, FileHasher::default(), 0);
+    let mut buffer = vec![0; 256 * 1024];
+    loop {
+        let count = file.read(&mut buffer).await?;
+        let Some(content) = buffer.get(..count).filter(|content| !content.is_empty()) else {
+            return Ok((hasher.finish(), size));
+        };
+        hasher.update(content);
+        size += count as u64;
+    }
+}
+
+/// Why a step of a transfer failed.
+enum Trouble {
+    /// Trying again can help.
+    ForNow(Error),
+    Final(Error),
+}
+
+impl From<reqwest::Error> for Trouble {
+    fn from(_: reqwest::Error) -> Self {
+        Self::lost()
+    }
+}
+
+impl Trouble {
+    fn lost() -> Self {
+        Self::ForNow(Error::conflict("transfer_failed", "The connection to the hub kept failing."))
+    }
+}
+
+impl From<io::Error> for Trouble {
+    fn from(error: io::Error) -> Self {
+        Self::Final(error.into())
+    }
+}
+
+#[derive(Default)]
+struct Attempts {
+    in_vain: u32,
+    reached: u64,
+}
+
+impl Attempts {
+    async fn again(&mut self, trouble: Trouble, reached: u64) -> Result<()> {
+        let error = match trouble {
+            Trouble::ForNow(error) => error,
+            Trouble::Final(error) => return Err(error),
+        };
+        if reached > self.reached {
+            *self = Self { in_vain: 0, reached };
+        }
+        if self.in_vain == TRIES {
+            return Err(error);
+        }
+        sleep(FIRST_PAUSE * 2_u32.pow(self.in_vain)).await;
+        self.in_vain += 1;
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+struct Uploads {
+    files: Vec<Upload>,
+}
+
+#[derive(Deserialize)]
+struct Upload {
+    received: u64,
+    present: bool,
+}
+
+#[derive(Deserialize)]
+struct Problem {
+    error: Details,
+}
+
+#[derive(Deserialize)]
+struct Details {
+    message: String,
+}
+
+impl FileServer {
+    async fn ask(
+        &self,
+        method: Method,
+        path: &str,
+        more: impl FnOnce(RequestBuilder) -> RequestBuilder + Send,
+    ) -> Result<Response, Trouble> {
+        let token = self.token.borrow().clone();
+        let request = self.http.request(method, format!("{}/v1/{path}", self.hub));
+        let request = more(request.bearer_auth(token.reveal()));
+        let response = timeout(PATIENCE, request.send()).await.map_err(|_| Trouble::lost())??;
+        let status = response.status();
+        if status.is_success() {
+            return Ok(response);
+        }
+        let text = match response.json::<Problem>().await {
+            Ok(problem) => problem.error.message,
+            Err(_) => format!("The hub answered with {status}."),
+        };
+        let error = Error::conflict("file_refused", text);
+        // With 409, the hub still works on a part whose answer was lost.
+        let is_passing = matches!(status, StatusCode::CONFLICT | StatusCode::TOO_MANY_REQUESTS);
+        Err(if status.is_server_error() || is_passing {
+            Trouble::ForNow(error)
+        } else {
+            Trouble::Final(error)
+        })
+    }
+
+    /// The file appears only when it is complete.
+    async fn download(&self, file: &Attachment, to: &Path) -> Result<()> {
+        let folder = to.parent().unwrap_or(to);
+        let (content, part) = tempfile::Builder::new().prefix(".").tempfile_in(folder)?.into_parts();
+        let (mut content, mut hasher, mut received) = (File::from_std(content), FileHasher::default(), 0);
+        let mut attempts = Attempts::default();
+        while received < file.size {
+            if let Err(trouble) = self.continue_download(file, &mut content, &mut hasher, &mut received).await
+            {
+                attempts.again(trouble, received).await?;
+            }
+        }
+        content.flush().await?;
+        if hasher.finish() != file.hash {
+            return Err(Error::conflict("file_damaged", format!("{} arrived damaged.", file.name)));
+        }
+        part.persist(to)?;
+        Ok(())
+    }
+
+    async fn continue_download(
+        &self,
+        file: &Attachment,
+        content: &mut File,
+        hasher: &mut FileHasher,
+        received: &mut u64,
+    ) -> Result<(), Trouble> {
+        let range = format!("bytes={received}-{}", file.size - 1);
+        let path = format!("files/{}", file.hash);
+        let mut response = self.ask(Method::GET, &path, |request| request.header(RANGE, range)).await?;
+        if response.status() != StatusCode::PARTIAL_CONTENT {
+            let text = "The hub did not send the part of the file that was asked for.";
+            return Err(Trouble::Final(Error::conflict("file_damaged", text)));
+        }
+        while let Some(piece) = timeout(PATIENCE, response.chunk()).await.map_err(|_| Trouble::lost())?? {
+            content.write_all(&piece).await?;
+            hasher.update(&piece);
+            *received += piece.len() as u64;
+        }
+        if *received < file.size { Err(Trouble::lost()) } else { Ok(()) }
+    }
+
+    async fn upload(&self, path: &Path) -> Result<(FileHash, u64)> {
+        let (hash, size) = measure(path).await?;
+        let (mut content, mut sent, mut attempts) = (File::open(path).await?, 0, Attempts::default());
+        while let Err(trouble) = self.continue_upload(&mut content, hash, size, &mut sent).await {
+            attempts.again(trouble, sent).await?;
+        }
+        Ok((hash, size))
+    }
+
+    async fn continue_upload(
+        &self,
+        content: &mut File,
+        hash: FileHash,
+        size: u64,
+        sent: &mut u64,
+    ) -> Result<(), Trouble> {
+        let start = json!({ "files": [{ "hash": hash, "size": size }] });
+        let answer = self.ask(Method::POST, "uploads", |request| request.json(&start)).await?;
+        let known: Uploads = answer.json().await?;
+        let mut upload = known.files.into_iter().next().ok_or_else(Trouble::lost)?;
+        while !upload.present {
+            let at = upload.received;
+            content.seek(SeekFrom::Start(at)).await?;
+            let mut part = Vec::new();
+            (&mut *content).take(PART.min(size - at)).read_to_end(&mut part).await?;
+            if part.is_empty() {
+                let text = "The file became shorter while it was sent.";
+                return Err(Trouble::Final(Error::conflict("file_changed", text)));
+            }
+            let range = format!("bytes {at}-{}/{size}", at + part.len() as u64 - 1);
+            let path = format!("uploads/{hash}");
+            let add = |request: RequestBuilder| request.header(CONTENT_RANGE, range).body(part);
+            upload = self.ask(Method::PUT, &path, add).await?.json().await?;
+            *sent = upload.received;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_on_disk_is_safe_and_keeps_its_end() {
+        let name = |name: &str| {
+            let file = Attachment { hash: FileHash::of(b""), name: name.into(), size: 0, media_type: None };
+            name_on_disk(&file)
+        };
+        assert_eq!(name("Plan v2.md"), "e3b0c442-Plan_v2.md");
+        assert_eq!(name("../../$(x)`写真`.png"), "e3b0c442-.._..___x_____.png");
+        assert_eq!(name(&format!("{}.png", "a".repeat(200))).len(), 9 + MAX_NAME);
+        assert!(name(&"é".repeat(200)).is_ascii());
+    }
+}

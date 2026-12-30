@@ -18,7 +18,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::fake_tools;
+use crate::{fake_abilities, fake_prompt, fake_tools};
 
 /// Holds the quirks that the agent should have, separated by commas.
 pub const SWITCH: &str = "HUXFLUX_FAKE_AGENT";
@@ -47,8 +47,8 @@ pub fn run_if_asked() {
             mode: "ask".into(),
             fast: false,
             running: None,
-            server: Value::Null,
-            note: String::new(),
+            session: Value::Null,
+            prompt: Value::Null,
         }
         .run();
         exit(0);
@@ -64,10 +64,9 @@ struct Agent {
     fast: bool,
     /// The ID of the request that started the turn.
     running: Option<Value>,
-    /// The MCP server it was given.
-    server: Value,
-    /// What was added to the message, in brackets.
-    note: String,
+    /// What it was given for this conversation.
+    session: Value,
+    prompt: Value,
 }
 
 /// Why the agent stopped waiting.
@@ -80,6 +79,11 @@ enum Heard {
 impl Agent {
     fn has(&self, quirk: &str) -> bool {
         self.quirks.split(',').any(|known| known == quirk)
+    }
+
+    /// The MCP server it was given.
+    fn server(&self) -> &Value {
+        &self.session["mcpServers"][0]
     }
 
     fn run(&mut self) {
@@ -143,27 +147,14 @@ impl Agent {
     fn handle(&mut self, message: &Value) {
         let (id, params) = (&message["id"], &message["params"]);
         if params["mcpServers"].is_array() {
-            self.server = params["mcpServers"][0].clone();
+            self.session = params.clone();
         }
         match message["method"].as_str().unwrap_or_default() {
             "initialize" => {
                 if self.has("slow-start") {
                     sleep(Duration::from_mins(1));
                 }
-                let mut sessions = json!({});
-                if !self.has("no-resume") {
-                    sessions["resume"] = json!({});
-                }
-                let result = json!({
-                    "protocolVersion": if self.has("too-new") { 2 } else { 1 },
-                    "agentCapabilities": {
-                        "loadSession": self.has("load"),
-                        "sessionCapabilities": sessions,
-                        "mcpCapabilities": { "http": !self.has("no-mcp") },
-                    },
-                    "_meta": { "steering": { "supported": !self.has("no-steering") } },
-                });
-                Self::reply(id, &result);
+                Self::reply(id, &fake_abilities::described(|quirk| self.has(quirk)));
             }
             "session/new" if self.has("signed-out") => Self::fail(id, -32000, "Authentication required"),
             "session/new" => {
@@ -193,10 +184,8 @@ impl Agent {
             }
             "session/prompt" => {
                 self.running = Some(id.clone());
-                let script = params["prompt"][0]["text"].as_str().unwrap();
-                let (script, note) = script.split_once("\n\n(").unwrap_or((script, ""));
-                note.clone_into(&mut self.note);
-                self.turn(script);
+                self.prompt = params["prompt"].clone();
+                self.turn(fake_prompt::script(&params["prompt"]));
             }
             "_session/steering" => {
                 assert_eq!(params["_meta"]["steering"]["idleBehavior"], "promptRequired");
@@ -211,9 +200,11 @@ impl Agent {
             "model" => Some(self.model.clone()),
             "mode" => Some(self.mode.clone()),
             "folder" => Some(std::env::current_dir().unwrap().to_str().unwrap().into()),
-            "tools" => Some(fake_tools::list(&self.server)),
-            "note" => Some(self.note.clone()),
-            "token" => Some(fake_tools::token(&self.server).into()),
+            "tools" => Some(fake_tools::list(self.server())),
+            "note" => Some(fake_prompt::note(&self.prompt).into()),
+            "files" => Some(fake_prompt::files(&self.prompt)),
+            "folders" => Some(self.session["additionalDirectories"].to_string()),
+            "token" => Some(fake_tools::token(self.server()).into()),
             _ => None,
         }
     }
@@ -238,14 +229,14 @@ impl Agent {
             }
             "tool" => {
                 let (name, arguments) = rest.split_once(' ').unwrap();
-                Self::say(&fake_tools::call(&self.server, name, arguments));
+                Self::say(&fake_tools::call(self.server(), name, arguments));
             }
             "shell" => {
                 Self::say(&fake_tools::shell(rest));
             }
             // For a test that looks for it where it should not be.
             "keep-token" => {
-                std::fs::write(rest, fake_tools::token(&self.server)).unwrap();
+                std::fs::write(rest, fake_tools::token(self.server())).unwrap();
             }
             "change-mode" => {
                 self.change_mode(rest);
@@ -267,7 +258,7 @@ impl Agent {
                 continue;
             }
             let stopped = match step {
-                "crash-with-token" => fake_tools::crash(fake_tools::token(&self.server)),
+                "crash-with-token" => fake_tools::crash(fake_tools::token(self.server())),
                 "wait" => self.hear("wait"),
                 "wait-and-crash" => {
                     self.read();
@@ -383,8 +374,9 @@ impl Agent {
                 Some("session/cancel") => return Heard::Stop,
                 Some("_session/steering") => {
                     Self::reply(&message["id"], &json!({ "outcome": "injected" }));
-                    let text = message["params"]["prompt"][0]["text"].as_str().unwrap();
-                    return Heard::Message(text.to_owned());
+                    self.prompt = message["params"]["prompt"].clone();
+                    let (text, files) = (fake_prompt::text(&self.prompt), fake_prompt::files(&self.prompt));
+                    return Heard::Message(format!("{text} {files}").trim_end().to_owned());
                 }
                 Some(_) => self.handle(&message),
                 None if message["error"].is_object() => {

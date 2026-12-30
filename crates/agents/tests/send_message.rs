@@ -1,11 +1,17 @@
 use crate::support::{
-    activity, as_agent, create, end, hub, load, message_state, next_start, prepare, ready_agent, say, send,
-    start, working_agent,
+    activity, as_agent, can_read, create, end, hub, load, message_state, next_start, prepare, ready_agent,
+    say, send, start, upload, working_agent,
 };
-use huxflux_agents::{Activity, Delivery, NewMessage, cancel_message, send_message, stop_agent, transcript};
-use huxflux_kernel::EntryId;
+use huxflux_agents::{
+    Activity, Delivery, NewAttachment, NewMessage, cancel_message, send_message, stop_agent, transcript,
+};
+use huxflux_files::Who;
+use huxflux_kernel::{EntryId, FileHash};
 use huxflux_policy::Caller;
-use huxflux_protocol::{Failure, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, SEND_INPUT, SendInput};
+use huxflux_protocol::{
+    Attachment, Failure, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, SEND_INPUT, SendInput, TurnStarted,
+};
+use serde_json::json;
 
 #[tokio::test]
 async fn it_starts_a_turn_and_counts_as_delivered_once_the_machine_confirms() {
@@ -157,6 +163,64 @@ async fn sending_twice_with_one_key_sends_once() {
     assert_eq!(send("a").await.unwrap(), first);
     assert_eq!(send("b").await.unwrap_err().code(), "key_reused");
     assert_eq!(load(&hub, agent).await.waiting_messages, 1);
+}
+
+#[tokio::test]
+async fn files_reach_the_machine_of_the_agent_and_no_other() {
+    let hub = hub();
+    let (agent, mut runner) = ready_agent(&hub).await;
+    let hash = upload(&hub, b"GIF89a", Who::User).await;
+    let files = vec![NewAttachment { hash, name: " a.gif ".into() }];
+    let new = NewMessage { files, key: Some("k".into()), ..NewMessage::default() };
+    let twice = [new.clone(), new.clone()];
+    for new in twice {
+        hub.write(move |tx| send_message(tx, Caller::User, agent, new)).await.unwrap();
+    }
+    let other_files = NewMessage { files: Vec::new(), text: "x".into(), ..new };
+    let refused = hub.write(move |tx| send_message(tx, Caller::User, agent, other_files)).await;
+    assert_eq!(refused.unwrap_err().code(), "key_reused");
+
+    let (command, start) = next_start(&mut runner).await;
+    let expected = Attachment { hash, name: "a.gif".into(), size: 6, media_type: Some("image/gif".into()) };
+    assert_eq!((start.message.text.as_str(), start.message.files), ("", vec![expected.clone()]));
+    let machine = load(&hub, agent).await.machine;
+    assert!(can_read(&hub, Who::Machine(machine), hash).await);
+    assert!(!can_read(&hub, Who::Machine(hub.pair().await), hash).await);
+
+    runner.done(command, &TurnStarted { session: None }).await;
+    let entry = &hub.read(move |connection| transcript(connection, agent, None, 1)).await[0];
+    assert_eq!(entry.content["files"], json!([expected]));
+}
+
+#[tokio::test]
+async fn a_message_with_a_file_that_is_not_here_is_not_sent() {
+    let hub = hub();
+    let (agent, _runner) = ready_agent(&hub).await;
+    let theirs = upload(&hub, b"theirs", Who::Machine(hub.pair().await)).await;
+    let mine = upload(&hub, b"mine", Who::User).await;
+    let send = |files: &[(FileHash, &str)]| {
+        let files = files.iter().map(|(hash, name)| NewAttachment { hash: *hash, name: (*name).into() });
+        let new = NewMessage { text: "look".into(), files: files.collect(), ..NewMessage::default() };
+        hub.write(move |tx| send_message(tx, Caller::User, agent, new))
+    };
+    assert_eq!(send(&[(mine, "a"), (theirs, "b")]).await.unwrap_err().code(), "file_not_found");
+    assert_eq!(send(&[(mine, "../a")]).await.unwrap_err().code(), "invalid_file_name");
+    assert_eq!(send(&[(mine, "a"); 21]).await.unwrap_err().code(), "too_many_files");
+    assert_eq!(load(&hub, agent).await.waiting_messages, 0);
+}
+
+#[tokio::test]
+async fn an_agent_sends_files_that_its_own_machine_uploaded() {
+    let hub = hub();
+    let (leader, _runner) = ready_agent(&hub).await;
+    let worker = create(&hub, as_agent(leader), hub.pair().await).await;
+    let machine = load(&hub, leader).await.machine;
+    let hash = upload(&hub, b"plan", Who::Machine(machine)).await;
+    let files = vec![NewAttachment { hash, name: "plan.md".into() }];
+    let new = NewMessage { files, ..NewMessage::default() };
+    hub.write(move |tx| send_message(tx, as_agent(leader), worker, new)).await.unwrap();
+    assert!(can_read(&hub, Who::Machine(load(&hub, worker).await.machine), hash).await);
+    assert!(can_read(&hub, Who::User, hash).await, "the user sees the same conversation");
 }
 
 #[tokio::test]

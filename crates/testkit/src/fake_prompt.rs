@@ -1,0 +1,37 @@
+//! What the fake agent reads in a message.
+
+#![expect(
+    clippy::disallowed_methods,
+    clippy::indexing_slicing,
+    reason = "a small program of its own, and a missing field gives null"
+)]
+
+use serde_json::Value;
+
+/// A message without text asks for its files.
+pub(crate) fn text(prompt: &Value) -> &str {
+    prompt[0]["text"].as_str().unwrap_or("files")
+}
+
+/// The steps, without what was added in brackets.
+pub(crate) fn script(prompt: &Value) -> &str {
+    text(prompt).split_once("\n\n(").map_or(text(prompt), |(script, _)| script)
+}
+
+pub(crate) fn note(prompt: &Value) -> &str {
+    text(prompt).split_once("\n\n(").map_or("", |(_, note)| note)
+}
+
+/// Such as `image/gif R0lG` for an image that it can see, and `a.txt=content` for a file that it can open.
+pub(crate) fn files(prompt: &Value) -> String {
+    let field = |block: &Value, name: &str| block[name].as_str().unwrap().to_owned();
+    let described = prompt.as_array().unwrap().iter().filter_map(|block| match block["type"].as_str() {
+        Some("image") => Some(format!("{} {}", field(block, "mimeType"), field(block, "data"))),
+        Some("resource_link") => {
+            let path = field(block, "uri").strip_prefix("file://").unwrap().replace("%20", " ");
+            Some(format!("{}={}", field(block, "name"), std::fs::read_to_string(path).unwrap()))
+        }
+        _ => None,
+    });
+    described.collect::<Vec<_>>().join(",")
+}

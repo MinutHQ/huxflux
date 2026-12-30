@@ -18,7 +18,8 @@ Arguments go before environment variables, and those before `settings.json` in t
 {
   "listen": "127.0.0.1:4380",
   "programs": { "claude": "/opt/claude" },
-  "harnesses": []
+  "harnesses": [],
+  "files": { "max_file_mb": 256, "max_total_gb": 20 }
 }
 ```
 

@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    io::ErrorKind,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -17,6 +18,7 @@ use tokio::fs;
 use crate::{
     runner_changes::Changes,
     runner_commands::{Tools, lock},
+    runner_files::files_folder,
     runner_lines::{Followed, Lines},
     runner_store::{self, KnownWorkspace},
     runner_systems::built_in,
@@ -138,6 +140,10 @@ impl Workspaces {
         let Some(KnownWorkspace { system, folder, .. }) = self.known(id).await? else { return Ok(()) };
         let workspace = Workspace { folder, notes: self.notes(id) };
         self.systems.named(&system)?.remove_workspace(&workspace, remove.discard_changes).await?;
+        match fs::remove_dir_all(files_folder(&self.tools.setup.home, id)).await {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
         self.tools.buffer.ask(move |connection| runner_store::forget_workspace(connection, id)).await?;
         self.lines.forget(id);
         self.tools.work.forget(&workspace.folder);

@@ -16,10 +16,12 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+base64.workspace = true
 huxflux-kernel.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["io-util", "process"] }
+tokio = { workspace = true, features = ["fs", "io-util", "process"] }
+url.workspace = true
 
 [dev-dependencies]
 huxflux-testkit.workspace = true

@@ -1,3 +1,4 @@
+use huxflux_files::Files;
 use huxflux_kernel::{AgentId, CommandId, Error, MachineId, Result, TurnId};
 use huxflux_machines::{Listener, send_command};
 use huxflux_policy::Caller;
@@ -10,6 +11,7 @@ use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::save_token;
 
 use crate::{
+    agents_files::{fetched, store_images},
     agents_flow::{change_turn, deliver, start_next, workspace_changed},
     agents_model::{Question, Turn, agent_not_found},
     agents_store,
@@ -17,7 +19,16 @@ use crate::{
 };
 
 /// Handles everything runners report about workspaces and agents.
-pub struct AgentsListener;
+pub struct AgentsListener {
+    files: Files,
+}
+
+impl AgentsListener {
+    /// Images from agents are stored in `files`.
+    pub fn new(files: Files) -> Self {
+        Self { files }
+    }
+}
 
 impl Listener for AgentsListener {
     fn received(&self, tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result<()> {
@@ -26,7 +37,7 @@ impl Listener for AgentsListener {
         }
         match (event.kind.as_str(), event.command) {
             (COMMAND_DONE | COMMAND_FAILED, Some(command)) => command_ended(tx, machine, command, event),
-            (TURN_ENTRY, _) => add_entry(tx, machine, &event.content()?),
+            (TURN_ENTRY, _) => add_entry(tx, machine, &self.files, event.content()?),
             (TURN_TEXT, _) => add_text(tx, machine, &event.content()?),
             (TURN_WITHDRAWN, _) => withdrawn(tx, machine, &event.content()?),
             (TURN_ASKED, _) => asked(tx, machine, event.content()?),
@@ -62,7 +73,7 @@ fn command_ended(tx: &mut Tx<'_>, machine: MachineId, command: CommandId, event:
         agents_store::return_to_queue(tx.connection(), message.id)?;
         return start_next(tx, message.agent);
     }
-    Ok(())
+    fetched(tx, machine, command, event).map(drop)
 }
 
 fn started(tx: &mut Tx<'_>, turn: &Turn, started: &TurnStarted) -> Result<()> {
@@ -75,8 +86,9 @@ fn started(tx: &mut Tx<'_>, turn: &Turn, started: &TurnStarted) -> Result<()> {
     change_turn(tx, turn, Change::Confirmed, None)
 }
 
-fn add_entry(tx: &mut Tx<'_>, machine: MachineId, entry: &TurnEntry) -> Result<()> {
+fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: TurnEntry) -> Result<()> {
     let turn = active(tx, machine, entry.turn)?;
+    store_images(tx, files, &mut entry.content, &entry.id.to_string())?;
     let content = Some(&entry.content);
     let kind =
         if agents_store::add_entry(tx.connection(), turn.agent, turn.id, entry.id, &entry.kind, content)? {

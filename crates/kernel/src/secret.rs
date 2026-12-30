@@ -23,6 +23,13 @@ impl Token {
     }
 }
 
+/// One that was generated before.
+impl From<String> for Token {
+    fn from(text: String) -> Self {
+        Self(text)
+    }
+}
+
 /// Never shows the token, so it can't reach a log.
 impl fmt::Debug for Token {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -1,6 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use huxflux_access::{Device, create_pairing_code};
+use huxflux_files::{Files, Limits};
 use huxflux_kernel::{MachineId, Result, Supervisor};
 use huxflux_machines::{Listener, pair_machine};
 use huxflux_policy::Caller;
@@ -12,15 +13,22 @@ use crate::Runner;
 
 pub struct Hub {
     pub store: Store,
+    pub files: Files,
     listener: Arc<dyn Listener>,
     _directory: TempDir,
 }
 
 pub fn hub(migrations: &[&[Migration]], listener: impl Listener) -> Hub {
+    hub_with_files(migrations, |_| listener)
+}
+
+/// For a listener that stores files.
+pub fn hub_with_files<L: Listener>(migrations: &[&[Migration]], listener: impl FnOnce(&Files) -> L) -> Hub {
     let directory = TempDir::new().unwrap();
+    let files = Files::open(&directory.path().join("files"), Limits::default()).unwrap();
     let (store, service) = Store::open(&directory.path().join("hub.db"), &migrations.concat()).unwrap();
     tokio::spawn(Supervisor::new(Duration::from_secs(5)).with(service).run(std::future::pending()));
-    Hub { store, listener: Arc::new(listener), _directory: directory }
+    Hub { store, listener: Arc::new(listener(&files)), files, _directory: directory }
 }
 
 impl Hub {
@@ -39,9 +47,13 @@ impl Hub {
     }
 
     pub async fn pair(&self) -> MachineId {
+        self.pair_with_token().await.0
+    }
+
+    pub async fn pair_with_token(&self) -> (MachineId, String) {
         let code =
             self.write(|tx| create_pairing_code(tx, Caller::User, Device::Machine)).await.unwrap().code;
-        self.write(move |tx| pair_machine(tx, &code, "laptop")).await.unwrap().0
+        self.write(move |tx| pair_machine(tx, &code, "laptop")).await.unwrap()
     }
 
     pub async fn connect(&self, machine: MachineId) -> Runner {

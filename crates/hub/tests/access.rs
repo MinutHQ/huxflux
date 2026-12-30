@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 
 /// Everything else in the API's own description needs a token.
 const OPEN: [&str; 3] = ["/v1/clients/pair", "/v1/health", "/v1/machines/pair"];
+/// Both sides send files to each other. What each may read is decided per file.
+const ALSO_FOR_MACHINES: [&str; 3] = ["/v1/files/{hash}", "/v1/uploads", "/v1/uploads/{hash}"];
 
 #[tokio::test]
 async fn every_endpoint_needs_a_token_unless_it_is_listed_here() {
@@ -27,7 +29,8 @@ async fn every_endpoint_needs_a_token_unless_it_is_listed_here() {
             let try_as = async |client: &Client| client.refused(method.clone(), path, &json!({})).await;
             assert_eq!(try_as(&nobody).await, (401, "token_missing".into()), "{}", refused("nobody"));
             assert_eq!(try_as(&wrong).await, (401, "unknown_client".into()), "{}", refused("a wrong token"));
-            assert_eq!(try_as(&machine).await, (401, "unknown_client".into()), "{}", refused("a machine"));
+            let is_refused = try_as(&machine).await == (401, "unknown_client".into());
+            assert_eq!(is_refused, !ALSO_FOR_MACHINES.contains(&path.as_str()), "{}", refused("a machine"));
         }
     }
     assert_eq!(open, OPEN);
@@ -109,8 +112,11 @@ async fn the_token_for_this_computer_is_private_kept_and_replaced_when_lost() {
 #[tokio::test]
 async fn two_hubs_cannot_share_a_folder() {
     let home = hub().await;
-    let settings =
-        huxflux_hub::Settings { home: home.folder.path().into(), listen: "127.0.0.1:0".parse().unwrap() };
+    let settings = huxflux_hub::Settings {
+        home: home.folder.path().into(),
+        listen: "127.0.0.1:0".parse().unwrap(),
+        files: huxflux_hub::Limits::default(),
+    };
     let error = huxflux_hub::Hub::open(settings).await.err().unwrap();
     assert!(format!("{error:#}").contains("another hub"), "{error:#}");
 }

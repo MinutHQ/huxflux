@@ -4,6 +4,7 @@ use std::str::FromStr;
 
 use huxflux_protocol::Failure;
 use rusqlite::{Row, types::Type};
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::{
@@ -22,7 +23,7 @@ fn optional_id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row.get::<_, Option<String>>(column)?.map(|text| text.parse()).transpose().map_err(broken)
 }
 
-fn id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
+pub(crate) fn id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
     column: &str,
 ) -> rusqlite::Result<T> {
@@ -30,6 +31,10 @@ fn id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
 }
 
 pub(crate) fn json(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<Value>> {
+    parsed(row, column)
+}
+
+pub(crate) fn parsed<T: DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqlite::Result<Option<T>> {
     let text: Option<String> = row.get(column)?;
     text.map(|text| serde_json::from_str(&text)).transpose().map_err(broken)
 }
@@ -75,6 +80,7 @@ pub(crate) fn message_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         author: optional_id(row, "author")?,
         approval: optional_id(row, "approval")?,
         text: row.get("text")?,
+        files: parsed(row, "files")?.unwrap_or_default(),
         state: state_of(row, &MessageState::ALL, MessageState::as_str)?,
         sent_at_ms: row.get("sent_at_ms")?,
         turn: optional_id(row, "turn")?,

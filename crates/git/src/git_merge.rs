@@ -4,7 +4,7 @@ use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{Merge, Merged, Revision, Workspace};
 
 use crate::{
-    git_command::{COPY_FILES, LOCAL, ask, commit, failed, git},
+    git_command::{COPY_FILES, LOCAL, ask, commit, failed, git, worktree},
     git_workspace::{check_name, find_start, repository, state},
 };
 
@@ -114,7 +114,7 @@ async fn combine(
 
 /// Moving a branch under an open folder would make its files look changed.
 async fn refuse_if_open(folder: &Path, branch: &str, name: &str) -> Result<()> {
-    let list = git(folder, &["worktree", "list", "--porcelain", "-z"], LOCAL).await?;
+    let list = worktree(folder, &["list", "--porcelain", "-z"]).await?;
     let list_text = String::from_utf8_lossy(&list.output);
     let (entry, mut place) = (format!("branch {branch}"), "");
     for line in list_text.split('\0') {

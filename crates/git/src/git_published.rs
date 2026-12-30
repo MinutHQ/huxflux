@@ -9,7 +9,7 @@ use huxflux_kernel::Result;
 use huxflux_vcs::{Beginning, Published, Revision};
 
 use crate::{
-    git_command::{LOCAL, ask, failed, git},
+    git_command::{LOCAL, ask, failed, git, worktree},
     git_line::checked_out,
 };
 
@@ -96,7 +96,7 @@ pub(crate) async fn published_files(folder: &Path, since_s: u64) -> Result<Vec<P
 }
 
 pub(crate) async fn other_folders(folder: &Path) -> Result<Vec<PathBuf>> {
-    let answer = git(folder, &["worktree", "list", "--porcelain", "-z"], LOCAL).await?;
+    let answer = worktree(folder, &["list", "--porcelain", "-z"]).await?;
     let text = String::from_utf8_lossy(&answer.output).into_owned();
     let folders = text.split('\0').filter_map(|line| line.strip_prefix("worktree ")).map(PathBuf::from);
     let here = folder.canonicalize()?;

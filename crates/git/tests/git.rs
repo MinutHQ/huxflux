@@ -5,7 +5,8 @@ use huxflux_testkit::{
     version_control_suite,
 };
 use huxflux_vcs::{ChangeKind, PlainFolder, Systems, VersionControl, Workspace};
-use tokio::{fs, process::Command};
+use std::time::Duration;
+use tokio::{fs, process::Command, time::sleep};
 
 version_control_suite!(place);
 
@@ -186,6 +187,27 @@ async fn many_workspaces_can_be_created_at_once() {
     for name in &names {
         assert_eq!(place.changes(&place.workspace(name)).await, [], "{name}");
     }
+}
+
+/// An agent can use Git at any moment, so this can't be prevented.
+#[tokio::test]
+async fn another_program_that_adds_a_workspace_at_the_same_moment_does_no_harm() {
+    let place = place().await;
+    place.create("theirs").await;
+    let half_done = place.repository.join(".git/worktrees/files/commondir");
+    let content = fs::read(&half_done).await.unwrap();
+    for name in ["a", "b"] {
+        fs::write(&half_done, "").await.unwrap();
+        let finish = async {
+            sleep(Duration::from_millis(150)).await;
+            fs::write(&half_done, &content).await.unwrap();
+        };
+        tokio::join!(place.create(name), finish);
+        assert_eq!(place.changes(&place.workspace(name)).await, []);
+    }
+    fs::write(&half_done, "").await.unwrap();
+    let crashed = Git.create_workspace(&place.workspace("c"), &from(&place.repository, "c", None)).await;
+    assert_eq!(crashed.unwrap_err().code(), "git_failed");
 }
 
 #[tokio::test]

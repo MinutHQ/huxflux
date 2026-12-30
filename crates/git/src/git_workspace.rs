@@ -6,10 +6,13 @@ use std::{
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{NewWorkspace, Revision, State, Workspace};
 use serde::{Deserialize, Serialize};
-use tokio::fs;
+use tokio::{fs, time::sleep};
 
 use crate::{
-    git_command::{COPY_FILES, IGNORE_NESTED, LOCAL, ask, commit, failed, git},
+    git_command::{
+        ATTEMPTS, BETWEEN_ATTEMPTS, COPY_FILES, IGNORE_NESTED, LOCAL, ask, commit, failed, git, met_another,
+        worktree,
+    },
     git_names::free_line,
     git_saves::{fill, not_kept, read},
     git_system::delete,
@@ -112,13 +115,20 @@ async fn add(workspace: &Workspace, notes: &Notes) -> Result<()> {
         None => add.push("--detach"),
     }
     add.extend(["--", &folder, notes.first_commit()]);
-    let answer = ask(&notes.repository, &add, COPY_FILES).await?;
-    if !answer.succeeded {
+    let mut left = ATTEMPTS;
+    loop {
+        let answer = ask(&notes.repository, &add, COPY_FILES).await?;
+        if answer.succeeded {
+            return Ok(());
+        }
         undo(workspace, notes).await?;
-        delete(&workspace.notes).await?;
-        return Err(failed(&answer));
+        left -= 1;
+        if !met_another(&answer) || left == 0 {
+            delete(&workspace.notes).await?;
+            return Err(failed(&answer));
+        }
+        sleep(BETWEEN_ATTEMPTS).await;
     }
-    Ok(())
 }
 
 pub(crate) async fn use_folder(workspace: &Workspace) -> Result<()> {
@@ -235,10 +245,10 @@ async fn undo(workspace: &Workspace, notes: &Notes) -> Result<()> {
     }
     let folder = workspace.folder.to_string_lossy();
     delete(&workspace.folder).await?;
-    let known = git(&notes.repository, &["worktree", "list", "--porcelain", "-z"], LOCAL).await?;
+    let known = worktree(&notes.repository, &["list", "--porcelain", "-z"]).await?;
     let entry = format!("worktree {folder}");
     if String::from_utf8_lossy(&known.output).split('\0').any(|line| line == entry) {
-        git(&notes.repository, &["worktree", "remove", "--force", "--force", "--", &folder], LOCAL).await?;
+        worktree(&notes.repository, &["remove", "--force", "--force", "--", &folder]).await?;
     }
     if let Some(line) = &notes.line {
         let branch = format!("refs/heads/{line}");

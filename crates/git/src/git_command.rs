@@ -7,11 +7,18 @@ use std::{
 };
 
 use huxflux_kernel::{Error, ErrorKind, Result};
-use tokio::{io::AsyncWriteExt, process::Command, time::timeout};
+use tokio::{
+    io::AsyncWriteExt,
+    process::Command,
+    time::{sleep, timeout},
+};
 
 pub(crate) const LOCAL: Duration = Duration::from_mins(1);
 pub(crate) const COPY_FILES: Duration = Duration::from_mins(10);
 pub(crate) const NETWORK: Duration = Duration::from_mins(30);
+/// The other program needs far less than a millisecond, unless it has crashed there.
+pub(crate) const ATTEMPTS: u32 = 20;
+pub(crate) const BETWEEN_ATTEMPTS: Duration = Duration::from_millis(50);
 
 /// If the runner was started from a Git hook, these would point Git to another repository.
 const INHERITED: [&str; 7] = [
@@ -114,6 +121,26 @@ async fn run(mut command: Command, input: Vec<u8>) -> io::Result<Output> {
 pub(crate) async fn git<A: AsRef<OsStr>>(folder: &Path, arguments: &[A], limit: Duration) -> Result<Answer> {
     let answer = ask(folder, arguments, limit).await?;
     if answer.succeeded { Ok(answer) } else { Err(failed(&answer)) }
+}
+
+/// Git can't list the workspaces of a repository in the moment in which another program adds one to it. That can
+/// be an agent, so no lock of ours prevents it.
+pub(crate) fn met_another(answer: &Answer) -> bool {
+    !answer.succeeded && answer.problem.contains("failed to read ") && answer.problem.contains("/worktrees/")
+}
+
+/// For commands that list or remove workspaces. They have changed nothing if they met another program.
+pub(crate) async fn worktree(folder: &Path, arguments: &[&str]) -> Result<Answer> {
+    let arguments = [&["worktree"], arguments].concat();
+    let mut left = ATTEMPTS;
+    loop {
+        let answer = ask(folder, &arguments, LOCAL).await?;
+        left -= 1;
+        if !met_another(&answer) || left == 0 {
+            return if answer.succeeded { Ok(answer) } else { Err(failed(&answer)) };
+        }
+        sleep(BETWEEN_ATTEMPTS).await;
+    }
 }
 
 pub(crate) fn failed(answer: &Answer) -> Error {

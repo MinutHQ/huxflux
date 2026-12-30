@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 /// Push services pass on about 4,000 bytes, of which encryption needs some.
-const MAX_BYTES: usize = 3000;
+/// More doesn't fit into a push to a phone, once it is encrypted and turned into text.
+pub const MAX_BYTES: usize = 2800;
 const MAX_TITLE: usize = 120;
 const MAX_TEXT: usize = 400;
 /// The rest is counted, and an app can load the whole list.

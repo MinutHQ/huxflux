@@ -24,7 +24,7 @@ pub use commands::{
 pub use notifications_courier::{Courier, NotificationsService, Step};
 pub use notifications_http::routes;
 pub use notifications_model::{Choice, Device, NewDevice, Overview};
-pub use notifications_notice::{Content, News, Notice, Topic};
+pub use notifications_notice::{Content, MAX_BYTES, News, Notice, Topic};
 pub use notifications_queries::overview;
 pub use notifications_quiet::QuietHours;
 pub use notifications_way::{Address, Failure, Way, Ways};

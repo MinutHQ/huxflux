@@ -9,7 +9,9 @@ Two ways to reach the user's devices, for the standard in `crates/notifications`
 
 The cryptography comes from `aws-lc-rs`, which the hub uses for TLS as well. Only the order of the steps is ours, and it is tested with the examples of the standards.
 
-**What a push service learns:** when a device gets a message, its size, and that two messages are about the same thing.
+**Every message is filled up** to one of two sizes, and the larger one still fits into what Apple allows. An `idempotency-key` stays the same when a message is tried again, so that a service can tell.
+
+**What a push service learns:** when a device gets a message, whether it is a long one, and that two messages are about the same thing.
 
 **The hub's key** is the file `push-key` in its folder. If it is lost, every browser must be added again.
 

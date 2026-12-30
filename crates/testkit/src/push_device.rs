@@ -8,7 +8,8 @@ use aws_lc_rs::{
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use serde_json::{Value, json};
 
-pub(crate) struct Device {
+/// A browser or a phone that gets notifications.
+pub struct Device {
     private: PrivateKey,
     public: Vec<u8>,
     auth: [u8; 16],
@@ -18,19 +19,26 @@ fn hash(key: &[u8], text: &[u8]) -> Vec<u8> {
     sign(&Key::new(HMAC_SHA256, key), text).as_ref().to_vec()
 }
 
+impl Default for Device {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[expect(clippy::indexing_slicing, reason = "a message that is too short should fail the test")]
 impl Device {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         let private = PrivateKey::generate(&ECDH_P256).unwrap();
         let public = private.compute_public_key().unwrap().as_ref().to_vec();
         Self { private, public, auth: [7; 16] }
     }
 
-    pub(crate) fn subscription(&self, endpoint: &str) -> Value {
+    pub fn subscription(&self, endpoint: &str) -> Value {
         let encode = |bytes: &[u8]| BASE64_URL_SAFE_NO_PAD.encode(bytes);
         json!({ "endpoint": endpoint, "keys": { "p256dh": encode(&self.public), "auth": encode(&self.auth) } })
     }
 
-    pub(crate) fn decrypt(&self, body: &[u8]) -> Value {
+    pub fn decrypt(&self, body: &[u8]) -> Value {
         let (salt, rest) = body.split_at(16);
         let (sender, record) = rest[5..].split_at(65);
         let peer = UnparsedPublicKey::new(&ECDH_P256, sender);
@@ -44,6 +52,8 @@ impl Device {
         let nonce = Nonce::try_assume_unique_for_key(&nonce[..12]).unwrap();
         let mut record = record.to_vec();
         let text = key.open_in_place(nonce, Aad::empty(), &mut record).unwrap();
-        serde_json::from_slice(text.strip_suffix(&[2]).unwrap()).unwrap()
+        let end = text.iter().rposition(|byte| *byte != 0).unwrap();
+        assert_eq!(text[end], 2, "the last record");
+        serde_json::from_slice(&text[..end]).unwrap()
     }
 }

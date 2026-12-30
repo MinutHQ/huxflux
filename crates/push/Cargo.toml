@@ -29,4 +29,5 @@ url.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
+huxflux-testkit.workspace = true
 tokio = { workspace = true, features = ["net"] }

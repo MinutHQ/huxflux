@@ -1314,6 +1314,7 @@ dependencies = [
  "base64 0.22.1",
  "huxflux-kernel",
  "huxflux-notifications",
+ "huxflux-testkit",
  "jiff",
  "reqwest",
  "serde",
@@ -1523,6 +1524,7 @@ dependencies = [
 name = "huxflux-testkit"
 version = "0.0.0"
 dependencies = [
+ "aws-lc-rs",
  "axum",
  "base64 0.22.1",
  "huxflux-access",

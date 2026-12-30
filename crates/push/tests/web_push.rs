@@ -1,7 +1,8 @@
-use crate::{device::Device, server::Server};
+use crate::server::Server;
 use huxflux_kernel::NotificationId;
 use huxflux_notifications::{Content, Failure, Way};
 use huxflux_push::{HubKey, WebPush};
+use huxflux_testkit::Device;
 use serde_json::{Value, json};
 
 fn hub() -> WebPush {
@@ -37,6 +38,13 @@ async fn only_the_device_can_read_what_is_sent() {
     assert_eq!(shown.header("content-encoding"), "aes128gcm");
     assert_eq!((shown.header("urgency"), taken_back.header("urgency")), ("high", "low"));
     assert_eq!(shown.header("topic"), taken_back.header("topic"));
+
+    hub.send(&address, id, &show(id)).await.unwrap();
+    let again = server.received().pop().unwrap();
+    assert_ne!(again.body, shown.body);
+    let key = "idempotency-key";
+    assert_eq!(again.header(key), shown.header(key), "a service can tell that it is the same");
+    assert_ne!(taken_back.header(key), shown.header(key));
     let public = hub.public_key().unwrap();
     assert!(shown.header("authorization").ends_with(&format!(", k={public}")));
 }

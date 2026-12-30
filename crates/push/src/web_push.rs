@@ -1,3 +1,4 @@
+use aws_lc_rs::hmac::{HMAC_SHA256, Key, sign};
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use huxflux_kernel::{Error, NotificationId, Result, is_protected};
 use huxflux_notifications::{Address, Content, Failure, Way};
@@ -55,7 +56,8 @@ impl WebPush {
         let refused = |error: Error| Failure::Refused { message: error.message().into() };
         let subscription = Subscription::deserialize(address).map_err(|error| refused(error.into()))?;
         let keys = subscription.device_keys().map_err(refused)?;
-        let body = encrypt(&keys, content.to_json().as_bytes()).map_err(refused)?;
+        let text = content.to_json();
+        let body = encrypt(&keys, text.as_bytes()).map_err(refused)?;
         let who = self.key.authorize(&subscription.endpoint, Timestamp::now()).map_err(refused)?;
         // A service for phones needs to know whether something is shown, and can't read the content.
         let urgency = if matches!(content, Content::Show { .. }) { "high" } else { "low" };
@@ -67,11 +69,18 @@ impl WebPush {
             .header("urgency", urgency)
             // A newer message with this topic replaces one that still waits for the device.
             .header("topic", topic(id))
+            .header("idempotency-key", same_each_time(&keys, &text))
             .header("content-encoding", "aes128gcm")
             .header("content-type", "application/octet-stream")
             .body(body);
         send(request).await
     }
+}
+
+/// The encrypted text differs with each try. With this, a service can still tell that it had the message already.
+fn same_each_time(keys: &DeviceKeys, text: &str) -> String {
+    // With a secret of the device, so that nobody can check a guess of the text.
+    BASE64_URL_SAFE_NO_PAD.encode(sign(&Key::new(HMAC_SHA256, &keys.auth), text.as_bytes()))
 }
 
 /// At most 32 letters, so without the start of the ID.

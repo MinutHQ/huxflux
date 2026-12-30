@@ -5,6 +5,7 @@ use huxflux_agents::{AgentsListener, is_active};
 use huxflux_files::{Files, Limits};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Timing, disconnect_all};
+use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
 use huxflux_store::{Store, StoreService};
 use huxflux_tools::{Tool, Tools, offer_tools};
 use huxflux_web::Web;
@@ -37,6 +38,7 @@ pub struct Hub {
     service: StoreService,
     files: Files,
     tools: Vec<Box<dyn Tool>>,
+    hosts: CodeHosts,
     _lock: File,
 }
 
@@ -53,6 +55,7 @@ impl Hub {
             huxflux_workspaces::MIGRATIONS,
             huxflux_tools::MIGRATIONS,
             huxflux_agents::MIGRATIONS,
+            huxflux_pulls::MIGRATIONS,
         ];
         let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
         let files = Files::open(&settings.home.join("files"), settings.files)?;
@@ -60,7 +63,17 @@ impl Hub {
             .await
             .with_context(|| format!("listen on {}", settings.listen))?;
         let address = listener.local_addr()?;
-        Ok(Self { settings, address, listener, store, service, files, tools: own_tools(), _lock: lock })
+        Ok(Self {
+            settings,
+            address,
+            listener,
+            store,
+            service,
+            files,
+            tools: own_tools(),
+            hosts: CodeHosts::default(),
+            _lock: lock,
+        })
     }
 
     /// Says which port it got if the settings left that open.
@@ -75,6 +88,13 @@ impl Hub {
         self
     }
 
+    /// Where to look for the pull requests of agents.
+    #[must_use]
+    pub fn with_code_hosts(mut self, hosts: CodeHosts) -> Self {
+        self.hosts = hosts;
+        self
+    }
+
     pub async fn run(self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
         let api = Api {
             web: Web::new(self.store.clone()),
@@ -82,10 +102,13 @@ impl Hub {
             listener: self.listener,
             files: self.files.clone(),
             tools: Tools::new(self.tools, is_active).map_err(|error| anyhow::anyhow!("{error}"))?,
+            hosts: self.hosts.clone(),
         };
+        let pulls = PullsService { store: self.store.clone(), hosts: self.hosts };
         Supervisor::new(GRACE)
             .with(self.service)
             .with(Upkeep { store: self.store, files: self.files })
+            .with(pulls)
             .with(api)
             .run(stop)
             .await
@@ -103,6 +126,7 @@ struct Api {
     listener: TcpListener,
     files: Files,
     tools: Tools,
+    hosts: CodeHosts,
 }
 
 #[async_trait::async_trait]
@@ -112,7 +136,7 @@ impl Service for Api {
     }
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
-        let Self { web, home, listener, files, tools } = *self;
+        let Self { web, home, listener, files, tools, hosts } = *self;
         let tools = Arc::new(tools);
         let offered = Arc::clone(&tools);
         // Before any machine connects, because a turn that starts takes these with it.
@@ -121,8 +145,8 @@ impl Service for Api {
         web.store.write(disconnect_all).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         web.store.write(Viewers::start).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         hub_home::allow_this_computer(&web.store, &home).await?;
-        let agents = Arc::new(AgentsListener::new(files.clone()));
-        let routes = hub_api::routes(web.clone(), agents, Timing::default(), tools, files);
+        let heard = PullsListener { first: AgentsListener::new(files.clone()), hosts: hosts.clone() };
+        let routes = hub_api::routes(web.clone(), Arc::new(heard), Timing::default(), tools, files, hosts);
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());
         let stopping = stop.clone();
         let serving = axum::serve(listener, routes).with_graceful_shutdown(async move {

@@ -27,6 +27,7 @@ huxflux-kernel.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-protocol.workspace = true
+huxflux-pulls.workspace = true
 huxflux-store.workspace = true
 huxflux-tools.workspace = true
 huxflux-web.workspace = true

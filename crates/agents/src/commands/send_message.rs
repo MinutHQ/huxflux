@@ -45,6 +45,7 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         agent: to,
         author,
         approval: None,
+        about: None,
         text: new.text,
         files,
         state: MessageState::Waiting,

@@ -25,6 +25,7 @@ pub fn answer_approval(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: A
         agent: agent.id,
         author: None,
         approval: Some(id),
+        about: None,
         text,
         files: Vec::new(),
         state: MessageState::Waiting,

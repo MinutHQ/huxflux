@@ -5,7 +5,7 @@ use huxflux_files::{Files, Limits};
 use huxflux_kernel::{MachineId, Result, Supervisor};
 use huxflux_machines::{Listener, pair_machine};
 use huxflux_policy::Caller;
-use huxflux_store::{Migration, Replay, Store, Tx};
+use huxflux_store::{Clock, Migration, Replay, Store, Tx};
 use rusqlite::Connection;
 use tempfile::TempDir;
 
@@ -24,9 +24,18 @@ pub fn hub(migrations: &[&[Migration]], listener: impl Listener) -> Hub {
 
 /// For a listener that stores files.
 pub fn hub_with_files<L: Listener>(migrations: &[&[Migration]], listener: impl FnOnce(&Files) -> L) -> Hub {
+    hub_with_clock(migrations, listener, Clock::default())
+}
+
+pub fn hub_with_clock<L: Listener>(
+    migrations: &[&[Migration]],
+    listener: impl FnOnce(&Files) -> L,
+    clock: Clock,
+) -> Hub {
     let directory = TempDir::new().unwrap();
     let files = Files::open(&directory.path().join("files"), Limits::default()).unwrap();
-    let (store, service) = Store::open(&directory.path().join("hub.db"), &migrations.concat()).unwrap();
+    let (store, service) =
+        Store::open_with_clock(&directory.path().join("hub.db"), &migrations.concat(), clock).unwrap();
     tokio::spawn(Supervisor::new(Duration::from_secs(5)).with(service).run(std::future::pending()));
     Hub { store, listener: Arc::new(listener(&files)), files, _directory: directory }
 }

@@ -13,3 +13,5 @@ mod send_message;
 mod set_settings;
 mod stop_agent;
 mod support;
+mod tell_agent;
+mod upgrade;

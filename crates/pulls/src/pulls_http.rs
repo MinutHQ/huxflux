@@ -1,0 +1,131 @@
+use axum::{Extension, Json, extract::State};
+use huxflux_kernel::{AgentId, PullId};
+use huxflux_policy::Caller;
+use huxflux_web::{Body, Created, Failed, Id, Query, Reply, Snapshot, Web};
+use serde::Deserialize;
+use utoipa::ToSchema;
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use crate::{
+    commands::{link_pull::link_pull, refresh_pull::refresh_pull, unlink_pull::unlink_pull},
+    pulls_host::PullState,
+    pulls_model::{CodeHosts, HostState, Pull, PullDetails},
+    pulls_queries,
+};
+
+/// Needs the hub's `CodeHosts` as an extension.
+pub fn routes() -> OpenApiRouter<Web> {
+    OpenApiRouter::new()
+        .routes(routes!(list))
+        .routes(routes!(get))
+        .routes(routes!(refresh))
+        .routes(routes!(link))
+        .routes(routes!(unlink))
+        .routes(routes!(hosts))
+}
+
+#[derive(Clone, Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Filter {
+    /// Its name on the code host, such as `owner/name`.
+    repository: Option<String>,
+    /// `open` includes drafts.
+    state: Option<PullState>,
+    agent: Option<AgentId>,
+}
+
+impl Filter {
+    fn has(&self, pull: &Pull) -> bool {
+        let state = pull.summary.as_ref().map(|summary| summary.state);
+        let has_state = |wanted| match wanted {
+            PullState::Open => state.is_some_and(PullState::is_open),
+            _ => state == Some(wanted),
+        };
+        self.repository.as_ref().is_none_or(|name| name.eq_ignore_ascii_case(&pull.repository))
+            && self.state.is_none_or(has_state)
+    }
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct NewLink {
+    agent: AgentId,
+    /// The address of its page.
+    url: String,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct Unlink {
+    agent: AgentId,
+}
+
+/// List the pull requests that agents work on, newest first.
+#[utoipa::path(get, path = "/v1/pulls", tag = "pulls", params(Filter),
+    responses((status = 200, body = Snapshot<Vec<Pull>>)))]
+async fn list(
+    State(web): State<Web>,
+    Query(filter): Query<Filter>,
+) -> Result<Json<Snapshot<Vec<Pull>>>, Failed> {
+    web.read(move |connection| {
+        let mut pulls = match filter.agent {
+            Some(agent) => pulls_queries::pulls_of(connection, agent)?,
+            None => pulls_queries::pulls(connection)?,
+        };
+        pulls.retain(|pull| filter.has(pull));
+        Ok(pulls)
+    })
+    .await
+}
+
+/// Get a pull request with its checks, reviews and comments, as they were last read.
+#[utoipa::path(get, path = "/v1/pulls/{id}", tag = "pulls",
+    params(("id" = PullId, Path)), responses((status = 200, body = Snapshot<PullDetails>)))]
+async fn get(State(web): State<Web>, Id(id): Id<PullId>) -> Result<Json<Snapshot<PullDetails>>, Failed> {
+    web.read(move |connection| pulls_queries::pull(connection, id)).await
+}
+
+/// Ask the code host about a pull request now, such as when the user opens it. An event says what changed.
+#[utoipa::path(post, path = "/v1/pulls/{id}/refresh", tag = "pulls",
+    params(("id" = PullId, Path)), request_body = Object, responses((status = 204)))]
+async fn refresh(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<PullId>,
+    Body(_, command): Body<serde_json::Value>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| refresh_pull(tx, caller, id)).await
+}
+
+/// Say that an agent works on a pull request that wasn't found by itself.
+#[utoipa::path(post, path = "/v1/pulls/link", tag = "pulls", request_body = NewLink,
+    responses((status = 200, body = Created<PullId>)))]
+async fn link(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(hosts): Extension<CodeHosts>,
+    Body(new, command): Body<NewLink>,
+) -> Result<Reply, Failed> {
+    let address = hosts.find(&new.url)?;
+    web.run(command, move |tx| Ok(Created { id: link_pull(tx, caller, new.agent, address)? })).await
+}
+
+/// Say that an agent doesn't work on a pull request. It isn't found again for that agent.
+#[utoipa::path(post, path = "/v1/pulls/{id}/unlink", tag = "pulls",
+    params(("id" = PullId, Path)), request_body = Unlink, responses((status = 204)))]
+async fn unlink(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<PullId>,
+    Body(content, command): Body<Unlink>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| unlink_pull(tx, caller, id, content.agent)).await
+}
+
+/// List the code hosts, with their own words for things and whether they can be reached.
+#[utoipa::path(get, path = "/v1/code-hosts", tag = "pulls",
+    responses((status = 200, body = Snapshot<Vec<HostState>>)))]
+async fn hosts(
+    State(web): State<Web>,
+    Extension(hosts): Extension<CodeHosts>,
+) -> Result<Json<Snapshot<Vec<HostState>>>, Failed> {
+    web.read(move |connection| pulls_queries::host_states(connection, &hosts)).await
+}

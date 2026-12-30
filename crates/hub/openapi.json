@@ -688,6 +688,36 @@
         }
       }
     },
+    "/v1/code-hosts": {
+      "get": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "List the code hosts, with their own words for things and whether they can be reached.",
+        "operationId": "hosts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_CodeHost"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/events": {
       "get": {
         "tags": [
@@ -1175,6 +1205,228 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ChoosePreset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pulls": {
+      "get": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "List the pull requests that agents work on, newest first.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "repository",
+            "in": "query",
+            "description": "Its name on the code host, such as `owner/name`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "`open` includes drafts.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PullState"
+            }
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Pull"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pulls/link": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Say that an agent works on a pull request that wasn't found by itself.",
+        "operationId": "link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_PullId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pulls/{id}": {
+      "get": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Get a pull request with its checks, reviews and comments, as they were last read.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PullId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_PullDetails"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pulls/{id}/refresh": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Ask the code host about a pull request now, such as when the user opens it. An event says what changed.",
+        "operationId": "refresh",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PullId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pulls/{id}/unlink": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Say that an agent doesn't work on a pull request. It isn't found again for that agent.",
+        "operationId": "unlink",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PullId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Unlink"
               }
             }
           },
@@ -2139,6 +2391,87 @@
         "type": "string",
         "pattern": "^cln_[0-9a-f]{32}$"
       },
+      "CodeHost": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CodeHostDescription"
+          },
+          {
+            "type": "object",
+            "required": [
+              "repositories"
+            ],
+            "properties": {
+              "problem": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CodeHostTrouble"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "repositories": {
+                "type": "object",
+                "description": "Repositories that can't be read, by name.",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/CodeHostTrouble"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              },
+              "waits_until_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Nothing is asked before this."
+              }
+            }
+          }
+        ],
+        "description": "A code host and how the hub gets on with it."
+      },
+      "CodeHostDescription": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "pull"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its domain, such as `code.example.com`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "pull": {
+            "type": "string",
+            "description": "The host's own word, such as \"merge request\"."
+          }
+        }
+      },
+      "CodeHostTrouble": {
+        "type": "object",
+        "description": "Something that keeps the hub from asking a code host.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
       "Created_AgentId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -2188,6 +2521,19 @@
           "id": {
             "type": "string",
             "pattern": "^mrg_[0-9a-f]{32}$"
+          }
+        }
+      },
+      "Created_PullId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^pul_[0-9a-f]{32}$"
           }
         }
       },
@@ -2619,6 +2965,14 @@
           "failed"
         ]
       },
+      "Mergeable": {
+        "type": "string",
+        "enum": [
+          "yes",
+          "no",
+          "unknown"
+        ]
+      },
       "Message": {
         "type": "object",
         "required": [
@@ -2630,6 +2984,13 @@
           "sent_at_ms"
         ],
         "properties": {
+          "about": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request."
+          },
           "agent": {
             "$ref": "#/components/schemas/AgentId"
           },
@@ -2783,6 +3144,22 @@
           },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
+          }
+        }
+      },
+      "NewLink": {
+        "type": "object",
+        "required": [
+          "agent",
+          "url"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "url": {
+            "type": "string",
+            "description": "The address of its page."
           }
         }
       },
@@ -3005,6 +3382,434 @@
               "null"
             ],
             "description": "Its name there, which can differ from the one in the workspace."
+          }
+        }
+      },
+      "Pull": {
+        "type": "object",
+        "required": [
+          "id",
+          "host",
+          "repository",
+          "number",
+          "links",
+          "attention"
+        ],
+        "properties": {
+          "attention": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullReason"
+            },
+            "description": "Why someone has to look at it. Empty if nobody has to."
+          },
+          "host": {
+            "type": "string",
+            "description": "The ID of the code host."
+          },
+          "id": {
+            "$ref": "#/components/schemas/PullId"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullLink"
+            },
+            "description": "The agents that work on it."
+          },
+          "merge": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PullMerge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CodeHostTrouble",
+                "description": "Why it can't be read now."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "read_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How old this is."
+          },
+          "repository": {
+            "type": "string"
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PullSummary",
+                "description": "Missing until the code host was asked about a pull request that the user linked."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PullAuthor": {
+        "type": "object",
+        "required": [
+          "name",
+          "is_own",
+          "is_trusted"
+        ],
+        "properties": {
+          "is_own": {
+            "type": "boolean",
+            "description": "The hub is signed in as this account."
+          },
+          "is_trusted": {
+            "type": "boolean",
+            "description": "May change the repository, or is an app that was added to it."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PullCheck": {
+        "type": "object",
+        "required": [
+          "name",
+          "commit",
+          "state"
+        ],
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host's own word for `unknown`."
+          },
+          "state": {
+            "$ref": "#/components/schemas/PullCheckState"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PullCheckState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "passed",
+          "failed",
+          "cancelled",
+          "skipped",
+          "unknown"
+        ]
+      },
+      "PullComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "text",
+          "url",
+          "at_ms"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "author": {
+            "$ref": "#/components/schemas/PullAuthor"
+          },
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "PullDetails": {
+        "type": "object",
+        "required": [
+          "pull",
+          "checks",
+          "reviews",
+          "threads",
+          "comments"
+        ],
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullCheck"
+            }
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullComment"
+            }
+          },
+          "pull": {
+            "$ref": "#/components/schemas/Pull"
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullReview"
+            }
+          },
+          "threads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullThread"
+            }
+          }
+        }
+      },
+      "PullId": {
+        "type": "string",
+        "pattern": "^pul_[0-9a-f]{32}$"
+      },
+      "PullLink": {
+        "type": "object",
+        "required": [
+          "agent",
+          "is_by_user"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "is_by_user": {
+            "type": "boolean",
+            "description": "Otherwise it was found from what the agent published."
+          }
+        }
+      },
+      "PullMerge": {
+        "type": "object",
+        "required": [
+          "mergeable",
+          "reasons"
+        ],
+        "properties": {
+          "mergeable": {
+            "$ref": "#/components/schemas/Mergeable"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The host's own words for `other` and `unknown`."
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullReason"
+            },
+            "description": "Why not."
+          }
+        }
+      },
+      "PullReason": {
+        "type": "string",
+        "enum": [
+          "conflicts",
+          "checks_failing",
+          "checks_pending",
+          "review_needed",
+          "changes_requested",
+          "threads_open",
+          "behind",
+          "not_allowed",
+          "other"
+        ]
+      },
+      "PullReview": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "state",
+          "text",
+          "url",
+          "at_ms"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "author": {
+            "$ref": "#/components/schemas/PullAuthor"
+          },
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PullReviewState"
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "PullReviewState": {
+        "type": "string",
+        "enum": [
+          "approved",
+          "changes_requested",
+          "commented",
+          "dismissed",
+          "unknown"
+        ]
+      },
+      "PullState": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "open",
+          "merged",
+          "closed"
+        ]
+      },
+      "PullSummary": {
+        "type": "object",
+        "required": [
+          "number",
+          "url",
+          "title",
+          "state",
+          "author",
+          "line",
+          "commit",
+          "base",
+          "created_at_ms",
+          "updated_at_ms"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string",
+            "description": "The line it is to be merged into."
+          },
+          "closed_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "commit": {
+            "type": "string",
+            "description": "The newest commit of the line."
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The repository that has the line. Differs for a fork, and is empty if the fork is gone."
+          },
+          "line": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/PullState"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "url": {
+            "type": "string",
+            "description": "Its page on the code host."
+          }
+        }
+      },
+      "PullThread": {
+        "type": "object",
+        "required": [
+          "id",
+          "is_resolved",
+          "comments"
+        ],
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullComment"
+            }
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_resolved": {
+            "type": "boolean"
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -3323,6 +4128,61 @@
           }
         }
       },
+      "Snapshot_PullDetails": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "pull",
+              "checks",
+              "reviews",
+              "threads",
+              "comments"
+            ],
+            "properties": {
+              "checks": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PullCheck"
+                }
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PullComment"
+                }
+              },
+              "pull": {
+                "$ref": "#/components/schemas/Pull"
+              },
+              "reviews": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PullReview"
+                }
+              },
+              "threads": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PullThread"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Settings": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -3520,6 +4380,69 @@
                   "type": "string"
                 }
               }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_CodeHost": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/CodeHostDescription"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "repositories"
+                  ],
+                  "properties": {
+                    "problem": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/CodeHostTrouble"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "repositories": {
+                      "type": "object",
+                      "description": "Repositories that can't be read, by name.",
+                      "additionalProperties": {
+                        "$ref": "#/components/schemas/CodeHostTrouble"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      }
+                    },
+                    "waits_until_ms": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "Nothing is asked before this."
+                    }
+                  }
+                }
+              ],
+              "description": "A code host and how the hub gets on with it."
             }
           },
           "seq": {
@@ -3815,6 +4738,13 @@
                 "sent_at_ms"
               ],
               "properties": {
+                "about": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request."
+                },
                 "agent": {
                   "$ref": "#/components/schemas/AgentId"
                 },
@@ -3864,6 +4794,107 @@
                     {
                       "$ref": "#/components/schemas/TurnId",
                       "description": "The turn it is on its way to."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Pull": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "host",
+                "repository",
+                "number",
+                "links",
+                "attention"
+              ],
+              "properties": {
+                "attention": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PullReason"
+                  },
+                  "description": "Why someone has to look at it. Empty if nobody has to."
+                },
+                "host": {
+                  "type": "string",
+                  "description": "The ID of the code host."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/PullId"
+                },
+                "links": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PullLink"
+                  },
+                  "description": "The agents that work on it."
+                },
+                "merge": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PullMerge"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "number": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "problem": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CodeHostTrouble",
+                      "description": "Why it can't be read now."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "read_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "How old this is."
+                },
+                "repository": {
+                  "type": "string"
+                },
+                "summary": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PullSummary",
+                      "description": "Missing until the code host was asked about a pull request that the user linked."
                     },
                     {
                       "type": "null"
@@ -4333,6 +5364,17 @@
       "TurnId": {
         "type": "string",
         "pattern": "^trn_[0-9a-f]{32}$"
+      },
+      "Unlink": {
+        "type": "object",
+        "required": [
+          "agent"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
+          }
+        }
       },
       "Upload": {
         "type": "object",

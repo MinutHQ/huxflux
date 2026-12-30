@@ -15,6 +15,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `answer_question` | The user's answer to a question from the agent |
 | `answer_approval` | Allows or refuses what an agent asked permission for, and tells the agent |
 | `fetch_file` | Gets a file from the agent's machine for the user, without asking the agent |
+| `tell_agent` | Passes on news from the hub itself, such as a failed check |
 | `set_settings` | Chooses the model, effort, permission mode and whatever else the harness offers. Only the user can. |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
 | `agent`, `agents`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `is_active` | Reads |
@@ -31,7 +32,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - If a turn ends before the agent received the message that started it, that message is `failed`, or `cancelled` if the user stopped the turn. It is not tried again, or a broken start would repeat forever. Other messages return to the queue.
 - Settings are named and listed by the harness. No name or value is known here. A choice applies from the next turn that is sent, and the turn fails if the harness doesn't accept it.
 - The list of settings comes from the running program. Before an agent's first turn, `settings` shows the list of another agent with the same harness and machine and says so.
-- A message that tells an agent the user's answer has `approval` set. It is from the hub, and must never count as the user's own words.
+- A message that tells an agent the user's answer has `approval` set, and one with news has `about`. Both are from the hub, and must never count as the user's own words.
 - A message keeps its files, and gives the agent's machine access to them. It can also be only files.
 - Images that an agent shows are moved to the [file storage](../files). The transcript has their hash.
 - Agents can write to the agents they started and to the one that started them. They can stop only those they started.

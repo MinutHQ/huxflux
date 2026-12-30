@@ -12,6 +12,7 @@ use tokio::sync::{Semaphore, broadcast, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
+    clock::Clock,
     events::{self, Replay},
     migrations::{self, Migration},
     writer::{self, Message, Tx},
@@ -28,6 +29,7 @@ pub struct Store {
     queue: mpsc::Sender<Message>,
     published: broadcast::Sender<Arc<Event>>,
     readers: Arc<Readers>,
+    pub clock: Clock,
 }
 
 /// Owns the writer. Must be running for `Store::write` to finish.
@@ -37,6 +39,7 @@ pub struct StoreService {
     /// Weak, so that this service does not keep its own queue open.
     stop: mpsc::WeakSender<Message>,
     published: broadcast::Sender<Arc<Event>>,
+    clock: Clock,
 }
 
 struct Readers {
@@ -48,6 +51,14 @@ struct Readers {
 impl Store {
     /// Opens or creates the database and applies `migrations`. Blocks, so call it before serving requests.
     pub fn open(path: &Path, migrations: &[Migration]) -> anyhow::Result<(Self, StoreService)> {
+        Self::open_with_clock(path, migrations, Clock::default())
+    }
+
+    pub fn open_with_clock(
+        path: &Path,
+        migrations: &[Migration],
+        clock: Clock,
+    ) -> anyhow::Result<(Self, StoreService)> {
         let mut connection = Connection::open(path).with_context(|| format!("open {}", path.display()))?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
         // Survives a crash of the machine, not only of the hub. Batching pays for it.
@@ -58,11 +69,16 @@ impl Store {
 
         let (sender, queue) = mpsc::channel(WRITE_QUEUE);
         let (published, _) = broadcast::channel(LIVE_EVENTS);
-        let service =
-            StoreService { connection, queue, stop: sender.downgrade(), published: published.clone() };
+        let service = StoreService {
+            connection,
+            queue,
+            stop: sender.downgrade(),
+            published: published.clone(),
+            clock: clock.clone(),
+        };
         let readers =
             Readers { path: path.to_owned(), permits: Semaphore::new(READERS), idle: Mutex::default() };
-        Ok((Self { queue: sender, published, readers: Arc::new(readers) }, service))
+        Ok((Self { queue: sender, published, readers: Arc::new(readers), clock }, service))
     }
 
     /// Runs `work` in a transaction and returns once it is saved. An error undoes everything `work` did.
@@ -133,9 +149,9 @@ impl Service for StoreService {
     }
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
-        let Self { connection, mut queue, stop: sender, published } = *self;
+        let Self { connection, mut queue, stop: sender, published, clock } = *self;
         let mut writer =
-            tokio::task::spawn_blocking(move || writer::run(&connection, &mut queue, &published));
+            tokio::task::spawn_blocking(move || writer::run(&connection, &mut queue, &published, &clock));
         tokio::select! {
             result = &mut writer => return result?,
             () = stop.cancelled() => {}

@@ -48,6 +48,15 @@ async fn everything_can_be_done_over_http() {
     client.post(&format!("{workspace}/remove"), &json!({})).await;
     assert_eq!(client.get(&workspace).await.1["state"], "removing");
 
+    assert_eq!(
+        client.get(&format!("/v1/pulls?state=open&agent={}", agent.as_str().unwrap())).await.1,
+        json!([])
+    );
+    assert_eq!(client.send(Method::GET, "/v1/pulls?state=great", &Value::Null).await.0.as_u16(), 400);
+    let unknown = json!({ "agent": agent, "url": "https://elsewhere.example/a/b/1" });
+    let (status, problem) = client.send(Method::POST, "/v1/pulls/link", &unknown).await;
+    assert_eq!((status.as_u16(), &problem["error"]["code"]), (400, &json!("unknown_address")));
+
     let path = format!("/v1/machines/{machine}");
     assert_eq!(client.send(Method::DELETE, &path, &Value::Null).await.0.as_u16(), 204);
     assert_eq!(client.get("/v1/machines").await.1, json!([]));

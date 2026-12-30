@@ -19,6 +19,7 @@ mod commands {
     pub(crate) mod send_message;
     pub(crate) mod set_settings;
     pub(crate) mod stop_agent;
+    pub(crate) mod tell_agent;
 }
 
 pub use agents_http::routes;
@@ -27,14 +28,14 @@ pub use agents_model::{
     Question, Settings,
 };
 pub use agents_queries::{
-    agent, agents, files, is_active, open_questions, settings, transcript, waiting_messages,
+    agent, agent_in, agents, files, is_active, open_questions, settings, transcript, waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
 pub use agents_turn::TurnState;
 pub use commands::{
     answer_approval::answer_approval, answer_question::answer_question, cancel_message::cancel_message,
     create_agent::create_agent, fetch_file::fetch_file, send_message::send_message,
-    set_settings::set_settings, stop_agent::stop_agent,
+    set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -57,5 +58,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 4,
         sql: include_str!("../migrations/0004_files.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 5,
+        sql: include_str!("../migrations/0005_news.sql"),
     },
 ];

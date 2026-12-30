@@ -22,6 +22,7 @@ huxflux-kernel = { path = "crates/kernel" }
 huxflux-protocol = { path = "crates/protocol" }
 huxflux-machines = { path = "crates/machines" }
 huxflux-policy = { path = "crates/policy" }
+huxflux-pulls = { path = "crates/pulls" }
 huxflux-runner = { path = "crates/runner" }
 huxflux-store = { path = "crates/store" }
 huxflux-testkit = { path = "crates/testkit" }

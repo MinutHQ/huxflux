@@ -96,6 +96,8 @@ ids! {
     CommandId = "cmd";
     /// Identifies a runner's on-disk event buffer, so the hub notices if it was lost.
     SpoolId = "spl";
+    /// A pull request, which some code hosts call a merge request.
+    PullId = "pul";
     /// An app or script that uses the hub's API.
     ClientId = "cln";
 }

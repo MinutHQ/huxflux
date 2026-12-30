@@ -663,6 +663,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "utoipa",
  "utoipa-axum",
@@ -767,6 +768,7 @@ dependencies = [
  "huxflux-machines",
  "huxflux-policy",
  "huxflux-protocol",
+ "huxflux-pulls",
  "huxflux-store",
  "huxflux-testkit",
  "huxflux-tools",
@@ -861,6 +863,36 @@ dependencies = [
  "serde",
  "serde_json",
  "utoipa",
+]
+
+[[package]]
+name = "huxflux-pulls"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "jiff",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "utoipa",
+ "utoipa-axum",
 ]
 
 [[package]]

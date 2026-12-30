@@ -11,7 +11,10 @@ use jiff::Timestamp;
 use rusqlite::Connection;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
-use crate::events::{self, NewEvent};
+use crate::{
+    clock::Clock,
+    events::{self, NewEvent},
+};
 
 /// How many waiting jobs share one transaction. Saving to disk is the slow part, so sharing it is fast.
 const MAX_BATCH: usize = 256;
@@ -80,6 +83,7 @@ pub(crate) fn run(
     connection: &Connection,
     queue: &mut mpsc::Receiver<Message>,
     published: &broadcast::Sender<Arc<Event>>,
+    clock: &Clock,
 ) -> anyhow::Result<()> {
     let mut messages = Vec::with_capacity(MAX_BATCH);
     while queue.blocking_recv_many(&mut messages, MAX_BATCH) > 0 {
@@ -92,7 +96,7 @@ pub(crate) fn run(
                 Message::Stop => stop = true,
             }
         }
-        run_batch(connection, jobs, published)?;
+        run_batch(connection, jobs, published, clock)?;
         if stop {
             break;
         }
@@ -105,17 +109,18 @@ fn run_batch(
     connection: &Connection,
     jobs: Vec<Job>,
     published: &broadcast::Sender<Arc<Event>>,
+    clock: &Clock,
 ) -> anyhow::Result<()> {
     if jobs.is_empty() {
         return Ok(());
     }
     connection.execute_batch("BEGIN IMMEDIATE")?;
-    let mut tx = Tx { connection, now: Timestamp::now(), events: Vec::new() };
+    let mut tx = Tx { connection, now: clock.now(), events: Vec::new() };
     let mut replies = Vec::with_capacity(jobs.len());
     for job in jobs {
         let events_before = tx.events.len();
         connection.execute_batch("SAVEPOINT job")?;
-        tx.now = Timestamp::now();
+        tx.now = clock.now();
         let outcome = job(&mut tx);
         if !outcome.keep {
             connection.execute_batch("ROLLBACK TO job")?;

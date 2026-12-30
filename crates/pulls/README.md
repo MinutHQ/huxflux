@@ -1,0 +1,32 @@
+# pulls
+
+Pull requests, reviews and checks, for any code host.
+
+**Owns:** which pull request belongs to which agent, what was last read about each, what each agent was told, and when to ask a code host again. Tables start with `pulls`.
+
+**Public surface**
+
+| Item | What it does |
+|---|---|
+| `CodeHost` | The standard that each code host implements, see [004](../../plans/004-protocols.md#code-hosts) |
+| `CodeHosts` | The hosts of this hub |
+| `PullsListener` | Hears from machines what was published, after another listener did |
+| `PullsService` | Asks the hosts. `Queue` does it one step at a time, for tests |
+| `link_pull`, `unlink_pull` | The user's own choice, which is kept |
+| `refresh_pull` | Reads one now, for when the user opens it |
+| `pull`, `pulls`, `pulls_of` | Reads |
+
+**Events:** `pull.changed`, `pull.linked`, `pull.unlinked` and `pull.asked` about `pull:<id>`, and `code_host.changed` about `code-host:<id>`.
+
+## Rules
+
+- **Only what was published decides.** A pull request is an agent's if its newest commit is one the agent published. It also is if it comes from a line the agent published, unless that line was used again by others after a merge.
+- **An agent is told once.** Each item is marked as told in the transaction that saves the message. The same check that fails again on the same commit isn't news.
+- **Only people with a say are passed on.** On a public repository anyone can comment, also with instructions for an agent. Such comments are shown in apps but not sent to the agent. Neither is what the hub's own account wrote, because that can be the agent itself.
+- **One queue for each host, one request at a time.** What the user waits for goes first and doesn't count towards the background's share, a fifth of the host's limit.
+- **When to ask next is worked out from what is saved** (`next_read`), so a restart changes nothing.
+- **A host that asks to wait is not asked at all.** Other hosts go on.
+
+## Not here yet
+
+Opening, merging and reviewing. The standard gets those methods, and capabilities that say which of them a host has, with the features that use them. Webhooks.

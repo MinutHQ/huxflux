@@ -5,6 +5,7 @@ use huxflux_access::{Attempts, require_client};
 use huxflux_files::Files;
 use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Timing};
+use huxflux_pulls::CodeHosts;
 use huxflux_tools::Tools;
 use huxflux_web::{Failed, Problem, Web};
 use huxflux_workspaces::Viewers;
@@ -49,6 +50,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_machines::routes())
         .merge(huxflux_workspaces::routes())
         .merge(huxflux_agents::routes())
+        .merge(huxflux_pulls::routes())
         .merge(hub_events::routes())
         .split_for_parts();
     let (open, open_api) = OpenApiRouter::new()
@@ -88,6 +90,7 @@ pub(crate) fn routes(
     timing: Timing,
     tools: Arc<Tools>,
     files: Files,
+    hosts: CodeHosts,
 ) -> Router {
     let (closed, open, api) = described();
     let not_found =
@@ -103,6 +106,7 @@ pub(crate) fn routes(
         .merge(huxflux_tools::routes(tools))
         .fallback(not_found)
         .method_not_allowed_fallback(wrong_method)
+        .layer(Extension(hosts))
         .layer(Extension(Arc::new(Attempts::default())))
         .layer(Extension(Viewers::default()))
         .layer(Extension(files))

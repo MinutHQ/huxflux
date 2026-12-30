@@ -18,6 +18,6 @@ mod runner;
 pub mod version_control;
 
 pub use api_client::{Client, Events, Frame};
-pub use hub::{Hub, hub, hub_with_files};
+pub use hub::{Hub, hub, hub_with_clock, hub_with_files};
 pub use knock::Knock;
 pub use runner::Runner;

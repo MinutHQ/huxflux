@@ -12,7 +12,7 @@ pub use error::{Error, ErrorKind, Result};
 pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{
     AgentId, ClientId, CommandId, EntryId, FetchId, GrantId, MachineId, MergeId, ParseIdError, ProjectId,
-    RepositoryId, RequestId, SpoolId, TurnId, WorkspaceId,
+    PullId, RepositoryId, RequestId, SpoolId, TurnId, WorkspaceId,
 };
 pub use name::check_name;
 pub use secret::{Token, hash_secret, random};

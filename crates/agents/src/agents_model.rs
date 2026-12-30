@@ -155,6 +155,8 @@ pub struct Message {
     pub author: Option<AgentId>,
     /// Set when the hub wrote this, to pass on your answer to that request. These are not the user's own words.
     pub approval: Option<RequestId>,
+    /// Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request.
+    pub about: Option<String>,
     pub text: String,
     pub files: Vec<Attachment>,
     pub state: MessageState,

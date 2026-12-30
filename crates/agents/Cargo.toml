@@ -37,4 +37,5 @@ utoipa-axum.workspace = true
 fastrand.workspace = true
 huxflux-access.workspace = true
 huxflux-testkit.workspace = true
+tempfile.workspace = true
 tokio.workspace = true

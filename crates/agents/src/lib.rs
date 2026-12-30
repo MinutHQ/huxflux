@@ -6,6 +6,8 @@ mod agents_choices_http;
 mod agents_choices_store;
 mod agents_copies;
 mod agents_copies_store;
+mod agents_earlier;
+mod agents_earlier_store;
 mod agents_entry_store;
 mod agents_files;
 mod agents_files_store;
@@ -48,6 +50,7 @@ mod commands {
     pub(crate) mod create_agent;
     pub(crate) mod fetch_file;
     pub(crate) mod go_back;
+    pub(crate) mod import_agent;
     pub(crate) mod open_version;
     pub(crate) mod rename_agent;
     pub(crate) mod send_message;
@@ -62,6 +65,7 @@ mod commands {
 pub use agents_access::{access, reach};
 pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
 pub use agents_copies::NewCopy;
+pub use agents_earlier::{EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened};
 pub use agents_http::{machine_routes, routes};
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{
@@ -85,9 +89,9 @@ pub use commands::{
     answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
     cancel_message::cancel_message, change_harness::change_harness, change_repository::change_repository,
     choose_for_worker::choose_for_worker, copy_agent::copy_agent, create_agent::create_agent,
-    fetch_file::fetch_file, go_back::go_back, open_version::open_version, rename_agent::rename_agent,
-    send_message::send_message, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
-    set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
+    fetch_file::fetch_file, go_back::go_back, import_agent::import_agent, open_version::open_version,
+    rename_agent::rename_agent, send_message::send_message, set_choices::set_choices, set_limits::set_limits,
+    set_naming::set_naming, set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[

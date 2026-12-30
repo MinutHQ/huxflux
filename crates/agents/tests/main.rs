@@ -15,6 +15,7 @@ mod copy_agent;
 mod create_agent;
 mod fetch_file;
 mod go_back;
+mod import_agent;
 mod lost_session;
 mod open_version;
 mod reactions;

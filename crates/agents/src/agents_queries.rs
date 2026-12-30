@@ -41,7 +41,7 @@ pub fn is_active(connection: &Connection, id: AgentId) -> Result<bool> {
 
 pub(crate) fn has_workspace(connection: &Connection, agent: &AgentRecord) -> Result<bool> {
     let state = workspace(connection, agent.workspace)?.map(|workspace| workspace.state);
-    Ok(matches!(state, Some(WorkspaceState::Preparing | WorkspaceState::Ready)))
+    Ok(matches!(state, Some(WorkspaceState::Planned | WorkspaceState::Preparing | WorkspaceState::Ready)))
 }
 
 pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {

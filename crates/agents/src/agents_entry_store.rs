@@ -47,11 +47,16 @@ pub(crate) fn add_entry(
     kind: &str,
     content: Option<&Value>,
 ) -> Result<bool> {
-    let added = connection.execute(
-        "INSERT INTO agents_entries (id, agent, turn, kind, content) VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT DO NOTHING",
-        params![id.to_string(), agent.to_string(), turn.to_string(), kind, content.map(Value::to_string)],
-    )?;
+    let sql = "INSERT INTO agents_entries (id, agent, turn, kind, content) VALUES (?1, ?2, ?3, ?4, ?5)
+               ON CONFLICT DO NOTHING";
+    let content = content.map(Value::to_string);
+    let added = connection.prepare_cached(sql)?.execute(params![
+        id.to_string(),
+        agent.to_string(),
+        turn.to_string(),
+        kind,
+        content
+    ])?;
     Ok(added > 0)
 }
 

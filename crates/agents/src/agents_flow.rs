@@ -9,7 +9,9 @@ use huxflux_protocol::{
 use huxflux_sandboxes::check_fits;
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::tool_names;
-use huxflux_workspaces::{Workspace, WorkspaceState, begin_setup, waits_for_setup, workspace};
+use huxflux_workspaces::{
+    Workspace, WorkspaceState, begin_setup, begin_workspace, waits_for_setup, workspace,
+};
 
 use crate::{
     agents_access::reach,
@@ -127,6 +129,11 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
             return Ok(());
         }
         (WorkspaceState::Ready, Some(folder)) => folder,
+        (WorkspaceState::Planned, _) => {
+            let Err(error) = begin_workspace(tx, agent.workspace) else { return Ok(()) };
+            let failure = Failure { code: error.code().into(), message: error.message().into() };
+            return apply(tx, turn, Change::Failed, Some(failure)).map(drop);
+        }
         (WorkspaceState::Preparing | WorkspaceState::Removing, _) => return Ok(()),
         _ => {
             let failure = failure.unwrap_or_else(|| Failure {

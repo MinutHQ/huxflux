@@ -124,6 +124,12 @@ fn shown_files(content: &Value) -> Vec<FileHash> {
 pub(crate) fn explain(content: &Value) -> String {
     let folder = content.get("folder").and_then(Value::as_str);
     let place = folder.map_or_else(String::new, |folder| format!(" in {folder}"));
+    if content.get("from").is_none_or(Value::is_null) {
+        return format!(
+            "The conversation up to here is from an earlier version of Huxflux, where you worked{place}. You are \
+             in a new folder now. Work only there."
+        );
+    }
     let files = if content.get("files") == Some(&Value::Bool(true)) {
         "You have your own copy of the files"
     } else {
@@ -143,10 +149,13 @@ mod tests {
     fn the_agent_learns_which_folder_is_not_its_own() {
         let expected = "The conversation up to here was copied from another worker, who still works in /w/1. \
                         You have your own copy of the files in your current folder. Work only there.";
-        assert_eq!(explain(&json!({ "folder": "/w/1", "files": true })), expected);
+        assert_eq!(explain(&json!({ "from": "agt_1", "folder": "/w/1", "files": true })), expected);
         let expected = "The conversation up to here was copied from another worker, who still works. \
                         You start without its changes to the files, in your current folder. Work only there.";
-        assert_eq!(explain(&json!({ "folder": null, "files": false })), expected);
+        assert_eq!(explain(&json!({ "from": "agt_1", "folder": null, "files": false })), expected);
+        let expected = "The conversation up to here is from an earlier version of Huxflux, where you worked in \
+                        /w/1. You are in a new folder now. Work only there.";
+        assert_eq!(explain(&json!({ "from": null, "folder": "/w/1" })), expected);
     }
 
     #[test]

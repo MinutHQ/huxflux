@@ -29,6 +29,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `switch_cost` | How much a harness would have to read again after such a change |
 | `answer_limit` | At a usage limit: wait, stop waiting or try now |
 | `copy_agent` | Starts another worker that goes on from some moment of this one's conversation |
+| `import_agent` | Adds an agent with a conversation from an earlier version |
 | `go_back` | Returns to just before an earlier message, with the files if the user wants that |
 | `open_version` | Returns to a version that the user left, such as to undo `go_back` |
 | `UsageService` | Continues agents when their limit resets |
@@ -53,6 +54,12 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - Images that an agent shows are moved to the [file storage](../files). The transcript has their hash.
 - Agents can write to the agents they started and to the one that started them. They can stop only those they started. A leader reaches everyone in its project.
 - Only leaders start agents. A started agent is a worker in the same project, and gets the leader's own rules.
+
+## Conversations from an earlier version
+
+- `import_agent` saves the whole conversation at once, with one `agent.created`. Its turns count as `copied`, so nobody is notified and nothing in them is the user's permission.
+- In the folder that it had, the agent goes on with the harness's own session. If that is gone, it gets everything handed over, as after any lost session.
+- Elsewhere, it gets a new folder with the user's first message, and everything is handed over. An entry of kind `copied` without a `from` tells it that it moved.
 
 ## What leaders can choose
 

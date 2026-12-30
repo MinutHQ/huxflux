@@ -672,6 +672,7 @@ dependencies = [
  "gethostname",
  "huxflux-harness",
  "huxflux-hub",
+ "huxflux-hux",
  "huxflux-kernel",
  "huxflux-protocol",
  "huxflux-runner",
@@ -745,6 +746,13 @@ dependencies = [
  "tracing",
  "utoipa",
  "utoipa-axum",
+]
+
+[[package]]
+name = "huxflux-hux"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
@@ -829,16 +837,19 @@ dependencies = [
  "huxflux-agents",
  "huxflux-git",
  "huxflux-harness",
+ "huxflux-hux",
  "huxflux-kernel",
  "huxflux-machines",
  "huxflux-policy",
  "huxflux-protocol",
+ "huxflux-store",
  "huxflux-testkit",
  "huxflux-tools",
  "huxflux-vcs",
  "huxflux-watcher",
  "huxflux-web",
  "huxflux-workspaces",
+ "reqwest",
  "rusqlite",
  "serde",
  "serde_json",

@@ -3,16 +3,21 @@ use std::sync::Arc;
 use crate::support::Machine;
 use huxflux_agents::is_active;
 use huxflux_kernel::AgentId;
+use huxflux_runner::Setup;
 use huxflux_testkit::Knock;
 use huxflux_tools::{Role, Tool, Tools, offer_tools, routes, set_role};
 use huxflux_web::Web;
 use tokio::net::TcpListener;
 
 /// A hub that offers one tool to every worker and one more to leaders.
-async fn with_tools(quirks: &str) -> Machine {
+pub(crate) async fn with_tools(quirks: &str, change: impl FnOnce(&mut Setup)) -> Machine {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/v1/mcp", listener.local_addr().unwrap());
-    let machine = Machine::start(quirks, |setup| setup.tools_url = Some(url)).await;
+    let machine = Machine::start(quirks, |setup| {
+        setup.tools_url = Some(url);
+        change(setup);
+    })
+    .await;
     let tools: Vec<Box<dyn Tool>> = vec![
         Box::new(Knock { name: "knock", roles: vec![Role::Worker, Role::Leader] }),
         Box::new(Knock { name: "ring", roles: vec![Role::Leader] }),
@@ -47,7 +52,7 @@ async fn an_agent_without_tools_is_not_told_about_the_hub() {
 
 #[tokio::test]
 async fn a_program_keeps_its_token_until_its_tools_change() {
-    let machine = with_tools("").await;
+    let machine = with_tools("", |_| {}).await;
     let agent = machine.agent().await;
     machine.say(agent, "tools").await;
     machine.until_texts(agent, &["tools", "knock"]).await;
@@ -64,10 +69,10 @@ async fn a_program_keeps_its_token_until_its_tools_change() {
 
 #[tokio::test]
 async fn the_user_hears_that_an_agent_cannot_use_tools() {
-    let machine = with_tools("no-mcp").await;
+    let machine = with_tools("no-mcp", |_| {}).await;
     let agent = machine.agent().await;
     machine.say(agent, "tools").await;
-    let notice = "Fake can't use the tools of Huxflux.";
+    let notice = "Fake can't use the tools of Huxflux: `hux` is missing on this machine.";
     machine.until_texts(agent, &["tools", notice, "none"]).await;
     machine.say(agent, "say x").await;
     machine.until_texts(agent, &["tools", notice, "none", "say x", "x"]).await;
@@ -75,7 +80,7 @@ async fn the_user_hears_that_an_agent_cannot_use_tools() {
 
 #[tokio::test]
 async fn a_token_that_the_agent_repeats_is_hidden() {
-    let machine = with_tools("").await;
+    let machine = with_tools("", |_| {}).await;
     let agent = machine.agent().await;
     let token = token(&machine, agent).await;
     machine.say(agent, "token\ncrash-with-token").await;

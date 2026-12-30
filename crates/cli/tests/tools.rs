@@ -134,3 +134,32 @@ async fn a_worker_costs_nothing_extra_while_the_hub_has_no_tools() {
     until_said(&client, &agent, "none").await;
     assert_eq!(transcript(&client, &agent).await.len(), 2);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_without_mcp_uses_the_same_tools_as_commands() {
+    let computer = Computer::with("no-mcp").await;
+    let settings = Settings { home: computer.home.path().join("hub"), listen: computer.address };
+    let hub = Hub::open(settings).await.unwrap();
+    let hub = hub.with_tools(vec![Box::new(Knock { name: "knock", roles: vec![Role::Worker] })]);
+    tokio::spawn(hub.run(std::future::pending()));
+    let client = computer.client().await;
+    let _runner = computer.start(&["runner"]).await;
+    let agent = agent(&client, &machine(&client).await).await;
+
+    let knock = "shell hux knock --at 'the door' && echo it is open";
+    let script = format!("shell hux\nshell env\nshell command -v huxflux\n{knock}\nwait\n{knock}\nsay .");
+    say(&client, &agent, &script).await;
+    until_said(&client, &agent, "Not done yet").await;
+    let (_, approvals) = client.get("/v1/approvals").await;
+    assert_eq!(approvals[0]["summary"], "Knock at the door.");
+    let answer = format!("/v1/approvals/{}/answer", approvals[0]["id"].as_str().unwrap());
+    client.post(&answer, &json!({ "answer": "approve" })).await;
+    until_said(&client, &agent, &format!("{agent} knocked at the door\nit is open\n[0].")).await;
+
+    let said: String = transcript(&client, &agent).await.into_iter().map(|(_, text)| text).collect();
+    assert!(said.contains("\n  knock  Knocks at a door.\n"), "{said}");
+    assert!(said.contains("\nHUXFLUX_SOCKET="), "{said}");
+    assert!(!said.contains("huxflux_agent_"), "the token stays with the runner: {said}");
+    assert!(!said.contains("it is open\n[3]") && said.contains("end your turn.\n[3]"), "{said}");
+    assert!(said.contains("\n[0][127]"), "only `hux` is added to the path: {said}");
+}

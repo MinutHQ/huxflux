@@ -29,6 +29,8 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **A turn starts with every setting that the user chose, or fails.** So an agent never works with a looser permission mode than the one chosen. What the agent changes itself during a turn lasts until the turn ends.
 - **Leaving a setting to the harness again starts a new program,** because only that goes back to the harness's own choice.
 - **Every program gets its own token for the hub's tools,** if the hub has any for the agent. It is made here and only its hash is sent. The program starts once the hub has confirmed that.
+- **Tools are offered over MCP or as [`hux`](../hux), never both.** An agent that can't use MCP gets commands, or any agent for which the user chose that. Then the token never leaves the runner: the program gets a socket of its own, which ends with it.
+- **An agent hears about `hux` once per program,** in one line after the user's message. That is at the end, so it doesn't break the prompt cache. The transcript shows only what the user wrote.
 - **A change of tools starts a new program** at the next turn, because programs read the list once.
 - **Stopping never waits in a queue.** An agent that doesn't stop in time has its program ended.
 - **Idle programs are ended** and the conversation continues in a new one.
@@ -41,9 +43,9 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 
 ## Files
 
-`Setup::tools_url` is where agents on this machine reach the hub's tools.
+`Setup::tools_url` is where agents on this machine reach the hub's tools. `Setup::hux` is for those that get them as commands.
 
-`Setup::home` holds `runner.db`, `workspaces/`, `repositories/` that were downloaded, and `notes/` of the version control systems. Only one runner can use it.
+`Setup::home` holds `runner.db`, `workspaces/`, `repositories/` that were downloaded, and `notes/` of the version control systems, `bin/` with only `hux`, and `sockets/`, which only this user can open. Only one runner can use it.
 
 ## Tests
 

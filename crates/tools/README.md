@@ -32,6 +32,7 @@ Implement `Tool` in the feature that has the command, and add it to `own_tools` 
 - **A tool of another role doesn't exist** for an agent.
 - **The answer says what happened.** If the user has to decide, the agent is told that it is waiting, and gets a message once the user has answered.
 - **A tool that fails changes nothing.** An approval stays valid for the next attempt.
+- **A program can see that a call only waits,** and for what: `_meta` has `huxflux/waiting_for` with the ID of the approval, or the names of gates.
 - **The list has a fixed order** and no `instructions`, so it doesn't break the prompt cache.
 
 ## Protocol

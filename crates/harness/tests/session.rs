@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, path::Path, time::Duration};
 
-use huxflux_harness::{Added, Ended, Harness, Output, Session, Start};
+use huxflux_harness::{Added, Ended, Harness, Output, Session, Start, ToolsAs};
 use huxflux_kernel::{CommandId, Error, RequestId, Result};
 use huxflux_testkit::fake_agent::{ARGUMENTS, SWITCH};
 use serde_json::{Value, json};
@@ -21,6 +21,7 @@ fn fake(quirks: &str) -> Harness {
         uses: None,
         install: None,
         sign_in: Some("fake login".into()),
+        tools: ToolsAs::Mcp,
     }
 }
 

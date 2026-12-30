@@ -1,14 +1,13 @@
 //! One agent on this machine. A single task owns its program and its turn.
 
 use std::{
-    collections::BTreeMap,
     future::{Future, pending},
-    pin::{Pin, pin},
+    pin::Pin,
     sync::{Arc, Mutex, Weak},
     time::Duration,
 };
 
-use huxflux_harness::{Added, Ended, Output, Session, Start};
+use huxflux_harness::{Added, Ended, Output, Session};
 use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId};
 use huxflux_protocol::{
     AGENT_SETTINGS, AgentSettings, Outcome, StartTurn, TURN_ASKED, TURN_ENTRY, TURN_WITHDRAWN, TurnAsked,
@@ -25,31 +24,19 @@ use crate::{
     runner_agents::{Job, Known, not_running},
     runner_buffer::Write,
     runner_commands::{Tools, failure, lock},
-    runner_tools::tool_server,
+    runner_program::Program,
 };
 
 pub(crate) struct Agent {
     id: AgentId,
     tools: Arc<Tools>,
     known: Weak<Mutex<Known>>,
-    open: Option<Open>,
+    open: Option<Program>,
     turn: Option<Turn>,
     request: Option<Request>,
     /// The settings that the hub was told last.
     told: Option<Value>,
     idle_since: Instant,
-}
-
-/// A program that is running.
-struct Open {
-    harness: String,
-    folder: String,
-    session: Arc<Session>,
-    outputs: mpsc::Receiver<Output>,
-    settings: BTreeMap<String, Value>,
-    tools: Vec<String>,
-    /// Something the user should know about this program.
-    notice: Option<String>,
 }
 
 struct Turn {
@@ -169,7 +156,9 @@ impl Agent {
         self.tools.buffer.add(Write::Started { command, turn: start.turn, started }).await?;
         self.tools.done(command).await?;
         self.tell_notice(start.turn).await?;
-        if let Err(error) = session.prompt(&start.message.text).await {
+        let message = start.message.text;
+        let message = self.open.as_mut().map(|open| open.worded(message)).unwrap_or_default();
+        if let Err(error) = session.prompt(&message).await {
             self.open = None;
             self.end(Outcome::Failed(failure(&error))).await?;
         }
@@ -178,25 +167,14 @@ impl Agent {
 
     /// The program that is running, if it has this conversation. Otherwise a new one.
     async fn open(&mut self, start: &StartTurn) -> Result<Arc<Session>> {
-        if !self.has_open(start) {
+        if !self.open.as_ref().is_some_and(|open| open.fits(start)) {
+            // The earlier program ends first.
             self.open = None;
-            self.open = Some(start_program(&self.tools, start).await?);
+            self.open = Some(Program::start(&self.tools, start).await?);
         }
         let Some(open) = &mut self.open else { return Err(not_running()) };
-        open.settings.clone_from(&start.settings);
-        apply(open).await?;
+        open.apply(&start.settings).await?;
         Ok(Arc::clone(&open.session))
-    }
-
-    fn has_open(&self, start: &StartTurn) -> bool {
-        self.open.as_ref().is_some_and(|open| {
-            open.harness == start.harness
-            && open.folder == start.folder
-            && open.tools == start.tools
-            && Some(open.session.id()) == start.session.as_deref()
-            // Only a new program goes back to what the harness itself would choose.
-            && open.settings.keys().all(|name| start.settings.contains_key(name))
-        })
     }
 
     async fn tell_notice(&mut self, turn: TurnId) -> Result<()> {
@@ -312,38 +290,6 @@ impl Agent {
     }
 }
 
-async fn start_program(tools: &Tools, start: &StartTurn) -> Result<Open> {
-    let harness = tools.harness(&start.harness).await?;
-    let server = tool_server(tools, start).await?;
-    let has_server = server.is_some();
-    let options =
-        Start { folder: start.folder.clone().into(), session: start.session.clone(), tools: server };
-    let (session, outputs) = Session::start(&harness, options).await?;
-    let lacks_tools = has_server && !session.takes_tools();
-    let notice = lacks_tools.then(|| format!("{} can't use the tools of Huxflux.", harness.title));
-    Ok(Open {
-        harness: start.harness.clone(),
-        folder: start.folder.clone(),
-        session: Arc::new(session),
-        outputs,
-        settings: BTreeMap::new(),
-        tools: start.tools.clone(),
-        notice,
-    })
-}
-
-/// Between turns, so what the program says meanwhile belongs to nothing. It must be read all the same.
-async fn apply(open: &mut Open) -> Result<()> {
-    let mut applying = pin!(open.session.apply(&open.settings));
-    loop {
-        tokio::select! {
-            biased;
-            Some(_) = open.outputs.recv() => {}
-            result = &mut applying => return result,
-        }
-    }
-}
-
 async fn asked_to_stop(turn: Option<&Turn>) {
     match turn {
         Some(Turn { stop, stop_by: None, .. }) => stop.cancelled().await,
@@ -351,7 +297,7 @@ async fn asked_to_stop(turn: Option<&Turn>) {
     }
 }
 
-async fn next(open: &mut Option<Open>) -> Option<Output> {
+async fn next(open: &mut Option<Program>) -> Option<Output> {
     match open {
         Some(open) => open.outputs.recv().await,
         None => pending().await,

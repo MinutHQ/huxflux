@@ -19,6 +19,7 @@ use serde_json::Value;
 use crate::{
     runner_agents::{Agents, Job},
     runner_buffer::{Buffer, BufferService, Write},
+    runner_hux::{Hux, prepare},
     runner_workspaces::Workspaces,
 };
 
@@ -31,6 +32,8 @@ pub struct Setup {
     pub harnesses: Harnesses,
     /// Where agents reach the hub's tools, as seen from this machine.
     pub tools_url: Option<String>,
+    /// For agents that get those tools as commands.
+    pub hux: Option<Hux>,
     /// Where an agent is, by harness name, if it isn't in `path`.
     pub programs: BTreeMap<String, PathBuf>,
     /// An agent's program is ended after this long without work. Its conversation continues later.
@@ -50,6 +53,7 @@ impl Setup {
             path,
             harnesses,
             tools_url: None,
+            hux: None,
             programs: BTreeMap::new(),
             idle: Duration::from_mins(10),
             grace: Duration::from_secs(10),
@@ -128,6 +132,10 @@ impl Runner {
             .create(&setup.home)
             .context("create the runner's folder")?;
         let (buffer, service) = Buffer::open(&setup.home.join("runner.db"), setup.max_buffer)?;
+        // After the buffer, which makes sure that no other runner uses this folder.
+        if let Some(hux) = &setup.hux {
+            prepare(&setup.home, hux).context("prepare the tools of agents")?;
+        }
         let known = service.workspaces()?;
         let tools = Arc::new(Tools { buffer, setup, working_on: Mutex::default() });
         let runner = Self {

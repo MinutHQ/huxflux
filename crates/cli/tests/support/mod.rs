@@ -28,9 +28,14 @@ pub(crate) struct Computer {
 
 impl Computer {
     pub(crate) async fn new() -> Self {
+        Self::with("").await
+    }
+
+    /// With an agent that has these quirks.
+    pub(crate) async fn with(quirks: &str) -> Self {
         let home = TempDir::new().unwrap();
         let fake = json!({
-            "name": "fake", "title": "Fake", "arguments": ARGUMENTS, "environment": { SWITCH: "" },
+            "name": "fake", "title": "Fake", "arguments": ARGUMENTS, "environment": { SWITCH: quirks },
             "program": std::env::current_exe().unwrap(),
         });
         write_settings(home.path(), &json!({ "harnesses": [fake] })).await;

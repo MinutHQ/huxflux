@@ -46,12 +46,14 @@ pub(crate) const FEATURES: &[&str] = &[
 
 /// These run on a user's machine and must never pull in hub code.
 const RUNNER_SIDE: &[(&str, &[&str])] = &[
+    // It runs in an agent's shell, so it may not know anything that belongs to the user.
+    ("hux", &[]),
     ("vcs", &["kernel", "protocol"]),
     ("git", &["kernel", "protocol", "vcs"]),
     ("watcher", &["kernel", "protocol"]),
     ("live", &["kernel", "protocol"]),
     ("harness", &["kernel", "protocol"]),
-    ("runner", &["kernel", "protocol", "vcs", "git", "watcher", "live", "harness"]),
+    ("runner", &["kernel", "protocol", "vcs", "git", "watcher", "live", "harness", "hux"]),
 ];
 
 const UNRESTRICTED: &[&str] = &["cli", "e2e", "testkit", "xtask"];

@@ -1,0 +1,105 @@
+//! An agent's program: how it starts, with which settings and with which tools.
+
+use std::{collections::BTreeMap, pin::pin, sync::Arc};
+
+use huxflux_harness::{Harness, Output, Session, Start, ToolServer, ToolsAs};
+use huxflux_kernel::Result;
+use huxflux_protocol::StartTurn;
+use serde_json::Value;
+use tokio::sync::mpsc;
+
+use crate::{
+    runner_commands::Tools,
+    runner_hux::{HINT, Socket, takes_hint},
+    runner_tools::tool_server,
+};
+
+/// A program that is running.
+pub(crate) struct Program {
+    harness: String,
+    folder: String,
+    pub(crate) session: Arc<Session>,
+    pub(crate) outputs: mpsc::Receiver<Output>,
+    settings: BTreeMap<String, Value>,
+    tools: Vec<String>,
+    /// Something the user should know about this program.
+    pub(crate) notice: Option<String>,
+    /// Open while the agent uses its tools as commands.
+    commands: Option<Socket>,
+    knows_commands: bool,
+}
+
+impl Program {
+    pub(crate) async fn start(tools: &Tools, start: &StartTurn) -> Result<Self> {
+        let mut harness = tools.harness(&start.harness).await?;
+        let mut server = tool_server(tools, start).await?;
+        // Whether the program can use MCP is only known once it runs, and its environment can't change then.
+        let mut commands = server.as_ref().map(|server| open_socket(tools, server, &mut harness));
+        if harness.tools == ToolsAs::Commands {
+            server = None;
+        }
+        let gets_server = server.is_some();
+        let options =
+            Start { folder: start.folder.clone().into(), session: start.session.clone(), tools: server };
+        let (session, outputs) = Session::start(&harness, options).await?;
+        if gets_server && session.takes_tools() {
+            commands = None;
+        }
+        let (commands, notice) = match commands.transpose() {
+            Ok(commands) => (commands, None),
+            Err(why) => (None, Some(format!("{} can't use the tools of Huxflux: {why}", harness.title))),
+        };
+        Ok(Self {
+            harness: start.harness.clone(),
+            folder: start.folder.clone(),
+            session: Arc::new(session),
+            outputs,
+            settings: BTreeMap::new(),
+            tools: start.tools.clone(),
+            notice,
+            commands,
+            knows_commands: false,
+        })
+    }
+
+    /// Whether it can go on with this turn. If not, the conversation continues in a new program.
+    pub(crate) fn fits(&self, start: &StartTurn) -> bool {
+        self.harness == start.harness
+            && self.folder == start.folder
+            && self.tools == start.tools
+            && Some(self.session.id()) == start.session.as_deref()
+            // Only a new program goes back to what the harness itself would choose.
+            && self.settings.keys().all(|name| start.settings.contains_key(name))
+    }
+
+    /// Between turns, so what the program says meanwhile belongs to nothing. It must be read all the same.
+    pub(crate) async fn apply(&mut self, settings: &BTreeMap<String, Value>) -> Result<()> {
+        self.settings.clone_from(settings);
+        let mut applying = pin!(self.session.apply(settings));
+        loop {
+            tokio::select! {
+                biased;
+                Some(_) = self.outputs.recv() => {}
+                result = &mut applying => return result,
+            }
+        }
+    }
+
+    /// The user's message as the agent gets it.
+    pub(crate) fn worded(&mut self, message: String) -> String {
+        if self.commands.is_none() || self.knows_commands || !takes_hint(&message) {
+            return message;
+        }
+        self.knows_commands = true;
+        format!("{message}\n\n{HINT}")
+    }
+}
+
+fn open_socket(
+    tools: &Tools,
+    server: &ToolServer,
+    harness: &mut Harness,
+) -> std::result::Result<Socket, String> {
+    let hux = tools.setup.hux.as_ref().ok_or("`hux` is missing on this machine.")?;
+    Socket::open(&tools.setup.home, hux, server.clone(), harness).map_err(|error| error.to_string())
+}

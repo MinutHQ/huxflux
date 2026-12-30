@@ -16,7 +16,7 @@ use serde_json::Value;
 use crate::{
     commands::call_tool::call_tool,
     tools_mcp::{self, Asked, Refusal, Request},
-    tools_model::explain,
+    tools_model::{Told, explain},
     tools_queries::authenticate,
     tools_registry::Tools,
 };
@@ -70,7 +70,7 @@ async fn call(
     arguments: Value,
 ) -> Result<Response, Failed> {
     let done = web.store.write(move |tx| call_tool(tx, &tools, &token, &name, arguments)).await;
-    let (text, is_error) = match done {
+    let told = match done {
         Ok(result) => explain(result),
         Err(error) if error.kind() == ErrorKind::Unauthenticated => return Err(error.into()),
         Err(error) if error.code() == "unknown_tool" => {
@@ -80,8 +80,8 @@ async fn call(
             if error.kind() == ErrorKind::Internal {
                 tracing::error!("a tool failed: {error}");
             }
-            (error.message().to_owned(), true)
+            Told { text: error.message().to_owned(), is_error: true, waiting_for: None }
         }
     };
-    Ok(Json(tools_mcp::answer(&request.id, tools_mcp::called(&text, is_error))).into_response())
+    Ok(Json(tools_mcp::answer(&request.id, tools_mcp::called(&told))).into_response())
 }

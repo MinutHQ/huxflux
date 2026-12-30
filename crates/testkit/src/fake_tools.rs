@@ -5,6 +5,7 @@
 use std::{
     io::{Read, Write},
     net::TcpStream,
+    process::{Command, Stdio, exit},
 };
 
 use serde_json::{Value, json};
@@ -35,6 +36,23 @@ pub(crate) fn call(server: &Value, name: &str, arguments: &str) -> String {
 
 pub(crate) fn token(server: &Value) -> &str {
     server["headers"][0]["value"].as_str().unwrap().strip_prefix("Bearer ").unwrap()
+}
+
+/// What the command printed, and its exit code. As in an agent's own shell, it inherits the environment.
+#[expect(clippy::disallowed_methods, reason = "a small program of its own, not part of a server")]
+pub(crate) fn shell(command: &str) -> String {
+    let done = Command::new("/bin/sh").args(["-c", command]).output().unwrap();
+    let printed = [done.stdout, done.stderr].concat();
+    format!("{}[{}]", String::from_utf8(printed).unwrap(), done.status.code().unwrap())
+}
+
+/// The explanation comes a moment after the end, as it can with real programs.
+#[expect(clippy::disallowed_methods, reason = "a small program of its own, not part of a server")]
+pub(crate) fn crash(explanation: &str) -> ! {
+    let script = "sleep 0.2; echo \"$1\" >&2";
+    // The full path, because tests can run without a `PATH`.
+    Command::new("/bin/sh").args(["-c", script, "sh", explanation]).stdout(Stdio::null()).spawn().unwrap();
+    exit(3);
 }
 
 fn ask(server: &Value, method: &str, mut params: Value) -> Result<Value, String> {

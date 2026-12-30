@@ -122,13 +122,13 @@ This replaces today's `<huxflux:…>` tags in the agent's text, where a failed r
 
 ### Tools as commands
 
-Every agent tool is defined once and offered in two ways: over MCP, and as `huxflux` commands in the agent's shell. Plugin tools get both without extra work.
+Every agent tool is defined once and offered in two ways: over MCP, and as `hux` commands in the agent's shell. Plugin tools get both without extra work.
 
 - **An agent gets one of the two,** so it never sees two ways to do one job. The user can choose per harness. MCP is the default where the harness supports it, commands elsewhere.
 - **The same rules apply:** the agent's own key, the same permission checks and the same errors.
-- **How it finds the commands:** a short skill where the harness supports skills, otherwise one fixed line at the start. `huxflux --help` explains the rest when needed.
+- **How it finds the commands:** one fixed line after the first message that its program gets. `hux` and `hux <tool> --help` explain the rest when needed. A skill would need files in the user's folders, so it comes only if tests show that the line isn't enough.
 - **Output is short text,** with `--json` for scripts. Errors say what to do next.
-- **An approval doesn't block the shell.** The command returns at once with an ID, and the agent is told when it is answered.
+- **An approval doesn't block the shell.** The command returns at once with exit code 3, so `&&` doesn't continue. `--json` has the ID. The agent is told when it is answered.
 - **The key is never in the environment,** where anything the agent starts could leak it. `hux` talks to the runner on the same machine, which knows the agent.
 - **The harness may ask before each shell command.** Where it can, Huxflux tells it that its own commands are allowed, since the hub already checks them.
 - **To measure before choosing the default:** tokens and success rate of both, per harness.

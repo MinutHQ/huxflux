@@ -8,6 +8,7 @@
 )]
 
 mod connection;
+mod hux;
 mod lines;
 mod support;
 mod tools;

@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::tools_model::Definition;
+use crate::tools_model::{Definition, Told};
 
 /// Clients send it with every request.
 const VERSION: &str = "2026-07-28";
@@ -121,7 +121,9 @@ pub(crate) fn answer(id: &Value, mut result: Value) -> Value {
     if let Some(fields) = result.as_object_mut() {
         fields.insert("resultType".into(), json!("complete"));
         let server = json!({ "name": "huxflux", "version": env!("CARGO_PKG_VERSION") });
-        fields.insert("_meta".into(), json!({ "io.modelcontextprotocol/serverInfo": server }));
+        if let Some(meta) = fields.entry("_meta").or_insert_with(|| json!({})).as_object_mut() {
+            meta.insert("io.modelcontextprotocol/serverInfo".into(), server);
+        }
     }
     json!({ "jsonrpc": "2.0", "id": id, "result": result })
 }
@@ -141,8 +143,14 @@ pub(crate) fn listed<'a>(tools: impl Iterator<Item = &'a Definition>) -> Value {
     json!({ "tools": tools, "ttlMs": 0, "cacheScope": "private" })
 }
 
-pub(crate) fn called(text: &str, is_error: bool) -> Value {
-    json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
+/// Programs find what a call waits for in `_meta`. The agent reads only the text.
+pub(crate) fn called(answer: &Told) -> Value {
+    let mut result =
+        json!({ "content": [{ "type": "text", "text": answer.text }], "isError": answer.is_error });
+    if let (Some(waiting_for), Some(fields)) = (&answer.waiting_for, result.as_object_mut()) {
+        fields.insert("_meta".into(), json!({ "huxflux/waiting_for": waiting_for }));
+    }
+    result
 }
 
 #[cfg(test)]

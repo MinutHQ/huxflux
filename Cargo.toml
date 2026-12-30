@@ -15,6 +15,7 @@ huxflux-access = { path = "crates/access" }
 huxflux-agents = { path = "crates/agents" }
 huxflux-git = { path = "crates/git" }
 huxflux-harness = { path = "crates/harness" }
+huxflux-hux = { path = "crates/hux" }
 huxflux-hub = { path = "crates/hub" }
 huxflux-kernel = { path = "crates/kernel" }
 huxflux-protocol = { path = "crates/protocol" }

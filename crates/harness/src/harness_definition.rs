@@ -28,6 +28,19 @@ pub struct Harness {
     /// The agent's own command for signing in. Huxflux never sees the credentials.
     #[serde(default)]
     pub sign_in: Option<String>,
+    #[serde(default)]
+    pub tools: ToolsAs,
+}
+
+/// How the agent gets the hub's tools. Never in both ways at once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolsAs {
+    /// Over MCP. An agent that can't use that gets commands.
+    #[default]
+    Mcp,
+    /// As the `hux` command in its shell.
+    Commands,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

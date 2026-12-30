@@ -1,0 +1,22 @@
+# hux
+
+The `hux` command: an agent's tools for harnesses that can't use MCP, such as Pi. People don't use it. The plan is in [004](../../plans/004-protocols.md#tools-as-commands).
+
+```
+hux                            the agent's tools
+hux save_task --help           the options of one
+hux save_task --title "…"      calls it
+```
+
+**Public surface:** `run`, `Terminal`, `SOCKET` and the exit codes. The program itself is in [cli](../cli), so it ships with `huxflux`.
+
+## Rules
+
+- **It knows no tools.** Commands, options and help come from the same definitions as MCP, so a new tool needs nothing here.
+- **It has no key and can't get one.** It asks the runner through a socket that belongs to one agent's program. Without it, it does nothing, and never uses the user's login. That is why it depends on no other crate of ours.
+- **A shell never takes "not yet" for success.** When the user has to approve something, it returns at once with exit code 3. Other codes: 0 done, 1 failed, 2 wrong use.
+- **Errors say what to do next,** and go to the error output. With `--json` everything goes to the normal output.
+
+## Options
+
+An option for a list can be given more than once. `-` as a value reads it from the standard input, for long texts. All options can also be one JSON object. Values are checked for their type here, and by the hub for everything else.

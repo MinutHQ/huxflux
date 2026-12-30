@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    env::{home_dir, split_paths, var_os},
+    env::{consts::EXE_SUFFIX, current_exe, home_dir, split_paths, var_os},
     io::ErrorKind,
     net::{Ipv4Addr, Ipv6Addr, SocketAddr},
     path::PathBuf,
@@ -11,6 +11,8 @@ use clap::{Parser, Subcommand, ValueEnum};
 use huxflux_harness::Harnesses;
 use serde::Deserialize;
 use url::Url;
+
+use crate::cli_api::http_client;
 
 const DEFAULT_ADDRESS: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 4380);
 
@@ -130,12 +132,17 @@ impl Settings {
         huxflux_hub::Settings { home: self.home.join("hub"), listen: self.listen }
     }
 
-    pub(crate) fn runner(&self) -> huxflux_runner::Setup {
+    pub(crate) fn runner(&self) -> anyhow::Result<huxflux_runner::Setup> {
         let mut setup =
             huxflux_runner::Setup::new(self.runner_home(), self.path.clone(), self.harnesses.clone());
         setup.programs.clone_from(&self.programs);
         setup.tools_url = Some(format!("{}/v1/mcp", self.hub.as_str().trim_end_matches('/')));
-        setup
+        let program = current_exe()?.with_file_name(format!("hux{EXE_SUFFIX}"));
+        // Missing only if someone copied `huxflux` alone. Agents that need it then say so.
+        if program.is_file() {
+            setup.hux = Some(huxflux_runner::Hux { program, http: http_client(&self.hub)? });
+        }
+        Ok(setup)
     }
 
     pub(crate) fn runner_home(&self) -> PathBuf {
@@ -178,9 +185,9 @@ mod tests {
             let settings = load(file, &arguments).await.unwrap();
             assert_eq!(settings.hub().listen.to_string(), expected);
             assert_eq!(settings.hub.as_str(), format!("http://{expected}/"));
-            assert_eq!(settings.runner().tools_url.unwrap(), format!("http://{expected}/v1/mcp"));
+            assert_eq!(settings.runner().unwrap().tools_url.unwrap(), format!("http://{expected}/v1/mcp"));
         }
-        let setup = load(file, &[]).await.unwrap().runner();
+        let setup = load(file, &[]).await.unwrap().runner().unwrap();
         assert_eq!(setup.programs["claude"], PathBuf::from("/opt/claude"));
     }
 

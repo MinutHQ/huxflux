@@ -1,6 +1,6 @@
 # cli
 
-The `huxflux` program.
+The `huxflux` program, and [`hux`](../hux), which is only for agents. Keep both in one folder.
 
 | Command | What it does |
 |---|---|

@@ -39,14 +39,18 @@ struct ProblemDetails {
     message: String,
 }
 
+pub(crate) fn http_client(hub: &Url) -> reqwest::Result<Client> {
+    // A redirect could send a token to another address.
+    let mut http = Client::builder().connect_timeout(PATIENCE).redirect(Policy::none());
+    if is_this_computer(hub) {
+        http = http.no_proxy();
+    }
+    http.build()
+}
+
 impl HubApi {
     pub(crate) fn new(hub: Url) -> anyhow::Result<Self> {
-        // A redirect could send a token to another address.
-        let mut http = Client::builder().connect_timeout(PATIENCE).redirect(Policy::none());
-        if is_this_computer(&hub) {
-            http = http.no_proxy();
-        }
-        Ok(Self { http: http.build()?, hub, token: None })
+        Ok(Self { http: http_client(&hub)?, hub, token: None })
     }
 
     /// With the token that the hub made for this computer.

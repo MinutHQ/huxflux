@@ -11,7 +11,7 @@
 
 use std::{
     io::{BufRead, StdinLock, Write, stdin, stdout},
-    process::{Command, Stdio, exit},
+    process::exit,
     thread::sleep,
     time::Duration,
 };
@@ -48,6 +48,7 @@ pub fn run_if_asked() {
             fast: false,
             running: None,
             server: Value::Null,
+            note: String::new(),
         }
         .run();
         exit(0);
@@ -65,6 +66,8 @@ struct Agent {
     running: Option<Value>,
     /// The MCP server it was given.
     server: Value,
+    /// What was added to the message, in brackets.
+    note: String,
 }
 
 /// Why the agent stopped waiting.
@@ -190,8 +193,10 @@ impl Agent {
             }
             "session/prompt" => {
                 self.running = Some(id.clone());
-                let script = params["prompt"][0]["text"].as_str().unwrap().to_owned();
-                self.turn(&script);
+                let script = params["prompt"][0]["text"].as_str().unwrap();
+                let (script, note) = script.split_once("\n\n(").unwrap_or((script, ""));
+                note.clone_into(&mut self.note);
+                self.turn(script);
             }
             "_session/steering" => {
                 assert_eq!(params["_meta"]["steering"]["idleBehavior"], "promptRequired");
@@ -207,6 +212,7 @@ impl Agent {
             "mode" => Some(self.mode.clone()),
             "folder" => Some(std::env::current_dir().unwrap().to_str().unwrap().into()),
             "tools" => Some(fake_tools::list(&self.server)),
+            "note" => Some(self.note.clone()),
             "token" => Some(fake_tools::token(&self.server).into()),
             _ => None,
         }
@@ -234,6 +240,9 @@ impl Agent {
                 let (name, arguments) = rest.split_once(' ').unwrap();
                 Self::say(&fake_tools::call(&self.server, name, arguments));
             }
+            "shell" => {
+                Self::say(&fake_tools::shell(rest));
+            }
             // For a test that looks for it where it should not be.
             "keep-token" => {
                 std::fs::write(rest, fake_tools::token(&self.server)).unwrap();
@@ -249,7 +258,8 @@ impl Agent {
     fn turn(&mut self, script: &str) {
         for line in script.lines() {
             let (step, rest) = line.split_once(' ').unwrap_or((line, ""));
-            if let Some(fact) = self.fact(step) {
+            // Real agents have commands that start with a slash.
+            if let Some(fact) = self.fact(step.trim_start_matches('/')) {
                 Self::say(&fact);
                 continue;
             }
@@ -257,11 +267,11 @@ impl Agent {
                 continue;
             }
             let stopped = match step {
-                "crash-with-token" => Self::crash(fake_tools::token(&self.server)),
+                "crash-with-token" => fake_tools::crash(fake_tools::token(&self.server)),
                 "wait" => self.hear("wait"),
                 "wait-and-crash" => {
                     self.read();
-                    Self::crash(rest);
+                    fake_tools::crash(rest);
                 }
                 // As if the message came just after the turn ended.
                 "wait-and-miss" => {
@@ -294,7 +304,7 @@ impl Agent {
                 "end" => return self.end(&json!({ "stopReason": rest })),
                 "fail" => return Self::fail(&self.running.take().unwrap(), -32603, rest),
                 "crash" => {
-                    Self::crash(rest);
+                    fake_tools::crash(rest);
                 }
                 "hang" => loop {
                     sleep(Duration::from_mins(1));
@@ -315,18 +325,6 @@ impl Agent {
         mode.clone_into(&mut self.mode);
         let options = self.settings();
         Self::update("ses-1", &json!({ "sessionUpdate": "config_option_update", "configOptions": options }));
-    }
-
-    /// The explanation comes a moment after the end, as it can with real programs.
-    fn crash(explanation: &str) -> ! {
-        let script = "sleep 0.2; echo \"$1\" >&2";
-        // The full path, because tests can run without a `PATH`.
-        Command::new("/bin/sh")
-            .args(["-c", script, "sh", explanation])
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
-        exit(3);
     }
 
     fn end(&mut self, result: &Value) {

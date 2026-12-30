@@ -125,6 +125,9 @@ pub struct CollectFiles {
     pub max_files: usize,
     /// For all of them together.
     pub max_bytes: u64,
+    /// Names with a dot at the start that the user allows, such as `.well-known`. All others are refused.
+    #[serde(default)]
+    pub hidden: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

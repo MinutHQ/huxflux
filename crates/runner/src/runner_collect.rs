@@ -35,6 +35,7 @@ async fn copy(server: &FileServer, top: &Path, path: String) -> Result<Collected
     let opened = spawn_blocking(move || match open(&from, &name)? {
         Opened::File(file) => Ok(file),
         Opened::Folder(_) => Err(missing(&name)),
+        Opened::Linked => Err(linked(&name)),
     });
     let (hash, _) = server.upload(&mut opened.await??.into()).await?;
     Ok(CollectedFile { path, hash })
@@ -45,9 +46,11 @@ fn list(top: &Path, wanted: &CollectFiles) -> Result<Vec<String>> {
     let mut found = Found { wanted, paths: Vec::new(), known: HashSet::new(), bytes: 0, names: 0 };
     for path in &wanted.paths {
         let path = in_workspace(top, path)?;
+        visible(&path, &wanted.hidden)?;
         match open(top, &path)? {
             Opened::File(file) => found.add(path, &file)?,
             Opened::Folder(folder) => found.look(&folder, &path, 0)?,
+            Opened::Linked => return Err(linked(&path)),
         }
     }
     if found.paths.is_empty() {
@@ -97,6 +100,7 @@ impl Found<'_> {
             match folder.open(&name) {
                 Ok(Opened::File(file)) => self.add(path, &file)?,
                 Ok(Opened::Folder(folder)) => self.look(&folder, &path, depth + 1)?,
+                Ok(Opened::Linked) => return Err(linked(&path)),
                 Err(_) => {}
             }
         }
@@ -124,6 +128,25 @@ fn in_workspace(top: &Path, path: &str) -> Result<String> {
     Ok(parts.join("/"))
 }
 
+/// Agents name such files by mistake, and what is in them can't be taken back once it was shown.
+fn visible(path: &str, allowed: &[String]) -> Result<()> {
+    let is_closed = |name: &&str| name.starts_with('.') && !allowed.iter().any(|allowed| allowed == name);
+    let Some(name) = path.split('/').find(is_closed) else { return Ok(()) };
+    let text = format!(
+        "{path} was not published, because {name} is hidden. Such files often have passwords in them. Leave it \
+         out. If it has to be shown, ask the user to allow {name} in the settings for artifacts."
+    );
+    Err(Error::denied("hidden_file", text))
+}
+
+fn linked(path: &str) -> Error {
+    let text = format!(
+        "{path} was not published, because it is a hard link: the same file has another name somewhere else. \
+         Publish a copy of it."
+    );
+    Error::denied("linked_file", text)
+}
+
 fn missing(path: &str) -> Error {
     let text = format!("There is no file {path}. Links and hidden places aren't followed.");
     Error::not_found("file_missing", text)
@@ -142,6 +165,8 @@ fn open(top: &Path, path: &str) -> Result<Opened> {
 enum Opened {
     File(File),
     Folder(Folder),
+    /// It has another name, maybe in a place that its agent can't read.
+    Linked,
 }
 
 #[cfg(unix)]
@@ -149,9 +174,14 @@ use unix::Folder;
 
 #[cfg(unix)]
 mod unix {
-    use std::{fs::File, io, os::fd::OwnedFd, path::Path};
+    use std::{
+        fs::File,
+        io,
+        os::{fd::OwnedFd, unix::fs::MetadataExt},
+        path::Path,
+    };
 
-    use rustix::fs::{Dir, Mode, OFlags, open, openat};
+    use rustix::fs::{AtFlags, Dir, Mode, OFlags, open, openat, statat};
 
     use super::Opened;
 
@@ -166,10 +196,17 @@ mod unix {
         }
 
         pub(super) fn open(&self, name: &str) -> io::Result<Opened> {
+            // Looking only afterwards would miss a link that is gone again by then.
+            let before = statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW)?;
             let file = File::from(openat(&self.0, name, HOW | OFlags::NOFOLLOW, Mode::empty())?);
-            let kind = file.metadata()?.file_type();
+            let after = file.metadata()?;
+            let kind = after.file_type();
             if kind.is_dir() {
                 Ok(Opened::Folder(Self(file.into())))
+            } else if (before.st_dev, before.st_ino) != (after.dev(), after.ino()) {
+                Err(io::ErrorKind::NotFound.into())
+            } else if kind.is_file() && (before.st_nlink > 1 || after.nlink() > 1) {
+                Ok(Opened::Linked)
             } else if kind.is_file() {
                 Ok(Opened::File(file))
             } else {

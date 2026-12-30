@@ -162,8 +162,8 @@ async fn what_is_wrong_is_refused_and_leaves_nothing_behind() {
 async fn the_user_decides_how_large_a_version_can_be() {
     let hub = hub();
     let maker = maker(&hub).await;
-    let small = ArtifactSettings { tools: true, max_mb: 1 };
-    run(&hub, move |tx| set_artifact_settings(tx, User, small)).await.unwrap();
+    let small = ArtifactSettings { tools: true, max_mb: 1, hidden: vec![] };
+    run(&hub, move |tx| set_artifact_settings(tx, User, &small)).await.unwrap();
     let half = vec![b'a'; 512 * 1024];
     let mut other = half.clone();
     other[0] = b'b';

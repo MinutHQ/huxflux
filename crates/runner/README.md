@@ -35,7 +35,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Stopping never waits in a queue.** An agent that doesn't stop in time has its program ended.
 - **Files of a message are here before the agent gets it,** or the turn fails. An agent sees images if it can, and gets a link to any other file. If it changed its copy, it gets a new one when the file is sent again.
 - **Only files of a workspace are sent to the hub,** also through links, and only when the user asks. That costs the agent no tokens.
-- **For an artifact, an agent names files and the runner copies them.** It opens every folder from the one above, and follows no link, so the agent can't swap a path in between. A folder leaves out links and hidden files.
+- **For an artifact, an agent names files and the runner copies them.** It opens every folder from the one above, and follows no link, so the agent can't swap a path in between. A folder leaves out links and hidden files. A hidden file that is named is refused unless the user allows its name. So is a hard link, because it could lead to a file that the agent can't read.
 - **Idle programs are ended** and the conversation continues in a new one.
 - **A full buffer pauses agents.** Nothing is dropped.
 - **An agent is looked up each time it is started,** so one that was just installed works at once.

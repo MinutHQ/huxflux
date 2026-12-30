@@ -85,6 +85,31 @@ async fn an_agent_works_in_its_folder_and_sees_nothing_else() {
     assert_eq!(other.lines().count(), 2, "other workspaces are hidden: {other}");
 }
 
+async fn let_read(machine: &Machine, agent: AgentId, path: &str) {
+    let read = vec![path.into()];
+    let profile = ProfileContent { name: "Mine".into(), read, ..ProfileContent::default() };
+    let choose = move |tx: &mut huxflux_store::Tx<'_>| {
+        let profile = Some(create_profile(tx, User, profile)?);
+        let access = Access { isolation: Isolation::Restricted, profile, browser: false };
+        set_access(tx, User, Scope::Agent(agent), Some(access))
+    };
+    machine.hub.write(choose).await.unwrap();
+}
+
+/// The runner reads files for the agent, without its limits. So no link in the workspace may lead out of it.
+#[tokio::test]
+async fn an_agent_can_not_link_a_file_from_outside_into_its_folder() {
+    let machine = limited(|_| {}).await;
+    let agent = machine.agent().await;
+    fs::write(machine.files.path().join("open"), "open").await.unwrap();
+    let_read(&machine, agent, "~/open").await;
+    for (file, why) in [("secret", "no such file"), ("open", "cross-device")] {
+        let link = format!("shell ln {} mine 2>&1", machine.files.path().join(file).display());
+        assert!(said(&machine, agent, &link).await.to_lowercase().contains(why), "{link}");
+    }
+    assert!(said(&machine, agent, "shell ls").await.lines().all(|name| name != "mine"));
+}
+
 #[tokio::test]
 async fn a_new_choice_applies_from_the_next_turn() {
     let machine = limited(|_| {}).await;
@@ -95,18 +120,7 @@ async fn a_new_choice_applies_from_the_next_turn() {
     limit(&machine.hub, Isolation::Restricted).await;
     assert!(!said(&machine, agent, &read(&secret)).await.contains(SECRET));
 
-    let open = "~/secret".to_owned();
-    let profile = ProfileContent { name: "Mine".into(), read: vec![open], ..ProfileContent::default() };
-    let choose = move |tx: &mut huxflux_store::Tx<'_>| {
-        let profile = Some(create_profile(tx, User, profile)?);
-        set_access(
-            tx,
-            User,
-            Scope::Agent(agent),
-            Some(Access { isolation: Isolation::Restricted, profile, browser: false }),
-        )
-    };
-    machine.hub.write(choose).await.unwrap();
+    let_read(&machine, agent, "~/secret").await;
     assert!(said(&machine, agent, &read(&secret)).await.contains(SECRET));
     let change = said(&machine, agent, &format!("shell echo no > {}", secret.display())).await;
     assert!(change.contains("Read-only"), "{change}");

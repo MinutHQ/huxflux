@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
-    artifacts_model::{Artifact, MAX_FILES, NewVersion, Published, ReceivedFile},
+    artifacts_model::{Artifact, ArtifactSettings, MAX_FILES, NewVersion, Published, ReceivedFile},
     artifacts_page::problems,
     artifacts_queries::{Filter, artifact_with_number, artifacts, manifest, settings},
     commands::publish_artifact::{place, publish_artifact},
@@ -86,7 +86,7 @@ impl Tool for PublishArtifact {
             input: json!({ "type": "object", "required": ["files"], "properties": {
                 "files": {
                     "type": "array", "items": { "type": "string" },
-                    "description": "Paths in your workspace. A folder counts with everything in it.",
+                    "description": "Paths in your workspace. A folder counts with everything in it that isn't hidden.",
                 },
                 "title": { "type": "string" },
                 "text": text("What it shows, for those who can't see it"),
@@ -107,13 +107,17 @@ impl Tool for PublishArtifact {
         let asked = store.read(move |connection| {
             // Before anything is sent for nothing.
             place(connection, maker, &wanted.version(connection, caller)?)?;
-            let max_bytes = u64::from(settings(connection)?.max_mb) << 20;
-            Ok((wanted, agent(connection, maker.agent)?, max_bytes))
+            Ok((wanted, agent(connection, maker.agent)?, settings(connection)?))
         });
-        let (known, agent, max_bytes) = asked.await?;
+        let (known, agent, ArtifactSettings { max_mb, hidden, .. }) = asked.await?;
         wanted = known;
-        let question =
-            CollectFiles { workspace: agent.workspace, paths: files, max_files: MAX_FILES, max_bytes };
+        let question = CollectFiles {
+            workspace: agent.workspace,
+            paths: files,
+            max_files: MAX_FILES,
+            max_bytes: u64::from(max_mb) << 20,
+            hidden,
+        };
         let CollectedFiles { files } =
             self.live.ask(agent.machine, COLLECT_FILES, &question, PATIENCE).await?;
         wanted.files =

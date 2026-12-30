@@ -38,8 +38,15 @@ pub use commands::{
     set_artifact_settings::set_artifact_settings,
 };
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "artifacts",
-    version: 1,
-    sql: include_str!("../migrations/0001_artifacts.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "artifacts",
+        version: 1,
+        sql: include_str!("../migrations/0001_artifacts.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "artifacts",
+        version: 2,
+        sql: include_str!("../migrations/0002_hidden_files.sql"),
+    },
+];

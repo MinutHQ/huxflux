@@ -11,7 +11,7 @@ Something that an agent makes for people to look at, use or review: a document, 
 | `publish_artifact` | Saves an artifact, or a new version of one |
 | `remove_artifact` | Deletes it with everything |
 | `comment_artifact`, `remove_comment`, `send_comments` | The user's comments, which go to the agent together |
-| `set_artifact_settings`, `settings` | Whether agents get the tools, and how large a version can be |
+| `set_artifact_settings`, `settings` | Whether agents get the tools, how large a version can be, and which hidden files can be in it |
 | `artifacts`, `artifact`, `artifact_with_number`, `manifest`, `made_since` | Reads |
 | `kinds`, `kind_named` | What an artifact can be, and how each kind is shown |
 | `tools`, `TOOL_NAMES` | `publish_artifact` and `read_artifact`, for agents |
@@ -24,6 +24,7 @@ Events have the topic `artifact:{id}`: `artifact.created`, `versioned`, `comment
 - **A version never changes.** Its hash is that of its manifest, which has the hash of every file.
 - **A new version names the one it is based on.** It is refused if someone published in between, and nothing is lost. The same content again changes nothing, so an agent can repeat a call whose answer was lost.
 - **An agent names files and never sends their content.** Its machine copies them to the hub before the transaction that saves the version. A hub that stops in between leaves unused files, which go after a day, and never a version without a file.
+- **A hidden file such as `.env` is refused,** with a message that says why, unless the user allows its name in the settings. An agent can still copy its content into another file, so this stops mistakes and not intent. Only limits keep an agent from reading something.
 - **An agent sees what it made and what was made in its project.** Anything else looks as if it doesn't exist.
 - **Only files that the agent's own machine sent can be in its artifact.** A hash alone gives nobody a file.
 - **The content decides what is a picture,** not the name.

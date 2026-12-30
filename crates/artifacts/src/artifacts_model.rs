@@ -10,6 +10,7 @@ const MAX_TITLE: usize = 200;
 const MAX_TEXT: usize = 2_000;
 const MAX_COMMENT: usize = 4_000;
 const MAX_QUOTE: usize = 1_000;
+const MAX_HIDDEN: usize = 50;
 const MAX_MB: u32 = 1024;
 
 /// Something that an agent made for people to look at.
@@ -80,12 +81,15 @@ pub struct NewComment {
     pub text: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ArtifactSettings {
     /// Whether agents get the tools for artifacts. Without them, artifacts cost no tokens.
     pub tools: bool,
     /// The most that one version can have, from 1 to 1024.
     pub max_mb: u32,
+    /// Names of hidden files and folders that agents may publish, such as `.well-known`. All others are refused.
+    #[serde(default)]
+    pub hidden: Vec<String>,
 }
 
 /// The most that one version can have, unless the user chooses something else.
@@ -171,12 +175,24 @@ impl NewComment {
 }
 
 impl ArtifactSettings {
-    pub(crate) fn check(self) -> Result<()> {
-        if (1..=MAX_MB).contains(&self.max_mb) {
-            Ok(())
-        } else {
-            Err(Error::invalid("invalid_settings", format!("Choose from 1 to {MAX_MB} MB.")))
+    pub(crate) fn check(&self) -> Result<()> {
+        let refused = |text| Err(Error::invalid("invalid_settings", text));
+        if !(1..=MAX_MB).contains(&self.max_mb) {
+            return refused(format!("Choose from 1 to {MAX_MB} MB."));
         }
+        let is_name = |name: &String| {
+            let rest = name.trim_start_matches('.');
+            name.starts_with('.')
+                && !rest.is_empty()
+                && name.len() <= 255
+                && !name.contains(['/', '\\', '\0'])
+        };
+        if self.hidden.len() > MAX_HIDDEN || !self.hidden.iter().all(is_name) {
+            return refused(format!(
+                "Name up to {MAX_HIDDEN} hidden files or folders, each with a dot at the start and without a path."
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -210,7 +226,18 @@ mod tests {
     #[test]
     fn a_version_can_not_be_without_a_limit() {
         for (max_mb, fits) in [(0, false), (1, true), (1024, true), (1025, false)] {
-            assert_eq!(ArtifactSettings { tools: true, max_mb }.check().is_ok(), fits, "{max_mb}");
+            let settings = ArtifactSettings { tools: true, max_mb, hidden: vec![] };
+            assert_eq!(settings.check().is_ok(), fits, "{max_mb}");
         }
+    }
+
+    #[test]
+    fn only_hidden_names_can_be_allowed() {
+        let fits = |hidden: Vec<String>| ArtifactSettings { tools: true, max_mb: 1, hidden }.check().is_ok();
+        assert!(fits(vec![".well-known".into(), ".env".into()]));
+        for wrong in ["", ".", "..", "env", "a/.env", ".a/b"] {
+            assert!(!fits(vec![wrong.into()]), "{wrong:?}");
+        }
+        assert!(!fits(vec![".a".into(); MAX_HIDDEN + 1]));
     }
 }

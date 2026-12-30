@@ -76,10 +76,11 @@ pub fn made_since(connection: &Connection, agent: AgentId, since_ms: i64) -> Res
 }
 
 pub fn settings(connection: &Connection) -> Result<ArtifactSettings> {
-    let max_mb = artifacts_store::max_mb(connection)?.unwrap_or(DEFAULT_MAX_MB);
+    let saved = artifacts_store::settings(connection)?;
+    let (max_mb, hidden) = saved.unwrap_or((DEFAULT_MAX_MB, Vec::new()));
     let mut tools = true;
     for name in TOOL_NAMES {
         tools &= is_on(connection, name)?;
     }
-    Ok(ArtifactSettings { tools, max_mb })
+    Ok(ArtifactSettings { tools, max_mb, hidden })
 }

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use huxflux_kernel::{Error, FileHash, WorkspaceId};
 use huxflux_protocol::{COLLECT_FILES, CollectFiles, CollectedFiles};
@@ -39,15 +39,17 @@ impl Place {
         paths: &[&str],
         max_files: usize,
         max_bytes: u64,
+        hidden: &[&str],
     ) -> Result<CollectedFiles, Error> {
-        let paths = paths.iter().map(|path| (*path).to_owned()).collect();
-        let wanted = CollectFiles { workspace: self.workspace, paths, max_files, max_bytes };
+        let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        let (paths, hidden) = (owned(paths), owned(hidden));
+        let wanted = CollectFiles { workspace: self.workspace, paths, max_files, max_bytes, hidden };
         self.machine.hub.live.ask(self.machine.id, COLLECT_FILES, &wanted, SOON).await
     }
 
     /// The paths, or the code of the error.
     async fn found(&self, paths: &[&str]) -> Result<Vec<String>, &'static str> {
-        let collected = self.collect(paths, 10, 1024 * 1024).await.map_err(|error| error.code())?;
+        let collected = self.collect(paths, 10, 1024 * 1024, &[]).await.map_err(|error| error.code())?;
         Ok(collected.files.into_iter().map(|file| file.path).collect())
     }
 }
@@ -62,7 +64,7 @@ async fn named_files_and_whole_folders_reach_the_hub() {
     place.write("notes.md", "notes").await;
     let whole = place.folder.join("dist/index.html");
     let paths = ["notes.md", whole.to_str().unwrap(), "./dist"];
-    let collected = place.collect(&paths, 10, 1000).await.unwrap().files;
+    let collected = place.collect(&paths, 10, 1000, &[]).await.unwrap().files;
     let found: Vec<_> = collected.iter().map(|file| (file.path.as_str(), file.hash)).collect();
     let expected = [("notes.md", "notes"), ("dist/index.html", "page"), ("dist/img/a.png", "a")];
     assert_eq!(found, expected.map(|(path, content)| (path, FileHash::of(content.as_bytes()))));
@@ -70,7 +72,33 @@ async fn named_files_and_whole_folders_reach_the_hub() {
         let stored = place.machine.hub.files.start_of(FileHash::of(content.as_bytes()), 100).unwrap();
         assert_eq!(stored, content.as_bytes());
     }
-    assert_eq!(place.found(&["dist/.env"]).await, Ok(vec!["dist/.env".into()]), "it was asked for by name");
+}
+
+#[tokio::test]
+async fn a_hidden_file_is_refused_unless_the_user_allows_its_name() {
+    let place = place(0).await;
+    for path in ["a.txt", "dist/.env", ".git2/config", "dist/.well-known/id/.key", "dist/.well-known/a.txt"] {
+        place.write(path, path).await;
+    }
+    let whole = place.folder.join("dist/.env");
+    for path in ["dist/.env", "./dist/.env", whole.to_str().unwrap(), ".git2/config", ".git2", ".missing"] {
+        assert_eq!(place.found(&["a.txt", path]).await, Err("hidden_file"), "{path}");
+    }
+    let said = place.collect(&["dist/.env"], 10, 1000, &[]).await.unwrap_err().to_string();
+    assert!(
+        said.contains("dist/.env was not published") && said.contains("allow .env in the settings"),
+        "{said}"
+    );
+
+    let allowed = async |path| {
+        let found = place.collect(&[path], 10, 1000, &[".well-known"]).await;
+        found.map(|found| found.files.into_iter().map(|file| file.path).collect::<Vec<_>>())
+    };
+    assert_eq!(allowed("dist/.well-known").await.unwrap(), ["dist/.well-known/a.txt"]);
+    for path in ["dist/.env", "dist/.well-known/id/.key"] {
+        assert_eq!(allowed(path).await.unwrap_err().code(), "hidden_file", "{path}");
+    }
+    assert_eq!(allowed("dist").await.unwrap_err().code(), "file_missing", "it has to be named");
 }
 
 #[tokio::test]
@@ -114,7 +142,7 @@ async fn too_much_is_refused_before_anything_is_sent() {
         place.write(&format!("many/{number}.txt"), "1234").await;
     }
     let collect = async |files, bytes| {
-        place.collect(&["many", "many/0.txt"], files, bytes).await.map_err(|error| error.code())
+        place.collect(&["many", "many/0.txt"], files, bytes, &[]).await.map_err(|error| error.code())
     };
     assert_eq!(collect(4, 16).await.unwrap().files.len(), 4, "each counts once");
     assert_eq!(collect(3, 16).await, Err("too_large"));
@@ -151,7 +179,7 @@ async fn a_folder_that_becomes_a_link_at_the_wrong_moment_gives_nothing_away() {
     while tries < 400 || fine == 0 {
         assert!(tries < 100_000, "it should have been there at times");
         tries += 1;
-        match place.collect(&["shown/a.txt"], 1, 100).await {
+        match place.collect(&["shown/a.txt"], 1, 100, &[]).await {
             Ok(found) => {
                 assert_eq!(found.files[0].hash, FileHash::of(b"fine"));
                 fine += 1;
@@ -160,4 +188,51 @@ async fn a_folder_that_becomes_a_link_at_the_wrong_moment_gives_nothing_away() {
         }
     }
     swapping.abort();
+}
+
+/// Until the key is gone.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "it has a thread of its own, or it is too slow to hit the moment"
+)]
+fn link_again_and_again(key: &Path, real: &Path, shown: &Path) {
+    use std::fs::{hard_link, remove_file, rename};
+    while hard_link(key, shown).is_ok() {
+        remove_file(shown).unwrap();
+        rename(real, shown).unwrap();
+        rename(shown, real).unwrap();
+    }
+}
+
+/// An agent with limits can't make such a link to something that it can't read, as `limits.rs` shows for Linux.
+#[tokio::test]
+async fn a_hard_link_gives_nothing_away() {
+    let place = place(0).await;
+    let key = place.machine.files.path().join("key.txt");
+    fs::write(&key, "key").await.unwrap();
+    place.write("dist/a.txt", "fine").await;
+    fs::hard_link(&key, place.folder.join("dist/key.txt")).await.unwrap();
+    assert_eq!(place.found(&["dist/key.txt"]).await, Err("linked_file"));
+    assert_eq!(place.found(&["dist"]).await, Err("linked_file"), "nothing is left out without a word");
+    fs::remove_file(place.folder.join("dist/key.txt")).await.unwrap();
+
+    let (real, shown) = (place.folder.join("dist/a.txt"), place.folder.join("dist/shown.txt"));
+    let swapping = std::thread::spawn({
+        let key = key.clone();
+        move || link_again_and_again(&key, &real, &shown)
+    });
+    let (mut fine, mut tries) = (0, 0);
+    while tries < 400 || fine == 0 {
+        assert!(tries < 100_000, "it should have been there at times");
+        tries += 1;
+        match place.collect(&["dist/shown.txt"], 1, 100, &[]).await {
+            Ok(found) => {
+                assert_eq!(found.files[0].hash, FileHash::of(b"fine"));
+                fine += 1;
+            }
+            Err(error) => assert!(matches!(error.code(), "file_missing" | "linked_file"), "{error}"),
+        }
+    }
+    fs::remove_file(key).await.unwrap();
+    swapping.join().unwrap();
 }

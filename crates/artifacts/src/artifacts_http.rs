@@ -212,5 +212,5 @@ async fn change_settings(
     Extension(caller): Extension<Caller>,
     Body(new, command): Body<ArtifactSettings>,
 ) -> Result<Reply, Failed> {
-    web.run(command, move |tx| set_artifact_settings(tx, caller, new)).await
+    web.run(command, move |tx| set_artifact_settings(tx, caller, &new)).await
 }

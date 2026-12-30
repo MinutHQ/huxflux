@@ -47,5 +47,8 @@ async fn a_client_finds_comments_and_deletes_artifacts() {
     let (_, kinds) = client.send(Method::GET, "/v1/kinds", &Value::Null).await;
     assert_eq!((&kinds[0]["id"], &kinds[0]["shown"]), (&json!("html"), &json!("in_frame")));
     client.post("/v1/artifact-settings", &json!({ "tools": false, "max_mb": 9 })).await;
-    assert_eq!(client.get("/v1/artifact-settings").await.1, json!({ "tools": false, "max_mb": 9 }));
+    assert_eq!(
+        client.get("/v1/artifact-settings").await.1,
+        json!({ "tools": false, "max_mb": 9, "hidden": [] })
+    );
 }

@@ -7266,6 +7266,13 @@
                 "description": "From the top of the workspace, with `/` between folders."
               }
             }
+          "hidden": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of hidden files and folders that agents may publish, such as `.well-known`. All others are refused."
+          },
           }
         ]
       },
@@ -13959,6 +13966,13 @@
             "type": "integer",
             "format": "int64",
             "description": "The number of the newest event that `data` includes.",
+              "hidden": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Names of hidden files and folders that agents may publish, such as `.well-known`. All others are refused."
+              },
             "minimum": 0
           }
         }

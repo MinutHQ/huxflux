@@ -210,13 +210,18 @@ pub(crate) fn mark_sent(connection: &Connection, artifact: ArtifactId, now_ms: i
     Ok(())
 }
 
-pub(crate) fn max_mb(connection: &Connection) -> Result<Option<u32>> {
-    Ok(many(connection, "SELECT max_mb FROM artifacts_settings", [], |row| row.get(0))?.pop())
+/// The most megabytes of a version, and which hidden names can be in it.
+pub(crate) fn settings(connection: &Connection) -> Result<Option<(u32, Vec<String>)>> {
+    let read = |row: &Row<'_>| {
+        let hidden = serde_json::from_str(&row.get::<_, String>("hidden")?).map_err(broken)?;
+        Ok((row.get("max_mb")?, hidden))
+    };
+    Ok(many(connection, "SELECT * FROM artifacts_settings", [], read)?.pop())
 }
 
-pub(crate) fn set_max_mb(connection: &Connection, max_mb: u32) -> Result<()> {
-    let sql = "INSERT INTO artifacts_settings (one, max_mb) VALUES (1, ?1)
-               ON CONFLICT DO UPDATE SET max_mb = excluded.max_mb";
-    connection.execute(sql, [max_mb])?;
+pub(crate) fn save_settings(connection: &Connection, max_mb: u32, hidden: &[String]) -> Result<()> {
+    let sql = "INSERT INTO artifacts_settings (one, max_mb, hidden) VALUES (1, ?1, ?2)
+               ON CONFLICT DO UPDATE SET max_mb = excluded.max_mb, hidden = excluded.hidden";
+    connection.execute(sql, params![max_mb, serde_json::to_string(hidden)?])?;
     Ok(())
 }

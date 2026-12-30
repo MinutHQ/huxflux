@@ -5,7 +5,9 @@ mod runner_agents;
 mod runner_buffer;
 mod runner_commands;
 mod runner_connection;
+mod runner_lines;
 mod runner_store;
+mod runner_systems;
 mod runner_workspaces;
 
 pub use runner_buffer::BufferService;

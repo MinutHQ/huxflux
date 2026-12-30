@@ -2,7 +2,7 @@
 
 Runs agents and their workspaces on one machine: a laptop, a server or a sandbox. It decides nothing about the product, and agents keep working while the hub is away.
 
-**Owns:** agent programs, workspace folders, and the buffer of events that the hub may not have saved yet.
+**Owns:** agent programs, workspace folders, reporting which line each workspace is on, and the buffer of events that the hub may not have saved yet.
 
 **Public surface**
 
@@ -30,6 +30,9 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Idle programs are ended** and the conversation continues in a new one.
 - **A full buffer pauses agents.** Nothing is dropped.
 - **An agent is looked up each time it is started,** so one that was just installed works at once.
+- **The line of every workspace is always followed,** also of idle ones, by one task that watches, reads and waits. Prepared workspaces get theirs before they are ready.
+- **The hub is told about a line once.** What it was told is saved together with the event, so a change while the runner was off is found at the next start.
+- A line that can't be read stays as it was. Reading is tried again every 5 seconds, unless the workspace is gone. The same goes for machines that can't watch files.
 - The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
 
 ## Files
@@ -44,5 +47,6 @@ They use a real hub, real Git and a fake agent that runs as a real program. In `
 
 - A setup step per repository, such as installing dependencies.
 - Sending the model, effort and usage to the hub.
+- Telling the user that a machine can't watch files.
 - Terminals, which installing and signing in to agents need.
 - Programs that an agent started and left behind.

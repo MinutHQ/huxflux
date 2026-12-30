@@ -6,7 +6,7 @@ exclude = ["apps/desktop/src-tauri"]
 [workspace.package]
 version = "0.0.0"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.91"
 publish = false
 license-file = "README.md"
 
@@ -24,6 +24,7 @@ huxflux-runner = { path = "crates/runner" }
 huxflux-store = { path = "crates/store" }
 huxflux-testkit = { path = "crates/testkit" }
 huxflux-vcs = { path = "crates/vcs" }
+huxflux-watcher = { path = "crates/watcher" }
 huxflux-web = { path = "crates/web" }
 huxflux-workspaces = { path = "crates/workspaces" }
 
@@ -35,6 +36,7 @@ fastrand = "2"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4"
 jiff = "0.2"
+notify = "9"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream", "system-proxy"] }
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
 serde = { version = "1", features = ["derive"] }

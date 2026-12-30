@@ -37,6 +37,17 @@ pub trait VersionControl: Send + Sync + 'static {
 
     async fn state(&self, workspace: &Workspace) -> Result<State>;
 
+    /// Must be quick, because it is read after every change to one of the `line_files`.
+    async fn current_line(&self, _workspace: &Workspace) -> Result<CurrentLine> {
+        Err(self.missing(Capability::Lines))
+    }
+
+    /// One of these files changes, appears or disappears whenever the current line does, whoever changed it.
+    /// If the workspace is gone, they are the ones that show that it is back.
+    async fn line_files(&self, _workspace: &Workspace) -> Result<Vec<PathBuf>> {
+        Err(self.missing(Capability::Lines))
+    }
+
     /// How the files differ from `base`, sorted by path. `paths` are files or folders to limit it to.
     async fn changes(
         &self,
@@ -86,7 +97,7 @@ pub struct Workspace {
 #[derive(Clone, Debug)]
 pub struct NewWorkspace {
     pub repository: PathBuf,
-    /// Ignored by systems without lines. `state` tells what was used.
+    /// Ignored by systems without lines. `current_line` tells what was used.
     pub line: Option<String>,
     /// Where to start: a line or a revision. By default, the repository's main line.
     pub base: Option<String>,
@@ -103,9 +114,16 @@ pub struct State {
     pub revision: Revision,
     /// What this work is compared with.
     pub base: Revision,
-    pub line: Option<String>,
     /// Everything is saved.
     pub clean: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct CurrentLine {
+    /// Missing if the work is on no line, such as after opening an old revision.
+    pub name: Option<String>,
+    /// Why the work is away from this line for a moment, such as `rebase`.
+    pub operation: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

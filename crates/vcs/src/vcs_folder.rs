@@ -17,7 +17,7 @@ use crate::{
 pub struct PlainFolder;
 
 const START: &str = "start";
-const LIMIT: Duration = Duration::from_secs(300);
+const LIMIT: Duration = Duration::from_mins(5);
 
 #[async_trait]
 impl VersionControl for PlainFolder {
@@ -88,7 +88,7 @@ impl VersionControl for PlainFolder {
     async fn state(&self, workspace: &Workspace) -> Result<State> {
         let start = Revision(START.into());
         let clean = self.changes(workspace, &start, None).await?.is_empty();
-        Ok(State { revision: start.clone(), base: start, line: None, clean })
+        Ok(State { revision: start.clone(), base: start, clean })
     }
 
     async fn changes(

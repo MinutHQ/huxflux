@@ -16,7 +16,9 @@ CREATE TABLE workspaces (
     id TEXT PRIMARY KEY,
     machine TEXT NOT NULL,
     repository TEXT REFERENCES workspaces_repositories (id),
+    -- What the machine last said. Before that, what was asked for.
     line TEXT,
+    operation TEXT,
     base TEXT,
     -- The user's own folder, if it works directly in that.
     used_folder TEXT,
@@ -30,4 +32,5 @@ CREATE TABLE workspaces (
 
 CREATE UNIQUE INDEX workspaces_folder_in_use ON workspaces (machine, used_folder) WHERE state <> 'removed';
 
-CREATE UNIQUE INDEX workspaces_line_in_use ON workspaces (repository, line) WHERE state <> 'removed';
+-- Not unique: this is what the machine reports, and refusing it would not change what is there.
+CREATE INDEX workspaces_line_in_use ON workspaces (repository, line) WHERE state <> 'removed';

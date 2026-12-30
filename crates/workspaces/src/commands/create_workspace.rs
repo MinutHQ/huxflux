@@ -50,6 +50,7 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
         machine,
         repository,
         line,
+        operation: None,
         base,
         used_folder,
         state: WorkspaceState::Preparing,

@@ -4,28 +4,40 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use huxflux_git::Git;
 use huxflux_kernel::{Error, RepositoryId, Result, WorkspaceId};
 use huxflux_protocol::{PrepareWorkspace, RemoveWorkspace, RepositorySource, WorkspacePrepared};
-use huxflux_vcs::{Capability, NewWorkspace, PlainFolder, Systems, VersionControl, Workspace};
+use huxflux_vcs::{Capability, NewWorkspace, Systems, VersionControl, Workspace};
 use tokio::fs;
 
 use crate::{
     runner_commands::{Tools, lock},
+    runner_lines::Lines,
     runner_store::{self, KnownWorkspace},
+    runner_systems::built_in,
 };
 
 pub(crate) struct Workspaces {
     tools: Arc<Tools>,
     systems: Systems,
+    lines: Lines,
     /// Version control tools fail if two of them change one repository at once.
     in_use: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl Workspaces {
     pub(crate) fn new(tools: Arc<Tools>) -> Self {
-        let systems = Systems::new(vec![Arc::new(Git), Arc::new(PlainFolder)]);
-        Self { tools, systems, in_use: Mutex::default() }
+        let lines = Lines::new(Arc::clone(&tools));
+        Self { tools, systems: built_in(), lines, in_use: Mutex::default() }
+    }
+
+    /// The lines may have changed while the runner was off.
+    pub(crate) fn follow_all(&self, known: Vec<(WorkspaceId, KnownWorkspace)>) {
+        for (id, KnownWorkspace { system, folder }) in known {
+            // Fails if a plugin with this system was removed.
+            if let Ok(system) = self.systems.named(&system) {
+                self.lines.follow(id, system, Workspace { folder, notes: self.notes(id) });
+            }
+        }
     }
 
     /// Repeating it after an interruption finishes the job.
@@ -39,7 +51,7 @@ impl Workspaces {
             let system = self.systems.detect(&workspace.folder).await?;
             self.remember(id, system.as_ref(), &workspace.folder).await?;
             system.use_folder(&workspace).await?;
-            return describe(system.as_ref(), &workspace).await;
+            return self.ready(id, system, workspace).await;
         }
         let workspace =
             Workspace { folder: self.home("workspaces").join(id.to_string()), notes: self.notes(id) };
@@ -57,7 +69,20 @@ impl Workspaces {
         let system = self.systems.detect(&repository).await?;
         self.remember(id, system.as_ref(), &workspace.folder).await?;
         system.create_workspace(&workspace, &NewWorkspace { repository, line, base }).await?;
-        describe(system.as_ref(), &workspace).await
+        self.ready(id, system, workspace).await
+    }
+
+    async fn ready(
+        &self,
+        id: WorkspaceId,
+        system: Arc<dyn VersionControl>,
+        workspace: Workspace,
+    ) -> Result<WorkspacePrepared> {
+        let folder = workspace.folder.to_string_lossy().into_owned();
+        // Before the reply, so that nobody sees a workspace that is ready but on the wrong line.
+        self.lines.report(id, system.as_ref(), &workspace).await?;
+        self.lines.follow(id, system, workspace);
+        Ok(WorkspacePrepared { folder })
     }
 
     pub(crate) async fn remove(&self, remove: RemoveWorkspace) -> Result<()> {
@@ -65,7 +90,9 @@ impl Workspaces {
         let Some(KnownWorkspace { system, folder }) = self.known(id).await? else { return Ok(()) };
         let workspace = Workspace { folder, notes: self.notes(id) };
         self.systems.named(&system)?.remove_workspace(&workspace, remove.discard_changes).await?;
-        self.tools.buffer.ask(move |connection| runner_store::forget_workspace(connection, id)).await
+        self.tools.buffer.ask(move |connection| runner_store::forget_workspace(connection, id)).await?;
+        self.lines.forget(id);
+        Ok(())
     }
 
     pub(crate) async fn known(&self, id: WorkspaceId) -> Result<Option<KnownWorkspace>> {
@@ -121,9 +148,4 @@ impl Workspaces {
     fn notes(&self, id: WorkspaceId) -> PathBuf {
         self.home("notes").join(id.to_string())
     }
-}
-
-async fn describe(system: &dyn VersionControl, workspace: &Workspace) -> Result<WorkspacePrepared> {
-    let line = if system.can(Capability::Lines) { system.state(workspace).await?.line } else { None };
-    Ok(WorkspacePrepared { folder: workspace.folder.to_string_lossy().into_owned(), line })
 }

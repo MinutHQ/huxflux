@@ -17,6 +17,8 @@ pub const TURN_TEXT: &str = "turn.text";
 pub const TURN_ASKED: &str = "turn.asked";
 pub const TURN_WITHDRAWN: &str = "turn.withdrawn";
 pub const TURN_ENDED: &str = "turn.ended";
+/// What a workspace is on now, such as a branch.
+pub const WORKSPACE_LINE: &str = "workspace.line";
 /// Sent after every connect, before anything that happens later.
 pub const RUNNING: &str = "runner.running";
 /// Which agents this machine has. Sent after every connect.
@@ -52,9 +54,15 @@ pub struct RepositorySource {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkspacePrepared {
     pub folder: String,
-    /// The line it is on, such as a branch.
-    #[serde(default)]
+}
+
+/// Content of `workspace.line`. Sent before the workspace is ready, and after every change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkspaceLine {
+    pub workspace: WorkspaceId,
     pub line: Option<String>,
+    /// Why the work is away from this line for a moment, in the version control system's own word.
+    pub operation: Option<String>,
 }
 
 /// Succeeds if there is nothing to remove. Fails if changes would be lost and `discard_changes` is false.

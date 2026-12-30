@@ -104,24 +104,21 @@ pub(crate) async fn state(workspace: &Workspace) -> Result<State> {
     // Fails if that branch is gone or shares no history. Then the first commit is the best answer.
     let shared = ask(folder, &["merge-base", &revision, from], LOCAL).await?;
     let base = if shared.succeeded { shared.text() } else { notes.start.commit };
-    Ok(State { revision: Revision(revision), base: Revision(base), line: status.line, clean: status.clean })
+    Ok(State { revision: Revision(revision), base: Revision(base), clean: status.clean })
 }
 
 struct Status {
     commit: Option<String>,
-    line: Option<String>,
     clean: bool,
 }
 
 async fn status(folder: &Path) -> Result<Status> {
     let arguments = ["status", "--porcelain=v2", "--branch", "--untracked-files=normal", "-z"];
     let answer = git(folder, &arguments, LOCAL).await?;
-    let mut status = Status { commit: None, line: None, clean: true };
+    let mut status = Status { commit: None, clean: true };
     for part in String::from_utf8_lossy(&answer.output).split_terminator('\0') {
         if let Some(oid) = part.strip_prefix("# branch.oid ") {
             status.commit = (oid != "(initial)").then(|| oid.to_owned());
-        } else if let Some(head) = part.strip_prefix("# branch.head ") {
-            status.line = (head != "(detached)").then(|| head.to_owned());
         } else if !part.starts_with("# ") {
             status.clean = false;
         }

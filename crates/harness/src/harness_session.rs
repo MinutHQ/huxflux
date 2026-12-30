@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// The first start may download the program.
-const START: Duration = Duration::from_secs(300);
+const START: Duration = Duration::from_mins(5);
 const SHORT: Duration = Duration::from_secs(30);
 const QUEUE: usize = 256;
 

@@ -47,7 +47,7 @@ pub(crate) async fn create(hub: &Hub, caller: Caller, machine: MachineId) -> Age
 
 pub(crate) async fn prepare(runner: &mut Runner) {
     let (command, _) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
-    runner.done(command, &WorkspacePrepared { folder: "/w/1".into(), line: None }).await;
+    runner.done(command, &WorkspacePrepared { folder: "/w/1".into() }).await;
 }
 
 /// An agent whose workspace is ready, and its machine.

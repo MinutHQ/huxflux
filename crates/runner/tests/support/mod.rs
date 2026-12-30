@@ -13,12 +13,15 @@ use huxflux_agents::{
     transcript,
 };
 use huxflux_harness::{Harness, Harnesses};
-use huxflux_kernel::{AgentId, EntryId, MachineId, Result, Supervisor};
+use huxflux_kernel::{AgentId, EntryId, MachineId, RepositoryId, Result, Supervisor};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_runner::{Channel, Ended, Runner, Setup, Timing};
 use huxflux_testkit::{
     Hub,
     fake_agent::{ARGUMENTS, SWITCH},
+};
+use huxflux_workspaces::{
+    Workspace, WorkspaceState, add_repository, remove_workspace, set_repository_folder, workspace,
 };
 use tempfile::TempDir;
 use tokio::{
@@ -79,7 +82,7 @@ pub(crate) struct Machine {
     pub(crate) hub: Hub,
     pub(crate) id: MachineId,
     pub(crate) files: TempDir,
-    setup: Setup,
+    pub(crate) setup: Setup,
     process: Option<Process>,
     connection: JoinHandle<Result<Ended>>,
 }
@@ -112,10 +115,18 @@ impl Machine {
         self.connection = connect(&self.hub, self.id, &self.process.as_ref().unwrap().runner);
     }
 
-    /// As if the runner or its machine had stopped and started again.
-    pub(crate) async fn restart(&mut self) {
+    pub(crate) async fn shut_down(&mut self) {
         self.cut().await;
         self.process.take().unwrap().end().await;
+    }
+
+    /// As if the runner or its machine had stopped and started again.
+    pub(crate) async fn restart(&mut self) {
+        self.shut_down().await;
+        self.start_again();
+    }
+
+    pub(crate) fn start_again(&mut self) {
         self.process = Some(Process::start(self.setup.clone()));
         self.reconnect();
     }
@@ -216,4 +227,46 @@ pub(crate) async fn repository(at: PathBuf) -> PathBuf {
     git(&at, &["add", "--all"]).await;
     git(&at, &["commit", "--quiet", "--message", "first"]).await;
     at
+}
+
+pub(crate) async fn with_repository() -> (Machine, PathBuf, RepositoryId) {
+    let machine = Machine::start("", |_| {}).await;
+    let folder = repository(machine.files.path().join("app")).await;
+    let id = add(&machine, &folder).await;
+    (machine, folder, id)
+}
+
+/// Tells the hub about a folder with work in it.
+pub(crate) async fn add(machine: &Machine, folder: &Path) -> RepositoryId {
+    let id = machine.hub.write(|tx| add_repository(tx, Caller::User, "app", None)).await.unwrap();
+    let (at, path) = (machine.id, folder.to_str().unwrap().to_owned());
+    machine.hub.write(move |tx| set_repository_folder(tx, Caller::User, id, at, &path)).await.unwrap();
+    id
+}
+
+pub(crate) async fn workspace_of(machine: &Machine, id: AgentId) -> Workspace {
+    let read = move |connection: &rusqlite::Connection| {
+        let agent = agent(connection, id)?;
+        Ok(workspace(connection, agent.workspace)?.unwrap())
+    };
+    machine.hub.read(read).await
+}
+
+pub(crate) async fn wait_while(machine: &Machine, id: AgentId, state: WorkspaceState) -> Workspace {
+    let waiting = async {
+        loop {
+            let workspace = workspace_of(machine, id).await;
+            if workspace.state != state {
+                return workspace;
+            }
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    timeout(SOON, waiting).await.unwrap()
+}
+
+pub(crate) async fn remove(machine: &Machine, id: AgentId, discard: bool) -> Workspace {
+    let workspace = workspace_of(machine, id).await.id;
+    machine.hub.write(move |tx| remove_workspace(tx, Caller::User, workspace, discard)).await.unwrap();
+    wait_while(machine, id, WorkspaceState::Removing).await
 }

@@ -7,6 +7,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
 const VERSION: u32 = 1;
 
+#[derive(Clone)]
 pub(crate) struct KnownWorkspace {
     pub(crate) system: String,
     pub(crate) folder: PathBuf,
@@ -117,10 +118,26 @@ pub(crate) fn workspace(
     id: WorkspaceId,
 ) -> rusqlite::Result<Option<KnownWorkspace>> {
     let sql = "SELECT system, folder FROM runner_workspaces WHERE id = ?1";
+    connection.query_row(sql, [id.to_string()], workspace_row).optional()
+}
+
+fn workspace_row(row: &Row<'_>) -> rusqlite::Result<KnownWorkspace> {
+    Ok(KnownWorkspace { system: row.get("system")?, folder: row.get::<_, String>("folder")?.into() })
+}
+
+pub(crate) fn workspaces(connection: &Connection) -> rusqlite::Result<Vec<(WorkspaceId, KnownWorkspace)>> {
+    let mut statement = connection.prepare("SELECT id, system, folder FROM runner_workspaces")?;
     let read = |row: &Row<'_>| {
-        Ok(KnownWorkspace { system: row.get("system")?, folder: row.get::<_, String>("folder")?.into() })
+        let id: String = row.get("id")?;
+        Ok((id.parse().map_err(broken)?, workspace_row(row)?))
     };
-    connection.query_row(sql, [id.to_string()], read).optional()
+    statement.query_map([], read)?.collect()
+}
+
+/// False if this was reported before, or the workspace is gone.
+pub(crate) fn save_line(connection: &Connection, id: WorkspaceId, line: &str) -> rusqlite::Result<bool> {
+    let sql = "UPDATE runner_workspaces SET line = ?2 WHERE id = ?1 AND line IS NOT ?2";
+    Ok(connection.prepare_cached(sql)?.execute(params![id.to_string(), line])? > 0)
 }
 
 pub(crate) fn forget_workspace(connection: &Connection, id: WorkspaceId) -> rusqlite::Result<()> {

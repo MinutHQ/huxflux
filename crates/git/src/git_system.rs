@@ -1,15 +1,19 @@
-use std::{io, path::Path};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{
-    Capability, Change, Description, NewWorkspace, Revision, State, VersionControl, Workspace,
+    Capability, Change, CurrentLine, Description, NewWorkspace, Revision, State, VersionControl, Workspace,
 };
 use tokio::fs;
 
 use crate::{
     git_changes::changes,
     git_command::{LOCAL, NETWORK, ask, git},
+    git_line::{current_line, line_files},
     git_workspace::{create, remove, state, use_folder},
 };
 
@@ -78,6 +82,19 @@ impl VersionControl for Git {
     async fn state(&self, workspace: &Workspace) -> Result<State> {
         self.check(workspace).await?;
         state(workspace).await
+    }
+
+    async fn current_line(&self, workspace: &Workspace) -> Result<CurrentLine> {
+        self.check(workspace).await?;
+        current_line(&workspace.folder).await
+    }
+
+    async fn line_files(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {
+        if self.detect(&workspace.folder).await? {
+            line_files(&workspace.folder).await
+        } else {
+            Ok(vec![workspace.folder.join(".git")])
+        }
     }
 
     async fn changes(

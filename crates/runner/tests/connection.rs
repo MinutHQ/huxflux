@@ -15,12 +15,13 @@ use huxflux_kernel::{AgentId, CommandId, EntryId, RepositoryId, Result, TurnId, 
 use huxflux_protocol::{
     COMMAND_DONE, COMMAND_FAILED, HARNESSES, Hello, HubMessage, Input, KnownHarnesses, PREPARE_WORKSPACE,
     PrepareWorkspace, RUNNING, RepositorySource, RunnerCommand, RunnerEvent, RunnerMessage, Running,
-    SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn, StopTurn, TURN_ENDED, WorkspacePrepared,
+    SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn, StopTurn, TURN_ENDED, WORKSPACE_LINE,
+    WorkspaceLine, WorkspacePrepared,
 };
 use huxflux_runner::{Channel, Ended, Runner, Setup, Timing};
 use serde::Serialize;
 use serde_json::{Value, json};
-use support::{Process, SOON, repository, setup};
+use support::{Process, SOON, git, repository, setup};
 use tempfile::TempDir;
 use tokio::{sync::mpsc, task::JoinHandle, time::timeout};
 
@@ -238,9 +239,33 @@ async fn a_repository_with_only_an_address_is_downloaded_once() {
     for _ in commands {
         let event = link.next(COMMAND_DONE).await;
         let prepared: WorkspacePrepared = event.content().unwrap();
-        assert!(prepared.line.unwrap().starts_with("line-"));
         assert!(tokio::fs::try_exists(PathBuf::from(prepared.folder).join("a.txt")).await.unwrap());
     }
+}
+
+#[tokio::test]
+async fn a_line_is_told_again_only_if_it_changed() {
+    let home = TempDir::new().unwrap();
+    let folder = repository(home.path().join("app")).await;
+    let process = Process::start(setup(home.path(), ""));
+    let (mut link, _) = Link::greet(&process.runner, 0).await;
+    let source =
+        RepositorySource { id: RepositoryId::generate(), url: None, folder: folder.to_str().map(Into::into) };
+    let (workspace, repository) = (WorkspaceId::generate(), Some(source));
+    let prepare = PrepareWorkspace { workspace, repository, line: None, base: None, direct: true };
+    link.command(CommandId::generate(), PREPARE_WORKSPACE, &prepare).await;
+    let first: WorkspaceLine = link.next(WORKSPACE_LINE).await.content().unwrap();
+    assert_eq!((first.workspace, first.line.as_deref()), (workspace, Some("main")));
+    let done = link.next(COMMAND_DONE).await;
+    drop(link);
+    process.end().await;
+
+    let process = Process::start(setup(home.path(), ""));
+    let (mut link, _) = Link::greet(&process.runner, done.seq).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    git(&folder, &["branch", "-m", "new"]).await;
+    let next: WorkspaceLine = link.next(WORKSPACE_LINE).await.content().unwrap();
+    assert_eq!(next.line.as_deref(), Some("new"));
 }
 
 #[tokio::test]

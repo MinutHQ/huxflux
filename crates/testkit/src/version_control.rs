@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 
 use huxflux_kernel::Result;
-use huxflux_vcs::{Capability, Change, ChangeKind, Lines, NewWorkspace, VersionControl, Workspace};
+use huxflux_vcs::{
+    Capability, Change, ChangeKind, CurrentLine, Lines, NewWorkspace, VersionControl, Workspace,
+};
 use tempfile::TempDir;
 use tokio::fs;
 
@@ -70,9 +72,17 @@ pub async fn a_new_workspace_has_the_files_and_no_changes<S: VersionControl>(pla
     let state = place.system.state(&workspace).await.unwrap();
     assert!(state.clean);
     assert_eq!(state.revision, state.base);
-    let line = place.system.can(Capability::Lines).then(|| "huxflux/a".to_owned());
-    assert_eq!(state.line, line);
     assert_eq!(place.changes(&workspace).await, []);
+
+    let (line, files) =
+        (place.system.current_line(&workspace).await, place.system.line_files(&workspace).await);
+    if place.system.can(Capability::Lines) {
+        assert_eq!(line.unwrap(), CurrentLine { name: Some("huxflux/a".into()), operation: None });
+        assert_ne!(files.unwrap(), [""; 0].map(PathBuf::from));
+    } else {
+        assert_eq!(line.unwrap_err().code(), "not_supported");
+        assert_eq!(files.unwrap_err().code(), "not_supported");
+    }
 }
 
 pub async fn changes_have_their_kind_and_lines<S: VersionControl>(place: Place<S>) {
@@ -158,6 +168,11 @@ pub async fn a_missing_workspace_is_an_error<S: VersionControl>(place: Place<S>)
     assert_eq!(place.system.state(&workspace).await.unwrap_err().code(), "workspace_missing");
     let changes = place.system.changes(&workspace, &base, None).await;
     assert_eq!(changes.unwrap_err().code(), "workspace_missing");
+    if place.system.can(Capability::Lines) {
+        assert_eq!(place.system.current_line(&workspace).await.unwrap_err().code(), "workspace_missing");
+        let files = place.system.line_files(&workspace).await.unwrap();
+        assert_ne!(files, [""; 0].map(PathBuf::from), "to see that it is back");
+    }
     place.system.remove_workspace(&workspace, false).await.unwrap();
     place.create("a").await;
 }

@@ -3,7 +3,9 @@
 mod support;
 
 use huxflux_policy::Caller;
-use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace, WorkspacePrepared};
+use huxflux_protocol::{
+    PREPARE_WORKSPACE, PrepareWorkspace, WORKSPACE_LINE, WorkspaceLine, WorkspacePrepared,
+};
 use huxflux_workspaces::{NewWorkspace, WorkspaceState, remove_workspace, set_repository_folder};
 use support::{create, hub, load, on_line, repository};
 
@@ -17,13 +19,17 @@ async fn it_is_ready_once_the_machine_says_so() {
     assert_eq!((prepare.workspace, prepare.line.as_deref()), (id, Some("fix-login")));
     assert_eq!(load(&hub, id).await.state, WorkspaceState::Preparing);
 
-    let prepared = WorkspacePrepared { folder: "/w/1".into(), line: Some("me/fix-login".into()) };
-    runner.done(command, &prepared).await;
+    let line = WorkspaceLine { workspace: id, line: Some("me/fix-login".into()), operation: None };
+    runner.say(WORKSPACE_LINE, &line).await;
+    runner.done(command, &WorkspacePrepared { folder: "/w/1".into() }).await;
     let ready = load(&hub, id).await;
     assert_eq!(ready.line.as_deref(), Some("me/fix-login"), "the machine knows best");
     assert_eq!((ready.state, ready.folder.as_deref()), (WorkspaceState::Ready, Some("/w/1")));
     let topic = format!("workspace:{id}");
-    assert_eq!(hub.events_about(&topic).await, ["workspace.created", "workspace.ready"]);
+    assert_eq!(
+        hub.events_about(&topic).await,
+        ["workspace.created", "workspace.line_changed", "workspace.ready"]
+    );
 }
 
 #[tokio::test]
@@ -47,7 +53,7 @@ async fn another_machine_cannot_answer_for_it() {
     let id = create(&hub, machine, NewWorkspace::default()).await.unwrap();
     let mut runner = hub.connect(machine).await;
     let (command, _) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
-    hub.connect(other).await.done(command, &WorkspacePrepared { folder: "/evil".into(), line: None }).await;
+    hub.connect(other).await.done(command, &WorkspacePrepared { folder: "/evil".into() }).await;
     assert_eq!(load(&hub, id).await.state, WorkspaceState::Preparing);
 }
 
@@ -95,4 +101,66 @@ async fn working_directly_uses_what_is_open_in_the_folder() {
     for new in [with_line, without_repository] {
         assert_eq!(create(&hub, machine, new).await.unwrap_err().code(), "invalid_direct");
     }
+}
+
+#[tokio::test]
+async fn the_line_is_what_the_machine_last_said() {
+    let hub = hub();
+    let (machine, other, repository) = (hub.pair().await, hub.pair().await, repository(&hub).await);
+    let id = create(&hub, machine, on_line(repository, "a")).await.unwrap();
+    let second = create(&hub, machine, on_line(repository, "b")).await.unwrap();
+    let mut runner = hub.connect(machine).await;
+    let (command, _) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
+    runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
+    let on = |workspace, line: Option<&str>, operation: Option<&str>| WorkspaceLine {
+        workspace,
+        line: line.map(Into::into),
+        operation: operation.map(Into::into),
+    };
+    runner.done(command, &WorkspacePrepared { folder: "/w/1".into() }).await;
+    // The same twice, and one that another workspace is on, which the machine knows better than we do.
+    for (line, operation) in [
+        (Some("new"), None),
+        (Some("new"), None),
+        (Some("new"), Some("rebase")),
+        (Some("new"), None),
+        (Some("b"), None),
+        (None, None),
+    ] {
+        runner.say(WORKSPACE_LINE, &on(id, line, operation)).await;
+        let now = load(&hub, id).await;
+        assert_eq!((now.line.as_deref(), now.operation.as_deref()), (line, operation));
+        assert_eq!(now.state, WorkspaceState::Ready);
+    }
+    let changes = hub.events_about(&format!("workspace:{id}")).await;
+    assert_eq!(changes.iter().filter(|kind| *kind == "workspace.line_changed").count(), 5);
+
+    let mut stranger = hub.connect(other).await;
+    stranger.say(WORKSPACE_LINE, &on(second, Some("evil"), None)).await;
+    assert_eq!(load(&hub, second).await.line.as_deref(), Some("b"));
+}
+
+#[tokio::test]
+async fn a_new_line_does_not_disturb_a_command() {
+    let hub = hub();
+    let (machine, repository) = (hub.pair().await, repository(&hub).await);
+    let id = create(&hub, machine, on_line(repository, "a")).await.unwrap();
+    let mut runner = hub.connect(machine).await;
+    let (prepare, _) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
+    let on = |line: &str| WorkspaceLine { workspace: id, line: Some(line.into()), operation: None };
+    runner.say(WORKSPACE_LINE, &on("b")).await;
+    runner.done(prepare, &WorkspacePrepared { folder: "/w/1".into() }).await;
+    assert_eq!(load(&hub, id).await.state, WorkspaceState::Ready);
+    // The old name is free again, and the new one is not.
+    create(&hub, machine, on_line(repository, "a")).await.unwrap();
+    let taken = create(&hub, machine, on_line(repository, "b")).await;
+    assert_eq!(taken.unwrap_err().code(), "line_in_use");
+    runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
+
+    hub.write(move |tx| remove_workspace(tx, Caller::User, id, false)).await.unwrap();
+    let (remove, _) = runner.expect::<serde_json::Value>(huxflux_protocol::REMOVE_WORKSPACE).await;
+    runner.say(WORKSPACE_LINE, &on("c")).await;
+    runner.done(remove, &()).await;
+    let removed = load(&hub, id).await;
+    assert_eq!((removed.state, removed.line.as_deref()), (WorkspaceState::Removed, Some("c")));
 }

@@ -3,9 +3,9 @@ use std::{ffi::OsStr, io, path::Path, process::Stdio, time::Duration};
 use huxflux_kernel::{Error, ErrorKind, Result};
 use tokio::{process::Command, time::timeout};
 
-pub(crate) const LOCAL: Duration = Duration::from_secs(60);
-pub(crate) const COPY_FILES: Duration = Duration::from_secs(600);
-pub(crate) const NETWORK: Duration = Duration::from_secs(1800);
+pub(crate) const LOCAL: Duration = Duration::from_mins(1);
+pub(crate) const COPY_FILES: Duration = Duration::from_mins(10);
+pub(crate) const NETWORK: Duration = Duration::from_mins(30);
 
 /// If the runner was started from a Git hook, these would point Git to another repository.
 const INHERITED: [&str; 7] = [

@@ -2108,10 +2108,18 @@
                   "type": [
                     "string",
                     "null"
-                  ]
+                  ],
+                  "description": "What it is on now, such as a branch, whoever changed it."
                 },
                 "machine": {
                   "$ref": "#/components/schemas/MachineId"
+                },
+                "operation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Why the work is away from the line for a moment, such as `rebase`."
                 },
                 "repository": {
                   "oneOf": [
@@ -2191,10 +2199,18 @@
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "description": "What it is on now, such as a branch, whoever changed it."
               },
               "machine": {
                 "$ref": "#/components/schemas/MachineId"
+              },
+              "operation": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why the work is away from the line for a moment, such as `rebase`."
               },
               "repository": {
                 "oneOf": [
@@ -2269,10 +2285,18 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "What it is on now, such as a branch, whoever changed it."
           },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
+          },
+          "operation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the work is away from the line for a moment, such as `rebase`."
           },
           "repository": {
             "oneOf": [

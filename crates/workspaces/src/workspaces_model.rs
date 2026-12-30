@@ -50,7 +50,10 @@ pub struct Workspace {
     pub id: WorkspaceId,
     pub machine: MachineId,
     pub repository: Option<RepositoryId>,
+    /// What it is on now, such as a branch, whoever changed it.
     pub line: Option<String>,
+    /// Why the work is away from the line for a moment, such as `rebase`.
+    pub operation: Option<String>,
     pub base: Option<String>,
     /// The user's own folder, if it works directly in that. Nothing in it is ever removed.
     pub used_folder: Option<String>,
@@ -74,7 +77,7 @@ pub struct NewWorkspace {
 /// The runner's answer to the last command about this workspace.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Reply {
-    Prepared { folder: String, line: Option<String> },
+    Prepared { folder: String },
     Removed,
     Failed(Failure),
 }
@@ -83,9 +86,8 @@ pub(crate) fn after_reply(workspace: &Workspace, reply: Reply) -> Result<Workspa
     use WorkspaceState::{Failed, Preparing, Ready, Removed, Removing};
     let current = workspace.clone();
     Ok(match (workspace.state, reply) {
-        (Preparing, Reply::Prepared { folder, line }) => {
-            let line = line.or(current.line);
-            Workspace { state: Ready, folder: Some(folder), line, failure: None, ..current }
+        (Preparing, Reply::Prepared { folder }) => {
+            Workspace { state: Ready, folder: Some(folder), failure: None, ..current }
         }
         (Preparing, Reply::Failed(failure)) => Workspace { state: Failed, failure: Some(failure), ..current },
         (Removing, Reply::Removed) => Workspace { state: Removed, failure: None, ..current },
@@ -144,6 +146,7 @@ mod tests {
             machine: MachineId::generate(),
             repository: None,
             line: None,
+            operation: None,
             base: None,
             used_folder: None,
             state,
@@ -157,7 +160,7 @@ mod tests {
         use WorkspaceState::{Failed, Preparing, Ready, Removed, Removing};
         let replies = || {
             let failure = Failure { code: "unsaved_changes".into(), message: String::new() };
-            [Reply::Prepared { folder: "/w".into(), line: None }, Reply::Removed, Reply::Failed(failure)]
+            [Reply::Prepared { folder: "/w".into() }, Reply::Removed, Reply::Failed(failure)]
         };
         let table = [
             (Preparing, None, [Some(Ready), None, Some(Failed)]),

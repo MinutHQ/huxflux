@@ -2,10 +2,10 @@
 
 use std::{collections::BTreeSet, path::Path};
 
-use huxflux_kernel::{CommandId, Error, Result, Service, SpoolId, TurnId};
+use huxflux_kernel::{CommandId, Error, Result, Service, SpoolId, TurnId, WorkspaceId};
 use huxflux_protocol::{
     COMMAND_DONE, COMMAND_FAILED, Failure, RUNNING, RunnerEvent, Running, TURN_ENDED, TURN_TEXT, TurnEnded,
-    TurnStarted, TurnText,
+    TurnStarted, TurnText, WORKSPACE_LINE, WorkspaceLine,
 };
 use rusqlite::Connection;
 use serde::Serialize;
@@ -13,7 +13,7 @@ use serde_json::Value;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
-use crate::runner_store;
+use crate::runner_store::{self, KnownWorkspace};
 
 const QUEUE: usize = 1024;
 /// How many waiting events share one save, which is the slow part.
@@ -47,6 +47,8 @@ pub(crate) enum Write {
         started: TurnStarted,
     },
     Ended(TurnEnded),
+    /// Skipped if the hub was told the same before.
+    Line(WorkspaceLine),
     Running,
 }
 
@@ -139,6 +141,12 @@ impl Buffer {
     }
 }
 
+impl BufferService {
+    pub(crate) fn workspaces(&self) -> rusqlite::Result<Vec<(WorkspaceId, KnownWorkspace)>> {
+        runner_store::workspaces(&self.writer.connection)
+    }
+}
+
 fn stopping() -> Error {
     Error::conflict("stopping", "The runner is stopping.")
 }
@@ -206,6 +214,13 @@ impl Writer {
             Write::Ended(ended) => {
                 self.running.remove(&ended.turn);
                 self.add(TURN_ENDED, None, &ended)
+            }
+            Write::Line(line) => {
+                let data = serde_json::to_string(&line)?;
+                if runner_store::save_line(&self.connection, line.workspace, &data)? {
+                    self.add(WORKSPACE_LINE, None, &line)?;
+                }
+                Ok(())
             }
             Write::Running => {
                 let running = Running { turns: self.running.iter().copied().collect() };

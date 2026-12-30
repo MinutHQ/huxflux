@@ -73,7 +73,7 @@ impl Agent {
         let mut line = String::new();
         if self.input.read_line(&mut line).unwrap() == 0 {
             if self.has("stays") {
-                sleep(Duration::from_secs(60));
+                sleep(Duration::from_mins(1));
             }
             return None;
         }
@@ -116,7 +116,7 @@ impl Agent {
         match message["method"].as_str().unwrap_or_default() {
             "initialize" => {
                 if self.has("slow-start") {
-                    sleep(Duration::from_secs(60));
+                    sleep(Duration::from_mins(1));
                 }
                 let mut sessions = json!({});
                 if !self.has("no-resume") {
@@ -230,7 +230,7 @@ impl Agent {
                     Self::crash(rest);
                 }
                 "hang" => loop {
-                    sleep(Duration::from_secs(60));
+                    sleep(Duration::from_mins(1));
                 },
                 other => panic!("the fake agent has no step called {other:?}"),
             };

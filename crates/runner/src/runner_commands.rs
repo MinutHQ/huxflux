@@ -12,6 +12,7 @@ use huxflux_protocol::{
     ANSWER, Failure, GiveAnswer, HARNESSES, KnownHarness, KnownHarnesses, PREPARE_WORKSPACE,
     REMOVE_WORKSPACE, RemoveWorkspace, RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
 };
+use huxflux_watcher::Watcher;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -37,6 +38,7 @@ pub struct Setup {
     /// Agents pause when about this much waits for the hub, in bytes.
     pub max_buffer: u64,
     pub version: String,
+    pub watcher: Watcher,
 }
 
 impl Setup {
@@ -46,10 +48,11 @@ impl Setup {
             path,
             harnesses,
             programs: BTreeMap::new(),
-            idle: Duration::from_secs(600),
+            idle: Duration::from_mins(10),
             grace: Duration::from_secs(10),
             max_buffer: 256 * 1024 * 1024,
             version: env!("CARGO_PKG_VERSION").into(),
+            watcher: Watcher::new(),
         }
     }
 }
@@ -112,7 +115,7 @@ pub(crate) fn failure(error: &Error) -> Failure {
 }
 
 impl Runner {
-    /// Blocks for a moment, so call it at the start.
+    /// Blocks for a moment, so call it at the start. Needs a running Tokio.
     pub fn open(mut setup: Setup) -> anyhow::Result<(Self, BufferService)> {
         for (name, program) in &setup.programs {
             setup.harnesses.set_program(name, program).map_err(|error| anyhow::anyhow!("{error}"))?;
@@ -122,12 +125,14 @@ impl Runner {
             .create(&setup.home)
             .context("create the runner's folder")?;
         let (buffer, service) = Buffer::open(&setup.home.join("runner.db"), setup.max_buffer)?;
+        let known = service.workspaces()?;
         let tools = Arc::new(Tools { buffer, setup, working_on: Mutex::default() });
         let runner = Self {
             agents: Arc::new(Agents::new(Arc::clone(&tools))),
             workspaces: Arc::new(Workspaces::new(Arc::clone(&tools))),
             tools,
         };
+        runner.workspaces.follow_all(known);
         Ok((runner, service))
     }
 

@@ -16,5 +16,7 @@ CREATE TABLE runner_workspaces (
     id TEXT PRIMARY KEY,
     -- The version control system that made it.
     system TEXT NOT NULL,
-    folder TEXT NOT NULL
+    folder TEXT NOT NULL,
+    -- What the hub was told about its line, so that a change is reported once, also after a restart.
+    line TEXT
 ) STRICT;

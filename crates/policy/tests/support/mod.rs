@@ -90,12 +90,12 @@ pub(crate) fn once() -> Terms {
 
 /// A message from the user that is newer than anything the test did before.
 pub(crate) fn said_to(subject: Subject) -> Evidence {
-    said_at(subject, Timestamp::now() + Duration::from_secs(60))
+    said_at(subject, Timestamp::now() + Duration::from_mins(1))
 }
 
 /// A message from the user that is older than everything in the test.
 pub(crate) fn said_earlier(subject: Subject) -> Evidence {
-    said_at(subject, Timestamp::now() - Duration::from_secs(60))
+    said_at(subject, Timestamp::now() - Duration::from_mins(1))
 }
 
 fn said_at(subject: Subject, sent_at: Timestamp) -> Evidence {

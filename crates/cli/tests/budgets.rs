@@ -93,7 +93,7 @@ impl Machine {
         for _ in 0..AGENTS {
             let agent = support::agent(client, &self.id).await;
             let command = self.command(PREPARE_WORKSPACE).await.id;
-            let prepared = WorkspacePrepared { folder: "/w".into(), line: None };
+            let prepared = WorkspacePrepared { folder: "/w".into() };
             self.event(COMMAND_DONE, Some(command), &prepared).await;
             say(client, &agent, "go").await;
             let command = self.command(START_TURN).await;

@@ -34,6 +34,7 @@ fn workspace_row(row: &Row<'_>) -> rusqlite::Result<Workspace> {
         machine: required(parsed(row, "machine")?, "machine")?,
         repository: parsed(row, "repository")?,
         line: row.get("line")?,
+        operation: row.get("operation")?,
         base: row.get("base")?,
         used_folder: row.get("used_folder")?,
         state: required(state, "state")?,
@@ -142,14 +143,23 @@ pub(crate) fn folder_is_used(connection: &Connection, machine: MachineId, folder
     Ok(used)
 }
 
-/// `command` is the one it now waits for.
+/// Separate from `save`, because the workspace may still wait for the result of a command.
+pub(crate) fn save_line(connection: &Connection, workspace: &Workspace) -> Result<()> {
+    connection.execute(
+        "UPDATE workspaces SET line = ?2, operation = ?3 WHERE id = ?1",
+        params![workspace.id.to_string(), workspace.line, workspace.operation],
+    )?;
+    Ok(())
+}
+
+/// `command` is the one it now waits for. The line is kept as the machine reported it.
 pub(crate) fn save(connection: &Connection, workspace: &Workspace, command: Option<CommandId>) -> Result<()> {
     let failure = workspace.failure.as_ref();
     connection.execute(
         "INSERT INTO workspaces
          (id, machine, repository, line, base, state, command, folder, failure_code, failure_message, used_folder)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
-         ON CONFLICT (id) DO UPDATE SET line = excluded.line, state = excluded.state, command = excluded.command,
+         ON CONFLICT (id) DO UPDATE SET state = excluded.state, command = excluded.command,
          folder = excluded.folder, failure_code = excluded.failure_code,
          failure_message = excluded.failure_message",
         params![

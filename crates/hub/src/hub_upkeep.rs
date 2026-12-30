@@ -23,7 +23,7 @@ impl Service for Upkeep {
     }
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
-        let mut hourly = interval(Duration::from_secs(60 * 60));
+        let mut hourly = interval(Duration::from_hours(1));
         loop {
             tokio::select! {
                 () = stop.cancelled() => return Ok(()),

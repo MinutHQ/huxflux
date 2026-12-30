@@ -1,0 +1,38 @@
+# watcher
+
+Says that files changed. It knows nothing about version control, and never what changed: a signal only means "read it again".
+
+**Public surface**
+
+| Item | What it does |
+|---|---|
+| `Watcher` | One per program. `watch` starts watching some files. |
+| `Watch` | `changed` waits for the next change. Dropping it ends the watch. |
+
+## How to use it
+
+```
+loop {
+    let watch = watcher.watch(files).await?;   // 1. watch
+    read(files);                               // 2. read
+    watch.changed().await;                     // 3. wait, then start over
+}
+```
+
+In this order nothing is missed, however the changes fall. Keep the old watch until the new one has begun, so that folders which both need stay watched.
+
+## Rules
+
+- Folders are watched, not files, because programs replace files instead of writing to them.
+- If a folder doesn't exist, the closest one above it is watched until it does.
+- When the OS says that it dropped events, everything counts as changed.
+- If watching isn't possible, `watch` fails with `cannot_watch`. The caller decides what to do.
+
+## Quirks
+
+- If a folder further up is moved away and another one takes its place, that is not noticed. The OS reports it only to those who watch that far up.
+- Tested on Linux only. macOS and Windows use the same code with the `notify` crate's support for them.
+
+## Not here yet
+
+- Watching all files of a workspace, for the list of changed files.

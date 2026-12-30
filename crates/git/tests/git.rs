@@ -49,7 +49,33 @@ async fn head(workspace: &Workspace) -> String {
     git(&workspace.folder, &["rev-parse", "HEAD"]).await
 }
 
+async fn line(workspace: &Workspace) -> (Option<String>, Option<String>) {
+    let line = Git.current_line(workspace).await.unwrap();
+    (line.name, line.operation)
+}
+
 version_control_suite!(place);
+
+#[tokio::test]
+async fn a_rebase_keeps_its_branch() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    write(&workspace.folder, "edit.txt", "mine\n").await;
+    commit_all(&workspace.folder).await;
+    write(&place.repository, "edit.txt", "theirs\n").await;
+    commit_all(&place.repository).await;
+    let (name, rebase) = (Some("huxflux/a".to_owned()), Some("rebase".to_owned()));
+    for way in ["--merge", "--apply"] {
+        let who = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+        let start = [&who[..], &["rebase", way, "main"]].concat();
+        let output = Command::new("git").current_dir(&workspace.folder).args(start).output().await.unwrap();
+        assert!(!output.status.success(), "it stops at the conflict");
+        assert_eq!(git(&workspace.folder, &["branch", "--show-current"]).await, "");
+        assert_eq!(line(&workspace).await, (name.clone(), rebase.clone()), "{way}");
+        git(&workspace.folder, &["rebase", "--abort"]).await;
+        assert_eq!(line(&workspace).await, (name.clone(), None), "{way}");
+    }
+}
 
 #[tokio::test]
 async fn commits_count_as_changes_until_they_are_in_the_base() {
@@ -112,7 +138,8 @@ async fn in_the_users_folder_everything_since_the_start_is_shown() {
     commit_all(&workspace.folder).await;
     assert_eq!(place.changes(&workspace).await, [edited, change("new.txt", ChangeKind::Added, 1, 0)]);
     let state = Git.state(&workspace).await.unwrap();
-    assert_eq!((state.line.as_deref(), state.clean), (Some("main"), true));
+    assert!(state.clean);
+    assert_eq!(line(&workspace).await, (Some("main".into()), None));
     Git.remove_workspace(&workspace, true).await.unwrap();
     assert_eq!(git(&workspace.folder, &["branch", "--show-current"]).await, "main");
 }
@@ -149,7 +176,7 @@ async fn commits_that_no_branch_has_are_unsaved_work() {
     let workspace = place.create("a").await;
     git(&workspace.folder, &["checkout", "--quiet", "--detach"]).await;
     commit_all(&workspace.folder).await;
-    assert_eq!(Git.state(&workspace).await.unwrap().line, None);
+    assert_eq!(line(&workspace).await, (None, None));
     let refused = Git.remove_workspace(&workspace, false).await;
     assert_eq!(refused.unwrap_err().code(), "unsaved_changes");
 }

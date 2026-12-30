@@ -7,6 +7,7 @@ use huxflux_machines::send_command;
 use huxflux_protocol::{Change, FOLLOW_CHANGES, Failure, FollowChanges, WorkspaceChanges};
 use huxflux_store::{NewEvent, Tx};
 use serde::Serialize;
+use serde_json::json;
 use utoipa::ToSchema;
 
 use crate::{
@@ -87,6 +88,12 @@ pub(crate) fn set_shown(tx: &mut Tx<'_>, id: WorkspaceId, shown: bool) -> Result
         return Ok(());
     }
     workspaces_store::save_shown(tx.connection(), id, shown)?;
+    tx.publish(NewEvent {
+        topic: format!("workspace:{id}"),
+        kind: "workspace.shown",
+        actor: None,
+        data: json!({ "shown": shown }),
+    })?;
     match workspaces_store::workspace(tx.connection(), id)? {
         Some(workspace) if workspace.state == WorkspaceState::Ready => tell_machine(tx, &workspace, shown),
         // When it gets ready, `prepared` does it.

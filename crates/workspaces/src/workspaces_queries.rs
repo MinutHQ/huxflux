@@ -22,6 +22,11 @@ pub fn workspace(connection: &Connection, id: WorkspaceId) -> Result<Option<Work
     workspaces_store::workspace(connection, id)
 }
 
+/// Those that an app shows now.
+pub fn shown_workspaces(connection: &Connection) -> Result<Vec<WorkspaceId>> {
+    workspaces_store::shown(connection)
+}
+
 /// Also known after the workspace was removed.
 pub fn work_in(connection: &Connection, id: WorkspaceId) -> Result<Work> {
     let lines = workspaces_store::lines(connection, id)?;

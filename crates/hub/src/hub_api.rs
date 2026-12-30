@@ -5,6 +5,7 @@ use huxflux_access::{Attempts, require_client};
 use huxflux_files::Files;
 use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Timing};
+use huxflux_notifications::Ways;
 use huxflux_pulls::CodeHosts;
 use huxflux_tools::Tools;
 use huxflux_web::{Failed, Problem, Web};
@@ -53,6 +54,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_pulls::routes())
         .merge(huxflux_tasks::routes())
         .merge(huxflux_attention::routes())
+        .merge(huxflux_notifications::routes())
         .merge(hub_events::routes())
         .split_for_parts();
     let (open, open_api) = OpenApiRouter::new()
@@ -86,13 +88,20 @@ pub fn openapi() -> anyhow::Result<String> {
     Ok(described().2.to_pretty_json()?)
 }
 
+/// What the hub reaches on other computers.
+#[derive(Clone, Default)]
+pub(crate) struct Outside {
+    pub(crate) hosts: CodeHosts,
+    pub(crate) ways: Ways,
+}
+
 pub(crate) fn routes(
     web: Web,
     listener: Arc<dyn Listener>,
     timing: Timing,
     tools: Arc<Tools>,
     files: Files,
-    hosts: CodeHosts,
+    outside: Outside,
 ) -> Router {
     let (closed, open, api) = described();
     let not_found =
@@ -109,7 +118,8 @@ pub(crate) fn routes(
         .merge(huxflux_tools::routes(tools))
         .fallback(not_found)
         .method_not_allowed_fallback(wrong_method)
-        .layer(Extension(hosts))
+        .layer(Extension(outside.hosts))
+        .layer(Extension(outside.ways))
         .layer(Extension(Arc::new(Attempts::default())))
         .layer(Extension(Viewers::default()))
         .layer(Extension(files))

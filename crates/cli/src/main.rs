@@ -11,7 +11,7 @@ use std::io::stderr;
 
 use anyhow::Context;
 use clap::Parser;
-use huxflux_hub::{Hub, built_in_code_hosts};
+use huxflux_hub::{Hub, built_in_code_hosts, built_in_ways};
 use huxflux_kernel::Supervisor;
 use huxflux_runner::Runner;
 use tokio::{io::AsyncReadExt, runtime};
@@ -43,6 +43,7 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
         Command::Start => start(&settings, &arguments.log, stop_requested(false)).await,
         Command::Hub => {
             let hub = Hub::open(settings.hub()).await?.with_code_hosts(built_in_code_hosts());
+            let hub = hub.with_ways(built_in_ways(&settings.hub().home).await?);
             println!("{}", cli_settings::url(hub.address()));
             hub.run(stop_requested(has_parent)).await
         }

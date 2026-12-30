@@ -21,10 +21,12 @@ huxflux-harness = { path = "crates/harness" }
 huxflux-hux = { path = "crates/hux" }
 huxflux-hub = { path = "crates/hub" }
 huxflux-kernel = { path = "crates/kernel" }
+huxflux-notifications = { path = "crates/notifications" }
 huxflux-protocol = { path = "crates/protocol" }
 huxflux-machines = { path = "crates/machines" }
 huxflux-policy = { path = "crates/policy" }
 huxflux-pulls = { path = "crates/pulls" }
+huxflux-push = { path = "crates/push" }
 huxflux-runner = { path = "crates/runner" }
 huxflux-store = { path = "crates/store" }
 huxflux-tasks = { path = "crates/tasks" }
@@ -37,6 +39,7 @@ huxflux-workspaces = { path = "crates/workspaces" }
 
 anyhow = "1"
 async-trait = "0.1"
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "matched-path", "query", "tokio", "ws"] }
 base64 = "0.22"
 clap = { version = "4", features = ["derive", "env"] }

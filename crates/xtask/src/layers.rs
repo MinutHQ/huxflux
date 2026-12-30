@@ -26,9 +26,12 @@ const HUB_SIDE: &[&str] = &[
     "tasks",
     "projects",
     "attention",
+    "notifications",
     "connections",
     // Behind the code host standard, so only the hub may know it.
     "github",
+    // Behind the notification standard, for the same reason.
+    "push",
     "hub",
 ];
 
@@ -47,6 +50,7 @@ pub(crate) const FEATURES: &[&str] = &[
     "tasks",
     "projects",
     "attention",
+    "notifications",
     "connections",
 ];
 

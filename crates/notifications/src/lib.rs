@@ -1,0 +1,36 @@
+//! Decides what the user's devices are told, and when. How it gets there is up to each `Way`.
+
+mod commands {
+    pub(crate) mod add_device;
+    pub(crate) mod choose;
+    pub(crate) mod remove_device;
+    pub(crate) mod set_quiet_hours;
+    pub(crate) mod test_device;
+}
+mod notifications_courier;
+mod notifications_http;
+mod notifications_model;
+mod notifications_notice;
+mod notifications_plan;
+mod notifications_queries;
+mod notifications_quiet;
+mod notifications_store;
+mod notifications_way;
+
+pub use commands::{
+    add_device::add_device, choose::choose, remove_device::remove_device, set_quiet_hours::set_quiet_hours,
+    test_device::test_device,
+};
+pub use notifications_courier::{Courier, NotificationsService, Step};
+pub use notifications_http::routes;
+pub use notifications_model::{Choice, Device, NewDevice, Overview};
+pub use notifications_notice::{Content, News, Notice, Topic};
+pub use notifications_queries::overview;
+pub use notifications_quiet::QuietHours;
+pub use notifications_way::{Address, Failure, Way, Ways};
+
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
+    feature: "notifications",
+    version: 1,
+    sql: include_str!("../migrations/0001_notifications.sql"),
+}];

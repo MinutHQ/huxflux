@@ -829,9 +829,11 @@ dependencies = [
  "huxflux-github",
  "huxflux-kernel",
  "huxflux-machines",
+ "huxflux-notifications",
  "huxflux-policy",
  "huxflux-protocol",
  "huxflux-pulls",
+ "huxflux-push",
  "huxflux-store",
  "huxflux-tasks",
  "huxflux-testkit",
@@ -900,6 +902,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-notifications"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "futures-util",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-attention",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-pulls",
+ "huxflux-store",
+ "huxflux-tasks",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "jiff",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
 name = "huxflux-policy"
 version = "0.0.0"
 dependencies = [
@@ -957,6 +993,24 @@ dependencies = [
  "tracing",
  "utoipa",
  "utoipa-axum",
+]
+
+[[package]]
+name = "huxflux-push"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "aws-lc-rs",
+ "axum",
+ "base64 0.22.1",
+ "huxflux-kernel",
+ "huxflux-notifications",
+ "jiff",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
 ]
 
 [[package]]

@@ -15,6 +15,7 @@ Pull requests, reviews and checks, for any code host.
 | `link_pull`, `unlink_pull` | The user's own choice, which is kept |
 | `refresh_pull` | Reads one now, for when the user opens it |
 | `pull`, `pulls`, `pulls_of` | Reads |
+| `signed_out` | Code hosts that the user must sign in to first |
 
 **Events:** `pull.changed`, `pull.linked`, `pull.unlinked` and `pull.asked` about `pull:<id>`, and `code_host.changed` about `code-host:<id>`.
 

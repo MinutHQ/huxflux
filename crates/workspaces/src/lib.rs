@@ -32,7 +32,8 @@ pub use workspaces_model::{
     NewWorkspace, ProjectLine, Publication, Repository, Work, Workspace, WorkspaceState,
 };
 pub use workspaces_queries::{
-    changed_files, merges, project_line, project_lines, repositories, work_in, workspace, workspaces,
+    changed_files, merges, project_line, project_lines, repositories, shown_workspaces, work_in, workspace,
+    workspaces,
 };
 pub use workspaces_reactions::react;
 pub use workspaces_viewers::{Showing, Viewers};

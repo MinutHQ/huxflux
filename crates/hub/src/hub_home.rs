@@ -41,12 +41,33 @@ pub(crate) async fn allow_this_computer(store: &Store, home: &Path) -> anyhow::R
     }
     let added = store.write(|tx| add_client(tx, Caller::User, "This computer")).await;
     let (_, token) = added.map_err(|error| anyhow::anyhow!("{error}"))?;
+    write_secret(&path, token.as_bytes()).await
+}
+
+/// A key of the hub, made the first time and then kept.
+pub(crate) async fn key(
+    home: &Path,
+    name: &str,
+    generate: impl FnOnce() -> huxflux_kernel::Result<Vec<u8>>,
+) -> anyhow::Result<Vec<u8>> {
+    let path = home.join(name);
+    match tokio::fs::read(&path).await {
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        read => return read.with_context(|| format!("read {}", path.display())),
+    }
+    let key = generate().map_err(|error| anyhow::anyhow!("{error}"))?;
+    write_secret(&path, &key).await?;
+    Ok(key)
+}
+
+/// Only this user can read it.
+async fn write_secret(path: &Path, content: &[u8]) -> anyhow::Result<()> {
     let mut options = tokio::fs::OpenOptions::new();
     options.create(true).truncate(true).write(true);
     #[cfg(unix)]
     options.mode(0o600);
-    let mut file = options.open(&path).await.with_context(|| format!("write {}", path.display()))?;
-    file.write_all(token.as_bytes()).await?;
+    let mut file = options.open(path).await.with_context(|| format!("write {}", path.display()))?;
+    file.write_all(content).await?;
     file.sync_all().await?;
     Ok(())
 }

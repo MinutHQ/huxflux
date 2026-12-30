@@ -6,6 +6,7 @@ mod access;
 mod api;
 mod events;
 mod needs_you;
+mod notifications;
 mod policy;
 mod support;
 mod tasks;

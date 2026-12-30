@@ -1303,6 +1303,204 @@
         }
       }
     },
+    "/v1/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Get the devices that are notified, and about what.",
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Notifications"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications/choices": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Choose what to hear about, for everything, a project or an agent.",
+        "operationId": "choice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Choose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications/devices": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Notify a device. An app does this for itself, and again when its address changes.",
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewNotificationDevice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedDevice"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications/devices/{id}": {
+      "delete": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Stop notifying a device.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DeviceId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications/devices/{id}/test": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Send a notification to try it out.",
+        "operationId": "test",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DeviceId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications/quiet-hours": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Set the hours in which nothing is sent.",
+        "operationId": "quiet_hours",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetQuietHours"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/pairing-codes": {
       "post": {
         "tags": [
@@ -2760,6 +2958,24 @@
           "unreachable"
         ]
       },
+      "AddedDevice": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "secret": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Proves to a webhook that a message is from this hub. Shown only this once."
+          }
+        }
+      },
       "Agent": {
         "type": "object",
         "required": [
@@ -3227,6 +3443,35 @@
           "stopped"
         ]
       },
+      "Choose": {
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "properties": {
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NotificationTopic",
+                "description": "Without one, all kinds that have no choice of their own."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "wanted": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Without one, the choice is removed."
+          }
+        }
+      },
       "ChoosePreset": {
         "type": "object",
         "required": [
@@ -3518,6 +3763,10 @@
           "machine",
           "client"
         ]
+      },
+      "DeviceId": {
+        "type": "string",
+        "pattern": "^dev_[0-9a-f]{32}$"
       },
       "Entry": {
         "type": "object",
@@ -4556,6 +4805,30 @@
           }
         }
       },
+      "NewNotificationDevice": {
+        "type": "object",
+        "required": [
+          "name",
+          "way",
+          "address"
+        ],
+        "properties": {
+          "address": {
+            "description": "For `web_push`, the browser's subscription. For `webhook`, an object with a `url`."
+          },
+          "can_take_back": {
+            "type": "boolean",
+            "description": "Whether it may get messages that only remove a notification. Some browsers don't allow those."
+          },
+          "name": {
+            "type": "string"
+          },
+          "way": {
+            "type": "string",
+            "description": "The name of a way to send, such as `web_push`."
+          }
+        }
+      },
       "NewRepository": {
         "type": "object",
         "required": [
@@ -4651,6 +4924,155 @@
             "additionalProperties": {},
             "propertyNames": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "NotificationChoice": {
+        "type": "object",
+        "description": "Whether the user wants to hear about something.",
+        "required": [
+          "scope",
+          "wanted"
+        ],
+        "properties": {
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NotificationTopic",
+                "description": "Without one, it is about all kinds that have no choice of their own."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope",
+            "description": "Everything, one project or one agent. The closest one counts."
+          },
+          "wanted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NotificationDevice": {
+        "type": "object",
+        "description": "Somewhere that notifications are sent to. Its address is never shown, because it works like a password.",
+        "required": [
+          "id",
+          "name",
+          "way",
+          "can_take_back",
+          "added_at_ms"
+        ],
+        "properties": {
+          "added_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "can_take_back": {
+            "type": "boolean"
+          },
+          "client": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClientId",
+                "description": "The app that added itself. When its access is taken back, it gets nothing more."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the last notification didn't arrive."
+          },
+          "way": {
+            "type": "string"
+          }
+        }
+      },
+      "NotificationNews": {
+        "type": "string",
+        "description": "Something that happened and that the user doesn't have to do anything about.",
+        "enum": [
+          "finished",
+          "check_failed"
+        ]
+      },
+      "NotificationTopic": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/NeedKind"
+          },
+          {
+            "$ref": "#/components/schemas/NotificationNews"
+          }
+        ],
+        "description": "What a notification is about."
+      },
+      "NotificationWay": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "public_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Notifications": {
+        "type": "object",
+        "required": [
+          "ways",
+          "devices",
+          "choices"
+        ],
+        "properties": {
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationChoice"
+            }
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationDevice"
+            }
+          },
+          "quiet_hours": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/QuietHours"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ways": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationWay"
             }
           }
         }
@@ -5273,6 +5695,28 @@
           }
         }
       },
+      "QuietHours": {
+        "type": "object",
+        "description": "Nothing is shown between these times. What still waits at the end is then sent as one notification.",
+        "required": [
+          "from",
+          "to",
+          "zone"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Such as `22:00`."
+          },
+          "to": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string",
+            "description": "Such as `Europe/Stockholm`."
+          }
+        }
+      },
       "Reading": {
         "type": "object",
         "description": "How far the list can be trusted.",
@@ -5444,6 +5888,22 @@
         "type": "string",
         "description": "`default`, or the ID of a project or an agent",
         "pattern": "^(default|(prj|agt)_[0-9a-f]{32})$"
+      },
+      "SetQuietHours": {
+        "type": "object",
+        "properties": {
+          "hours": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/QuietHours",
+                "description": "Without them, notifications arrive at any time."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "Setting": {
         "type": "object",
@@ -5671,6 +6131,60 @@
                 ],
                 "description": "In that harness's own words. By default, its small one.",
                 "default": null
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Notifications": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "ways",
+              "devices",
+              "choices"
+            ],
+            "properties": {
+              "choices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NotificationChoice"
+                }
+              },
+              "devices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NotificationDevice"
+                }
+              },
+              "quiet_hours": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/QuietHours"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ways": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NotificationWay"
+                }
               }
             }
           },

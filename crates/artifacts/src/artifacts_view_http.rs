@@ -81,6 +81,9 @@ async fn content(
     let media_type = HeaderValue::from_str(&typed(file)).map_err(Error::internal)?;
     response.headers_mut().insert(header::CONTENT_TYPE, media_type);
     protect(response.headers_mut(), &page_policy(&own))?;
+    // The only thing that stops WebRTC. Not on the outer page: Chrome 153 then crashes when the inner one uses WebRTC.
+    let hosts = HeaderValue::from_static("(response-origin)");
+    response.headers_mut().insert(HeaderName::from_static("connection-allowlist"), hosts);
     Ok(response)
 }
 
@@ -111,8 +114,6 @@ fn own_place(headers: &HeaderMap, secret: &str) -> Result<String> {
 fn protect(headers: &mut HeaderMap, policy: &str) -> Result<()> {
     headers.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_str(policy).map_err(Error::internal)?);
     for (name, value) in [
-        // The only thing that stops WebRTC, which other policies don't cover. Not every browser knows it.
-        ("connection-allowlist", "(response-origin)"),
         ("permissions-policy", NO_DEVICES),
         ("x-content-type-options", "nosniff"),
         ("x-dns-prefetch-control", "off"),

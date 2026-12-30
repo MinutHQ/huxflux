@@ -69,6 +69,7 @@ async fn a_page_is_served_with_limits_that_name_only_its_own_folder() {
     let policy = header(&outer, "content-security-policy");
     assert!(policy.starts_with("default-src 'none'"), "{policy}");
     assert!(policy.contains(&format!("frame-src {own};")) && policy.ends_with("sandbox allow-scripts"));
+    assert_eq!(header(&outer, "connection-allowlist"), "", "some versions of Chrome crash with it");
     assert!(outer.text().await.unwrap().contains("src=\"c/my%20page.html\""));
 
     for (name, media_type) in [

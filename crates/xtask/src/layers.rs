@@ -94,7 +94,7 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("live", &["kernel", "protocol"]),
     ("harness", &["kernel", "protocol"]),
     ("sandbox", &["kernel", "protocol", "hux"]),
-    ("pages", &["kernel", "hux", "sandbox"]),
+    ("pages", &["kernel", "protocol", "live", "hux", "sandbox"]),
     (
         "runner",
         &["kernel", "protocol", "vcs", "git", "watcher", "live", "harness", "hux", "sandbox", "pages"],

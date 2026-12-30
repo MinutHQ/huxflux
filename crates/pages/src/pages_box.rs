@@ -1,10 +1,18 @@
 //! The browser of one agent. It runs in a restricted process of its own, so a bad page has to break out of the
 //! browser's sandbox and of ours, and finds nothing of the agent or the user there.
 
-use std::{collections::BTreeSet, path::PathBuf, process::Stdio, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeSet,
+    path::PathBuf,
+    process::Stdio,
+    sync::{Arc, Weak},
+    time::Duration,
+};
 
 use huxflux_hux::{Answered, Asked};
 use huxflux_kernel::{Error, Result};
+use huxflux_live::Session;
+use huxflux_protocol::ScreenState;
 use huxflux_sandbox::{Back, Localhost, PROXY_PORT, Places, Ready, Restricted, Rules, Tool};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
@@ -16,12 +24,19 @@ use tokio::{
 
 use crate::{
     pages_driver::{Driver, Found, Programs},
+    pages_stream::show,
     pages_text::{from_page, start_of},
     pages_words::{HELP, Step, understood},
 };
 
 /// For one command, which can wait 20 seconds itself.
 const PATIENCE: Duration = Duration::from_secs(60);
+/// While the user has control. `hux` itself gives up after 100 seconds.
+const FOR_THE_USER: Duration = Duration::from_secs(30);
+/// These do nothing on a page that the user has changed.
+const ONLY_LOOK: [&str; 6] = ["errors", "look", "open", "screenshot", "size", "tabs"];
+const WAS_USED: &str =
+    "The user had control of the browser, so the page can be different. You have it again.";
 /// A picture of a large screen fits.
 const LONGEST_ANSWER: u64 = 24 * 1024 * 1024;
 /// What a driver says when there is nothing to say.
@@ -57,6 +72,13 @@ pub struct Pages {
     rules: Rules,
     localhost: watch::Sender<Localhost>,
     open: Arc<Mutex<Option<Open>>>,
+    session: Arc<Session>,
+}
+
+impl Drop for Pages {
+    fn drop(&mut self) {
+        self.session.stops(ScreenState::Stopped, "The agent's program ended, and its browser with it.");
+    }
 }
 
 struct Open {
@@ -65,6 +87,7 @@ struct Open {
     output: BufReader<ChildStdout>,
     used: Instant,
     idle: JoinHandle<()>,
+    shown: Option<JoinHandle<()>>,
     // The order matters: the process ends before its connections and folders do.
     _child: Child,
     _keep: Ready,
@@ -73,16 +96,19 @@ struct Open {
 impl Drop for Open {
     fn drop(&mut self) {
         self.idle.abort();
+        if let Some(shown) = &self.shown {
+            shown.abort();
+        }
     }
 }
 
 impl Pages {
     /// `rules` are those of the agent, without its credentials: a page may not use them. Until `lead_to`, `localhost`
-    /// is this computer, with the ports that the agent names.
-    pub fn new(place: Place, rules: Rules) -> Self {
+    /// is this computer, with the ports that the agent names. `session` is what the user sees of it.
+    pub fn new(place: Place, rules: Rules, session: Arc<Session>) -> Self {
         let (localhost, seen) = watch::channel(Localhost::Here(BTreeSet::new()));
         let rules = Rules { credentials: Vec::new(), harness: Vec::new(), localhost: Some(seen), ..rules };
-        Self { place, rules, localhost, open: Arc::default() }
+        Self { place, rules, localhost, open: Arc::default(), session }
     }
 
     /// Whether it works on this machine, or else what the user can do.
@@ -108,6 +134,12 @@ impl Pages {
             }
             Step::Run { name, values, part, own } => (name, values, part, own),
         };
+        // Before anything else, and until the end: the user can't act meanwhile.
+        let turn = self.session.agents_turn(FOR_THE_USER).await?;
+        if turn.was_used && !ONLY_LOOK.contains(&name) {
+            let text = format!("{WAS_USED} This was not done. Run `hux browser look` first.");
+            return Err(Error::conflict("browser_was_used", text));
+        }
         if let Some(own) = own {
             self.allow(own);
         }
@@ -117,20 +149,29 @@ impl Pages {
                 let text = "No page is open. Start with `hux browser open <address>`.";
                 return Err(Error::conflict("no_page", text));
             }
-            *open = Some(self.start().await?);
+            self.session.starts();
+            let started = self.start().await;
+            *open = Some(started.inspect_err(|why| self.session.stops(ScreenState::Failed, why.message()))?);
+            self.session.runs();
         }
+        self.session.agent_did(shown(name, &values));
         let Some(browser) = open.as_mut() else { return Err(ended()) };
         let answers = browser.run(&self.place.driver, name, &values).await;
         // It can't be used any more if it didn't answer. A command that failed is an answer.
         let answers = match answers {
             Ok(answers) => answers,
             Err(error) => {
+                self.session.stops(ScreenState::Failed, error.message());
                 *open = None;
                 return Err(error);
             }
         };
         drop(open);
-        answered(name, part, &answers)
+        let mut parts = answered(name, part, &answers)?;
+        if turn.was_used {
+            parts.insert(0, Part::Text(WAS_USED.into()));
+        }
+        Ok(parts)
     }
 
     fn allow(&self, port: u16) {
@@ -160,10 +201,10 @@ impl Pages {
             rules: self.rules.clone(),
             tools: None,
             terminal: false,
-            back: false,
+            back: driver.stream.is_some(),
             makes_sandboxes: true,
         });
-        let keep = keep.await?;
+        let mut keep = keep.await?;
         let mut child = Command::new(&keep.program)
             .args(&keep.arguments)
             .env_clear()
@@ -176,21 +217,26 @@ impl Pages {
         let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(ended());
         };
-        let idle = tokio::spawn(close_when_idle(Arc::downgrade(&self.open), *idle));
+        let idle =
+            tokio::spawn(close_when_idle(Arc::downgrade(&self.open), Arc::clone(&self.session), *idle));
+        let shown = driver.stream.clone().zip(keep.back.take());
+        let shown = shown.map(|(at, back)| tokio::spawn(show(Arc::clone(&self.session), back, at)));
         let output = BufReader::new(output);
-        Ok(Open { found, input, output, used: Instant::now(), idle, _child: child, _keep: keep })
+        Ok(Open { found, input, output, used: Instant::now(), idle, shown, _child: child, _keep: keep })
     }
 }
 
-async fn close_when_idle(open: std::sync::Weak<Mutex<Option<Open>>>, idle: Duration) {
+async fn close_when_idle(open: Weak<Mutex<Option<Open>>>, session: Arc<Session>, idle: Duration) {
     let mut until = Instant::now() + idle;
     loop {
         sleep_until(until).await;
         let Some(open) = open.upgrade() else { return };
         let mut open = open.lock().await;
-        match open.as_ref().map(|open| open.used + idle) {
+        match open.as_ref().map(|open| session.last_held().max(Some(open.used)).unwrap_or(open.used) + idle) {
             Some(later) if later > Instant::now() => until = later,
             _ => {
+                let why = "It was closed because nobody used it. It opens again with the agent's next page.";
+                session.stops(ScreenState::Stopped, why);
                 *open = None;
                 return;
             }
@@ -243,6 +289,15 @@ impl Open {
             }
         };
         timeout(PATIENCE, answering).await.map_err(|_| ended())?
+    }
+}
+
+/// What the user sees of a command. What the agent typed is left out, because it can be a password.
+fn shown(name: &str, values: &[String]) -> String {
+    match (name, values) {
+        ("click" | "type" | "choose", [at, ..]) => format!("{name} e{at}"),
+        ("press" | "tab", [what]) => format!("{name} {what}"),
+        _ => name.into(),
     }
 }
 

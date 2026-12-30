@@ -27,6 +27,7 @@ huxflux-jev = { path = "crates/jev" }
 huxflux-jira = { path = "crates/jira" }
 huxflux-kernel = { path = "crates/kernel" }
 huxflux-linear = { path = "crates/linear" }
+huxflux-live = { path = "crates/live" }
 huxflux-machines = { path = "crates/machines" }
 huxflux-notifications = { path = "crates/notifications" }
 huxflux-openartifacts = { path = "crates/openartifacts" }

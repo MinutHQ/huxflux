@@ -1200,6 +1200,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-live"
+version = "0.0.0"
+dependencies = [
+ "huxflux-kernel",
+ "huxflux-protocol",
+ "jiff",
+ "tokio",
+]
+
+[[package]]
 name = "huxflux-machines"
 version = "0.0.0"
 dependencies = [
@@ -1280,14 +1290,17 @@ name = "huxflux-pages"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "futures-util",
  "huxflux-hux",
  "huxflux-kernel",
+ "huxflux-live",
  "huxflux-protocol",
  "huxflux-sandbox",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
  "url",
 ]
 
@@ -1588,6 +1601,7 @@ dependencies = [
  "huxflux-harness",
  "huxflux-hux",
  "huxflux-kernel",
+ "huxflux-live",
  "huxflux-machines",
  "huxflux-pages",
  "huxflux-policy",
@@ -1729,6 +1743,7 @@ dependencies = [
  "huxflux-protocol",
  "huxflux-store",
  "huxflux-tools",
+ "huxflux-tunnel",
  "huxflux-vcs",
  "huxflux-web",
  "rcgen",

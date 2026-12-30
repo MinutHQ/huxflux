@@ -13,7 +13,8 @@ use tokio::{
 /// Browsers and package managers open many at once. More than this wait.
 const AT_ONCE: usize = 256;
 
-pub(crate) trait Stream: AsyncRead + AsyncWrite + Send + Unpin {}
+/// A connection, whatever is below it.
+pub trait Stream: AsyncRead + AsyncWrite + Send + Unpin {}
 
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> Stream for T {}
 

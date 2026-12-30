@@ -1,16 +1,12 @@
 //! An app far away, through a real relay on this computer. Its requests are the same as at home.
 
-use std::sync::Arc;
-
 use huxflux_relay::{Limits, Relay, routes};
-use huxflux_testkit::Client;
-use huxflux_tunnel::{App, Identity, Link, PublicKey};
+use huxflux_testkit::{Client, Phone, identity};
+use huxflux_tunnel::{Link, PublicKey};
 use reqwest::Method;
 use serde_json::{Value, json};
 use tokio::{
-    io::copy_bidirectional,
     net::TcpListener,
-    task::JoinSet,
     time::{sleep, timeout},
 };
 
@@ -57,54 +53,6 @@ async fn use_relay(home: &Home, url: &str) {
 async fn link(home: &Home) -> Link {
     let created = home.client.post("/v1/remote/links", &Value::Null).await;
     text(&created, "link").parse().unwrap()
-}
-
-fn identity() -> Identity {
-    Identity::new(&Identity::generate().unwrap()).unwrap()
-}
-
-/// Makes the hub look as if it was on the app's own computer. A client can then be used as at home.
-struct Phone {
-    app: Arc<App>,
-    url: String,
-    token: Option<String>,
-    _forwarding: JoinSet<()>,
-}
-
-impl Phone {
-    async fn new(link: &Link, identity: Identity) -> Self {
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
-        let (relay, hub, key) = (link.relay.clone(), link.hub.clone(), link.key);
-        let app = Arc::new(App { http, relay, hub, key, identity, session: None });
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}", listener.local_addr().unwrap());
-        let mut forwarding = JoinSet::new();
-        let used = Arc::clone(&app);
-        forwarding.spawn(async move {
-            let mut connections = JoinSet::new();
-            while let Ok((mut near, _)) = listener.accept().await {
-                let app = Arc::clone(&used);
-                connections.spawn(async move {
-                    if let Ok(mut far) = app.connect().await {
-                        copy_bidirectional(&mut near, &mut far).await.ok();
-                    }
-                });
-            }
-        });
-        Self { app, url, token: None, _forwarding: forwarding }
-    }
-
-    /// With connections of its own, as after a restart of the app.
-    fn client(&self) -> Client {
-        Client::new(&self.url, self.token.clone())
-    }
-
-    async fn pair(&mut self, link: &Link) -> String {
-        let content = json!({ "code": link.code, "name": "phone" });
-        let paired = self.client().post("/v1/clients/pair", &content).await;
-        self.token = Some(text(&paired, "token"));
-        text(&paired, "id")
-    }
 }
 
 #[tokio::test]
@@ -200,7 +148,8 @@ async fn an_app_from_home_can_go_out_and_nobody_can_pretend_to_be_the_hub() {
     assert!(
         near.request(Method::POST, "/v1/remote/key").json(&key).send().await.unwrap().status().is_success()
     );
-    let far = Phone { token: Some(token), ..Phone::new(&link, own.clone()).await };
+    let mut far = Phone::new(&link, own.clone()).await;
+    far.token = Some(token);
     assert_eq!(far.client().get("/v1/tasks").await.1, json!([]));
 
     link.key = identity().public();

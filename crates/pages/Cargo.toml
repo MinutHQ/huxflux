@@ -16,15 +16,18 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+futures-util.workspace = true
 huxflux-hux.workspace = true
 huxflux-kernel.workspace = true
+huxflux-live.workspace = true
+huxflux-protocol.workspace = true
 huxflux-sandbox.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process"] }
+tokio-tungstenite.workspace = true
 url.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
-huxflux-protocol.workspace = true
 tempfile.workspace = true

@@ -97,6 +97,8 @@ client ◀──video, touch, keys──▶ hub ◀──runner connection──
 - Live sessions count towards a limit per machine, because each simulator uses much memory.
 - `web` sessions go through the hub, so a phone can open a development server on a remote sandbox. They get an isolated origin too.
 
+The browser of an agent works like this already, as in [009](./009-browser-control.md). [`live`](../crates/live/README.md) has the rules for watching and control, for simulators too. It isn't an artifact yet and has no saved state.
+
 First version: video through the hub. A direct connection between client and machine can follow if measurements show a need.
 
 ## Comments and review

@@ -25,6 +25,18 @@ pub struct Driver {
     pub environment: BTreeMap<String, String>,
     /// What to run for each command of the agent, one after another. `{driver}` is the program, and `{1}` a value.
     pub commands: BTreeMap<String, Vec<Vec<String>>>,
+    /// Without it, the user can't see or use the browser.
+    #[serde(default)]
+    pub stream: Option<StreamAt>,
+}
+
+/// Where the driver sends pictures and takes inputs, over a WebSocket on `localhost`. The messages are those of the
+/// built-in driver.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StreamAt {
+    pub port: u16,
+    pub path: String,
 }
 
 /// Where the user has them, if it isn't one of the usual places.

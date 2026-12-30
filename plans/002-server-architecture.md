@@ -61,7 +61,7 @@ crates/
   workspaces/        Repositories and checkouts, as the hub sees them
   agents/            Agents, conversations, turns
   usage/             Tokens, cost and usage limits, as far as harnesses report them
-  workbench/         Files and terminals of a workspace, for the user
+  workbench/         Files, terminals and the agent's browser, for the user
   artifacts/         Things agents make for people, stored or live. See 005.
   pulls/             Pull requests, reviews and checks, for any code host
   github/            GitHub, following the code host standard. Only the hub knows it.
@@ -71,7 +71,7 @@ crates/
   hub/               Wiring only: builds features, mounts routes, lists services
   vcs/               The standard for version control, and plain folders. Used by the runner.
   git/               Git, following that standard
-  live/              Passes on video and input of simulators and other live artifacts
+  live/              Shows a screen to clients and says who controls it: browsers now, simulators later
   watcher/           Says which files changed. Knows nothing about version control.
   harness/           Runs coding agents over ACP. Which ones there are is data. Used by the runner.
   sandbox/           Limits what a program can reach. See 008.

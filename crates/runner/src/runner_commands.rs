@@ -123,6 +123,8 @@ pub(crate) struct Tools {
     pub(crate) work: Work,
     pub(crate) systems: Systems,
     pub(crate) harnesses: AddedHarnesses,
+    /// The browsers of agents, as clients see them.
+    pub(crate) screens: huxflux_live::Screens,
     /// Commands whose result is not saved yet.
     working_on: Mutex<HashSet<CommandId>>,
 }
@@ -195,6 +197,7 @@ impl Runner {
             work: Work::default(),
             systems: built_in(),
             harnesses,
+            screens: huxflux_live::Screens::default(),
             working_on: Mutex::default(),
         });
         let runner = Self {

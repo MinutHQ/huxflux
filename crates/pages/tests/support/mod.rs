@@ -8,8 +8,10 @@ use std::{
 };
 
 use huxflux_hux::{INSIDE, run_inside};
+use huxflux_kernel::{ClientId, WorkspaceId};
+use huxflux_live::Screens;
 use huxflux_pages::{Driver, Pages, Part, Place, Programs};
-use huxflux_protocol::Network;
+use huxflux_protocol::{Network, ScreenPlace};
 use huxflux_sandbox::{Rules, Tool};
 use tempfile::TempDir;
 use tokio::{
@@ -72,6 +74,8 @@ impl Site {
 
 pub(crate) struct World {
     pub(crate) pages: Pages,
+    pub(crate) screens: Screens,
+    pub(crate) place: ScreenPlace,
     pub(crate) home: TempDir,
 }
 
@@ -101,11 +105,15 @@ impl World {
             idle,
         };
         let hub = hub.map(|port| ("127.0.0.1".into(), port));
-        let pages = Pages::new(place, Rules { network: Network::Everything, hub, ..Rules::default() });
+        let screens = Screens::default();
+        let at = ScreenPlace { workspace: WorkspaceId::generate(), client: ClientId::generate() };
+        let session = screens.open(at.workspace, "Not yet.");
+        let rules = Rules { network: Network::Everything, hub, ..Rules::default() };
+        let pages = Pages::new(place, rules, session);
         if let Err(why) = pages.check().await {
             panic!("Browsers can't be tested here, which is not a pass. {why}");
         }
-        Self { pages, home }
+        Self { pages, screens, place: at, home }
     }
 
     pub(crate) async fn parts(&self, line: &str) -> Result<Vec<Part>, String> {

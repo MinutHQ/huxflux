@@ -44,7 +44,8 @@ pub(crate) fn way_back() -> (Entrance, Back) {
 }
 
 impl Back {
-    async fn connect(&self, port: u16) -> io::Result<Option<Box<dyn Stream>>> {
+    /// `None` if no program listens on that port.
+    pub async fn connect(&self, port: u16) -> io::Result<Option<Box<dyn Stream>>> {
         let end = Instant::now() + PATIENCE;
         loop {
             let next = async { self.0.lock().await.recv().await };

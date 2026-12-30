@@ -47,7 +47,7 @@ impl Program {
     pub(crate) async fn start(tools: &Tools, start: &StartTurn) -> Result<Self> {
         let mut harness = tools.harness(&start.harness).await?;
         let mut server = tool_server(tools, start).await?;
-        let (pages, mut notices) = match pages(tools, &start.limits).await {
+        let (pages, mut notices) = match pages(tools, start).await {
             Ok(pages) => (pages.map(Arc::new), Vec::new()),
             Err(why) => (None, vec![format!("{} has no browser: {why}", harness.title)]),
         };

@@ -58,7 +58,8 @@ profile bwrap /usr/bin/bwrap flags=(unconfined) {
 }
 ```
 
-- **On a Mac and in a container** there is no browser yet.
+- **On a Mac** there is no browser yet.
+- **In our Docker containers there is none,** because it can't have the same safety there. A browser's sandbox needs new namespaces and mounts, and our containers forbid both: no capabilities, no new privileges, and Docker's own rules for system calls. Opening that would open it for the agent in the same container too, and the only other way is `--no-sandbox`. A second container only for the browser could work: it would get the looser rules, and the agent's would stay as it is. That isn't built or tried.
 
 ## Tests
 

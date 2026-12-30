@@ -5526,6 +5526,161 @@
         }
       }
     },
+    "/v1/workspaces/{id}/browser": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "See the browser of the agent in this workspace. Ask again with `after` as soon as you have shown the answer: the\nnext one comes when something is new, or after 5 seconds. Pictures are sent only to who keeps asking.",
+        "operationId": "watch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `number` that you have. Without it, the answer comes at once.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Screen"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/browser/control": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Take control of the browser, from the agent or from another client. The agent waits a while and then\nhears why. It ends when you hand it back, or a minute after your last request about the browser.",
+        "operationId": "take",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Hand the browser back to the agent, which hears that you used it. Does nothing if you don't have control.",
+        "operationId": "leave",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/browser/input": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Use the browser while you have control. Send one request at a time, or they can arrive in another order.",
+        "operationId": "send",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Inputs"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/workspaces/{id}/changes": {
       "get": {
         "tags": [
@@ -7451,6 +7606,35 @@
           }
         }
       },
+      "Click": {
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "properties": {
+          "button": {
+            "$ref": "#/components/schemas/MouseButton"
+          },
+          "clicks": {
+            "type": "integer",
+            "format": "int32",
+            "description": "2 for the second click of a double click.",
+            "minimum": 0
+          },
+          "with": {
+            "$ref": "#/components/schemas/Modifiers"
+          },
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "Client": {
         "type": "object",
         "description": "An app or script that uses the API.",
@@ -7674,6 +7858,15 @@
             "minimum": 0
           }
         }
+      },
+      "Control": {
+        "type": "string",
+        "description": "Who can use it now. Everybody else only watches.",
+        "enum": [
+          "agent",
+          "you",
+          "another_client"
+        ]
       },
       "Cost": {
         "type": "object",
@@ -8234,6 +8427,23 @@
           }
         }
       },
+      "Finger": {
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "properties": {
+          "x": {
+            "type": "number",
+            "format": "double"
+          },
+          "y": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "FolderEntry": {
         "type": "object",
         "required": [
@@ -8585,6 +8795,21 @@
           "*.example.com"
         ]
       },
+      "Inputs": {
+        "type": "object",
+        "required": [
+          "inputs"
+        ],
+        "properties": {
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreenInput"
+            },
+            "description": "In the order in which they happened."
+          }
+        }
+      },
       "Isolation": {
         "type": "string",
         "enum": [
@@ -8680,6 +8905,21 @@
             "type": "boolean",
             "description": "Move the issue when the task moves.",
             "default": true
+          }
+        }
+      },
+      "Key": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Typed",
+            "description": "As browsers name it in `KeyboardEvent.key`, such as `Enter` or `a`."
+          },
+          "with": {
+            "$ref": "#/components/schemas/Modifiers"
           }
         }
       },
@@ -9244,6 +9484,35 @@
             "description": "How long it counts, as an ISO 8601 duration."
           }
         }
+      },
+      "Modifiers": {
+        "type": "object",
+        "properties": {
+          "alt": {
+            "type": "boolean",
+            "default": false
+          },
+          "control": {
+            "type": "boolean",
+            "default": false
+          },
+          "meta": {
+            "type": "boolean",
+            "default": false
+          },
+          "shift": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "MouseButton": {
+        "type": "string",
+        "enum": [
+          "left",
+          "middle",
+          "right"
+        ]
       },
       "Move": {
         "oneOf": [
@@ -10690,6 +10959,35 @@
             "items": {
               "$ref": "#/components/schemas/HarnessSum"
             }
+          }
+        }
+      },
+      "Picture": {
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "media_type",
+          "base64"
+        ],
+        "properties": {
+          "base64": {
+            "type": "string"
+          },
+          "height": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "media_type": {
+            "type": "string",
+            "example": "image/jpeg"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The size that positions of inputs refer to. The picture itself can be smaller.",
+            "minimum": 0
           }
         }
       },
@@ -12705,6 +13003,275 @@
         "type": "string",
         "description": "`default`, or the ID of a project or an agent",
         "pattern": "^(default|(prj|agt)_[0-9a-f]{32})$"
+      },
+      "Screen": {
+        "type": "object",
+        "description": "What a client sees now. What came between two answers is left out.",
+        "required": [
+          "number",
+          "state",
+          "control"
+        ],
+        "properties": {
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the agent did last, without what it typed.",
+            "example": "click e7"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Of the page that is shown. It can have something private in it."
+          },
+          "control": {
+            "$ref": "#/components/schemas/Control"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Send it as `after` with the next request.",
+            "minimum": 0
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Picture",
+                "description": "Missing if the client has the newest one already."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why there is no picture, for people to read."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ScreenState"
+          }
+        }
+      },
+      "ScreenInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The mouse moved, with `held` while a button is down.",
+            "required": [
+              "x",
+              "y",
+              "type"
+            ],
+            "properties": {
+              "held": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MouseButton"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "move"
+                ]
+              },
+              "x": {
+                "type": "number",
+                "format": "double"
+              },
+              "y": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Click"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "press"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Click"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "release"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "right",
+              "down",
+              "type"
+            ],
+            "properties": {
+              "down": {
+                "type": "number",
+                "format": "double"
+              },
+              "right": {
+                "type": "number",
+                "format": "double"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "scroll"
+                ]
+              },
+              "x": {
+                "type": "number",
+                "format": "double"
+              },
+              "y": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "All fingers that are on the screen after this happened, so none after the last `end`.",
+            "required": [
+              "phase",
+              "fingers",
+              "type"
+            ],
+            "properties": {
+              "fingers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Finger"
+                }
+              },
+              "phase": {
+                "$ref": "#/components/schemas/TouchPhase"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "touch"
+                ]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "key_down"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "key_up"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "description": "Whole text, as the keyboard of a phone gives it, or from the clipboard.",
+            "required": [
+              "text",
+              "type"
+            ],
+            "properties": {
+              "text": {
+                "$ref": "#/components/schemas/Typed"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One thing that a person did. Positions are in the picture's `width` and `height`."
+      },
+      "ScreenState": {
+        "type": "string",
+        "enum": [
+          "starting",
+          "running",
+          "unreachable",
+          "stopped",
+          "failed"
+        ]
       },
       "SentAs": {
         "oneOf": [
@@ -16889,6 +17456,15 @@
         },
         "additionalProperties": false
       },
+      "TouchPhase": {
+        "type": "string",
+        "enum": [
+          "start",
+          "move",
+          "end",
+          "cancel"
+        ]
+      },
       "TrackerChange": {
         "type": "object",
         "description": "What is missing stays as it is.",
@@ -17142,6 +17718,10 @@
             "$ref": "#/components/schemas/TurnId"
           }
         }
+      },
+      "Typed": {
+        "type": "string",
+        "description": "What a person typed, which can be a password."
       },
       "Unblocker": {
         "type": "string",

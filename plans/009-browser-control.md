@@ -1,6 +1,6 @@
 # Browser control
 
-Agents open pages, click, type and look, so that they can test what they build. Agreed on 2026-12-30. Step 1 is built, on Linux.
+Agents open pages, click, type and look, so that they can test what they build. Agreed on 2026-12-30. Step 1 is built, on Linux, and the server's part of step 2.
 
 ## Two browsers
 
@@ -120,7 +120,7 @@ One tool, as `hux browser …`, also for harnesses that have their other tools o
 3. Screenshots and recordings as evidence for a task. Needs [artifacts](./005-artifacts.md).
 4. The user's browser.
 
-The places for step 2 are in [pages](../crates/pages/README.md#for-the-live-picture).
+For step 2, the server's part is built: [workbench](../crates/workbench/README.md#the-browser-of-the-agent) has the API, and the apps need the panel. The browser in Docker sandboxes is not: [sandbox](../crates/sandbox/README.md#browsers) says why.
 
 ## Tests
 

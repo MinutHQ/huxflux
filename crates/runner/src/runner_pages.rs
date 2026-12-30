@@ -2,7 +2,7 @@
 
 use huxflux_kernel::{Error, Result};
 use huxflux_pages::{Driver, Pages, Part, Place};
-use huxflux_protocol::{Isolation, Limits, Network};
+use huxflux_protocol::{Isolation, Network, StartTurn};
 use huxflux_sandbox::Rules;
 use serde_json::{Value, json};
 
@@ -11,7 +11,8 @@ use crate::{runner_commands::Tools, runner_limits::hub_of};
 pub(crate) const BROWSER: &str = "browser";
 
 /// `None` if it is turned off. An error says why it doesn't work here.
-pub(crate) async fn pages(tools: &Tools, limits: &Limits) -> Result<Option<Pages>> {
+pub(crate) async fn pages(tools: &Tools, start: &StartTurn) -> Result<Option<Pages>> {
+    let limits = &start.limits;
     if !limits.browser {
         return Ok(None);
     }
@@ -36,7 +37,8 @@ pub(crate) async fn pages(tools: &Tools, limits: &Limits) -> Result<Option<Pages
         _ => limits.network.clone(),
     };
     let rules = Rules { network, hub: hub_of(setup), ..Rules::default() };
-    let pages = Pages::new(place, rules);
+    let session = tools.screens.open(start.workspace, "The agent has no page open.");
+    let pages = Pages::new(place, rules, session);
     pages.check().await?;
     Ok(Some(pages))
 }

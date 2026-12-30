@@ -1,5 +1,6 @@
 //! What the user does by hand in a workspace, next to the agent. Its machine answers, and nothing is saved here.
 
+mod workbench_browser;
 mod workbench_files;
 mod workbench_follow;
 mod workbench_place;
@@ -12,7 +13,8 @@ use utoipa_axum::router::OpenApiRouter;
 
 /// These need an `Extension` with the hub's `Live`.
 pub fn routes() -> OpenApiRouter<Web> {
-    workbench_files::routes()
+    workbench_browser::routes()
+        .merge(workbench_files::routes())
         .merge(workbench_send::routes())
         .merge(workbench_setup::routes())
         .merge(workbench_terminals::routes())

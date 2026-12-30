@@ -6,7 +6,7 @@ The browser that an agent tests web pages with, as planned in [009](../../plans/
 
 | Item | What it does |
 |---|---|
-| `Pages::new` | The browser of one agent. It starts at the first command and ends when this is dropped, or after some time without a command. |
+| `Pages::new` | The browser of one agent, and the `Session` that shows it to the user. It starts at the first command and ends when this is dropped, or after some time without a command. |
 | `Pages::check` | Whether it works on this machine, or else what the user can do |
 | `Pages::lead_to` | Makes `localhost` in pages what runs in the agent's own restricted process |
 | `Pages::call` | Carries out one command, and returns text or a picture |
@@ -42,13 +42,18 @@ Other places, or another driver, go into `settings.json`:
 - **A long page comes in parts** of 8,000 characters.
 - **Its profile is deleted with it.** Two agents never share one.
 
-## For the live picture
+## What the user sees and does
 
-Step 2 in the plan adds a picture that clients can watch, and taking over. These are the places for it:
+The user can watch the browser and take it over from any client, through the hub: see the API in [workbench](../workbench#the-browser-of-the-agent). [`live`](../live) has the rules for who may act.
 
-- The driver can send pictures and take input over a WebSocket in the browser's restricted process. `Restricted::back` is the way in, as it is for `localhost` of an agent.
-- `Pages::open` is a lock that each command holds. Whoever takes over holds it too, so the user and the agent never act at once.
-- `Driver` gets one more entry that says how to start that.
+- **The driver takes the pictures,** as JPEG with at most 10 a second, and only while somebody watches. They and the inputs go over its WebSocket in the browser's restricted process, and `Restricted::back` is the way in. `stream` in `driver.json` says where it is. Without it, everything else works.
+- **Only pictures and addresses are passed on.** The driver also reports what the page logs and what the agent typed, and that ends here. A browser that a page has taken over can still show a false picture or address, like any page can.
+- **What the user types goes only to the browser.** The agent doesn't get it, and it is in no log, event or file of Huxflux.
+- **But the agent uses the same browser afterwards.** It sees the page, with the text in all normal fields, and it is signed in where the user signed in. A password field shows no text, unless the page itself shows it. So sign in only with accounts that this agent may use, and best with one for tests.
+- **After the user had control,** a command of the agent that would change something is refused once, because its numbers belong to the page from before. `look` and the like work, and say that the user was there.
+- **The agent's last action is shown without what it typed.**
+
+Not here yet: opening an address or answering a dialog as the user, files, sound, and copying text out of the page.
 
 ## Tests
 
@@ -58,4 +63,4 @@ Those with a real browser are asked for by name, because not every computer has 
 cargo nextest run --workspace --run-ignored only -E 'package(huxflux-pages) or test(/^browsers?::/)'
 ```
 
-`limits.rs` has a page that tries to reach what it may not, and programs that do so without the browser, as one that broke out would.
+`live.rs` signs in as the user and hands back. `limits.rs` has a page that tries to reach what it may not, and programs that do so without the browser, as one that broke out would.

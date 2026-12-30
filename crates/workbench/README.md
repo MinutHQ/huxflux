@@ -1,6 +1,6 @@
 # workbench
 
-What the user does by hand in a workspace, next to its agent: look at files, use terminals, run the setup script again, commit and push. Agents can't use any of it.
+What the user does by hand in a workspace, next to its agent: look at files, use terminals and the agent's browser, run the setup script again, commit and push. Agents can't use any of it.
 
 **Owns:** no data. The machine of the workspace answers while somebody waits, through `Live` of [machines](../machines/README.md), so nothing here works while it is away (`machine_not_connected`).
 
@@ -17,6 +17,9 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 | `GET terminals/{terminal}/output?after=` | What it prints, as Server-Sent Events. The `id` counts bytes, so a client continues where it was. |
 | `POST terminals/{terminal}/input`, `…/size` | Type, or say how large it is shown |
 | `DELETE terminals/{terminal}` | End it and what runs in it |
+| `GET browser?after=` | The agent's browser: state, address, last action, who has control, and the newest picture |
+| `POST browser/control`, `DELETE browser/control` | Take control, or hand it back |
+| `POST browser/input` | What the user did: mouse, touch, keys or text |
 | `POST commit` | Commits everything that isn't ignored, with a `message` |
 | `POST push` | Sends the line to where the repository came from. Then [`POST /v1/pulls`](../pulls/README.md) opens a pull request. |
 | `POST setup/run` | Runs the setup script of the repository again. [workspaces](../workspaces/README.md) has its state. |
@@ -27,3 +30,16 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 - Requests and Server-Sent Events also work through the relay, where a WebSocket would not.
 - Input isn't repeated by itself: a client sends the next piece when the last one was accepted. If a request fails, nobody knows whether the text arrived, so show that instead of sending it again.
 - The hub asks for the next piece of output only after the client took the last one, so it keeps nothing in memory.
+
+## The browser of the agent
+
+- **Ask, show, ask again.** `GET browser` answers at once the first time, and with `after` when something is new or after 5 seconds. A slow client gets fewer pictures, never old ones. Nobody who asks means no pictures.
+- **Keep asking while you have control,** or it ends after a minute. So control never stays with a phone that lost its connection.
+- **Positions** are in the `width` and `height` of the picture, whatever size it is shown in.
+- **A phone** sends `touch` for fingers and `text` for its keyboard. Enter and Backspace are `key_down` and `key_up`.
+- **States** are `starting`, `running`, `unreachable`, `stopped` and `failed`, with a `reason` to show. If there is none open, ask on: it shows up when the agent opens a page.
+- **Only the user's clients can watch,** because a screen can show private things. Agents can't, and nothing of it is saved.
+- **What the user types never reaches the agent, an event or a log.** The agent does see the page afterwards, and stays signed in there. Apps should say so before somebody types a password. See [pages](../pages#what-the-user-sees-and-does).
+- The codes that a button can explain are `not_in_control`, `screen_busy`, `screen_not_ready` and `too_many_viewers`.
+
+Measured on one computer with real programs, relay and encryption included: 28 ms from a click to the picture that shows it, and 83 ms if the way to the relay and back takes 50 ms. A simple page is 7 KB for each change. One where everything moves is 1 MB a second. With four viewers of such a page, a turn takes 53 ms instead of 51 ms.

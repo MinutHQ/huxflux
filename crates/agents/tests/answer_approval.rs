@@ -79,6 +79,8 @@ async fn an_answer_counts_even_if_nobody_can_be_told() {
     runner.expect::<Value>(REMOVE_WORKSPACE).await;
     assert_eq!(answer(&hub, Caller::User, id, Answer::Approve).await, Ok(()));
     assert_eq!(hub.read(waiting_requests).await, []);
+    let left = hub.read(move |connection| waiting_messages(connection, agent)).await;
+    assert_eq!(left, [], "no message waits forever");
     assert_eq!(runner.pending().await, []);
 }
 

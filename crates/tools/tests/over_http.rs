@@ -69,6 +69,14 @@ async fn old_and_new_clients_find_and_call_the_tools() {
     let (_, done) = ask(&client, "tools/call", call).await;
     assert_eq!(done["content"][0]["text"], format!("{agent} knocked at a"));
 
+    let broken = json!({ "name": "knock", "arguments": { "at": "broken" } });
+    ask(&client, "tools/call", new(broken.clone())).await;
+    let id = hub.read(waiting_requests).await[0].id;
+    hub.write(move |tx| answer_request(tx, Caller::User, id, Answer::Approve)).await.unwrap();
+    let (status, failed) = ask(&client, "tools/call", new(broken)).await;
+    assert_eq!((status, &failed["isError"]), (200, &json!(true)));
+    assert_eq!(failed["content"][0]["text"], "The door is broken.");
+
     let (status, error) = ask(&client, "tools/call", new(json!({ "name": "fly" }))).await;
     assert_eq!((status, &error["code"]), (400, &json!(-32602)));
 }

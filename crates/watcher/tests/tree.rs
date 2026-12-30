@@ -176,9 +176,12 @@ async fn new_rules_apply_when_asked_again() {
         *work.rules.0.lock().unwrap() = vec!["src"];
         work.tree.start_over().await.unwrap();
         work.write("src/deep/file").await;
-        assert!(work.is_quiet().await, "{reach:?}");
-        work.write("out/file").await;
-        work.until("out/file").await;
+        // Events come in order, so nothing about the earlier file can follow this one.
+        work.write("later").await;
+        let seen = work.until("later").await;
+        assert!(!seen.iter().any(|path| path.starts_with("src")), "{reach:?}: {seen:?}");
+        work.write("out/other").await;
+        work.until("out/other").await;
         assert_eq!(work.watcher.folders(), if reach == Reach::Folders { 2 } else { 1 });
     }
 }

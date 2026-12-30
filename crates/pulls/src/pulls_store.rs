@@ -94,17 +94,22 @@ pub(crate) fn pulls(connection: &Connection) -> Result<Vec<PullRecord>> {
     many(connection, "SELECT * FROM pulls ORDER BY id DESC", [], pull_row)
 }
 
+/// Without the details of closed ones, which are long and would be read again and again for nothing.
 pub(crate) fn pulls_in(connection: &Connection, host: &str, repository: &str) -> Result<Vec<PullRecord>> {
-    let sql = "SELECT * FROM pulls WHERE host = ?1 AND repository = ?2 ORDER BY number";
+    let sql = "SELECT id, host, repository, number, summary, read_at_ms, commit_at_ms, wanted, problem,
+                   CASE WHEN summary ->> 'state' IN ('merged', 'closed') THEN NULL ELSE details END AS details
+               FROM pulls WHERE host = ?1 AND repository = ?2 ORDER BY number";
     many(connection, sql, [host, repository], pull_row)
 }
 
+/// Missing details stay as they were saved.
 pub(crate) fn save_pull(connection: &Connection, pull: &PullRecord) -> Result<()> {
     connection
         .prepare_cached(
             "INSERT INTO pulls (id, host, repository, number, summary, details, read_at_ms, commit_at_ms,
                  wanted, problem) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-             ON CONFLICT (id) DO UPDATE SET repository = ?3, summary = ?5, details = ?6, read_at_ms = ?7,
+             ON CONFLICT (id) DO UPDATE SET repository = ?3, summary = ?5,
+                 details = coalesce(?6, details), read_at_ms = ?7,
                  commit_at_ms = ?8, wanted = ?9, problem = ?10",
         )?
         .execute(params![

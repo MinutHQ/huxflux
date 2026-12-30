@@ -15,6 +15,7 @@ huxflux-access = { path = "crates/access" }
 huxflux-agents = { path = "crates/agents" }
 huxflux-files = { path = "crates/files" }
 huxflux-git = { path = "crates/git" }
+huxflux-github = { path = "crates/github" }
 huxflux-harness = { path = "crates/harness" }
 huxflux-hux = { path = "crates/hux" }
 huxflux-hub = { path = "crates/hub" }
@@ -41,7 +42,7 @@ clap = { version = "4", features = ["derive", "env"] }
 fastrand = "2"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4"
-jiff = "0.2"
+jiff = { version = "0.2", features = ["serde"] }
 notify = "9"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream", "system-proxy"] }
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }

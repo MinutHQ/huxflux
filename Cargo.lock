@@ -740,6 +740,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-github"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "fastrand",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-protocol",
+ "huxflux-pulls",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-workspaces",
+ "jiff",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "huxflux-harness"
 version = "0.0.0"
 dependencies = [
@@ -764,6 +793,7 @@ dependencies = [
  "huxflux-access",
  "huxflux-agents",
  "huxflux-files",
+ "huxflux-github",
  "huxflux-kernel",
  "huxflux-machines",
  "huxflux-policy",

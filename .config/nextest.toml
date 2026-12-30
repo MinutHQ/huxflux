@@ -6,3 +6,8 @@ slow-timeout = { period = "10s", terminate-after = 3 }
 fail-fast = false
 # A test that fails now and then is a bug.
 retries = 0
+
+# Thousands of requests, each saved to disk, so a busy computer needs longer.
+[[profile.default.overrides]]
+filter = "test(a_day_with_100_workers)"
+slow-timeout = { period = "30s", terminate-after = 4 }

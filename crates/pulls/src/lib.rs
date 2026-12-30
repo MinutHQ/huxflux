@@ -29,8 +29,15 @@ pub use pulls_queries::{pull, pulls, pulls_of};
 pub use pulls_queue::{PullsService, Queue, Step};
 pub use pulls_reactions::PullsListener;
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "pulls",
-    version: 1,
-    sql: include_str!("../migrations/0001_pulls.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "pulls",
+        version: 1,
+        sql: include_str!("../migrations/0001_pulls.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "pulls",
+        version: 2,
+        sql: include_str!("../migrations/0002_wanted.sql"),
+    },
+];

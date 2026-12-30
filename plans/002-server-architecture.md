@@ -62,6 +62,7 @@ crates/
   agents/            Agents, conversations, turns
   artifacts/         Things agents make for people, stored or live. See 005.
   pulls/             Pull requests, reviews and checks, for any code host
+  github/            GitHub, following the code host standard. Only the hub knows it.
   tasks/             Tasks, dependencies, gates
   projects/          Projects, membership, leader wake-ups
   connections/       Outside agents and services: A2A, requests, triggers
@@ -84,7 +85,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-openartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← artifacts ← pulls ← tasks ← projects ← connections ← hub
+openartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← artifacts ← pulls ← tasks ← projects ← connections ← github ← hub
 ```
 
 `runner`, `harness`, `vcs`, `git`, `watcher` and `live` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.

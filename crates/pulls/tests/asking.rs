@@ -28,7 +28,18 @@ async fn nothing_is_asked_once_everything_is_merged() {
     world.publish(worker, "a", "1").await;
     world.host.put(open(1, "a", "1", &world.clock));
     world.pass(10 * MINUTE).await;
+    let last = comment("c1", "ann", &world.clock);
+    world.host.update(1, |details| details.comments.push(last));
     world.host.close(1, PullState::Merged);
+    world.pass(20 * MINUTE).await;
+    let other = world.worker().await;
+    world.publish(other, "b", "2").await;
+    world.host.put(open(2, "b", "2", &world.clock));
+    world.pass(20 * MINUTE).await;
+    let id = world.id(1).await;
+    let pull = world.hub.read(move |connection| huxflux_pulls::pull(connection, id)).await;
+    assert_eq!(pull.comments.len(), 1, "the user can still read what was said");
+    world.host.close(2, PullState::Merged);
     world.pass(20 * MINUTE).await;
     assert_eq!(world.pull(1).await.summary.unwrap().state, PullState::Merged);
     world.host.requests();

@@ -9,7 +9,12 @@ const MAX_COMMENT_LINES: usize = 3;
 const VAGUE_NAMES: &[&str] = &["utils", "util", "helpers", "common", "misc", "types", "shutdown", "manager"];
 /// The rest asks what a system can do, not which one it is.
 const PRODUCTS: &[&str] = &["git", "github", "gitlab", "jujutsu"];
-const MAY_NAME_PRODUCTS: &[&str] = &["crates/git/", "crates/runner/src/runner_systems.rs"];
+const MAY_NAME_PRODUCTS: &[&str] = &[
+    "crates/git/",
+    "crates/github/",
+    "crates/hub/src/hub_code_hosts.rs",
+    "crates/runner/src/runner_systems.rs",
+];
 const SQL_CALLS: &[&str] = &[".execute(", ".prepare(", ".prepare_cached(", ".query_row(", ".execute_batch("];
 const GLOBAL_STATE: &[&str] = &["static mut ", "LazyLock<", "OnceLock<", "OnceCell<", "thread_local!"];
 

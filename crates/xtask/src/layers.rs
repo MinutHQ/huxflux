@@ -26,6 +26,8 @@ const HUB_SIDE: &[&str] = &[
     "tasks",
     "projects",
     "connections",
+    // Behind the code host standard, so only the hub may know it.
+    "github",
     "hub",
 ];
 

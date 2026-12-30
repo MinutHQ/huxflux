@@ -239,6 +239,8 @@ fn checks_since(pull: &PullRecord, now_ms: i64) -> Option<i64> {
 
 pub(crate) fn publish(tx: &mut Tx<'_>, pull: PullRecord) -> Result<()> {
     let topic = format!("pull:{}", pull.id);
+    // As saved, because closed ones are read without their details.
+    let pull = pulls_store::pull(tx.connection(), pull.id)?.unwrap_or(pull);
     let data = serde_json::to_value(view(tx.connection(), pull)?.pull)?;
     tx.publish(NewEvent { topic, kind: "pull.changed", actor: None, data })
 }

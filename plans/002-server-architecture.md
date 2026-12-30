@@ -465,7 +465,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 - **At a usage limit the user is asked:** change harness, or wait. If they wait, the message stays queued and the worker continues by itself when the limit resets. The time comes from the harness. If it gives none, the user is told and continues by hand.
 - **Going back never loses work.** The state before it is saved first, so it can be undone. Ignored files are left alone.
 - **The relay can't read anything.** Traffic is encrypted between the app and the hub. The official one is hosted like today's proxy. Anyone can host their own, and a private network such as Tailscale works without one.
-- **A notification says only that something needs the user.** The app fetches the content from the hub.
+- **The hub manages [notifications](./004-protocols.md#notifications),** also for phones. Their text is encrypted for the device.
 
 **Not carried over:** Headroom, Wrapped, server icon generation and feedback. Voice belongs in the apps.
 

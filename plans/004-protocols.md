@@ -461,6 +461,20 @@ list(tag)          → every machine we created
 - The cloud account's key stays with the hub and the plugin. It never enters a sandbox.
 - A sandbox gets short-lived Git access, limited to the project's repositories where the Git host supports that.
 
+## Notifications
+
+The hub decides about notifications, so every app behaves the same.
+
+- **What the hub does:** it knows the user's devices, what each wants to hear about, and what waits in "Needs you". It decides whether to notify, whom, and when to take a notification back.
+- **When:** a question, an approval, a failed check, finished work, or a usage limit. The user chooses which, for everything or per worker and project, with quiet hours.
+- **Not twice:** nothing is sent about what the user is looking at. Several things close together become one notification. Once answered on one device, it disappears from the others.
+- **Ways to send are replaceable:** Apple and Google for phones, Web Push for browsers, a plain webhook, and more through plugins. Open desktop apps use the event stream.
+- **Phones need a push service.** Apple and Google accept messages only with a key that belongs to the app's publisher, and that key can't be in an open source hub. The hub sends to the publisher's push service, which passes it on. It runs together with the relay.
+- **Someone who publishes their own app** gives the hub their own key or push service.
+- **The push service can't read the text.** The hub encrypts it for the device, and the app decrypts it before showing it. If that fails, it shows only "Something needs you".
+- **Answering from the notification** goes to the hub with the device's own access, and counts as the user.
+- A device that is removed, or that Apple or Google reports as gone, gets nothing more.
+
 ## Decided against, for now
 
 - **gRPC:** harder to use from a browser or a script, and JSON is fast enough at our scale.

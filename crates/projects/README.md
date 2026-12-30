@@ -28,7 +28,8 @@ A goal with a leader, limits and workers, and how their finished work comes toge
 - **One merge per repository at a time,** of exactly the version that was checked. Conflicts go back to the worker once the project has room for it.
 - **Merges are the leader's,** also when the hub starts them. So the policy and grants of the leader count, with a rule of its own for the project's line.
 - **A leader can't approve its own proposal** or raise its limits, whatever the policy says.
-- **Proposals, used up tokens and missing leaders** are in the list of [attention](../attention).
+- **The goal is reached** when something was done, no task or merge is open, nobody works and the leader has reported. The user is told once. New tasks take it back, and so does a message to the leader or closing. Only the user closes a project.
+- **Proposals, used up tokens, missing leaders and reached goals** are in the list of [attention](../attention).
 - **What workers run on** is decided in [agents](../agents#what-leaders-can-choose). Here are only the tools and the project's own choices.
 - **A new leader gets no grants** of the earlier one, but all news that it had not received.
 

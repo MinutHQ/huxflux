@@ -45,6 +45,11 @@ pub fn finished_tasks(connection: &Connection, before: Option<u32>, limit: u32) 
     records.into_iter().map(|record| describe(connection, record, &BTreeSet::new())).collect()
 }
 
+/// Whether something was done in the project. Tasks that were closed without a result don't count.
+pub fn has_finished_work(connection: &Connection, project: ProjectId) -> Result<bool> {
+    tasks_store::has_done_tasks(connection, project)
+}
+
 pub fn task(connection: &Connection, id: TaskId) -> Result<TaskDetails> {
     let record = find(connection, id)?;
     Ok(TaskDetails {

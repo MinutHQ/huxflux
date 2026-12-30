@@ -12,13 +12,14 @@ use crate::{
 pub fn change_project(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, change: &ProjectChange) -> Result<()> {
     caller.require_user()?;
     let before = find(tx.connection(), id)?;
-    let project = check_content(before.clone().changed(change))?;
+    let mut project = check_content(before.clone().changed(change))?;
     if project == before && change.preset.is_none() && change.gates.is_none() && change.choices.is_none() {
         return Ok(());
     }
     if project.goal != before.goal {
         let text = format!("The user changed the goal of the project: {}", project.goal);
         projects_store::add_news(tx.connection(), id, "goal", &text, Urgency::Now)?;
+        project.reached = None;
     }
     if project.limits() != before.limits() {
         let text = format!("The user changed the limits: {}.", project.limits());

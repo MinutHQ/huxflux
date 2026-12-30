@@ -60,6 +60,7 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, new: NewProject) -> Resul
         proposal: None,
         proposed_at_ms: None,
         warned: None,
+        reached: None,
         created_by: caller.name(),
         created_at_ms: tx.now().as_millisecond(),
     })?;

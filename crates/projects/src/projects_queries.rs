@@ -6,8 +6,9 @@ use huxflux_workspaces::project_lines;
 use rusqlite::Connection;
 
 use crate::{
+    projects_attention::{Attention, needs_attention},
     projects_flow::find,
-    projects_model::{Attention, Project, ProjectRecord, needs_attention},
+    projects_model::{Project, ProjectRecord},
     projects_store,
 };
 
@@ -42,6 +43,7 @@ fn describe(connection: &Connection, record: ProjectRecord) -> Result<Project> {
     merges.extend(projects_store::failed_merges(connection, record.id)?);
     Ok(Project {
         needs_attention: attention(connection, &record)?,
+        reached_at_ms: record.reached.map(|reached| reached.at_ms),
         agents: members(connection, record.id)?.into_iter().map(|(agent, _)| agent).collect(),
         busy_workers: busy_workers(connection, record.id)?,
         used: tokens_of_project(connection, record.id)?,

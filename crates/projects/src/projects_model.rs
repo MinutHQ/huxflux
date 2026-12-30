@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::projects_proposal::Proposal;
+use crate::{projects_attention::Attention, projects_proposal::Proposal, projects_reached::Reached};
 
 const MAX_GOAL: usize = 100_000;
 const MAX_WORKERS: u32 = 100;
@@ -57,19 +57,6 @@ impl ProjectState {
 }
 
 /// Why the user should look at a project.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-// Tasks have a type of this name too, and the description of the API would mix them up.
-#[schema(as = ProjectAttention)]
-pub enum Attention {
-    /// The leader waits for an answer to its proposal.
-    Proposal,
-    /// All tokens are used up, so nothing starts any more.
-    TokensUsedUp,
-    /// The leader's workspace or machine was removed. Choose another one.
-    LeaderGone,
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
 pub struct Project {
     pub id: ProjectId,
@@ -77,6 +64,8 @@ pub struct Project {
     pub goal: String,
     pub state: ProjectState,
     pub needs_attention: Option<Attention>,
+    /// When all tasks were done. Missing while there is work to do.
+    pub reached_at_ms: Option<i64>,
     pub leader: AgentId,
     /// Everyone in it, also those that have ended.
     pub agents: Vec<AgentId>,
@@ -215,6 +204,7 @@ pub(crate) struct ProjectRecord {
     pub(crate) proposal: Option<Proposal>,
     pub(crate) proposed_at_ms: Option<i64>,
     pub(crate) warned: Option<u64>,
+    pub(crate) reached: Option<Reached>,
     pub(crate) created_by: String,
     pub(crate) created_at_ms: i64,
 }
@@ -229,6 +219,11 @@ impl ProjectRecord {
             preset: change.preset.or(self.preset),
             ..self
         }
+    }
+
+    /// The user has reacted to what it has reached.
+    pub(crate) fn seen(&self) -> Option<Reached> {
+        self.reached.map(|reached| Reached { is_seen: true, ..reached })
     }
 
     /// The limits in words, for the leader.
@@ -275,38 +270,15 @@ pub(crate) fn check_limits(workers: Option<u32>, tokens: Option<u64>) -> Result<
     Err(Error::invalid("invalid_limits", text))
 }
 
-pub(crate) fn needs_attention(
-    record: &ProjectRecord,
-    used: Tokens,
-    leader_is_active: bool,
-) -> Option<Attention> {
-    if record.state == ProjectState::Closed {
-        None
-    } else if !leader_is_active {
-        Some(Attention::LeaderGone)
-    } else if record.proposal.is_some() {
-        Some(Attention::Proposal)
-    } else if record.tokens.is_some_and(|most| used.new >= most) {
-        Some(Attention::TokensUsedUp)
-    } else {
-        None
-    }
-}
-
-/// While there is still enough left to finish something or ask for more.
-pub(crate) fn runs_low(used: Tokens, most: u64) -> bool {
-    used.new >= most / 5 * 4
-}
-
 pub(crate) fn project_not_found() -> Error {
     Error::not_found("project_not_found", "There is no such project.")
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn record() -> ProjectRecord {
+    pub(crate) fn record() -> ProjectRecord {
         ProjectRecord {
             id: ProjectId::generate(),
             name: "Dark mode".into(),
@@ -319,6 +291,7 @@ mod tests {
             proposal: None,
             proposed_at_ms: None,
             warned: None,
+            reached: None,
             created_by: "user".into(),
             created_at_ms: 0,
         }
@@ -337,24 +310,6 @@ mod tests {
                 ProjectState::ALL.into_iter().filter(|state| from.can_become(*state)).collect();
             assert_eq!(found, to, "{from:?}");
         }
-    }
-
-    #[test]
-    fn a_project_says_what_it_needs_from_the_user() {
-        let used = |new| Tokens { new, cached: 1000 };
-        let proposal =
-            Proposal { name: "x".into(), goal: "y".into(), workers: 1, tokens: None, uses: Vec::new() };
-        let proposed = ProjectRecord { proposal: Some(proposal), ..record() };
-        for (record, tokens, active, expected) in [
-            (record(), 99, true, None),
-            (record(), 100, true, Some(Attention::TokensUsedUp)),
-            (proposed.clone(), 100, true, Some(Attention::Proposal)),
-            (proposed.clone(), 0, false, Some(Attention::LeaderGone)),
-            (ProjectRecord { state: ProjectState::Closed, ..proposed }, 100, false, None),
-        ] {
-            assert_eq!(needs_attention(&record, used(tokens), active), expected, "{record:?}");
-        }
-        assert!(!runs_low(used(79), 100) && runs_low(used(80), 100));
     }
 
     #[test]

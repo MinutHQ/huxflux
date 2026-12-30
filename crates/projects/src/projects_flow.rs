@@ -30,18 +30,16 @@ pub(crate) fn led_by(connection: &Connection, caller: Caller) -> Result<(Project
     found.ok_or_else(|| Error::denied("leaders_only", "Only the leader of a project can do this."))
 }
 
-/// The only way a project changes. Its agents feel new limits at once.
-pub(crate) fn save(
+pub(crate) fn publish(
     tx: &mut Tx<'_>,
-    caller: Caller,
+    by: Option<Caller>,
     project: &ProjectRecord,
     kind: &'static str,
 ) -> Result<()> {
-    projects_store::save_project(tx.connection(), project)?;
     tx.publish(NewEvent {
         topic: format!("project:{}", project.id),
         kind,
-        actor: Some(caller.name()),
+        actor: by.map(Caller::name),
         data: serde_json::json!({
             "id": project.id,
             "name": project.name,
@@ -49,7 +47,18 @@ pub(crate) fn save(
             "leader": project.leader,
             "has_proposal": project.proposal.is_some(),
         }),
-    })?;
+    })
+}
+
+/// The only way that someone changes a project. Its agents feel new limits at once.
+pub(crate) fn save(
+    tx: &mut Tx<'_>,
+    caller: Caller,
+    project: &ProjectRecord,
+    kind: &'static str,
+) -> Result<()> {
+    projects_store::save_project(tx.connection(), project)?;
+    publish(tx, Some(caller), project, kind)?;
     let limits = Limits {
         workers: if project.state == ProjectState::Draft { Some(0) } else { project.workers },
         tokens: project.tokens,

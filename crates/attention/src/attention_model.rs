@@ -35,10 +35,12 @@ pub enum Kind {
     Stuck,
     /// A pull request needs someone, and no worker takes care of it.
     PullRequest,
+    /// Everything in a project is done. Only the user closes it.
+    GoalReached,
 }
 
 impl Kind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Approval,
         Self::Question,
         Self::Proposal,
@@ -51,6 +53,7 @@ impl Kind {
         Self::Review,
         Self::Stuck,
         Self::PullRequest,
+        Self::GoalReached,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -67,6 +70,7 @@ impl Kind {
             Self::Review => "review",
             Self::Stuck => "stuck",
             Self::PullRequest => "pull_request",
+            Self::GoalReached => "goal_reached",
         }
     }
 }

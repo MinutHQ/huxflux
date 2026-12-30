@@ -7205,7 +7205,8 @@
           "repository",
           "review",
           "stuck",
-          "pull_request"
+          "pull_request",
+          "goal_reached"
         ]
       },
       "Network": {
@@ -8287,6 +8288,7 @@
       },
       "Project": {
         "type": "object",
+        "description": "Why the user should look at a project.",
         "required": [
           "id",
           "name",
@@ -8401,6 +8403,14 @@
             ],
             "format": "int64"
           },
+          "reached_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When all tasks were done. Missing while there is work to do."
+          },
           "state": {
             "$ref": "#/components/schemas/ProjectState"
           },
@@ -8429,11 +8439,11 @@
       },
       "ProjectAttention": {
         "type": "string",
-        "description": "Why the user should look at a project.",
         "enum": [
           "proposal",
           "tokens_used_up",
-          "leader_gone"
+          "leader_gone",
+          "goal_reached"
         ]
       },
       "ProjectChange": {
@@ -10436,6 +10446,7 @@
         "properties": {
           "data": {
             "type": "object",
+            "description": "Why the user should look at a project.",
             "required": [
               "id",
               "name",
@@ -10549,6 +10560,14 @@
                   "null"
                 ],
                 "format": "int64"
+              },
+              "reached_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "When all tasks were done. Missing while there is work to do."
               },
               "state": {
                 "$ref": "#/components/schemas/ProjectState"
@@ -11701,6 +11720,7 @@
             "type": "array",
             "items": {
               "type": "object",
+              "description": "Why the user should look at a project.",
               "required": [
                 "id",
                 "name",
@@ -11814,6 +11834,14 @@
                     "null"
                   ],
                   "format": "int64"
+                },
+                "reached_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "When all tasks were done. Missing while there is work to do."
                 },
                 "state": {
                   "$ref": "#/components/schemas/ProjectState"

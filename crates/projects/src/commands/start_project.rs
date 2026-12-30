@@ -53,6 +53,7 @@ pub fn start_project(
         proposal: (!at_once).then_some(proposal),
         proposed_at_ms: Some(now),
         warned: None,
+        reached: None,
         created_by: caller.name(),
         created_at_ms: now,
     };

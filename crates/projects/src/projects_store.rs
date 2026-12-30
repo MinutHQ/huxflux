@@ -4,7 +4,10 @@ use huxflux_kernel::{AgentId, EntryId, MergeId, ProjectId, Result, TaskId};
 use huxflux_policy::Preset;
 use rusqlite::{Connection, OptionalExtension, Params, Row, params, types::Type};
 
-use crate::projects_model::{ProjectMerge, ProjectMergeState, ProjectRecord, ProjectState};
+use crate::{
+    projects_model::{ProjectMerge, ProjectMergeState, ProjectRecord, ProjectState},
+    projects_reached::Reached,
+};
 
 /// Failed merges that are still shown.
 const SHOWN: u32 = 20;
@@ -83,6 +86,10 @@ fn project_row(row: &Row<'_>) -> rusqlite::Result<ProjectRecord> {
         proposal: proposal.map(|text| serde_json::from_str(&text)).transpose().map_err(broken)?,
         proposed_at_ms: row.get("proposed_at_ms")?,
         warned: row.get("warned")?,
+        reached: match row.get("reached_at_ms")? {
+            Some(at_ms) => Some(Reached { at_ms, is_seen: row.get("reached_seen")? }),
+            None => None,
+        },
         created_by: row.get("created_by")?,
         created_at_ms: row.get("created_at_ms")?,
     })
@@ -108,10 +115,11 @@ pub(crate) fn save_project(connection: &Connection, project: &ProjectRecord) -> 
     connection
         .prepare_cached(
             "INSERT INTO projects (id, name, goal, state, leader, workers, tokens, preset, proposal, warned,
-                 created_by, created_at_ms, proposed_at_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+                 created_by, created_at_ms, proposed_at_ms, reached_at_ms, reached_seen)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
              ON CONFLICT (id) DO UPDATE SET name = ?2, goal = ?3, state = ?4, leader = ?5, workers = ?6,
-                 tokens = ?7, preset = ?8, proposal = ?9, warned = ?10, proposed_at_ms = ?13",
+                 tokens = ?7, preset = ?8, proposal = ?9, warned = ?10, proposed_at_ms = ?13,
+                 reached_at_ms = ?14, reached_seen = ?15",
         )?
         .execute(params![
             project.id.to_string(),
@@ -127,6 +135,8 @@ pub(crate) fn save_project(connection: &Connection, project: &ProjectRecord) -> 
             project.created_by,
             project.created_at_ms,
             project.proposed_at_ms,
+            project.reached.map(|reached| reached.at_ms),
+            project.reached.is_some_and(|reached| reached.is_seen),
         ])?;
     Ok(())
 }
@@ -233,7 +243,10 @@ pub(crate) fn open_merges(connection: &Connection, project: ProjectId) -> Result
 }
 
 pub(crate) fn failed_merges(connection: &Connection, project: ProjectId) -> Result<Vec<MergeRecord>> {
-    let sql = "SELECT * FROM projects_merges WHERE project = ?1 AND state = 'not_merged'
+    // Newer work on the same task takes its place.
+    let sql = "SELECT * FROM projects_merges AS this WHERE project = ?1 AND state = 'not_merged'
+               AND NOT EXISTS (SELECT 1 FROM projects_merges AS newer WHERE newer.task = this.task
+                   AND newer.id > this.id)
                ORDER BY id DESC LIMIT ?2";
     many(connection, sql, params![project.to_string(), SHOWN], merge_row)
 }

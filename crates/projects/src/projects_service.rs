@@ -5,6 +5,7 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
+    projects_reached::notice_reached,
     projects_reactions::{catch_up, matters, react, tell_leaders},
     projects_store,
 };
@@ -104,7 +105,15 @@ impl ProjectsService {
     }
 
     async fn tell_leaders(&self, now: &mut Position) -> anyhow::Result<()> {
-        now.has_waiting_news = self.store.write(tell_leaders).await.map_err(|error| failed(&error))?;
+        now.has_waiting_news = self
+            .store
+            .write(|tx| {
+                let waits = tell_leaders(tx)?;
+                notice_reached(tx)?;
+                Ok(waits)
+            })
+            .await
+            .map_err(|error| failed(&error))?;
         Ok(())
     }
 

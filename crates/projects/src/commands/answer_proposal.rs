@@ -29,7 +29,7 @@ pub fn answer_proposal(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, answer: P
             let state =
                 if approved.state == ProjectState::Draft { ProjectState::Active } else { approved.state };
             set_rules(tx, caller, id, &change)?;
-            let approved = check_content(ProjectRecord { state, proposal: None, ..approved })?;
+            let approved = check_content(ProjectRecord { state, proposal: None, reached: None, ..approved })?;
             let goal = if approved.goal == goal.trim() {
                 String::new()
             } else {

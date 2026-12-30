@@ -120,6 +120,11 @@ pub(crate) fn finished(connection: &Connection, before: Option<u32>, limit: u32)
     many(connection, &sql, params![before, limit], task_row)
 }
 
+pub(crate) fn has_done_tasks(connection: &Connection, project: ProjectId) -> Result<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM tasks WHERE project = ?1 AND stage = 'done')";
+    Ok(connection.prepare_cached(sql)?.query_row([project.to_string()], |row| row.get(0))?)
+}
+
 /// Puts it at the end of the board, and returns its number.
 pub(crate) fn add_task(connection: &Connection, task: &TaskRecord) -> Result<u32> {
     connection.execute(

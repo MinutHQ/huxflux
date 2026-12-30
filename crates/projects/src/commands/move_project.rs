@@ -25,7 +25,8 @@ pub fn move_project(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, to: ProjectS
     }
     let is_answered = matches!((project.state, to), (ProjectState::Draft, _) | (_, ProjectState::Closed));
     let proposal = project.proposal.clone().filter(|_| !is_answered);
-    save(tx, caller, &ProjectRecord { state: to, proposal, ..project }, "project.changed")?;
+    let reached = if to == ProjectState::Closed { project.seen() } else { project.reached };
+    save(tx, caller, &ProjectRecord { state: to, proposal, reached, ..project }, "project.changed")?;
     if to == ProjectState::Closed {
         for (member, _) in members(tx.connection(), id)? {
             // One that is queued has not started, and waits with its message.

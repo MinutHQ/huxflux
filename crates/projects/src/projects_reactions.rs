@@ -15,9 +15,11 @@ use huxflux_workspaces::merges;
 use serde_json::Value;
 
 use crate::{
+    projects_attention::runs_low,
     projects_merging::{about, add, checked_work, go_on_merging, merge_ended},
-    projects_model::{ProjectState, runs_low},
+    projects_model::ProjectState,
     projects_news::{quote, tell_leader},
+    projects_reached,
     projects_store::{self, Urgency},
 };
 
@@ -45,6 +47,7 @@ pub(crate) fn matters(event: &Event) -> bool {
         "task.changed" => field::<ProjectId>(event, "project").is_some() && has_changed(event, "stage"),
         "turn.changed" => matches!(state, "finished" | "failed" | "stopped"),
         "message.changed" => state != "waiting",
+        "message.sent" => event.actor.as_deref() == Some("user"),
         "workspace.merge_changed" => state != "merging",
         // It may be open again, with news that has waited.
         "approval.answered" | "project.changed" => true,
@@ -60,6 +63,10 @@ pub(crate) fn react(tx: &mut Tx<'_>, event: &Event) -> Result<()> {
             None => None,
         },
         "message.changed" => message_changed(tx, event)?,
+        "message.sent" => match subject(event) {
+            Some(agent) => user_wrote(tx, agent)?,
+            None => None,
+        },
         "workspace.merge_changed" => merge_changed(tx, event)?,
         "agent.tokens_used" => match field(event, "project") {
             Some(project) => tokens_used(tx, project)?,
@@ -186,6 +193,13 @@ fn stopped_news(
     }
 }
 
+fn user_wrote(tx: &mut Tx<'_>, to: AgentId) -> Result<Option<ProjectId>> {
+    if let Some(project) = projects_store::led_by(tx.connection(), to)? {
+        projects_reached::seen(tx, &project)?;
+    }
+    Ok(None)
+}
+
 /// News counts as told once the leader has received it, and not when it was sent.
 fn message_changed(tx: &mut Tx<'_>, event: &Event) -> Result<Option<ProjectId>> {
     let Some(leader) = subject::<AgentId>(event) else { return Ok(None) };
@@ -292,6 +306,7 @@ mod tests {
             ("entry.text", json!({}), false),
             ("turn.changed", json!({ "state": "working" }), false),
             ("turn.changed", json!({ "state": "failed" }), true),
+            ("message.sent", json!({}), false),
             ("task.changed", json!({ "project": project, "changed": ["title"] }), false),
             ("task.changed", json!({ "project": project, "changed": ["stage"] }), true),
             ("task.changed", json!({ "project": null, "changed": ["stage"] }), false),

@@ -9,6 +9,7 @@ mod commands {
     pub(crate) mod set_leader;
     pub(crate) mod start_project;
 }
+mod projects_attention;
 mod projects_flow;
 mod projects_http;
 mod projects_merging;
@@ -16,6 +17,7 @@ mod projects_model;
 mod projects_news;
 mod projects_proposal;
 mod projects_queries;
+mod projects_reached;
 mod projects_reactions;
 mod projects_service;
 mod projects_store;
@@ -31,9 +33,10 @@ pub use commands::{
     set_leader::set_leader,
     start_project::start_project,
 };
+pub use projects_attention::Attention;
 pub use projects_http::routes;
 pub use projects_model::{
-    Attention, NewLeader, NewProject, Project, ProjectChange, ProjectLeader, ProjectMerge, ProjectMergeState,
+    NewLeader, NewProject, Project, ProjectChange, ProjectLeader, ProjectMerge, ProjectMergeState,
     ProjectState,
 };
 pub use projects_proposal::{PlannedUse, Proposal, ProposalAnswer};
@@ -51,5 +54,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "projects",
         version: 2,
         sql: include_str!("../migrations/0002_patient_news.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "projects",
+        version: 3,
+        sql: include_str!("../migrations/0003_reached.sql"),
     },
 ];

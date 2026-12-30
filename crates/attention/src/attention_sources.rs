@@ -118,6 +118,10 @@ fn work(connection: &Connection) -> Result<Vec<Need>> {
     Ok(needs)
 }
 
+const REACHED: &str = "All its tasks are done. Look at the result, then close it or say what comes next.";
+const REACHED_BUT_NOT_MERGED: &str =
+    "All its tasks are done, but not all work could be merged. Look at the result.";
+
 /// What a project needs, besides its agents and tasks.
 fn led_work(connection: &Connection) -> Result<Vec<Need>> {
     let mut needs = Vec::new();
@@ -134,6 +138,11 @@ fn led_work(connection: &Connection) -> Result<Vec<Need>> {
             }
             Some(huxflux_projects::Attention::LeaderGone) => {
                 (Kind::Stuck, project.leader.to_string(), "Its leader was removed.", "/leader")
+            }
+            Some(huxflux_projects::Attention::GoalReached) => {
+                let is_merged = project.merges.is_empty();
+                let text = if is_merged { REACHED } else { REACHED_BUT_NOT_MERGED };
+                (Kind::GoalReached, project.reached_at_ms.unwrap_or_default().to_string(), text, "/state")
             }
             None => continue,
         };

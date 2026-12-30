@@ -1,7 +1,5 @@
 //! One question to a model, away from every conversation.
 
-use std::path::PathBuf;
-
 use huxflux_kernel::{Error, Result, find_setting};
 use serde_json::Value;
 
@@ -21,10 +19,10 @@ pub struct Answer {
     pub tokens: Option<u64>,
 }
 
-/// Starts a program for this question only, in an empty `folder`. Without a `model`, its small one is used. Never
+/// Starts a program for this question only, in an empty folder. Without a `model`, its small one is used. Never
 /// falls back to another model, which could cost far more.
-pub async fn ask(harness: &Harness, folder: PathBuf, model: Option<&str>, question: &str) -> Result<Answer> {
-    let start = Start { folder, for_question: true, ..Start::default() };
+pub async fn ask(harness: &Harness, start: Start, model: Option<&str>, question: &str) -> Result<Answer> {
+    let start = Start { for_question: true, ..start };
     let (session, mut outputs) = Session::start(harness, start).await?;
     let settings = session.settings();
     let model = match model {

@@ -54,6 +54,7 @@ fn described(task: &TaskRecord, new: NewWorker) -> NewAgent {
         base: new.base,
         project: task.project,
         direct: false,
+        access: new.access,
         settings: new.settings,
     }
 }

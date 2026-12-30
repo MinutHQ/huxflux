@@ -1,4 +1,4 @@
-use huxflux_agents::agent;
+use huxflux_agents::{agent, reach};
 use huxflux_kernel::{Error, Result, TaskId};
 use huxflux_machines::send_command;
 use huxflux_policy::Caller;
@@ -32,7 +32,11 @@ pub fn check_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId) -> Result<()> {
         _ => task.fields.gates.clone(),
     };
     // Also without any command, because the review is of exactly one revision.
-    let run = RunGates { workspace: worker.workspace, gates: commands(&gates) };
+    let run = RunGates {
+        workspace: worker.workspace,
+        gates: commands(&gates),
+        limits: reach(tx.connection(), worker.id)?,
+    };
     let command = send_command(tx, worker.machine, RUN_GATES, serde_json::to_value(run)?)?;
     let last = tasks_store::last_check(tx.connection(), id)?;
     let record = CheckRecord {

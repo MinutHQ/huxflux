@@ -90,6 +90,8 @@ ids! {
     ProjectId = "prj";
     /// Extra permission the user gave an agent in conversation.
     GrantId = "grt";
+    /// A named set of limits for agents.
+    ProfileId = "prf";
     MachineId = "mch";
     RepositoryId = "rep";
     WorkspaceId = "wsp";

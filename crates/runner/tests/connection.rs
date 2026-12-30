@@ -5,10 +5,10 @@ use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 use crate::support::{Process, SOON, git, repository, setup};
 use huxflux_kernel::{AgentId, CommandId, EntryId, RepositoryId, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
-    AGENT_TOKEN, COMMAND_DONE, COMMAND_FAILED, HARNESSES, Hello, HubMessage, Input, KnownHarnesses,
-    PREPARE_WORKSPACE, PrepareWorkspace, RUNNING, RepositorySource, RunnerCommand, RunnerEvent,
-    RunnerMessage, Running, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn, StopTurn, TURN_ENDED,
-    WORKSPACE_LINE, WorkspaceLine, WorkspacePrepared,
+    AGENT_TOKEN, ASK, Ask, COMMAND_DONE, COMMAND_FAILED, Failure, HARNESSES, Hello, HubMessage, Input,
+    KnownHarnesses, Limits, PREPARE_WORKSPACE, PrepareWorkspace, RUNNING, RepositorySource, RunnerCommand,
+    RunnerEvent, RunnerMessage, Running, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn, StopTurn,
+    TURN_ENDED, WORKSPACE_LINE, WorkspaceLine, WorkspacePrepared,
 };
 use huxflux_runner::{Channel, Ended, Runner, Setup, Timing};
 use serde::Serialize;
@@ -91,6 +91,7 @@ fn start_turn(folder: &TempDir, text: &str) -> StartTurn {
         settings: BTreeMap::new(),
         tools: Vec::new(),
         message: Input { id: EntryId::generate(), text: text.into(), files: Vec::new() },
+        limits: Limits::as_you(),
     }
 }
 
@@ -128,21 +129,21 @@ async fn a_repeated_command_is_done_once_and_events_are_kept_until_saved() {
     assert!(hello.newest_event >= end.seq);
     link.command(id, START_TURN, &start).await;
     let mut seen = Vec::new();
-    while seen.len() < 7 {
+    while seen.len() < 8 {
         seen.push(link.event().await);
     }
     let numbers: Vec<_> = seen.iter().map(|event| event.seq).collect();
-    assert_eq!(numbers, [1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(numbers, [1, 2, 3, 4, 5, 6, 7, 8]);
     assert_eq!(seen.iter().filter(|event| event.kind == COMMAND_DONE).count(), 1);
-    assert_eq!(seen[6].kind, RUNNING, "after what happened before it");
-    link.say(HubMessage::Ack { last_event: 7 }).await;
+    assert_eq!(seen[7].kind, RUNNING, "after what happened before it");
+    link.say(HubMessage::Ack { last_event: 8 }).await;
     drop(link);
 
     process.end().await;
     let process = Process::start(setup(home.path(), ""));
-    let (mut link, after) = Link::greet(&process.runner, 7).await;
+    let (mut link, after) = Link::greet(&process.runner, 8).await;
     assert_eq!(after.spool, hello.spool);
-    assert!(link.event().await.seq > 7, "numbers are never used again");
+    assert!(link.event().await.seq > 8, "numbers are never used again");
 }
 
 #[tokio::test]
@@ -323,5 +324,21 @@ async fn a_program_starts_only_when_the_hub_knows_its_token() {
             link.say(HubMessage::Ack { last_event: told.seq }).await;
             assert_eq!(link.next(COMMAND_DONE).await.command, Some(command));
         }
+    }
+}
+
+#[tokio::test]
+async fn nothing_runs_with_fewer_limits_than_asked_for() {
+    let home = TempDir::new().unwrap();
+    let process = Process::start(setup(home.path(), ""));
+    let (mut link, _) = Link::greet(&process.runner, 0).await;
+    let limits = Limits::default();
+    let ask = Ask { harness: "fake".into(), model: None, text: "say x".into(), limits: limits.clone() };
+    link.command(CommandId::generate(), ASK, &ask).await;
+    link.command(CommandId::generate(), START_TURN, &StartTurn { limits, ..start_turn(&home, "say x") })
+        .await;
+    for _ in 0..2 {
+        let refused: Failure = link.next(COMMAND_FAILED).await.content().unwrap();
+        assert_eq!(refused.code, "limits_unavailable");
     }
 }

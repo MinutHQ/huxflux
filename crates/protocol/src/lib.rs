@@ -1,6 +1,8 @@
 //! Public message types. No logic and no I/O, so any client could be generated from this crate.
 
 mod event;
+mod host;
+mod limits;
 mod runner;
 mod runner_changes;
 mod runner_gates;
@@ -9,6 +11,8 @@ mod runner_saves;
 mod runner_work;
 
 pub use event::Event;
+pub use host::{Host, plain_name};
+pub use limits::{ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network};
 pub use runner::{
     COMMAND_DONE, COMMAND_FAILED, Hello, HubMessage, PROTOCOL_VERSION, RunnerCommand, RunnerEvent,
     RunnerMessage,

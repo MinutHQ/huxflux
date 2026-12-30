@@ -1,10 +1,11 @@
 //! An agent's program: how it starts, with which settings and with which tools.
 
-use std::{collections::BTreeMap, pin::pin, sync::Arc};
+use std::{collections::BTreeMap, path::PathBuf, pin::pin, sync::Arc};
 
 use huxflux_harness::{Harness, Message, Output, Session, Start, ToolServer, ToolsAs};
 use huxflux_kernel::Result;
-use huxflux_protocol::StartTurn;
+use huxflux_protocol::{Limits, StartTurn};
+use huxflux_sandbox::Ready;
 use serde_json::Value;
 use tokio::{fs, sync::mpsc};
 
@@ -12,6 +13,7 @@ use crate::{
     runner_commands::Tools,
     runner_files::files_folder,
     runner_hux::{HINT, Socket, takes_hint},
+    runner_limits::Spot,
     runner_tools::tool_server,
 };
 
@@ -30,6 +32,9 @@ pub(crate) struct Program {
     /// Open while the agent uses its tools as commands.
     commands: Option<Socket>,
     knows_commands: bool,
+    limits: Limits,
+    /// What a program with limits reaches outside. It ends with the program.
+    _connections: Option<Ready>,
 }
 
 impl Program {
@@ -45,14 +50,22 @@ impl Program {
         // Also when it is still empty, because a program can't be told about it later.
         let files = files_folder(&tools.setup.home, start.workspace);
         fs::create_dir_all(&files).await?;
-        let options = Start {
-            folder: start.folder.clone().into(),
-            more_folders: vec![files],
-            session: start.session.clone(),
-            fork_at: start.fork_at.clone(),
-            tools: server,
-            for_question: false,
+        let folder = PathBuf::from(&start.folder);
+        let place = Spot {
+            name: &start.workspace.to_string(),
+            folder: &folder,
+            notes: Some(tools.setup.home.join("notes").join(start.workspace.to_string())),
+            more_folders: vec![files.clone()],
         };
+        let (mut launch, mut connections) = (None, None);
+        if let Some(limited) = tools.limit_harness(&harness, &start.limits, place, server.clone()).await? {
+            (launch, server, connections) = (Some(limited.launch), limited.tools, Some(limited.keep));
+        }
+        let more_folders = vec![files];
+        let session = start.session.clone();
+        let fork_at = start.fork_at.clone();
+        let options =
+            Start { folder, more_folders, session, fork_at, tools: server, for_question: false, launch };
         let (session, outputs) = Session::start(&harness, options).await?;
         if gets_server && session.takes_tools() {
             commands = None;
@@ -72,6 +85,8 @@ impl Program {
             title: None,
             commands,
             knows_commands: false,
+            limits: start.limits.clone(),
+            _connections: connections,
         })
     }
 
@@ -81,6 +96,7 @@ impl Program {
             && self.folder == start.folder
             && self.tools == start.tools
             && start.fork_at.is_none()
+            && self.limits == start.limits
             && Some(self.session.id()) == start.session.as_deref()
             // Only a new program goes back to what the harness itself would choose.
             && self.settings.keys().all(|name| start.settings.contains_key(name))

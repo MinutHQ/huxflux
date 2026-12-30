@@ -36,7 +36,7 @@ impl Computer {
         let home = TempDir::new().unwrap();
         let fake = json!({
             "name": "fake", "title": "Fake", "arguments": ARGUMENTS, "environment": { SWITCH: quirks },
-            "program": std::env::current_exe().unwrap(),
+            "program": std::env::current_exe().unwrap(), "needs": {},
         });
         write_settings(home.path(), &json!({ "harnesses": [fake] })).await;
         // Free a moment ago, and the hub needs the same one again after a restart.
@@ -69,7 +69,10 @@ impl Computer {
             }
         };
         timeout(SOON, answers).await.expect("the hub should answer");
-        Client::new(&url, Some(tokio::fs::read_to_string(token).await.unwrap()))
+        let client = Client::new(&url, Some(tokio::fs::read_to_string(token).await.unwrap()));
+        // Most tests look at what an agent does to this computer.
+        client.post("/v1/access", &json!({ "scope": "default", "access": { "isolation": "as_you" } })).await;
+        client
     }
 }
 

@@ -9,6 +9,77 @@
     "version": "0.0.0"
   },
   "paths": {
+    "/v1/access": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Get how agents are limited by default or in a project. Each agent has its own address for this.",
+        "operationId": "get_access",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "description": "Without it, the default.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_AccessInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Choose how agents are limited: by default, in a project, or one agent. Applies from their next turn on.",
+        "operationId": "choose_access",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents": {
       "get": {
         "tags": [
@@ -100,6 +171,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Snapshot_Agent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/access": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get what the agent can reach on its machine, in plain words too.",
+        "operationId": "get_access",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_AccessInfo"
                 }
               }
             }
@@ -1976,6 +2087,146 @@
         }
       }
     },
+    "/v1/profiles": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "summary": "List the profiles: what an agent with limits can reach.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Profile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Add a profile.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_ProfileId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/{id}": {
+      "put": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Change a profile, for everyone who has it.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProfileId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Delete a profile that nobody has.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProfileId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects": {
       "get": {
         "tags": [
@@ -3701,6 +3952,62 @@
   },
   "components": {
     "schemas": {
+      "Access": {
+        "type": "object",
+        "description": "How an agent is limited, and what it can reach then.",
+        "required": [
+          "isolation"
+        ],
+        "properties": {
+          "isolation": {
+            "$ref": "#/components/schemas/Isolation"
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProfileId",
+                "description": "Without one, the built-in one. Without limits, it has no effect."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AccessInfo": {
+        "type": "object",
+        "description": "What applies in a scope, and where that comes from.",
+        "required": [
+          "applies",
+          "meaning"
+        ],
+        "properties": {
+          "applies": {
+            "$ref": "#/components/schemas/Access",
+            "description": "What applies now."
+          },
+          "chosen": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Access",
+                "description": "What was chosen for exactly this scope."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meaning": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What that means, for people. One sentence each."
+          }
+        }
+      },
       "Action": {
         "type": "string",
         "enum": [
@@ -4366,6 +4673,28 @@
           }
         }
       },
+      "ChooseAccess": {
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "properties": {
+          "access": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Access",
+                "description": "Without it, what was chosen in this scope is removed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        }
+      },
       "ChoosePreset": {
         "type": "object",
         "required": [
@@ -4601,6 +4930,19 @@
           "id": {
             "type": "string",
             "pattern": "^mrg_[0-9a-f]{32}$"
+          }
+        }
+      },
+      "Created_ProfileId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^prf_[0-9a-f]{32}$"
           }
         }
       },
@@ -5010,6 +5352,39 @@
           "stranger"
         ]
       },
+      "Host": {
+        "type": "string",
+        "examples": [
+          "*.example.com"
+        ]
+      },
+      "Isolation": {
+        "type": "string",
+        "enum": [
+          "as_you",
+          "restricted",
+          "local_sandbox",
+          "cloud_sandbox"
+        ]
+      },
+      "IsolationWay": {
+        "type": "object",
+        "required": [
+          "isolation"
+        ],
+        "properties": {
+          "isolation": {
+            "$ref": "#/components/schemas/Isolation"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it doesn't work there, and what to do about that. Missing if it works."
+          }
+        }
+      },
       "KnownHarness": {
         "type": "object",
         "required": [
@@ -5102,7 +5477,8 @@
           "id",
           "name",
           "connected",
-          "harnesses"
+          "harnesses",
+          "isolation"
         ],
         "properties": {
           "connected": {
@@ -5117,6 +5493,13 @@
           },
           "id": {
             "$ref": "#/components/schemas/MachineId"
+          },
+          "isolation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IsolationWay"
+            },
+            "description": "The ways to limit agents there, and what is missing for those that don't work."
           },
           "last_seen_at_ms": {
             "type": [
@@ -5594,6 +5977,38 @@
           "pull_request"
         ]
       },
+      "Network": {
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": [
+              "nothing"
+            ]
+          },
+          {
+            "type": "object",
+            "required": [
+              "hosts"
+            ],
+            "properties": {
+              "hosts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Host"
+                }
+              }
+            }
+          },
+          {
+            "type": "string",
+            "description": "The internet. Places in the user's own network are still closed.",
+            "enum": [
+              "everything"
+            ]
+          }
+        ],
+        "description": "The harness's own service can always be reached, or it could not work."
+      },
       "NewAgent": {
         "type": "object",
         "required": [
@@ -5601,6 +6016,17 @@
           "machine"
         ],
         "properties": {
+          "access": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Access",
+                "description": "How it is limited. Without it, as its project or the default says. An agent can't give more than it has."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "base": {
             "type": [
               "string",
@@ -5885,6 +6311,17 @@
           "leader"
         ],
         "properties": {
+          "access": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Access",
+                "description": "What its agents can reach. Without it, your default applies."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "choices": {
             "$ref": "#/components/schemas/Choices",
             "description": "Which harnesses and models its workers can have."
@@ -6011,6 +6448,17 @@
           "machine"
         ],
         "properties": {
+          "access": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Access",
+                "description": "What it can reach, as when starting an agent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "base": {
             "type": [
               "string",
@@ -6413,6 +6861,73 @@
             "description": "For people."
           }
         }
+      },
+      "Profile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProfileContent"
+          },
+          {
+            "type": "object",
+            "required": [
+              "meaning"
+            ],
+            "properties": {
+              "id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProfileId",
+                    "description": "Missing for the built-in one, which can't be changed."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "meaning": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What it means, for people. One sentence each."
+              }
+            }
+          }
+        ]
+      },
+      "ProfileContent": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "change": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Folders that it can also change."
+          },
+          "name": {
+            "type": "string"
+          },
+          "network": {
+            "$ref": "#/components/schemas/Network",
+            "description": "The service of the agent's own harness can always be reached."
+          },
+          "read": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Folders and files that an agent can read, besides its workspace. `~/` is the user's home folder on the\nagent's machine. Missing ones are left out."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProfileId": {
+        "type": "string",
+        "pattern": "^prf_[0-9a-f]{32}$"
       },
       "Project": {
         "type": "object",
@@ -7712,6 +8227,54 @@
           }
         }
       },
+      "Snapshot_AccessInfo": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What applies in a scope, and where that comes from.",
+            "required": [
+              "applies",
+              "meaning"
+            ],
+            "properties": {
+              "applies": {
+                "$ref": "#/components/schemas/Access",
+                "description": "What applies now."
+              },
+              "chosen": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Access",
+                    "description": "What was chosen for exactly this scope."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "meaning": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What that means, for people. One sentence each."
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Agent": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -8833,7 +9396,8 @@
                 "id",
                 "name",
                 "connected",
-                "harnesses"
+                "harnesses",
+                "isolation"
               ],
               "properties": {
                 "connected": {
@@ -8848,6 +9412,13 @@
                 },
                 "id": {
                   "$ref": "#/components/schemas/MachineId"
+                },
+                "isolation": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IsolationWay"
+                  },
+                  "description": "The ways to limit agents there, and what is missing for those that don't work."
                 },
                 "last_seen_at_ms": {
                   "type": [
@@ -9177,6 +9748,58 @@
                   "$ref": "#/components/schemas/TurnId"
                 }
               }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Profile": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ProfileContent"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "meaning"
+                  ],
+                  "properties": {
+                    "id": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/ProfileId",
+                          "description": "Missing for the built-in one, which can't be changed."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "meaning": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "What it means, for people. One sentence each."
+                    }
+                  }
+                }
+              ]
             }
           },
           "seq": {

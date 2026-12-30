@@ -1,5 +1,6 @@
 use huxflux_access::hash_token;
-use huxflux_kernel::{Error, ErrorKind, Result};
+use huxflux_kernel::{Error, ErrorKind, MachineId, Result};
+use huxflux_protocol::Isolation;
 use rusqlite::Connection;
 
 use crate::{machines_model::Machine, machines_store};
@@ -13,4 +14,18 @@ pub fn authenticate(connection: &Connection, token: &str) -> Result<Machine> {
     machines_store::machine_with_token(connection, &hash_token(token))?.ok_or_else(|| {
         Error::new(ErrorKind::Unauthenticated, "unknown_machine", "This machine is not paired with the hub.")
     })
+}
+
+/// Refuses early what the machine would refuse. One that hasn't said yet decides when the agent starts.
+pub fn check_isolation(connection: &Connection, id: MachineId, wanted: Isolation) -> Result<()> {
+    let ways =
+        machines_store::machine_with_id(connection, id)?.map(|machine| machine.isolation).unwrap_or_default();
+    if ways.is_empty() || wanted == Isolation::AsYou {
+        return Ok(());
+    }
+    let refused = |why: &str| Err(Error::conflict("limits_unavailable", why.to_owned()));
+    match ways.into_iter().find(|way| way.isolation == wanted) {
+        None => refused("This machine doesn't offer this way to limit agents. Choose another one."),
+        Some(way) => way.problem.map_or(Ok(()), |problem| refused(&problem)),
+    }
 }

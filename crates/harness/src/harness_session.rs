@@ -50,11 +50,7 @@ struct Shared {
 impl Session {
     /// Keep reading the outputs while using the session, or both come to a halt. They end with the program.
     pub async fn start(harness: &Harness, start: Start) -> Result<(Self, mpsc::Receiver<Output>)> {
-        let (connection, mut incoming) = Connection::open(
-            harness,
-            &start.folder,
-            start.tools.as_ref().map(|server| server.token.clone()),
-        )?;
+        let (connection, mut incoming) = Connection::open(harness, &start)?;
         let answer = connection.request("initialize", initialize(), START).await?;
         if answer.get("protocolVersion").and_then(Value::as_u64) != Some(VERSION) {
             let text = format!("{} doesn't support version {VERSION} of ACP.", harness.title);

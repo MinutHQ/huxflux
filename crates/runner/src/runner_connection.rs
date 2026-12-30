@@ -63,7 +63,7 @@ impl Runner {
         };
         self.buffer().acknowledge(sent).await?;
         self.buffer().add(Write::Running).await?;
-        self.report_harnesses().await?;
+        self.report_abilities().await?;
 
         let mut waiting: VecDeque<RunnerEvent> = VecDeque::new();
         let mut must_pong = false;

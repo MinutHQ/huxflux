@@ -1,5 +1,7 @@
 use huxflux_kernel::{AgentId, Error, ProjectId, Result, check_name};
-use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, authorize, copy_levels};
+use huxflux_machines::check_isolation;
+use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, Subject, authorize, copy_levels};
+use huxflux_profiles::{access_of, give_access};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{Role, role, set_role};
 use huxflux_workspaces::{NewWorkspace, create_workspace};
@@ -83,6 +85,9 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
     if let Caller::Agent(subject) = caller {
         copy_levels(tx, subject.agent, id)?;
     }
+    let subject = Subject { agent: id, project };
+    give_access(tx, caller, subject, new.access)?;
+    check_isolation(tx.connection(), new.machine, access_of(tx.connection(), subject)?.isolation)?;
     if let Some(message) = new.message {
         send_message(tx, caller, id, message)?;
     }

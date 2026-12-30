@@ -15,8 +15,8 @@ pub use error::{Error, ErrorKind, Result};
 pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{
     AgentId, ChangeId, ClientId, CommandId, CommentId, DeviceId, EntryId, FetchId, GrantId, MachineId,
-    MergeId, NotificationId, ParseIdError, ProjectId, PullId, RepositoryId, RequestId, SpoolId, TaskId,
-    TurnId, VersionId, WorkspaceId,
+    MergeId, NotificationId, ParseIdError, ProfileId, ProjectId, PullId, RepositoryId, RequestId, SpoolId,
+    TaskId, TurnId, VersionId, WorkspaceId,
 };
 pub use name::check_name;
 pub use retry::Retry;

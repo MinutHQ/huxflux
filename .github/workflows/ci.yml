@@ -135,5 +135,14 @@ jobs:
           echo "$SHA256  $RUNNER_TEMP/nextest.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin" cargo-nextest
 
+      # Ubuntu lets bubblewrap work only with a rule for it. The last line fails here rather than in every test.
+      - name: Setup bubblewrap
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends bubblewrap apparmor-profiles
+          sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+          sudo apparmor_parser --replace /etc/apparmor.d/bwrap-userns-restrict
+          bwrap --unshare-all --unshare-user --disable-userns --ro-bind / / --proc /proc true
+
       - name: Test
         run: cargo nextest run --workspace --locked

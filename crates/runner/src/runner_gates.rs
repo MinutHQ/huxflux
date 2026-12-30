@@ -9,7 +9,8 @@ use std::{
 };
 
 use huxflux_kernel::{Error, Result, WorkspaceId};
-use huxflux_protocol::{CommandGate, GateResult, GatesDone, Unfit};
+use huxflux_protocol::{CommandGate, GateResult, GatesDone, Limits, Unfit};
+use huxflux_sandbox::Ready;
 use huxflux_vcs::{Capability, State};
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
@@ -18,7 +19,11 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::{runner_commands::lock, runner_lines::Followed};
+use crate::{
+    runner_commands::{Tools, lock},
+    runner_limits::Spot,
+    runner_lines::Followed,
+};
 
 /// Enough to see why it failed. Agents pay for this text.
 const KEPT: usize = 4000;
@@ -37,11 +42,17 @@ struct Place {
 }
 
 impl Gates {
-    pub(crate) async fn run(&self, place: &Followed, gates: &[CommandGate]) -> Result<GatesDone> {
+    pub(crate) async fn run(
+        &self,
+        tools: &Tools,
+        place: &Followed,
+        gates: &[CommandGate],
+        limits: &Limits,
+    ) -> Result<GatesDone> {
         let Place { turn, gone } = lock(&self.0).entry(place.id).or_default().clone();
         let check = async {
             let _turn = turn.lock().await;
-            check(place, gates).await
+            check(tools, place, gates, limits).await
         };
         gone.run_until_cancelled(check)
             .await
@@ -56,15 +67,24 @@ impl Gates {
     }
 }
 
-async fn check(place: &Followed, gates: &[CommandGate]) -> Result<GatesDone> {
-    let before = saved(place).await?;
+async fn check(tools: &Tools, of: &Followed, gates: &[CommandGate], limits: &Limits) -> Result<GatesDone> {
+    let before = saved(of).await?;
     let revision = before.as_ref().map(|state| state.revision.0.clone());
     if before.as_ref().is_some_and(|state| !state.clean) {
         return Ok(GatesDone { revision, unfit: Some(Unfit::Unsaved), results: Vec::new() });
     }
     let mut results = Vec::new();
     for gate in gates {
-        let result = run(&place.workspace.folder, gate).await?;
+        let place = Spot {
+            name: &of.id.to_string(),
+            folder: &of.workspace.folder,
+            notes: Some(of.workspace.notes.clone()),
+            more_folders: Vec::new(),
+        };
+        // Kept until the command has ended.
+        let limited = tools.limit_command(limits, place, &gate.command).await?;
+        let command = limited.as_ref().map_or_else(|| shell(&gate.command), started);
+        let result = run(command, &of.workspace.folder, gate).await?;
         let passed = result.passed;
         results.push(result);
         if !passed {
@@ -72,7 +92,7 @@ async fn check(place: &Followed, gates: &[CommandGate]) -> Result<GatesDone> {
         }
     }
     let what = |state: Option<State>| state.map(|state| (state.revision, state.clean));
-    let unfit = (what(saved(place).await?) != what(before)).then_some(Unfit::Changed);
+    let unfit = (what(saved(of).await?) != what(before)).then_some(Unfit::Changed);
     Ok(GatesDone { revision, unfit, results })
 }
 
@@ -85,8 +105,7 @@ async fn saved(place: &Followed) -> Result<Option<State>> {
     }
 }
 
-async fn run(folder: &Path, gate: &CommandGate) -> Result<GateResult> {
-    let mut command = shell(&gate.command);
+async fn run(mut command: Command, folder: &Path, gate: &CommandGate) -> Result<GateResult> {
     command.current_dir(folder).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.kill_on_drop(true).spawn()?;
     let group = Group(child.id());
@@ -120,6 +139,14 @@ async fn read(source: Option<impl AsyncRead + Unpin>, kept: &Mutex<VecDeque<u8>>
         let too_much = kept.len().saturating_sub(KEPT);
         kept.drain(..too_much);
     }
+}
+
+fn started(ready: &Ready) -> Command {
+    let mut command = Command::new(&ready.program);
+    command.args(&ready.arguments).env_clear().envs(&ready.environment);
+    #[cfg(unix)]
+    command.process_group(0);
+    command
 }
 
 #[cfg(unix)]

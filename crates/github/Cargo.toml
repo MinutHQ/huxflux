@@ -35,6 +35,7 @@ huxflux-files.workspace = true
 huxflux-kernel.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
+huxflux-profiles.workspace = true
 huxflux-protocol.workspace = true
 huxflux-testkit.workspace = true
 huxflux-tools.workspace = true

@@ -49,6 +49,9 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **A list of changed files is read after a short pause,** at the latest after a second. Only the changed paths are read, and only differences are sent.
 - **One read per workspace and three per machine at once.** While the hub is away nothing is read, and then once.
 - **A failed read is reported and the list stays.** The next successful one reads everything.
+- **Limits cover the whole program:** the harness, its adapter and everything that it starts, also gates and questions. If a limit doesn't work here, nothing starts. A change of limits starts a new program.
+- **With limits, a harness gets its own folders in the user's home,** as its `needs` say: its login is shared, its conversations are separate for each workspace, and settings that could run something later are closed. The runner never opens the files in there.
+- **Adapters are installed in a folder that no agent can change,** because `npx` would run what an agent left in its cache.
 - **Gates run in the worker's folder,** one check at a time. A command ends with everything it started, at the latest after its time limit. The result names the revision, or says why it can't.
 - **Merges run one after the other** and can be repeated, so a restart in between does no harm.
 - The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
@@ -57,7 +60,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 
 `Setup::tools_url` is where agents on this machine reach the hub's tools. `Setup::hux` is for those that get them as commands.
 
-`Setup::files` is where the hub keeps files. `Setup::home` holds `runner.db`, `workspaces/`, `repositories/` that were downloaded, and `notes/` of the version control systems, `files/` that agents received, by workspace, `bin/` with only `hux`, and `sockets/`, which only this user can open. Only one runner can use it.
+`Setup::files` is where the hub keeps files. `Setup::restricted` is what limits agents, from [`sandbox`](../sandbox). `Setup::home` holds `runner.db`, `workspaces/`, `repositories/` that were downloaded, and `notes/` of the version control systems, `files/` that agents received, by workspace, `bin/` with only `hux`, and `sockets/`, which only this user can open. With limits, there are also `adapters/`, `private/` with conversations by workspace, and `restricted/`, which is empty when nothing runs. Only one runner can use it.
 
 ## Tests
 

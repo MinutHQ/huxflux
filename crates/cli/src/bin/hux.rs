@@ -7,9 +7,12 @@ use std::{
     process::ExitCode,
 };
 
-use huxflux_hux::{SOCKET, Terminal, run};
+use huxflux_hux::{INSIDE, SOCKET, Terminal, run, run_inside};
 
 fn main() -> std::io::Result<ExitCode> {
+    if let Some(plan) = var_os(INSIDE) {
+        return run_inside(&plan.to_string_lossy()).map(ExitCode::from);
+    }
     let socket = var_os(SOCKET);
     let mut terminal =
         Terminal { input: &mut stdin().lock(), output: &mut stdout().lock(), problems: &mut stderr().lock() };

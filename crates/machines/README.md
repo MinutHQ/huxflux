@@ -2,7 +2,7 @@
 
 Runners: pairing, their connection, and the commands and events that travel over it. The protocol is described in [004](../../plans/004-protocols.md#runner-protocol).
 
-**Owns:** machines, their tokens and the agents installed on them, unfinished commands, and how far each runner's events have been saved. Tables start with `machines`.
+**Owns:** machines, their tokens and the agents installed on them, which ways to limit agents work there, unfinished commands, and how far each runner's events have been saved. Tables start with `machines`.
 
 **Public surface**
 
@@ -15,8 +15,9 @@ Runners: pairing, their connection, and the commands and events that travel over
 | `Listener` | How a later feature reacts to runners, in the transaction that marks the message as received |
 | `disconnect_all` | Call it when the hub starts |
 | `routes`, `open_routes`, `runner_routes` | The API, and the WebSocket for runners |
+| `check_isolation` | Whether a machine can limit an agent that way. The error says what is missing. |
 | `machines`, `authenticate` | Reads |
 
-**Events:** `machine.paired`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.harnesses_changed`, `machine.command_queued`, `machine.event_skipped`.
+**Events:** `machine.paired`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.harnesses_changed`, `machine.isolation_changed`, `machine.command_queued`, `machine.event_skipped`.
 
 **Not here yet:** cloud sandboxes.

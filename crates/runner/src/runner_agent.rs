@@ -114,7 +114,7 @@ impl Agent {
 
     async fn begin(&mut self, job: Job) -> Result<()> {
         match job {
-            Job::Start { command, start, stop } => return self.start(command, start, stop).await,
+            Job::Start { command, start, stop } => return self.start(command, *start, stop).await,
             Job::Input { command, turn, message } => match self.session_for(turn) {
                 Ok((session, workspace)) => {
                     let tools = Arc::clone(&self.tools);

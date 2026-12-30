@@ -30,6 +30,61 @@
           }
         }
       }
+    },
+    "needs": {
+      "folders": {
+        ".claude": {
+          "changes": [
+            ".credentials.json",
+            ".last-cleanup",
+            "policy-limits.json",
+            "remote-settings.json"
+          ],
+          "private": [
+            "projects/",
+            "sessions/",
+            "todos/",
+            "tasks/",
+            "teams/",
+            "plans/",
+            "history.jsonl",
+            "file-history/",
+            "shell-snapshots/",
+            "session-env/",
+            "paste-cache/",
+            "image-cache/",
+            "uploads/",
+            "backups/",
+            "cache/",
+            "debug/",
+            "telemetry/",
+            "statsig/",
+            "stats-cache.json"
+          ],
+          "protect": [
+            "settings.json",
+            "settings.local.json",
+            "CLAUDE.md",
+            "hooks/",
+            "commands/",
+            "agents/",
+            "skills/",
+            "plugins/",
+            "rules/",
+            "output-styles/",
+            "workflows/",
+            "themes/",
+            "local/",
+            "keybindings.json"
+          ]
+        }
+      },
+      "hosts": [
+        "api.anthropic.com",
+        "claude.ai",
+        "claude.com",
+        "platform.claude.com"
+      ]
     }
   },
   {
@@ -53,6 +108,48 @@
       "small_models": [
         "mini"
       ]
+    },
+    "needs": {
+      "folders": {
+        ".codex": {
+          "changes": [
+            "auth.json",
+            ".tmp/",
+            "tmp/",
+            "state_*",
+            "logs_*",
+            "models_cache.json",
+            "version.json",
+            "installation_id"
+          ],
+          "private": [
+            "sessions/",
+            "archived_sessions/",
+            "session_index.jsonl",
+            "history.jsonl",
+            "log/",
+            "shell_snapshots/",
+            "memories/"
+          ],
+          "protect": [
+            "config.toml",
+            "hooks.json",
+            "AGENTS.md",
+            "AGENTS.override.md",
+            "rules/",
+            "skills/",
+            "prompts/",
+            "plugins/",
+            "agents/",
+            "packages/"
+          ]
+        }
+      },
+      "hosts": [
+        "chatgpt.com",
+        "auth.openai.com",
+        "api.openai.com"
+      ]
     }
   },
   {
@@ -71,6 +168,46 @@
     ],
     "environment": {
       "npm_config_omit": "optional"
+    },
+    "needs": {
+      "folders": {
+        ".pi/agent": {
+          "changes": [
+            "auth.json",
+            "auth.json.lock/"
+          ],
+          "private": [
+            "sessions/"
+          ],
+          "protect": [
+            "settings.json",
+            "models.json",
+            "AGENTS.md",
+            "SYSTEM.md",
+            "APPEND_SYSTEM.md",
+            "keybindings.json",
+            "extensions/",
+            "skills/",
+            "prompts/",
+            "themes/",
+            "bin/",
+            "npm/",
+            "git/"
+          ]
+        }
+      },
+      "hosts": [
+        "api.anthropic.com",
+        "platform.claude.com",
+        "claude.ai",
+        "api.openai.com",
+        "auth.openai.com",
+        "chatgpt.com",
+        "generativelanguage.googleapis.com",
+        "openrouter.ai",
+        "api.githubcopilot.com",
+        "*.githubcopilot.com"
+      ]
     }
   },
   {
@@ -101,6 +238,42 @@
       "small_models": [
         "flash-lite",
         "flash"
+      ]
+    },
+    "needs": {
+      "folders": {
+        ".gemini": {
+          "changes": [
+            "oauth_creds.json",
+            "google_accounts.json",
+            "installation_id",
+            "gemini-credentials.json"
+          ],
+          "private": [
+            "tmp/",
+            "history/",
+            "projects.json"
+          ],
+          "protect": [
+            "settings.json",
+            "trustedFolders.json",
+            ".env",
+            "GEMINI.md",
+            "commands/",
+            "extensions/",
+            "skills/",
+            "agents/",
+            "policies/",
+            "hooks/"
+          ]
+        }
+      },
+      "hosts": [
+        "cloudcode-pa.googleapis.com",
+        "generativelanguage.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com",
+        "accounts.google.com"
       ]
     }
   }

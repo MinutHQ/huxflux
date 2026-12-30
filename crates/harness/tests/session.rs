@@ -23,6 +23,7 @@ pub(crate) fn fake(quirks: &str) -> Harness {
         sign_in: Some("fake login".into()),
         tools: ToolsAs::Mcp,
         questions: Questions { small_models: vec!["small".into()], ..Questions::default() },
+        needs: Some(huxflux_harness::Needs::default()),
     }
 }
 

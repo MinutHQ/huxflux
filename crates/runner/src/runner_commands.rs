@@ -10,12 +10,14 @@ use huxflux_harness::{Harness, Harnesses};
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES,
-    KnownHarness, KnownHarnesses, MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE,
-    RESTORE_FILES, RUN_GATES, RemoveWorkspace, RestoreFiles, RunnerCommand, SEND_INPUT, START_TURN,
-    STOP_TURN, SendInput, StopTurn,
+    ISOLATION, KnownHarness, KnownHarnesses, KnownIsolation, MERGE, PREPARE_WORKSPACE, READ_CHANGES,
+    REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES, RemoveWorkspace, RestoreFiles, RunnerCommand,
+    SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
 };
+use huxflux_sandbox::Tool;
 use huxflux_vcs::Systems;
 use huxflux_watcher::Watcher;
+use reqwest::Client;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -34,6 +36,12 @@ use crate::{
 pub struct Setup {
     /// For the runner's own files and the workspaces it makes.
     pub home: PathBuf,
+    /// The user's own home folder.
+    pub user_home: PathBuf,
+    /// Folders that no agent with limits may see or get, because Huxflux keeps its data there.
+    pub private: Vec<PathBuf>,
+    /// What limits agents on this machine.
+    pub restricted: Option<Tool>,
     /// Folders to look for programs in, as in `PATH`.
     pub path: Vec<PathBuf>,
     pub harnesses: Harnesses,
@@ -58,6 +66,9 @@ pub struct Setup {
 impl Setup {
     pub fn new(home: PathBuf, path: Vec<PathBuf>, harnesses: Harnesses) -> Self {
         Self {
+            user_home: home.parent().unwrap_or(&home).into(),
+            private: vec![home.clone()],
+            restricted: None,
             home,
             path,
             harnesses,
@@ -71,6 +82,11 @@ impl Setup {
             version: env!("CARGO_PKG_VERSION").into(),
             watcher: Watcher::new(),
         }
+    }
+
+    /// Reaches the hub.
+    pub(crate) fn http(&self) -> Client {
+        self.hux.as_ref().map(|hux| hux.http.clone()).unwrap_or_default()
     }
 }
 
@@ -175,7 +191,7 @@ impl Runner {
         &self.tools.setup.version
     }
 
-    pub(crate) async fn report_harnesses(&self) -> Result<()> {
+    pub(crate) async fn report_abilities(&self) -> Result<()> {
         let mut harnesses = Vec::new();
         for harness in self.tools.setup.harnesses.all() {
             harnesses.push(KnownHarness {
@@ -187,7 +203,9 @@ impl Runner {
             });
         }
         let data = serde_json::to_value(KnownHarnesses { harnesses })?;
-        self.tools.buffer.add(Write::Event { kind: HARNESSES, data }).await
+        self.tools.buffer.add(Write::Event { kind: HARNESSES, data }).await?;
+        let data = serde_json::to_value(KnownIsolation { ways: self.tools.isolation().await })?;
+        self.tools.buffer.add(Write::Event { kind: ISOLATION, data }).await
     }
 
     /// Starts the work and returns. The hub repeats commands until it has the result, so known ones are ignored.

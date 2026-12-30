@@ -5,6 +5,7 @@ use huxflux_kernel::{
     AgentId, ChangeId, CommentId, Error, MachineId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId,
     check_name,
 };
+use huxflux_profiles::Access;
 use huxflux_protocol::CommandGate;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -122,6 +123,9 @@ pub struct NewWorker {
     /// Values for the harness, as when starting an agent.
     #[serde(default)]
     pub settings: BTreeMap<String, Value>,
+    /// What it can reach, as when starting an agent.
+    #[serde(default)]
+    pub access: Option<Access>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]

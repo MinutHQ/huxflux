@@ -7,6 +7,7 @@ mod commands {
     pub(crate) mod receive_events;
     pub(crate) mod remove_machine;
     pub(crate) mod save_harnesses;
+    pub(crate) mod save_isolation;
     pub(crate) mod send_command;
 }
 mod machines_connection;
@@ -22,10 +23,17 @@ pub use commands::{
 pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};
 pub use machines_http::{open_routes, routes, runner_routes};
 pub use machines_model::Machine;
-pub use machines_queries::{authenticate, machines};
+pub use machines_queries::{authenticate, check_isolation, machines};
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "machines",
-    version: 1,
-    sql: include_str!("../migrations/0001_machines.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "machines",
+        version: 1,
+        sql: include_str!("../migrations/0001_machines.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "machines",
+        version: 2,
+        sql: include_str!("../migrations/0002_isolation.sql"),
+    },
+];

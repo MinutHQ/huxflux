@@ -4,6 +4,8 @@ use huxflux_kernel::WorkspaceId;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::Limits;
+
 pub const RUN_GATES: &str = "run_gates";
 
 /// Runs them in this order until one fails. Repeating it starts over.
@@ -12,6 +14,9 @@ pub struct RunGates {
     pub workspace: WorkspaceId,
     /// Can be empty, to learn only which revision is there.
     pub gates: Vec<CommandGate>,
+    /// The ones of the agent whose work it is, because it could have changed what the commands run.
+    #[serde(default)]
+    pub limits: Limits,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

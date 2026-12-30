@@ -21,6 +21,7 @@ pub(crate) use Caller::User;
 pub(crate) fn hub() -> Hub {
     let migrations = [
         huxflux_policy::MIGRATIONS,
+        huxflux_profiles::MIGRATIONS,
         huxflux_access::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
         huxflux_files::MIGRATIONS,
@@ -106,7 +107,13 @@ pub(crate) async fn join(hub: &Hub, agent: AgentId, role: Role, project: Project
 }
 
 pub(crate) fn new_worker(machine: MachineId) -> Assignee {
-    Assignee::New(NewWorker { harness: "claude".into(), machine, base: None, settings: BTreeMap::new() })
+    Assignee::New(NewWorker {
+        harness: "claude".into(),
+        machine,
+        base: None,
+        settings: BTreeMap::new(),
+        access: None,
+    })
 }
 
 /// A worker on its own machine, which the test plays.

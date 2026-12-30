@@ -1,5 +1,6 @@
 //! Agents, their turns, queued messages and questions.
 
+mod agents_access;
 mod agents_choices;
 mod agents_choices_http;
 mod agents_choices_store;
@@ -57,6 +58,7 @@ mod commands {
     pub(crate) mod tell_agent;
 }
 
+pub use agents_access::{access, reach};
 pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
 pub use agents_copies::NewCopy;
 pub use agents_http::{machine_routes, routes};

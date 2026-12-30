@@ -1,10 +1,11 @@
-use huxflux_harness::{Answer, Harness, Output, Questions, ask};
+use huxflux_harness::{Answer, Harness, Output, Questions, Start, ask};
 use serde_json::json;
 
 use crate::session::{fake, in_folder, start, talk};
 
 async fn answer(harness: &Harness, model: Option<&str>, question: &str) -> huxflux_kernel::Result<Answer> {
-    ask(harness, std::env::temp_dir(), model, question).await
+    let start = Start { folder: std::env::temp_dir(), ..Start::default() };
+    ask(harness, start, model, question).await
 }
 
 #[tokio::test]

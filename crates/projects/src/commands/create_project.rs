@@ -1,6 +1,7 @@
 use huxflux_agents::{NewAgent, create_agent};
 use huxflux_kernel::{Error, ProjectId, Result};
-use huxflux_policy::{Attempted, Caller};
+use huxflux_policy::{Attempted, Caller, Scope};
+use huxflux_profiles::set_access;
 use huxflux_store::Tx;
 
 use crate::{
@@ -15,12 +16,14 @@ use crate::{
 pub fn create_project(tx: &mut Tx<'_>, caller: Caller, new: NewProject) -> Result<ProjectId> {
     caller.require_user()?;
     let id = ProjectId::generate();
+    set_access(tx, caller, Scope::Project(id), new.access)?;
     let leader = match new.leader {
         ProjectLeader::Agent { agent } => agent,
         ProjectLeader::New(NewLeader { harness, machine, repository, base, settings }) => {
             let name = Some(new.name.clone());
             let project = None;
             let direct = false;
+            let access = new.access;
             let agent = NewAgent {
                 name,
                 message: None,
@@ -31,9 +34,14 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, new: NewProject) -> Resul
                 project,
                 direct,
                 settings,
+                access,
             };
             match create_agent(tx, caller, agent)? {
-                Attempted::Done(agent) => agent,
+                // It was needed to check the machine. From here on, it follows its project.
+                Attempted::Done(agent) => {
+                    set_access(tx, caller, Scope::Agent(agent), None)?;
+                    agent
+                }
                 Attempted::NotAllowed(_) => {
                     return Err(Error::denied("not_allowed", "The policy doesn't allow this."));
                 }

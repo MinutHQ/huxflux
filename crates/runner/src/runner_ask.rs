@@ -2,11 +2,12 @@
 
 use std::{sync::Arc, time::Duration};
 
+use huxflux_harness::Start;
 use huxflux_kernel::{Error, Result};
 use huxflux_protocol::{Answered, Ask};
 use tokio::{sync::Semaphore, time::timeout};
 
-use crate::runner_commands::Tools;
+use crate::{runner_commands::Tools, runner_limits::Spot};
 
 /// Each one is a program that takes memory while it runs.
 const AT_ONCE: usize = 2;
@@ -23,13 +24,17 @@ impl Asking {
         Self { tools, places: Semaphore::new(AT_ONCE) }
     }
 
-    pub(crate) async fn ask(&self, Ask { harness, model, text }: Ask) -> Result<Answered> {
+    pub(crate) async fn ask(&self, Ask { harness, model, text, limits }: Ask) -> Result<Answered> {
         let _place = self.places.acquire().await.map_err(Error::internal)?;
         let harness = self.tools.harness(&harness).await?;
         // Always the same one, because harnesses keep notes about every folder they were in.
         let folder = self.tools.setup.home.join("questions");
         tokio::fs::create_dir_all(&folder).await?;
-        let answer = timeout(LIMIT, huxflux_harness::ask(&harness, folder, model.as_deref(), &text)).await;
+        let place = Spot { name: "questions", folder: &folder, notes: None, more_folders: Vec::new() };
+        let limited = self.tools.limit_harness(&harness, &limits, place, None).await?;
+        let launch = limited.as_ref().map(|limited| limited.launch.clone());
+        let start = Start { folder, launch, ..Start::default() };
+        let answer = timeout(LIMIT, huxflux_harness::ask(&harness, start, model.as_deref(), &text)).await;
         let answer =
             answer.map_err(|_| Error::conflict("no_answer", "The model took too long to answer."))??;
         Ok(Answered { text: answer.text, tokens: answer.tokens })

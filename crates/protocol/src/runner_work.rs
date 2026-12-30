@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::runner_saves::CopyFiles;
+use crate::{Limits, runner_saves::CopyFiles};
 
 pub const PREPARE_WORKSPACE: &str = "prepare_workspace";
 pub const RENAME_LINE: &str = "rename_line";
@@ -149,6 +149,9 @@ pub struct StartTurn {
     #[serde(default)]
     pub tools: Vec<String>,
     pub message: Input,
+    /// What its programs can reach. If the machine can't enforce this, the turn fails.
+    #[serde(default)]
+    pub limits: Limits,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -237,6 +240,8 @@ pub struct Ask {
     /// In the harness's own words. By default, its small one.
     pub model: Option<String>,
     pub text: String,
+    #[serde(default)]
+    pub limits: Limits,
 }
 
 /// Content of `command.done` for `ask`.

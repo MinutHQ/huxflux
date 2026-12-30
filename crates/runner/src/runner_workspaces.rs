@@ -184,9 +184,11 @@ impl Workspaces {
         self.gates.stop(id);
         let workspace = Workspace { folder, notes: self.notes(id) };
         self.tools.systems.named(&system)?.remove_workspace(&workspace, remove.discard_changes).await?;
-        match fs::remove_dir_all(files_folder(&self.tools.setup.home, id)).await {
-            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
-            _ => {}
+        for folder in [files_folder(&self.tools.setup.home, id), self.home("private").join(id.to_string())] {
+            match fs::remove_dir_all(folder).await {
+                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+                _ => {}
+            }
         }
         self.tools.buffer.ask(move |connection| runner_store::forget_workspace(connection, id)).await?;
         self.lines.forget(id);
@@ -219,7 +221,7 @@ impl Workspaces {
     }
 
     pub(crate) async fn run_gates(&self, run: RunGates) -> Result<GatesDone> {
-        self.gates.run(&self.tools.open(run.workspace).await?, &run.gates).await
+        self.gates.run(&self.tools, &self.tools.open(run.workspace).await?, &run.gates, &run.limits).await
     }
 
     /// Saved first, so that what an interrupted attempt left can be removed.

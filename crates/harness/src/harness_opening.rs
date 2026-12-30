@@ -1,6 +1,6 @@
 //! Starts or continues a conversation in a program that has just started.
 
-use std::{path::PathBuf, time::Duration};
+use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 use huxflux_kernel::{Error, Result, Token};
 use serde_json::{Map, Value, json};
@@ -25,6 +25,17 @@ pub struct Start {
     pub tools: Option<ToolServer>,
     /// For one question instead of a conversation, if the harness knows such sessions.
     pub for_question: bool,
+    /// How to start the program with limits. Without this, it can do what the user can.
+    pub launch: Option<Launch>,
+}
+
+/// Used in place of the harness's own program.
+#[derive(Clone, Debug)]
+pub struct Launch {
+    pub program: String,
+    pub arguments: Vec<String>,
+    /// All of it. Nothing is inherited.
+    pub environment: BTreeMap<String, String>,
 }
 
 /// An MCP server for this conversation.

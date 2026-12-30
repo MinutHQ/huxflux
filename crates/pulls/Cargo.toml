@@ -23,6 +23,7 @@ huxflux-agents.workspace = true
 huxflux-kernel.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
+huxflux-profiles.workspace = true
 huxflux-protocol.workspace = true
 huxflux-store.workspace = true
 huxflux-web.workspace = true

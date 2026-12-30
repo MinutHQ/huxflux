@@ -15,6 +15,7 @@ const HUB_SIDE: &[&str] = &[
     "store",
     "web",
     "policy",
+    "profiles",
     "access",
     "tools",
     "plugins",
@@ -40,6 +41,7 @@ const HUB_SIDE: &[&str] = &[
 /// Crates that own data and rules, and follow the feature layout.
 pub(crate) const FEATURES: &[&str] = &[
     "policy",
+    "profiles",
     "access",
     "tools",
     "plugins",
@@ -68,7 +70,8 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("watcher", &["kernel", "protocol"]),
     ("live", &["kernel", "protocol"]),
     ("harness", &["kernel", "protocol"]),
-    ("runner", &["kernel", "protocol", "vcs", "git", "watcher", "live", "harness", "hux"]),
+    ("sandbox", &["kernel", "protocol", "hux"]),
+    ("runner", &["kernel", "protocol", "vcs", "git", "watcher", "live", "harness", "hux", "sandbox"]),
 ];
 
 const UNRESTRICTED: &[&str] = &["cli", "e2e", "testkit", "xtask"];

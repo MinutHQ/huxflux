@@ -15,6 +15,7 @@ mod gates;
 mod go_back;
 mod handover;
 mod hux;
+mod limits;
 mod lines;
 mod merge;
 mod names;
@@ -26,3 +27,9 @@ mod turns;
 mod workspaces;
 
 huxflux_testkit::fake_agent!();
+
+/// What runs inside of limits first. Here it is this program, and otherwise `hux`.
+#[test]
+fn inside() {
+    limits::hux_if_asked();
+}

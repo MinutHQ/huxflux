@@ -12,6 +12,7 @@ use huxflux_harness::Harnesses;
 use huxflux_hub::Limits;
 use huxflux_kernel::Token;
 use huxflux_runner::FileServer;
+use huxflux_sandbox::Tool;
 use serde::Deserialize;
 use tokio::sync::watch;
 use url::Url;
@@ -170,11 +171,23 @@ impl Settings {
         setup.tools_url = Some(format!("{hub}/v1/mcp"));
         setup.files = Some(FileServer { http: http.clone(), hub, token });
         let program = current_exe()?.with_file_name(format!("hux{EXE_SUFFIX}"));
+        setup.user_home = home_dir().context("there is no home folder")?;
+        // The hub's database and its keys are there too.
+        setup.private = vec![self.home.clone()];
         // Missing only if someone copied `huxflux` alone. Agents that need it then say so.
         if program.is_file() {
+            setup.restricted = Some(self.restricted(program.clone()));
             setup.hux = Some(huxflux_runner::Hux { program, http });
         }
         Ok(setup)
+    }
+
+    /// It is there on every Mac. On Linux, the user may have to install it, which its check says.
+    fn restricted(&self, helper: PathBuf) -> Tool {
+        let on_mac = cfg!(target_os = "macos").then(|| "/usr/bin/sandbox-exec".into());
+        let on_linux = || self.path.iter().map(|folder| folder.join("bwrap")).find(|path| path.is_file());
+        let program = on_mac.or_else(on_linux).unwrap_or_else(|| "bwrap".into());
+        Tool { program, helper, helper_arguments: Vec::new() }
     }
 
     pub(crate) fn runner_home(&self) -> PathBuf {

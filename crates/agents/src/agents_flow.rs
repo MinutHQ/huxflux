@@ -9,6 +9,7 @@ use huxflux_tools::tool_names;
 use huxflux_workspaces::{Workspace, WorkspaceState, workspace};
 
 use crate::{
+    agents_access::reach,
     agents_entry_store, agents_harness_store,
     agents_limits::is_held,
     agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
@@ -165,6 +166,7 @@ fn send_start(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn, folder: String)
         settings: agent.settings.clone(),
         tools: tool_names(tx.connection(), agent.id)?,
         message: input(message),
+        limits: reach(tx.connection(), agent.id)?,
     };
     let command = send_command(tx, agent.machine, START_TURN, serde_json::to_value(start)?)?;
     agents_store::set_start(tx.connection(), turn.id, command, &agent.harness, handover)?;

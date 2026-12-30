@@ -5,6 +5,7 @@ use huxflux_access::bearer;
 use huxflux_kernel::{AgentId, EntryId, Error, FetchId, RequestId, TurnId};
 use huxflux_machines::authenticate;
 use huxflux_policy::{Answer, Attempted, Caller};
+use huxflux_profiles::AccessInfo;
 use huxflux_protocol::Handover;
 use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Snapshot, Web};
 use serde::Deserialize;
@@ -13,6 +14,7 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
+    agents_access::access,
     agents_choices_http,
     agents_model::{Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings},
     agents_naming_http, agents_queries,
@@ -37,6 +39,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(get))
         .routes(routes!(send))
         .routes(routes!(stop))
+        .routes(routes!(get_access))
         .routes(routes!(get_settings, change_settings))
         .routes(routes!(get_switch_cost, switch_harness))
         .routes(routes!(choose_at_limit))
@@ -196,6 +199,16 @@ async fn fetch(
     Body(GetFile { path }, command): Body<GetFile>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| Ok(Created { id: fetch_file(tx, caller, id, &path)? })).await
+}
+
+/// Get what the agent can reach on its machine, in plain words too.
+#[utoipa::path(get, path = "/v1/agents/{id}/access", tag = "agents", params(("id" = AgentId, Path)),
+    responses((status = 200, body = Snapshot<AccessInfo>)))]
+async fn get_access(
+    State(web): State<Web>,
+    Id(id): Id<AgentId>,
+) -> Result<Json<Snapshot<AccessInfo>>, Failed> {
+    web.read(move |connection| access(connection, id)).await
 }
 
 /// Get what the agent can be set to, such as its model or permission mode, and what was chosen.

@@ -1,0 +1,71 @@
+//! Says what limits mean, so that every app tells the user the same. Pure.
+
+use huxflux_protocol::{Isolation, Limits, Network};
+
+/// Longer lists are shown shortened. The profile has all of it.
+const SHOWN: usize = 5;
+
+pub(crate) fn meaning(limits: &Limits) -> Vec<String> {
+    let place = match limits.isolation {
+        Isolation::AsYou => {
+            return vec![
+                "It can do everything that you can on its machine: read and change all your files, use your \
+                 passwords and reach every network."
+                    .into(),
+            ];
+        }
+        Isolation::Restricted => "It runs on its machine, but sees only what is listed here.",
+        Isolation::LocalSandbox => "It runs in a sandbox on your computer, with only what is listed here.",
+        Isolation::CloudSandbox => "It runs in a sandbox at a cloud service, away from your computer.",
+    };
+    let mut meaning = vec![place.to_owned()];
+    meaning.push(match limits.change.as_slice() {
+        [] => "It can change only its workspace.".into(),
+        folders => format!("It can change its workspace and {}.", listed(folders)),
+    });
+    if !limits.read.is_empty() {
+        meaning.push(format!("It can read {}.", listed(&limits.read)));
+    }
+    let own = "the service of its own harness";
+    meaning.push(match &limits.network {
+        Network::Hosts(hosts) if !hosts.is_empty() => {
+            let hosts: Vec<_> = hosts.iter().map(ToString::to_string).collect();
+            format!("It can reach {own} and {}. It could send your code to these.", listed(&hosts))
+        }
+        Network::Nothing | Network::Hosts(_) => format!("On the internet, it can reach only {own}."),
+        Network::Everything => {
+            "It can reach the whole internet, so it could send your code anywhere. Your own network is closed.".into()
+        }
+    });
+    meaning.push("It uses the login of its harness on that machine, and could read it.".into());
+    meaning
+}
+
+fn listed(items: &[String]) -> String {
+    let more = items.len().saturating_sub(SHOWN);
+    let shown = items.iter().take(SHOWN).map(String::as_str).collect::<Vec<_>>();
+    match (shown.split_last(), more) {
+        (Some((last, [])), 0) => (*last).to_owned(),
+        (Some((last, others)), 0) => format!("{} and {last}", others.join(", ")),
+        _ => format!("{} and {more} more", shown.join(", ")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_says_what_an_agent_can_do() {
+        let folders = |count: usize| (0..count).map(|number| format!("~/{number}")).collect::<Vec<_>>();
+        let network = Network::Hosts(vec!["a.dev".parse().unwrap()]);
+        let limits =
+            Limits { isolation: Isolation::Restricted, read: folders(7), change: folders(2), network };
+        let text = meaning(&limits).join(" ");
+        assert!(text.contains("change its workspace and ~/0 and ~/1."), "{text}");
+        assert!(text.contains("read ~/0, ~/1, ~/2, ~/3, ~/4 and 2 more."), "{text}");
+        assert!(text.contains("harness and a.dev."), "{text}");
+        assert!(meaning(&Limits::as_you()).concat().contains("everything"));
+        assert!(meaning(&Limits::default()).concat().contains("reach only"));
+    }
+}

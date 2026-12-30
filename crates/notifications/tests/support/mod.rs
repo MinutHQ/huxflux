@@ -37,6 +37,7 @@ impl World {
         let clock = Clock::stopped_at("2026-01-01T12:00:00Z".parse().unwrap());
         let migrations = [
             huxflux_policy::MIGRATIONS,
+            huxflux_profiles::MIGRATIONS,
             huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_files::MIGRATIONS,
@@ -111,6 +112,7 @@ impl World {
             base: None,
             direct: false,
             project: None,
+            access: None,
             settings: BTreeMap::new(),
         };
         let Attempted::Done(id) = self.run(|tx| create_agent(tx, User, new)).await else { panic!() };

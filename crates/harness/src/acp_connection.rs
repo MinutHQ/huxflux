@@ -3,7 +3,6 @@
 use std::{
     collections::HashMap,
     io,
-    path::Path,
     process::Stdio,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
@@ -22,6 +21,7 @@ use tokio::{
 use crate::{
     acp_messages::{Message, Problem, SIGN_IN_REQUIRED, USAGE_LIMIT},
     harness_definition::Harness,
+    harness_opening::{Launch, Start},
 };
 
 const QUEUE: usize = 64;
@@ -95,16 +95,26 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn command(harness: &Harness, launch: Option<&Launch>) -> Command {
+    let mut command;
+    if let Some(Launch { program, arguments, environment }) = launch {
+        command = Command::new(program);
+        command.args(arguments).env_clear().envs(environment);
+    } else {
+        command = Command::new(&harness.program);
+        command.args(&harness.arguments).envs(&harness.environment);
+    }
+    command
+}
+
 impl Connection {
-    /// `secret` is hidden in everything the program says. The program ends when the connection and all its copies are dropped.
+    /// The token for the tools is hidden in everything the program says. The program ends when the connection and all its copies are dropped.
     pub(crate) fn open(
         harness: &Harness,
-        folder: &Path,
-        secret: Option<Token>,
+        Start { folder, tools, launch, .. }: &Start,
     ) -> Result<(Self, mpsc::Receiver<Incoming>)> {
-        let mut child = Command::new(&harness.program)
-            .args(&harness.arguments)
-            .envs(&harness.environment)
+        let secret = tools.as_ref().map(|server| server.token.clone());
+        let mut child = command(harness, launch.as_ref())
             .current_dir(folder)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

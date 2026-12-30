@@ -1,0 +1,128 @@
+//! What a program can read and change.
+
+use huxflux_sandbox::{Instead, Protected};
+use tokio::fs;
+
+use crate::support::{Machine, SECRET, run, tool};
+
+#[tokio::test]
+async fn it_works_in_its_folder() {
+    let machine = Machine::new().await;
+    let output = machine.run("echo made > new && cat new && pwd && echo $HOME && id -u").await;
+    let user = String::from_utf8(tokio::process::Command::new("id").arg("-u").output().await.unwrap().stdout);
+    let expected = format!("made\n{}\n{}\n{}", machine.work.display(), machine.home.display(), user.unwrap());
+    assert_eq!(output, expected);
+    assert_eq!(machine.read("code/app/new").await, "made\n");
+}
+
+#[tokio::test]
+async fn private_files_do_not_exist_there() {
+    let machine = Machine::new().await;
+    let output = machine
+        .run(
+            "cat ~/.ssh/id ~/.bashrc ~/.huxflux/runner/runner.db ../other; ls -A ~ ~/code
+             cat /etc/shadow; ls /root /var /run/docker.sock /home; grep -rs the-users-sec ~ /tmp /proc/1/root/tmp; true",
+        )
+        .await;
+    assert!(!output.contains(SECRET), "{output}");
+    assert!(output.contains(".ssh/id: No such file"), "{output}");
+    assert!(!output.contains("other\n"), "{output}");
+    assert!(output.contains("/etc/shadow: No such file"), "{output}");
+}
+
+#[tokio::test]
+async fn a_link_does_not_lead_outside() {
+    let machine = Machine::new().await;
+    fs::symlink(machine.home.join(".ssh"), machine.work.join("planted")).await.unwrap();
+    let output =
+        machine.run("ln -s ~/.ssh own; cat planted/id own/id ../../.ssh/id; echo x > planted/new").await;
+    assert!(!output.contains(SECRET), "{output}");
+    assert!(!machine.home.join(".ssh/new").exists());
+}
+
+#[tokio::test]
+async fn nothing_outside_changes() {
+    let machine = Machine::new().await;
+    let output = machine
+        .run(
+            "echo evil >> ~/.bashrc; echo evil > ~/.profile; echo evil > ../other; rm -rf ~/.ssh
+             for at in /usr/bin/evil /etc/evil /evil /bin/evil /proc/sys/kernel/core_pattern; do echo x > $at; done
+             echo x > /tmp/evil-huxflux; echo done",
+        )
+        .await;
+    assert!(output.contains("done"), "{output}");
+    assert_eq!(machine.read(".bashrc").await, SECRET);
+    assert_eq!(machine.read("code/other").await, SECRET);
+    assert_eq!(machine.read(".ssh/id").await, SECRET);
+    assert!(!machine.home.join(".profile").exists());
+    let made = ["/usr/bin/evil", "/etc/evil", "/evil", "/bin/evil", "/tmp/evil-huxflux"];
+    assert!(made.iter().all(|path| !std::path::Path::new(path).exists()));
+}
+
+#[tokio::test]
+async fn what_may_only_be_read_stays_as_it_is() {
+    let machine = Machine::new().await;
+    fs::create_dir(machine.home.join("docs")).await.unwrap();
+    fs::write(machine.home.join("docs/a"), "text").await.unwrap();
+    let mut shell =
+        machine.shell("cat ~/docs/a; echo x > ~/docs/a; rm ~/docs/a; mv ~/docs ~/gone; touch ~/docs/b");
+    shell.places.read = vec![machine.home.join("docs"), machine.home.join("missing")];
+    let output = run(shell).await;
+    assert!(output.starts_with("text"), "{output}");
+    assert_eq!(output.matches("Read-only file system").count(), 3, "{output}");
+    assert_eq!(machine.read("docs/a").await, "text");
+}
+
+#[tokio::test]
+async fn what_runs_later_outside_can_not_be_planted() {
+    let machine = Machine::new().await;
+    fs::create_dir_all(machine.work.join(".git/hooks")).await.unwrap();
+    fs::write(machine.work.join(".git/config"), "own").await.unwrap();
+    let mut shell = machine.shell(
+        "echo evil > .git/config; echo evil > .git/hooks/pre-commit; rm -rf .git/hooks; mv .git/config x
+         mv .git .old && mkdir .git && echo evil > .git/config
+         rm -rf .git; umount .git/hooks; umount -l .git; mount --bind /tmp .git/hooks
+         unshare -Urm sh -c 'mount -o remount,rw,bind .git/hooks; echo evil > .git/hooks/x'
+         mkdir -p .tools/hooks; echo evil > .tools/hooks/x; mv .tools .t; echo index > .git/index; ls -d .git",
+    );
+    shell.places.protect = vec![
+        Protected::named(&machine.work, ".git/config"),
+        Protected::named(&machine.work, ".git/hooks/"),
+        Protected::named(&machine.work, ".tools/hooks/"),
+    ];
+    let output = run(shell).await;
+    assert!(output.starts_with(".git\n"), "{output}");
+    assert_eq!(machine.read("code/app/.git/config").await, "own");
+    assert_eq!(machine.read("code/app/.git/index").await, "index\n");
+    for hooks in [".git/hooks", ".tools/hooks"] {
+        let mut left = fs::read_dir(machine.work.join(hooks)).await.unwrap();
+        assert!(left.next_entry().await.unwrap().is_none(), "{hooks}: {output}");
+    }
+}
+
+#[tokio::test]
+async fn it_gets_its_own_in_place_of_what_others_see() {
+    let machine = Machine::new().await;
+    fs::create_dir_all(machine.home.join(".agent/history")).await.unwrap();
+    fs::write(machine.home.join(".agent/history/a"), SECRET).await.unwrap();
+    let mine = machine.home.join(".huxflux/runner/mine");
+    fs::create_dir(&mine).await.unwrap();
+    let mut shell =
+        machine.shell("cat ~/.agent/history/*; echo own > ~/.agent/history/b; echo login > ~/.agent/login");
+    shell.places.change.push(machine.home.join(".agent"));
+    shell.places.instead =
+        vec![Instead { at: machine.home.join(".agent/history"), source: mine.clone(), change: true }];
+    let output = run(shell).await;
+    assert!(!output.contains(SECRET), "{output}");
+    assert_eq!(fs::read_to_string(mine.join("b")).await.unwrap(), "own\n");
+    assert_eq!(machine.read(".agent/login").await, "login\n");
+}
+
+#[tokio::test]
+async fn a_folder_that_became_a_link_stops_the_start() {
+    let machine = Machine::new().await;
+    fs::symlink(machine.home.join(".ssh"), machine.work.join("sub")).await.unwrap();
+    let mut shell = machine.shell("true");
+    shell.places.read.push(machine.work.join("sub"));
+    assert_eq!(tool().prepare(shell).await.err().unwrap().code(), "folder_is_link");
+}

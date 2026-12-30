@@ -30,6 +30,7 @@ impl World {
     pub(crate) async fn new() -> Self {
         let migrations = [
             huxflux_policy::MIGRATIONS,
+            huxflux_profiles::MIGRATIONS,
             huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_files::MIGRATIONS,
@@ -68,6 +69,7 @@ impl World {
             base: None,
             direct: false,
             project: None,
+            access: None,
             settings: BTreeMap::new(),
         };
         let Attempted::Done(id) = self.run(|tx| create_agent(tx, User, new)).await else { panic!() };

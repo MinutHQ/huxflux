@@ -12,7 +12,9 @@ use huxflux_agents::{
 };
 use huxflux_harness::{Harness, Harnesses, Questions, ToolsAs};
 use huxflux_kernel::{AgentId, EntryId, MachineId, RepositoryId, Result, Supervisor};
-use huxflux_policy::{Attempted, Caller};
+use huxflux_policy::{Attempted, Caller, Scope};
+use huxflux_profiles::{Access, set_access};
+use huxflux_protocol::Isolation;
 use huxflux_runner::{Channel, Ended, FileServer, Runner, Setup, Timing};
 use huxflux_tasks::TasksListener;
 use huxflux_testkit::{
@@ -45,6 +47,7 @@ pub(crate) fn fake(name: &str, quirks: &str) -> Harness {
         sign_in: Some("fake login".into()),
         tools: ToolsAs::Mcp,
         questions: Questions { small_models: vec!["small".into()], ..Questions::default() },
+        needs: Some(huxflux_harness::Needs::default()),
     }
 }
 
@@ -93,6 +96,7 @@ impl Machine {
     pub(crate) async fn start(quirks: &str, change: impl FnOnce(&mut Setup)) -> Self {
         let migrations = [
             huxflux_policy::MIGRATIONS,
+            huxflux_profiles::MIGRATIONS,
             huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_files::MIGRATIONS,
@@ -104,6 +108,7 @@ impl Machine {
         let hub = huxflux_testkit::hub_with_files(&migrations, |files| {
             TasksListener(AgentsListener::new(files.clone()))
         });
+        limit(&hub, Isolation::AsYou).await;
         let (id, token) = hub.pair_with_token().await;
         let files = TempDir::new().unwrap();
         let mut setup = setup(files.path(), quirks);
@@ -159,6 +164,7 @@ impl Machine {
             base: None,
             project: None,
             direct: false,
+            access: None,
             settings: BTreeMap::new(),
         }
     }
@@ -219,6 +225,12 @@ impl Machine {
         };
         self.hub.read(read).await
     }
+}
+
+/// How all agents are limited, unless a test says something else about one.
+pub(crate) async fn limit(hub: &Hub, isolation: Isolation) {
+    let access = Some(Access { isolation, profile: None });
+    hub.write(move |tx| set_access(tx, Caller::User, Scope::Default, access)).await.unwrap();
 }
 
 fn connect(hub: &Hub, machine: MachineId, runner: &Runner) -> JoinHandle<Result<Ended>> {

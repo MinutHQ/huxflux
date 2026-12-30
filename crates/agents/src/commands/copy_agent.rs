@@ -1,6 +1,7 @@
 use huxflux_kernel::{AgentId, Error, Result, check_name};
-use huxflux_machines::machines;
-use huxflux_policy::{Caller, copy_levels};
+use huxflux_machines::{check_isolation, machines};
+use huxflux_policy::{Caller, Subject, copy_levels};
+use huxflux_profiles::{access_of, copy_access};
 use huxflux_protocol::CopyFiles;
 use huxflux_store::Tx;
 use huxflux_tools::role;
@@ -60,6 +61,9 @@ pub fn copy_agent(tx: &mut Tx<'_>, caller: Caller, id: AgentId, new: NewCopy) ->
     };
     add(tx, caller, &to, project, Some(id))?;
     copy_levels(tx, id, copied)?;
+    copy_access(tx, caller, id, copied)?;
+    let access = access_of(tx.connection(), Subject { agent: copied, project })?;
+    check_isolation(tx.connection(), from.machine, access.isolation)?;
     copy_conversation(tx, &from, &to, &turns, (place.folder.as_deref(), new.files))?;
     Ok(copied)
 }

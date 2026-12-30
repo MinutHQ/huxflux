@@ -20,7 +20,7 @@ use crate::{
 const JOBS: usize = 64;
 
 pub(crate) enum Job {
-    Start { command: CommandId, start: StartTurn, stop: CancellationToken },
+    Start { command: CommandId, start: Box<StartTurn>, stop: CancellationToken },
     Input { command: CommandId, turn: TurnId, message: Input },
     Answer { command: CommandId, turn: TurnId, question: RequestId, answer: Value },
 }
@@ -65,7 +65,7 @@ impl Agents {
             Place { jobs, folder: PathBuf::new() }
         });
         place.folder = folder;
-        send(&place.jobs, Job::Start { command, start, stop: stop.clone() })?;
+        send(&place.jobs, Job::Start { command, start: Box::new(start), stop: stop.clone() })?;
         known.turns.insert(turn, KnownTurn { agent, stop });
         Ok(())
     }

@@ -79,7 +79,7 @@ impl Tool for StartWorker {
                     let text = "What it builds on is still being merged. You are told when that is done.";
                     return Err(Error::conflict("not_merged_yet", text));
                 }
-                let new = NewWorker { harness, machine, base: None, settings };
+                let new = NewWorker { harness, machine, base: None, settings, access: None };
                 assign_task(tx, caller, id, Assignee::New(new))?
             }
             (None, name, Some(text)) => {
@@ -93,6 +93,7 @@ impl Tool for StartWorker {
                     base: None,
                     project: Some(project.id),
                     direct: false,
+                    access: None,
                     settings,
                 };
                 create_agent(tx, caller, new)?

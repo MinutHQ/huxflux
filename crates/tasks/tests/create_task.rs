@@ -35,6 +35,7 @@ async fn an_agents_task_stays_in_its_own_place_and_starts_nobody() {
         base: None,
         project: None,
         direct: false,
+        access: None,
         settings: std::collections::BTreeMap::default(),
     };
     let Ok(Attempted::Done(agent)) = run(&hub, move |tx| create_agent(tx, User, new)).await else { panic!() };

@@ -1,0 +1,221 @@
+//! The restricted process: a program that sees only what it is given, together with everything it starts.
+
+use std::{
+    collections::BTreeMap,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+    process::Stdio,
+    sync::Arc,
+};
+
+use huxflux_hux::{INSIDE, inside};
+use huxflux_kernel::Result;
+use tempfile::TempDir;
+use tokio::{fs, process::Command};
+
+use crate::{
+    sandbox_door::{Address, Door},
+    sandbox_linux::{self, LIMITS, explained},
+    sandbox_mac,
+    sandbox_places::{Places, mounts},
+    sandbox_proxy::Proxy,
+    sandbox_rules::Rules,
+    sandbox_tools::ToolsAddress,
+};
+
+/// Unusual ones, so that they don't get in the way of what an agent starts.
+const PROXY_PORT: u16 = 47128;
+const TOOLS_PORT: u16 = 47129;
+
+/// What to run, and what it may reach.
+#[derive(Clone, Debug)]
+pub struct Restricted {
+    /// The user's home folder. The program finds an empty one there.
+    pub home: PathBuf,
+    /// Where to put what is made for this program only. It is deleted when the program has ended.
+    pub scratch: PathBuf,
+    pub folder: PathBuf,
+    pub program: String,
+    pub arguments: Vec<String>,
+    /// All of it. Nothing of Huxflux's own environment is passed on, because that can hold passwords.
+    pub environment: BTreeMap<String, String>,
+    pub places: Places,
+    /// Sockets outside that it may use.
+    pub sockets: Vec<PathBuf>,
+    pub rules: Rules,
+    pub tools: Option<ToolsAddress>,
+}
+
+/// What makes programs restricted on this machine.
+#[derive(Clone, Debug)]
+pub struct Tool {
+    /// `bwrap`, or what macOS has for this.
+    pub program: PathBuf,
+    /// `hux`, which connects the program with what is outside. Only on Linux.
+    pub helper: PathBuf,
+    pub helper_arguments: Vec<String>,
+}
+
+/// Ready to start. Keep it until the program has ended, or it loses its connections.
+pub struct Ready {
+    pub program: String,
+    pub arguments: Vec<String>,
+    /// Must be the only environment.
+    pub environment: BTreeMap<String, String>,
+    /// Where the hub's tools are for this program.
+    pub tools_url: Option<String>,
+    _doors: Vec<Door>,
+    _own: TempDir,
+}
+
+impl Tool {
+    /// Whether it works on this machine. If not, says what the user can do.
+    pub async fn check(&self) -> std::result::Result<(), String> {
+        let mut command = Command::new(&self.program);
+        if cfg!(target_os = "macos") {
+            command.args(["-p", "(version 1)(allow default)", "/usr/bin/true"]);
+        } else {
+            command.args(LIMITS).args(["--ro-bind", "/", "/", "--proc", "/proc", "true"]);
+        }
+        match command.stdin(Stdio::null()).kill_on_drop(true).output().await {
+            Ok(output) if output.status.success() => Ok(()),
+            Ok(output) => Err(explained(&String::from_utf8_lossy(&output.stderr))),
+            Err(error) if error.kind() == ErrorKind::NotFound => Err(missing().into()),
+            Err(error) => Err(format!("{} can't be started: {error}", self.program.display())),
+        }
+    }
+
+    pub async fn prepare(&self, restricted: Restricted) -> Result<Ready> {
+        if cfg!(target_os = "macos") {
+            self.on_mac(restricted).await
+        } else {
+            self.on_linux(restricted).await
+        }
+    }
+
+    async fn on_linux(&self, mut restricted: Restricted) -> Result<Ready> {
+        let own = own_folder(&restricted.scratch).await?;
+        let sockets = own.path().join("sockets");
+        let mut doors = vec![Door::in_folder(&sockets, Arc::new(Proxy { rules: restricted.rules }))?];
+        let mut tools_url = None;
+        if let Some(tools) = restricted.tools {
+            tools_url = Some(tools.seen_at(TOOLS_PORT));
+            doors.push(Door::in_folder(&sockets, Arc::new(tools))?);
+        }
+        let mut places = restricted.places;
+        places.read.append(&mut restricted.sockets);
+        places.read.push(self.helper.clone());
+        let mut open = Vec::new();
+        for (door, port) in doors.iter().zip([PROXY_PORT, TOOLS_PORT]) {
+            if let Address::Socket(path) = &door.at {
+                places.read.push(path.to_path_buf());
+                open.push((port, path.to_string_lossy().into_owned()));
+            }
+        }
+        let temporary = PathBuf::from("/tmp");
+        let replaced = vec![
+            (restricted.home.clone(), own.path().join("home")),
+            (temporary.clone(), own.path().join("tmp")),
+        ];
+        let mounts = mounts(&places, replaced).await?;
+        for (at, to) in &places.links {
+            link(&own.path().join("home"), &restricted.home, at, to).await?;
+        }
+        let system = sandbox_linux::system().await;
+        let mut arguments = sandbox_linux::arguments(&system, &mounts, &restricted.folder);
+        arguments.push(self.helper.to_string_lossy().into_owned());
+        arguments.extend(self.helper_arguments.iter().cloned());
+        let command = [vec![restricted.program], restricted.arguments].concat();
+        let mut environment = surroundings(&restricted.home, &temporary, PROXY_PORT);
+        environment.extend(restricted.environment);
+        environment.insert(INSIDE.into(), inside(&open, &command));
+        let program = self.program.to_string_lossy().into_owned();
+        Ok(Ready { program, arguments, environment, tools_url, _doors: doors, _own: own })
+    }
+
+    /// Has never run on a Mac yet.
+    async fn on_mac(&self, restricted: Restricted) -> Result<Ready> {
+        let own = own_folder(&restricted.scratch).await?;
+        let mut doors = vec![Door::at_a_port(Arc::new(Proxy { rules: restricted.rules })).await?];
+        let mut tools_url = None;
+        if let Some(tools) = restricted.tools {
+            let url = tools.clone();
+            let door = Door::at_a_port(Arc::new(tools)).await?;
+            tools_url = door.port().map(|port| url.seen_at(port));
+            doors.push(door);
+        }
+        let (home, temporary) = (own.path().join("home"), own.path().join("tmp"));
+        let mut places = restricted.places;
+        // Nothing can be put in place of something else here, so both are the real ones.
+        places.read.extend(places.instead.iter().map(|instead| instead.source.clone()));
+        places.instead.clear();
+        let replaced = [&home, &temporary].map(|path| (path.clone(), path.clone())).into();
+        let mounts = mounts(&places, replaced).await?;
+        // The program looks in its own home for the folders of the user's that it was given.
+        for path in mounts.keys().filter(|path| !path.starts_with(own.path())) {
+            if !path.ancestors().skip(1).any(|folder| mounts.contains_key(folder)) {
+                link(&home, &restricted.home, path, path).await?;
+            }
+        }
+        for (at, to) in &places.links {
+            link(&home, &restricted.home, at, to).await?;
+        }
+        let sockets: Vec<_> = restricted.sockets.iter().map(PathBuf::as_path).collect();
+        let ports: Vec<_> = doors.iter().filter_map(Door::port).collect();
+        let mut arguments =
+            vec!["-p".into(), sandbox_mac::profile(&mounts, &sockets, &ports), restricted.program];
+        arguments.extend(restricted.arguments);
+        let mut environment = surroundings(&home, &temporary, ports.first().copied().unwrap_or_default());
+        environment.extend(restricted.environment);
+        let program = sandbox_mac::PROGRAM.into();
+        Ok(Ready { program, arguments, environment, tools_url, _doors: doors, _own: own })
+    }
+}
+
+fn missing() -> &'static str {
+    "Install bubblewrap, for example with `sudo apt install bubblewrap` or `sudo dnf install bubblewrap`."
+}
+
+async fn own_folder(scratch: &Path) -> Result<TempDir> {
+    fs::create_dir_all(scratch).await?;
+    // Only this user can open it.
+    let own = tempfile::Builder::new().prefix("").tempdir_in(fs::canonicalize(scratch).await?)?;
+    for name in ["home", "tmp", "sockets"] {
+        fs::create_dir(own.path().join(name)).await?;
+    }
+    Ok(own)
+}
+
+/// Puts a link into the program's own home, where it would be in the user's.
+async fn link(own: &Path, home: &Path, at: &Path, to: &Path) -> Result<()> {
+    let Ok(rest) = at.strip_prefix(home) else { return Ok(()) };
+    let link = own.join(rest);
+    if let Some(folder) = link.parent() {
+        fs::create_dir_all(folder).await?;
+    }
+    #[cfg(unix)]
+    fs::symlink(to, link).await?;
+    #[cfg(not(unix))]
+    let _ = to;
+    Ok(())
+}
+
+/// What programs look for in every environment. The proxy is known by many names.
+fn surroundings(home: &Path, temporary: &Path, port: u16) -> BTreeMap<String, String> {
+    let proxy = format!("http://127.0.0.1:{port}");
+    let mut environment = BTreeMap::from([
+        ("HOME".to_owned(), home.to_string_lossy().into_owned()),
+        ("TMPDIR".into(), temporary.to_string_lossy().into_owned()),
+        ("LANG".into(), "C.UTF-8".into()),
+        ("SHELL".into(), "/bin/sh".into()),
+        ("NODE_USE_ENV_PROXY".into(), "1".into()),
+    ]);
+    for name in ["http_proxy", "https_proxy", "all_proxy"] {
+        environment.insert(name.into(), proxy.clone());
+        environment.insert(name.to_uppercase(), proxy.clone());
+    }
+    for name in ["no_proxy", "NO_PROXY"] {
+        environment.insert(name.into(), "127.0.0.1,localhost,::1".into());
+    }
+    environment
+}

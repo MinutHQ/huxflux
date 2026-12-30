@@ -9,5 +9,6 @@ mod pair_machine;
 mod receive_events;
 mod remove_machine;
 mod save_harnesses;
+mod save_isolation;
 mod send_command;
 mod support;

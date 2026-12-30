@@ -5,6 +5,7 @@ use huxflux_kernel::{
     TurnId, WorkspaceId,
 };
 use huxflux_policy::Caller;
+use huxflux_profiles::Access;
 use huxflux_protocol::{Attachment, Failure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -117,6 +118,9 @@ pub struct NewAgent {
     /// can choose only `model` and `thought_level`.
     #[serde(default)]
     pub settings: BTreeMap<String, Value>,
+    /// How it is limited. Without it, as its project or the default says. An agent can't give more than it has.
+    #[serde(default)]
+    pub access: Option<Access>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]

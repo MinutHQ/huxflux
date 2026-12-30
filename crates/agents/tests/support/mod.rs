@@ -26,6 +26,7 @@ pub(crate) fn hub_at(clock: Clock) -> Hub {
 pub(crate) fn migrations() -> Vec<Migration> {
     let all = [
         huxflux_policy::MIGRATIONS,
+        huxflux_profiles::MIGRATIONS,
         huxflux_access::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
         huxflux_files::MIGRATIONS,
@@ -56,6 +57,7 @@ pub(crate) fn new_agent(machine: MachineId, name: &str) -> NewAgent {
         base: None,
         project: None,
         direct: false,
+        access: None,
         settings: BTreeMap::default(),
     }
 }

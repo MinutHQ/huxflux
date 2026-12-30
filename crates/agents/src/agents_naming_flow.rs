@@ -8,6 +8,7 @@ use huxflux_store::{NewEvent, Tx};
 use huxflux_workspaces::rename_line;
 
 use crate::{
+    agents_access::reach,
     agents_model::{AgentRecord, Message, Turn, agent_not_found},
     agents_names::{line_name, name_of},
     agents_naming::{NameSource, NamedBy, Suggestion, may_ask, question, suggestion},
@@ -52,6 +53,7 @@ fn ask(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message, reply: Option<&s
         harness: naming.harness.unwrap_or_else(|| agent.harness.clone()),
         model: naming.model,
         text: question(&agent.name, &message.text, reply),
+        limits: reach(tx.connection(), agent.id)?,
     };
     let command = send_command(tx, agent.machine, ASK, serde_json::to_value(question)?)?;
     agents_naming_store::add_request(tx.connection(), agent.id, command)

@@ -13,6 +13,7 @@ mod budgets;
 mod changes;
 mod code_hosts;
 mod files;
+mod limits;
 mod projects;
 mod remote;
 mod restarts;

@@ -266,7 +266,13 @@ fn assign(tx: &mut Tx<'_>, caller: Caller, saved: &Saved) -> Result<Attempted<St
             let own = agent(tx.connection(), subject.agent)?;
             let choice = choice_for(tx.connection(), subject.agent, Wanted::default())?;
             let settings = choice.settings();
-            Assignee::New(NewWorker { harness: choice.harness, machine: own.machine, base: None, settings })
+            Assignee::New(NewWorker {
+                harness: choice.harness,
+                machine: own.machine,
+                base: None,
+                settings,
+                access: None,
+            })
         }
         worker => Assignee::Agent {
             agent: worker

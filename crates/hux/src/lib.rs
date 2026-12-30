@@ -1,5 +1,6 @@
 //! The `hux` command. It knows no tools itself: it asks the runner on this machine, which knows who is asking.
 
+mod hux_inside;
 mod hux_runner;
 mod hux_tool;
 
@@ -10,6 +11,7 @@ use std::{
 
 use serde_json::{Value, json};
 
+pub use crate::hux_inside::{INSIDE, inside, run_inside};
 use crate::{hux_runner::Runner, hux_tool::Tool};
 
 /// Set by the runner. Holds the path of the socket that belongs to this agent.

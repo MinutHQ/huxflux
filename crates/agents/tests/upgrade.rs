@@ -9,6 +9,7 @@ use tokio::sync::oneshot;
 async fn open(path: &Path, own: &[Migration], sql: String, agent: AgentId) -> (String, Option<Message>) {
     let before = [
         huxflux_policy::MIGRATIONS,
+        huxflux_profiles::MIGRATIONS,
         huxflux_access::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
         huxflux_files::MIGRATIONS,

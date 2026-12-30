@@ -57,6 +57,7 @@ async fn an_approval_waits_until_its_agent_is_gone() {
         base: None,
         direct: false,
         project: None,
+        access: None,
         settings: std::collections::BTreeMap::new(),
     };
     let project = ProjectId::generate();

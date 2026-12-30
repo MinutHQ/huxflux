@@ -30,6 +30,7 @@ huxflux-kernel.workspace = true
 huxflux-machines.workspace = true
 huxflux-notifications.workspace = true
 huxflux-policy.workspace = true
+huxflux-profiles.workspace = true
 huxflux-protocol.workspace = true
 huxflux-projects.workspace = true
 huxflux-pulls.workspace = true

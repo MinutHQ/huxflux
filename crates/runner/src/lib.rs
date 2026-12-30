@@ -1,5 +1,6 @@
 //! Runs agents and their workspaces on one machine, and keeps going while the hub is away.
 
+mod runner_adapters;
 mod runner_agent;
 mod runner_agents;
 mod runner_ask;
@@ -12,6 +13,7 @@ mod runner_files;
 mod runner_follow;
 mod runner_gates;
 mod runner_hux;
+mod runner_limits;
 mod runner_lines;
 mod runner_program;
 mod runner_published;

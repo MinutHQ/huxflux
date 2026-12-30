@@ -5,6 +5,7 @@ use std::{
 };
 
 use huxflux_kernel::{Error, Result};
+use huxflux_protocol::Host;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -33,6 +34,36 @@ pub struct Harness {
     pub tools: ToolsAs,
     #[serde(default)]
     pub questions: Questions,
+    /// What it has to reach when it runs with limits. Without this, it only runs without them.
+    #[serde(default)]
+    pub needs: Option<Needs>,
+}
+
+/// Everything else on the machine is hidden from an agent with limits.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Needs {
+    /// Its own folders, by their path in the user's home. Its login is in there, which Huxflux never reads.
+    #[serde(default)]
+    pub folders: BTreeMap<String, OwnFolder>,
+    /// Of its own service, for its model and its login.
+    #[serde(default)]
+    pub hosts: Vec<Host>,
+}
+
+/// Names in one of its folders. One that ends with `/` is a folder. What isn't listed can only be read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OwnFolder {
+    /// It may change these, such as its login. A `*` at the end stands for any text.
+    #[serde(default)]
+    pub changes: Vec<String>,
+    /// Every workspace has its own, so an agent can't read the conversations of others.
+    #[serde(default)]
+    pub private: Vec<String>,
+    /// Settings that could make it run something later, without limits. Closed even if they don't exist yet.
+    #[serde(default)]
+    pub protect: Vec<String>,
 }
 
 /// How to ask one short question for few tokens.
@@ -183,6 +214,13 @@ mod tests {
             // Otherwise the translator would download its own copy of the agent.
             assert_eq!(harness.environment["npm_config_omit"], "optional");
             assert!(harness.uses.is_some());
+        }
+        for (folder, own) in
+            harnesses.all().filter_map(|harness| harness.needs.as_ref()).flat_map(|needs| &needs.folders)
+        {
+            // Otherwise a login would be lost, or settings would be open.
+            assert!(!own.changes.is_empty() && !own.protect.is_empty(), "{folder}");
+            assert!(own.protect.iter().all(|name| !own.changes.contains(name)), "{folder}");
         }
     }
 

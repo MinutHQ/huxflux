@@ -1,8 +1,12 @@
 use huxflux_kernel::{Error, MachineId, Result};
-use huxflux_protocol::{COMMAND_DONE, COMMAND_FAILED, HARNESSES, RunnerEvent};
+use huxflux_protocol::{COMMAND_DONE, COMMAND_FAILED, HARNESSES, ISOLATION, RunnerEvent};
 use huxflux_store::{NewEvent, Tx};
 
-use crate::{commands::save_harnesses::save_harnesses, machines_connection::Listener, machines_store};
+use crate::{
+    commands::{save_harnesses::save_harnesses, save_isolation::save_isolation},
+    machines_connection::Listener,
+    machines_store,
+};
 
 /// Saves what the events cause together with the number of the last one, so none counts twice.
 pub(crate) fn receive_events(
@@ -19,8 +23,10 @@ pub(crate) fn receive_events(
             continue;
         }
         finish_command(tx, machine, event)?;
-        if event.kind == HARNESSES {
-            save_harnesses(tx, machine, &event.content()?)?;
+        match event.kind.as_str() {
+            HARNESSES => save_harnesses(tx, machine, &event.content()?)?,
+            ISOLATION => save_isolation(tx, machine, &event.content()?)?,
+            _ => {}
         }
         listener.received(tx, machine, event)?;
         last = event.seq;

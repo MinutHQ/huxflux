@@ -25,6 +25,7 @@ huxflux-agents.workspace = true
 huxflux-attention.workspace = true
 huxflux-kernel.workspace = true
 huxflux-policy.workspace = true
+huxflux-profiles.workspace = true
 huxflux-store.workspace = true
 huxflux-tasks.workspace = true
 huxflux-tools.workspace = true

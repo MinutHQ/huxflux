@@ -39,6 +39,7 @@ impl World {
         let host = Arc::new(Host::new(clock.clone()));
         let migrations = [
             huxflux_policy::MIGRATIONS,
+            huxflux_profiles::MIGRATIONS,
             huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_workspaces::MIGRATIONS,
@@ -69,6 +70,7 @@ impl World {
             base: None,
             project: None,
             direct: false,
+            access: None,
             settings: BTreeMap::new(),
         };
         let made = self.hub.write(move |tx| create_agent(tx, Caller::User, new)).await.unwrap();

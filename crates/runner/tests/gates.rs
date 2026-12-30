@@ -179,3 +179,19 @@ async fn removing_the_workspace_ends_its_check() {
         (CheckState::Failed, Some("The workspace is being removed."))
     );
 }
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn checks_have_the_limits_of_the_worker() {
+    let machine = crate::limits::limited(|_| {}).await;
+    let Work { agent, folder } = worker(&machine, None).await;
+    let (secret, marker) = (machine.files.path().join("secret"), machine.files.path().join("marker"));
+    let command = format!("touch in; touch {}; test ! -e {}", marker.display(), secret.display());
+    let done = check(&machine, agent, vec![gate("look", &command, 60)]).await;
+    assert_eq!(done.state, CheckState::Passed, "{done:?}");
+    assert!(folder.join("in").exists() && !marker.exists());
+
+    let slow = "sleep 300 & echo $! > pid; echo begun; wait";
+    let late = check(&machine, agent, vec![gate("slow", slow, 1)]).await;
+    assert!(late.results[0].timed_out && late.results[0].output.ends_with("begun"), "{late:?}");
+}

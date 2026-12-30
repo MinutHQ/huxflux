@@ -27,6 +27,7 @@ pub(crate) use Caller::User;
 pub(crate) async fn hub() -> Hub {
     let migrations = [
         huxflux_policy::MIGRATIONS,
+        huxflux_profiles::MIGRATIONS,
         huxflux_access::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
         huxflux_files::MIGRATIONS,
@@ -99,6 +100,7 @@ pub(crate) async fn worker(hub: &Hub, machine: MachineId, repository: Option<Rep
         base: None,
         project: None,
         direct: false,
+        access: None,
         settings: BTreeMap::new(),
     };
     match run(hub, move |tx| create_agent(tx, User, new)).await.unwrap() {
@@ -121,6 +123,7 @@ pub(crate) fn new_project(leader: ProjectLeader, workers: Option<u32>) -> NewPro
         tokens: None,
         preset: None,
         choices: Choices::default(),
+        access: None,
         gates: vec![Gate::Command(CommandGate {
             name: "tests".into(),
             command: "make test".into(),

@@ -5,6 +5,7 @@ use huxflux_kernel::{
     AgentId, Error, MachineId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId, check_name,
 };
 use huxflux_policy::Preset;
+use huxflux_profiles::Access;
 use huxflux_tasks::Gate;
 use huxflux_workspaces::ProjectLine;
 use serde::{Deserialize, Serialize};
@@ -153,6 +154,9 @@ pub struct NewProject {
     pub tokens: Option<u64>,
     /// What its agents may do. Without one, your default rules apply.
     pub preset: Option<Preset>,
+    /// What its agents can reach. Without it, your default applies.
+    #[serde(default)]
+    pub access: Option<Access>,
     /// What every task has to pass, unless it has gates of its own. Without any, you review each task.
     #[serde(default)]
     pub gates: Vec<Gate>,

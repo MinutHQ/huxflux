@@ -60,6 +60,7 @@ impl Hub {
         let migrations = [
             huxflux_web::MIGRATIONS,
             huxflux_policy::MIGRATIONS,
+            huxflux_profiles::MIGRATIONS,
             huxflux_access::MIGRATIONS,
             huxflux_machines::MIGRATIONS,
             huxflux_files::MIGRATIONS,

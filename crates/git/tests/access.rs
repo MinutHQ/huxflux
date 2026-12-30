@@ -16,7 +16,7 @@ async fn plant(repository: &Path, mark: &Path) {
 }
 
 #[tokio::test]
-async fn a_repository_that_an_agent_made_runs_nothing_when_the_workspace_is_read() {
+async fn a_repository_that_an_agent_made_runs_nothing_when_huxflux_uses_the_workspace() {
     let place = place().await;
     let workspace = place.try_create("one").await.unwrap();
     let nested = workspace.folder.join("nested");
@@ -31,6 +31,10 @@ async fn a_repository_that_an_agent_made_runs_nothing_when_the_workspace_is_read
 
     Git.state(&workspace).await.unwrap();
     Git.changes(&workspace, &base, None).await.unwrap();
+    Git.save(&workspace, "one").await.unwrap();
+    fs::write(workspace.folder.join("new"), "text").await.unwrap();
+    Git.restore(&workspace, "one", "two").await.unwrap();
+    Git.copy_workspace(&workspace, "one", &place.workspace("copy"), Some("copy")).await.unwrap();
     assert!(!mark.exists());
 }
 

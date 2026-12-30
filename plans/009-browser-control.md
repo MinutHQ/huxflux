@@ -19,12 +19,34 @@ Agents open pages, click, type and look, so that they can test what they build. 
 
 - **The runner owns it.** It starts the browser at the first command, one for each worker, and closes it when it isn't used, with the workspace, or when the runner stops. Nothing is left behind.
 - **It uses a Chromium or Chrome that is installed.** Nothing is bundled. If there is none, "Set up" installs one after a click. Sandbox images have one.
-- **It has the limits of its worker:** the same folders and hosts. This must be tested, because Chromium has a sandbox of its own that may not start inside ours.
+- **It has the limits of its worker:** the same folders and hosts. Chromium's own sandbox doesn't start inside ours as it is, see [below](#chromium-inside-our-limits).
 - **A page is not trusted.** What it says is information for the agent, never permission.
 
 **Clients show it as a [live session](./005-artifacts.md#live-sessions):** a moving picture, the address, and the last action of the agent. The user can take over, and the agent waits until they hand back. A phone, a desktop app and a cloud agent need nothing different. The picture is sent only while someone watches.
 
 The desktop app doesn't use its own web view for this. On macOS that is Apple's engine, which agents can't control in the usual way, and it isn't on the machine of the agent.
+
+### Chromium inside our limits
+
+Tried once on 2026-12-30: headless Chromium in the restricted process on Linux, with bubblewrap, as an ordinary user in there. Not tried: macOS, a screen, long use, and Chromium started by root.
+
+| | Our limits as they are | Our limits, but programs may make namespaces |
+|---|---|---|
+| **Chromium with its own sandbox** | Doesn't start: "No usable sandbox" | Works |
+| **Chromium with `--no-sandbox`** | Works | Works |
+
+Wherever it started, the page:
+
+- reached a program of the same worker on `localhost`;
+- reached an allowed host, only through the proxy outside. Chromium found the proxy by itself, from the environment;
+- didn't reach a refused host, or a name that isn't allowed. The refused server saw no connection;
+- found no address over WebRTC, and nothing arrived at the server that it was told to ask. There is no network inside that it could use, and this doesn't depend on a setting of Chromium.
+
+**To decide in step 1.** We close namespaces because a program with them has more of the kernel to attack, and could hide what is read-only. The choices are:
+
+1. **The browser gets a restricted process of its own,** where namespaces are open, and which has only its profile folder. Suggested, because a bad page then meets both sandboxes and none of the worker's files. It has another `localhost`, so the runner must pass connections on to the worker's programs. That part has not been tried.
+2. **`--no-sandbox` inside the worker's limits.** The least work. But a page that breaks out of Chromium gets what the worker has, including the login of its harness.
+3. **Open namespaces for every worker.** Not suggested: it weakens the limits of those that need no browser.
 
 ## The user's browser
 

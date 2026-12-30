@@ -163,11 +163,12 @@ impl Writer {
             }
             self.finish_text()?;
             self.connection.execute_batch("COMMIT")?;
+            // Before the answers, or the hub could get an event that a new connection doesn't know of yet.
+            let newest = runner_store::newest_event(&self.connection)?;
+            self.newest.send_if_modified(|known| std::mem::replace(known, newest) != newest);
             for ask in asks {
                 ask(&self.connection);
             }
-            let newest = runner_store::newest_event(&self.connection)?;
-            self.newest.send_if_modified(|known| std::mem::replace(known, newest) != newest);
             let has_room = self.size < self.max_size;
             self.has_room.send_if_modified(|known| std::mem::replace(known, has_room) != has_room);
             if stop {
@@ -247,5 +248,27 @@ impl Service for BufferService {
             sender.send(Request::Stop).await.ok();
         }
         writer.await?
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The hub takes a machine that knows fewer events than it sent for one that lost its buffer.
+    #[tokio::test]
+    async fn an_event_is_never_newer_than_the_newest_one() {
+        let home = tempfile::tempdir().unwrap();
+        let (buffer, service) = Buffer::open(&home.path().join("runner.db"), 1_000_000).unwrap();
+        let stop = CancellationToken::new();
+        let service = tokio::spawn(Box::new(service).run(stop.clone()));
+        for expected in 1..=1000 {
+            buffer.add(Write::Running).await.unwrap();
+            let events = buffer.events_after(expected - 1).await.unwrap();
+            assert_eq!(events.last().unwrap().seq, expected);
+            assert!(*buffer.newest().borrow() >= expected, "{expected}");
+        }
+        stop.cancel();
+        service.await.unwrap().unwrap();
     }
 }

@@ -3,6 +3,7 @@
 use huxflux_agents::{TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions};
 use huxflux_kernel::Result;
 use huxflux_policy::waiting_requests;
+use huxflux_projects::waiting_projects;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
 use huxflux_tasks::{Attention, Filter, tasks};
 use huxflux_tools::{Role, role};
@@ -14,7 +15,7 @@ use crate::attention_model::{Kind, Need, asked};
 type Source = fn(&Connection) -> Result<Vec<Need>>;
 
 pub(crate) const SOURCES: &[Source] =
-    &[approvals, questions, usage_limits, failures, work, sign_ins, pull_requests];
+    &[approvals, questions, usage_limits, failures, work, led_work, sign_ins, pull_requests];
 
 fn approvals(connection: &Connection) -> Result<Vec<Need>> {
     let need = |request: huxflux_policy::Request| Need {
@@ -109,6 +110,34 @@ fn work(connection: &Connection) -> Result<Vec<Need>> {
             project: task.project,
             answer_at: Some(format!("/v1/tasks/{}{answer_at}", task.id)),
             ..Need::new(kind, key, format!("#{} {}", task.number, task.title), text)
+        });
+    }
+    Ok(needs)
+}
+
+/// What a project needs, besides its agents and tasks.
+fn led_work(connection: &Connection) -> Result<Vec<Need>> {
+    let mut needs = Vec::new();
+    for project in waiting_projects(connection)? {
+        let id = project.id;
+        let (kind, about, text, answer_at) = match project.needs_attention {
+            Some(huxflux_projects::Attention::Proposal) => {
+                let since = project.proposed_at_ms.unwrap_or_default();
+                (Kind::Proposal, since.to_string(), "Its leader waits for your answer.", "/proposal")
+            }
+            Some(huxflux_projects::Attention::TokensUsedUp) => {
+                let most = project.tokens.unwrap_or_default();
+                (Kind::TokensUsedUp, most.to_string(), "It has used up its tokens, so nothing starts.", "")
+            }
+            Some(huxflux_projects::Attention::LeaderGone) => {
+                (Kind::Stuck, project.leader.to_string(), "Its leader was removed.", "/leader")
+            }
+            None => continue,
+        };
+        needs.push(Need {
+            project: Some(id),
+            answer_at: Some(format!("/v1/projects/{id}{answer_at}")),
+            ..Need::new(kind, format!("{id}:{}:{about}", kind.as_str()), project.name, text)
         });
     }
     Ok(needs)

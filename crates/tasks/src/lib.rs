@@ -14,6 +14,7 @@ mod commands {
     pub(crate) mod reopen_task;
     pub(crate) mod return_task;
     pub(crate) mod review_task;
+    pub(crate) mod set_project_gates;
     pub(crate) mod undo_change;
 }
 mod tasks_access;
@@ -33,7 +34,8 @@ pub use commands::{
     assign_task::assign_task, block_task::block_task, change_task::change_task, check_task::check_task,
     close_task::close_task, comment_task::comment_task, continue_task::continue_task,
     create_task::create_task, finish_task::finish_task, order_task::order_task, reopen_task::reopen_task,
-    return_task::return_task, review_task::review_task, undo_change::undo_change,
+    return_task::return_task, review_task::review_task, set_project_gates::set_project_gates,
+    undo_change::undo_change,
 };
 pub use tasks_attention::Attention;
 pub use tasks_checks::{Check, CheckState};
@@ -42,13 +44,22 @@ pub use tasks_model::{
     Assignee, Blocked, Comment, Gate, NewTask, NewWorker, Task, TaskChange, TaskDetails, TaskEdit, Unblocker,
     Worker,
 };
-pub use tasks_queries::{Filter, finished_tasks, passed_gates, task, task_of, task_with_number, tasks};
+pub use tasks_queries::{
+    Filter, finished_tasks, passed_gates, project_gates, task, task_of, task_with_number, tasks,
+};
 pub use tasks_reactions::TasksListener;
 pub use tasks_state::TaskState;
 pub use tasks_tools::tools;
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "tasks",
-    version: 1,
-    sql: include_str!("../migrations/0001_tasks.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "tasks",
+        version: 1,
+        sql: include_str!("../migrations/0001_tasks.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "tasks",
+        version: 2,
+        sql: include_str!("../migrations/0002_project_gates.sql"),
+    },
+];

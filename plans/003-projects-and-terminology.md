@@ -62,23 +62,22 @@ It can join a project later: the user adds it to an existing project, or promote
 
 ```
 draft ──start──▶ active ⇄ paused
-                   │
-                   ├──▶ completed
-                   └──▶ cancelled
+                   ▲          │
+                   └─ closed ◀┘
 ```
 
 - **The user creates one:** they give a goal and repositories, and pick or create the leader.
 - **An agent creates one:** it calls the same command and becomes the leader. The project starts as a draft that the user confirms, unless the user has allowed agents to start projects.
 - **A worker becomes one:** the user promotes a worker that has been on its own. It keeps its conversation and becomes the leader.
 
-Pausing stops new turns and lets current ones finish. Cancelling stops them and keeps workspaces until the user removes them.
+Pausing stops new turns and lets current ones finish. Closing also stops what runs. It keeps everything, and the user can open the project again. There is no separate state for success or giving up: the tasks show that.
 
 ### One proposal before the work starts
 
 The leader reads what it needs, then proposes the goal, the tasks, how many workers, which models, and a budget. The user approves it, changes it or answers in conversation.
 
-- **Approving starts the project** and sets its limits. Within them, the leader doesn't ask again to start workers.
-- **It is one question, not many.** Supervised and Collaborative projects need it. Autonomous projects start without one if the limits are already set.
+- **Approving starts the project** and sets its limits. Within them, the leader doesn't ask again to start workers, except in Supervised projects, where the user approves each one.
+- **It is one question, not many.** Supervised and Collaborative projects need it. Autonomous projects start without one if the leader names limits for both workers and tokens.
 - **More than was approved needs a new proposal,** showing only what changes.
 - **Merging, pull requests and other actions** still follow the policy below.
 
@@ -97,7 +96,7 @@ planned ──▶ ready ──▶ working ──▶ checking ──▶ done
 - `checking` runs the gates. The hub starts them on the worker's machine and records the result, so a worker cannot declare its own work done. A review gate can be given to the leader, another agent or the user.
 - Without gates, the user reviews the work. After five failed checks in a row the task is blocked, so no worker tries forever.
 - A check is about one saved revision. If files are unsaved or change meanwhile, it fails and says so.
-- Only the user chooses the commands of gates, because they run outside the agent's limits.
+- Only the user chooses the commands of gates, because they run outside the agent's limits. They can be set once for a project, and count for every task without gates of its own.
 - A task that won't be done is `closed`. Tasks that depend on it stay planned and need attention.
 - `blocked` always has a reason and names who can unblock it: the leader or the user.
 
@@ -156,7 +155,7 @@ The leader is an agent with extra permissions, using the same commands as any cl
 - ask the user a question
 - merge finished work
 
-**It is woken by events and never polls.** The hub starts a leader turn when a worker finishes, a gate fails, something blocks, a budget runs low or the user writes. Events that arrive close together are delivered in one turn, so ten workers finishing at once do not cost ten turns.
+**It is woken by events and never polls.** The hub starts a leader turn when finished work is merged or can't be, a worker stops without finishing, something blocks, a budget runs low or the user writes. A failed gate or a conflict goes to the worker instead. Events that arrive close together are delivered in one turn, so ten workers finishing at once do not cost ten turns.
 
 **The hub owns the plan.** Goal, tasks, decisions and results are stored in the project, not only in the leader's conversation. If the leader fails or runs out of context, another agent can take over from the project's state. The user can also change the leader at any time.
 
@@ -243,7 +242,7 @@ Three presets, and each action can be changed:
 
 | Action | Supervised | Collaborative (default) | Autonomous |
 |---|---|---|---|
-| Start workers, within the approved limits | Always | Always | Always |
+| Start workers, within the approved limits | Ask | Always | Always |
 | Merge into the integration branch | Ask | Always | Always |
 | Merge into the main branch | Ask | If told | Always |
 | Create a paid sandbox | Ask | If told | Always |

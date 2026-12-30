@@ -25,8 +25,14 @@ pub fn check_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId) -> Result<()> {
     if !ready {
         return Err(Error::conflict("workspace_not_ready", "The worker's workspace is not ready."));
     }
+    let gates = match task.project {
+        Some(project) if task.fields.gates.is_empty() => {
+            tasks_store::project_gates(tx.connection(), project)?
+        }
+        _ => task.fields.gates.clone(),
+    };
     // Also without any command, because the review is of exactly one revision.
-    let run = RunGates { workspace: worker.workspace, gates: commands(&task.fields.gates) };
+    let run = RunGates { workspace: worker.workspace, gates: commands(&gates) };
     let command = send_command(tx, worker.machine, RUN_GATES, serde_json::to_value(run)?)?;
     let last = tasks_store::last_check(tx.connection(), id)?;
     let record = CheckRecord {
@@ -34,7 +40,7 @@ pub fn check_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId) -> Result<()> {
         workspace: worker.workspace,
         machine: worker.machine,
         command,
-        gates: task.fields.gates.clone(),
+        gates,
         check: Check {
             round: last.map_or(1, |last| last.check.round + 1),
             state: CheckState::Running,

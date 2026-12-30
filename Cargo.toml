@@ -25,6 +25,7 @@ huxflux-notifications = { path = "crates/notifications" }
 huxflux-protocol = { path = "crates/protocol" }
 huxflux-machines = { path = "crates/machines" }
 huxflux-policy = { path = "crates/policy" }
+huxflux-projects = { path = "crates/projects" }
 huxflux-pulls = { path = "crates/pulls" }
 huxflux-push = { path = "crates/push" }
 huxflux-runner = { path = "crates/runner" }

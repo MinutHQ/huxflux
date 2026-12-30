@@ -45,6 +45,7 @@ impl World {
             huxflux_agents::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
+            huxflux_projects::MIGRATIONS,
             huxflux_notifications::MIGRATIONS,
         ];
         let hub = hub_with_clock(&migrations, |files| AgentsListener::new(files.clone()), clock.clone());

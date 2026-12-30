@@ -9,9 +9,10 @@ use crate::{
     agents_handover::{self, MAX_HANDOVER},
     agents_harness_store, agents_limits_store,
     agents_model::{
-        Agent, AgentFile, AgentRecord, Entry, LastTurn, Message, Question, Settings, Turn, activity,
-        agent_not_found,
+        Agent, AgentFile, AgentRecord, Entry, LastTurn, Message, Question, Settings, Turn, TurnResult,
+        activity, agent_not_found,
     },
+    agents_names::line_name,
     agents_naming::Naming,
     agents_naming_store,
     agents_sessions::SwitchCost,
@@ -92,12 +93,17 @@ pub fn user_message(connection: &Connection, agent: AgentId, words: &str) -> Res
     agents_store::user_message(connection, agent, words)
 }
 
-/// The last thing that the agent said in its newest turn.
-pub fn last_reply(connection: &Connection, agent: AgentId) -> Result<Option<String>> {
-    match agents_store::newest_turn(connection, agent)? {
-        Some(turn) => agents_naming_store::reply_in(connection, turn.id),
-        None => Ok(None),
-    }
+/// Of the newest turn.
+pub fn turn_result(connection: &Connection, agent: AgentId) -> Result<Option<TurnResult>> {
+    let Some(turn) = agents_store::newest_turn(connection, agent)? else { return Ok(None) };
+    let asked_by = agents_store::message(connection, turn.message)?.and_then(|message| message.author);
+    let reply = agents_naming_store::reply_in(connection, turn.id)?;
+    Ok(Some(TurnResult { state: turn.state, failure: turn.failure, asked_by, reply }))
+}
+
+/// For a line that belongs to more than one agent, named like theirs. `otherwise` is for a name without words.
+pub fn new_line_name(connection: &Connection, name: &str, otherwise: &str) -> Result<String> {
+    Ok(line_name(&naming(connection)?.line_prefix, name, otherwise))
 }
 
 /// Whether this agent leads the project that the other one is in.

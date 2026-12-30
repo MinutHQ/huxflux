@@ -14,6 +14,7 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 | `block_task`, `continue_task` | It can't go on, and the solution |
 | `finish_task`, `close_task`, `reopen_task` | The user says it is done, it won't be done, it is open again |
 | `return_task` | Done work can't be used as it is, such as after a conflict, so its worker goes on |
+| `set_project_gates`, `project_gates` | The gates of tasks in a project that have none of their own |
 | `undo_change` | Puts back the title, text, repository, dependencies or gates |
 | `tasks`, `finished_tasks`, `task` | The board, older tasks and one task in full |
 | `passed_gates` | The gates that passed for exactly one revision, as the policy needs them |
@@ -30,6 +31,7 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 - **The limits of a project** are checked by [agents](../agents) before a task is assigned.
 - **Only gates or the user make a task done.** Without gates, the user reviews the work.
 - **A check is about one revision.** Unsaved work isn't checked, and files that change meanwhile make the result worthless. Gates that change later apply to the next check.
+- **Tasks without gates have those of their project.** The user sets them once, and they count from the next check on.
 - **Only the user chooses gates.** They run on the worker's machine, outside any limits of the agent.
 - **A failed gate is a message to the worker.** After five failures in a row, or if the gates can't run, the task is blocked instead.
 - **Late results do nothing.** A check that the task has left is `stopped`.

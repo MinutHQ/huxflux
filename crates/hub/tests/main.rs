@@ -8,5 +8,6 @@ mod events;
 mod needs_you;
 mod notifications;
 mod policy;
+mod projects;
 mod support;
 mod tasks;

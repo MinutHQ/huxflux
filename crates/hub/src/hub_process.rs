@@ -7,6 +7,7 @@ use huxflux_files::{Files, Limits};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Timing, disconnect_all};
 use huxflux_notifications::{NotificationsService, Ways};
+use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
 use huxflux_store::{Store, StoreService};
 use huxflux_tasks::TasksListener;
@@ -64,6 +65,7 @@ impl Hub {
             huxflux_agents::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
+            huxflux_projects::MIGRATIONS,
             huxflux_notifications::MIGRATIONS,
         ];
         let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
@@ -120,6 +122,7 @@ impl Hub {
             tools: Tools::new(self.tools, is_active).map_err(|error| anyhow::anyhow!("{error}"))?,
             outside: self.outside.clone(),
         };
+        let projects = ProjectsService { store: self.store.clone() };
         let pulls = PullsService { store: self.store.clone(), hosts: self.outside.hosts };
         let notifications = NotificationsService { store: self.store.clone(), ways: self.outside.ways };
         let usage = UsageService { store: self.store.clone() };
@@ -128,6 +131,7 @@ impl Hub {
             .with(self.service)
             .with(Upkeep { store: self.store, files: self.files })
             .with(pulls)
+            .with(projects)
             .with(attention)
             .with(notifications)
             .with(usage)
@@ -138,7 +142,9 @@ impl Hub {
 }
 
 fn own_tools() -> Vec<Box<dyn Tool>> {
-    huxflux_tasks::tools()
+    let mut tools = huxflux_tasks::tools();
+    tools.extend(huxflux_projects::tools());
+    tools
 }
 
 struct Api {
@@ -208,5 +214,8 @@ mod tests {
         let size: usize =
             tools.definitions(Role::Worker).map(|tool| tool.described().to_string().len()).sum();
         assert!(size < 4000, "{size} characters");
+        let size: usize =
+            tools.definitions(Role::Leader).map(|tool| tool.described().to_string().len()).sum();
+        assert!(size < 8000, "{size} characters");
     }
 }

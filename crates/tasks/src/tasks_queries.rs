@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use crate::{
     tasks_attention::{WorkerNow, needs_attention},
     tasks_flow::find,
-    tasks_model::{Task, TaskDetails, TaskRecord, Worker, task_not_found},
+    tasks_model::{Gate, Task, TaskDetails, TaskRecord, Worker, task_not_found},
     tasks_state::{TaskState, state},
     tasks_store,
 };
@@ -64,6 +64,11 @@ pub fn task_with_number(connection: &Connection, project: ProjectId, number: u32
         .filter(|task| task.project == Some(project))
         .map(|task| task.id)
         .ok_or_else(task_not_found)
+}
+
+/// What a task of this project has to pass if it has no gates of its own.
+pub fn project_gates(connection: &Connection, project: ProjectId) -> Result<Vec<Gate>> {
+    tasks_store::project_gates(connection, project)
 }
 
 /// The names of the gates that passed for exactly this work, as the policy needs them.

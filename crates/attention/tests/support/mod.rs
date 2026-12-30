@@ -38,6 +38,7 @@ impl World {
             huxflux_agents::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
+            huxflux_projects::MIGRATIONS,
         ];
         let hosts = CodeHosts::new(vec![Arc::new(Host)]);
         let heard = hosts.clone();

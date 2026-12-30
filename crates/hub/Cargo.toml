@@ -31,6 +31,7 @@ huxflux-machines.workspace = true
 huxflux-notifications.workspace = true
 huxflux-policy.workspace = true
 huxflux-protocol.workspace = true
+huxflux-projects.workspace = true
 huxflux-pulls.workspace = true
 huxflux-push.workspace = true
 huxflux-store.workspace = true

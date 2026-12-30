@@ -46,12 +46,12 @@ pub use agents_http::{machine_routes, routes};
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{
     Activity, Agent, AgentFile, Delivery, Entry, LastTurn, Message, MessageState, NewAgent, NewAttachment,
-    NewMessage, Question, Settings,
+    NewMessage, Question, Settings, TurnResult,
 };
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_queries::{
-    agent, agent_in, agents, files, is_active, last_reply, last_turns, naming, open_questions, settings,
-    switch_cost, transcript, user_message, waiting_messages,
+    agent, agent_in, agents, files, is_active, last_turns, naming, new_line_name, open_questions, settings,
+    switch_cost, transcript, turn_result, user_message, waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
 pub use agents_sessions::SwitchCost;

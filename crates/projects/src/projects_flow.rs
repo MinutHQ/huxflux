@@ -1,0 +1,96 @@
+//! How a project changes, and what follows from it.
+
+use huxflux_agents::{Limits, is_active, set_limits};
+use huxflux_kernel::{AgentId, Error, ProjectId, Result};
+use huxflux_policy::{Caller, Preset, Scope, Subject, apply_preset};
+use huxflux_store::{NewEvent, Tx};
+use huxflux_tasks::{Gate, set_project_gates};
+use huxflux_tools::{Role, role, set_role};
+use rusqlite::Connection;
+
+use crate::{
+    projects_merging::go_on_merging,
+    projects_model::{ProjectRecord, ProjectState, project_not_found},
+    projects_news::tell_leader,
+    projects_store,
+};
+
+pub(crate) fn find(connection: &Connection, id: ProjectId) -> Result<ProjectRecord> {
+    projects_store::project(connection, id)?.ok_or_else(project_not_found)
+}
+
+/// The project of a leader that is calling, and who it is.
+pub(crate) fn led_by(connection: &Connection, caller: Caller) -> Result<(ProjectRecord, Subject)> {
+    let found = match caller {
+        Caller::Agent(subject) => {
+            projects_store::led_by(connection, subject.agent)?.map(|project| (project, subject))
+        }
+        Caller::User => None,
+    };
+    found.ok_or_else(|| Error::denied("leaders_only", "Only the leader of a project can do this."))
+}
+
+/// The only way a project changes. Its agents feel new limits at once.
+pub(crate) fn save(
+    tx: &mut Tx<'_>,
+    caller: Caller,
+    project: &ProjectRecord,
+    kind: &'static str,
+) -> Result<()> {
+    projects_store::save_project(tx.connection(), project)?;
+    tx.publish(NewEvent {
+        topic: format!("project:{}", project.id),
+        kind,
+        actor: Some(caller.name()),
+        data: serde_json::json!({
+            "id": project.id,
+            "name": project.name,
+            "state": project.state,
+            "leader": project.leader,
+            "has_proposal": project.proposal.is_some(),
+        }),
+    })?;
+    let limits = Limits {
+        workers: if project.state == ProjectState::Draft { Some(0) } else { project.workers },
+        tokens: project.tokens,
+        paused: matches!(project.state, ProjectState::Paused | ProjectState::Closed),
+    };
+    set_limits(tx, project.id, limits)?;
+    settle(tx, project.id)
+}
+
+/// The rules that the user chose. The same preset again resets single rules that were changed since.
+pub(crate) fn set_rules(
+    tx: &mut Tx<'_>,
+    caller: Caller,
+    id: ProjectId,
+    preset: Option<Preset>,
+    gates: Option<&[Gate]>,
+) -> Result<()> {
+    if let Some(preset) = preset {
+        apply_preset(tx, caller, Scope::Project(id), preset)?;
+    }
+    gates.map_or(Ok(()), |gates| set_project_gates(tx, caller, id, gates))
+}
+
+/// Does what is possible now: the next merges, and news for the leader. Doing it again changes nothing.
+pub(crate) fn settle(tx: &mut Tx<'_>, id: ProjectId) -> Result<()> {
+    let project = find(tx.connection(), id)?;
+    go_on_merging(tx, &project)?;
+    tell_leader(tx, &project)
+}
+
+/// Makes the agent the leader. It can't have another project.
+pub(crate) fn appoint(tx: &mut Tx<'_>, project: ProjectId, agent: AgentId) -> Result<()> {
+    let (now, theirs) = role(tx.connection(), agent)?;
+    if theirs.is_some_and(|other| other != project) {
+        return Err(Error::conflict("other_project", "The agent belongs to another project."));
+    }
+    if now == Role::Leader {
+        return Err(Error::conflict("already_leader", "The agent leads the project already."));
+    }
+    if !is_active(tx.connection(), agent)? {
+        return Err(Error::conflict("no_workspace", "The agent has no workspace to work in."));
+    }
+    set_role(tx, agent, Role::Leader, Some(project))
+}

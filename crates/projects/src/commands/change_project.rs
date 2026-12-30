@@ -1,0 +1,29 @@
+use huxflux_kernel::{ProjectId, Result};
+use huxflux_policy::Caller;
+use huxflux_store::Tx;
+
+use crate::{
+    projects_flow::{find, save, set_rules},
+    projects_model::{ProjectChange, check_content},
+    projects_store,
+};
+
+/// Only a new goal is worth waking the leader. It hears about new limits with the next news.
+pub fn change_project(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, change: &ProjectChange) -> Result<()> {
+    caller.require_user()?;
+    let before = find(tx.connection(), id)?;
+    let project = check_content(before.clone().changed(change))?;
+    if project == before && change.preset.is_none() && change.gates.is_none() {
+        return Ok(());
+    }
+    if project.goal != before.goal {
+        let text = format!("The user changed the goal of the project: {}", project.goal);
+        projects_store::add_news(tx.connection(), id, "goal", &text, true)?;
+    }
+    if project.limits() != before.limits() {
+        let text = format!("The user changed the limits: {}.", project.limits());
+        projects_store::add_news(tx.connection(), id, "limits", &text, false)?;
+    }
+    set_rules(tx, caller, id, change.preset, change.gates.as_deref())?;
+    save(tx, caller, &project, "project.changed")
+}

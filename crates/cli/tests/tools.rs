@@ -71,7 +71,7 @@ async fn an_agent_uses_a_tool_once_the_user_allows_it() {
     let knock = r#"tool knock {"at":"the door"}"#;
     let script = format!("tools\nkeep-token {}\n{knock}\nwait\n{knock}\nwait", kept.path().display());
     say(&client, &agent, &script).await;
-    until_said(&client, &agent, "knock,list_tasks,save_taskNot done yet").await;
+    until_said(&client, &agent, "knock,list_tasks,save_task,start_projectNot done yet").await;
     let token = fs::read_to_string(kept.path()).unwrap();
     assert!(token.starts_with("huxflux_agent_"));
 

@@ -1,0 +1,35 @@
+use crate::support::{User, World, one};
+use huxflux_attention::Kind;
+use huxflux_policy::{Attempted, Caller, Subject};
+use huxflux_projects::{
+    ProjectChange, ProjectState, Proposal, ProposalAnswer, answer_proposal, move_project, start_project,
+};
+use huxflux_protocol::{TURN_TOKENS, TurnTokens};
+use huxflux_workspaces::remove_workspace;
+
+#[tokio::test]
+async fn a_project_is_listed_while_it_needs_the_user() {
+    let mut world = World::new().await;
+    let ann = world.worker("ann").await;
+    let turn = world.start(ann).await;
+    let proposal =
+        Proposal { name: "Dark mode".into(), goal: "Everywhere".into(), workers: 1, tokens: Some(10) };
+    let caller = Caller::Agent(Subject { agent: ann, project: None });
+    let Attempted::Done((id, _)) = world.run(move |tx| start_project(tx, caller, &proposal)).await else {
+        panic!("it should be proposed")
+    };
+    assert_eq!(world.listed().await, one(Kind::Proposal, "Dark mode", "Its leader waits for your answer."));
+    let need = world.needs().await.remove(0);
+    assert_eq!((need.project, need.answer_at), (Some(id), Some(format!("/v1/projects/{id}/proposal"))));
+    let approve = ProposalAnswer::Approve(ProjectChange::default());
+    world.run(move |tx| answer_proposal(tx, User, id, approve)).await;
+    assert_eq!(world.needs().await, []);
+
+    world.runner.say(TURN_TOKENS, &TurnTokens { turn, new: 10, cached: 0 }).await;
+    assert_eq!(world.listed().await[0].0, Kind::TokensUsedUp);
+    let workspace = world.hub.read(move |connection| huxflux_agents::agent(connection, ann)).await.workspace;
+    world.run(move |tx| remove_workspace(tx, User, workspace, true)).await;
+    assert_eq!(world.listed().await, one(Kind::Stuck, "Dark mode", "Its leader was removed."));
+    world.run(move |tx| move_project(tx, User, id, ProjectState::Closed)).await;
+    assert_eq!(world.needs().await, []);
+}

@@ -20,7 +20,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `set_settings` | Chooses the model, effort, permission mode and whatever else the harness offers. Only the user can. |
 | `set_limits`, `check_room` | How many workers of a project work at once, how many tokens it may use, and if it is paused |
 | `limits`, `tokens_of_project`, `busy_workers` | The limits, and what is used of them |
-| `last_reply`, `user_message` | What an agent said last, and proof that the user wrote something |
+| `turn_result`, `user_message` | How the last turn of an agent went, and proof that the user wrote something |
 | `change_harness` | Continues with another coding agent from the next turn |
 | `switch_cost` | How much a harness would have to read again after such a change |
 | `answer_limit` | At a usage limit: wait, stop waiting or try now |

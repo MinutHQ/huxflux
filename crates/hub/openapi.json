@@ -1688,6 +1688,280 @@
         }
       }
     },
+    "/v1/projects": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "List the projects, newest first.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Project"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Create a project. Its leader gets the goal and starts working.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_ProjectId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Get a project. Its tasks are in the list of tasks.",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Project"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Change the name, goal, limits or rules.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/leader": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Let another agent lead. The earlier leader stays as a worker.",
+        "operationId": "lead",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NextLeader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/proposal": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Approve what the leader proposes, with changes if you want, or say no.",
+        "operationId": "answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/state": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Start, pause, close or reopen a project.",
+        "operationId": "move_to",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/pulls": {
       "get": {
         "tags": [
@@ -3776,6 +4050,19 @@
           }
         }
       },
+      "Created_ProjectId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^prj_[0-9a-f]{32}$"
+          }
+        }
+      },
       "Created_PullId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -4682,8 +4969,10 @@
         "enum": [
           "approval",
           "question",
+          "proposal",
           "sign_in",
           "usage_limit",
+          "tokens_used_up",
           "failed",
           "blocked",
           "review",
@@ -4817,6 +5106,46 @@
           }
         }
       },
+      "NewLeader": {
+        "type": "object",
+        "required": [
+          "harness",
+          "machine"
+        ],
+        "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where its line starts, such as a branch."
+          },
+          "harness": {
+            "type": "string"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settings": {
+            "type": "object",
+            "description": "Values for the harness, as when starting an agent.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "NewLink": {
         "type": "object",
         "required": [
@@ -4905,6 +5234,60 @@
           }
         }
       },
+      "NewProject": {
+        "type": "object",
+        "required": [
+          "name",
+          "goal",
+          "leader"
+        ],
+        "properties": {
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Gate"
+            },
+            "description": "What every task has to pass, unless it has gates of its own. Without any, you review each task."
+          },
+          "goal": {
+            "type": "string"
+          },
+          "leader": {
+            "$ref": "#/components/schemas/ProjectLeader"
+          },
+          "name": {
+            "type": "string"
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "What its agents may do. Without one, your default rules apply."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "workers": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "With this, it starts at once. Without it, the leader proposes the limits first.",
+            "minimum": 0
+          }
+        }
+      },
       "NewRepository": {
         "type": "object",
         "required": [
@@ -4942,7 +5325,7 @@
             "items": {
               "$ref": "#/components/schemas/Gate"
             },
-            "description": "Only the user can choose these, because they run outside the agent's reach."
+            "description": "Only the user can choose these, because they run outside the agent's reach.\nWithout any, those of the project count. Without those too, the user reviews the work."
           },
           "project": {
             "oneOf": [
@@ -5001,6 +5384,17 @@
             "propertyNames": {
               "type": "string"
             }
+          }
+        }
+      },
+      "NextLeader": {
+        "type": "object",
+        "required": [
+          "agent"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentId"
           }
         }
       },
@@ -5284,9 +5678,437 @@
           }
         }
       },
+      "Project": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "goal",
+          "state",
+          "leader",
+          "agents",
+          "busy_workers",
+          "used",
+          "gates",
+          "lines",
+          "merges",
+          "created_by",
+          "created_at_ms"
+        ],
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentId"
+            },
+            "description": "Everyone in it, also those that have ended."
+          },
+          "busy_workers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentId"
+            },
+            "description": "Those that count towards the limit now."
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_by": {
+            "type": "string",
+            "description": "`user` or an agent."
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Gate"
+            },
+            "description": "What tasks have to pass that have no gates of their own. Without any, you review each task."
+          },
+          "goal": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "leader": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectLine"
+            },
+            "description": "Where finished work comes together, one per repository."
+          },
+          "merges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectMerge"
+            },
+            "description": "Those that aren't finished, and those that failed."
+          },
+          "name": {
+            "type": "string"
+          },
+          "needs_attention": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectAttention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "The last one that was chosen. Single rules may have been changed since."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Proposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposed_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProjectState"
+          },
+          "tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The most that the project may use. Missing means no limit.",
+            "minimum": 0
+          },
+          "used": {
+            "$ref": "#/components/schemas/Tokens"
+          },
+          "workers": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The most that can work at once, besides the leader. Missing until the user has approved it.",
+            "minimum": 0
+          }
+        }
+      },
+      "ProjectAttention": {
+        "type": "string",
+        "description": "Why the user should look at a project.",
+        "enum": [
+          "proposal",
+          "tokens_used_up",
+          "leader_gone"
+        ]
+      },
+      "ProjectChange": {
+        "type": "object",
+        "description": "What is missing stays as it is.",
+        "properties": {
+          "gates": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Gate"
+            },
+            "description": "For tasks without gates of their own."
+          },
+          "goal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preset": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Preset",
+                "description": "Replaces all rules of the project."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "workers": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "ProjectId": {
         "type": "string",
         "pattern": "^prj_[0-9a-f]{32}$"
+      },
+      "ProjectLeader": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewLeader"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "is"
+                ],
+                "properties": {
+                  "is": {
+                    "type": "string",
+                    "enum": [
+                      "new"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "description": "Keeps its conversation and workspace.",
+            "required": [
+              "agent",
+              "is"
+            ],
+            "properties": {
+              "agent": {
+                "$ref": "#/components/schemas/AgentId"
+              },
+              "is": {
+                "type": "string",
+                "enum": [
+                  "agent"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ProjectLine": {
+        "type": "object",
+        "description": "Where the finished work of a project comes together in one repository.",
+        "required": [
+          "repository",
+          "line"
+        ],
+        "properties": {
+          "line": {
+            "type": "string"
+          },
+          "machine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MachineId",
+                "description": "The one that has it. Missing until something was merged into it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository": {
+            "$ref": "#/components/schemas/RepositoryId"
+          }
+        }
+      },
+      "ProjectMerge": {
+        "type": "object",
+        "required": [
+          "workspace",
+          "repository",
+          "revision",
+          "line",
+          "state"
+        ],
+        "properties": {
+          "line": {
+            "type": "string",
+            "description": "The line that gets the work."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository": {
+            "$ref": "#/components/schemas/RepositoryId"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProjectMergeState"
+          },
+          "task": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskId",
+                "description": "Missing if it is the leader's own work."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          }
+        }
+      },
+      "ProjectMergeState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "merging",
+          "returning",
+          "merged",
+          "not_merged"
+        ]
+      },
+      "ProjectMove": {
+        "type": "object",
+        "required": [
+          "to"
+        ],
+        "properties": {
+          "to": {
+            "$ref": "#/components/schemas/ProjectState",
+            "description": "`active` starts it, goes on after a pause or opens it again. It can't become a draft."
+          }
+        }
+      },
+      "ProjectState": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "active",
+          "paused",
+          "closed"
+        ]
+      },
+      "Proposal": {
+        "type": "object",
+        "description": "What the leader wants. The user approves it, changes it or says no.",
+        "required": [
+          "name",
+          "goal",
+          "workers"
+        ],
+        "properties": {
+          "goal": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How many the whole project may use, without those read from a prompt cache. Missing means no limit.",
+            "minimum": 0
+          },
+          "workers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many can work at once, besides the leader.",
+            "minimum": 0
+          }
+        }
+      },
+      "ProposalAnswer": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProjectChange",
+                "description": "As proposed, except for what is given here."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "answer"
+                ],
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "approve"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "As proposed, except for what is given here."
+          },
+          {
+            "type": "object",
+            "description": "Everything stays as it is. The leader gets the comment.",
+            "required": [
+              "answer"
+            ],
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "decline"
+                ]
+              },
+              "comment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
       },
       "Publication": {
         "type": "object",
@@ -6283,6 +7105,159 @@
           }
         }
       },
+      "Snapshot_Project": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "goal",
+              "state",
+              "leader",
+              "agents",
+              "busy_workers",
+              "used",
+              "gates",
+              "lines",
+              "merges",
+              "created_by",
+              "created_at_ms"
+            ],
+            "properties": {
+              "agents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AgentId"
+                },
+                "description": "Everyone in it, also those that have ended."
+              },
+              "busy_workers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AgentId"
+                },
+                "description": "Those that count towards the limit now."
+              },
+              "created_at_ms": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "created_by": {
+                "type": "string",
+                "description": "`user` or an agent."
+              },
+              "gates": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Gate"
+                },
+                "description": "What tasks have to pass that have no gates of their own. Without any, you review each task."
+              },
+              "goal": {
+                "type": "string"
+              },
+              "id": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "leader": {
+                "$ref": "#/components/schemas/AgentId"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProjectLine"
+                },
+                "description": "Where finished work comes together, one per repository."
+              },
+              "merges": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProjectMerge"
+                },
+                "description": "Those that aren't finished, and those that failed."
+              },
+              "name": {
+                "type": "string"
+              },
+              "needs_attention": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectAttention"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "preset": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Preset",
+                    "description": "The last one that was chosen. Single rules may have been changed since."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "proposal": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Proposal"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "proposed_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "state": {
+                "$ref": "#/components/schemas/ProjectState"
+              },
+              "tokens": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "The most that the project may use. Missing means no limit.",
+                "minimum": 0
+              },
+              "used": {
+                "$ref": "#/components/schemas/Tokens"
+              },
+              "workers": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "description": "The most that can work at once, besides the leader. Missing until the user has approved it.",
+                "minimum": 0
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_PullDetails": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -7175,6 +8150,162 @@
                 "title": {
                   "type": "string",
                   "description": "Who or what needs the user."
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Project": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "goal",
+                "state",
+                "leader",
+                "agents",
+                "busy_workers",
+                "used",
+                "gates",
+                "lines",
+                "merges",
+                "created_by",
+                "created_at_ms"
+              ],
+              "properties": {
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentId"
+                  },
+                  "description": "Everyone in it, also those that have ended."
+                },
+                "busy_workers": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentId"
+                  },
+                  "description": "Those that count towards the limit now."
+                },
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "created_by": {
+                  "type": "string",
+                  "description": "`user` or an agent."
+                },
+                "gates": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Gate"
+                  },
+                  "description": "What tasks have to pass that have no gates of their own. Without any, you review each task."
+                },
+                "goal": {
+                  "type": "string"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ProjectId"
+                },
+                "leader": {
+                  "$ref": "#/components/schemas/AgentId"
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectLine"
+                  },
+                  "description": "Where finished work comes together, one per repository."
+                },
+                "merges": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectMerge"
+                  },
+                  "description": "Those that aren't finished, and those that failed."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "needs_attention": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProjectAttention"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "preset": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Preset",
+                      "description": "The last one that was chosen. Single rules may have been changed since."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "proposal": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Proposal"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "proposed_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/ProjectState"
+                },
+                "tokens": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "The most that the project may use. Missing means no limit.",
+                  "minimum": 0
+                },
+                "used": {
+                  "$ref": "#/components/schemas/Tokens"
+                },
+                "workers": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "description": "The most that can work at once, besides the leader. Missing until the user has approved it.",
+                  "minimum": 0
                 }
               }
             }

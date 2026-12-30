@@ -86,6 +86,7 @@ pub struct NewTask {
     pub depends_on: BTreeSet<TaskId>,
     /// Only the user can choose these, because they run outside the agent's reach.
     #[serde(default)]
+    /// Without any, those of the project count. Without those too, the user reviews the work.
     pub gates: Vec<Gate>,
 }
 
@@ -208,7 +209,7 @@ pub(crate) fn check_remark(text: &str) -> Result<String> {
     Ok(text.to_owned())
 }
 
-fn check_gates(gates: &[Gate]) -> Result<()> {
+pub(crate) fn check_gates(gates: &[Gate]) -> Result<()> {
     let wrong = |text: &str| Err(Error::invalid("invalid_gate", text));
     let mut names = BTreeSet::new();
     for gate in gates {

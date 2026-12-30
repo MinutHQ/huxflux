@@ -141,3 +141,27 @@ pub(crate) async fn signal(process: u32, name: &str) {
 pub(crate) async fn ended(mut child: Child) -> ExitStatus {
     timeout(SOON, child.wait()).await.expect("it should stop").unwrap()
 }
+
+/// What it prints.
+pub(crate) async fn git(folder: &Path, arguments: &[&str]) -> String {
+    let mut git = Command::new("git");
+    git.args(["-c", "user.name=Test", "-c", "user.email=test@example.com", "-C"]).arg(folder);
+    let done = git.args(arguments).output().await.unwrap();
+    assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+    String::from_utf8(done.stdout).unwrap()
+}
+
+/// A repository in the folder `repository`, with `a.txt` on the branch `main`.
+pub(crate) async fn repository(computer: &Computer, client: &Client, machine: &str) -> String {
+    let folder = computer.home.path().join("repository");
+    tokio::fs::create_dir(&folder).await.unwrap();
+    tokio::fs::write(folder.join("a.txt"), "one\n").await.unwrap();
+    git(&folder, &["init", "--quiet", "--initial-branch", "main"]).await;
+    git(&folder, &["add", "."]).await;
+    git(&folder, &["commit", "--quiet", "--message", "first"]).await;
+    let id = client.post("/v1/repositories", &json!({ "name": "app" })).await["id"].clone();
+    let id = id.as_str().unwrap().to_owned();
+    let place = json!({ "machine": machine, "folder": folder });
+    client.post(&format!("/v1/repositories/{id}/folder"), &place).await;
+    id
+}

@@ -20,6 +20,17 @@ use crate::{
 pub(crate) const MAX_FILES: usize = 20;
 const MAX_FILE_NAME: usize = 255;
 
+/// How the newest turn of an agent went.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TurnResult {
+    pub state: TurnState,
+    pub failure: Option<Failure>,
+    /// The agent whose message started it. Missing if it was the user or the hub.
+    pub asked_by: Option<AgentId>,
+    /// The last thing that the agent said.
+    pub reply: Option<String>,
+}
+
 /// What an agent is doing. Clients show this and never work it out themselves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]

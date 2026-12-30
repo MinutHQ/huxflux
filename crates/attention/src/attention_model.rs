@@ -15,28 +15,34 @@ pub enum Kind {
     Approval,
     /// An agent asks something.
     Question,
+    /// A leader proposes a project or other limits.
+    Proposal,
     /// Something needs the user to sign in again.
     SignIn,
     /// A harness has no usage left. Its agent can wait or use another one.
     UsageLimit,
+    /// A project has used up its tokens.
+    TokensUsedUp,
     /// An agent's turn failed, and nothing happened since.
     Failed,
     /// Only the user can let a task go on.
     Blocked,
     /// Finished work waits for the user's review.
     Review,
-    /// A task doesn't go on by itself, such as when its worker was removed.
+    /// A task or project doesn't go on by itself, such as when its worker or leader was removed.
     Stuck,
     /// A pull request needs someone, and no worker takes care of it.
     PullRequest,
 }
 
 impl Kind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Approval,
         Self::Question,
+        Self::Proposal,
         Self::SignIn,
         Self::UsageLimit,
+        Self::TokensUsedUp,
         Self::Failed,
         Self::Blocked,
         Self::Review,
@@ -48,6 +54,8 @@ impl Kind {
         match self {
             Self::Approval => "approval",
             Self::Question => "question",
+            Self::Proposal => "proposal",
+            Self::TokensUsedUp => "tokens_used_up",
             Self::SignIn => "sign_in",
             Self::UsageLimit => "usage_limit",
             Self::Failed => "failed",

@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, str::FromStr};
 
-use huxflux_kernel::{AgentId, ChangeId, CommandId, MachineId, Result, TaskId, WorkspaceId};
+use huxflux_kernel::{AgentId, ChangeId, CommandId, MachineId, ProjectId, Result, TaskId, WorkspaceId};
 use rusqlite::{Connection, OptionalExtension, Params, Row, params, types::Type};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -339,4 +339,19 @@ pub(crate) fn change(connection: &Connection, change: ChangeId) -> Result<Option
     let sql = "SELECT * FROM tasks_changes WHERE id = ?1";
     let read = |row: &Row<'_>| Ok((id(&row.get::<_, String>("task")?)?, change_row(row)?));
     Ok(connection.query_row(sql, [change.to_string()], read).optional()?)
+}
+
+pub(crate) fn project_gates(connection: &Connection, project: ProjectId) -> Result<Vec<Gate>> {
+    let sql = "SELECT gates FROM tasks_project_gates WHERE project = ?1";
+    let gates = connection.query_row(sql, [project.to_string()], |row| json(row, "gates")).optional()?;
+    Ok(gates.unwrap_or_default())
+}
+
+pub(crate) fn save_project_gates(connection: &Connection, project: ProjectId, gates: &[Gate]) -> Result<()> {
+    connection.execute(
+        "INSERT INTO tasks_project_gates (project, gates) VALUES (?1, ?2)
+         ON CONFLICT DO UPDATE SET gates = ?2",
+        [project.to_string(), serde_json::to_string(gates)?],
+    )?;
+    Ok(())
 }

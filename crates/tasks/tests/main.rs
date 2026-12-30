@@ -14,6 +14,7 @@ mod order_task;
 mod reopen_task;
 mod return_task;
 mod review_task;
+mod set_project_gates;
 mod support;
 mod tools;
 mod undo_change;

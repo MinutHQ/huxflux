@@ -1,0 +1,36 @@
+# projects
+
+A goal with a leader, limits and workers, and how their finished work comes together. The plan is in [003](../../plans/003-projects-and-terminology.md#life-of-a-project).
+
+**Owns:** projects, their proposal, the news for their leader and the order of merges. Tables start with `projects`.
+
+**Public surface**
+
+| Item | What it does |
+|---|---|
+| `create_project`, `change_project`, `move_project` | The user creates, changes, starts, pauses, closes and reopens one |
+| `start_project`, `answer_proposal` | An agent proposes a project or other limits, and the user's answer |
+| `set_leader` | Another agent takes over |
+| `merge_into` | The leader merges a finished task or its own work |
+| `projects`, `project`, `waiting_projects` | What apps show, and those that need the user |
+| `ProjectsService` | Follows events, merges finished work and wakes leaders |
+| `tools` | `start_project` for every agent. For leaders: `get_project`, `start_worker`, `message_worker`, `stop_worker`, `merge` and `record_grant`. |
+
+**Events**, all about `project:<id>`: `project.created`, `project.changed`. Read the project again after one about its tasks or agents.
+
+## Rules
+
+- **Every change goes through `save` in `projects_flow.rs`,** which also hands the limits to [agents](../agents). They are enforced there, where every start passes, and not here.
+- **`settle` does whatever is possible now:** the next merge, then news for the leader. It can run at any time and as often as needed, because doing it again changes nothing. After events, leaders are told last, so what happened together is one message.
+- **An event and its effects are saved together,** with the number of the event. So after a restart, nothing is lost or done twice.
+- **The leader is woken only if something needs it.** Its own actions, ordinary progress, failed gates and conflicts don't. News waits while it works, and then comes as one message.
+- **News counts as told once the leader has received it.** If a message fails, its news goes along with the next one, and never causes another by itself.
+- **One merge per repository at a time,** of exactly the version that was checked. Conflicts go back to the worker once the project has room for it.
+- **Merges are the leader's,** also when the hub starts them. So the policy and grants of the leader count, with a rule of its own for the project's line.
+- **A leader can't approve its own proposal** or raise its limits, whatever the policy says.
+- **Proposals, used up tokens and missing leaders** are in the list of [attention](../attention).
+- **A new leader gets no grants** of the earlier one, but all news that it had not received.
+
+## Not here yet
+
+Choosing a repository, limits on money and time, merging the project's line into the main one as a step of its own, and lines that move between machines: all workers in one repository have to be on one machine.

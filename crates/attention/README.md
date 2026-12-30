@@ -37,4 +37,4 @@ Write a function in `attention_sources.rs` that reads your feature and returns a
 
 ## Not here yet
 
-Proposals of projects, harnesses that need signing in, and "seen" for a failure that the user wants to leave as it is.
+Harnesses that need signing in, and "seen" for a failure that the user wants to leave as it is.

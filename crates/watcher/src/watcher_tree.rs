@@ -32,6 +32,7 @@ pub enum Reach {
     /// Every folder by itself. Ignored folders cost nothing.
     Folders,
     /// One for the whole tree. Changes in ignored folders are dropped when they arrive.
+    /// Not for Linux, which misses changes made just after a folder moved.
     Whole,
 }
 

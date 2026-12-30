@@ -70,6 +70,13 @@ impl Work {
         all
     }
 
+    /// Forgets what happened so far. One write can be several changes, and `until` returns at the first.
+    /// The OS's changes are handled before a new watch begins, so none of them can come later.
+    async fn settle(&mut self) {
+        self.watcher.watch(vec![self.top.join("nothing")]).await.unwrap();
+        self.tree.take().await.unwrap();
+    }
+
     async fn is_quiet(&mut self) -> bool {
         while timeout(Duration::from_millis(200), self.tree.changed()).await.is_ok() {
             if self.tree.take().await.unwrap() != Changed::Paths(BTreeSet::new()) {
@@ -138,12 +145,15 @@ async fn a_folder_that_moves_is_followed() {
         fs::rename(work.top.join("old"), work.top.join("new")).await.unwrap();
         let paths = work.until("new/deep").await;
         assert!(paths.contains("old") && paths.contains("new"), "{paths:?}");
+        // With one watch for all, Linux uses the old names until it has handled the move.
+        work.settle().await;
         work.write("new/deep/file").await;
         let paths = work.until("new/deep/file").await;
         assert!(!paths.contains("old/deep/file"), "{reach:?}: {paths:?}");
         // Another one takes its place.
         fs::create_dir(work.top.join("old")).await.unwrap();
         work.until("old").await;
+        work.settle().await;
         work.write("old/file").await;
         work.until("old/file").await;
     }
@@ -172,6 +182,7 @@ async fn new_rules_apply_when_asked_again() {
         work.tree.ask_again().await.unwrap();
         work.write("out/file").await;
         work.until("out/file").await;
+        work.settle().await;
 
         *work.rules.0.lock().unwrap() = vec!["src"];
         work.tree.start_over().await.unwrap();

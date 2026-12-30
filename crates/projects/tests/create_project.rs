@@ -1,5 +1,5 @@
 use crate::support::{Team, User, hub, load, new_project, run, worker};
-use huxflux_agents::reach;
+use huxflux_agents::{reach, transcript};
 use huxflux_kernel::{ProjectId, Result};
 use huxflux_policy::{Action, Caller, Level, Preset, Scope, Subject, level_for};
 use huxflux_profiles::{Access, set_access};
@@ -74,5 +74,18 @@ async fn everyone_in_it_has_the_limits_of_the_project() {
     for (agent, _) in members {
         let limits = team.hub.read(move |connection| reach(connection, agent)).await;
         assert_eq!(limits.isolation, Isolation::LocalSandbox, "a change reaches the leader too");
+    }
+}
+
+/// About 150 tokens. The rest is up to the user.
+#[tokio::test]
+async fn a_leader_hears_little_more_than_the_goal() {
+    let goal = "Everywhere";
+    for workers in [None, Some(2)] {
+        let team = Team::new(workers).await;
+        let leader = team.leader;
+        let entries = team.hub.read(move |connection| transcript(connection, leader, None, 10)).await;
+        let heard = entries.last().unwrap().content["text"].as_str().unwrap();
+        assert!(heard.contains(goal) && heard.len() - goal.len() < 600, "{} letters: {heard}", heard.len());
     }
 }

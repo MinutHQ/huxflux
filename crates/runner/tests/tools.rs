@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
-use crate::support::Machine;
+use crate::support::{Machine, workspace_of};
 use huxflux_agents::is_active;
 use huxflux_kernel::AgentId;
 use huxflux_runner::Setup;
 use huxflux_testkit::Knock;
 use huxflux_tools::{Role, Tool, Tools, offer_tools, routes, set_role};
 use huxflux_web::Web;
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
 /// A hub that offers one tool to every worker and one more to leaders.
@@ -90,4 +91,36 @@ async fn a_token_that_the_agent_repeats_is_hidden() {
     let read = move |connection: &rusqlite::Connection| Ok(connection.query_row(sql, [], |row| row.get(0))?);
     let reason: String = machine.hub.read(read).await;
     assert!(reason.contains("(hidden)") && !reason.contains(&token), "{reason}");
+}
+
+/// The fake agent repeats all that it was given: at the start, and with this message.
+async fn everything(machine: &Machine, agent: AgentId) -> Value {
+    machine.say(agent, "everything").await;
+    machine.outcome(agent).await;
+    serde_json::from_str(machine.texts(agent).await.last().unwrap()).unwrap()
+}
+
+/// Anything more costs every user tokens, and anything that varies there makes the model read all of it again.
+#[tokio::test]
+async fn a_conversation_starts_with_nothing_but_its_folders_the_tools_and_the_users_words() {
+    let mut machine = with_tools("", |_| {}).await;
+    let agent = machine.agent().await;
+    let first = everything(&machine, agent).await;
+    let server = json!({
+        "type": "http",
+        "name": "huxflux",
+        "url": machine.setup.tools_url,
+        "headers": [{ "name": "Authorization", "value": "Bearer (hidden)" }],
+    });
+    let workspace = workspace_of(&machine, agent).await;
+    let files = machine.setup.home.join("files").join(workspace.id.to_string());
+    let start = json!({ "cwd": workspace.folder, "mcpServers": [server], "additionalDirectories": [files] });
+    let words = json!([{ "type": "text", "text": "everything" }]);
+    assert_eq!(first, json!([start, words]));
+    assert_eq!(everything(&machine, agent).await, first, "later messages have no more");
+
+    machine.restart().await;
+    let mut resumed = start;
+    resumed["sessionId"] = "ses-1".into();
+    assert_eq!(everything(&machine, agent).await, json!([resumed, words]), "nor has a new program");
 }

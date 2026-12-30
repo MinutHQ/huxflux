@@ -266,15 +266,27 @@ mod tests {
 
     use super::*;
 
+    fn described(role: Role) -> Vec<String> {
+        let tools = Tools::new(own_tools(), is_active).unwrap();
+        tools.definitions(role).map(|tool| tool.described().to_string()).collect()
+    }
+
     /// Every conversation of every worker pays for these. A token is about four characters.
     #[test]
     fn the_tools_of_every_worker_cost_less_than_a_thousand_tokens() {
-        let tools = Tools::new(own_tools(), is_active).unwrap();
-        let size: usize =
-            tools.definitions(Role::Worker).map(|tool| tool.described().to_string().len()).sum();
-        assert!(size < 4000, "{size} characters");
-        let size: usize =
-            tools.definitions(Role::Leader).map(|tool| tool.described().to_string().len()).sum();
-        assert!(size < 8000, "{size} characters");
+        for (role, most) in [(Role::Worker, 4000), (Role::Leader, 8000)] {
+            let size: usize = described(role).iter().map(String::len).sum();
+            assert!(size < most, "{role:?}: {size} characters");
+        }
+    }
+
+    /// They come before everything else, so a model reads the whole conversation again if they vary.
+    #[test]
+    fn the_tools_are_the_same_in_every_conversation() {
+        let (worker, leader) = (described(Role::Worker), described(Role::Leader));
+        assert_eq!(described(Role::Worker), worker);
+        assert_eq!(described(Role::Leader), leader);
+        let shared: Vec<_> = leader.iter().filter(|tool| worker.contains(tool)).cloned().collect();
+        assert_eq!(shared, worker, "a new leader keeps its tools as they were, in the same order");
     }
 }

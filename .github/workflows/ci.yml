@@ -152,11 +152,12 @@ jobs:
       - name: Test
         run: cargo nextest run --workspace --locked
 
-      # They need the real Docker, which not every computer has, so they are asked for by name.
+      # They need the real Docker, which not every computer has, so they are asked for by name. Choosing them with
+      # `--package` would build everything again with other features.
       - name: Test sandboxes with Docker
         run: |
           docker pull --quiet ubuntu:24.04
-          cargo nextest run --package huxflux-cli --locked --run-ignored only -E 'test(/^sandboxes::/)'
+          cargo nextest run --workspace --locked --run-ignored only -E 'package(huxflux-cli) and test(/^sandboxes::/)'
 
   browser:
     name: Browser tests

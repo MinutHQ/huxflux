@@ -902,6 +902,7 @@ dependencies = [
  "huxflux-sandboxes",
  "tempfile",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

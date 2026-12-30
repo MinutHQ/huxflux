@@ -19,7 +19,8 @@ use tokio::{
     time::{sleep, timeout},
 };
 
-pub(crate) const SOON: Duration = Duration::from_secs(30);
+/// Less than the 30 seconds after which a test is stopped, or nobody learns what it waited for.
+pub(crate) const SOON: Duration = Duration::from_secs(25);
 
 pub(crate) struct Computer {
     pub(crate) home: TempDir,

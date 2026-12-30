@@ -20,6 +20,7 @@ async-trait.workspace = true
 huxflux-kernel.workspace = true
 huxflux-sandboxes.workspace = true
 tokio = { workspace = true, features = ["fs", "process"] }
+tracing.workspace = true
 
 [dev-dependencies]
 huxflux-protocol.workspace = true

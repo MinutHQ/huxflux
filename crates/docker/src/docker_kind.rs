@@ -4,6 +4,7 @@ use std::{
     io::ErrorKind,
     path::{Path, PathBuf},
     process::Stdio,
+    sync::atomic::{AtomicBool, Ordering},
     time::Duration,
 };
 
@@ -14,6 +15,8 @@ use tokio::{fs, process::Command, sync::Mutex, time::timeout};
 use crate::docker_command::{DOORS, EMPTY, HOME, LABEL, Login, PROGRAMS, Plan, container, run};
 
 const PATIENCE: Duration = Duration::from_secs(60);
+/// After this, the log says what takes so long.
+const SLOW: Duration = Duration::from_secs(5);
 /// The first start of an image downloads it.
 const LONGEST_START: Duration = Duration::from_mins(20);
 
@@ -58,18 +61,32 @@ pub struct Docker {
     program: Program,
     exits: Box<dyn Exits>,
     open: Mutex<HashMap<SandboxId, Box<dyn Any + Send>>>,
+    /// Since the last check, no call failed. Every app that shows the sandboxes asks for it, and Docker is slow to answer.
+    works: AtomicBool,
 }
 
 impl Docker {
     pub fn new(program: Program, exits: Box<dyn Exits>) -> Self {
-        Self { program, exits, open: Mutex::default() }
+        Self { program, exits, open: Mutex::default(), works: AtomicBool::new(false) }
     }
 
     async fn call(&self, arguments: &[String], patience: Duration) -> Result<String> {
         let mut command = Command::new(&self.program.docker);
         command.args(arguments).stdin(Stdio::null()).kill_on_drop(true);
-        let failed = |why: String| Error::conflict("docker_failed", why);
-        let output = match timeout(patience, command.output()).await {
+        let failed = |why: String| {
+            self.works.store(false, Ordering::Relaxed);
+            Error::conflict("docker_failed", why)
+        };
+        let mut output = std::pin::pin!(command.output());
+        let soon = timeout(SLOW, &mut output).await;
+        let output = if let Ok(output) = soon {
+            Ok(output)
+        } else {
+            let what = arguments.first().map(String::as_str).unwrap_or_default();
+            tracing::warn!("Docker takes long for `{what}`");
+            timeout(patience, output).await
+        };
+        let output = match output {
             Ok(Ok(output)) => output,
             Ok(Err(error)) if error.kind() == ErrorKind::NotFound => {
                 return Err(failed("Docker isn't installed on the hub's computer.".into()));
@@ -123,11 +140,18 @@ impl SandboxKind for Docker {
                 return Err(format!("`{name}` is missing next to the running program."));
             }
         }
+        if self.works.load(Ordering::Relaxed) {
+            return Ok(());
+        }
         let arguments = ["version".into(), "--format={{.Server.Os}}".into()];
         let answer = self.call(&arguments, PATIENCE).await.map_err(|error| {
             format!("{} Install Docker and start it, and let your user use it.", error.message())
         })?;
-        if answer.trim() == "linux" { Ok(()) } else { Err("Docker must run Linux containers.".into()) }
+        if answer.trim() != "linux" {
+            return Err("Docker must run Linux containers.".into());
+        }
+        self.works.store(true, Ordering::Relaxed);
+        Ok(())
     }
 
     async fn start(&self, blueprint: &Blueprint) -> Result<()> {

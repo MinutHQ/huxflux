@@ -24,7 +24,7 @@ case "$1" in
     for word in "$@"; do case "$word" in --label=dev.huxflux.sandbox=*) echo "${word##*=}" >> running;; esac; done;;
   ps) cat running 2>/dev/null || true;;
   rm) rm -f running;;
-  version) echo linux;;
+  version) [ -e off ] && { echo "no daemon" >&2; exit 1; }; echo linux;;
 esac
 "#;
 
@@ -154,7 +154,10 @@ async fn the_user_is_told_what_is_missing() {
     fs::write(world.folder.path().join("hux"), "").await.unwrap();
     if cfg!(target_os = "linux") {
         world.docker.check().await.unwrap();
+        fs::create_dir(world.folder.path().join("sandboxes")).await.unwrap();
         fs::remove_file(world.folder.path().join("docker")).await.unwrap();
+        // The hub does this every 30 seconds.
+        world.docker.list().await.unwrap_err();
         assert!(world.docker.check().await.unwrap_err().contains("Install Docker"));
     }
 }
@@ -170,4 +173,26 @@ async fn a_link_that_an_agent_put_into_the_shared_folder_is_not_followed() {
     let error = world.docker.start(&world.blueprint).await.unwrap_err();
     assert!(error.message().contains("isn't a folder"), "{error}");
     assert_eq!(world.open(), 0);
+}
+
+/// Every app that shows the sandboxes asks for it.
+#[tokio::test]
+async fn it_is_asked_again_only_after_something_went_wrong() {
+    let world = World::new().await;
+    for _ in 0..3 {
+        assert_eq!(world.docker.check().await, Ok(()));
+    }
+    assert_eq!(world.calls().await.len(), 1);
+
+    fs::write(world.folder.path().join("broken"), "").await.unwrap();
+    world.docker.start(&world.blueprint).await.unwrap_err();
+    world.calls().await;
+    let off = world.folder.path().join("off");
+    fs::write(&off, "").await.unwrap();
+    for _ in 0..2 {
+        assert!(world.docker.check().await.unwrap_err().contains("no daemon"));
+    }
+    fs::remove_file(off).await.unwrap();
+    assert_eq!(world.docker.check().await, Ok(()));
+    assert_eq!(world.calls().await.len(), 3, "the user sees at once that it works again");
 }

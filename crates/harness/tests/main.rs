@@ -7,6 +7,7 @@
     reason = "a failed test should stop here"
 )]
 
+mod ask;
 mod files;
 mod installed;
 mod session;

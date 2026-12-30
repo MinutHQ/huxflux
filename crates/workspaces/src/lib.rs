@@ -6,6 +6,7 @@ mod commands {
     pub(crate) mod merge_work;
     pub(crate) mod read_changes;
     pub(crate) mod remove_workspace;
+    pub(crate) mod rename_line;
     pub(crate) mod set_repository_folder;
 }
 mod workspaces_changes;
@@ -19,7 +20,7 @@ mod workspaces_viewers;
 
 pub use commands::{
     add_repository::add_repository, create_workspace::create_workspace, merge_work::merge_work,
-    read_changes::read_changes, remove_workspace::remove_workspace,
+    read_changes::read_changes, remove_workspace::remove_workspace, rename_line::rename_line,
     set_repository_folder::set_repository_folder,
 };
 pub use workspaces_changes::{ChangedFiles, Reading};
@@ -50,5 +51,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "workspaces",
         version: 4,
         sql: include_str!("../migrations/0004_merges.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 5,
+        sql: include_str!("../migrations/0005_names.sql"),
     },
 ];

@@ -17,6 +17,7 @@ use crate::{
     git_ignored::{change_files, ignored},
     git_line::{current_line, line_files},
     git_merge::merge,
+    git_names::{free_line, rename_line},
     git_published::{beginning, other_folders, published, published_files},
     git_workspace::{create, remove, since_s, state, use_folder},
 };
@@ -91,6 +92,15 @@ impl VersionControl for Git {
     async fn current_line(&self, workspace: &Workspace) -> Result<CurrentLine> {
         self.check(workspace).await?;
         current_line(&workspace.folder).await
+    }
+
+    async fn free_line(&self, repository: &Path, wanted: &str) -> Result<String> {
+        free_line(repository, wanted).await
+    }
+
+    async fn rename_line(&self, workspace: &Workspace, wanted: &str) -> Result<Option<String>> {
+        self.check(workspace).await?;
+        rename_line(workspace, wanted).await
     }
 
     async fn line_files(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {

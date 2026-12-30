@@ -43,6 +43,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - A line that can't be read stays as it was. Reading is tried again every 5 seconds, unless the workspace is gone. The same goes for machines that can't watch files.
 - **What was published is reported like the line:** the whole list, only when it changed. It is read again after a push, after a change of line and after every turn, because a push to another name changes no file that is watched.
 - **A folder that an agent made next to its workspace counts as its work.** Nothing says who made it, so it must have appeared during a turn of that agent. It must also start from the agent's work, or no other agent may have been working in that repository. Otherwise it belongs to nobody.
+- **A question to a model** belongs to no agent. At most two run at once, each in a program of its own and in one folder that stays empty.
 - **Files are watched only where the hub says so,** which is while an app shows them. That survives a restart.
 - **A list of changed files is read after a short pause,** at the latest after a second. Only the changed paths are read, and only differences are sent.
 - **One read per workspace and three per machine at once.** While the hub is away nothing is read, and then once.

@@ -8,12 +8,16 @@ use serde_json::Value;
 use utoipa::ToSchema;
 
 pub const PREPARE_WORKSPACE: &str = "prepare_workspace";
+pub const RENAME_LINE: &str = "rename_line";
 pub const REMOVE_WORKSPACE: &str = "remove_workspace";
 pub const START_TURN: &str = "start_turn";
 pub const SEND_INPUT: &str = "send_input";
 pub const ANSWER: &str = "answer";
 pub const STOP_TURN: &str = "stop_turn";
 pub const FETCH_FILE: &str = "fetch_file";
+
+/// A question to a model that belongs to no agent.
+pub const ASK: &str = "ask";
 
 pub const TURN_ENTRY: &str = "turn.entry";
 pub const TURN_TEXT: &str = "turn.text";
@@ -26,6 +30,8 @@ pub const WORKSPACE_LINE: &str = "workspace.line";
 pub const WORKSPACE_PUBLISHED: &str = "workspace.published";
 /// What an agent can be set to and what applies. Sent when its program starts, and after every change.
 pub const AGENT_SETTINGS: &str = "agent.settings";
+/// What the harness itself calls an agent's conversation.
+pub const AGENT_TITLE: &str = "agent.title";
 /// The hash of the token that an agent's program gets for the hub's tools. Sent before the program has it.
 pub const AGENT_TOKEN: &str = "agent.token";
 /// Sent after every connect, before anything that happens later.
@@ -45,10 +51,19 @@ pub struct PrepareWorkspace {
     pub workspace: WorkspaceId,
     /// Without one, the workspace is an empty folder.
     pub repository: Option<RepositorySource>,
+    /// A new one. It gets a number if there already is one with this name.
     pub line: Option<String>,
     pub base: Option<String>,
     /// Work in the repository's folder on this machine instead of a new one. It has no `line` or `base`.
     pub direct: bool,
+}
+
+/// Give the line that was made for the workspace a better name. Nothing happens if others may know it already, or if
+/// it was renamed. The `workspace.line` event tells the result.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenameLine {
+    pub workspace: WorkspaceId,
+    pub line: String,
 }
 
 /// Has a `folder`, a `url` or both. An existing folder on the machine is preferred.
@@ -158,6 +173,30 @@ pub struct AgentSettings {
     pub agent: AgentId,
     /// As the harness lists them: the `configOptions` of ACP.
     pub settings: Value,
+}
+
+/// Content of `agent.title`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentTitle {
+    pub agent: AgentId,
+    pub title: String,
+}
+
+/// One question, without tools and in a conversation of its own that is not kept.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ask {
+    pub harness: String,
+    /// In the harness's own words. By default, its small one.
+    pub model: Option<String>,
+    pub text: String,
+}
+
+/// Content of `command.done` for `ask`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Answered {
+    pub text: String,
+    /// What it used in all. Missing if the harness doesn't say.
+    pub tokens: Option<u64>,
 }
 
 /// Content of `agent.token`. The token itself never leaves the machine except to call a tool.

@@ -25,6 +25,8 @@ pub(crate) struct Program {
     tools: Vec<String>,
     /// Something the user should know about this program.
     pub(crate) notice: Option<String>,
+    /// Heard between turns.
+    pub(crate) title: Option<String>,
     /// Open while the agent uses its tools as commands.
     commands: Option<Socket>,
     knows_commands: bool,
@@ -48,6 +50,7 @@ impl Program {
             more_folders: vec![files],
             session: start.session.clone(),
             tools: server,
+            for_question: false,
         };
         let (session, outputs) = Session::start(&harness, options).await?;
         if gets_server && session.takes_tools() {
@@ -65,6 +68,7 @@ impl Program {
             settings: BTreeMap::new(),
             tools: start.tools.clone(),
             notice,
+            title: None,
             commands,
             knows_commands: false,
         })
@@ -87,7 +91,9 @@ impl Program {
         loop {
             tokio::select! {
                 biased;
-                Some(_) = self.outputs.recv() => {}
+                Some(output) = self.outputs.recv() => if let Output::Title(title) = output {
+                    self.title = Some(title);
+                },
                 result = &mut applying => return result,
             }
         }

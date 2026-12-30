@@ -141,6 +141,7 @@ async fn an_existing_branch_is_never_taken_over() {
     git(&place.repository, &["branch", "huxflux/a"]).await;
     let refused = place.try_create("a").await;
     assert_eq!(refused.unwrap_err().code(), "line_exists");
+    assert_eq!(Git.free_line(&place.repository, "huxflux/a").await.unwrap(), "huxflux/a-2");
     // Cleaning up after the refusal must not remove it either.
     Git.remove_workspace(&place.workspace("a"), true).await.unwrap();
     git(&place.repository, &["rev-parse", "huxflux/a"]).await;

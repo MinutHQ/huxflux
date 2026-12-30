@@ -2,5 +2,6 @@
 
 mod git;
 mod merge;
+mod names;
 mod published;
 mod support;

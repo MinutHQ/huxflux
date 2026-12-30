@@ -182,11 +182,11 @@ A name is only a label. Identity is the ID, so nothing breaks when a name change
 | The work becomes clear or changes | A name from the naming model |
 | The user names it | The user's name, until they turn automatic names on again |
 
-- **The user chooses which harness and model makes names,** for everything or per project. It can differ from the worker's. The default is a small model of the worker's harness. "Off" and "the harness's own title" are also choices.
+- **The user chooses which harness and model makes names,** for everything, and later per project. It can differ from the worker's. The default is a small model of the worker's harness. "Off" and "the harness's own title" are also choices.
 - **The hub asks at fixed moments,** so it never depends on the worker remembering: after the first message, after the first turn, and after a later turn that began with a new instruction. It gets the current name, the user's message and the end of the reply, and answers "keep" or a new name.
-- **It is a request of its own.** The worker's conversation and cache aren't touched. Its tokens are shown separately and have a limit. The cost through a harness is measured first, since a harness adds instructions of its own.
+- **It is a request of its own.** The worker's conversation and cache aren't touched. Its tokens are shown separately and have a limit. A harness adds instructions of its own, so the real cost is still to be measured.
 - **A link is not a name.** A connected tracker gives the ticket's title at once. Otherwise the worker is called "Ticket ABC-123" until its first turn has read it. A name says what is being done, never "Working on" and a link.
-- Where the name came from is stored (`message`, `task`, `ticket`, `model`, `harness`, `user`). It is never guessed from how the name looks.
+- Where the name came from is stored (`message`, `ticket`, `model`, `harness`, `user`, or `task` if it was given with the work). It is never guessed from how the name looks.
 - **The folder never moves.** It is named after the ID. Apps show the name.
 - **The branch** is named from the worker's name when the workspace is made, with a number if the name is taken. It is renamed once with the first good name, only while it is unpublished and still has the name we gave.
 - An agent or the user can rename the branch at any time. The hub sees it and leaves it alone.

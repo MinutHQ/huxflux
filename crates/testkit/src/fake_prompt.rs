@@ -22,6 +22,13 @@ pub(crate) fn note(prompt: &Value) -> &str {
     text(prompt).split_once("\n\n(").map_or("", |(_, note)| note)
 }
 
+/// Its answer when it is asked to name some work: what follows the last "call it " there, or else "keep".
+pub(crate) fn name(prompt: &Value) -> Option<String> {
+    let asked = text(prompt).strip_prefix("Name this work")?;
+    let name = asked.rsplit_once("call it ").map(|(_, rest)| rest.lines().next().unwrap_or_default());
+    Some(name.unwrap_or("keep").to_owned())
+}
+
 /// Such as `image/gif R0lG` for an image that it can see, and `a.txt=content` for a file that it can open.
 pub(crate) fn files(prompt: &Value) -> String {
     let field = |block: &Value, name: &str| block[name].as_str().unwrap().to_owned();

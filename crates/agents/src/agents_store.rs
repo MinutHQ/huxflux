@@ -31,8 +31,8 @@ fn many<T>(
 
 pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, settings)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, settings, name_source)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
             agent.id.to_string(),
             agent.name,
@@ -41,6 +41,7 @@ pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<
             agent.workspace.to_string(),
             agent.started_by.map(|id| id.to_string()),
             serde_json::to_string(&agent.settings)?,
+            agent.name_source.as_str(),
         ],
     )?;
     Ok(())

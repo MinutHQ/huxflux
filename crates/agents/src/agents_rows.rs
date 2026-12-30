@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::{
     agents_model::{AgentRecord, Entry, Message, MessageState, Question, Turn},
+    agents_naming::NameSource,
     agents_turn::TurnState,
 };
 
@@ -43,6 +44,7 @@ pub(crate) fn agent_row(row: &Row<'_>) -> rusqlite::Result<AgentRecord> {
     Ok(AgentRecord {
         id: id(row, "id")?,
         name: row.get("name")?,
+        name_source: state_of(row, "name_source", &NameSource::ALL, NameSource::as_str)?,
         harness: row.get("harness")?,
         machine: id(row, "machine")?,
         workspace: id(row, "workspace")?,
@@ -52,12 +54,17 @@ pub(crate) fn agent_row(row: &Row<'_>) -> rusqlite::Result<AgentRecord> {
     })
 }
 
-fn state_of<T: Copy>(row: &Row<'_>, all: &[T], name: fn(T) -> &'static str) -> rusqlite::Result<T> {
-    let text: String = row.get("state")?;
+fn state_of<T: Copy>(
+    row: &Row<'_>,
+    column: &str,
+    all: &[T],
+    name: fn(T) -> &'static str,
+) -> rusqlite::Result<T> {
+    let text: String = row.get(column)?;
     all.iter()
         .copied()
         .find(|state| name(*state) == text)
-        .ok_or_else(|| broken(std::io::Error::other(format!("unknown state {text}"))))
+        .ok_or_else(|| broken(std::io::Error::other(format!("unknown {column} {text}"))))
 }
 
 pub(crate) fn turn_row(row: &Row<'_>) -> rusqlite::Result<Turn> {
@@ -67,7 +74,7 @@ pub(crate) fn turn_row(row: &Row<'_>) -> rusqlite::Result<Turn> {
         id: id(row, "id")?,
         agent: id(row, "agent")?,
         message: id(row, "message")?,
-        state: state_of(row, &TurnState::ALL, TurnState::as_str)?,
+        state: state_of(row, "state", &TurnState::ALL, TurnState::as_str)?,
         confirmed: row.get("confirmed")?,
         failure: code.zip(message).map(|(code, message)| Failure { code, message }),
     })
@@ -82,7 +89,7 @@ pub(crate) fn message_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         about: row.get("about")?,
         text: row.get("text")?,
         files: parsed(row, "files")?.unwrap_or_default(),
-        state: state_of(row, &MessageState::ALL, MessageState::as_str)?,
+        state: state_of(row, "state", &MessageState::ALL, MessageState::as_str)?,
         sent_at_ms: row.get("sent_at_ms")?,
         turn: optional_id(row, "turn")?,
     })

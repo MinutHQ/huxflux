@@ -42,7 +42,7 @@
         "tags": [
           "agents"
         ],
-        "summary": "Start a worker with its own workspace. It waits for its first message.",
+        "summary": "Start a worker with its own workspace. Without a message, it waits for one.",
         "operationId": "create",
         "requestBody": {
           "content": {
@@ -243,6 +243,48 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/name": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Name an agent yourself.",
+        "operationId": "rename",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -1065,6 +1107,66 @@
             }
           }
         ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/naming": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get how agents are named.",
+        "operationId": "get_naming",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Naming"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Choose how agents are named, such as by which model. What you leave out gets its default.",
+        "operationId": "change_naming",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Naming"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {},
           "default": {
@@ -2054,6 +2156,8 @@
         "required": [
           "id",
           "name",
+          "name_source",
+          "naming",
           "harness",
           "machine",
           "workspace",
@@ -2075,6 +2179,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "name_source": {
+            "$ref": "#/components/schemas/NameSource"
+          },
+          "naming": {
+            "$ref": "#/components/schemas/NamingUse"
           },
           "started_by": {
             "oneOf": [
@@ -3057,10 +3167,98 @@
           "failed"
         ]
       },
+      "NameSource": {
+        "type": "string",
+        "description": "Where an agent's name came from. It is never guessed from how the name looks.",
+        "enum": [
+          "message",
+          "ticket",
+          "task",
+          "model",
+          "harness",
+          "user"
+        ]
+      },
+      "NamedBy": {
+        "type": "string",
+        "enum": [
+          "model",
+          "harness",
+          "off"
+        ]
+      },
+      "Naming": {
+        "type": "object",
+        "description": "How agents that the user has not named get their names.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/NamedBy",
+            "default": "model"
+          },
+          "harness": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Whose model is asked. By default, that of the agent's own harness.",
+            "default": null
+          },
+          "line_prefix": {
+            "type": "string",
+            "description": "What the names of new lines, such as branches, begin with.",
+            "default": "huxflux/"
+          },
+          "max_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many tokens naming one agent may use in all.",
+            "default": 100000,
+            "minimum": 0
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "In that harness's own words. By default, its small one.",
+            "default": null
+          }
+        }
+      },
+      "NamingUse": {
+        "type": "object",
+        "description": "What naming an agent took. None of it is part of the agent's own conversation.",
+        "required": [
+          "requests",
+          "tokens"
+        ],
+        "properties": {
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure",
+                "description": "Why the last request gave no name."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "NewAgent": {
         "type": "object",
         "required": [
-          "name",
           "harness",
           "machine"
         ],
@@ -3081,8 +3279,23 @@
           "machine": {
             "$ref": "#/components/schemas/MachineId"
           },
+          "message": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NewMessage",
+                "description": "The first message. Without a name, there must be one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Without one, it is named after its message, and gets a better name as the work goes on."
           },
           "repository": {
             "oneOf": [
@@ -3884,6 +4097,18 @@
           }
         }
       },
+      "Rename": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` turns automatic names on again."
+          }
+        }
+      },
       "Repository": {
         "type": "object",
         "required": [
@@ -4038,6 +4263,8 @@
             "required": [
               "id",
               "name",
+              "name_source",
+              "naming",
               "harness",
               "machine",
               "workspace",
@@ -4059,6 +4286,12 @@
               },
               "name": {
                 "type": "string"
+              },
+              "name_source": {
+                "$ref": "#/components/schemas/NameSource"
+              },
+              "naming": {
+                "$ref": "#/components/schemas/NamingUse"
               },
               "started_by": {
                 "oneOf": [
@@ -4119,6 +4352,60 @@
                 }
               }
             ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Naming": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "How agents that the user has not named get their names.",
+            "properties": {
+              "by": {
+                "$ref": "#/components/schemas/NamedBy",
+                "default": "model"
+              },
+              "harness": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Whose model is asked. By default, that of the agent's own harness.",
+                "default": null
+              },
+              "line_prefix": {
+                "type": "string",
+                "description": "What the names of new lines, such as branches, begin with.",
+                "default": "huxflux/"
+              },
+              "max_tokens": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many tokens naming one agent may use in all.",
+                "default": 100000,
+                "minimum": 0
+              },
+              "model": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "In that harness's own words. By default, its small one.",
+                "default": null
+              }
+            }
           },
           "seq": {
             "type": "integer",
@@ -4238,6 +4525,8 @@
               "required": [
                 "id",
                 "name",
+                "name_source",
+                "naming",
                 "harness",
                 "machine",
                 "workspace",
@@ -4259,6 +4548,12 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "name_source": {
+                  "$ref": "#/components/schemas/NameSource"
+                },
+                "naming": {
+                  "$ref": "#/components/schemas/NamingUse"
                 },
                 "started_by": {
                   "oneOf": [

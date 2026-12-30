@@ -185,7 +185,10 @@ impl Agent {
             "session/prompt" => {
                 self.running = Some(id.clone());
                 self.prompt = params["prompt"].clone();
-                self.turn(fake_prompt::script(&params["prompt"]));
+                match fake_prompt::name(&params["prompt"]) {
+                    Some(name) => self.name(&name),
+                    None => self.turn(fake_prompt::script(&params["prompt"])),
+                }
             }
             "_session/steering" => {
                 assert_eq!(params["_meta"]["steering"]["idleBehavior"], "promptRequired");
@@ -204,6 +207,7 @@ impl Agent {
             "note" => Some(fake_prompt::note(&self.prompt).into()),
             "files" => Some(fake_prompt::files(&self.prompt)),
             "folders" => Some(self.session["additionalDirectories"].to_string()),
+            "meta" => Some(self.session["_meta"].to_string()),
             "token" => Some(fake_tools::token(self.server()).into()),
             _ => None,
         }
@@ -310,6 +314,11 @@ impl Agent {
             }
         }
         self.end(&json!({ "stopReason": "end_turn" }));
+    }
+
+    fn name(&mut self, name: &str) {
+        Self::update("ses-1", &json!({ "sessionUpdate": "usage_update", "used": 700, "size": 200_000 }));
+        self.turn(&format!("say {name}"));
     }
 
     fn change_mode(&mut self, mode: &str) {

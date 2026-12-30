@@ -11,8 +11,8 @@ use std::{
 use huxflux_harness::{Added, Ended, Message, Output, Session};
 use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
-    AGENT_SETTINGS, AgentSettings, Outcome, StartTurn, TURN_ASKED, TURN_ENTRY, TURN_WITHDRAWN, TurnAsked,
-    TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
+    AGENT_SETTINGS, AGENT_TITLE, AgentSettings, AgentTitle, Outcome, StartTurn, TURN_ASKED, TURN_ENTRY,
+    TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
 };
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -152,6 +152,9 @@ impl Agent {
             opened = self.open(&start) => opened,
         };
         self.tell_settings().await?;
+        if let Some(title) = self.open.as_mut().and_then(|open| open.title.take()) {
+            self.tell_title(title).await?;
+        }
         let (session, message) = match session {
             Ok(opened) => opened,
             Err(error) => {
@@ -196,6 +199,11 @@ impl Agent {
         self.tools.buffer.add(Write::Event { kind: TURN_ENTRY, data }).await
     }
 
+    async fn tell_title(&mut self, title: String) -> Result<()> {
+        let data = serde_json::to_value(AgentTitle { agent: self.id, title })?;
+        self.tools.buffer.add(Write::Event { kind: AGENT_TITLE, data }).await
+    }
+
     async fn tell_settings(&mut self) -> Result<()> {
         let Some(open) = &self.open else { return Ok(()) };
         let settings = open.session.settings();
@@ -214,6 +222,9 @@ impl Agent {
                 .end(Outcome::Failed(failure(&Error::conflict("harness_ended", "The agent ended."))))
                 .await;
         };
+        if let Output::Title(title) = output {
+            return self.tell_title(title).await;
+        }
         if matches!(output, Output::Settings(_)) {
             // What it holds may be older than what applies now.
             return self.tell_settings().await;
@@ -241,7 +252,7 @@ impl Agent {
                 let data = serde_json::to_value(TurnWithdrawn { turn, question })?;
                 Write::Event { kind: TURN_WITHDRAWN, data }
             }
-            Output::Usage(_) | Output::Settings(_) => return Ok(()),
+            Output::Usage(_) | Output::Settings(_) | Output::Title(_) => return Ok(()),
             Output::Ended(ended) => {
                 return self
                     .end(match ended {

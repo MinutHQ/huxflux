@@ -2,7 +2,7 @@
 
 Runs coding agents. Every harness is a program that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) version 1 over its input and output. Nothing else in Huxflux knows which one is in use.
 
-**Public surface:** `Harness`, `Uses`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`.
+**Public surface:** `Harness`, `Uses`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`, `ask`, `Answer`, `Questions`.
 
 ## Add a harness
 
@@ -23,6 +23,10 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 ## Tools as commands
 
 `"tools": "commands"` in an entry gives that agent the hub's tools as `hux` in its shell, even if it could use MCP.
+
+## Questions
+
+`ask` puts one question to a model in a program of its own, such as what to call some work. `questions` in an entry makes that cheap: `small_models` are words in the names of its small models, and `session` is the `_meta` for a session without the harness's own instructions and tools. If no model fits, it fails rather than use a larger one. What a question really costs with each harness isn't measured yet.
 
 ## How it works
 

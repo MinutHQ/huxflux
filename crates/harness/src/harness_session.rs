@@ -60,7 +60,7 @@ impl Session {
         }
         let abilities = abilities(&answer);
         let ready = async {
-            let (id, settings) = open(&connection, abilities, &start).await?;
+            let (id, settings) = open(&connection, harness, abilities, &start).await?;
             let shared = Arc::new(Mutex::new(Shared { settings, ..Shared::default() }));
             let session = Self { id, abilities, connection: connection.clone(), shared };
             Ok::<_, Error>(session)

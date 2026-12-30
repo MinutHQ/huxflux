@@ -13,6 +13,7 @@ mod files;
 mod hux;
 mod lines;
 mod merge;
+mod names;
 mod published;
 mod support;
 mod tools;

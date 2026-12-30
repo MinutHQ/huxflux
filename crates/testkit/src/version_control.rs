@@ -232,6 +232,22 @@ pub async fn merging_says_if_it_can_not_be_done<S: VersionControl>(place: Place<
     assert_eq!(place.system.merge(&workspace, &merge).await.unwrap_err().code(), expected);
 }
 
+pub async fn a_line_gets_a_better_name_that_nobody_has<S: VersionControl>(place: Place<S>) {
+    let (a, b) = (place.create("a").await, place.create("b").await);
+    if !place.system.can(Capability::Lines) {
+        assert_eq!(place.system.rename_line(&a, "x").await.unwrap_err().code(), "not_supported");
+        return;
+    }
+    let name = |line: &str| Some(line.to_owned());
+    assert_eq!(place.system.free_line(&place.repository, "new").await.unwrap(), "new");
+    assert_eq!(place.system.rename_line(&a, "new").await.unwrap(), name("new"));
+    assert_eq!(place.system.free_line(&place.repository, "new").await.unwrap(), "new-2");
+    assert_eq!(place.system.rename_line(&b, "new").await.unwrap(), name("new-2"));
+    assert_eq!(place.system.rename_line(&b, "new-2").await.unwrap(), name("new-2"), "it has that already");
+    assert_eq!(place.system.current_line(&b).await.unwrap().name, name("new-2"));
+    assert_eq!(place.changes(&b).await, []);
+}
+
 /// Takes a function that makes a `Place`.
 #[macro_export]
 macro_rules! version_control_suite {
@@ -249,6 +265,7 @@ macro_rules! version_control_suite {
             a_folder_that_is_already_there_is_never_replaced,
             a_folder_with_changes_is_never_ignored,
             merging_says_if_it_can_not_be_done,
+            a_line_gets_a_better_name_that_nobody_has,
         );
     };
     ($place:path: $($name:ident,)*) => {

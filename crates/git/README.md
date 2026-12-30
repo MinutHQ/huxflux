@@ -11,7 +11,8 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 - The base is where the work and that branch last had the same history, so it moves when the work is updated.
 - Unsaved work means files that aren't committed, or commits that no branch or tag leads to.
 - Removing a workspace keeps its branch if it has commits.
-- An existing branch is never taken over.
+- An existing branch is never taken over. A new one gets a number if its name is taken here or at a remote.
+- `rename_line` leaves a branch alone if any work was pushed from the workspace, if it follows a remote branch, or if someone renamed or left it.
 - A merge is made without any folder, with `git merge-tree`, which needs Git 2.38. Moving the branch is the last step and the only one that others see. If the branch has nothing of its own, it just moves forward.
 - Merges are made in the name that is set in Git, or as Huxflux if there is none. Hooks and signing don't apply to them.
 - The current branch comes from `HEAD`, which every way of renaming or switching replaces. During a rebase it is the branch that Git will return to.

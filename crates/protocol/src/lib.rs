@@ -17,10 +17,11 @@ pub use runner_changes::{
 };
 pub use runner_merge::{MERGE, Merge, MergeDone};
 pub use runner_work::{
-    AGENT_SETTINGS, AGENT_TOKEN, ANSWER, AgentSettings, AgentToken, Attachment, FETCH_FILE, Failure,
-    FetchFile, GiveAnswer, HARNESSES, Input, KnownHarness, KnownHarnesses, Outcome, PREPARE_WORKSPACE,
-    PrepareWorkspace, Published, REMOVE_WORKSPACE, RUNNING, RemoveWorkspace, RepositorySource, Running,
-    SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY,
-    TURN_TEXT, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
-    WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceLine, WorkspacePrepared, WorkspacePublished,
+    AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, ANSWER, ASK, AgentSettings, AgentTitle, AgentToken, Answered,
+    Ask, Attachment, FETCH_FILE, Failure, FetchFile, GiveAnswer, HARNESSES, Input, KnownHarness,
+    KnownHarnesses, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, Published, REMOVE_WORKSPACE, RENAME_LINE,
+    RUNNING, RemoveWorkspace, RenameLine, RepositorySource, Running, SEND_INPUT, START_TURN, STOP_TURN,
+    SendInput, StartTurn, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT, TURN_WITHDRAWN, TurnAsked,
+    TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn, WORKSPACE_LINE, WORKSPACE_PUBLISHED,
+    WorkspaceLine, WorkspacePrepared, WorkspacePublished,
 };

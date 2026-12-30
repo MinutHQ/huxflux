@@ -11,6 +11,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `add_repository`, `set_repository_folder` | Add a repository by address, by a folder on a machine, or both |
 | `create_workspace` | Starts preparing one. Part of starting an agent, which is where permission is checked. |
 | `remove_workspace` | Unsaved changes are kept unless the user discards them |
+| `rename_line` | Names the line after the work, once and only while it is unpublished |
 | `merge_work`, `merges` | Put the work into another line, and how that ended |
 | `changed_files`, `read_changes` | The list as last reported, and asking the machine to read it again |
 | `Viewers` | Which workspaces apps show. Machines watch files only for those. |
@@ -24,4 +25,4 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 
 **Merging:** the policy decides, as `merge_main` until projects say which line is theirs. An agent names the exact revision, so an approval never covers later work. One merge per workspace at a time. A conflict changes nothing and lists the files.
 
-**Rules:** a worker can work directly in the user's own folder, one at a time. That needs a folder on that machine, so it never applies in a sandbox. A new workspace never gets a line that another one in the repository is on. After that, the line is whatever the machine reports. Lines and published work are only added, never removed, because the machine forgets them when a branch is deleted. A reply counts only if it answers the latest command about that workspace, from its own machine.
+**Rules:** a worker can work directly in the user's own folder, one at a time. That needs a folder on that machine, so it never applies in a sandbox. A new workspace never gets a line that another one in the repository is on. It gets a number instead. After that, the line is whatever the machine reports. Lines and published work are only added, never removed, because the machine forgets them when a branch is deleted. A reply counts only if it answers the latest command about that workspace, from its own machine.

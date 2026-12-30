@@ -123,6 +123,16 @@ pub(crate) fn after_reply(workspace: &Workspace, reply: Reply) -> Result<Workspa
     })
 }
 
+/// Whether the line is called this, or this with a number because it was taken.
+pub(crate) fn is_numbered(line: &str, wanted: &str) -> bool {
+    line.strip_prefix(wanted).is_some_and(|rest| {
+        rest.is_empty()
+            || rest
+                .strip_prefix('-')
+                .is_some_and(|number| !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()))
+    })
+}
+
 /// The address is passed to version control tools, some of which run commands for unusual addresses.
 pub(crate) fn check_url(url: &str) -> Result<&str> {
     let url = url.trim();
@@ -172,6 +182,16 @@ mod tests {
             state,
             folder: folder.map(Into::into),
             failure: None,
+        }
+    }
+
+    #[test]
+    fn a_number_is_not_another_name() {
+        for line in ["x/fix", "x/fix-2", "x/fix-10"] {
+            assert!(is_numbered(line, "x/fix"), "{line}");
+        }
+        for line in ["x/fix-", "x/fix-it", "x/fix2", "x/fi", "fix"] {
+            assert!(!is_numbered(line, "x/fix"), "{line}");
         }
     }
 

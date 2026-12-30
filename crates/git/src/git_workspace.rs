@@ -135,6 +135,16 @@ pub(crate) async fn since_s(workspace: &Workspace) -> Result<u64> {
     Ok(read_notes(workspace).await?.map_or(0, |notes| notes.since_s))
 }
 
+/// The branch that was made for this workspace, unless it is the user's own folder.
+pub(crate) async fn own_line(workspace: &Workspace) -> Result<Option<String>> {
+    Ok(read_notes(workspace).await?.and_then(|notes| notes.line))
+}
+
+pub(crate) async fn save_own_line(workspace: &Workspace, line: &str) -> Result<()> {
+    let Some(notes) = read_notes(workspace).await? else { return Ok(()) };
+    save_notes(workspace, &Notes { line: Some(line.to_owned()), ..notes }).await
+}
+
 /// The branch it is compared with, such as `refs/heads/main`.
 pub(crate) async fn started_from(workspace: &Workspace) -> Result<Option<String>> {
     Ok(read_notes(workspace).await?.and_then(|notes| notes.start.branch))

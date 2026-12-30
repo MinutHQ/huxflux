@@ -1,15 +1,29 @@
-use huxflux_kernel::{AgentId, Result, check_name};
+use huxflux_kernel::{AgentId, Error, Result, check_name};
 use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, authorize};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_workspaces::{NewWorkspace, create_workspace};
 
 use crate::{
-    agents_model::{AgentRecord, NewAgent},
+    agents_model::{AgentRecord, NewAgent, check_content},
+    agents_names::{line_name, name_of},
+    agents_naming::NameSource,
+    agents_queries::naming,
     agents_store,
+    commands::send_message::send_message,
 };
 
 pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<Attempted<AgentId>> {
-    let name = check_name(&new.name)?.to_owned();
+    let (name, name_source) = match (&new.name, &new.message) {
+        (Some(name), _) => {
+            let source = if caller == Caller::User { NameSource::User } else { NameSource::Task };
+            (check_name(name)?.to_owned(), source)
+        }
+        (None, Some(message)) => {
+            check_content(&message.text, message.files.len())?;
+            name_of(&message.text, &message.files.iter().map(|file| file.name.as_str()).collect::<Vec<_>>())
+        }
+        (None, None) => return Err(Error::invalid("no_name", "Give the worker a message or a name.")),
+    };
     if new.direct || !new.settings.is_empty() {
         caller.require_user()?;
     }
@@ -28,12 +42,15 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
     let id = AgentId::generate();
     let text = id.to_string();
     let short = text.get(text.len().saturating_sub(8)..).unwrap_or(&text);
-    let line = new.repository.filter(|_| !new.direct).map(|_| format!("huxflux/{short}"));
+    let has_line = new.repository.is_some() && !new.direct;
+    let prefix = naming(tx.connection())?.line_prefix;
+    let line = has_line.then(|| line_name(&prefix, &name, short));
     let workspace = NewWorkspace { repository: new.repository, line, base: new.base, direct: new.direct };
     let workspace = create_workspace(tx, new.machine, workspace)?;
     let agent = AgentRecord {
         id,
         name,
+        name_source,
         harness: new.harness,
         machine: new.machine,
         workspace,
@@ -49,7 +66,10 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
         topic: format!("agent:{id}"),
         kind: "agent.created",
         actor: Some(caller.name()),
-        data: serde_json::json!({ "name": agent.name, "started_by": agent.started_by }),
+        data: serde_json::json!({ "name": agent.name, "name_source": name_source, "started_by": agent.started_by }),
     })?;
+    if let Some(message) = new.message {
+        send_message(tx, caller, id, message)?;
+    }
     Ok(Attempted::Done(id))
 }

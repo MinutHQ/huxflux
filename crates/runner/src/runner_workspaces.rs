@@ -7,8 +7,8 @@ use std::{
 
 use huxflux_kernel::{Error, RepositoryId, Result, WorkspaceId};
 use huxflux_protocol::{
-    FollowChanges, Merge, MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace, RepositorySource,
-    WorkspacePrepared,
+    FollowChanges, Merge, MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace, RenameLine,
+    RepositorySource, WorkspacePrepared,
 };
 use huxflux_vcs::{
     self as vcs, Capability, Merged, NewWorkspace, Revision, Systems, VersionControl, Workspace,
@@ -31,7 +31,7 @@ pub(crate) struct Workspaces {
     changes: Changes,
     /// Version control tools fail if two of them change one repository at once.
     in_use: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
-    merging: tokio::sync::Mutex<()>,
+    changing_lines: tokio::sync::Mutex<()>,
 }
 
 impl Workspaces {
@@ -44,7 +44,7 @@ impl Workspaces {
             lines,
             changes,
             in_use: Mutex::default(),
-            merging: tokio::sync::Mutex::default(),
+            changing_lines: tokio::sync::Mutex::default(),
         }
     }
 
@@ -117,6 +117,10 @@ impl Workspaces {
         let _turn = in_use.lock().await;
         let system = self.systems.detect(&repository).await?;
         self.remember(id, system.as_ref(), &workspace.folder).await?;
+        let line = match line {
+            Some(line) => Some(system.free_line(&repository, &line).await?),
+            None => None,
+        };
         system.create_workspace(&workspace, &NewWorkspace { repository, line, base }).await?;
         self.ready(id, system, workspace).await
     }
@@ -151,11 +155,22 @@ impl Workspaces {
         Ok(())
     }
 
+    pub(crate) async fn rename_line(&self, RenameLine { workspace: id, line }: RenameLine) -> Result<()> {
+        let followed = self.open(id).await?;
+        let _turn = self.changing_lines.lock().await;
+        if followed.system.can(Capability::Lines)
+            && followed.system.rename_line(&followed.workspace, &line).await?.is_some()
+        {
+            self.lines.report(followed).await?;
+        }
+        Ok(())
+    }
+
     pub(crate) async fn merge(&self, merge: Merge) -> Result<MergeDone> {
         let Merge { workspace: id, revision, into, start, message } = merge;
         let Followed { system, workspace, .. } = self.open(id).await?;
-        // One for all repositories, because merging is quick and a workspace doesn't say which one it is from.
-        let _turn = self.merging.lock().await;
+        // One for all repositories, because this is quick and a workspace doesn't say which one it is from.
+        let _turn = self.changing_lines.lock().await;
         let merge = vcs::Merge { revision: revision.map(Revision), into, start, message };
         Ok(match system.merge(&workspace, &merge).await? {
             Merged::Done { work, result } => MergeDone::Merged { work: work.0, revision: result.0 },

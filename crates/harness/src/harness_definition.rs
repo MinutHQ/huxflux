@@ -6,6 +6,7 @@ use std::{
 
 use huxflux_kernel::{Error, Result};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 /// How to start a program that speaks ACP. Plugins and the user's settings use the same format.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,6 +31,20 @@ pub struct Harness {
     pub sign_in: Option<String>,
     #[serde(default)]
     pub tools: ToolsAs,
+    #[serde(default)]
+    pub questions: Questions,
+}
+
+/// How to ask one short question for few tokens.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Questions {
+    /// Words in the names of its small models. The first model with one of them is used, in this order.
+    #[serde(default)]
+    pub small_models: Vec<String>,
+    /// The `_meta` for such a session, such as to leave out the harness's own instructions and tools.
+    #[serde(default)]
+    pub session: Map<String, Value>,
 }
 
 /// How the agent gets the hub's tools. Never in both ways at once.

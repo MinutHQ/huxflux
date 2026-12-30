@@ -11,7 +11,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     agents_model::{Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings},
-    agents_queries,
+    agents_naming_http, agents_queries,
     commands::{
         answer_approval::answer_approval, answer_question::answer_question, cancel_message::cancel_message,
         create_agent::create_agent, fetch_file::fetch_file, send_message::send_message,
@@ -22,7 +22,7 @@ use crate::{
 const MAX_PAGE: u32 = 200;
 
 pub fn routes() -> OpenApiRouter<Web> {
-    OpenApiRouter::new()
+    agents_naming_http::routes()
         .routes(routes!(list, create))
         .routes(routes!(get))
         .routes(routes!(send))
@@ -77,7 +77,7 @@ async fn list(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Agent>>>, Fail
     web.read(agents_queries::agents).await
 }
 
-/// Start a worker with its own workspace. It waits for its first message.
+/// Start a worker with its own workspace. Without a message, it waits for one.
 #[utoipa::path(post, path = "/v1/agents", tag = "agents", request_body = NewAgent,
     responses((status = 200, body = Created<AgentId>)))]
 async fn create(

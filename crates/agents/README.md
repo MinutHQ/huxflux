@@ -8,7 +8,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 
 | Item | What it does |
 |---|---|
-| `create_agent` | Starts a worker with its own workspace. For an agent, the policy decides. |
+| `create_agent` | Starts a worker with its own workspace, and with its first message if there is one. For an agent, the policy decides. |
 | `send_message` | Saves a message for the next turn, or puts it into the running one |
 | `cancel_message` | Takes a message out of the queue |
 | `stop_agent` | Ends the current turn |
@@ -16,11 +16,12 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `answer_approval` | Allows or refuses what an agent asked permission for, and tells the agent |
 | `fetch_file` | Gets a file from the agent's machine for the user, without asking the agent |
 | `tell_agent` | Passes on news from the hub itself, such as a failed check |
+| `rename_agent`, `set_naming` | The user's own name for an agent, and how the others are named |
 | `set_settings` | Chooses the model, effort, permission mode and whatever else the harness offers. Only the user can. |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
-| `agent`, `agents`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `is_active` | Reads |
+| `agent`, `agents`, `waiting_messages`, `open_questions`, `transcript`, `files`, `settings`, `naming`, `is_active` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.settings_changed`, `agent.file_changed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.file_changed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`.
 
 ## Rules
 
@@ -36,6 +37,14 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - A message keeps its files, and gives the agent's machine access to them. It can also be only files.
 - Images that an agent shows are moved to the [file storage](../files). The transcript has their hash.
 - Agents can write to the agents they started and to the one that started them. They can stop only those they started.
+
+## Names
+
+- An agent has a name at once: the one it was given, the start of its first message, or `Ticket ABC-123` if that is only a link. Where it came from is stored.
+- A model is then asked at fixed moments: after the first message, after the first turn, and after each later turn with a new message. A message that is only a ticket or a file waits for the first turn. Only the last answer counts.
+- It is a request of its own, so the agent's conversation and cache stay as they are. Its tokens are counted in `naming`, with a limit per agent.
+- The user's own name stays until they turn automatic names on again.
+- The branch is named with the agent. It gets one better name, with the first name from a model, the harness or the user, while it is unpublished. The folder never moves.
 
 ## Tests
 

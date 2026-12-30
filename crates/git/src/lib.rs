@@ -5,6 +5,7 @@ mod git_command;
 mod git_ignored;
 mod git_line;
 mod git_merge;
+mod git_names;
 mod git_published;
 mod git_system;
 mod git_workspace;

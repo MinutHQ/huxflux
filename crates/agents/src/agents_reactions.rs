@@ -3,9 +3,9 @@ use huxflux_kernel::{AgentId, CommandId, Error, MachineId, Result, TurnId};
 use huxflux_machines::{Listener, send_command};
 use huxflux_policy::Caller;
 use huxflux_protocol::{
-    AGENT_SETTINGS, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE, COMMAND_FAILED, Failure, Outcome,
-    RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY, TURN_TEXT,
-    TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
+    AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE, COMMAND_FAILED,
+    Failure, Outcome, RUNNING, RunnerEvent, Running, STOP_TURN, StopTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY,
+    TURN_TEXT, TURN_WITHDRAWN, TurnAsked, TurnEnded, TurnEntry, TurnStarted, TurnText, TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::save_token;
@@ -14,6 +14,7 @@ use crate::{
     agents_files::{fetched, store_images},
     agents_flow::{change_turn, deliver, start_next, workspace_changed},
     agents_model::{Question, Turn, agent_not_found},
+    agents_naming_flow::{answered, titled},
     agents_store,
     agents_turn::{Change, TurnState},
 };
@@ -43,6 +44,7 @@ impl Listener for AgentsListener {
             (TURN_ASKED, _) => asked(tx, machine, event.content()?),
             (TURN_ENDED, _) => ended(tx, machine, event.content()?),
             (AGENT_SETTINGS, _) => offered(tx, machine, &event.content()?),
+            (AGENT_TITLE, _) => titled(tx, machine, &event.content()?),
             (AGENT_TOKEN, _) => token(tx, machine, &event.content()?),
             (RUNNING, _) => compare(tx, machine, &event.content()?),
             _ => Ok(()),
@@ -72,6 +74,9 @@ fn command_ended(tx: &mut Tx<'_>, machine: MachineId, command: CommandId, event:
         }
         agents_store::return_to_queue(tx.connection(), message.id)?;
         return start_next(tx, message.agent);
+    }
+    if answered(tx, machine, command, event)? {
+        return Ok(());
     }
     fetched(tx, machine, command, event).map(drop)
 }

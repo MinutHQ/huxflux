@@ -41,6 +41,13 @@ async fn everything_can_be_done_over_http() {
     let settings = json!({ "chosen": { "mode": "plan" }, "offered": null, "offered_to_another": false });
     assert_eq!(client.get(&path("/settings")).await.1, settings);
 
+    client.post(&path("/name"), &json!({ "name": "Mine" })).await;
+    let (_, named) = client.get(&path("")).await;
+    assert_eq!((&named["name"], &named["name_source"]), (&json!("Mine"), &json!("user")));
+    client.post("/v1/naming", &json!({ "by": "off" })).await;
+    let naming = client.get("/v1/naming").await.1;
+    assert_eq!((&naming["by"], &naming["line_prefix"]), (&json!("off"), &json!("huxflux/")));
+
     let (_, workspaces) = client.get("/v1/workspaces").await;
     let workspace = format!("/v1/workspaces/{}", workspaces[0]["id"].as_str().unwrap());
     let work = client.get(&format!("{workspace}/work")).await.1;

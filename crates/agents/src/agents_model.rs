@@ -10,7 +10,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::agents_turn::TurnState;
+use crate::{
+    agents_naming::{NameSource, NamingUse},
+    agents_turn::TurnState,
+};
 
 pub(crate) const MAX_FILES: usize = 20;
 const MAX_FILE_NAME: usize = 255;
@@ -46,6 +49,8 @@ pub(crate) const fn activity(turn: Option<TurnState>, connected: bool) -> Activi
 pub struct Agent {
     pub id: AgentId,
     pub name: String,
+    pub name_source: NameSource,
+    pub naming: NamingUse,
     pub harness: String,
     pub machine: MachineId,
     pub workspace: WorkspaceId,
@@ -58,7 +63,10 @@ pub struct Agent {
 
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 pub struct NewAgent {
-    pub name: String,
+    /// Without one, it is named after its message, and gets a better name as the work goes on.
+    pub name: Option<String>,
+    /// The first message. Without a name, there must be one.
+    pub message: Option<NewMessage>,
     pub harness: String,
     pub machine: MachineId,
     /// Without one, the agent gets an empty folder.
@@ -189,6 +197,7 @@ pub struct Entry {
 pub(crate) struct AgentRecord {
     pub(crate) id: AgentId,
     pub(crate) name: String,
+    pub(crate) name_source: NameSource,
     pub(crate) harness: String,
     pub(crate) machine: MachineId,
     pub(crate) workspace: WorkspaceId,
@@ -298,6 +307,7 @@ mod tests {
         let record = |started_by| AgentRecord {
             id: AgentId::generate(),
             name: String::new(),
+            name_source: NameSource::User,
             harness: String::new(),
             machine: MachineId::generate(),
             workspace: WorkspaceId::generate(),

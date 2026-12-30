@@ -10,7 +10,7 @@ use huxflux_agents::{
     Activity, AgentsListener, Delivery, Entry, NewAgent, NewMessage, agent, create_agent, send_message,
     transcript,
 };
-use huxflux_harness::{Harness, Harnesses, ToolsAs};
+use huxflux_harness::{Harness, Harnesses, Questions, ToolsAs};
 use huxflux_kernel::{AgentId, EntryId, MachineId, RepositoryId, Result, Supervisor};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_runner::{Channel, Ended, FileServer, Runner, Setup, Timing};
@@ -43,6 +43,7 @@ fn fake(name: &str, quirks: &str) -> Harness {
         install: None,
         sign_in: Some("fake login".into()),
         tools: ToolsAs::Mcp,
+        questions: Questions { small_models: vec!["small".into()], ..Questions::default() },
     }
 }
 
@@ -146,7 +147,8 @@ impl Machine {
 
     pub(crate) fn new_agent(&self) -> NewAgent {
         NewAgent {
-            name: "worker".into(),
+            name: Some("worker".into()),
+            message: None,
             harness: "fake".into(),
             machine: self.id,
             repository: None,

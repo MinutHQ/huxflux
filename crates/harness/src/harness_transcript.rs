@@ -23,6 +23,8 @@ pub enum Output {
     Usage(Value),
     /// The settings that can be changed, such as the model, with their current values.
     Settings(Value),
+    /// What the harness calls this conversation.
+    Title(String),
     /// The turn is over. Everything that belongs to it came before this.
     Ended(Ended),
 }
@@ -69,6 +71,8 @@ impl Transcript {
                 Some(Output::Entry { id: EntryId::generate(), kind: "notice", content: update })
             }
             "usage_update" => Some(Output::Usage(update)),
+            // Without a title, it is about something else.
+            "session_info_update" => Some(Output::Title(update.get("title")?.as_str()?.to_owned())),
             "config_option_update" => Some(Output::Settings(update.get_mut("configOptions")?.take())),
             // Newer versions of ACP add kinds. Those we don't know are not shown.
             _ => None,

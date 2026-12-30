@@ -130,7 +130,24 @@ pub(crate) fn waiting_for(
     Ok(found)
 }
 
-pub(crate) fn line_is_used(connection: &Connection, repository: RepositoryId, line: &str) -> Result<bool> {
+/// With a number if another workspace of this repository is on that line, on any machine.
+pub(crate) fn free_line(connection: &Connection, repository: RepositoryId, wanted: &str) -> Result<String> {
+    let mut line = wanted.to_owned();
+    let mut number = 1;
+    while line_is_used(connection, repository, &line)? {
+        number += 1;
+        line = format!("{wanted}-{number}");
+    }
+    Ok(line)
+}
+
+/// False if it was named before.
+pub(crate) fn name_line(connection: &Connection, id: WorkspaceId) -> Result<bool> {
+    let sql = "UPDATE workspaces SET line_named = 1 WHERE id = ?1 AND line_named = 0";
+    Ok(connection.execute(sql, [id.to_string()])? > 0)
+}
+
+fn line_is_used(connection: &Connection, repository: RepositoryId, line: &str) -> Result<bool> {
     let used = connection
         .prepare_cached(
             "SELECT 1 FROM workspaces WHERE repository = ?1 AND line = ?2 AND state <> 'removed'",

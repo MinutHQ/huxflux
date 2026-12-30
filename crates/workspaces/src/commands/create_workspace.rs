@@ -31,11 +31,12 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
         }
     };
     let used_folder = if direct { Some(folder_to_use(tx, machine, source.as_ref())?) } else { None };
-    if let (Some(repository), Some(line)) = (repository, &line)
-        && workspaces_store::line_is_used(tx.connection(), repository, line)?
-    {
-        return Err(Error::conflict("line_in_use", format!("Another workspace is already on {line}.")));
-    }
+    let line = match (repository, line) {
+        (Some(repository), Some(line)) => {
+            Some(workspaces_store::free_line(tx.connection(), repository, &line)?)
+        }
+        (_, line) => line,
+    };
     let id = WorkspaceId::generate();
     let prepare = PrepareWorkspace {
         workspace: id,

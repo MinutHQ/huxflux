@@ -43,6 +43,18 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Lines))
     }
 
+    /// A name for a new line that nobody uses, here or where the repository came from. It is `wanted`, with a number
+    /// if that is taken.
+    async fn free_line(&self, _repository: &Path, wanted: &str) -> Result<String> {
+        Ok(wanted.to_owned())
+    }
+
+    /// Gives the line that was made for this workspace a better name, as `free_line` does. Does nothing and returns
+    /// `None` if others may know it already, or if it isn't the current line under the name we gave it.
+    async fn rename_line(&self, _workspace: &Workspace, _wanted: &str) -> Result<Option<String>> {
+        Err(self.missing(Capability::Lines))
+    }
+
     /// One of these files changes, appears or disappears whenever the current line does, whoever changed it.
     /// If the workspace is gone, they are the ones that show that it is back.
     async fn line_files(&self, _workspace: &Workspace) -> Result<Vec<PathBuf>> {

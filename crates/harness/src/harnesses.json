@@ -15,6 +15,21 @@
     ],
     "environment": {
       "npm_config_omit": "optional"
+    },
+    "questions": {
+      "small_models": [
+        "haiku"
+      ],
+      "session": {
+        "systemPrompt": "Answer in one line.",
+        "claudeCode": {
+          "options": {
+            "tools": [],
+            "strictMcpConfig": true,
+            "persistSession": false
+          }
+        }
+      }
     }
   },
   {
@@ -33,6 +48,11 @@
     ],
     "environment": {
       "npm_config_omit": "optional"
+    },
+    "questions": {
+      "small_models": [
+        "mini"
+      ]
     }
   },
   {
@@ -60,7 +80,13 @@
     "program": "agy",
     "arguments": [
       "acp"
-    ]
+    ],
+    "questions": {
+      "small_models": [
+        "flash-lite",
+        "flash"
+      ]
+    }
   },
   {
     "name": "gemini",
@@ -70,6 +96,12 @@
     "program": "gemini",
     "arguments": [
       "--acp"
-    ]
+    ],
+    "questions": {
+      "small_models": [
+        "flash-lite",
+        "flash"
+      ]
+    }
   }
 ]

@@ -31,7 +31,8 @@ pub(crate) fn as_agent(agent: AgentId) -> Caller {
 
 pub(crate) fn new_agent(machine: MachineId, name: &str) -> NewAgent {
     NewAgent {
-        name: name.into(),
+        name: Some(name.into()),
+        message: None,
         harness: "claude".into(),
         machine,
         repository: None,

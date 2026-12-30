@@ -5,7 +5,7 @@ use std::{path::PathBuf, time::Duration};
 use huxflux_kernel::{Error, Result, Token};
 use serde_json::{Map, Value, json};
 
-use crate::{acp_connection::Connection, acp_messages::Abilities};
+use crate::{acp_connection::Connection, acp_messages::Abilities, harness_definition::Harness};
 
 /// The first start may download the program.
 pub(crate) const START: Duration = Duration::from_mins(5);
@@ -18,6 +18,8 @@ pub struct Start {
     /// The conversation to continue.
     pub session: Option<String>,
     pub tools: Option<ToolServer>,
+    /// For one question instead of a conversation, if the harness knows such sessions.
+    pub for_question: bool,
 }
 
 /// An MCP server for this conversation.
@@ -30,6 +32,7 @@ pub struct ToolServer {
 /// Returns the conversation's ID and its settings.
 pub(crate) async fn open(
     connection: &Connection,
+    harness: &Harness,
     abilities: Abilities,
     start: &Start,
 ) -> Result<(String, Value)> {
@@ -39,6 +42,9 @@ pub(crate) async fn open(
         Map::from_iter([("cwd".to_owned(), json!(start.folder)), ("mcpServers".to_owned(), json!(servers))]);
     if abilities.more_folders && !start.more_folders.is_empty() {
         params.insert("additionalDirectories".into(), json!(start.more_folders));
+    }
+    if start.for_question && !harness.questions.session.is_empty() {
+        params.insert("_meta".into(), json!(harness.questions.session));
     }
     let Some(session) = &start.session else {
         let mut answer = connection.request("session/new", params.into(), START).await?;

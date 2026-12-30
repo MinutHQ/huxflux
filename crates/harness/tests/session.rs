@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, path::Path, time::Duration};
 
-use huxflux_harness::{Added, Ended, Harness, Output, Session, Start, ToolsAs};
+use huxflux_harness::{Added, Ended, Harness, Output, Questions, Session, Start, ToolsAs};
 use huxflux_kernel::{CommandId, Error, RequestId, Result};
 use huxflux_testkit::fake_agent::{ARGUMENTS, SWITCH};
 use serde_json::{Value, json};
@@ -11,7 +11,7 @@ use tokio::{
 
 const SOON: Duration = Duration::from_secs(20);
 
-fn fake(quirks: &str) -> Harness {
+pub(crate) fn fake(quirks: &str) -> Harness {
     Harness {
         name: "fake".into(),
         title: "Fake".into(),
@@ -22,12 +22,13 @@ fn fake(quirks: &str) -> Harness {
         install: None,
         sign_in: Some("fake login".into()),
         tools: ToolsAs::Mcp,
+        questions: Questions { small_models: vec!["small".into()], ..Questions::default() },
     }
 }
 
 pub(crate) struct Talk {
     pub(crate) session: Session,
-    outputs: Receiver<Output>,
+    pub(crate) outputs: Receiver<Output>,
 }
 
 pub(crate) fn in_folder(folder: &Path) -> Start {

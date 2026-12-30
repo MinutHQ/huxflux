@@ -61,7 +61,8 @@ impl World {
 
     pub(crate) async fn worker(&mut self) -> Worker {
         let new = NewAgent {
-            name: "worker".into(),
+            name: Some("worker".into()),
+            message: None,
             harness: "claude".into(),
             machine: self.machine,
             repository: None,

@@ -10,6 +10,7 @@ use huxflux_workspaces::{Workspace, WorkspaceState, workspace};
 
 use crate::{
     agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
+    agents_naming_flow::{first_message, name_line, turn_ended},
     agents_store,
     agents_turn::{Change, TurnState, next},
 };
@@ -30,6 +31,7 @@ pub(crate) fn add_message(
         actor,
         data: serde_json::to_value(message)?,
     })?;
+    first_message(tx, agent, message)?;
     if delivery == Delivery::ThisTurn {
         send_into_turn(tx, agent, message)?;
     }
@@ -59,7 +61,9 @@ pub(crate) fn change_turn(
     change: Change,
     failure: Option<Failure>,
 ) -> Result<()> {
-    if apply(tx, turn, change, failure)?.state.has_ended() {
+    let turn = apply(tx, turn, change, failure)?;
+    if turn.state.has_ended() {
+        turn_ended(tx, &turn)?;
         start_next(tx, turn.agent)?;
     }
     Ok(())
@@ -124,6 +128,7 @@ pub(crate) fn workspace_changed(tx: &mut Tx<'_>, workspace: &Workspace) -> Resul
     let Some(agent) = agents_store::agent_in(tx.connection(), workspace.id)? else {
         return Ok(());
     };
+    name_line(tx, &agent)?;
     if let Some(turn) = agents_store::active_turn(tx.connection(), agent.id)?
         && turn.state == TurnState::Queued
     {

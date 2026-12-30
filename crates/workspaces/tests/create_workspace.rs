@@ -58,8 +58,8 @@ async fn two_agents_never_share_a_line() {
     let hub = hub();
     let (machine, repository) = (hub.pair().await, repository(&hub).await);
     create(&hub, machine, on_line(repository, "a")).await.unwrap();
-    let taken = create(&hub, machine, on_line(repository, "a")).await;
-    assert_eq!(taken.unwrap_err().code(), "line_in_use");
+    let second = create(&hub, machine, on_line(repository, "a")).await.unwrap();
+    assert_eq!(load(&hub, second).await.line.as_deref(), Some("a-2"));
     create(&hub, machine, on_line(repository, "b")).await.unwrap();
 }
 
@@ -149,8 +149,9 @@ async fn a_new_line_does_not_disturb_a_command() {
     assert_eq!(load(&hub, id).await.state, WorkspaceState::Ready);
     // The old name is free again, and the new one is not.
     create(&hub, machine, on_line(repository, "a")).await.unwrap();
-    let taken = create(&hub, machine, on_line(repository, "b")).await;
-    assert_eq!(taken.unwrap_err().code(), "line_in_use");
+    let taken = create(&hub, machine, on_line(repository, "b")).await.unwrap();
+    assert_eq!(load(&hub, taken).await.line.as_deref(), Some("b-2"));
+    runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
     runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
 
     hub.write(move |tx| remove_workspace(tx, Caller::User, id, false)).await.unwrap();

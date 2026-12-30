@@ -7,7 +7,8 @@ use crate::{
     agents_model::{
         Agent, AgentFile, AgentRecord, Entry, Message, Question, Settings, activity, agent_not_found,
     },
-    agents_store,
+    agents_naming::Naming,
+    agents_naming_store, agents_store,
 };
 
 pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
@@ -35,6 +36,11 @@ pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {
     let connected = connected_machines(connection)?;
     let records = agents_store::agents(connection)?;
     records.into_iter().map(|record| describe(connection, record, &connected)).collect()
+}
+
+/// How agents get their names.
+pub fn naming(connection: &Connection) -> Result<Naming> {
+    agents_naming_store::naming(connection)
 }
 
 pub fn settings(connection: &Connection, id: AgentId) -> Result<Settings> {
@@ -89,6 +95,8 @@ fn describe(connection: &Connection, record: AgentRecord, connected: &[MachineId
         waiting_messages: u32::try_from(waiting).unwrap_or(u32::MAX),
         id: record.id,
         name: record.name,
+        name_source: record.name_source,
+        naming: agents_naming_store::used(connection, record.id)?,
         harness: record.harness,
         machine: record.machine,
         workspace: record.workspace,

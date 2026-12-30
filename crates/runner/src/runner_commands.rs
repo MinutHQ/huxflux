@@ -9,9 +9,9 @@ use anyhow::Context;
 use huxflux_harness::{Harness, Harnesses};
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result};
 use huxflux_protocol::{
-    ANSWER, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES, KnownHarness,
-    KnownHarnesses, MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RemoveWorkspace, RunnerCommand,
-    SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
+    ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES,
+    KnownHarness, KnownHarnesses, MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE,
+    RemoveWorkspace, RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
 };
 use huxflux_watcher::Watcher;
 use serde::{Serialize, de::DeserializeOwned};
@@ -19,6 +19,7 @@ use serde_json::Value;
 
 use crate::{
     runner_agents::{Agents, Job},
+    runner_ask::Asking,
     runner_buffer::{Buffer, BufferService, Write},
     runner_files::{FileServer, share},
     runner_hux::{Hux, prepare},
@@ -76,6 +77,7 @@ pub struct Runner {
     tools: Arc<Tools>,
     agents: Arc<Agents>,
     workspaces: Arc<Workspaces>,
+    asking: Arc<Asking>,
 }
 
 pub(crate) struct Tools {
@@ -148,6 +150,7 @@ impl Runner {
         let runner = Self {
             agents: Arc::new(Agents::new(Arc::clone(&tools))),
             workspaces: Arc::new(Workspaces::new(Arc::clone(&tools))),
+            asking: Arc::new(Asking::new(Arc::clone(&tools))),
             tools,
         };
         runner.workspaces.follow_all(known);
@@ -217,6 +220,14 @@ impl Runner {
             MERGE => {
                 let (merge, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
                 self.in_background(id, async move { workspaces.merge(merge).await });
+            }
+            RENAME_LINE => {
+                let (rename, workspaces) = (content(&kind, data)?, Arc::clone(&self.workspaces));
+                self.in_background(id, async move { workspaces.rename_line(rename).await });
+            }
+            ASK => {
+                let (question, asking) = (content(&kind, data)?, Arc::clone(&self.asking));
+                self.in_background(id, async move { asking.ask(question).await });
             }
             FETCH_FILE => {
                 let fetch: FetchFile = content(&kind, data)?;

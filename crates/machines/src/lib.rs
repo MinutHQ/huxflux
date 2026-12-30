@@ -4,6 +4,7 @@ mod commands {
     pub(crate) mod add_machine;
     pub(crate) mod connect;
     pub(crate) mod disconnect;
+    pub(crate) mod offer_harnesses;
     pub(crate) mod pair_machine;
     pub(crate) mod receive_events;
     pub(crate) mod remove_machine;
@@ -21,6 +22,7 @@ mod machines_store;
 pub use commands::{
     add_machine::{add_machine, renew_token},
     disconnect::disconnect_all,
+    offer_harnesses::offer_harnesses,
     pair_machine::pair_machine,
     remove_machine::remove_machine,
     send_command::send_command,
@@ -41,5 +43,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "machines",
         version: 2,
         sql: include_str!("../migrations/0002_isolation.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "machines",
+        version: 3,
+        sql: include_str!("../migrations/0003_offered.sql"),
     },
 ];

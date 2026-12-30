@@ -14,6 +14,7 @@ mod runner_connection;
 mod runner_files;
 mod runner_follow;
 mod runner_gates;
+mod runner_harnesses;
 mod runner_hux;
 mod runner_limits;
 mod runner_lines;
@@ -32,6 +33,7 @@ mod runner_usage;
 mod runner_work;
 mod runner_workspaces;
 
+pub use runner_adapters::program_folder;
 pub use runner_buffer::BufferService;
 pub use runner_commands::{Runner, Setup};
 pub use runner_connection::{Channel, Ended, Timing};

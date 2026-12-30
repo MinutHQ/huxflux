@@ -17,6 +17,7 @@ mod files;
 mod gates;
 mod go_back;
 mod handover;
+mod harnesses;
 mod hux;
 mod limits;
 mod lines;

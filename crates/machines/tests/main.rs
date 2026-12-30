@@ -7,6 +7,7 @@ mod broken_connections;
 mod connect;
 mod disconnect;
 mod live;
+mod offer_harnesses;
 mod pair_machine;
 mod receive_events;
 mod remove_machine;

@@ -7,6 +7,7 @@ mod limits;
 mod runner;
 mod runner_changes;
 mod runner_gates;
+mod runner_harnesses;
 mod runner_live;
 mod runner_merge;
 mod runner_saves;
@@ -28,6 +29,7 @@ pub use runner_changes::{
     WorkspaceChanges,
 };
 pub use runner_gates::{CommandGate, GateResult, GatesDone, RUN_GATES, RunGates, Unfit};
+pub use runner_harnesses::{SET_HARNESSES, SetHarnesses};
 pub use runner_live::{
     CLOSE_TERMINAL, COLLECT_FILES, CollectFiles, CollectedFile, CollectedFiles, EntryKind, FIND_FILES,
     FileContent, FindFiles, FolderEntry, FolderList, FoundFiles, LIST_FOLDER, LIST_TERMINALS, ListTerminals,

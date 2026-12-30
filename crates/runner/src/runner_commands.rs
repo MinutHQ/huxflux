@@ -12,7 +12,7 @@ use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES,
     ISOLATION, KnownHarness, KnownHarnesses, KnownIsolation, MERGE, PREPARE_WORKSPACE, READ_CHANGES,
     REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES, RUN_SETUP, RemoveWorkspace, RestoreFiles,
-    RunnerCommand, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StopTurn,
+    RunnerCommand, SEND_INPUT, SET_HARNESSES, START_TURN, STOP_TURN, SendInput, SetHarnesses, StopTurn,
 };
 use huxflux_sandbox::Tool;
 use huxflux_vcs::Systems;
@@ -26,6 +26,7 @@ use crate::{
     runner_ask::Asking,
     runner_buffer::{Buffer, BufferService, Write},
     runner_files::{FileServer, share},
+    runner_harnesses::AddedHarnesses,
     runner_hux::{Hux, prepare},
     runner_systems::built_in,
     runner_terminals::Terminals,
@@ -121,6 +122,7 @@ pub(crate) struct Tools {
     pub(crate) setup: Setup,
     pub(crate) work: Work,
     pub(crate) systems: Systems,
+    pub(crate) harnesses: AddedHarnesses,
     /// Commands whose result is not saved yet.
     working_on: Mutex<HashSet<CommandId>>,
 }
@@ -149,7 +151,8 @@ impl Tools {
 
     /// Looked up each time, so an agent installed a moment ago can be used.
     pub(crate) async fn harness(&self, name: &str) -> Result<Harness> {
-        let harness = self.setup.harnesses.named(name)?;
+        let harnesses = self.harnesses.all();
+        let harness = harnesses.named(name)?;
         let mut ready = harness.installed(&self.setup.path).await?.ok_or_else(|| {
             let how = harness.install.as_ref().map(|command| format!(" Run `{command}` there."));
             let text = format!("Install {} on its machine first.{}", harness.title, how.unwrap_or_default());
@@ -185,11 +188,13 @@ impl Runner {
             prepare(&setup.home, hux).context("prepare the tools of agents")?;
         }
         let known = service.workspaces()?;
+        let harnesses = AddedHarnesses::open(&setup);
         let tools = Arc::new(Tools {
             buffer,
             setup,
             work: Work::default(),
             systems: built_in(),
+            harnesses,
             working_on: Mutex::default(),
         });
         let runner = Self {
@@ -213,7 +218,7 @@ impl Runner {
 
     pub(crate) async fn report_abilities(&self) -> Result<()> {
         let mut harnesses = Vec::new();
-        for harness in self.tools.setup.harnesses.all() {
+        for harness in self.tools.harnesses.all().all() {
             harnesses.push(KnownHarness {
                 name: harness.name.clone(),
                 title: harness.title.clone(),
@@ -295,6 +300,10 @@ impl Runner {
                 let runner = self.clone();
                 self.in_background(id, async move { runner.restore_files(restore).await });
             }
+            SET_HARNESSES => {
+                let done = self.set_harnesses(content(&kind, data)?).await;
+                self.tools.reply(id, done).await?;
+            }
             START_TURN => self.agents.start(id, content(&kind, data)?)?,
             SEND_INPUT => {
                 let SendInput { turn, message } = content(&kind, data)?;
@@ -315,6 +324,11 @@ impl Runner {
             }
         }
         Ok(())
+    }
+
+    async fn set_harnesses(&self, SetHarnesses { harnesses }: SetHarnesses) -> Result<()> {
+        self.tools.harnesses.replace(harnesses).await?;
+        self.report_abilities().await
     }
 
     async fn remove_workspace(&self, remove: RemoveWorkspace) -> Result<()> {

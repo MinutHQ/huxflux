@@ -103,7 +103,7 @@ impl Terminals {
         } else {
             let mut command = self.own_shell(script.as_deref());
             // The user signs in there.
-            command.envs(self.tools.setup.share_logins(self.tools.setup.harnesses.all()).await?);
+            command.envs(self.tools.setup.share_logins(self.tools.harnesses.all().all()).await?);
             (command, self.tools.setup.shell.clone())
         };
         command.current_dir(&place.workspace.folder);

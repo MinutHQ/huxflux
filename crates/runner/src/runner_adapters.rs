@@ -65,7 +65,7 @@ async fn install(setup: &Setup, harness: &Harness, package: &str, folder: &Path)
 }
 
 /// The folder that has to be visible for a program to work: with its libraries, but not everything of the user.
-pub(crate) async fn program_folder(program: &str, home: &Path) -> Option<PathBuf> {
+pub async fn program_folder(program: &str, home: &Path) -> Option<PathBuf> {
     let real = fs::canonicalize(program).await.ok()?;
     let folder = folder_of(&real);
     // Such as `~/bin` or `~/.local/bin`, which hold more than this program.

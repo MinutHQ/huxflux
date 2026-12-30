@@ -75,6 +75,12 @@ pub(crate) fn save_harnesses(
     Ok(connection.execute(sql, params![id.to_string(), serde_json::to_string(harnesses)?])? > 0)
 }
 
+/// Whether it was sent others before.
+pub(crate) fn save_offered(connection: &Connection, id: MachineId, harnesses: &str) -> Result<bool> {
+    let sql = "UPDATE machines SET offered = ?2 WHERE id = ?1 AND offered <> ?2";
+    Ok(connection.execute(sql, params![id.to_string(), harnesses])? > 0)
+}
+
 pub(crate) fn save_isolation(connection: &Connection, id: MachineId, ways: &[IsolationWay]) -> Result<bool> {
     let sql = "UPDATE machines SET isolation = ?2 WHERE id = ?1 AND isolation <> ?2";
     Ok(connection.execute(sql, params![id.to_string(), serde_json::to_string(ways)?])? > 0)
@@ -111,9 +117,12 @@ pub(crate) fn save_connected(
     version: &str,
     now: Timestamp,
 ) -> Result<()> {
+    // A runner with new storage has forgotten what it was offered, and an older version couldn't use it.
     connection.execute(
         "UPDATE machines SET connected = ?2, connection = ?3, spool = ?4, last_event = ?5, version = ?6,
-         last_seen_at_ms = ?7 WHERE id = ?1",
+         last_seen_at_ms = ?7,
+         offered = CASE WHEN offered = '[]' OR (spool IS ?4 AND version IS ?6) THEN offered ELSE '' END
+         WHERE id = ?1",
         params![
             id.to_string(),
             link.connected,

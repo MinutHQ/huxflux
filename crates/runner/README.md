@@ -39,6 +39,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Idle programs are ended** and the conversation continues in a new one.
 - **A full buffer pauses agents.** Nothing is dropped.
 - **An agent is looked up each time it is started,** so one that was just installed works at once.
+- **Plugins of the hub can add agents.** They are kept in the runner's folder, so they work without the hub. None replaces one of this machine, and a broken entry is left out.
 - **The line of every workspace is always followed,** also of idle ones, by one task that watches, reads and waits. Prepared workspaces get theirs before they are ready.
 - **The hub is told about a line once.** What it was told is saved together with the event, so a change while the runner was off is found at the next start.
 - A line that can't be read stays as it was. Reading is tried again every 5 seconds, unless the workspace is gone. The same goes for machines that can't watch files.

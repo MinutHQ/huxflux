@@ -229,6 +229,13 @@ pub struct Message {
     pub turn: Option<TurnId>,
 }
 
+impl Message {
+    /// These are the user's own words.
+    pub(crate) fn is_from_user(&self) -> bool {
+        self.author.is_none() && self.connection.is_none() && self.approval.is_none() && self.about.is_none()
+    }
+}
+
 /// The newest turn of an agent, which tells how its work went.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LastTurn {

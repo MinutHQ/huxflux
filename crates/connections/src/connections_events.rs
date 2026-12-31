@@ -21,6 +21,8 @@ pub(crate) struct Known {
 
 const REQUEST: &[&str] = &["request", "state"];
 const PULL: &[&str] = &["request", "url"];
+const VERSION: &[&str] = &["request", "artifact", "version"];
+const COMMENT: &[&str] = &["request", "artifact", "comment"];
 
 /// The names are a promise to others. They never change their meaning.
 pub(crate) const KNOWN: &[Known] = &[
@@ -44,6 +46,41 @@ pub(crate) const KNOWN: &[Known] = &[
         name: "pull_request.opened",
         description: "One of your agents has opened a pull request.",
         fields: PULL,
+    },
+    Known {
+        name: "pull_request.merged",
+        description: "A pull request of your agents was merged.",
+        fields: PULL,
+    },
+    Known {
+        name: "pull_request.closed",
+        description: "A pull request of your agents was closed without merging it.",
+        fields: PULL,
+    },
+    Known {
+        name: "pull_request.checks_passed",
+        description: "All checks of the newest commit of a pull request have passed.",
+        fields: PULL,
+    },
+    Known {
+        name: "pull_request.checks_failed",
+        description: "A check of the newest commit of a pull request has failed.",
+        fields: PULL,
+    },
+    Known {
+        name: "message.sent",
+        description: "An agent has said something about a request. Read the request to see it.",
+        fields: &["request"],
+    },
+    Known {
+        name: "artifact.published",
+        description: "One of your agents has made an artifact, or there is a new version of it.",
+        fields: VERSION,
+    },
+    Known {
+        name: "artifact.commented",
+        description: "Someone has commented on an artifact of your agents.",
+        fields: COMMENT,
     },
 ];
 

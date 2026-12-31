@@ -147,6 +147,18 @@ pub(crate) fn newest_for(
     Ok(connection.prepare_cached(sql)?.query_row(ids, |row| id(row, "id")).optional()?)
 }
 
+/// What this agent was asked for, the newest first.
+pub(crate) fn newest_of(
+    connection: &Connection,
+    owner: ConnectionId,
+    agent: AgentId,
+) -> Result<Vec<Request>> {
+    let sql =
+        "SELECT * FROM connections_requests WHERE connection = ?1 AND agent = ?2 ORDER BY id DESC LIMIT 20";
+    let ids = [owner.to_string(), agent.to_string()];
+    Ok(connection.prepare_cached(sql)?.query_map(ids, request)?.collect::<rusqlite::Result<_>>()?)
+}
+
 /// The fingerprint of what was sent with this key, and the request that it belongs to.
 pub(crate) fn with_key(
     connection: &Connection,

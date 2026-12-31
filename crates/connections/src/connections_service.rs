@@ -1,13 +1,11 @@
 use std::collections::BTreeSet;
 
 use huxflux_access::{CONNECTION_CHANGED, connections, rights};
-use huxflux_agents::{agent, go_on_for};
-use huxflux_kernel::{AgentId, ConnectionId, Error, ErrorKind, PullId, Result, Service};
+use huxflux_agents::go_on_for;
+use huxflux_kernel::{ConnectionId, Error, ErrorKind, Result, Service};
 use huxflux_policy::Caller;
 use huxflux_protocol::Event;
-use huxflux_pulls::pull;
 use huxflux_store::{Replay, Store, Tx, current_seq, events_after};
-use serde_json::json;
 use tokio::sync::broadcast::{
     Receiver,
     error::{RecvError, TryRecvError},
@@ -16,13 +14,13 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     commands::{refresh::refresh, stop_request::stop},
-    connections_callbacks_store, connections_store,
-    connections_tell::tell,
+    connections_callbacks_store,
+    connections_happenings::{is_late, pass_on},
+    connections_store,
 };
 
 /// Events read from the database at once.
 const PAGE: u32 = 500;
-const PULL_LINKED: &str = "pull.linked";
 
 /// Follows what happens, and brings the requests of outside agents up to date.
 pub struct ConnectionsService {
@@ -75,7 +73,7 @@ enum News {
 
 impl News {
     fn of(event: &Event) -> Self {
-        if event.kind.starts_with("connection.") || event.kind == PULL_LINKED {
+        if event.kind.starts_with("connection.") || is_late(&event.kind) {
             Self::Always
         } else if event.kind.starts_with("entry.") || event.topic.starts_with("connection:") {
             Self::Never
@@ -132,8 +130,8 @@ fn step(tx: &mut Tx<'_>) -> Result<bool> {
     for id in changed {
         go_on_for(tx, id)?;
     }
-    for event in events.iter().filter(|event| event.kind == PULL_LINKED) {
-        tell_of_pull(tx, event)?;
+    for event in &events {
+        pass_on(tx, event)?;
     }
     if is_all {
         stop_removed(tx)?;
@@ -141,18 +139,6 @@ fn step(tx: &mut Tx<'_>) -> Result<bool> {
     }
     connections_store::save_seen(tx.connection(), last)?;
     Ok(is_all)
-}
-
-/// Also when the work has ended, because a pull request can appear a little later.
-fn tell_of_pull(tx: &mut Tx<'_>, event: &Event) -> Result<()> {
-    let id = event.topic.strip_prefix("pull:").and_then(|id| id.parse::<PullId>().ok());
-    let agent_id = event.data.get("agent").and_then(|id| id.as_str()?.parse::<AgentId>().ok());
-    let (Some(id), Some(agent_id)) = (id, agent_id) else { return Ok(()) };
-    let agent = agent(tx.connection(), agent_id)?;
-    let Some(owner) = agent.connection else { return Ok(()) };
-    let request = connections_store::newest_for(tx.connection(), owner, agent_id, agent.project)?;
-    let url = pull(tx.connection(), id)?.pull.summary.map(|summary| summary.url);
-    tell(tx, owner, "pull_request.opened", json!({ "request": request, "url": url }))
 }
 
 /// Once the user has taken back a key, nothing goes on in its name.
@@ -187,5 +173,6 @@ mod tests {
         assert_eq!(news("connection:x", "request.changed"), News::Never);
         assert_eq!(news("connection:x", "connection.changed"), News::Always);
         assert_eq!(news("agent:x", "turn.changed"), News::WithWork);
+        assert_eq!(news("pull:x", "pull.changed"), News::Always, "merged after the work has ended");
     }
 }

@@ -25,6 +25,7 @@ mod connections_callbacks_service;
 mod connections_callbacks_store;
 mod connections_events;
 mod connections_follow;
+mod connections_happenings;
 mod connections_http;
 mod connections_mcp_events;
 mod connections_mcp_events_stream;
@@ -36,6 +37,8 @@ mod connections_mcp_webhooks;
 mod connections_model;
 mod connections_outbound;
 mod connections_places;
+mod connections_pulls_model;
+mod connections_pulls_store;
 mod connections_queries;
 mod connections_results;
 mod connections_service;
@@ -86,6 +89,11 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "connections",
         version: 4,
         sql: include_str!("../migrations/0004_webhooks.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "connections",
+        version: 5,
+        sql: include_str!("../migrations/0005_pulls.sql"),
     },
 ];
 

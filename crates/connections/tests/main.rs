@@ -13,6 +13,7 @@ mod add_words;
 mod answer;
 mod ask;
 mod callbacks;
+mod happenings;
 mod mcp;
 mod mcp_events;
 mod mcp_tasks;

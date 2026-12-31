@@ -204,7 +204,7 @@ We use the official [Events extension](https://modelcontextprotocol.io/extension
 
 **Outwards:** outside agents subscribe to what happens here.
 
-- Offered: `request.finished`, `request.needs_input`, `project.completed`, `project.blocked`, `pull_request.opened`. This is a small, stable list, not our whole internal event stream.
+- Offered: `request.finished`, `request.needs_input`, `project.completed`, `project.blocked`, `message.sent`, `artifact.published`, `artifact.commented`, and for pull requests `opened`, `merged`, `closed`, `checks_passed` and `checks_failed`. This is a small, stable list, not our whole internal event stream.
 - They come from the hub's event log, whose number is the resume position. A subscriber that was away catches up. If the events have been pruned, it is told that some were skipped.
 - Access is checked when subscribing and again at each delivery.
 - Our own apps keep using `/v1/events`, which carries everything.

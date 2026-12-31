@@ -104,8 +104,8 @@ pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
 pub use agents_queries::{
     agent, agent_in, agents, context, files, had_turn, harnesses_at_limit, is_active, last_turns, naming,
-    new_line_name, open_questions, points, quiet_since, settings, switch_cost, transcript, turn_on,
-    turn_result, turn_started_by, user_message, versions, waiting_messages,
+    new_line_name, open_questions, points, quiet_since, said_in, said_last, settings, switch_cost,
+    transcript, turn_on, turn_result, turn_started_by, user_message, versions, waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
 pub use agents_reading::Reading;

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use huxflux_access::rights;
-use huxflux_agents::tokens_of_connection;
+use huxflux_agents::{said_last, tokens_of_connection};
 use huxflux_kernel::{ConnectionId, Error, OutsideRequestId, RequestId, Result};
 use huxflux_policy::Caller;
 use rusqlite::Connection;
@@ -262,9 +262,22 @@ pub(crate) fn whole(connection: &Connection, progress: &Progress) -> Result<Valu
         }
         if let Some(result) = &progress.result {
             shown.insert("result".into(), json!(result));
+        } else if let Some(said) = said_so_far(connection, progress)? {
+            shown.insert("last_message".into(), json!(said));
         }
     }
     Ok(shown)
+}
+
+/// Of an agent that works in more than one turn.
+fn said_so_far(
+    connection: &Connection,
+    Progress { request, state, .. }: &Progress,
+) -> Result<Option<String>> {
+    if state.has_ended() || request.message.is_some() {
+        return Ok(None);
+    }
+    said_last(connection, request.agent)
 }
 
 /// The text of a file. Resources can hold the others.

@@ -16,7 +16,7 @@ Work that agent systems outside Huxflux ask for, over standard protocols. Such a
 | `progress` | How a request stands |
 | `refresh`, `ConnectionsService` | Notices what changed, tells who asked, and stops the work of removed connections |
 
-**Events,** all about `connection:<id>`: `request.changed`, `request.needs_input`, `request.finished`, `project.completed`, `project.blocked` and `pull_request.opened`.
+**Events,** all about `connection:<id>`: `request.changed`, `request.needs_input`, `request.finished`, `project.completed`, `project.blocked`, `message.sent`, five about pull requests (`pull_request.opened`, `.merged`, `.closed`, `.checks_passed`, `.checks_failed`), `artifact.published` and `artifact.commented`. The last eight come from what happens to agents, pull requests and artifacts, in `connections_happenings.rs`.
 
 ## Requests
 
@@ -51,6 +51,9 @@ Version 2026-07-28, and 2025-11-25, 2025-06-18 and 2025-03-26 for older clients.
 - **An event says only what happened and to which request.** Texts are read with the usual access. A new field has to be listed in `connections_events.rs`.
 
 - **Webhooks** are signed and use HTTPS. They last an hour unless the client chooses 5 minutes to 24 hours, and renews them. The user's approval of an address replaces the challenge of the extension, as the text allows.
+
+- **What the user and an agent say to each other directly isn't told,** not even that it happened.
+- **Each change of a pull request is told once,** and the result of its checks once for each commit. Running checks again is only news if they end differently.
 
 ## Calling an address
 

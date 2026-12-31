@@ -112,6 +112,13 @@ pub(crate) fn newest_turn(connection: &Connection, agent: AgentId) -> Result<Opt
     one(connection, sql, [agent.to_string()], turn_row)
 }
 
+pub(crate) fn newest_finished(connection: &Connection, agent: AgentId) -> Result<Option<TurnId>> {
+    let sql =
+        "SELECT * FROM agents_turns WHERE agent = ?1 AND hidden = 0 AND copied = 0 AND state = 'finished'
+               ORDER BY id DESC LIMIT 1";
+    Ok(one(connection, sql, [agent.to_string()], turn_row)?.map(|turn| turn.id))
+}
+
 /// The next turn, if it only goes on with what a usage limit interrupted in this one.
 pub(crate) fn continued_in(connection: &Connection, agent: AgentId, turn: TurnId) -> Result<Option<Turn>> {
     let sql = "SELECT t.* FROM agents_turns t JOIN agents_messages m ON m.id = t.message

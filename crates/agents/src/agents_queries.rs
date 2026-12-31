@@ -165,6 +165,23 @@ pub fn user_message(connection: &Connection, agent: AgentId, words: &str) -> Res
     agents_store::user_message(connection, agent, words)
 }
 
+/// The last thing that the agent said in this turn. Nothing if the user started it, because that answer is for them.
+pub fn said_in(connection: &Connection, turn: TurnId) -> Result<Option<String>> {
+    let Some(turn) = agents_store::turn(connection, turn)? else { return Ok(None) };
+    match agents_store::message(connection, turn.message)? {
+        Some(message) if !message.is_from_user() => agents_naming_store::reply_in(connection, turn.id),
+        _ => Ok(None),
+    }
+}
+
+/// The same, in the newest turn that has finished.
+pub fn said_last(connection: &Connection, agent: AgentId) -> Result<Option<String>> {
+    match agents_store::newest_finished(connection, agent)? {
+        Some(turn) => said_in(connection, turn),
+        None => Ok(None),
+    }
+}
+
 /// Of the newest turn.
 pub fn turn_result(connection: &Connection, agent: AgentId) -> Result<Option<TurnResult>> {
     let Some(turn) = agents_store::newest_turn(connection, agent)? else { return Ok(None) };

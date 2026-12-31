@@ -15,6 +15,7 @@ mod budgets;
 mod changes;
 mod code_hosts;
 mod files;
+mod import;
 mod isolation;
 mod limits;
 mod plugins;

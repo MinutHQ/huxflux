@@ -79,6 +79,8 @@ pub(crate) enum Command {
         #[arg(long, conflicts_with = "relay")]
         page: Option<Url>,
     },
+    /// Move your repositories, conversations and tasks here from the earlier version of Huxflux on this computer
+    Import(ImportArguments),
     /// Help for authors of plugins
     Plugin {
         #[command(subcommand)]
@@ -86,6 +88,36 @@ pub(crate) enum Command {
     },
     /// Print the description of the API
     Openapi,
+}
+
+/// Without `--yes`, it only shows what would happen
+#[derive(Debug, clap::Args)]
+pub(crate) struct ImportArguments {
+    /// Where the earlier version keeps its data [default: ~/huxflux]
+    #[arg(long, env = "HUXFLUX_DIR")]
+    from: Option<PathBuf>,
+    /// The name of this computer in the hub, if the hub knows several
+    #[arg(long)]
+    pub(crate) machine: Option<String>,
+    /// Import what is shown
+    #[arg(long)]
+    pub(crate) yes: bool,
+}
+
+impl ImportArguments {
+    pub(crate) fn folder(&self) -> anyhow::Result<PathBuf> {
+        match &self.from {
+            Some(from) => Ok(std::path::absolute(from)?),
+            None => Ok(home_dir().context("there is no home folder, so --from is needed")?.join("huxflux")),
+        }
+    }
+}
+
+/// Starts the earlier version with the computer, if the user set that up.
+pub(crate) fn earlier_service() -> Option<PathBuf> {
+    let files = ["Library/LaunchAgents/com.huxflux.server.plist", ".config/systemd/user/huxflux.service"];
+    let home = home_dir()?;
+    files.iter().map(|file| home.join(file)).find(|file| file.exists())
 }
 
 #[derive(Debug, Subcommand)]

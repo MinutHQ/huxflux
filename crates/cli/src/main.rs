@@ -1,6 +1,7 @@
 //! The `huxflux` program: starts the hub and a runner, and pairs devices.
 
 mod cli_api;
+mod cli_import;
 mod cli_link;
 mod cli_pairing;
 mod cli_plugins;
@@ -86,6 +87,7 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
             println!("{}\n{link}", qr_code(&link)?);
             Ok(())
         }
+        Command::Import(arguments) => cli_import::import(&settings, &arguments).await,
         Command::Plugin { command: PluginCommand::Check { from } } => {
             cli_plugins::check(&settings, from).await
         }

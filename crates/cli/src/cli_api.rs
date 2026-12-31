@@ -6,7 +6,7 @@ use huxflux_kernel::is_this_computer;
 use reqwest::{Client, Method, RequestBuilder, Response, redirect::Policy};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use url::Url;
+use url::{Url, form_urlencoded};
 
 use crate::cli_settings::{Device, Settings};
 
@@ -127,28 +127,38 @@ impl HubApi {
 
     /// Whether the hub can be reached through its relay.
     pub(crate) async fn remote(&self) -> anyhow::Result<Remote> {
-        let mut request = self.request(Method::GET, "v1/remote").timeout(PATIENCE);
-        if let Some(token) = &self.token {
-            request = request.bearer_auth(token);
-        }
-        let response = request.send().await.context("the hub can't be reached")?;
-        if !response.status().is_success() {
-            bail!(explain(response).await);
-        }
-        let Snapshot { data } = response.json().await?;
-        Ok(data)
+        self.snapshot("v1/remote").await
     }
 
     pub(crate) async fn sign_in(&self) -> anyhow::Result<RelaySignIn> {
         self.post("v1/remote/sign-in", &json!({})).await
     }
 
+    pub(crate) async fn snapshot<T: DeserializeOwned>(&self, path: &str) -> anyhow::Result<T> {
+        let Snapshot { data } = self.get(path, &[], PATIENCE).await?;
+        Ok(data)
+    }
+
+    pub(crate) async fn get<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+        patience: Duration,
+    ) -> anyhow::Result<T> {
+        let query = form_urlencoded::Serializer::new(String::new()).extend_pairs(query).finish();
+        let request = self.request(Method::GET, &format!("{path}?{query}")).timeout(patience);
+        Ok(self.answered(request).await?.json().await?)
+    }
+
     async fn post<T: DeserializeOwned>(&self, path: &str, content: &Value) -> anyhow::Result<T> {
         Ok(self.send(path, content).await?.json().await?)
     }
 
-    async fn send(&self, path: &str, content: &Value) -> anyhow::Result<Response> {
-        let mut request = self.request(Method::POST, path).timeout(PATIENCE).json(content);
+    pub(crate) async fn send(&self, path: &str, content: &Value) -> anyhow::Result<Response> {
+        self.answered(self.request(Method::POST, path).timeout(PATIENCE).json(content)).await
+    }
+
+    async fn answered(&self, mut request: RequestBuilder) -> anyhow::Result<Response> {
         if let Some(token) = &self.token {
             request = request.bearer_auth(token);
         }

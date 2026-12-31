@@ -4,13 +4,39 @@ Libraries for [Open Artifacts](../../crates/openartifacts/SPEC.md), a protocol f
 
 | Import | For | State |
 |---|---|---|
+| `open-artifacts/format` | Making and reading manifests, and checking files | Done |
 | `open-artifacts/server` | Being a home for artifacts | **The interface.** The functions and the HTTP handler come next. |
 | `open-artifacts/testing` | A host in memory. Later also tests for your host and for any server. | The host's two stores |
-| `open-artifacts/format` | Making and reading manifests | Not yet |
 | `open-artifacts/view` | Showing a stranger's page safely, and telling before if this browser can do it | Not yet |
 | `open-artifacts/client` | Using artifacts of other systems | Not yet |
 
 It runs on Node 22 or newer. The parts for browsers will never load the server part.
+
+## Format
+
+```ts
+import { describeFile, makeManifest, readManifest } from "open-artifacts/format"
+
+const page = await describeFile("index.html", html)
+const { id, bytes } = makeManifest({ title: "Sales", text: "Sales per region.", files: [page] })
+
+const { manifest } = readManifest(bytes, id)
+```
+
+| Item | What it does |
+|---|---|
+| `makeManifest` | Checks everything, and returns the exact bytes and the ID. `kind` and `entry` follow from the files if you leave them out. |
+| `readManifest` | Checks everything, and also the ID if you give one. Unknown fields stay. |
+| `describeFile`, `hashContent` | Hash a file. A stream is never completely in memory. |
+| `checkedContent` | Goes between a stream and where you save it. Fails if the size or the hash is wrong. |
+| `mediaTypeOf`, `kindOf`, `KINDS` | The type by a file's name, and the kind by its type |
+| `pathProblem` | Why something can't be a path in an artifact |
+| `ManifestError` | Has all problems with their field, a rule for programs and a text for people and agents: `files[2].path: must not contain ".."` |
+
+- **Save and send `bytes`,** never the manifest written again.
+- **JSON that systems read differently is refused,** such as a field that is there twice. Otherwise one system could show another title than the next one.
+- A `kind` that isn't known is refused when you make a manifest, but not when you read one.
+- Results are the same as those of the library for Rust.
 
 ## Being a home
 
@@ -110,7 +136,7 @@ Any database with transactions works. These tables are a suggestion:
 
 ### Refusing something yourself
 
-Throw an `ArtifactError` in any function, such as `new ArtifactError("too_large", "Your team has no space left.")`. The caller gets this code and text. Other errors are passed to `onError`, and the caller only hears that something went wrong.
+Throw an `ArtifactError` in any function, such as `new ArtifactError("too_large", "Your team has no space left.")`. The caller gets this code and text. Other errors are passed to `onError`, and the caller only gets `internal`.
 
 ## Later, without changing this
 
@@ -118,4 +144,4 @@ Optional additions to `ArtifactHost` and `FileStore`: comments, saved data of pa
 
 ## Development
 
-`pnpm --filter open-artifacts test` and `pnpm --filter open-artifacts typecheck`.
+`pnpm --filter open-artifacts test`, `typecheck` and `build`. Inside this repository, the sources are used without a build. A package made with `pnpm pack` has JavaScript and types.

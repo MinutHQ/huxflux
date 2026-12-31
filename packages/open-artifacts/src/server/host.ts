@@ -9,6 +9,8 @@ export interface Limits {
   versionBytes: number
   /** Files in a version. */
   files: number
+  /** The largest manifest, in bytes, such as 1048576. */
+  manifestBytes: number
 }
 
 /** What a system gives to the SDK so that it can be a home for artifacts. */

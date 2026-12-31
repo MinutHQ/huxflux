@@ -9,11 +9,34 @@
   "engines": {
     "node": ">=22"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
+    "./format": "./src/format/index.ts",
     "./server": "./src/server/index.ts",
     "./testing": "./src/testing/index.ts"
   },
+  "publishConfig": {
+    "exports": {
+      "./format": {
+        "types": "./dist/format/index.d.ts",
+        "default": "./dist/format/index.js"
+      },
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "default": "./dist/server/index.js"
+      },
+      "./testing": {
+        "types": "./dist/testing/index.d.ts",
+        "default": "./dist/testing/index.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts"
   },

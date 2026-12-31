@@ -18,7 +18,7 @@ async fn attempt(
     arguments: Value,
 ) -> Result<Attempted<String>, &'static str> {
     let call = move |tx: &mut huxflux_store::Tx<'_>| {
-        let tool = tools().into_iter().find(|tool| tool.definition().name == name).unwrap();
+        let tool = tools(|_, _| Ok(())).into_iter().find(|tool| tool.definition().name == name).unwrap();
         tool.call(tx, caller, arguments)
     };
     run(hub, call).await

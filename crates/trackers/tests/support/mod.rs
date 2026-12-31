@@ -137,7 +137,9 @@ impl World {
         };
         let made = self.run(move |tx| create_agent(tx, User, new)).await.unwrap();
         let Attempted::Done(agent) = made else { panic!() };
-        self.run(move |tx| assign_task(tx, User, id, Assignee::Agent { agent }).map(drop)).await.unwrap();
+        self.run(move |tx| assign_task(tx, User, id, Assignee::Agent { agent }, |_, _| Ok(())).map(drop))
+            .await
+            .unwrap();
         agent
     }
 

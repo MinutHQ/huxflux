@@ -37,7 +37,7 @@ mod tasks_store;
 mod tasks_tools;
 
 pub use commands::{
-    assign_task::assign_task,
+    assign_task::{MayStart, assign_task},
     block_task::block_task,
     change_task::change_task,
     check_task::check_task,

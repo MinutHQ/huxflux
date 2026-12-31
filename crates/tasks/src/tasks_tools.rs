@@ -14,9 +14,16 @@ use serde_json::{Value, json};
 
 use crate::{
     commands::{
-        assign_task::assign_task, block_task::block_task, change_task::change_task, check_task::check_task,
-        close_task::close_task, comment_task::comment_task, continue_task::continue_task,
-        create_task::create_task, order_task::order_task, reopen_task::reopen_task,
+        assign_task::{MayStart, assign_task},
+        block_task::block_task,
+        change_task::change_task,
+        check_task::check_task,
+        close_task::close_task,
+        comment_task::comment_task,
+        continue_task::continue_task,
+        create_task::create_task,
+        order_task::order_task,
+        reopen_task::reopen_task,
     },
     tasks_choice::{RepositoryChoice, RepositoryOption},
     tasks_flow::{find, who},
@@ -30,8 +37,8 @@ const COMMENTS: usize = 20;
 const FINISHED: u32 = 50;
 
 /// The tools for tasks, for every role.
-pub fn tools() -> Vec<Box<dyn Tool>> {
-    vec![Box::new(ListTasks), Box::new(SaveTask)]
+pub fn tools(may_start: MayStart) -> Vec<Box<dyn Tool>> {
+    vec![Box::new(ListTasks), Box::new(SaveTask { may_start })]
 }
 
 struct ListTasks;
@@ -44,7 +51,9 @@ struct Listed {
     finished: bool,
 }
 
-struct SaveTask;
+struct SaveTask {
+    may_start: MayStart,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -242,7 +251,7 @@ impl Tool for SaveTask {
     fn call(&self, tx: &mut Tx<'_>, caller: Caller, arguments: Value) -> Result<Attempted<String>> {
         let mut saved: Saved = read(&arguments)?;
         if saved.assign.is_some() {
-            return assign(tx, caller, &saved);
+            return assign(tx, caller, &saved, self.may_start);
         }
         let after = match saved.after.take() {
             Some(numbers) => Some(
@@ -314,7 +323,7 @@ fn target(connection: &Connection, caller: Caller, number: Option<u32>) -> Resul
 }
 
 /// Alone, because it can need the user's approval. The agent then repeats the call, which must not repeat the rest.
-fn assign(tx: &mut Tx<'_>, caller: Caller, saved: &Saved) -> Result<Attempted<String>> {
+fn assign(tx: &mut Tx<'_>, caller: Caller, saved: &Saved, may_start: MayStart) -> Result<Attempted<String>> {
     let Saved { task: Some(number), title: None, text: None, after: None, before: None, state: None, .. } =
         saved
     else {
@@ -347,7 +356,7 @@ fn assign(tx: &mut Tx<'_>, caller: Caller, saved: &Saved) -> Result<Attempted<St
                 .map_err(|_| Error::invalid("invalid_worker", "Assign to `new`, `me` or a worker's ID."))?,
         },
     };
-    Ok(match assign_task(tx, caller, id, to)? {
+    Ok(match assign_task(tx, caller, id, to, may_start)? {
         Attempted::Done(worker) => Attempted::Done(format!("#{number} is assigned to {worker}.")),
         Attempted::NotAllowed(decision) => Attempted::NotAllowed(decision),
     })

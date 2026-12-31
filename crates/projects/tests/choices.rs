@@ -98,7 +98,9 @@ async fn what_nobody_chooses_comes_from_the_project_and_then_from_the_user() {
     team.planned("1").await;
     let caller = crate::support::caller(&team.hub, team.leader).await;
     let assign = move |tx: &mut huxflux_store::Tx<'_>| {
-        let tool = huxflux_tasks::tools().into_iter().find(|tool| tool.definition().name == "save_task");
+        let tool = huxflux_tasks::tools(huxflux_projects::may_start)
+            .into_iter()
+            .find(|tool| tool.definition().name == "save_task");
         tool.unwrap().call(tx, caller, json!({ "task": 1, "assign": "new" }))
     };
     assert!(matches!(run(&team.hub, assign).await, Ok(Attempted::Done(_))));

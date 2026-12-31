@@ -7,7 +7,7 @@ use huxflux_agents::{
 use huxflux_kernel::{AgentId, Error, Result};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_store::Tx;
-use huxflux_tasks::{Assignee, NewWorker, assign_task, repository_named, task, task_with_number};
+use huxflux_tasks::{Assignee, NewWorker, assign_task, repository_named, task_with_number};
 use huxflux_tools::{Definition, Tool};
 use huxflux_workspaces::workspace;
 use serde::Deserialize;
@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use crate::{
     projects_flow::led_by,
-    projects_merging::waits_for_merge,
+    projects_merging::may_start,
     projects_tools::{for_leaders, read, text},
 };
 
@@ -80,12 +80,8 @@ impl Tool for StartWorker {
         let started = match (number, name, message) {
             (Some(number), None, None) => {
                 let id = task_with_number(tx.connection(), project.id, number)?;
-                if waits_for_merge(tx.connection(), project.id, &task(tx.connection(), id)?.task)? {
-                    let text = "What it builds on is still being merged. You are told when that is done.";
-                    return Err(Error::conflict("not_merged_yet", text));
-                }
                 let new = NewWorker { harness, machine, repository, base: None, settings, access: None };
-                assign_task(tx, caller, id, Assignee::New(new))?
+                assign_task(tx, caller, id, Assignee::New(new), may_start)?
             }
             (None, name, Some(text)) => {
                 let place = workspace(tx.connection(), own.workspace)?.and_then(|place| place.repository);

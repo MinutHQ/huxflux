@@ -33,7 +33,10 @@ fn gate(name: &str, command: &str, seconds: u32) -> Gate {
 async fn begin(machine: &Machine, agent: AgentId, gates: Vec<Gate>) -> TaskId {
     let start = move |tx: &mut huxflux_store::Tx<'_>| {
         let id = create_task(tx, User, NewTask { title: "x".into(), gates, ..NewTask::default() })?;
-        assert!(matches!(assign_task(tx, User, id, Assignee::Agent { agent })?, Attempted::Done(_)));
+        assert!(matches!(
+            assign_task(tx, User, id, Assignee::Agent { agent }, |_, _| Ok(()))?,
+            Attempted::Done(_)
+        ));
         check_task(tx, User, id)?;
         Ok(id)
     };

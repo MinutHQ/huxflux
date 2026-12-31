@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use huxflux_agents::{check_room, new_line_name};
-use huxflux_kernel::{ProjectId, RepositoryId, Result, TaskId, WorkspaceId};
+use huxflux_kernel::{Error, ProjectId, RepositoryId, Result, TaskId, WorkspaceId};
 use huxflux_policy::{Attempted, Caller, Decision, Subject};
 use huxflux_store::Tx;
 use huxflux_tasks::{CheckState, Task, TaskState, passed_gates, return_task, task};
@@ -184,10 +184,37 @@ fn named(connection: &Connection, merge: &ProjectMerge) -> Result<String> {
     Ok(format!("#{} \"{}\" is done and its work", task.number, task.title))
 }
 
+/// For every way to start on a task: a new worker begins with the project's line, so what the task builds on
+/// has to be there.
+pub fn may_start(connection: &Connection, task: &Task) -> Result<()> {
+    // Tasks can name a project that doesn't exist.
+    let Some(id) = task.project else { return Ok(()) };
+    if projects_store::project(connection, id)?.is_some() && waits_for_merge(connection, id, task)? {
+        let text = "What it builds on is still being merged. Try again when that is done. A leader is told.";
+        return Err(Error::conflict("not_merged_yet", text));
+    }
+    Ok(())
+}
+
 /// Whether the work that this task builds on is still on its way into the project's line.
-pub(crate) fn waits_for_merge(connection: &Connection, project: ProjectId, task: &Task) -> Result<bool> {
+pub(crate) fn waits_for_merge(connection: &Connection, project: ProjectId, waiting: &Task) -> Result<bool> {
     let open = projects_store::open_merges(connection, project)?;
-    Ok(open.iter().filter_map(|record| record.merge.task).any(|merging| task.depends_on.contains(&merging)))
+    for id in &waiting.depends_on {
+        if open.iter().any(|record| record.merge.task == Some(*id)) {
+            return Ok(true);
+        }
+        let earlier = task(connection, *id)?.task;
+        if earlier.state != TaskState::Done || earlier.project != Some(project) {
+            continue;
+        }
+        // Its merge is only added in the reaction to its end.
+        if let Some(work) = checked_work(connection, &earlier)?
+            && !projects_store::knows_merge(connection, project, &work)?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 pub(crate) fn about(task: Option<TaskId>) -> String {

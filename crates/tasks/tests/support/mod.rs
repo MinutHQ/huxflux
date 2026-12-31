@@ -97,7 +97,7 @@ pub(crate) async fn give(
     id: TaskId,
     to: Assignee,
 ) -> std::result::Result<AgentId, &'static str> {
-    match run(hub, move |tx| assign_task(tx, caller, id, to)).await? {
+    match run(hub, move |tx| assign_task(tx, caller, id, to, |_, _| Ok(()))).await? {
         Attempted::Done(worker) => Ok(worker),
         Attempted::NotAllowed(_) => Err("not_allowed"),
     }

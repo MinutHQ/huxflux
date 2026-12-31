@@ -9,7 +9,7 @@ Tasks, what they wait for, the gates that decide when they are done, and the boa
 | Item | What it does |
 |---|---|
 | `create_task`, `change_task`, `order_task`, `comment_task` | Plan. Creating one never starts a worker. |
-| `assign_task` | Gives a task to a new or existing worker, which starts on it |
+| `assign_task` | Gives a task to a new or existing worker, which starts on it. `MayStart` can refuse for a reason outside of tasks, and the hub hands in the one of [projects](../projects). |
 | `check_task`, `review_task` | Work is reported finished, and the user's answer to it |
 | `block_task`, `continue_task` | It can't go on, and the solution |
 | `finish_task`, `close_task`, `reopen_task` | The user says it is done, it won't be done, it is open again |

@@ -35,6 +35,7 @@ pub use commands::{
 };
 pub use projects_attention::Attention;
 pub use projects_http::routes;
+pub use projects_merging::may_start;
 pub use projects_model::{
     NewLeader, NewProject, Project, ProjectChange, ProjectLeader, ProjectMerge, ProjectMergeState,
     ProjectState,

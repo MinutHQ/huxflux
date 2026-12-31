@@ -64,7 +64,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_workbench::routes())
         .merge(huxflux_artifacts::routes())
         .merge(huxflux_pulls::routes())
-        .merge(huxflux_tasks::routes())
+        .merge(huxflux_tasks::routes(huxflux_projects::may_start))
         .merge(huxflux_trackers::routes())
         .merge(huxflux_projects::routes())
         .merge(huxflux_decisions::routes())

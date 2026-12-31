@@ -106,7 +106,7 @@ async fn a_task_can_not_start_before_its_issue_was_read() {
             settings: std::collections::BTreeMap::new(),
             access: None,
         };
-        huxflux_tasks::assign_task(tx, User, id, huxflux_tasks::Assignee::New(new)).map(drop)
+        huxflux_tasks::assign_task(tx, User, id, huxflux_tasks::Assignee::New(new), |_, _| Ok(())).map(drop)
     };
     assert_eq!(world.run(assign).await, Err("issue_not_read"));
     assert_eq!(world.task(id).await.task.state, TaskState::Ready);

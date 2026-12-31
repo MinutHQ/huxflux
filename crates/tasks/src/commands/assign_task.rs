@@ -4,18 +4,29 @@ use huxflux_policy::{Attempted, Caller};
 use huxflux_store::Tx;
 use huxflux_tools::{Role, role, set_role};
 use huxflux_workspaces::workspace;
+use rusqlite::Connection;
 
 use crate::{
     tasks_choice::{RepositoryChoice, check_settled},
     tasks_flow::{change, find, stepped, tell, who},
     tasks_issue::{TaskIssue, content},
-    tasks_model::{Assignee, Fields, NewWorker, TaskRecord},
+    tasks_model::{Assignee, Fields, NewWorker, Task, TaskRecord},
+    tasks_queries,
     tasks_state::Step,
     tasks_store,
 };
 
+/// Refuses a start for a reason that tasks don't know, such as work that is still being merged.
+pub type MayStart = fn(&Connection, &Task) -> Result<()>;
+
 /// Gives the task to a worker, which starts on it. An earlier worker keeps its conversation but not the task.
-pub fn assign_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, to: Assignee) -> Result<Attempted<AgentId>> {
+pub fn assign_task(
+    tx: &mut Tx<'_>,
+    caller: Caller,
+    id: TaskId,
+    to: Assignee,
+    may_start: MayStart,
+) -> Result<Attempted<AgentId>> {
     let task = find(tx.connection(), id)?;
     who(tx.connection(), caller)?.must_manage(&task)?;
     let fields = stepped(&task, Step::Assign)?;
@@ -25,6 +36,7 @@ pub fn assign_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, to: Assignee) ->
     if !tasks_store::waits_for(tx.connection(), id)?.is_empty() {
         return Err(Error::conflict("task_not_ready", "The task waits for others that aren't done yet."));
     }
+    may_start(tx.connection(), &tasks_queries::task(tx.connection(), id)?.task)?;
     let (repository, choice) = place(tx, caller, &task, &to)?;
     let fields = Fields { repository, choice, ..fields };
     let worker = match to {

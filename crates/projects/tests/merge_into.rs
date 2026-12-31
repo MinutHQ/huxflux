@@ -1,10 +1,12 @@
-use crate::support::{Team, User, caller, conflicts, merged, react, run};
+use crate::support::{Team, User, caller, conflicts, merged, react, run, worker};
 use huxflux_agents::answer_approval;
 use huxflux_kernel::{CommandId, TaskId};
 use huxflux_policy::{Action, Answer, Attempted, Level, Scope, set_level, waiting_requests};
-use huxflux_projects::{ProjectMergeState, ProjectState, Work, merge_into, move_project};
-use huxflux_protocol::{MERGE, Merge, MergeDone, Outcome};
-use huxflux_tasks::{NewTask, TaskState, create_task, reopen_task};
+use huxflux_projects::{ProjectMergeState, ProjectState, Work, may_start, merge_into, move_project};
+use huxflux_protocol::{GatesDone, MERGE, Merge, MergeDone, Outcome};
+use huxflux_store::Tx;
+use huxflux_tasks::{Assignee, NewTask, TaskState, assign_task, create_task, reopen_task};
+use huxflux_workspaces::workspace;
 use serde_json::json;
 
 async fn level(team: &Team, action: Action, level: Level) {
@@ -83,8 +85,8 @@ async fn a_conflict_waits_until_the_project_has_room() {
     assert_eq!(team.load().await.busy_workers, [agent]);
 }
 
-#[tokio::test]
-async fn work_that_builds_on_other_work_starts_once_that_is_merged() {
+/// The second task builds on the first, whose worker has reported it finished.
+async fn builds_on_the_first() -> (Team, TaskId, CommandId, GatesDone) {
     let mut team = Team::new(Some(2)).await;
     let first = team.planned("1").await;
     let next = NewTask {
@@ -94,13 +96,48 @@ async fn work_that_builds_on_other_work_starts_once_that_is_merged() {
         ..NewTask::default()
     };
     let leader = caller(&team.hub, team.leader).await;
-    run(&team.hub, move |tx| create_task(tx, leader, next)).await.unwrap();
+    let second = run(&team.hub, move |tx| create_task(tx, leader, next)).await.unwrap();
     let (_, start) = team.hire(1).await;
-    team.check(first, &start, "r1", true).await;
+    let (command, done) = team.gates(first, &start, "r1", true).await;
+    (team, second, command, done)
+}
+
+#[tokio::test]
+async fn work_that_builds_on_other_work_starts_once_that_is_merged() {
+    let (mut team, _, command, done) = builds_on_the_first().await;
+    assert_eq!(team.call("start_worker", json!({ "task": 2 })).await, "task_not_ready");
+    team.runner.done(command, &done).await;
+    assert_eq!(team.call("start_worker", json!({ "task": 2 })).await, "not_merged_yet", "before a reaction");
+    react(&team.hub).await;
     assert_eq!(team.call("start_worker", json!({ "task": 2 })).await, "not_merged_yet");
     team.merge(merged()).await;
     assert!(team.hear(team.leader).await.ends_with("Ready to start: #2."));
     team.hire(2).await;
+}
+
+#[tokio::test]
+async fn the_user_and_ordinary_tools_wait_for_the_merge_too() {
+    let (mut team, id, command, done) = builds_on_the_first().await;
+    let own = team.workspace(team.leader).await;
+    let place = team.hub.read(move |connection| workspace(connection, own)).await.unwrap();
+    let scout = worker(&team.hub, team.machine, place.repository).await;
+    team.prepare().await;
+    let start = move |tx: &mut Tx<'_>| {
+        assign_task(tx, User, id, Assignee::Agent { agent: scout }, may_start).map(drop)
+    };
+    team.runner.done(command, &done).await;
+    assert_eq!(run(&team.hub, start).await, Err("not_merged_yet"), "before a reaction");
+    let leader = caller(&team.hub, team.leader).await;
+    let assign = move |tx: &mut Tx<'_>| {
+        let tool =
+            huxflux_tasks::tools(may_start).into_iter().find(|tool| tool.definition().name == "save_task");
+        tool.unwrap().call(tx, leader, json!({ "task": 2, "assign": "new" })).map(drop)
+    };
+    assert_eq!(run(&team.hub, assign).await, Err("not_merged_yet"), "the other tool that starts workers");
+    react(&team.hub).await;
+    assert_eq!(run(&team.hub, start).await, Err("not_merged_yet"));
+    team.merge(merged()).await;
+    assert_eq!(run(&team.hub, start).await, Ok(()));
 }
 
 #[tokio::test]

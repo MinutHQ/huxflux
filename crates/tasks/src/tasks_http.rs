@@ -9,10 +9,20 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{
-        assign_task::assign_task, block_task::block_task, change_task::change_task, check_task::check_task,
-        close_task::close_task, comment_task::comment_task, continue_task::continue_task,
-        create_task::create_task, finish_task::finish_task, go_on_with_task::go_on_with_task,
-        order_task::order_task, reopen_task::reopen_task, review_task::review_task, undo_change::undo_change,
+        assign_task::{MayStart, assign_task},
+        block_task::block_task,
+        change_task::change_task,
+        check_task::check_task,
+        close_task::close_task,
+        comment_task::comment_task,
+        continue_task::continue_task,
+        create_task::create_task,
+        finish_task::finish_task,
+        go_on_with_task::go_on_with_task,
+        order_task::order_task,
+        reopen_task::reopen_task,
+        review_task::review_task,
+        undo_change::undo_change,
     },
     tasks_model::{Assignee, NewTask, Review, Task, TaskChange, TaskDetails},
     tasks_queries::{self, Filter},
@@ -20,7 +30,7 @@ use crate::{
 
 const MAX_PAGE: u32 = 200;
 
-pub fn routes() -> OpenApiRouter<Web> {
+pub fn routes(may_start: MayStart) -> OpenApiRouter<Web> {
     OpenApiRouter::new()
         .routes(routes!(list, create))
         .routes(routes!(list_finished))
@@ -32,6 +42,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(comment))
         .routes(routes!(undo))
         .routes(routes!(go_on))
+        .layer(Extension(may_start))
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -141,10 +152,11 @@ async fn edit(
 async fn assign(
     State(web): State<Web>,
     Extension(caller): Extension<Caller>,
+    Extension(may_start): Extension<MayStart>,
     Id(id): Id<TaskId>,
     Body(to, command): Body<Assignee>,
 ) -> Result<Reply, Failed> {
-    web.run(command, move |tx| match assign_task(tx, caller, id, to)? {
+    web.run(command, move |tx| match assign_task(tx, caller, id, to, may_start)? {
         Attempted::Done(id) => Ok(Created { id }),
         // Only agents need permission, and they don't use this API.
         Attempted::NotAllowed(_) => Err(Error::denied("not_allowed", "The policy doesn't allow this.")),

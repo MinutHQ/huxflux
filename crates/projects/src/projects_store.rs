@@ -260,6 +260,14 @@ pub(crate) fn merge(connection: &Connection, id: i64) -> Result<Option<MergeReco
     Ok(many(connection, "SELECT * FROM projects_merges WHERE id = ?1", [id], merge_row)?.pop())
 }
 
+/// Whether a merge of this work was ever added, however it ended.
+pub(crate) fn knows_merge(connection: &Connection, project: ProjectId, merge: &ProjectMerge) -> Result<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM projects_merges WHERE project = ?1 AND workspace = ?2
+               AND revision = ?3)";
+    let same = params![project.to_string(), merge.workspace.to_string(), merge.revision];
+    Ok(connection.prepare_cached(sql)?.query_row(same, |row| row.get(0))?)
+}
+
 /// Returns it as it is if the same work was already added, unless that didn't work out.
 pub(crate) fn add_merge(
     connection: &Connection,

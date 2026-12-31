@@ -14,6 +14,7 @@ A goal with a leader, limits and workers, and how their finished work comes toge
 | `merge_into` | The leader merges a finished task or its own work |
 | `projects`, `project`, `waiting_projects` | What apps show, and those that need the user |
 | `ProjectsService` | Follows events, merges finished work and wakes leaders |
+| `may_start` | Refuses a task while what it builds on is on its way into the project's line. [tasks](../tasks) asks it at every start, whoever starts it. |
 | `tools` | `start_project` for every agent. For leaders: `get_project`, `start_worker`, `message_worker`, `stop_worker`, `merge` and `record_grant`. |
 
 **Events**, all about `project:<id>`: `project.created`, `project.changed`. Read the project again after one about its tasks or agents.

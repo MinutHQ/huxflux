@@ -27,7 +27,9 @@ fn failed(message: &str) -> Outcome {
 async fn task(world: &World, title: &str, worker: AgentId) -> huxflux_kernel::TaskId {
     let new = NewTask { title: title.into(), ..NewTask::default() };
     let id = world.run(move |tx| create_task(tx, User, new)).await;
-    world.run(move |tx| assign_task(tx, User, id, Assignee::Agent { agent: worker }).map(drop)).await;
+    world
+        .run(move |tx| assign_task(tx, User, id, Assignee::Agent { agent: worker }, |_, _| Ok(())).map(drop))
+        .await;
     id
 }
 

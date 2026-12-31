@@ -4637,6 +4637,66 @@
         }
       }
     },
+    "/v1/previews/{id}/connections": {
+      "post": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "Carry one connection of a browser to a preview on the caller's own device. The content is what the browser sends, and\nthe answer is what it gets. Both go on at once, so this needs HTTP/2.",
+        "operationId": "connect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PreviewId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/previews/{id}/links": {
       "post": {
         "tags": [
@@ -13250,6 +13310,15 @@
             "description": "For `network`: the hub's address in a private network, if it has several. Such as the one the app itself uses.",
             "example": "192.168.1.20"
           },
+          "device_port": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "For `device`: the port of `127.0.0.1` on that device where the app listens for its browser. `address` can be\n`127.0.0.1` then, for browsers that don't know names under `.localhost`.",
+            "minimum": 0
+          },
           "port": {
             "type": "integer",
             "format": "int32",
@@ -14914,7 +14983,8 @@
         "description": "Who can use a preview, besides having a link to it.",
         "enum": [
           "this_computer",
-          "network"
+          "network",
+          "device"
         ]
       },
       "Problem": {

@@ -4,7 +4,7 @@ An encrypted connection between an app and a hub, through something that neither
 
 | Item | What it does |
 |---|---|
-| `App` | Reaches a hub through a relay. `connect` returns a stream for one HTTP/1.1 connection to the hub's API |
+| `App` | Reaches a hub through a relay. `connect` returns a stream for one HTTP connection to the hub's API: HTTP/1.1, or HTTP/2 for many requests at once |
 | `sign_in`, `Session` | Signing in to a relay that asks who the user is. A session renews itself and lists the user's hubs |
 | `Link` | What the QR code contains |
 | `WayToHub` | The same without a code, for a runner. Nothing in it is secret |

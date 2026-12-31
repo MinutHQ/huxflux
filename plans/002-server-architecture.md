@@ -491,7 +491,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 - **A setup script belongs to the repository and is written by the user.** It has the agent's limits. The user chooses whether the first message waits for it. A failed setup is shown and doesn't stop the agent, which can often repair it.
 - **The user commits, pushes and opens pull requests with buttons.** Agents get no tool for it and use their own programs. A commit takes everything that isn't ignored. It uses the user's name and sign-in for Git, but no hooks: an agent can have written those, and they would run outside of its limits. A push never replaces the work of others.
 - **What runs is read from the system,** not from what programs print. See [processes](../crates/processes/README.md).
-- **App preview works on the user's computer and network.** The relay comes later. See [below](#app-preview).
+- **App preview works on the user's computer, in its network, and on the user's devices anywhere through the relay.** See [below](#app-preview).
 - **A terminal belongs to the user but has the agent's limits.** An agent can leave a script that does more when it runs outside of them. The user can choose a terminal without limits each time.
 
 **Not carried over:** Headroom, Wrapped, server icon generation and feedback. Voice belongs in the apps.
@@ -508,7 +508,10 @@ A page that an agent wrote runs in the user's browser, so it is treated like a s
 - **The user opens a port.** Apps can offer those that programs listen on, but none opens by itself. It closes with the workspace, and when the hub restarts.
 - **Another device in the network** can use it only if the user opens it for the network. Then it listens at one private address, without encryption.
 
-Next is the relay: a domain with a random name for each preview, and WebSockets through the relay.
+- **Away from home, the app opens a port on its own device** and carries each connection through its encrypted connection to the hub. Any browser or web view there works, and the relay sees only sizes and times. A web address at the relay's domain would be simpler for browsers, but whoever controls the domain could get a certificate for it and read everything. [`viewer`](../crates/viewer/README.md) is the app's side, for the SDK.
+- **That connection speaks HTTP/2 too,** so chats, events and previews share it. Each has its own room, and a slow one can't take that of the others.
+
+A web page as an app can't open a port, so it can't show previews away from home.
 
 ### Token efficiency without a compression proxy
 

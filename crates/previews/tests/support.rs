@@ -97,7 +97,14 @@ impl Place {
         address: Option<&str>,
     ) -> Result<OpenedPreview> {
         let (workspace, process) = (WorkspaceId::generate(), starter.into());
-        let wanted = NewPreview { workspace, process, port, reach, address: address.map(Into::into) };
+        let wanted = NewPreview {
+            workspace,
+            process,
+            port,
+            reach,
+            address: address.map(Into::into),
+            device_port: None,
+        };
         self.previews.open(&self.web, "app", MachineId::generate(), wanted).await
     }
 

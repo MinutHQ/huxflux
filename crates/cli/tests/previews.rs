@@ -22,7 +22,8 @@ const SOON: Duration = Duration::from_secs(10);
 
 /// Says who asks, sends what is in a file, or lets the browser take over the connection.
 const SERVER: &str = r#"
-import http.server, sys
+import http.server, sys, time
+sent = [0]
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers["Upgrade"]:
@@ -31,14 +32,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.connection.sendall(data)
             self.close_connection = True
             return
-        body = open("big", "rb").read() if self.path == "/big" else str(self.headers).encode()
+        if self.path in ("/events", "/endless"):
+            self.send_response(200)
+            self.end_headers()
+            number = 0
+            while True:
+                part = f"data: {number}\n\n".encode() if self.path == "/events" else bytes(1 << 16)
+                self.wfile.write(part)
+                if self.path == "/events":
+                    time.sleep(0.2)
+                else:
+                    sent[0] += len(part)
+                number += 1
+        bodies = {"/big": lambda: open("big", "rb").read(), "/file": lambda: bytes(20000), "/sent": lambda: str(sent[0]).encode()}
+        self.answer(bodies.get(self.path, lambda: str(self.headers).encode())())
+    def do_POST(self):
+        if self.path == "/stall":
+            time.sleep(1000)
+        left = length = int(self.headers["Content-Length"])
+        while left:
+            left -= len(self.rfile.read(min(left, 1 << 16)))
+        self.answer(str(length).encode())
+    def answer(self, body):
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
 "#;
-const BIG: usize = 32 * 1024 * 1024;
+pub(crate) const BIG: usize = 32 * 1024 * 1024;
 
 pub(crate) struct Shown {
     http: reqwest::Client,
@@ -76,8 +98,18 @@ impl Shown {
         self.try_get(path).await.unwrap()
     }
 
+    pub(crate) async fn post(&self, path: &str, content: Vec<u8>) -> Response {
+        self.try_post(path, content).await.unwrap()
+    }
+
+    pub(crate) async fn try_post(&self, path: &str, content: Vec<u8>) -> reqwest::Result<Response> {
+        let (at, host) = Self::at(&self.preview);
+        let request = self.http.post(format!("{at}{path}")).header("origin", format!("http://{host}"));
+        request.header("host", host).header("cookie", &self.cookie).body(content).send().await
+    }
+
     /// A connection that the server took over, as for live reload.
-    async fn socket(&self) -> TcpStream {
+    pub(crate) async fn socket(&self) -> TcpStream {
         let (at, host) = Self::at(&self.preview);
         let mut socket = TcpStream::connect(at.strip_prefix("http://").unwrap()).await.unwrap();
         let cookie = &self.cookie;
@@ -109,7 +141,7 @@ impl Shown {
 }
 
 /// `false` once the connection has ended.
-async fn echoes(socket: &mut TcpStream) -> bool {
+pub(crate) async fn echoes(socket: &mut TcpStream) -> bool {
     let mut echo = [0; 6];
     let asked = socket.write_all(b"reload").await;
     let heard = timeout(SOON, socket.read_exact(&mut echo)).await.expect("an answer or the end");
@@ -117,7 +149,7 @@ async fn echoes(socket: &mut TcpStream) -> bool {
 }
 
 /// Starts the server in a terminal, as a user does, and says what to open.
-async fn serve(bench: &Bench) -> Value {
+pub(crate) async fn serve(bench: &Bench) -> Value {
     fs::write(bench.folder.join("server.py"), SERVER).await.unwrap();
     fs::write(bench.folder.join("big"), vec![7; BIG]).await.unwrap();
     let held = Port::hold();
@@ -127,8 +159,10 @@ async fn serve(bench: &Bench) -> Value {
     let id = bench.client.post(&terminals, &new).await["id"].as_str().unwrap().to_owned();
     let text = format!("python3 server.py {port}\r");
     bench.client.post(&format!("{terminals}/{id}/input"), &json!({ "text": text })).await;
-    let list = running(&bench.client, "", |list| list["processes"][0]["ports"][0]["port"] == port).await;
-    let shown = &list["processes"][0];
+    let is_it = |process: &&Value| process["ports"][0]["port"] == port;
+    let found = |list: &Value| list["processes"].as_array().unwrap().iter().any(|process| is_it(&process));
+    let list = running(&bench.client, "", found).await;
+    let shown = list["processes"].as_array().unwrap().iter().find(is_it).unwrap();
     json!({ "workspace": shown["workspace"], "process": shown["id"], "port": port })
 }
 

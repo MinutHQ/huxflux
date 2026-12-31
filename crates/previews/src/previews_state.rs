@@ -1,7 +1,7 @@
 //! The previews that are open now. Nothing of them is saved, so they are gone after a restart.
 
 use std::{
-    collections::{BTreeMap, HashMap, HashSet, VecDeque},
+    collections::{BTreeMap, HashSet, VecDeque},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -13,12 +13,13 @@ use huxflux_kernel::{
 use huxflux_protocol::{ConnectServer, FindServer};
 use huxflux_web::Web;
 use tokio::sync::Mutex as Turn;
+use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
     previews_door::{COOKIE, OPEN},
     previews_listener::serve,
-    previews_model::{NewPreview, OpenedPreview, Preview, PreviewLink},
+    previews_model::{NewPreview, OpenedPreview, Preview, PreviewLink, PreviewReach},
     previews_network::{Address, listen},
     previews_proxy::Proxy,
     previews_upstream::{Servers, Upstream},
@@ -27,6 +28,8 @@ use crate::{
 const MOST: usize = 32;
 /// Links that nobody opened, and browsers that were let in.
 const MOST_KEYS: usize = 32;
+/// Browsers open up to six for pages, and one for each `WebSocket`.
+const CONNECTIONS: usize = 128;
 const LINK_LASTS: Duration = Duration::from_mins(2);
 
 /// Copies are the same list.
@@ -56,6 +59,10 @@ pub(crate) struct Open {
     pub(crate) cookie: String,
     keys: Mutex<Keys>,
     pub(crate) end: CancellationToken,
+    /// The app on whose device it is. Nobody else gets a connection to it.
+    device: Option<String>,
+    /// For connections of browsers.
+    pub(crate) room: Arc<Semaphore>,
 }
 
 /// By their hash. Each belongs to the app that asked for it, and goes with it.
@@ -91,13 +98,15 @@ impl Previews {
         machine: MachineId,
         wanted: NewPreview,
     ) -> Result<OpenedPreview> {
-        let NewPreview { workspace, process, port, reach, address } = wanted;
+        let NewPreview { workspace, process, port, reach, address, device_port } = wanted;
+        let device = (reach == PreviewReach::Device).then(|| client.to_owned());
         let _turn = self.0.opening.lock().await;
         let found = self.0.servers.find(machine, FindServer { workspace, process, port }).await?;
         let now_ms = web.store.clock.now().as_millisecond();
         let is_same = |open: &&Arc<Open>| {
-            (open.preview.workspace, open.preview.port, open.preview.reach, &open.starter)
-                == (workspace, port, reach, &found.starter)
+            (open.preview.workspace, open.preview.port, open.preview.reach, &open.starter, &open.device)
+                == (workspace, port, reach, &found.starter, &device)
+                && (device.is_none() || Some(open.address.port) == device_port)
         };
         let same = self.lock().open.values().find(is_same).cloned();
         if let Some(open) = same {
@@ -107,7 +116,8 @@ impl Previews {
             let text = "Too many previews are open. Close one first.";
             return Err(Error::new(ErrorKind::Limited, "too_many_previews", text));
         }
-        let opened = listen(reach, address.as_deref(), |port| self.lock().used.insert(port)).await?;
+        let take = |port| self.lock().used.insert(port);
+        let opened = listen(reach, address.as_deref(), device_port, take).await?;
         let preview = Preview {
             id: PreviewId::generate(),
             workspace,
@@ -127,6 +137,8 @@ impl Previews {
             address: opened.address,
             keys: Mutex::default(),
             end: web.stop.child_token(),
+            device,
+            room: Arc::new(Semaphore::new(CONNECTIONS)),
             preview: preview.clone(),
         });
         let link = open.link(client, now_ms)?;
@@ -144,7 +156,28 @@ impl Previews {
 
     pub fn link(&self, web: &Web, client: &str, id: PreviewId) -> Result<PreviewLink> {
         let open = self.lock().open.get(&id).cloned().ok_or_else(missing)?;
+        // On another device, the link would lead nowhere.
+        if open.device.as_ref().is_some_and(|device| device != client) {
+            return Err(missing());
+        }
         open.link(client, web.store.clock.now().as_millisecond())
+    }
+
+    /// Those that this app shows on its device.
+    pub(crate) fn of_device(&self, client: &str, id: PreviewId) -> Result<Arc<Open>> {
+        let open = self.lock().open.get(&id).cloned();
+        open.filter(|open| open.device.as_deref() == Some(client)).ok_or_else(missing)
+    }
+
+    /// An app that started anew listens at another port, and can't use what it opened before.
+    pub(crate) fn replaced_by(&self, new: PreviewId) -> Vec<PreviewId> {
+        let all = self.lock();
+        let Some(new) = all.open.get(&new).filter(|open| open.device.is_some()) else { return vec![] };
+        let what = |open: &Open| {
+            (open.preview.workspace, open.preview.port, open.starter.clone(), open.device.clone())
+        };
+        let is_older = |open: &&Arc<Open>| open.preview.id != new.preview.id && what(open) == what(new);
+        all.open.values().filter(is_older).map(|open| open.preview.id).collect()
     }
 
     /// `false` if it isn't open.
@@ -160,8 +193,10 @@ impl Previews {
         }
     }
 
-    pub(crate) fn workspaces(&self) -> HashMap<PreviewId, WorkspaceId> {
-        self.lock().open.values().map(|open| (open.preview.id, open.preview.workspace)).collect()
+    /// What each needs to stay open: its workspace, and the app if it is on the app's device.
+    pub(crate) fn needs(&self) -> Vec<(PreviewId, WorkspaceId, Option<String>)> {
+        let needs = |open: &Arc<Open>| (open.preview.id, open.preview.workspace, open.device.clone());
+        self.lock().open.values().map(needs).collect()
     }
 
     fn lock(&self) -> MutexGuard<'_, All> {

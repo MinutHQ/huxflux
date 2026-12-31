@@ -163,6 +163,7 @@ async fn asking_again_gives_another_link_to_the_same_preview() {
         port,
         reach: PreviewReach::ThisComputer,
         address: None,
+        device_port: None,
     };
     let machine = huxflux_kernel::MachineId::generate();
     let first = place.previews.open(&place.web, "app", machine, wanted()).await.unwrap();

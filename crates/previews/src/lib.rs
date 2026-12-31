@@ -1,5 +1,6 @@
 //! Shows the user what a server in a workspace serves, at an address of its own. Only what the user opens.
 
+mod previews_carried;
 mod previews_door;
 mod previews_headers;
 mod previews_http;

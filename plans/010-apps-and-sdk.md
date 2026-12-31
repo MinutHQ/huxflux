@@ -30,7 +30,7 @@ The apps are native and are built on the redesign branch. The server and the SDK
 | Android | Kotlin: Jetpack Compose | Through Kotlin |
 | Linux | Rust: GTK 4 with libadwaita | Directly |
 
-Artifacts and app preview are web pages, so each app shows them in the system's web view, in a process of its own.
+Artifacts and app preview are web pages, so each app shows them in the system's web view, in a process of its own. Away from home, the SDK opens a port on the device for a preview. That part is built: [`viewer`](../crates/viewer/README.md).
 
 ### Three layers
 

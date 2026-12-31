@@ -10,9 +10,10 @@ use huxflux_store::Clock;
 use hyper::{body::Incoming, server::conn::http1, service::service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use tokio::{
-    net::{TcpListener, TcpStream},
+    io::{AsyncRead, AsyncWrite},
+    net::TcpListener,
     select,
-    sync::{Semaphore, watch},
+    sync::watch,
     time::sleep,
 };
 use tokio_util::sync::CancellationToken;
@@ -23,22 +24,20 @@ use crate::{
     previews_state::Open,
 };
 
-/// Browsers open up to six for pages, and one for each `WebSocket`.
-const CONNECTIONS: usize = 128;
 const HEADERS: Duration = Duration::from_secs(20);
 /// When the system has no more room for connections.
 const PAUSE: Duration = Duration::from_millis(100);
 
 pub(crate) async fn serve(listener: TcpListener, open: Arc<Open>, clock: Clock) {
-    let room = Arc::new(Semaphore::new(CONNECTIONS));
     let accepting = async {
         loop {
-            let Ok(place) = Arc::clone(&room).acquire_owned().await else { return };
+            let Ok(place) = Arc::clone(&open.room).acquire_owned().await else { return };
             let Ok((stream, _)) = listener.accept().await else {
                 sleep(PAUSE).await;
                 continue;
             };
             let (open, clock) = (Arc::clone(&open), clock.clone());
+            stream.set_nodelay(true).ok();
             tokio::spawn(async move {
                 let end = open.end.clone();
                 end.run_until_cancelled(connection(stream, open, clock)).await;
@@ -49,8 +48,11 @@ pub(crate) async fn serve(listener: TcpListener, open: Arc<Open>, clock: Clock) 
     open.end.run_until_cancelled(accepting).await;
 }
 
-async fn connection(stream: TcpStream, open: Arc<Open>, clock: Clock) {
-    stream.set_nodelay(true).ok();
+pub(crate) async fn connection(
+    stream: impl AsyncRead + AsyncWrite + Send + Unpin + 'static,
+    open: Arc<Open>,
+    clock: Clock,
+) {
     let (user, used_by) = watch::channel(None);
     let user = Arc::new(user);
     let answer = service_fn(move |request: Request<Incoming>| {

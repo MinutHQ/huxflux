@@ -49,19 +49,20 @@ impl PreviewsService {
 
 /// Closes what may not be open any more. All of them if that can't be known.
 pub(crate) async fn check(store: &Store, previews: &Previews) {
-    let open = previews.workspaces();
+    let open = previews.needs();
     if open.is_empty() {
         return;
     }
-    let all: Vec<_> = open.keys().copied().collect();
+    let all: Vec<_> = open.iter().map(|(id, ..)| *id).collect();
     let read = store.read(move |connection| {
+        let known: HashSet<_> = clients(connection)?.iter().map(|client| client.id.to_string()).collect();
         let mut gone = Vec::new();
-        for (id, place) in open {
-            if workspace(connection, place)?.is_none_or(|found| found.state != WorkspaceState::Ready) {
+        for (id, place, device) in open {
+            let is_ready = workspace(connection, place)?.is_some_and(|it| it.state == WorkspaceState::Ready);
+            if !is_ready || device.is_some_and(|client| !known.contains(&client)) {
                 gone.push(id);
             }
         }
-        let known: HashSet<_> = clients(connection)?.iter().map(|client| client.id.to_string()).collect();
         Ok((gone, known))
     });
     let gone = match read.await {
@@ -74,6 +75,10 @@ pub(crate) async fn check(store: &Store, previews: &Previews) {
             all
         }
     };
+    close_all(store, previews, gone).await;
+}
+
+pub(crate) async fn close_all(store: &Store, previews: &Previews, gone: Vec<PreviewId>) {
     for id in gone.into_iter().filter(|id| previews.close(*id)) {
         let told = store.write(move |tx| tx.publish(closed(id, None))).await;
         told.unwrap_or_else(|error| tracing::warn!(%error, "can't tell that a preview is closed"));

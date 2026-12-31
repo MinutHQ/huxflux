@@ -11,6 +11,8 @@ pub enum PreviewReach {
     ThisComputer,
     /// Other devices in its network too, such as a phone. Without encryption, so others there could read along.
     Network,
+    /// The device of the app that opens it, wherever that is, through the app's encrypted connection.
+    Device,
 }
 
 /// Closed when the user closes it, when its workspace goes away, and when the hub restarts.
@@ -55,6 +57,9 @@ pub struct NewPreview {
     /// For `network`: the hub's address in a private network, if it has several. Such as the one the app itself uses.
     #[schema(example = "192.168.1.20")]
     pub address: Option<String>,
+    /// For `device`: the port of `127.0.0.1` on that device where the app listens for its browser. `address` can be
+    /// `127.0.0.1` then, for browsers that don't know names under `.localhost`.
+    pub device_port: Option<u16>,
 }
 
 /// Without the key.
@@ -72,7 +77,10 @@ mod tests {
     fn only_who_asks_for_it_opens_a_preview_to_the_network() {
         let wanted = r#"{"workspace":"wsp_00000000000070008000000000000001","process":"1-1","port":3000}"#;
         let wanted: NewPreview = serde_json::from_str(wanted).unwrap();
-        assert_eq!((wanted.reach, wanted.address), (PreviewReach::ThisComputer, None));
+        assert_eq!(
+            (wanted.reach, wanted.address, wanted.device_port),
+            (PreviewReach::ThisComputer, None, None)
+        );
     }
 
     #[test]

@@ -128,7 +128,7 @@ Nothing here has been reviewed by a security expert yet. Do that before the offi
 - Read the link, check that the hub has exactly the key in it, and pair on the first connection. Connect again afterwards.
 - Sign in when the relay answers with 401: `sign_in` in [tunnel](../tunnel/README.md) does all of it. Open the address in the user's own browser, never inside the app, and show the code next to it. Keep the refresh token in the key store.
 - Let the user pick from the hubs that they have paired. `Session::hubs` says which are connected and what they are called. Take the key from the pairing, never from the relay.
-- Use one connection for events and one or more for requests. Each is a new encrypted connection.
+- Use HTTP/2 if you can: one connection carries up to 200 requests at once, with events and previews, and a slow one doesn't hold up the others. With HTTP/1.1, use one connection for events and one or more for requests. Each is a new encrypted connection. Pairing is only over HTTP/1.1.
 - Connect again with growing waits. `hub_offline` means that the hub's computer is off or has no network.
 - After the answer `not_paired`, forget the token and ask the user to scan a new code.
 - At home, prefer the hub's own address.

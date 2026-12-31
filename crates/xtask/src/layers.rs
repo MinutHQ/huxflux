@@ -88,6 +88,8 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("phones", &["kernel"]),
     // It runs in a web page.
     ("browser", &["kernel", "tunnel"]),
+    // It runs in an app, and knows the hub only by its API.
+    ("viewer", &["kernel", "tunnel"]),
     // It runs in an agent's shell, so it may not know anything that belongs to the user.
     ("hux", &[]),
     ("vcs", &["kernel", "protocol"]),

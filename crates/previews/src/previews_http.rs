@@ -1,5 +1,9 @@
-use axum::{Extension, Json, extract::State, http::StatusCode};
-use huxflux_kernel::{PreviewId, Result};
+use axum::{
+    Extension, Json,
+    extract::{Request, State},
+    http::{StatusCode, Version},
+};
+use huxflux_kernel::{Error, PreviewId, Result};
 use huxflux_machines::Live;
 use huxflux_policy::Caller;
 use huxflux_store::NewEvent;
@@ -9,14 +13,19 @@ use serde_json::json;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
+    previews_carried::carry,
     previews_model::{NewPreview, OpenedPreview, Preview, PreviewLink},
-    previews_service::{check, closed},
+    previews_service::{check, close_all, closed},
     previews_state::{Previews, missing},
 };
 
 /// These need an `Extension` with the hub's `Previews`, and one with its `Live`.
 pub fn routes() -> OpenApiRouter<Web> {
-    OpenApiRouter::new().routes(routes!(list, open)).routes(routes!(link)).routes(routes!(close))
+    OpenApiRouter::new()
+        .routes(routes!(list, open))
+        .routes(routes!(link))
+        .routes(routes!(close))
+        .routes(routes!(connect))
 }
 
 /// List the previews that are open. `preview.opened` and `preview.closed` say when that changes.
@@ -52,6 +61,7 @@ async fn open(
         data: json!(opened.preview),
     };
     web.store.write(move |tx| tx.publish(event)).await?;
+    close_all(&web.store, &previews, previews.replaced_by(opened.preview.id)).await;
     // The workspace or the app could have been removed in between.
     check(&web.store, &previews).await;
     Ok(Json(opened))
@@ -71,6 +81,28 @@ async fn link(
     let link = previews.link(&web, &client, id)?;
     check(&web.store, &previews).await;
     Ok(Json(link))
+}
+
+/// Carry one connection of a browser to a preview on the caller's own device. The content is what the browser sends, and
+/// the answer is what it gets. Both go on at once, so this needs HTTP/2.
+#[utoipa::path(post, path = "/v1/previews/{id}/connections", tag = "previews", params(("id" = PreviewId, Path)),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream")))]
+async fn connect(
+    State(web): State<Web>,
+    Extension(previews): Extension<Previews>,
+    Extension(caller): Extension<Caller>,
+    Extension(Sender(client)): Extension<Sender>,
+    Id(id): Id<PreviewId>,
+    request: Request,
+) -> Result<axum::body::Body, Failed> {
+    caller.require_user()?;
+    let open = previews.of_device(&client, id)?;
+    if request.version() != Version::HTTP_2 {
+        let text = "Send this over HTTP/2, which works in the encrypted connection of an app.";
+        return Err(Error::invalid("needs_http2", text).into());
+    }
+    Ok(carry(&web, open, request.into_body())?)
 }
 
 /// Close a preview for everybody. The server goes on.

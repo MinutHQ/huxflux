@@ -989,6 +989,7 @@ dependencies = [
  "huxflux-testkit",
  "huxflux-tools",
  "huxflux-tunnel",
+ "huxflux-viewer",
  "qrcode",
  "reqwest",
  "rusqlite",
@@ -2080,6 +2081,25 @@ dependencies = [
  "tar",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "huxflux-viewer"
+version = "0.0.0"
+dependencies = [
+ "bytes",
+ "futures-util",
+ "http-body-util",
+ "huxflux-kernel",
+ "huxflux-tunnel",
+ "hyper",
+ "hyper-util",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]

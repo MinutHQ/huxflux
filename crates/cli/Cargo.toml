@@ -59,4 +59,5 @@ axum.workspace = true
 huxflux-relay.workspace = true
 huxflux-tools.workspace = true
 huxflux-testkit.workspace = true
+huxflux-viewer.workspace = true
 rusqlite.workspace = true

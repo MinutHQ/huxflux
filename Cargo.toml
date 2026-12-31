@@ -55,6 +55,7 @@ huxflux-testkit = { path = "crates/testkit" }
 huxflux-tools = { path = "crates/tools" }
 huxflux-tunnel = { path = "crates/tunnel" }
 huxflux-usage = { path = "crates/usage" }
+huxflux-viewer = { path = "crates/viewer" }
 huxflux-vcs = { path = "crates/vcs" }
 huxflux-watcher = { path = "crates/watcher" }
 huxflux-web = { path = "crates/web" }

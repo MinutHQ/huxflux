@@ -18,6 +18,7 @@ Shows the user in a browser what a server in a workspace serves. A page that an 
 | `POST /v1/previews` | Opens a `port` of a `process` from [`GET /v1/processes`](../workbench/README.md#what-runs), and returns a `link` that works once, for two minutes. The same port again gives another link to the same preview. |
 | `GET /v1/previews` | Those that are open |
 | `POST /v1/previews/{id}/links` | A link for one more browser |
+| `POST /v1/previews/{id}/connections` | Carries one connection of a browser to a preview with the reach `device`. Only for the app that opened it, over HTTP/2. |
 | `DELETE /v1/previews/{id}` | Closes it for everybody. The server goes on. |
 
 **Events:** `preview.opened`, `preview.closed`. They never have a link. After a restart of the hub nothing says so: load the list again.
@@ -26,6 +27,7 @@ Shows the user in a browser what a server in a workspace serves. A page that an 
 
 - **Every preview has a listener of its own.** With `"reach": "this_computer"`, which is the default, it is at `http://p<random>.localhost:<port>` and only on this computer. The random name matters: browsers send cookies to every port of a name.
 - **With `"reach": "network"`** it listens at one address of the hub's computer in a private network, and never at a public one. No later preview gets the same port until the hub restarts. There is no encryption, so others in that network could read along.
+- **With `"reach": "device"`** the hub listens nowhere. The app does, at a port of its own device, and carries each connection here through its [encrypted connection](../remote/README.md). Only the app that opened the preview can do that, and it ends with the app's access. All rules below are checked here, by the same code.
 - **The link sets a cookie** that scripts can't read and other websites can't send. It belongs to the app that asked for the link, and stops working when that app is removed.
 - **A request needs the exact address in `Host`,** so another name that leads here (DNS rebinding) shows nothing. It also has to come from the preview's own page, or from the user who goes there. `Sec-Fetch-Site`, `Origin` and `Referer` say which.
 - **Nobody can put it into another page,** also not our apps.
@@ -41,7 +43,7 @@ Shows the user in a browser what a server in a workspace serves. A page that an 
 
 ## Where it works
 
-For agents without limits, with limits, in Docker and on other machines, because every connection goes through the runner. A cloud sandbox works the same way and doesn't pause while the server listens, but nobody has tried it with a real one. Not on macOS and Windows machines yet, because [processes](../processes) can't say there who listens. Not through the relay yet: an app elsewhere can open a preview, but reaches it only in the hub's network.
+For agents without limits, with limits, in Docker and on other machines, because every connection goes through the runner. A cloud sandbox works the same way and doesn't pause while the server listens, but nobody has tried it with a real one. Not on macOS and Windows machines yet, because [processes](../processes) can't say there who listens.
 
 ## For the desktop and phone apps
 
@@ -49,6 +51,7 @@ For agents without limits, with limits, in Docker and on other machines, because
 - **Ask for a new link each time,** right before you open it. Don't keep, log or share one.
 - **On the hub's computer** use `this_computer`. Safari may not know names that end in `.localhost`. If it doesn't open, use another browser.
 - **On another device** use `network`, and give as `address` the one where the app itself reaches the hub, if that is an IP address. Say before that others in this network could read along. To open one on a phone from the desktop, show the link as a QR code.
+- **Away from home** use `device`. [`viewer`](../viewer/README.md) does everything for that, and is for the apps' SDK. A web page can't, because it can't open a port.
 - **Offer it, don't do it:** `ports` of a process say what can be opened. Nothing opens by itself.
 - The codes that a button can explain are `server_not_found`, `machine_not_connected`, `sandbox_waking`, `no_private_address`, `not_a_private_address`, `too_many_previews` and `preview_not_found`.
 

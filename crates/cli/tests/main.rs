@@ -10,6 +10,7 @@
 )]
 
 mod artifacts;
+mod away;
 mod browsers;
 mod budgets;
 mod changes;

@@ -29,8 +29,8 @@ huxflux-protocol.workspace = true
 huxflux-store.workspace = true
 huxflux-tunnel.workspace = true
 huxflux-web.workspace = true
-hyper.workspace = true
-hyper-util.workspace = true
+hyper = { workspace = true, features = ["http2"] }
+hyper-util = { workspace = true, features = ["http1", "http2", "server-auto"] }
 instant-acme = { version = "0.8", default-features = false, features = ["aws-lc-rs"] }
 jiff.workspace = true
 rcgen.workspace = true

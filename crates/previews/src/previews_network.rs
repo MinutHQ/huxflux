@@ -38,6 +38,7 @@ pub(crate) struct Opened {
 pub(crate) async fn listen(
     reach: PreviewReach,
     chosen: Option<&str>,
+    device_port: Option<u16>,
     take: impl FnMut(u16) -> bool + Send,
 ) -> Result<Opened> {
     match reach {
@@ -49,7 +50,26 @@ pub(crate) async fn listen(
             };
             in_network(ip, take).await
         }
+        PreviewReach::Device => {
+            let host = match chosen {
+                None => own_name()?,
+                Some(text) if text == Ipv4Addr::LOCALHOST.to_string() => text.to_owned(),
+                Some(_) => {
+                    let text = "On a device, a preview can only be at `127.0.0.1` or a name of its own.";
+                    return Err(Error::invalid("invalid_address", text));
+                }
+            };
+            let port = device_port.filter(|port| *port > 0).ok_or_else(|| {
+                Error::invalid("no_device_port", "Say at which port of its device the app listens.")
+            })?;
+            Ok(Opened { address: Address { host, port }, listeners: vec![] })
+        }
     }
+}
+
+/// Browsers send cookies to every port of a name, so each preview gets another one.
+fn own_name() -> Result<String> {
+    Ok(format!("p{:016x}.localhost", u64::from_be_bytes(random::<8>()?)))
 }
 
 async fn in_network(ip: IpAddr, mut take: impl FnMut(u16) -> bool + Send) -> Result<Opened> {
@@ -67,10 +87,8 @@ async fn in_network(ip: IpAddr, mut take: impl FnMut(u16) -> bool + Send) -> Res
     Err(no_port())
 }
 
-/// A name of its own, because browsers send cookies to every port of a name.
 async fn on_this_computer() -> Result<Opened> {
-    let name = u64::from_be_bytes(random::<8>()?);
-    let host = format!("p{name:016x}.localhost");
+    let host = own_name()?;
     for _ in 0..TRIES {
         let first = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let port = first.local_addr()?.port();
@@ -146,7 +164,7 @@ mod tests {
 
     #[tokio::test]
     async fn each_preview_on_this_computer_has_a_name_of_its_own() {
-        let open = async || listen(PreviewReach::ThisComputer, None, |_| true).await.unwrap();
+        let open = async || listen(PreviewReach::ThisComputer, None, None, |_| true).await.unwrap();
         let (first, second) = (open().await, open().await);
         assert_ne!(first.address.host, second.address.host);
         for listener in first.listeners {

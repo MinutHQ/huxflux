@@ -6,6 +6,7 @@ import type { Person } from "../server/people.ts"
 import type { Page } from "../server/store.ts"
 import { artifactOf, pageOf, spaceOf, versionOf, type RemoteArtifact, type RemoteSpace, type RemoteVersion } from "./answers.ts"
 import { commentsAt, type RemoteComments } from "./comments.ts"
+import { dataAt, type RemoteData } from "./data.ts"
 import { Connection, type ClientOptions } from "./connection.ts"
 import { pathOf } from "./paths.ts"
 import { Publisher, type RemoteSaved } from "./publish.ts"
@@ -46,6 +47,8 @@ export interface Client {
   publish(publication: Publication, options?: { signal?: AbortSignal }): Promise<RemoteSaved>
   /** Only at a home with the feature `comments`. */
   comments: RemoteComments
+  /** What pages have saved. Only at a home with the feature `data`. */
+  data: RemoteData
   deleteVersion(artifactId: string, versionId: string): Promise<void>
   /** Deleting it again is a success. */
   deleteArtifact(artifactId: string): Promise<void>
@@ -107,6 +110,7 @@ export function createClient(options: ClientOptions): Client {
     },
     publish: async (publication, { signal } = {}) => new Publisher(connection, home, signal).publish(publication),
     comments: commentsAt(connection),
+    data: dataAt(connection),
     deleteVersion: async (id, version) => {
       await connection.json("DELETE", `${pathOf("artifacts", id)}/${pathOf("versions", checkedHash(version, "version"))}`)
     },

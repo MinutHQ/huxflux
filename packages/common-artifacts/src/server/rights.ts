@@ -23,7 +23,7 @@ export const agentsAtFirst = (can: Action[], isPushedByThem: boolean): Action[] 
 
 /** What this viewer may do themselves. */
 export function rightsOf(viewer: Viewer, access: Access): Action[] {
-  const { can, agents, visibleTo } = agreed(access)
+  const { can, agents, visibleTo } = agreed(access, viewer?.scopes)
   if (viewer === null) return visibleTo === "public" && can.length > 0 ? ["read"] : []
   return viewer.actingAs === "person" ? can : agents
 }

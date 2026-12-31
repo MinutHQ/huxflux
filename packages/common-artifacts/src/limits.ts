@@ -10,7 +10,13 @@ export interface Limits {
   files: number
   /** The largest manifest, in bytes, such as 1048576. */
   manifestBytes: number
+  /** The largest value that a page can save, as JSON. 65536 if you leave it out. */
+  recordBytes?: number
+  /** The most values that pages can save in one artifact. 10000 if you leave it out. */
+  records?: number
 }
+
+export const recordLimits = ({ recordBytes = 1 << 16, records = 10_000 }: Limits) => ({ recordBytes, records })
 
 /** Works without any of the files, so ask before they are sent. */
 export function checkManifestLimits(manifest: Manifest, bytes: number, limits: Limits): void {

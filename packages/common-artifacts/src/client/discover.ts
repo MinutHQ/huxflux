@@ -18,7 +18,9 @@ export interface Home {
   limits: Limits
 }
 
-const DEFAULTS: Limits = { fileBytes: 50 << 20, versionBytes: 50 << 20, files: 500, manifestBytes: 1 << 20 }
+const DEFAULTS: Required<Limits> = {
+  fileBytes: 50 << 20, versionBytes: 50 << 20, files: 500, manifestBytes: 1 << 20, recordBytes: 1 << 16, records: 10_000,
+}
 
 function limitsOf(description: Reader): Limits {
   if (!description.has("limits")) return DEFAULTS
@@ -30,6 +32,7 @@ function limitsOf(description: Reader): Limits {
   return {
     fileBytes: read("fileBytes"), versionBytes: read("versionBytes"),
     files: read("files"), manifestBytes: read("manifestBytes"),
+    recordBytes: read("recordBytes"), records: read("records"),
   }
 }
 

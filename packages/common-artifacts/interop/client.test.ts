@@ -98,6 +98,25 @@ describe("the client and this server", () => {
     expect(await person.comments.list(artifact.id)).toEqual({ items: [] })
   })
 
+  it("save what a page keeps, if the server can", async ({ skip }) => {
+    if (!home.features.includes("data")) skip()
+    const { artifact } = await person.publish({ space, ...page("<p>1"), data: { tasks: { change: "all" } } })
+    created.push(artifact.id)
+    const place = { artifactId: artifact.id, collection: "tasks" }
+    const { after = "" } = await person.data.list(place)
+    const saved = await person.data.add(place, { value: { text, done: false } })
+    expect(saved).toMatchObject({ value: { text, done: false }, rev: 1, by: { person: { id: artifact.me } } })
+    const next = await person.data.change(place, { id: saved.id, rev: 1, value: null })
+    expect([next.value, next.rev]).toEqual([null, 2])
+    expect(await codeOf(person.data.change(place, { id: saved.id, rev: 1, value: 1 }))).toBe("conflict")
+    const { value: news } = await person.data.follow(place, { after }).next()
+    expect(news?.changed).toEqual([next])
+    await person.data.remove(place, saved.id)
+    await person.data.remove(place, saved.id)
+    expect((await person.data.changes(place, { after: news?.after ?? "" })).removed).toEqual([saved.id])
+    expect((await person.data.list(place)).items).toEqual([])
+  })
+
   it("agree on refusals", async () => {
     const { artifact } = await publishNew(person, "<p>1")
     const { artifact: next } = await person.publish({ artifact: artifact.id, basedOn: artifact.current, ...page("<p>2") })

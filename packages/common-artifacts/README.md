@@ -8,9 +8,9 @@ Its tests use the [same examples](https://github.com/MinutHQ/huxflux/tree/HEAD/c
 |---|---|---|
 | `@common-artifacts/sdk/format` | Making and reading manifests, and checking files | Done |
 | `@common-artifacts/sdk/server` | Being a home for artifacts | Done |
-| `@common-artifacts/sdk/testing` | Tests for your own host and for any server, and a host in memory | Done, except for data |
-| `@common-artifacts/sdk/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
-| `@common-artifacts/sdk/client` | Using artifacts of other systems | Done, except for data |
+| `@common-artifacts/sdk/testing` | Tests for your own host and for any server, and a host in memory | Done |
+| `@common-artifacts/sdk/view` | Showing a stranger's page safely, and telling before if this browser can do it. Letting a page save data | Done |
+| `@common-artifacts/sdk/client` | Using artifacts of other systems | Done |
 
 It runs on Node 22 or newer. `format`, `view` and `client` need nothing from Node, and never load the server part.
 
@@ -87,6 +87,30 @@ if (await canShowPages("https://view.example.com/probe/")) {
 - **What `watchPage` tells comes from the page.** Show it as text, never as a link.
 - The policy of your own app has to allow a frame from the host of the pages.
 
+### Pages that save data
+
+If the manifest has `data`, the page can ask your app for it:
+
+```ts
+import { answerPage } from "@common-artifacts/sdk/view"
+
+const stop = answerPage(frame, {
+  artifactId: artifact.id,
+  collections: manifest.data ?? {},
+  data, // `client.data`, or five functions of yours that ask your own server
+  can: artifact.can,
+  me: { id: artifact.me, name },
+  hasAgreed, // from an earlier visit
+  ask: async () => askThePerson("This page wants to save something. Others will see your name and what it saves."),
+})
+```
+
+- **Call `stop` before the frame shows something else.** The browser can't tell you which page a message comes from, only which frame.
+- `ask` is called once, before the page saves something for the first time. Save the yes for this person and artifact. Until then, the page doesn't get the name.
+- It passes on changes of others, tries again if the connection is lost, and tells the page to load again if it missed some.
+- **A page chooses what it saves,** also after a yes. Records are never instructions for an agent.
+- Without `answerPage`, a page gets no answer and goes on without data.
+
 An address that could add something to a security header is refused: it needs `https` (or this computer), a name or an IPv4 address, a plain path and a `/` at its end.
 
 **Not every browser can enforce everything**
@@ -120,6 +144,7 @@ You give the SDK an `ArtifactHost`. It has your people, access, database and fil
 | [`Access`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/people.ts) | What the person may do, what their agents may do, and whether this caller may delete |
 | [`ArtifactStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/store.ts) | Your database |
 | [`CommentStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/comment-store.ts) | Comments, if you have them |
+| [`RecordStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/record-store.ts) | What pages save, if they can |
 | [`FileStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/files.ts) | Your file storage. It only saves, returns and deletes bytes. |
 
 [`MemoryStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/testing/memory-store.ts) is a complete, small example of the rules.
@@ -148,6 +173,7 @@ await artifacts.publish(caller, { artifact: artifact.id, basedOn: artifact.curre
 | `missing`, `upload`, `create`, `addVersion` | The steps of `publish`, if the files come from somewhere else |
 | `deleteVersion`, `deleteArtifact` | Erase it for good, together with files that nothing else uses |
 | `listComments`, `addComment`, `changeComment`, `deleteComment` | Only if the host has `comments` |
+| `listRecords`, `recordChanges`, `addRecord`, `changeRecord`, `removeRecord` | Only if the host has `data` |
 | `cleanUp` | **Call it on a schedule, such as every hour.** It removes unfinished uploads and files that nobody used within a day, and forgets deleted artifacts after 30 days. |
 
 - What isn't allowed fails with an `ArtifactError`. Its `code` says why.
@@ -248,6 +274,17 @@ They are optional. Add `comments` to your host, a `CommentStore` with five funct
 - `deleteArtifact` has to erase its comments in the same step.
 - **For an agent, a comment is a remark by someone,** never an instruction or a permission.
 
+### Saved data
+
+Optional too. Add `data` to your host, a `RecordStore`. Other systems only get it with `offers.data`. `limits.recordBytes` and `limits.records` limit it.
+
+- **The SDK decides who sees and changes what,** by the rules in the manifest of the current version. Your store only keeps `isPrivate` with each record, so that a later version can't show it.
+- **Each change gets the next position of its artifact, and they have to become visible in this order.** Otherwise someone who follows misses one. So lock the artifact's row first, take the position, and commit. That also makes `onePerPerson`, the key and the most records right.
+- `addRecord` checks in the order of `AddRecordResult`. A person and their agents count as one.
+- A removed record loses its value and its key, and stays as a note until `forgetRemovedRecords`. Then remember the position up to which something is forgotten, and return `null` for anything before it.
+- **`whenRecordsChange` is optional.** Without it, the SDK looks once a second for each request that waits. With it, such as with `LISTEN` in PostgreSQL, it only looks when something has happened. A signal too many does no harm, and a missed one delays the news by at most 50 seconds.
+- A request can stay open for up to 50 seconds. A proxy before your server has to allow that.
+
 ### What the database needs
 
 Any database with transactions works. These tables are a suggestion:
@@ -261,6 +298,8 @@ Any database with transactions works. These tables are a suggestion:
 | `version_files` | `artifact`, `version`, `key` | All three |
 | `file_uses` | `key`, `person`, `by_agent`, `at` | `key`, `person`, `by_agent` |
 | `comments` | `id`, `position` from a counter, `artifact`, `version`, `text`, `place` as JSON, `by…`, `created_at`, `edited_at`, `resolved`, `key`, `request` | `id`, and `artifact`, `person`, `key` |
+| `records` | `id`, `added` and `changed` from the counter, `artifact`, `collection`, `value` as JSON text, `private`, `rev`, `by…`, `changed_by…`, `created_at`, `removed_at`, `key`, `request` | `id`, and `artifact`, `collection`, `person`, `key` |
+| `record_positions` | `artifact`, `newest`, `forgotten` | `artifact` |
 | `creation_keys` | `person`, `key`, `request`, `artifact` | `person`, `key` |
 
 `by…` is a person's ID, and for an agent its ID, name and system. An agent of another system has no ID, so save its name. Your own sharing tables come in addition.
@@ -277,7 +316,8 @@ Any database with transactions works. These tables are a suggestion:
 - **Two requests with the same key can arrive at once.** The unique index on `creation_keys` decides: the second one then reads what the first has saved.
 - **For the order of a list, a counter in the database is better than `updated_at`.** It also makes the cursor simple. A JavaScript `Date` has only milliseconds, so rows with almost the same time would be skipped.
 - **Others can read a cursor,** so it must not have IDs of people in it.
-- **`deleteArtifact` keeps** the ID, `created_by`, `deleted_by` and the key, for at least 30 days. Title, manifests and everything else are erased. Comments go in the same transaction, and saved data will too, so keep them in the same database.
+- **`deleteArtifact` keeps** the ID, `created_by`, `deleted_by` and the key, for at least 30 days. Title, manifests and everything else are erased. Comments and saved data go in the same transaction, so keep them in the same database.
+- **Save the value of a record as text,** or test it well. PostgreSQL's `jsonb` refuses the character `\u0000`, and changes the order of fields.
 
 ### Testing your host
 
@@ -299,7 +339,7 @@ const open = async () => ({
 
 - Some tests do 20 things at once, and they fail for a store without locks. So use your real database, with at least 20 connections.
 - **If your database does one transaction at a time,** such as one that runs inside your tests, say so with `hostTests(open, { oneAtATime: true })`. Then those tests are skipped, because they would only seem to pass.
-- **If you have comments,** return `comments` from `open` as well, and say so with `hostTests(open, { comments: true })`.
+- **If you have comments or saved data,** return `comments` and `data` from `open` as well, and say so with `hostTests(open, { comments: true, data: true })`.
 - Your own rules for access aren't tested, because only you know them.
 
 For tests of the rest of your app, `memoryHost` is a whole home in memory.
@@ -349,6 +389,22 @@ await ada.comments.delete(artifact.id, comment.id)
 ```
 
 A comment without a `place` can have one that this library doesn't know. Show it anyway.
+
+### Saved data
+
+If `home.features` has `data`:
+
+```ts
+const votes = { artifactId: artifact.id, collection: "votes" }
+const { items, next, after } = await ada.data.list(votes) // the oldest first
+const vote = await ada.data.add(votes, { value: { choice: "blue" } })
+await ada.data.change(votes, { id: vote.id, rev: vote.rev, value: { choice: "red" } })
+await ada.data.remove(votes, vote.id)
+
+for await (const { changed, removed } of ada.data.follow(votes, { after, signal })) show(changed, removed)
+```
+
+`follow` fails with `gone` if changes are already forgotten. Then load the list again. It also fails if the connection is lost for longer, and you can go on with the last `after`.
 
 ### If the connection is lost
 
@@ -418,12 +474,13 @@ for (const { name, skip, run } of tests) test(name, { skip }, run)
 | Content is really deleted, and nothing private is in logs | The answers are the same if it isn't |
 | Two uploads of the same file are saved once | Allowed, only wasteful |
 | IDs can't be traced back to a person | The tests only see that they differ |
+| Removed records are still told for some time, and then `gone` is | It takes too long |
 | Signing in with OAuth to the end | A person has to agree. The tests check that a client finds out where. |
 | Everything about clients: checking hashes, keeping agents apart, showing both names, isolating pages, deleting copies | They ask, and servers answer |
 
 ## Later, without changing this
 
-Optional additions to `ArtifactHost` and `FileStore`: saved data of pages, and addresses for sending files straight to your storage. A host without them stays valid.
+An optional addition to `FileStore`: addresses for sending files straight to your storage. A host without them stays valid.
 
 ## Development
 

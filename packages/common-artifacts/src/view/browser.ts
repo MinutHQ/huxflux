@@ -1,3 +1,4 @@
+import { PageAnswers, type PageOptions } from "./page-data.ts"
 import { BLOCKED, PROBED } from "./scripts.ts"
 
 const LONGEST_MS = 10_000
@@ -23,6 +24,23 @@ export function watchPage(frame: HTMLIFrameElement, onBlocked: (content: Blocked
   }
   addEventListener("message", listen)
   return () => removeEventListener("message", listen)
+}
+
+/**
+ * Lets the page in the frame save data. It answers only for this artifact, and only while its page is in the frame:
+ * **call the function that it returns before the frame shows something else,** and when you remove it.
+ */
+export function answerPage(frame: HTMLIFrameElement, options: PageOptions): () => void {
+  // Only the frame gets it, but its origin has no name.
+  const answers = new PageAnswers(options, (message) => frame.contentWindow?.postMessage(message, "*"))
+  const listen = ({ source, data }: MessageEvent<unknown>) => {
+    if (source !== null && source === frame.contentWindow) void answers.hear(data)
+  }
+  addEventListener("message", listen)
+  return () => {
+    removeEventListener("message", listen)
+    answers.stop()
+  }
 }
 
 const fieldsOf = (data: unknown): Record<string, unknown> =>

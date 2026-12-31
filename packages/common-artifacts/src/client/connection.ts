@@ -77,6 +77,10 @@ export class Connection {
     }
   }
 
+  async pause(ms: number): Promise<void> {
+    await (this.#options.wait ?? pause)(ms)
+  }
+
   async #authorization(rejected?: string): Promise<string | undefined> {
     const { token: source } = this.#options
     if (source === undefined) return undefined

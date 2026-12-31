@@ -2,6 +2,9 @@ import { ArtifactError } from "../errors.ts"
 import type {
   AddComment, AddCommentResult, ChangeComment, CommentRow, CommentStore,
 } from "../server/comment-store.ts"
+import type {
+  AddRecord, AddRecordResult, ChangeRecord, ChangeRecordResult, RecordNews, RecordPlace, RecordRow, RecordStore,
+} from "../server/record-store.ts"
 import type { FileRef, StoredFile } from "../server/files.ts"
 import type { Action, Caller, Viewer } from "../server/people.ts"
 import type {
@@ -13,6 +16,7 @@ import {
   accessOf, currentOf, mayRead, refusalOf, toSpace, type Entry, type MemorySpace, type VersionContent,
 } from "./memory-access.ts"
 import { CommentIndex } from "./memory-comments.ts"
+import { RecordIndex } from "./memory-records.ts"
 import { emptyState, type MemoryState, type UsedKey } from "./memory-state.ts"
 import { FileIndex } from "./memory-uploads.ts"
 
@@ -31,13 +35,14 @@ function pageOf<T>(items: T[], { cursor, limit }: PageRequest, positionOf: (item
  * Keeps everything in memory, for tests and as an example. Nothing waits inside a function, so each is all or nothing.
  * An artifact starts private, and only its owner can delete it or a version.
  */
-export class MemoryStore implements ArtifactStore, CommentStore {
+export class MemoryStore implements ArtifactStore, CommentStore, RecordStore {
   readonly #spaces: MemorySpace[]
   readonly #artifacts: MemoryState["artifacts"]
   readonly #deleted: MemoryState["deleted"]
   readonly #keys: MemoryState["keys"]
   readonly #files: FileIndex
   readonly #comments: CommentIndex
+  readonly #records: RecordIndex
   readonly #state: MemoryState
 
   constructor(spaces: MemorySpace[], state = emptyState()) {
@@ -47,6 +52,7 @@ export class MemoryStore implements ArtifactStore, CommentStore {
     this.#deleted = state.deleted
     this.#keys = state.keys
     this.#comments = new CommentIndex(state.comments)
+    this.#records = new RecordIndex({ entries: state.records, positions: state.recordPositions })
     this.#files = new FileIndex(state.files, (key) =>
       this.#contents().some((content) => content.files.some((file) => file.key === key)),
     )
@@ -170,6 +176,7 @@ export class MemoryStore implements ArtifactStore, CommentStore {
     this.#artifacts.delete(artifactId)
     this.#deleted.set(artifactId, { createdBy: entry.createdBy, deletedBy: by, at })
     this.#comments.delete(this.#comments.of(artifactId))
+    this.#records.deleteAll(artifactId)
     const files = [...entry.contents.values()].flatMap((content) => content?.files ?? [])
     return { result: "deleted", unused: this.#files.release(files.map((file) => file.key)) }
   }
@@ -195,6 +202,39 @@ export class MemoryStore implements ArtifactStore, CommentStore {
   async deleteComment(_: Caller, { artifactId, commentId }: { artifactId: string; commentId: string }): Promise<void> {
     const entry = this.#comments.find(artifactId, commentId)
     if (entry) this.#comments.delete([entry])
+  }
+
+  async listRecords(place: RecordPlace, page: PageRequest): Promise<Page<RecordRow>> {
+    const { items, ...rest } = pageOf(this.#records.list(place), page, (entry) => -entry.added)
+    return { ...rest, items: items.map(({ row }) => row) }
+  }
+
+  async getRecord(place: RecordPlace, recordId: string): Promise<RecordRow | null> {
+    return this.#records.find(place, recordId)?.row ?? null
+  }
+
+  async recordPosition(artifactId: string): Promise<string> {
+    return String(this.#records.position(artifactId).newest)
+  }
+
+  async listRecordChanges(place: RecordPlace, page: { after: string; limit: number }): Promise<RecordNews | null> {
+    return this.#records.news(place, page.after, page.limit)
+  }
+
+  async addRecord(caller: Caller, input: AddRecord): Promise<AddRecordResult> {
+    return this.#artifacts.has(input.artifactId) ? this.#records.add(caller, input) : { result: "not_found" }
+  }
+
+  async changeRecord(_: Caller, input: ChangeRecord): Promise<ChangeRecordResult> {
+    return this.#records.change(input)
+  }
+
+  async removeRecord(_: Caller, { recordId, at, ...place }: RecordPlace & { recordId: string; at: Date }): Promise<void> {
+    this.#records.remove(place, recordId, at)
+  }
+
+  async forgetRemovedRecords(removedBefore: Date): Promise<void> {
+    this.#records.forgetRemoved(removedBefore)
   }
 
   async keepFiles({ caller, scope, sha256, at }: KeepFiles): Promise<StoredFile[]> {

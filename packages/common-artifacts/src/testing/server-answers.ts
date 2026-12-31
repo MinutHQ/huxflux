@@ -6,7 +6,7 @@ export interface Description {
   api: string
   features: string[]
   auth: string[]
-  limits: Record<"fileBytes" | "versionBytes" | "files" | "manifestBytes", number>
+  limits: Record<"fileBytes" | "versionBytes" | "files" | "manifestBytes", number> & { recordBytes?: number; records?: number }
 }
 
 export interface Named {

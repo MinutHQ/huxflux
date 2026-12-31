@@ -1,5 +1,6 @@
 import { sha256 } from "../../format/sha256.ts"
 import type { CommentRow } from "../comment-store.ts"
+import type { RecordRow } from "../record-store.ts"
 import type { Artifact } from "../gate.ts"
 import type { Action, Agent, Author, Person, Viewer } from "../people.ts"
 import { agreed } from "../rights.ts"
@@ -100,6 +101,23 @@ export class Others {
       ...(editedAt && { editedAt: editedAt.toISOString() }),
       resolved,
     }
+  }
+
+  /** A page gets it as well, so there are no pictures. They would tell their server who is looking. */
+  record(artifactId: string, { id, value, by, changedBy, rev, createdAt }: RecordRow) {
+    return {
+      id, value,
+      by: this.#plainBy(artifactId, by),
+      ...(changedBy && { changedBy: this.#plainBy(artifactId, changedBy) }),
+      rev,
+      createdAt: createdAt.toISOString(),
+    }
+  }
+
+  #plainBy(artifactId: string, by: Author) {
+    const { person, agent } = this.by(artifactId, by)
+    const plain = <Named extends { avatar?: string }>({ avatar: _, ...rest }: Named) => rest
+    return { ...(person && { person: plain(person) }), ...(agent && { agent: plain(agent) }) }
   }
 
   space({ id, name, canPush }: Space) {

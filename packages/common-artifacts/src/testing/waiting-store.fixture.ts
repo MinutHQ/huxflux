@@ -1,14 +1,14 @@
 import { isDeepStrictEqual } from "node:util"
 
-import type { ArtifactStore, CommentStore } from "../server/index.ts"
+import type { ArtifactStore, CommentStore, RecordStore } from "../server/index.ts"
 import { MemoryStore, type MemorySpace } from "./index.ts"
 import { emptyState, type MemoryState } from "./memory-state.ts"
 
-type Store = ArtifactStore & CommentStore
+type Store = ArtifactStore & CommentStore & Omit<RecordStore, "whenRecordsChange">
 export type StoreFunction = keyof Store
 
 const pause = () => new Promise<void>((resolve) => setImmediate(resolve))
-const TABLES = ["artifacts", "deleted", "keys", "files", "comments"] as const
+const TABLES = ["artifacts", "deleted", "keys", "files", "comments", "records", "recordPositions"] as const
 
 /** Writes the rows that a call has changed, without looking whether someone else did the same. */
 function writeRows(before: MemoryState, now: MemoryState, live: MemoryState): void {

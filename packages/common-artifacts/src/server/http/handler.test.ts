@@ -218,8 +218,8 @@ describe("answers", () => {
   it("say what the home can do", async () => {
     const answer = await handler(new Request("https://memory.example/.well-known/common-artifacts"))
     expect(await bodyOf(answer)).toEqual({
-      versions: [1], name: "Memory", api: "https://memory.example/common-artifacts/v1", features: ["push", "comments", "public"],
-      auth: ["token"], limits: { fileBytes: 50 << 20, versionBytes: 50 << 20, files: 500, manifestBytes: 1 << 20 },
+      versions: [1], name: "Memory", api: "https://memory.example/common-artifacts/v1", features: ["push", "comments", "data", "public"],
+      auth: ["token"], limits: { fileBytes: 50 << 20, versionBytes: 50 << 20, files: 500, manifestBytes: 1 << 20, recordBytes: 1 << 16, records: 10_000 },
     })
   })
 
@@ -236,6 +236,29 @@ describe("answers", () => {
     expect(await codeOf(await send("DELETE", `artifacts/${id}/comments/${comment.id}`, { token: "reader" }))).toEqual([403, "not_allowed"])
     handler = createHandler({ ...parts.host, offers: { push: true, public: true } })
     expect(await codeOf(await send("GET", `artifacts/${id}/comments`))).toEqual([404, "not_found"])
+  })
+
+  it("have saved data without pictures, and only if the home offers it", async () => {
+    const avatar = "https://pictures.example/1.png"
+    start({ tokens: { ada: { ...tokens.ada, person: { ...adaHerself, avatar } }, reader: tokens.reader } })
+    const artifacts = createArtifacts(parts.host)
+    const { artifact } = await artifacts.publish(ada, { space: "team", ...page, data: { tasks: {} } })
+    const [place, headers] = [`artifacts/${artifact.id}/data/tasks`, { "idempotency-key": "1", "if-match": '"1"' }]
+    const body = JSON.stringify({ value: "u-ada" })
+    const added = await send("POST", place, { body, headers })
+    const record = await bodyOf(added)
+    expect([added.status, record]).toEqual([201, {
+      id: record.id, value: "u-ada", by: { person: { id: expect.stringMatching(/^p_/) as string, name: "Ada" } }, rev: 1,
+      createdAt: "2027-01-04T09:30:00.000Z",
+    }])
+    expect((await send("PUT", `${place}/${record.id}`, { body, headers })).status).toBe(200)
+    expect(await codeOf(await send("PUT", `${place}/${record.id}`, { body, headers: { "if-match": "*" } }))).toEqual([400, "invalid"])
+    expect(await codeOf(await send("GET", `${place}/changes?after=0&wait=soon`))).toEqual([400, "invalid"])
+    for (const [method, path] of [["POST", place], ["PUT", `${place}/${record.id}`], ["DELETE", `${place}/${record.id}`]] as const) {
+      expect(await codeOf(await send(method, path, { body, headers, token: "reader" }))).toEqual([403, "not_allowed"])
+    }
+    handler = createHandler({ ...parts.host, offers: { push: true, public: true } })
+    expect(await codeOf(await send("GET", place))).toEqual([404, "not_found"])
   })
 
   it("have a tag that changes with the access", async () => {

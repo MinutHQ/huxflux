@@ -1,49 +1,10 @@
-import { ArtifactError } from "../../errors.ts"
-import type { Artifacts } from "../artifacts.ts"
 import type { Destination } from "../../publication.ts"
-import type { Place } from "../comment-store.ts"
 import type { HttpHost } from "../host.ts"
-import type { Action, Caller, Viewer } from "../people.ts"
-import type { Page } from "../store.ts"
 import { empty, fileAnswer, json, manifestAnswer, taggedJson } from "./answers.ts"
 import { fieldsOf, listField, sizeOf, textField } from "./body.ts"
-import type { Others } from "./others.ts"
-
-export interface Exchange<Context, Who> {
-  request: Request
-  query: URLSearchParams
-  host: HttpHost<Context>
-  artifacts: Artifacts<Context>
-  others: Others
-  caller: Who
-  scopes: Action[]
-}
-
-type Run<Context, Who> = (exchange: Exchange<Context, Who>, ...ids: [string, string]) => Promise<Response>
-
-interface Shape {
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
-  /** `*` is an ID. */
-  path: string
-  scope: Action
-}
-
-export type Route<Context> = Shape &
-  ({ isPublic: true; run: Run<Context, Viewer<Context>> } | { isPublic: false; run: Run<Context, Caller<Context>> })
-
-const keyOf = (request: Request): string => {
-  const key = request.headers.get("idempotency-key")
-  if (key === null) throw new ArtifactError("invalid", "Idempotency-Key: is missing")
-  return key
-}
-
-const listed = <From, To>({ items, next }: Page<From>, toOther: (item: From) => To) =>
-  json({ items: items.map(toOther), ...(next !== undefined && { next }) })
-
-const pageOf = (query: URLSearchParams) => {
-  const cursor = query.get("cursor")
-  return cursor === null ? {} : { cursor }
-}
+import { commenting } from "./comment-routes.ts"
+import { saving } from "./record-routes.ts"
+import { keyOf, listed, pageOf, type Route } from "./route.ts"
 
 /** JSON can write one letter with up to six. */
 const mostOfManifest = (host: HttpHost) => host.limits.manifestBytes * 6 + 10_000
@@ -153,59 +114,14 @@ function pushing<Context>(): Route<Context>[] {
   ]
 }
 
-/** Enough for the longest comment, however it's written. */
-const MOST_OF_COMMENT = 100_000
-
-function commenting<Context>(): Route<Context>[] {
-  return [
-    {
-      method: "GET", path: "artifacts/*/comments", scope: "read", isPublic: false,
-      run: async ({ artifacts, others, caller, query }, id) =>
-        listed(await artifacts.listComments(caller, id, pageOf(query)), (comment) => others.comment(id, comment)),
-    },
-    {
-      method: "POST", path: "artifacts/*/comments", scope: "comment", isPublic: false,
-      run: async ({ artifacts, others, caller, request }, id) => {
-        const key = keyOf(request)
-        const fields = await fieldsOf(request, MOST_OF_COMMENT)
-        // Everything in it is checked before it's saved.
-        const place = fields.place as Place | null | undefined
-        const input = { version: textField(fields, "version"), text: textField(fields, "text"), ...(place != null && { place }), key }
-        const { result, comment } = await artifacts.addComment(caller, id, input)
-        return json(others.comment(id, comment), result === "created" ? 201 : 200)
-      },
-    },
-    {
-      method: "PATCH", path: "artifacts/*/comments/*", scope: "comment", isPublic: false,
-      run: async ({ artifacts, others, caller, request }, id, commentId) => {
-        const fields = await fieldsOf(request, MOST_OF_COMMENT)
-        const { resolved } = fields
-        if (resolved !== undefined && typeof resolved !== "boolean") {
-          throw new ArtifactError("invalid", "resolved: must be true or false")
-        }
-        const change = {
-          ...(fields.text !== undefined && { text: textField(fields, "text") }),
-          ...(resolved !== undefined && { resolved }),
-        }
-        return json(others.comment(id, await artifacts.changeComment(caller, id, commentId, change)))
-      },
-    },
-    {
-      method: "DELETE", path: "artifacts/*/comments/*", scope: "comment", isPublic: false,
-      run: async ({ artifacts, caller }, id, commentId) => {
-        await artifacts.deleteComment(caller, id, commentId)
-        return empty()
-      },
-    },
-  ]
-}
-
 export const hasComments = ({ comments, offers }: HttpHost): boolean => comments !== undefined && offers.comments === true
+export const hasData = ({ data, offers }: HttpHost): boolean => data !== undefined && offers.data === true
 
 export const routesOf = <Context>(host: HttpHost<Context>): Route<Context>[] => [
   ...reading<Context>(),
   ...(host.offers.push ? pushing<Context>() : []),
   ...(host.comments && host.offers.comments ? commenting<Context>() : []),
+  ...(host.data && host.offers.data ? saving<Context>(host) : []),
 ]
 
 /** Finds the route and its IDs. `path` is what comes behind the address of the API. */
@@ -216,8 +132,8 @@ export function matching<Context>(routes: Route<Context>[], method: string, path
     if (route.method !== (method === "HEAD" ? "GET" : method) || wanted.length !== parts.length) continue
     if (!wanted.every((part, index) => part === "*" || part === parts[index])) continue
     try {
-      const [first = "", second = ""] = parts.filter((_, index) => wanted[index] === "*").map(decodeURIComponent)
-      return { route, ids: [first, second] as [string, string] }
+      const [first = "", second = "", third = ""] = parts.filter((_, index) => wanted[index] === "*").map(decodeURIComponent)
+      return { route, ids: [first, second, third] as [string, string, string] }
     } catch {
       return null
     }

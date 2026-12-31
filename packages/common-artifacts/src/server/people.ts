@@ -30,6 +30,8 @@ interface CallerBase<Context> {
   person: Person
   /** The system that the request came from. Missing if your own code calls a function. */
   system?: System
+  /** What the token allows. It limits the access further. Missing if your own code calls a function. */
+  scopes?: Action[]
   /**
    * Yours, such as the customer or the conversation that the request belongs to. The SDK passes it on to every
    * function of the store that gets a caller. It never reads it, writes it to a log, or sends it anywhere.

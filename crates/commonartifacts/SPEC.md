@@ -302,11 +302,16 @@ The name of a collection has 1 to 64 characters: letters from `a` to `z` or `A` 
 |---|---|
 | `GET /artifacts/{id}/data/{collection}` | Lists records, the oldest first. The first page also has `after`, to go on with `changes`. |
 | `GET …/{collection}/changes?after=…` | What was added, changed or removed since, with the next `after`. With `wait=30` it answers as soon as there is something, or after so many seconds. The answer is `{ "changed": [records], "removed": [IDs], "after" }`. |
-| `POST …/{collection}` | Adds one. Needs an `Idempotency-Key`, which is remembered as long as the record. |
-| `PUT …/{collection}/{record}` | Changes it. `If-Match` **must** have its `rev`, otherwise the answer is `conflict`. |
+| `POST …/{collection}` | Adds one, with `{ "value" }`. Needs an `Idempotency-Key`, which is remembered as long as the record. |
+| `PUT …/{collection}/{record}` | Changes it, with `{ "value" }`. `If-Match` **must** have its `rev`. With another one the answer is `conflict`, and without any `invalid`. |
 | `DELETE …/{collection}/{record}` | Removes it |
 
-If changes are older than the home remembers, it says `gone`, and the client loads the list again.
+- If changes are older than the home remembers, it says `gone`, and the client loads the list again. An `after` that isn't one is `invalid`.
+- `changes` has each record once, as it is now. The home **may** answer sooner than `wait` says, also with nothing.
+- The key belongs to one person in one collection. A new record is `201`, and the same one again `200`. With another value the answer is `invalid`, also for an agent whose person has used the key for something that the agent can't see.
+- The first two need the scope `artifacts:read`, and the others `artifacts:use`. **Nobody gets records without signing in,** also not those of a public artifact.
+- What a token doesn't allow counts as missing: with only `use`, someone who may `write` sees no more than others.
+- A home **may** refuse a value with more than 100 levels as `invalid`.
 
 ### 5.4 From the page
 
@@ -336,13 +341,14 @@ parent.postMessage({ jsonrpc: "2.0", id: 2, method: "artifacts/data/add",
 { "jsonrpc": "2.0", "id": 2, "error": { "code": -32000, "message": "…", "data": { "code": "declined" } } }
 ```
 
-- `artifacts/start` comes first. **If nothing answers within two seconds, the page goes on without data.**
+- `artifacts/start` comes first, and other requests before it are `invalid`. **If nothing answers within two seconds, the page goes on without data.**
 - `key` is the `Idempotency-Key`. The page uses the same one when it tries again.
 - `error.data.code` is one from [Errors](#errors), or `declined` if the person said no, or `unavailable` if the home can't be reached.
+- The app tells every change since the first page of the last list, so nothing is lost between `list` and `follow`.
 - `me.id` is the one from `by.person`. `me.name` is only there once the person has agreed to add something.
 - The app **must** check that a message comes from the frame of this artifact, and the page that it comes from `parent`.
 - The app **must** answer only for the artifact that is open, and only for its collections.
-- **A page can't write in someone's name unnoticed.** For an artifact made elsewhere, the app asks before the first record is added, and says what the home will show to others.
+- **A page can't write in someone's name unnoticed.** For an artifact made elsewhere, the app asks before the page adds, changes or removes a record for the first time, and says what the home will show to others. After a no, it **should not** ask again until the person opens the page again.
 - A page **must** also open without data: in an export, in a client without this feature, or without a connection.
 
 ### 5.5 What doesn't move

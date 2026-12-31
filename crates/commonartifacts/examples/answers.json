@@ -47,6 +47,12 @@
     },
     {
       "request": "POST /artifacts/{id}/comments",
+      "if": "it was added",
+      "status": 201
+    },
+    {
+      "request": "POST /artifacts/{id}/comments",
+      "if": "the key was used before",
       "status": 200
     },
     {
@@ -59,6 +65,12 @@
     },
     {
       "request": "POST /artifacts/{id}/data/{collection}",
+      "if": "it was added",
+      "status": 201
+    },
+    {
+      "request": "POST /artifacts/{id}/data/{collection}",
+      "if": "the key was used before",
       "status": 200
     },
     {

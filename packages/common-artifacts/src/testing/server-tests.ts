@@ -5,6 +5,7 @@ import { comments } from "./server-comments.ts"
 import { ServerKit, type ServerUnderTest } from "./server-kit.ts"
 import { deleting, pushing } from "./server-pushing.ts"
 import { races } from "./server-races.ts"
+import { records } from "./server-records.ts"
 import { connecting, reading } from "./server-reading.ts"
 import { NEEDS, type Need } from "./server-rules.ts"
 
@@ -26,12 +27,13 @@ export async function serverTests(server: ServerUnderTest): Promise<HostTest[]> 
     push: description.features.includes("push"),
     public: description.features.includes("public"),
     comments: description.features.includes("comments"),
+    data: description.features.includes("data"),
     oauth: description.auth.includes("oauth"),
     someoneElse: server.someoneElse !== undefined,
     share: server.share !== undefined,
     makePublic: server.makePublic !== undefined,
   }
-  const rules = { ...connecting, ...reading, ...pushing, ...deleting, ...people, ...agents, ...anyone, ...comments, ...races }
+  const rules = { ...connecting, ...reading, ...pushing, ...deleting, ...people, ...agents, ...anyone, ...comments, ...records, ...races }
   return Object.entries(rules).map(([name, { needs = [], run }]) => {
     const missing = needs.find((need) => !has[need])
     return {

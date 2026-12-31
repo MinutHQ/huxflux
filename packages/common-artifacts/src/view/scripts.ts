@@ -15,7 +15,11 @@ document.currentScript.remove()})()</script>`
 /** Runs in the outer page. Passes on only what the two sides may say to each other. */
 export const RELAY = `const frame=document.querySelector("iframe")
 addEventListener("message",({source,data})=>{
-if(source!==frame.contentWindow||!data)return
+if(!data||parent===window)return
+const isRpc=data.jsonrpc==="2.0"
+if(source===parent&&isRpc)frame.contentWindow.postMessage(data,"*")
+if(source!==frame.contentWindow)return
+if(isRpc&&String(data.method).startsWith("artifacts/"))parent.postMessage(data,"*")
 if(data.type==="${BLOCKED}")parent.postMessage({type:data.type,why:String(data.why),address:String(data.address)},"*")
 if(data.type==="${PROBED}")parent.postMessage({type:data.type,found:data.found},"*")})
 addEventListener("securitypolicyviolation",({blockedURI})=>parent.postMessage({type:"${BLOCKED}",why:"left",address:blockedURI},"*"))`

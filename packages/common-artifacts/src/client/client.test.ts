@@ -13,8 +13,8 @@ beforeEach(async () => {
 
 it("finds a home, and shows who one is there", async () => {
   expect(await net.home()).toEqual({
-    address: HOME, name: "Memory", api: `${HOME}/common-artifacts/v1/`, features: ["push", "comments", "public"], auth: ["token"],
-    limits: { fileBytes: 50 << 20, versionBytes: 50 << 20, files: 500, manifestBytes: 1 << 20 },
+    address: HOME, name: "Memory", api: `${HOME}/common-artifacts/v1/`, features: ["push", "comments", "data", "public"], auth: ["token"],
+    limits: { fileBytes: 50 << 20, versionBytes: 50 << 20, files: 500, manifestBytes: 1 << 20, recordBytes: 1 << 16, records: 10_000 },
   })
   expect(net.seen.map(({ token }) => token)).toEqual([null, null])
   expect((await client.me()).name).toBe("Someone")

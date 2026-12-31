@@ -2,6 +2,7 @@ import type { Limits } from "../limits.ts"
 import type { CommentStore } from "./comment-store.ts"
 import type { FileStore } from "./files.ts"
 import type { Action, Person, System } from "./people.ts"
+import type { RecordStore } from "./record-store.ts"
 import type { ArtifactRow, ArtifactStore } from "./store.ts"
 
 /** What a system gives to the SDK so that it can be a home for artifacts. */
@@ -10,6 +11,8 @@ export interface ArtifactHost<Context = unknown> {
   files: FileStore
   /** Leave it out if you have no comments. */
   comments?: CommentStore<Context>
+  /** Leave it out if pages can't save anything. */
+  data?: RecordStore<Context>
   limits: Limits
   /**
    * At least 32 random characters, for the IDs of people and agents that others see. If it changes, those IDs change.
@@ -51,5 +54,5 @@ export interface HttpHost<Context = unknown> extends ArtifactHost<Context> {
   /** Tokens that people make in your settings, and OAuth with the address of its protected resource metadata. */
   auth: { token: boolean; oauth?: { resourceMetadata: string } }
   /** What other systems can do beyond reading. Your own code can always do everything. */
-  offers: { push: boolean; public: boolean; comments?: boolean }
+  offers: { push: boolean; public: boolean; comments?: boolean; data?: boolean }
 }

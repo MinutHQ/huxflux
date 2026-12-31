@@ -5,7 +5,9 @@ import type { Action } from "../people.ts"
 import { json, problem } from "./answers.ts"
 import { askingFor, challenge, type Asking } from "./caller.ts"
 import { Others } from "./others.ts"
-import { hasComments, matching, routesOf, type Route } from "./routes.ts"
+import { recordLimits } from "../../limits.ts"
+import type { Route } from "./route.ts"
+import { hasComments, hasData, matching, routesOf } from "./routes.ts"
 
 const WELL_KNOWN = "/.well-known/common-artifacts"
 
@@ -16,9 +18,9 @@ function description(host: HttpHost) {
     versions: [1],
     name,
     api,
-    features: [...(offers.push ? ["push"] : []), ...(hasComments(host) ? ["comments"] : []), ...(offers.public ? ["public"] : [])],
+    features: [...(offers.push ? ["push"] : []), ...(hasComments(host) ? ["comments"] : []), ...(hasData(host) ? ["data"] : []), ...(offers.public ? ["public"] : [])],
     auth: [...(auth.oauth ? ["oauth"] : []), ...(auth.token ? ["token"] : [])],
-    limits: { fileBytes, versionBytes, files, manifestBytes },
+    limits: { fileBytes, versionBytes, files, manifestBytes, ...(hasData(host) && recordLimits(limits)) },
   }
 }
 

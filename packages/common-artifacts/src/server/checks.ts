@@ -66,6 +66,27 @@ export function checkedPlace(place: unknown): Place | undefined {
   throw new ArtifactError("invalid", "place: must be inside of the page, in shares from 0 to 1")
 }
 
+const DEEPEST = 100
+
+function isTooDeep(value: unknown): boolean {
+  let level: unknown[] = [value]
+  for (let depth = 0; depth <= DEEPEST; depth++) {
+    level = level.flatMap((one) => (typeof one === "object" && one !== null ? Object.values(one) : []))
+    if (level.length === 0) return false
+  }
+  return true
+}
+
+/** Returns it as JSON. */
+export function checkedValue(value: unknown, most: number): string {
+  if (isTooDeep(value)) throw new ArtifactError("invalid", `value: must have at most ${DEEPEST} levels`)
+  const written = JSON.stringify(value) as string | undefined
+  if (written === undefined) throw new ArtifactError("invalid", "value: must be JSON")
+  const size = new TextEncoder().encode(written).length
+  if (size > most) throw new ArtifactError("too_large", `value: has ${size} bytes. At most ${most} are allowed.`)
+  return written
+}
+
 export function checkedKey(key: string): string {
   if (/^[\x20-\x7e]{1,255}$/.test(key)) return key
   throw new ArtifactError("invalid", "The idempotency key must have 1 to 255 characters, all of them ASCII.")

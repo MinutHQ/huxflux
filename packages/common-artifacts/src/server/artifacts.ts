@@ -7,6 +7,8 @@ import type { ArtifactHost } from "./host.ts"
 import type { Caller, Viewer } from "./people.ts"
 import { publish } from "./publish.ts"
 import { Publishing, type NewArtifact, type NextVersion, type Saved } from "./publishing.ts"
+import type { RecordPlace, RecordRow } from "./record-store.ts"
+import { Records, type NewRecord, type RecordChange, type RecordChanges, type RecordPage } from "./records.ts"
 import { Reading, type OpenFile } from "./reading.ts"
 import type { Page, PageRequest, Space, VersionRow } from "./store.ts"
 import { Trash } from "./trash.ts"
@@ -53,6 +55,26 @@ export interface Artifacts<Context = unknown> {
   /** By whoever wrote it, and by those who may change the artifact. */
   deleteComment(caller: Caller<Context>, artifactId: string, commentId: string): Promise<void>
 
+  /** What a page has saved, the oldest first. The next five only work if the host has `data`. */
+  listRecords(caller: Caller<Context>, place: RecordPlace, page?: Partial<PageRequest>): Promise<RecordPage>
+  /**
+   * What has changed since `after`. With `waitSeconds`, it answers as soon as there is something, or after at most 50
+   * seconds. If it fails with `gone`, load the list again.
+   */
+  recordChanges(
+    caller: Caller<Context>,
+    place: RecordPlace,
+    since: { after: string; waitSeconds?: number; signal?: AbortSignal },
+  ): Promise<RecordChanges>
+  addRecord(
+    caller: Caller<Context>,
+    place: RecordPlace,
+    record: NewRecord,
+  ): Promise<{ result: "created" | "repeated"; record: RecordRow }>
+  /** Fails with `conflict` if someone else has changed it since. */
+  changeRecord(caller: Caller<Context>, place: RecordPlace, change: RecordChange): Promise<RecordRow>
+  removeRecord(caller: Caller<Context>, place: RecordPlace, recordId: string): Promise<void>
+
   /**
    * Deletes files that nothing has used for a day, and forgets artifacts that were deleted 30 days ago. Call it on a
    * schedule, such as every hour.
@@ -66,6 +88,7 @@ export function createArtifacts<Context = unknown>(host: ArtifactHost<Context>):
   const reading = new Reading(host, gate)
   const uploads = new Uploads(host, gate, trash)
   const comments = new Comments(host, gate)
+  const records = new Records(host, gate)
   const publishing = new Publishing(host, gate, trash)
   return {
     listSpaces: (caller, page) => reading.listSpaces(caller, page),
@@ -85,6 +108,11 @@ export function createArtifacts<Context = unknown>(host: ArtifactHost<Context>):
     addComment: (caller, id, comment) => comments.add(caller, id, comment),
     changeComment: (caller, id, comment, change) => comments.change(caller, id, comment, change),
     deleteComment: (caller, id, comment) => comments.delete(caller, id, comment),
+    listRecords: (caller, place, page) => records.list(caller, place, page),
+    recordChanges: (caller, place, since) => records.changes(caller, place, since),
+    addRecord: (caller, place, record) => records.add(caller, place, record),
+    changeRecord: (caller, place, change) => records.change(caller, place, change),
+    removeRecord: (caller, place, id) => records.remove(caller, place, id),
     cleanUp: () => trash.cleanUp(),
   }
 }

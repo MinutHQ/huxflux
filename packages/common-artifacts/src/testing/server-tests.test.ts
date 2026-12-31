@@ -125,6 +125,33 @@ const broken: Record<string, [test: string, server: (right: Handler, host: Host)
   "that never says that a text was edited": ["a comment is listed", withJson(({ editedAt: _, ...body }) => body)],
   "that takes any place": ["wrong comments", answering((answer, request) =>
     answer.status === 400 && request.url.endsWith("/comments") ? Response.json({}, { status: 201 }) : answer)],
+  "that ignores rev": ["20 changes of one record", (right, host) => {
+    const { store } = host
+    const change = store.changeRecord.bind(store)
+    store.changeRecord = async (caller, input) => {
+      for (let rev = 1; ; rev++) {
+        const changed = await change(caller, { ...input, rev })
+        if (changed.result !== "conflict") return changed
+      }
+    }
+    return right
+  }],
+  "that counts every vote": ["20 votes", (right, host) => {
+    const { store } = host
+    const add = store.addRecord.bind(store)
+    store.addRecord = (caller, input) => add(caller, { ...input, onePerPerson: false })
+    return right
+  }],
+  "that shows agents what people entered": ["a page only gets", asking((request) =>
+    request.method === "GET" ? withHeader(request, "common-artifacts-for", "person") : request)],
+  "that opens old records": ["a new version can't show", (right, host) => {
+    const { store } = host
+    const add = store.addRecord.bind(store)
+    store.addRecord = (caller, input) => add(caller, { ...input, record: { ...input.record, isPrivate: false } })
+    return right
+  }],
+  "that never says what was removed": ["a record is listed", withJson((body) => ("removed" in body ? { ...body, removed: [] } : body))],
+  "without a start for changes": ["waiting for changes", withJson(({ after: _, ...body }) => body)],
   "that shows comments to anyone": ["without signing in, there", asking((request) =>
     request.headers.has("authorization") ? request : withHeader(request, "authorization", "Bearer ada"))],
   "that shows private artifacts to anyone": ["without signing in, only what is public", asking((request) =>

@@ -23,8 +23,8 @@ function agentName(request: Request): string | undefined {
 }
 
 function callerOf<Context>(request: Request, signIn: SignIn<Context>): Caller<Context> {
-  const { person, system } = signIn
-  const base = { person, system, ...("context" in signIn && { context: signIn.context as Context }) }
+  const { person, system, scopes } = signIn
+  const base = { person, system, scopes, ...("context" in signIn && { context: signIn.context as Context }) }
   const audience = request.headers.get("common-artifacts-for") ?? "agent"
   if (audience === "person") return { ...base, actingAs: "person" }
   if (audience !== "agent") throw new ArtifactError("invalid", 'Common-Artifacts-For: must be "person" or "agent"')

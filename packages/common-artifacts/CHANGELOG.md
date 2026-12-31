@@ -10,6 +10,13 @@ The first version: `client`, `format`, `server`, `testing` and `view`.
 
 For those who already build on it. The commit named here is the last one without the change.
 
+After `95a72ea`:
+
+- New: saved data of pages. Add `data` to your host and to `offers`. `hostTests` has the option `data`, `serverTests` checks it if the server has it, the client has `data`, and `answerPage` in `view` lets a page use it. Nothing changes for a host without it.
+- The outer page has a new script, and so another header. Send the ones that `outerPage` returns.
+- `caller.scopes` says what the token allows, and is there for each request over HTTP. Access is limited to it.
+- `cleanUp` also forgets removed records after 30 days.
+
 After `965c625`:
 
 - New: comments. Add `comments` to your host and to `offers`. `hostTests` has the option `comments`, `serverTests` checks them if the server has them, and the client has `comments`. Nothing changes for a host without them.

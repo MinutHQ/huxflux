@@ -2,6 +2,7 @@ import { sha256 } from "../format/sha256.ts"
 import type { CommentStore } from "../server/comment-store.ts"
 import type { FileRef, FileStore, StoredFile } from "../server/files.ts"
 import type { Action, Caller } from "../server/people.ts"
+import type { RecordStore } from "../server/record-store.ts"
 import { authorOf } from "../server/rights.ts"
 import type { ArtifactRow, ArtifactStore, NewVersion, Space } from "../server/store.ts"
 
@@ -11,6 +12,8 @@ export interface HostUnderTest<Context = unknown> {
   files: FileStore
   /** For the option `comments`. */
   comments?: CommentStore<Context>
+  /** For the option `data`. */
+  data?: RecordStore<Context>
   /** The ID of a space where both people may create artifacts. */
   space: string
   /**

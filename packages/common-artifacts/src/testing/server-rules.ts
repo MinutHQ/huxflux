@@ -5,6 +5,7 @@ export const NEEDS = {
   push: 'The server doesn\'t offer "push".',
   public: 'The server doesn\'t offer "public".',
   comments: 'The server doesn\'t offer "comments".',
+  data: 'The server doesn\'t offer "data".',
   oauth: 'The server doesn\'t offer "oauth".',
   someoneElse: "There is no second person.",
   share: "The tests got no function to share an artifact.",

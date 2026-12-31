@@ -46,6 +46,7 @@ export class Trash<Context> {
       if (files.length < BATCH || fresh.length === 0) break
     }
     await this.#host.store.forgetDeletedArtifacts(new Date(now - 30 * DAY))
+    await this.#host.data?.forgetRemovedRecords(new Date(now - 30 * DAY))
     return { deletedFiles }
   }
 }

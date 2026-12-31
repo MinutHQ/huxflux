@@ -115,7 +115,7 @@ async fn another_harness_has_its_own_and_runs_no_old_ones() {
     })
     .await;
     let agent = machine.agent().await;
-    run(&machine, agent, "/review").await;
+    run(&machine, agent, "/review @/etc/x").await;
     machine.outcome(agent).await;
     let change = move |tx: &mut huxflux_store::Tx<'_>| {
         change_harness(tx, Caller::User, agent, "other", BTreeMap::new())
@@ -124,7 +124,10 @@ async fn another_harness_has_its_own_and_runs_no_old_ones() {
     machine.say(agent, "before").await;
     assert_eq!(machine.outcome(agent).await, finished());
     let read = machine.texts(agent).await.pop().unwrap();
-    assert!(read.starts_with("Earlier in this conversation") && read.contains("User:\n/review"), "{read}");
+    assert!(
+        read.starts_with("Earlier in this conversation") && read.contains("User:\n/review @ /etc/x"),
+        "{read}"
+    );
     until_listed(&machine, agent, &["compact"]).await;
     run(&machine, agent, "/review").await;
     assert_eq!(machine.outcome(agent).await, failed("command_not_found"));

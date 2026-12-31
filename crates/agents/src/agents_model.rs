@@ -149,7 +149,8 @@ pub enum Delivery {
 
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 pub struct NewMessage {
-    /// Can be empty if there are files.
+    /// `@src/main.rs`, or `@"with spaces.md"`, names something in the workspace. The agent gets its path and not its
+    /// content. If it's gone by then, it stays as it was typed. The text can be empty if there are `files`.
     pub text: String,
     /// At most 20, uploaded before.
     #[serde(default)]

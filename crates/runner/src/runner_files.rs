@@ -23,7 +23,7 @@ use tokio::{
     time::{sleep, timeout},
 };
 
-use crate::runner_commands::Setup;
+use crate::{runner_commands::Setup, runner_mentions::name_files};
 
 const PATIENCE: Duration = Duration::from_mins(1);
 /// Tries in a row that bring nothing. The pauses between them add up to about 15 seconds.
@@ -48,8 +48,14 @@ pub(crate) fn files_folder(home: &Path, workspace: WorkspaceId) -> PathBuf {
 }
 
 /// Gets the files that came with a message.
-pub(crate) async fn receive(setup: &Setup, workspace: WorkspaceId, input: Input) -> Result<Message> {
-    let mut message = Message { text: input.text, command: input.command, ..Message::default() };
+pub(crate) async fn receive(
+    setup: &Setup,
+    workspace: WorkspaceId,
+    folder: &Path,
+    input: Input,
+) -> Result<Message> {
+    let text = name_files(input.text, folder, input.command).await?;
+    let mut message = Message { text, command: input.command, ..Message::default() };
     if input.files.is_empty() {
         return Ok(message);
     }
@@ -73,7 +79,8 @@ async fn obtain(setup: &Setup, folder: &Path, file: &Attachment) -> Result<PathB
 
 /// The message of a turn, after what the harness missed of the conversation.
 pub(crate) async fn receive_first(setup: &Setup, start: &StartTurn) -> Result<Message> {
-    let mut message = receive(setup, start.workspace, start.message.clone()).await?;
+    let top = Path::new(&start.folder);
+    let mut message = receive(setup, start.workspace, top, start.message.clone()).await?;
     if start.handover {
         let Handover { text, log, files } = server(setup)?.handover(start.turn).await?;
         let folder = files_folder(&setup.home, start.workspace);
@@ -83,6 +90,7 @@ pub(crate) async fn receive_first(setup: &Setup, start: &StartTurn) -> Result<Me
         }
         let path = folder.join(format!("conversation-{}.md", start.turn));
         fs::write(&path, log).await?;
+        let text = name_files(text, top, false).await?;
         let path = path.display();
         message.before = format!(
             "Earlier in this conversation, with another agent. What its tools returned is in {path}, \

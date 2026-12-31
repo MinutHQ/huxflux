@@ -2,6 +2,7 @@ use huxflux_kernel::{Error, MachineId, RepositoryId, Result, WorkspaceId};
 use huxflux_machines::send_command;
 use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace, RepositorySource};
 use huxflux_store::Tx;
+use rusqlite::Connection;
 
 use crate::{
     workspaces_lines_store,
@@ -31,7 +32,7 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
         }
         None => base,
     };
-    let source = repository.map(|id| source(tx, machine, id)).transpose()?;
+    let source = repository.map(|id| source(tx.connection(), machine, id)).transpose()?;
     let used_folder = if direct { Some(folder_to_use(tx, machine, source.as_ref())?) } else { None };
     let line = match (repository, line) {
         (Some(repository), Some(line)) => {
@@ -68,10 +69,10 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
 }
 
 /// Where the machine finds the repository.
-pub(crate) fn source(tx: &Tx<'_>, machine: MachineId, id: RepositoryId) -> Result<RepositorySource> {
-    let known = workspaces_store::repository_by_id(tx.connection(), id)?
+pub fn source(connection: &Connection, machine: MachineId, id: RepositoryId) -> Result<RepositorySource> {
+    let known = workspaces_store::repository_by_id(connection, id)?
         .ok_or_else(|| Error::not_found("repository_not_found", "There is no such repository."))?;
-    let folder = workspaces_store::folder(tx.connection(), id, machine)?;
+    let folder = workspaces_store::folder(connection, id, machine)?;
     if known.url.is_none() && folder.is_none() {
         let text = "This repository has no address and no folder on this machine.";
         return Err(Error::conflict("repository_not_on_machine", text));

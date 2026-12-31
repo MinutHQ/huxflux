@@ -132,6 +132,10 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - Old commands in a handover are never at its start, so they don't run again.
 - A chat is named after what the command does, such as "Code review".
 
+## Files in a message
+
+A message names a file as `@src/main.rs`, or `@"with spaces.md"`. An app finds names with [`workbench`](../workbench/README.md). The transcript keeps what was typed, and the agent gets only the path. The machine looks for the file when the agent gets the message, not when it was sent.
+
 ## Going back
 
 - The user can go back to just before any message that started a turn. That message leaves the conversation too, so that it can be sent in other words.

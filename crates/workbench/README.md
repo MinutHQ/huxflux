@@ -8,13 +8,14 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 
 **Public surface:** `routes`, which need `Live` as an `Extension`.
 
-**API**, all under `/v1/workspaces/{id}`, except for `GET /v1/processes`:
+**API**, all under `/v1/workspaces/{id}`, except for those with their whole address:
 
 | Endpoint | What it does |
 |---|---|
 | `GET folder?path=` | What is in one folder. At most 2000 entries, and `left_out` says how many more there are. |
 | `GET file?path=` | A text (the first 1 MiB), an image (up to 4 MiB), or that it can't be shown |
-| `GET files?text=&limit=` | Files whose path has all the words, best first. Without the ignored ones. |
+| `GET files?text=&limit=&folders=` | Files whose path has all the words, best first. Without the ignored ones. With `folders`, also folders, which end with a slash. |
+| `GET /v1/repositories/{id}/files?machine=&base=&text=&limit=&folders=` | The same before the first message, from the copy on that machine. It can be older than the repository. Without a copy: `no_copy_on_machine`. |
 | `GET terminals`, `POST terminals` | List them, or open one |
 | `GET terminals/{terminal}/output?after=` | What it prints, as Server-Sent Events. The `id` counts bytes, so a client continues where it was. |
 | `POST terminals/{terminal}/input`, `…/size` | Type, or say how large it is shown |

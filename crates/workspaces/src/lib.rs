@@ -37,7 +37,7 @@ pub use commands::{
     add_repository::add_repository,
     adopt_workspace::adopt_workspace,
     begin_workspace::begin_workspace,
-    create_workspace::create_workspace,
+    create_workspace::{create_workspace, source},
     forget_saved_work::{delete_saved_work, forget_old_work},
     merge_work::merge_work,
     plan_again::plan_again,

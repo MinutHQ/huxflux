@@ -117,7 +117,7 @@ impl Setup {
 pub struct Runner {
     pub(crate) tools: Arc<Tools>,
     agents: Arc<Agents>,
-    workspaces: Arc<Workspaces>,
+    pub(crate) workspaces: Arc<Workspaces>,
     asking: Arc<Asking>,
     pub(crate) terminals: Arc<Terminals>,
 }

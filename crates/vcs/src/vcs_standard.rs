@@ -184,6 +184,15 @@ pub trait VersionControl: Send + Sync + 'static {
     /// deleted, or a folder that is a repository of its own.
     async fn files(&self, workspace: &Workspace, most: usize) -> Result<Vec<String>>;
 
+    /// The files that a workspace made now would have, like `files`. Works on the repository, whose folder may hold no
+    /// files itself.
+    async fn repository_files(
+        &self,
+        repository: &Path,
+        base: Option<&str>,
+        most: usize,
+    ) -> Result<Vec<String>>;
+
     fn can(&self, capability: Capability) -> bool {
         self.describe().capabilities.contains(&capability)
     }

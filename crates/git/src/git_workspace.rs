@@ -83,6 +83,18 @@ async fn start_of(new: &NewWorkspace, is_earlier: bool) -> Result<Start> {
     }
 }
 
+/// What a workspace with this base begins with.
+pub(crate) async fn files_at_start(
+    repository: &Path,
+    base: Option<&str>,
+    most: usize,
+) -> Result<Vec<String>> {
+    let start = find_start(repository, base).await?;
+    let answer = git(repository, &["ls-tree", "-r", "-z", "--name-only", &start.commit], LOCAL).await?;
+    let paths = answer.output.split(|byte| *byte == 0).filter(|path| !path.is_empty()).take(most);
+    Ok(paths.map(|path| String::from_utf8_lossy(path).into_owned()).collect())
+}
+
 /// With work that began elsewhere. The repository has the revisions already.
 pub(crate) async fn create_with(workspace: &Workspace, new: &NewWorkspace, was: &Moment) -> Result<()> {
     if is_ready(workspace).await? {

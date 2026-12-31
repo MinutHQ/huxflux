@@ -123,10 +123,10 @@ impl Agent {
         match job {
             Job::Start { command, start, stop } => return self.start(command, *start, stop).await,
             Job::Input { command, turn, message } => match self.session_for(turn) {
-                Ok((session, workspace)) => {
+                Ok((session, workspace, folder)) => {
                     let tools = Arc::clone(&self.tools);
                     let result = Box::pin(async move {
-                        let message = receive(&tools.setup, workspace, message).await?;
+                        let message = receive(&tools.setup, workspace, &folder, message).await?;
                         match session.add(command, message).await? {
                             Added::ToThisTurn => Ok(()),
                             Added::TooLate => Err(not_running()),
@@ -137,7 +137,7 @@ impl Agent {
                 Err(error) => self.tools.reply(command, Err::<(), _>(error)).await?,
             },
             Job::Answer { command, turn, question, answer } => match self.session_for(turn) {
-                Ok((session, _)) => {
+                Ok((session, ..)) => {
                     let result = Box::pin(async move { session.answer(question, &answer).await });
                     self.request = Some(Request { command, result });
                 }
@@ -147,10 +147,10 @@ impl Agent {
         Ok(())
     }
 
-    fn session_for(&self, turn: TurnId) -> Result<(Arc<Session>, WorkspaceId)> {
+    fn session_for(&self, turn: TurnId) -> Result<(Arc<Session>, WorkspaceId, PathBuf)> {
         match (&self.turn, &self.open) {
             (Some(current), Some(open)) if current.id == turn => {
-                Ok((Arc::clone(&open.session), current.workspace))
+                Ok((Arc::clone(&open.session), current.workspace, open.folder.clone().into()))
             }
             _ => Err(not_running()),
         }

@@ -5071,6 +5071,92 @@
         }
       }
     },
+    "/v1/repositories/{id}/files": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Find files of a repository that no agent works in yet, to name them in a first message.",
+        "description": "From the copy that the machine has. Nothing is downloaded, so it can be old, or missing (`no_copy_on_machine`).",
+        "operationId": "search_before",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          },
+          {
+            "name": "machine",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "base",
+            "in": "query",
+            "description": "Where the work would start, such as a branch. Without it, at the main one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "description": "Words that the path must have, in any order.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "folders",
+            "in": "query",
+            "description": "Also folders, for a message that names one.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundFiles"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/repositories/{id}/folder": {
       "post": {
         "tags": [
@@ -6732,6 +6818,15 @@
             "schema": {
               "type": "integer",
               "minimum": 0
+            }
+          },
+          {
+            "name": "folders",
+            "in": "query",
+            "description": "Also folders, for a message that names one.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -9831,7 +9926,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The best ones first. Ignored files are left out."
+            "description": "The best ones first. Ignored files are left out. A folder ends with a slash."
           }
         }
       },
@@ -11699,7 +11794,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Can be empty if there are files."
+            "description": "`@src/main.rs`, or `@\"with spaces.md\"`, names something in the workspace. The agent gets its path and not its\ncontent. If it's gone by then, it stays as it was typed. The text can be empty if there are `files`."
           }
         }
       },

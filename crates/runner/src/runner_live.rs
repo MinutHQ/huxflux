@@ -3,11 +3,12 @@
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
     CLOSE_STREAM, CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CONNECT_SERVER, CollectFiles, CommitWork,
-    CommittedWork, FIND_FILES, FIND_SERVER, FindFiles, LEAVE_SCREEN, LIST_FOLDER, LIST_PROCESSES,
-    LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer, LiveQuestion, OPEN_TERMINAL, PUSH_WORK,
-    PushedWork, READ_FILE, READ_STREAM, READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal,
-    SAVE_WORK, STOP_PROCESS, ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, USE_SCREEN,
-    WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
+    CommittedWork, FIND_FILES, FIND_IN_REPOSITORY, FIND_SERVER, FindFiles, LEAVE_SCREEN, LIST_FOLDER,
+    LIST_PROCESSES, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer, LiveQuestion,
+    OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_STREAM, READ_TERMINAL, RESIZE_TERMINAL,
+    ReadTerminal, ResizeTerminal, SAVE_WORK, STOP_PROCESS, ServerStream, StillRunning, TAKE_SCREEN,
+    TerminalPlace, USE_SCREEN, WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath, WorkspacePlace,
+    WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -45,10 +46,13 @@ impl Runner {
                 answer(read(&self.folder(workspace).await?, &path).await?)
             }
             FIND_FILES => {
-                let FindFiles { workspace, text, limit } = content(kind, data)?;
+                let FindFiles { workspace, search } = content(kind, data)?;
                 let place = self.tools.open(workspace).await?;
-                answer(find(place.system.as_ref(), &place.workspace, &text, limit).await?)
+                answer(
+                    find(&self.workspaces.listings, place.system.as_ref(), &place.workspace, search).await?,
+                )
             }
+            FIND_IN_REPOSITORY => answer(self.workspaces.find_before(content(kind, data)?).await?),
             COLLECT_FILES => {
                 let wanted: CollectFiles = content(kind, data)?;
                 if let Some(picture) = self.tools.shots.find(&wanted)? {

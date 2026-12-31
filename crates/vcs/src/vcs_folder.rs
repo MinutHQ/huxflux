@@ -157,6 +157,16 @@ impl VersionControl for PlainFolder {
         }
         blocking(move || Ok(files(&folder, most))).await
     }
+
+    async fn repository_files(
+        &self,
+        repository: &Path,
+        _base: Option<&str>,
+        most: usize,
+    ) -> Result<Vec<String>> {
+        let folder = repository.to_owned();
+        blocking(move || Ok(files(&folder, most))).await
+    }
 }
 
 fn start(workspace: &Workspace) -> PathBuf {

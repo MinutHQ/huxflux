@@ -86,6 +86,30 @@ async fn an_app_looks_at_the_files() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_app_finds_files_before_the_first_message() {
+    let computer = Computer::new().await;
+    let _hub = computer.start(&["hub"]).await;
+    let client = computer.client().await;
+    let runner = computer.start(&["runner"]).await;
+    let machine = machine(&client).await;
+    let known = repository(&computer, &client, &machine).await;
+    let url = json!({ "name": "far", "url": "https://example.com/far.git" });
+    let far = client.post("/v1/repositories", &url).await["id"].take();
+    let path = |id: &str, rest: &str| format!("/v1/repositories/{id}/files?machine={machine}{rest}");
+    let first = path(&known, "&text=a&folders=true");
+    let (_, found) = client.send(Method::GET, &first, &Value::Null).await;
+    assert_eq!(found, json!({ "paths": ["a.txt"], "complete": true }));
+    let refused = async |path: String| client.refused(Method::GET, &path, &Value::Null).await;
+    assert_eq!(refused(path(far.as_str().unwrap(), "")).await, (404, "no_copy_on_machine".into()));
+    assert_eq!(refused(path(&known, "&base=nothing")).await, (404, "base_missing".into()));
+    let unknown = path("rep_00000000000070008000000000000000", "");
+    assert_eq!(refused(unknown).await, (404, "repository_not_found".into()));
+    drop(runner);
+    until(&client, "/v1/machines", |machines| machines[0]["connected"] == false).await;
+    assert_eq!(refused(path(&known, "")).await.1, "machine_not_connected");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_app_uses_a_terminal_and_comes_back_to_it() {
     let bench = bench().await;
     // Agents have no limits in these tests, so neither has this one.

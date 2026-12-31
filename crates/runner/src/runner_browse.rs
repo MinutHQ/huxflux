@@ -3,6 +3,7 @@
 #![expect(clippy::disallowed_methods, reason = "runs on a thread for blocking work")]
 
 use std::{
+    collections::HashSet,
     fs::{self, DirEntry, File},
     io::{self, Read},
     path::{Component, Path, PathBuf},
@@ -10,9 +11,11 @@ use std::{
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use huxflux_kernel::{Error, Result};
-use huxflux_protocol::{EntryKind, FileContent, FolderEntry, FolderList, FoundFiles, Shown};
+use huxflux_protocol::{EntryKind, FileContent, FolderEntry, FolderList, FoundFiles, Search, Shown};
 use huxflux_vcs::{VersionControl, Workspace};
 use tokio::task::spawn_blocking;
+
+use crate::runner_listings::Listings;
 
 const MOST_ENTRIES: usize = 2000;
 const LONGEST_TEXT: u64 = 1024 * 1024;
@@ -37,28 +40,65 @@ pub(crate) async fn read(top: &Path, path: &str) -> Result<FileContent> {
 }
 
 pub(crate) async fn find(
+    listings: &Listings,
     system: &dyn VersionControl,
     workspace: &Workspace,
-    text: &str,
-    limit: usize,
+    search: Search,
 ) -> Result<FoundFiles> {
-    let files = system.files(workspace, MOST_FILES).await?;
-    let (top, text) = (workspace.folder.clone(), text.to_owned());
-    spawn_blocking(move || {
-        let is_everything = files.len() < MOST_FILES;
-        let limit = limit.min(MOST_FOUND);
-        // Version control also knows files that are gone, and links that lead elsewhere.
-        let can_open = |path: &String| inside(&top, path).is_ok_and(|(_, real)| real.is_file());
-        let mut paths: Vec<_> = best(files, &text).into_iter().filter(can_open).take(limit + 1).collect();
-        let complete = is_everything && paths.len() <= limit;
-        paths.truncate(limit);
-        Ok(FoundFiles { paths, complete })
-    })
-    .await?
+    let top = workspace.folder.clone();
+    let files = listings.get((top.clone(), None), system.files(workspace, MOST_FILES)).await?;
+    // Version control also knows files that are gone, and links that lead elsewhere.
+    let can_open = move |path: &str| {
+        inside(&top, path)
+            .is_ok_and(|(_, real)| if path.ends_with('/') { real.is_dir() } else { real.is_file() })
+    };
+    Ok(spawn_blocking(move || chosen(&files, &search, can_open)).await?)
+}
+
+/// For a repository without a workspace. Its files may not be on the disk one by one, so nothing is opened.
+pub(crate) async fn find_before(
+    listings: &Listings,
+    system: &dyn VersionControl,
+    repository: &Path,
+    base: Option<&str>,
+    search: Search,
+) -> Result<FoundFiles> {
+    // Never the same as a workspace, which can be this very folder.
+    let what = (repository.to_owned(), Some(base.unwrap_or_default().to_owned()));
+    let files = listings.get(what, system.repository_files(repository, base, MOST_FILES)).await?;
+    Ok(spawn_blocking(move || chosen(&files, &search, |_| true)).await?)
+}
+
+fn chosen(files: &[String], search: &Search, can_open: impl Fn(&str) -> bool) -> FoundFiles {
+    let is_everything = files.len() < MOST_FILES;
+    let mut paths: Vec<_> = files.iter().map(String::as_str).collect();
+    if search.folders {
+        paths.extend(folders_of(files));
+    }
+    let limit = search.limit.min(MOST_FOUND);
+    let fitting = best(paths, &search.text).into_iter().filter(|path| can_open(path));
+    let mut paths: Vec<_> = fitting.take(limit + 1).map(String::from).collect();
+    let complete = is_everything && paths.len() <= limit;
+    paths.truncate(limit);
+    FoundFiles { paths, complete }
+}
+
+/// Each with a slash at its end.
+fn folders_of(files: &[String]) -> HashSet<&str> {
+    let (mut found, mut last) = (HashSet::new(), "");
+    for path in files {
+        let folder = path.rfind('/').and_then(|end| path.get(..=end)).unwrap_or_default();
+        // Neighbours in the list are often in the same one.
+        if folder != last {
+            found.extend(folder.match_indices('/').filter_map(|(end, _)| folder.get(..=end)));
+            last = folder;
+        }
+    }
+    found
 }
 
 /// The real place of the workspace, and of a path in it. Fails if a link leads out.
-fn inside(top: &Path, path: &str) -> Result<(PathBuf, PathBuf)> {
+pub(crate) fn inside(top: &Path, path: &str) -> Result<(PathBuf, PathBuf)> {
     let is_plain = Path::new(path).components().all(|part| matches!(part, Component::Normal(_)));
     if !is_plain || path.contains('\0') {
         return Err(Error::invalid(
@@ -189,18 +229,18 @@ fn image_type(start: &[u8]) -> Option<&'static str> {
 }
 
 /// Those with every word. First the ones whose own name fits the last word best, then short ones.
-fn best(files: Vec<String>, text: &str) -> Vec<String> {
+fn best<'a>(files: Vec<&'a str>, text: &str) -> Vec<&'a str> {
     let text = text.to_lowercase();
     let words: Vec<&str> = text.split_whitespace().collect();
     let last = words.last().copied().unwrap_or_default();
-    let mut found: Vec<(u8, usize, String)> = files
+    let mut found: Vec<(u8, usize, &str)> = files
         .into_iter()
         .filter_map(|path| {
             let lower = path.to_lowercase();
             if !words.iter().all(|word| lower.contains(word)) {
                 return None;
             }
-            let name = lower.rsplit('/').next().unwrap_or(&lower);
+            let name = lower.trim_end_matches('/').rsplit('/').next().unwrap_or(&lower);
             let rank = match name.find(last) {
                 Some(0) if name.len() == last.len() => 0,
                 Some(0) => 1,
@@ -221,12 +261,25 @@ mod tests {
     #[test]
     fn the_file_that_was_meant_comes_first() {
         let files = ["src/app/main.rs", "main.rs.bak/x", "src/domain.rs", "docs/Main.rs", "a/main.rsx"];
-        let found = |text| best(files.map(Into::into).into(), text);
+        let found = |text| best(files.into(), text);
         let expected = ["docs/Main.rs", "src/app/main.rs", "a/main.rsx", "src/domain.rs", "main.rs.bak/x"];
         assert_eq!(found("main.rs"), expected);
         assert_eq!(found("src MAIN"), ["src/app/main.rs", "src/domain.rs"]);
-        assert_eq!(found("nothing"), Vec::<String>::new());
+        assert_eq!(found("nothing"), [""; 0]);
         assert_eq!(found("").len(), files.len());
+    }
+
+    #[test]
+    fn folders_are_found_too_if_wanted() {
+        let files = ["src/app/main.rs", "src/app.rs", "app"].map(String::from);
+        let find = |text: &str, folders| {
+            let search = Search { text: text.into(), limit: 10, folders };
+            chosen(&files, &search, |_| true).paths
+        };
+        assert_eq!(find("app", true), ["app", "src/app/", "src/app.rs", "src/app/main.rs"]);
+        assert_eq!(find("app/", true), ["src/app/", "src/app/main.rs"]);
+        assert_eq!(find("app", false), ["app", "src/app.rs", "src/app/main.rs"]);
+        assert_eq!(find("", true), ["app", "src/", "src/app/", "src/app.rs", "src/app/main.rs"]);
     }
 
     #[test]

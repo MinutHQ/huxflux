@@ -19,7 +19,7 @@ pub fn begin_workspace(tx: &mut Tx<'_>, id: WorkspaceId) -> Result<()> {
     let Some(planned) = known.filter(|known| known.state == WorkspaceState::Planned) else { return Ok(()) };
     let prepare = PrepareWorkspace {
         workspace: id,
-        repository: planned.repository.map(|id| source(tx, planned.machine, id)).transpose()?,
+        repository: planned.repository.map(|id| source(tx.connection(), planned.machine, id)).transpose()?,
         line: planned.line.clone(),
         base: planned.base.clone(),
         from: workspaces_earlier_store::from(tx.connection(), id)?,

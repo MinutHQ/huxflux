@@ -7,18 +7,20 @@ use std::{
 
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
-    CopyFiles, FollowChanges, GatesDone, Merge, MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace,
-    RenameLine, RepositorySource, Restore, RunGates, WorkspacePrepared,
+    CopyFiles, FindInRepository, FollowChanges, FoundFiles, GatesDone, Merge, MergeDone, PrepareWorkspace,
+    ReadChanges, RemoveWorkspace, RenameLine, RepositorySource, Restore, RunGates, WorkspacePrepared,
 };
 use huxflux_vcs::{self as vcs, Capability, Merged, NewWorkspace, Revision, VersionControl, Workspace};
 use tokio::fs;
 
 use crate::{
+    runner_browse::find_before,
     runner_changes::Changes,
     runner_commands::{Tools, lock},
     runner_files::files_folder,
     runner_gates::Gates,
     runner_lines::{Followed, Lines},
+    runner_listings::Listings,
     runner_rescue::fetch_work,
     runner_store::{self, KnownWorkspace},
 };
@@ -28,6 +30,7 @@ pub(crate) struct Workspaces {
     lines: Lines,
     changes: Changes,
     gates: Gates,
+    pub(crate) listings: Listings,
     /// Version control tools fail if two of them change one repository at once.
     in_use: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
     pub(crate) changing_lines: tokio::sync::Mutex<()>,
@@ -60,6 +63,7 @@ impl Workspaces {
             lines,
             changes,
             gates: Gates::default(),
+            listings: Listings::default(),
             in_use: Mutex::default(),
             changing_lines: tokio::sync::Mutex::default(),
         }
@@ -268,6 +272,18 @@ impl Workspaces {
             return Ok(folder);
         }
         Ok(self.home("repositories").join(source.id.to_string()))
+    }
+
+    /// Which files a workspace would begin with. Downloads nothing, because the user is typing.
+    pub(crate) async fn find_before(&self, find: FindInRepository) -> Result<FoundFiles> {
+        let FindInRepository { repository, base, search } = find;
+        let folder = self.place(&repository).await?;
+        if !fs::try_exists(&folder).await? {
+            let text = "This machine has no copy of the repository yet. It gets one with the first message.";
+            return Err(Error::not_found("no_copy_on_machine", text));
+        }
+        let system = self.tools.systems.detect(&folder).await?;
+        find_before(&self.listings, system.as_ref(), &folder, base.as_deref(), search).await
     }
 
     async fn download(&self, folder: &Path, url: &str) -> Result<PathBuf> {

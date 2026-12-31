@@ -22,6 +22,7 @@ mod harnesses;
 mod hux;
 mod limits;
 mod lines;
+mod mentions;
 mod merge;
 mod names;
 mod processes;

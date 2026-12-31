@@ -6,11 +6,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::{Failure, Limits};
+use crate::{Failure, Limits, RepositorySource};
 
 pub const LIST_FOLDER: &str = "list_folder";
 pub const READ_FILE: &str = "read_file";
 pub const FIND_FILES: &str = "find_files";
+pub const FIND_IN_REPOSITORY: &str = "find_in_repository";
 pub const COLLECT_FILES: &str = "collect_files";
 pub const OPEN_TERMINAL: &str = "open_terminal";
 pub const LIST_TERMINALS: &str = "list_terminals";
@@ -111,14 +112,34 @@ pub enum Shown {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FindFiles {
     pub workspace: WorkspaceId,
+    #[serde(flatten)]
+    pub search: Search,
+}
+
+/// Find files that a new workspace would have. Content of `find_in_repository`. Fails with `no_copy_on_machine`
+/// rather than downloading anything.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FindInRepository {
+    pub repository: RepositorySource,
+    /// Where the workspace would start. Without it, at the main line.
+    pub base: Option<String>,
+    #[serde(flatten)]
+    pub search: Search,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Search {
     /// Words that the path must have, in any order.
     pub text: String,
     pub limit: usize,
+    /// Also folders.
+    #[serde(default)]
+    pub folders: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct FoundFiles {
-    /// The best ones first. Ignored files are left out.
+    /// The best ones first. Ignored files are left out. A folder ends with a slash.
     pub paths: Vec<String>,
     /// False if the workspace is too large to look at everything, or more fit than are listed.
     pub complete: bool,

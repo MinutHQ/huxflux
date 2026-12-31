@@ -2,8 +2,8 @@ use std::path::Path;
 
 use huxflux_kernel::{MachineId, Result, WorkspaceId};
 use huxflux_protocol::{
-    EntryKind, FIND_FILES, FileContent, FindFiles, FolderList, FoundFiles, LIST_FOLDER, READ_FILE, Shown,
-    WorkspacePath,
+    EntryKind, FIND_FILES, FileContent, FindFiles, FolderList, FoundFiles, LIST_FOLDER, READ_FILE, Search,
+    Shown, WorkspacePath,
 };
 use huxflux_workspaces::WorkspaceState;
 
@@ -44,7 +44,10 @@ impl Place {
     }
 
     async fn find(&self, text: &str, limit: usize) -> FoundFiles {
-        let content = FindFiles { workspace: self.workspace, text: text.into(), limit };
+        let content = FindFiles {
+            workspace: self.workspace,
+            search: Search { text: text.into(), limit, folders: false },
+        };
         self.machine.hub.live.ask(self.id, FIND_FILES, &content, SOON).await.unwrap()
     }
 

@@ -24,7 +24,7 @@ use crate::{
 /// A program that is running.
 pub(crate) struct Program {
     pub(crate) harness: String,
-    folder: String,
+    pub(crate) folder: String,
     pub(crate) session: Arc<Session>,
     pub(crate) outputs: mpsc::Receiver<Output>,
     settings: BTreeMap<String, Value>,

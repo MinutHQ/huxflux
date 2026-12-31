@@ -1,11 +1,13 @@
 use axum::{Extension, Json, extract::State};
-use huxflux_kernel::{Error, Result, WorkspaceId};
+use huxflux_kernel::{Error, MachineId, RepositoryId, Result, WorkspaceId};
 use huxflux_machines::Live;
 use huxflux_policy::Caller;
 use huxflux_protocol::{
-    FIND_FILES, FileContent, FindFiles, FolderList, FoundFiles, LIST_FOLDER, READ_FILE, WorkspacePath,
+    FIND_FILES, FIND_IN_REPOSITORY, FileContent, FindFiles, FindInRepository, FolderList, FoundFiles,
+    LIST_FOLDER, READ_FILE, WorkspacePath,
 };
 use huxflux_web::{Failed, Id, Query, Web};
+use huxflux_workspaces::source;
 use serde::Deserialize;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -15,7 +17,11 @@ const LONGEST_PATH: usize = 4096;
 const FOUND: usize = 50;
 
 pub(crate) fn routes() -> OpenApiRouter<Web> {
-    OpenApiRouter::new().routes(routes!(folder)).routes(routes!(file)).routes(routes!(search))
+    OpenApiRouter::new()
+        .routes(routes!(folder))
+        .routes(routes!(file))
+        .routes(routes!(search))
+        .routes(routes!(search_before))
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -41,6 +47,24 @@ struct Search {
     text: String,
     /// At most 200.
     limit: Option<usize>,
+    /// Also folders, for a message that names one.
+    #[serde(default)]
+    folders: bool,
+}
+
+impl Search {
+    fn checked(self) -> Result<huxflux_protocol::Search> {
+        let Self { text, limit, folders } = self;
+        Ok(huxflux_protocol::Search { text: checked(text)?, limit: limit.unwrap_or(FOUND), folders })
+    }
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Before {
+    machine: MachineId,
+    /// Where the work would start, such as a branch. Without it, at the main one.
+    base: Option<String>,
 }
 
 /// List what is in one folder of a workspace, as it is now on its machine.
@@ -83,12 +107,33 @@ async fn search(
     Extension(live): Extension<Live>,
     Extension(caller): Extension<Caller>,
     Id(id): Id<WorkspaceId>,
-    Query(Search { text, limit }): Query<Search>,
+    Query(search): Query<Search>,
 ) -> Result<Json<FoundFiles>, Failed> {
     let place = Place::find(&web, live, caller, id).await?;
     place.wake(&web).await?;
-    let content = FindFiles { workspace: id, text: checked(text)?, limit: limit.unwrap_or(FOUND) };
+    let content = FindFiles { workspace: id, search: search.checked()? };
     Ok(Json(place.ask(FIND_FILES, &content, PATIENCE).await?))
+}
+
+/// Find files of a repository that no agent works in yet, to name them in a first message.
+///
+/// From the copy that the machine has. Nothing is downloaded, so it can be old, or missing (`no_copy_on_machine`).
+#[utoipa::path(get, path = "/v1/repositories/{id}/files", tag = "workbench",
+    params(("id" = RepositoryId, Path), Before, Search), responses((status = 200, body = FoundFiles)))]
+async fn search_before(
+    State(web): State<Web>,
+    Extension(live): Extension<Live>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<RepositoryId>,
+    Query(Before { machine, base }): Query<Before>,
+    Query(search): Query<Search>,
+) -> Result<Json<FoundFiles>, Failed> {
+    caller.require_user()?;
+    let search = search.checked()?;
+    let base = base.map(checked).transpose()?;
+    let repository = web.store.read(move |connection| source(connection, machine, id)).await?;
+    let content = FindInRepository { repository, base, search };
+    Ok(Json(live.ask(machine, FIND_IN_REPOSITORY, &content, PATIENCE).await?))
 }
 
 fn checked(text: String) -> Result<String> {

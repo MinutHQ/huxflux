@@ -23,7 +23,7 @@ use crate::{
     git_rescue::{bring_back, pack, unsaved},
     git_saves::{restore, save},
     git_send::{commit, push},
-    git_workspace::{copy, create, remove, since_s, state, use_folder},
+    git_workspace::{copy, create, files_at_start, remove, since_s, state, use_folder},
 };
 
 pub struct Git;
@@ -224,6 +224,15 @@ impl VersionControl for Git {
     async fn files(&self, workspace: &Workspace, most: usize) -> Result<Vec<String>> {
         self.check(workspace).await?;
         files(&workspace.folder, most).await
+    }
+
+    async fn repository_files(
+        &self,
+        repository: &Path,
+        base: Option<&str>,
+        most: usize,
+    ) -> Result<Vec<String>> {
+        files_at_start(repository, base, most).await
     }
 
     async fn change_files(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {

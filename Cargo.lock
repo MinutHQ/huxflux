@@ -948,6 +948,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-connections"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-artifacts",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-openartifacts",
+ "huxflux-policy",
+ "huxflux-profiles",
+ "huxflux-projects",
+ "huxflux-protocol",
+ "huxflux-pulls",
+ "huxflux-sandboxes",
+ "huxflux-store",
+ "huxflux-tasks",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "jiff",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "huxflux-decisions"
 version = "0.0.0"
 dependencies = [
@@ -1092,6 +1130,7 @@ dependencies = [
  "huxflux-agents",
  "huxflux-artifacts",
  "huxflux-attention",
+ "huxflux-connections",
  "huxflux-decisions",
  "huxflux-files",
  "huxflux-github",
@@ -1828,6 +1867,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "huxflux-access",
  "huxflux-kernel",
  "huxflux-machines",

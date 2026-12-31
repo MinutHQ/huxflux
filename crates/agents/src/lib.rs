@@ -40,6 +40,7 @@ mod agents_versions;
 mod agents_versions_flow;
 mod agents_versions_http;
 mod agents_versions_store;
+mod agents_work;
 mod commands {
     pub(crate) mod answer_approval;
     pub(crate) mod answer_limit;
@@ -88,6 +89,7 @@ pub use agents_turn::TurnState;
 pub use agents_usage::{LimitChoice, USAGE_LIMIT, UsageLimit};
 pub use agents_usage_service::UsageService;
 pub use agents_versions::{Point, Version};
+pub use agents_work::{Work, WorkState, work_for};
 pub use commands::{
     answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
     cancel_message::cancel_message, change_harness::change_harness, change_repository::change_repository,

@@ -11,6 +11,7 @@ mod commands {
     pub(crate) mod turn_tools;
 }
 mod tools_added;
+mod tools_envelope;
 mod tools_http;
 mod tools_mcp;
 mod tools_model;
@@ -23,6 +24,7 @@ pub use commands::{
     prepare_call::prepare_call, save_token::save_token, set_role::set_role, turn_tools::turn_tools,
 };
 pub use tools_added::{AddedCall, AddedTool, Audience, Outside};
+pub use tools_envelope::{McpHeaders, McpRefusal, McpRequest};
 pub use tools_http::routes;
 pub use tools_model::{Definition, Role};
 pub use tools_queries::{is_on, members, role, tool_names};

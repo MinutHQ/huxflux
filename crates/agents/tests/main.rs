@@ -14,6 +14,7 @@ mod choose_for_worker;
 mod copy_agent;
 mod create_agent;
 mod fetch_file;
+mod follow_work;
 mod go_back;
 mod import_agent;
 mod lost_session;

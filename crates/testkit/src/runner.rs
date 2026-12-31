@@ -81,6 +81,19 @@ impl Runner {
         }
     }
 
+    /// The next command. Waits for as long as it takes.
+    pub async fn next(&mut self) -> RunnerCommand {
+        loop {
+            if let Some(command) = self.commands.pop_front() {
+                return command;
+            }
+            let heard = self.link.receiver.recv().await.expect("the hub closed the connection");
+            if let HubMessage::Command(command) = heard {
+                self.commands.push_back(command);
+            }
+        }
+    }
+
     /// The next command, which must be of this kind.
     pub async fn expect<T: DeserializeOwned>(&mut self, kind: &str) -> (CommandId, T) {
         while self.commands.is_empty() {

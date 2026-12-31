@@ -6,6 +6,7 @@ use huxflux_access::Attempts;
 use huxflux_agents::{AgentsListener, UsageService, is_active};
 use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
+use huxflux_connections::ConnectionsService;
 use huxflux_decisions::Deciders;
 use huxflux_files::{Files, Limits};
 use huxflux_importer::{Copies, ImporterService, Ports};
@@ -93,6 +94,7 @@ impl Hub {
             huxflux_projects::MIGRATIONS,
             huxflux_notifications::MIGRATIONS,
             huxflux_remote::MIGRATIONS,
+            huxflux_connections::MIGRATIONS,
             huxflux_importer::MIGRATIONS,
         ];
         let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
@@ -239,6 +241,7 @@ impl Hub {
             store: self.store.clone(),
             trackers: self.parts.trackers,
         });
+        let connections = ConnectionsService { store: self.store.clone() };
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
@@ -248,6 +251,7 @@ impl Hub {
             .with(placement)
             .with(trackers)
             .with(attention)
+            .with(connections)
             .with(notifications)
             .with(usage)
             .with(importer)

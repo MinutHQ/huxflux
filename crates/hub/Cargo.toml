@@ -30,6 +30,7 @@ huxflux-agents.workspace = true
 huxflux-artifacts.workspace = true
 huxflux-attention.workspace = true
 huxflux-importer.workspace = true
+huxflux-connections.workspace = true
 huxflux-decisions.workspace = true
 huxflux-files.workspace = true
 huxflux-github.workspace = true

@@ -17,6 +17,7 @@ What agents can do in Huxflux, as tools they call. The hub is a server for them 
 | `prepare_call`, `call_tool` | Runs a tool as the agent of a token |
 | `turn_tools`, `is_on` | For the feature whose tools these are, when the user doesn't want them |
 | `routes` | `/v1/mcp`, which accepts only agents' tokens |
+| `McpRequest`, `McpRefusal`, `McpHeaders` | The envelope of MCP messages, also for [outside agents](../connections) |
 
 ## Add a tool
 

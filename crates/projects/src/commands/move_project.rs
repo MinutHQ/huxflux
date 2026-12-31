@@ -6,13 +6,19 @@ use huxflux_tools::members;
 
 use crate::{
     projects_flow::{find, save},
-    projects_model::{ProjectRecord, ProjectState},
+    projects_model::{ProjectRecord, ProjectState, project_not_found},
 };
 
-/// Starts, pauses, closes or reopens a project. Closing also stops what runs. Nothing is deleted.
+/// Starts, pauses, closes or reopens a project. An outside agent can only close its own. Closing also stops what runs. Nothing is deleted.
 pub fn move_project(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, to: ProjectState) -> Result<()> {
-    caller.require_user()?;
     let project = find(tx.connection(), id)?;
+    if to == ProjectState::Closed && matches!(caller, Caller::Outside(_)) {
+        // As if one of others didn't exist, so that nothing is given away.
+        let is_own = project.created_by == caller.name();
+        is_own.then_some(()).ok_or_else(project_not_found)?;
+    } else {
+        caller.require_user()?;
+    }
     if project.state == to {
         return Ok(());
     }

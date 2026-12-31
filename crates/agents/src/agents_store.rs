@@ -8,6 +8,7 @@ use crate::{
     agents_harness_store,
     agents_model::{AgentRecord, Message, MessageState, Question, Turn},
     agents_rows::{agent_row, id_row, message_row, question_row, turn_row},
+    agents_usage::USAGE_LIMIT,
 };
 
 const AGENT: &str = "SELECT a.*, h.settings FROM agents a
@@ -99,6 +100,13 @@ pub(crate) fn newest_turn(connection: &Connection, agent: AgentId) -> Result<Opt
     let sql = "SELECT * FROM agents_turns WHERE agent = ?1 AND hidden = 0 AND copied = 0
                ORDER BY id DESC LIMIT 1";
     one(connection, sql, [agent.to_string()], turn_row)
+}
+
+/// The next turn, if it only goes on with what a usage limit interrupted in this one.
+pub(crate) fn continued_in(connection: &Connection, agent: AgentId, turn: TurnId) -> Result<Option<Turn>> {
+    let sql = "SELECT t.* FROM agents_turns t JOIN agents_messages m ON m.id = t.message
+               WHERE t.id = (SELECT min(id) FROM agents_turns WHERE agent = ?1 AND id > ?2) AND m.about = ?3";
+    one(connection, sql, [&agent.to_string(), &turn.to_string(), USAGE_LIMIT], turn_row)
 }
 
 /// Whether any turn was ever sent to a machine, so the agent knows of its folder.

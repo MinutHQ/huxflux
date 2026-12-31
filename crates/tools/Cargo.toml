@@ -18,6 +18,7 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 axum.workspace = true
+base64.workspace = true
 huxflux-access.workspace = true
 huxflux-kernel.workspace = true
 huxflux-policy.workspace = true

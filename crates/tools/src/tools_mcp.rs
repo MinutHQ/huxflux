@@ -1,141 +1,40 @@
-//! The parts of MCP that a server with only tools needs. Pure: no HTTP and no database.
+//! What our own agents ask over MCP. A server with only tools needs few methods. Pure.
 
-use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::tools_model::Told;
-
-/// Clients send it with every request.
-const VERSION: &str = "2026-07-28";
-/// Their clients open a session first. This server keeps none, so nothing is lost when it restarts.
-const OLD_VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
-
-const INVALID_JSON: i64 = -32700;
-const INVALID_REQUEST: i64 = -32600;
-const UNKNOWN_METHOD: i64 = -32601;
-const INVALID_PARAMS: i64 = -32602;
-const HEADER_MISMATCH: i64 = -32020;
-const UNSUPPORTED_VERSION: i64 = -32022;
+use crate::{
+    tools_envelope::{McpRefusal, McpRequest},
+    tools_model::Told,
+};
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum Asked {
     Discover,
-    Initialize { version: &'static str },
+    Initialize,
     Ping,
     List,
     Call { name: String, arguments: Value },
 }
 
-#[derive(Debug, PartialEq)]
-pub(crate) struct Request {
-    pub(crate) id: Value,
-    pub(crate) asked: Asked,
-    is_new: bool,
-}
-
-#[derive(Debug, PartialEq)]
-pub(crate) struct Refusal {
-    pub(crate) status: u16,
-    pub(crate) body: Value,
-}
-
-#[derive(Deserialize)]
-struct Message {
-    id: Option<Value>,
-    method: Option<String>,
-    #[serde(default)]
-    params: Value,
-}
-
-/// `None` for a message that expects no answer.
-pub(crate) fn read<'a>(
-    body: &[u8],
-    header: impl Fn(&str) -> Option<&'a str>,
-) -> Result<Option<Request>, Refusal> {
-    let refuse = |id: &Value, code, text: &str| refusal(400, id, code, text, None);
-    let value: Value =
-        serde_json::from_slice(body).map_err(|_| refuse(&Value::Null, INVALID_JSON, "This is not JSON."))?;
-    let Message { id, method, mut params } = serde_json::from_value(value)
-        .map_err(|_| refuse(&Value::Null, INVALID_REQUEST, "Send one JSON-RPC message."))?;
-    let (Some(id), Some(method)) = (id, method) else { return Ok(None) };
-
-    let version = params.pointer("/_meta/io.modelcontextprotocol~1protocolVersion").and_then(Value::as_str);
-    let is_new = version.is_some() || method == "server/discover";
-    if let Some(version) = version.filter(|version| *version != VERSION) {
-        let data = json!({ "supported": supported(), "requested": version });
-        return Err(refusal(400, &id, UNSUPPORTED_VERSION, "Unsupported protocol version", Some(data)));
-    }
-    if is_new {
-        let name = params.get("name").and_then(Value::as_str);
-        let same = |field, value: Option<&str>| header(field).is_none_or(|header| Some(header) == value);
-        let versions_fit = same("mcp-protocol-version", version.or(Some(VERSION)));
-        if !versions_fit || !same("mcp-method", Some(&method)) || !same("mcp-name", name) {
-            return Err(refuse(&id, HEADER_MISMATCH, "The headers don't fit the message."));
-        }
-    }
-    let asked = match method.as_str() {
+pub(crate) fn asked(request: &McpRequest) -> Result<Asked, McpRefusal> {
+    Ok(match request.method.as_str() {
         "server/discover" => Asked::Discover,
-        "initialize" => {
-            let wanted = params.get("protocolVersion").and_then(Value::as_str);
-            let known = OLD_VERSIONS.into_iter().find(|version| Some(*version) == wanted);
-            Asked::Initialize { version: known.unwrap_or(OLD_VERSIONS[0]) }
-        }
+        "initialize" => Asked::Initialize,
         "ping" => Asked::Ping,
         "tools/list" => Asked::List,
         "tools/call" => {
-            let Some(name) = params.get("name").and_then(Value::as_str).map(ToOwned::to_owned) else {
-                return Err(refuse(&id, INVALID_PARAMS, "Say which tool to call."));
+            let Some(name) = request.params.get("name").and_then(Value::as_str) else {
+                return Err(request.invalid("Say which tool to call."));
             };
-            let arguments = params.get_mut("arguments").map_or_else(|| json!({}), Value::take);
-            Asked::Call { name, arguments }
+            let arguments = request.params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            Asked::Call { name: name.into(), arguments }
         }
-        _ => {
-            // For an older client, 404 would mean that its session is gone.
-            let status = if is_new { 404 } else { 200 };
-            return Err(refusal(status, &id, UNKNOWN_METHOD, "Method not found", None));
-        }
-    };
-    Ok(Some(Request { id, asked, is_new }))
+        _ => return Err(request.unknown_method()),
+    })
 }
 
-impl Request {
-    pub(crate) fn unknown_tool(&self, text: &str) -> Refusal {
-        refusal(if self.is_new { 400 } else { 200 }, &self.id, INVALID_PARAMS, text, None)
-    }
-}
-
-fn refusal(status: u16, id: &Value, code: i64, text: &str, data: Option<Value>) -> Refusal {
-    let mut error = json!({ "code": code, "message": text });
-    if let (Some(data), Some(error)) = (data, error.as_object_mut()) {
-        error.insert("data".into(), data);
-    }
-    Refusal { status, body: json!({ "jsonrpc": "2.0", "id": id, "error": error }) }
-}
-
-fn supported() -> Vec<&'static str> {
-    [VERSION].into_iter().chain(OLD_VERSIONS).collect()
-}
-
-/// `result` with what every answer has.
-pub(crate) fn answer(id: &Value, mut result: Value) -> Value {
-    if let Some(fields) = result.as_object_mut() {
-        fields.insert("resultType".into(), json!("complete"));
-        let server = json!({ "name": "huxflux", "version": env!("CARGO_PKG_VERSION") });
-        if let Some(meta) = fields.entry("_meta").or_insert_with(|| json!({})).as_object_mut() {
-            meta.insert("io.modelcontextprotocol/serverInfo".into(), server);
-        }
-    }
-    json!({ "jsonrpc": "2.0", "id": id, "result": result })
-}
-
-pub(crate) fn discovered() -> Value {
-    json!({ "supportedVersions": supported(), "capabilities": { "tools": {} }, "ttlMs": 0, "cacheScope": "private" })
-}
-
-/// Has no `instructions`, because they would be added to every conversation.
-pub(crate) fn initialized(version: &str) -> Value {
-    let server = json!({ "name": "huxflux", "version": env!("CARGO_PKG_VERSION") });
-    json!({ "protocolVersion": version, "capabilities": { "tools": {} }, "serverInfo": server })
+pub(crate) fn capabilities() -> Value {
+    json!({ "tools": {} })
 }
 
 pub(crate) fn listed(tools: &[Value]) -> Value {
@@ -155,29 +54,44 @@ pub(crate) fn called(answer: &Told) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools_envelope::McpHeaders;
 
-    fn ask(
+    const VERSION: &str = "2026-07-28";
+    const INVALID_JSON: i64 = -32700;
+    const INVALID_REQUEST: i64 = -32600;
+    const UNKNOWN_METHOD: i64 = -32601;
+    const INVALID_PARAMS: i64 = -32602;
+    const HEADER_MISMATCH: i64 = -32020;
+    const UNSUPPORTED_VERSION: i64 = -32022;
+
+    fn code(refusal: &McpRefusal) -> (u16, i64) {
+        (refusal.status, refusal.body["error"]["code"].as_i64().unwrap())
+    }
+
+    fn read(
         method: &str,
         version: Option<&str>,
         mut params: Value,
         headers: &[(&str, &str)],
-    ) -> Result<Asked, (u16, i64)> {
+    ) -> Result<McpRequest, McpRefusal> {
         if let Some(version) = version {
             params["_meta"] = json!({ "io.modelcontextprotocol/protocolVersion": version });
         }
         let body = json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params }).to_string();
         let header = |name: &str| headers.iter().find(|(known, _)| *known == name).map(|(_, value)| *value);
-        match read(body.as_bytes(), header) {
-            Ok(request) => {
-                let request = request.unwrap();
-                assert_eq!(request.id, json!(7));
-                Ok(request.asked)
-            }
-            Err(refusal) => {
-                assert_eq!(refusal.body["id"], json!(7));
-                Err((refusal.status, refusal.body["error"]["code"].as_i64().unwrap()))
-            }
-        }
+        Ok(McpRequest::read(body.as_bytes(), header, McpHeaders::Checked)?.unwrap())
+    }
+
+    fn ask(
+        method: &str,
+        version: Option<&str>,
+        params: Value,
+        headers: &[(&str, &str)],
+    ) -> Result<Asked, (u16, i64)> {
+        read(method, version, params, headers).and_then(|request| asked(&request)).map_err(|refusal| {
+            assert_eq!(refusal.body["id"], json!(7));
+            code(&refusal)
+        })
     }
 
     #[test]
@@ -185,8 +99,9 @@ mod tests {
         for (wanted, given) in
             [("2025-06-18", "2025-06-18"), ("2025-11-25", "2025-11-25"), ("1999", "2025-11-25")]
         {
-            let params = json!({ "protocolVersion": wanted });
-            assert_eq!(ask("initialize", None, params, &[]), Ok(Asked::Initialize { version: given }));
+            let request = read("initialize", None, json!({ "protocolVersion": wanted }), &[]).unwrap();
+            assert_eq!(asked(&request), Ok(Asked::Initialize));
+            assert_eq!(request.initialized(&capabilities())["protocolVersion"], given);
         }
         assert_eq!(
             ask("tools/list", None, json!({}), &[("mcp-protocol-version", "2025-11-25")]),
@@ -223,14 +138,10 @@ mod tests {
 
     #[test]
     fn what_is_not_a_request_gets_no_answer_or_an_error() {
-        let nothing = |_: &str| None;
-        assert_eq!(read(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, nothing), Ok(None));
+        let open = |body: &[u8]| McpRequest::read(body, |_| None, McpHeaders::Checked);
+        assert_eq!(open(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#), Ok(None));
         for (body, code) in [("{", INVALID_JSON), ("[]", INVALID_REQUEST), ("7", INVALID_REQUEST)] {
-            assert_eq!(
-                read(body.as_bytes(), nothing).unwrap_err().body["error"]["code"],
-                json!(code),
-                "{body}"
-            );
+            assert_eq!(open(body.as_bytes()).unwrap_err().body["error"]["code"], json!(code), "{body}");
         }
     }
 }

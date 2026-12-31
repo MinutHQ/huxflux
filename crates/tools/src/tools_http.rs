@@ -18,7 +18,8 @@ use serde_json::Value;
 use crate::{
     commands::{call_added_tool::call_added_tool, call_tool::call_tool, prepare_call::prepare_call},
     tools_added::nobody_answers,
-    tools_mcp::{self, Asked, Refusal, Request},
+    tools_envelope::{McpHeaders, McpRefusal, McpRequest},
+    tools_mcp::{self, Asked},
     tools_model::{Definition, Identity, Told, explain},
     tools_queries::authenticate,
     tools_registry::Tools,
@@ -35,7 +36,7 @@ pub fn routes(tools: Arc<Tools>) -> Router<Web> {
     Router::new().route("/v1/mcp", post(serve).fallback(none))
 }
 
-impl IntoResponse for Refusal {
+impl IntoResponse for McpRefusal {
     fn into_response(self) -> Response {
         let status = StatusCode::from_u16(self.status).unwrap_or(StatusCode::BAD_REQUEST);
         (status, Json(self.body)).into_response()
@@ -48,21 +49,23 @@ async fn serve(web: Web, tools: Arc<Tools>, headers: &HeaderMap, body: &[u8]) ->
         let (tools, token) = (Arc::clone(&tools), token.clone());
         web.store.read(move |connection| described(connection, &tools, &token)).await?
     };
-    let request = match tools_mcp::read(body, |name| headers.get(name)?.to_str().ok()) {
+    let header = |name: &str| headers.get(name)?.to_str().ok();
+    let request = match McpRequest::read(body, header, McpHeaders::Checked) {
         Ok(Some(request)) => request,
         Ok(None) => return Ok(StatusCode::ACCEPTED.into_response()),
         Err(refusal) => return Ok(refusal.into_response()),
     };
-    let result = match &request.asked {
-        Asked::Discover => tools_mcp::discovered(),
-        Asked::Initialize { version } => tools_mcp::initialized(version),
-        Asked::Ping => Value::Object(serde_json::Map::new()),
-        Asked::List => tools_mcp::listed(&listed),
-        Asked::Call { name, arguments } => {
-            return call(web, tools, token, &request, name.clone(), arguments.clone()).await;
+    let result = match tools_mcp::asked(&request) {
+        Err(refusal) => return Ok(refusal.into_response()),
+        Ok(Asked::Discover) => McpRequest::discovered(&tools_mcp::capabilities()),
+        Ok(Asked::Initialize) => request.initialized(&tools_mcp::capabilities()),
+        Ok(Asked::Ping) => Value::Object(serde_json::Map::new()),
+        Ok(Asked::List) => tools_mcp::listed(&listed),
+        Ok(Asked::Call { name, arguments }) => {
+            return call(web, tools, token, &request, name, arguments).await;
         }
     };
-    Ok(Json(tools_mcp::answer(&request.id, result)).into_response())
+    Ok(Json(request.answer(result)).into_response())
 }
 
 /// The hub's own first, so that the start of a conversation stays the same when others are added.
@@ -99,7 +102,7 @@ async fn call(
     web: Web,
     tools: Arc<Tools>,
     token: String,
-    request: &Request,
+    request: &McpRequest,
     name: String,
     arguments: Value,
 ) -> Result<Response, Failed> {
@@ -107,7 +110,7 @@ async fn call(
         Ok(result) => explain(result),
         Err(error) if error.kind() == ErrorKind::Unauthenticated => return Err(error.into()),
         Err(error) if error.code() == "unknown_tool" => {
-            return Ok(request.unknown_tool(error.message()).into_response());
+            return Ok(request.invalid(error.message()).into_response());
         }
         Err(error) => {
             if error.kind() == ErrorKind::Internal {
@@ -116,5 +119,5 @@ async fn call(
             Told { text: error.message().to_owned(), is_error: true, waiting_for: None }
         }
     };
-    Ok(Json(tools_mcp::answer(&request.id, tools_mcp::called(&told))).into_response())
+    Ok(Json(request.answer(tools_mcp::called(&told))).into_response())
 }

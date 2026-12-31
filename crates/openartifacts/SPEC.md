@@ -49,7 +49,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 | `files` | Each `path` once. `sha256` is 64 lowercase hexadecimal digits. |
 | `preview` | Optional: the `path` of a small picture |
 | `network` | Hosts that the page wants to reach. A request, never a permission. |
-| `madeBy` | Optional. A claim, to be shown as one. Who really published a version is in `by`, see 4.4. |
+| `madeBy` | Optional. A claim, to be shown as one. Who really published a version is in `by`, see 4.11. |
 | `data` | Optional: what the page saves, see 5.1 |
 
 - **The version's ID is the SHA-256 of the manifest's exact bytes.** Keep and send those bytes. Reading the JSON and writing it again can change them, and then the ID is wrong.
@@ -87,7 +87,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 
 A client **must** ask again before it shows a copy that it keeps, if it can reach the home. If the person has lost access, or the version is `gone`, it deletes the copy. What an agent has already used, such as a summary in a conversation, can't be called back. Versions that were made on the client's side are its own and stay.
 
-**Seeing something doesn't mean that one's agents may see it.** Every request says for whom it is, with `Open-Artifacts-For: person` or `Open-Artifacts-For: agent`. Without it, a server **must** treat the request as one for an agent. `Open-Artifacts-Agent` can give the agent's name, in UTF-8 with percent-encoding. It is a claim by the client.
+**Seeing something doesn't mean that one's agents may see it.** Every request says for whom it is, with `Open-Artifacts-For: person` or `Open-Artifacts-For: agent`. Without it, a server **must** treat the request as one for an agent. `Open-Artifacts-Agent` can give the agent's name, in UTF-8 with percent-encoding. It is a claim by the client, and appears in `by.agent`.
 
 **An agent always acts for one person: the one who asked for the work.** Many people can share an agent, but each request has the token of the person whose work it is.
 
@@ -131,19 +131,20 @@ The most recently changed first. Without `space`, all that the person may see.
   "current": "5be1…",
   "updatedAt": "2027-01-04T09:30:00Z",
   "access": { "can": ["read", "use", "comment", "write"], "agents": ["read"], "visibleTo": "shared" },
+  "updatedBy": { "person": { "id": "p_3f", "name": "Ada" }, "agent": { "name": "Report agent" } },
   "owner": { "id": "p_3f", "name": "Ada" },
   "url": "https://agents.acme.com/a/art_71"
 }
 ```
 
-`can` is what this person may do, and `agents` what their agents may do, which is never more. `use` means working with a page: voting, filling in a form, adding an entry. It never allows changing the artifact itself, which is `write`. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. `owner` can be missing if the home has no such thing. Handing an artifact to someone else happens at its home, not over this API. The items of 4.2 look the same.
+`can` is what this person may do, and `agents` what their agents may do, which is never more. `use` means working with a page: voting, filling in a form, adding an entry. It never allows changing the artifact itself, which is `write`. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. `updatedBy` is who published the current version, in the form of `by`. `owner` can be missing if the home has no such thing. Handing an artifact to someone else happens at its home, not over this API. The items of 4.2 look the same.
 
 ### 4.4 `GET /artifacts/{id}/versions` and `/versions/{version}`
 
 The list has `{ "id", "basedOn", "by", "createdAt" }`, the newest first. One version returns the manifest's exact bytes.
 
 - **The list is a history, so an ID can be in it more than once.** Going back from B to an earlier A adds a new entry with the ID of A.
-- `by` is who published it: `{ "id": "p_3f", "name": "Ada", "agent": "Report agent" }`. The home sets it. `agent` is only there if an agent did it for this person, and clients show both, such as "Report agent, for Ada". `by` has this form everywhere.
+- `by` is who published it, as in [4.11](#411-who-did-it).
 
 **`DELETE /artifacts/{id}/versions/{version}`** needs `write`, and is for something that should never have been published, such as a password. All entries with this ID stay in the list with `"deleted": true`, and the files that only it used are deleted. The version is `gone` from then on, also for whoever pushes it again. The current version can't be deleted (`conflict`), so publish a clean one first.
 
@@ -195,6 +196,28 @@ Needs `write`. A home can ask for more, such as being its owner, and then says `
 
 There is no request for a new title: it is part of the manifest, so it comes with a new version.
 
+### 4.11 Who did it
+
+`by` has the same form on versions, comments and records. The home sets it, never the client or the page:
+
+```json
+"by": {
+  "person": { "id": "p_3f", "name": "Ada", "avatar": "https://…" },
+  "agent": { "id": "a_12", "name": "Report agent", "avatar": "https://…", "system": "Acme agents" }
+}
+```
+
+| Who did it | `by` has | A client shows |
+|---|---|---|
+| A person | `person` | Ada |
+| An agent for a person | Both | Report agent, on behalf of Ada |
+| An agent of the home that works for nobody | `agent` | Report agent |
+
+- **A client must show both if both are there,** in lists, the history, comments and records. An agent's work is never shown as if the person had done it by hand.
+- `agent.id` is there only for agents that the home knows itself. For others, the name is what their system says, and `system` is the name of that system as the person has connected it.
+- `avatar` is optional. A client gets it through its own server or keeps a copy, so that a picture doesn't tell others who is looking.
+- IDs are other ones in each artifact, so that nobody can be followed across them.
+
 ### Errors
 
 [Problem details](https://www.rfc-editor.org/rfc/rfc9457) with a `code` that doesn't change:
@@ -245,14 +268,14 @@ The manifest says what the page keeps:
 {
   "id": "rec_9",
   "value": { "choice": "blue" },
-  "by": { "id": "p_3f", "name": "Kim" },
+  "by": { "person": { "id": "p_3f", "name": "Kim" } },
   "rev": 2,
   "createdAt": "2027-01-04T09:30:00Z"
 }
 ```
 
 - `value` is any JSON, up to `limits.recordBytes`. The home doesn't interpret it.
-- `by` is set by the home, never by the page. Its `id` is another one in each artifact, so that pages can't be used to follow a person.
+- `by` and `changedBy` have the form of 4.11. A page gets no `avatar`.
 
 ### 5.3 Requests
 
@@ -297,7 +320,7 @@ parent.postMessage({ jsonrpc: "2.0", id: 2, method: "artifacts/data/add",
 - `artifacts/start` comes first. **If nothing answers within two seconds, the page goes on without data.**
 - `key` is the `Idempotency-Key`. The page uses the same one when it tries again.
 - `error.data.code` is one from [Errors](#errors), or `declined` if the person said no, or `unavailable` if the home can't be reached.
-- `me.id` is the one from `by`. `me.name` is only there once the person has agreed to add something.
+- `me.id` is the one from `by.person`. `me.name` is only there once the person has agreed to add something.
 - The app **must** check that a message comes from the frame of this artifact, and the page that it comes from `parent`.
 - The app **must** answer only for the artifact that is open, and only for its collections.
 - **A page can't write in someone's name unnoticed.** For an artifact made elsewhere, the app asks before the first record is added, and says what the home will show to others.

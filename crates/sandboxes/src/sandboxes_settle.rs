@@ -134,7 +134,7 @@ impl Settling {
             if found.iter().any(|found| found.id == one.id && found.is_running)
                 && self.rest.is_due(one).await?
             {
-                self.work.look(one).await?;
+                self.work.look(one, true).await?;
                 has_changed |= self.rest.pause(one).await?;
             }
         }
@@ -257,14 +257,14 @@ impl Settling {
             Ok(door) => door,
             Err(why) => return Ok(Seen::new(is_running, Some(why))),
         };
-        let now = self.now();
+        let (now, seen) = (self.now(), one.clone());
         let allowed = self.store.write(move |tx| allow(tx, &one, is_new, door, now)).await?;
         // The user changed it in the meantime.
         let Some(allowed) = allowed else { return Ok(Seen::same(is_running)) };
         (blueprint.token, blueprint.home, blueprint.ends_at_ms) =
             (allowed.token, allowed.home, allowed.ends_at_ms);
         let id = blueprint.id;
-        match self.work.unless_lost(id, self.kind.start(&blueprint).await).await {
+        match self.work.unless_lost(&seen, self.kind.start(&blueprint).await).await {
             Ok(()) => {
                 self.failed.clear(id);
                 let run = Run { limits: blueprint.limits, ends_at_ms: allowed.ends_at_ms };
@@ -285,7 +285,7 @@ impl Settling {
             // It is too late for that, or it was done before.
             Ok(())
         } else if self.kind.abilities().can(Ability::KeptFiles) {
-            self.work.look(&one).await
+            self.work.look(&one, self.kind.abilities().is_away()).await
         } else {
             self.work.save(&one).await
         };
@@ -304,7 +304,7 @@ impl Settling {
             }
             self.work.lose(&one, &error).await.ok();
         }
-        let stopped = self.work.unless_lost(one.id, self.kind.stop(one.id).await).await;
+        let stopped = self.work.unless_lost(&one, self.kind.stop(one.id).await).await;
         if stopped.is_err() {
             self.unstopped.insert(one.id);
         } else {

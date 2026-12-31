@@ -82,7 +82,7 @@ impl Abilities {
             (Ability::SharedLogins, "Sign in to each coding agent again in every new sandbox."),
             (
                 Ability::KeptFiles,
-                "Its files are gone when it stops. Unfinished work is saved before, to a branch or to this computer.",
+                "Its files are gone when it stops. Unfinished work is saved to this hub before.",
             ),
         ];
         all.into_iter().filter(|(ability, _)| !self.can(*ability)).map(|(_, text)| text.to_owned()).collect()

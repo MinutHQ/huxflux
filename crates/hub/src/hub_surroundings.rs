@@ -67,4 +67,12 @@ impl Surroundings for Around {
     async fn save_work(&self, machine: MachineId) -> Result<()> {
         self.rescue.save(machine).await
     }
+
+    async fn copy_work(&self, machine: MachineId) -> Result<()> {
+        self.rescue.save_spare(machine).await
+    }
+
+    async fn settle_copies(&self, machine: MachineId, are_needed: bool) -> Result<()> {
+        self.rescue.settle_spares(machine, are_needed).await
+    }
 }

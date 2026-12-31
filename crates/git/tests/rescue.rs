@@ -1,4 +1,4 @@
-//! What would be lost with a copy of a repository, and where it goes instead.
+//! What would be lost with a copy of a repository, and the file that keeps it.
 
 use std::path::PathBuf;
 
@@ -21,8 +21,17 @@ async fn unsaved(workspace: &Workspace) -> Unsaved {
     Git.unsaved(workspace).await.unwrap()
 }
 
+/// What anyone gets who fetches from the packed file, with a way to read files in it.
+async fn unpacked(place: &Place<Git>, workspace: &Workspace, found: &Unsaved) -> Vec<String> {
+    let file = place.repository.with_file_name("work.bundle");
+    assert_eq!(Git.pack(workspace, found, &file).await.unwrap(), "bundle");
+    let from = file.to_string_lossy();
+    git(&place.repository, &["fetch", "--quiet", &from, "refs/heads/*:refs/heads/*"]).await;
+    found.pieces.iter().map(|piece| format!("huxflux/saved/{}", piece.0.split_at(16).0)).collect()
+}
+
 #[tokio::test]
-async fn unfinished_work_goes_to_a_branch_of_its_own() {
+async fn unfinished_work_fits_in_a_file() {
     let (place, _, workspace) = work().await;
     let folder = &workspace.folder;
     assert_eq!(unsaved(&workspace).await, Unsaved::default());
@@ -31,25 +40,21 @@ async fn unfinished_work_goes_to_a_branch_of_its_own() {
     let commit = commit_all(folder).await;
     assert_eq!(unsaved(&workspace).await.pieces, [Revision(commit.clone())], "committed is not saved");
     write(folder, "edit.txt", "changed").await;
-    write(folder, "new.txt", "2").await;
+    write(folder, "config/.env", "KEY=1").await;
     git(folder, &["add", "edit.txt"]).await;
     let before = (head(&workspace).await, git(folder, &["status", "--porcelain"]).await);
     let found = unsaved(&workspace).await;
     assert_eq!(found, unsaved(&workspace).await, "the same work has the same name");
 
-    let tried = Git.rescue(&workspace, &found, true).await.unwrap();
-    let branches = async || git(&place.repository, &["branch", "--format=%(refname:short)"]).await;
-    assert_eq!(branches().await, "main");
-    let sent = Git.rescue(&workspace, &found, false).await.unwrap();
-    assert_eq!((&sent, sent.lines.len()), (&tried, 1));
-    assert_eq!(Git.rescue(&workspace, &found, false).await.unwrap(), sent, "it can be repeated");
-    let there =
-        async |name: &str| git(&place.repository, &["show", &format!("{}:{name}", sent.lines[0])]).await;
-    assert_eq!((there("done.txt").await, there("new.txt").await), ("1".into(), "2".into()));
-    assert_eq!(there("edit.txt").await, "changed");
-    assert_eq!(git(&place.repository, &["rev-parse", &format!("{}~", sent.lines[0])]).await, commit);
+    let lines = unpacked(&place, &workspace, &found).await;
+    assert_eq!(lines.len(), 1);
+    let there = async |name: &str| git(&place.repository, &["show", &format!("{}:{name}", lines[0])]).await;
+    assert_eq!((there("done.txt").await, there("edit.txt").await), ("1".into(), "changed".into()));
+    assert_eq!(there("config/.env").await, "KEY=1", "nobody else sees the file");
+    assert_eq!(git(&place.repository, &["rev-parse", &format!("{}~", lines[0])]).await, commit);
     assert_eq!((head(&workspace).await, git(folder, &["status", "--porcelain"]).await), before);
-    assert_eq!(unsaved(&workspace).await, Unsaved::default(), "now it is somewhere else");
+    let names = git(folder, &["for-each-ref"]).await;
+    assert!(!names.contains("huxflux"), "the repository gets no new names: {names}");
 }
 
 #[tokio::test]
@@ -76,42 +81,11 @@ async fn nothing_is_forgotten() {
     for wanted in [left, aside] {
         assert!(found.pieces.contains(&Revision(wanted)), "{found:?}");
     }
-    let sent = Git.rescue(&workspace, &found, false).await.unwrap();
-    assert_eq!(git(&place.repository, &["show", &format!("{}:side.txt", sent.lines[0])]).await, "3");
-}
-
-#[tokio::test]
-async fn without_a_way_to_push_it_fits_in_a_file() {
-    let (place, _, workspace) = work().await;
-    let folder = &workspace.folder;
-    write(folder, "new.txt", "2").await;
-    write(folder, "config/.env", "KEY=1").await;
-    let found = unsaved(&workspace).await;
-    assert_eq!(found.secret.as_deref(), Some("config/.env"), "others may see the repository");
-    git(folder, &["remote", "set-url", "origin", "/nowhere"]).await;
-    for only_try in [true, false] {
-        let failed = Git.rescue(&workspace, &found, only_try).await.unwrap_err();
-        assert_eq!(failed.code(), "push_failed");
+    let lines = unpacked(&place, &workspace, &found).await;
+    let mut files = String::new();
+    for line in &lines {
+        files += &git(&place.repository, &["ls-tree", "--name-only", line]).await;
+        files += "\n";
     }
-    let file = place.repository.with_file_name("work.bundle");
-    assert_eq!(Git.pack(&workspace, &found, &file).await.unwrap(), "bundle");
-    let from = file.to_string_lossy();
-    git(&place.repository, &["fetch", "--quiet", &from, "refs/heads/*:refs/heads/*"]).await;
-    let line = format!("huxflux/saved/{}", found.pieces[0].0.split_at(16).0);
-    assert_eq!(git(&place.repository, &["show", &format!("{line}:config/.env")]).await, "KEY=1");
-    let names = git(&workspace.folder, &["for-each-ref"]).await;
-    assert!(!names.contains("huxflux"), "the repository gets no new names: {names}");
-}
-
-#[tokio::test]
-async fn a_rejected_line_is_never_replaced() {
-    let (place, _, workspace) = work().await;
-    write(&workspace.folder, "new.txt", "2").await;
-    let found = unsaved(&workspace).await;
-    let line = format!("huxflux/saved/{}", found.pieces[0].0.split_at(16).0);
-    git(&place.repository, &["switch", "--quiet", "--create", &line]).await;
-    write(&place.repository, "theirs.txt", "1").await;
-    let theirs = commit_all(&place.repository).await;
-    assert!(Git.rescue(&workspace, &found, false).await.is_err());
-    assert_eq!(git(&place.repository, &["rev-parse", &line]).await, theirs);
+    assert!(files.contains("side.txt") && files.contains("left.txt"), "{files}");
 }

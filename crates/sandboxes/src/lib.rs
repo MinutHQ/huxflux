@@ -6,6 +6,7 @@ mod commands {
     pub(crate) mod remove_sandbox;
     pub(crate) mod run_sandbox;
     pub(crate) mod set_pause;
+    pub(crate) mod set_saving;
     pub(crate) mod wake_sandbox;
 }
 mod sandboxes_abilities;
@@ -16,6 +17,7 @@ mod sandboxes_model;
 mod sandboxes_queries;
 mod sandboxes_report;
 mod sandboxes_rest;
+mod sandboxes_saving;
 mod sandboxes_service;
 mod sandboxes_settle;
 mod sandboxes_steps;
@@ -29,6 +31,7 @@ pub use commands::{
     remove_sandbox::remove_sandbox,
     run_sandbox::run_sandbox,
     set_pause::set_pause,
+    set_saving::{set_saving, set_saving_for_all},
     wake_sandbox::{note_user, wake_sandbox},
 };
 pub use sandboxes_http::routes;
@@ -37,6 +40,7 @@ pub use sandboxes_kind::{
 };
 pub use sandboxes_model::{Fate, KindInfo, NewSandbox, Overview, Sandbox, Stage, Unknown};
 pub use sandboxes_queries::{admitted_machines, check_fits, is_sandbox, sandboxes, unknown_sandboxes};
+pub use sandboxes_saving::{Saving, SavingChoice, saving};
 pub use sandboxes_service::SandboxesService;
 
 /// Of all events about sandboxes.
@@ -67,5 +71,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "sandboxes",
         version: 5,
         sql: include_str!("../migrations/0005_pause.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "sandboxes",
+        version: 6,
+        sql: include_str!("../migrations/0006_saving.sql"),
     },
 ];

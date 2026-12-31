@@ -123,7 +123,7 @@ Several requests can arrive before you have answered the first. Answer in any or
 | `code` | Goes into the file `code` next to them, which only its user can read. If it is `null`, the runner there still has its token |
 | `script` | Goes into the file `run.sh` next to them. Run it in the background, also after a `null` code if nothing runs yet. It ends the one before |
 
-Before a stop or a delete, the hub saves unfinished work. That can take minutes, so give the service a few more than `ends_at_ms`, and subtract them from what you say in `longest_minutes`.
+Before a stop, the hub saves unfinished work. That can take minutes, so give the service a few more than `ends_at_ms`, and subtract them from what you say in `longest_minutes`.
 
 If one runs already, change its limits and its end without ending it. If the limits can't be changed, end it.
 

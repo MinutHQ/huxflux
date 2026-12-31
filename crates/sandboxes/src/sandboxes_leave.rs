@@ -10,6 +10,7 @@ use crate::{
     sandboxes_kind::{FILES_LOST, Surroundings},
     sandboxes_model::{Sandbox, Stage},
     sandboxes_queries::save,
+    sandboxes_saving::{Saving, saving},
     sandboxes_store,
 };
 
@@ -19,7 +20,7 @@ pub(crate) struct Work {
 }
 
 impl Work {
-    /// The user deleted it. Returns whether it may go now.
+    /// The user deleted it, and wants its work saved. Returns whether it may go now.
     pub(crate) async fn leave(&self, one: &Sandbox, is_running: bool) -> Result<bool> {
         let saved =
             if one.is_saved && !is_running { Ok(()) } else { self.around.save_work(one.machine).await };
@@ -39,6 +40,9 @@ impl Work {
 
     /// Finds out early whether its work can be saved at the end. Returns whether all is well.
     pub(crate) async fn check(&self, one: &Sandbox) -> Result<bool> {
+        if !self.saving(one).await?.on_loss {
+            return Ok(true);
+        }
         let failed = self.around.can_save(one.machine).await.err();
         let is_well = failed.is_none();
         let at_risk = failed.map(|error| format!("Its work can't be saved then. {}", error.message()));
@@ -46,13 +50,31 @@ impl Work {
         Ok(is_well)
     }
 
-    /// Right before it stops, with files that stay. Later, nobody can look at them.
-    pub(crate) async fn look(&self, one: &Sandbox) -> Result<()> {
-        let is_saved = matches!(self.around.has_unsaved(one.machine).await, Ok(false));
-        self.note(one.id, move |one| Sandbox { is_saved, ..one }).await
+    async fn saving(&self, one: &Sandbox) -> Result<Saving> {
+        let choice = one.saving;
+        self.store.read(move |connection| Ok(saving(connection)?.unless(choice))).await
     }
 
+    /// Right before it stops, with files that stay. Later, nobody can look at them. A service elsewhere says only
+    /// afterwards whether it has kept them, so until then the hub has a copy of the work.
+    pub(crate) async fn look(&self, one: &Sandbox, is_away: bool) -> Result<()> {
+        let is_saved = matches!(self.around.has_unsaved(one.machine).await, Ok(false));
+        self.note(one.id, move |one| Sandbox { is_saved, ..one }).await?;
+        if is_away
+            && !is_saved
+            && self.saving(one).await?.on_loss
+            && let Err(error) = self.around.copy_work(one.machine).await
+        {
+            tracing::warn!("the work in a sandbox is only with its service while it stops: {error}");
+        }
+        Ok(())
+    }
+
+    /// Before it ends with its files, unless the user doesn't want that.
     pub(crate) async fn save(&self, one: &Sandbox) -> Result<()> {
+        if !self.saving(one).await?.on_loss {
+            return self.look(one, false).await;
+        }
         self.around.save_work(one.machine).await?;
         self.note(one.id, |one| Sandbox { is_saved: true, at_risk: None, ..one }).await
     }
@@ -64,13 +86,17 @@ impl Work {
     }
 
     /// The kind did what it should, but could not keep the files.
-    pub(crate) async fn unless_lost(&self, id: SandboxId, done: Result<()>) -> Result<()> {
-        let Err(error) = done else { return Ok(()) };
+    pub(crate) async fn unless_lost(&self, one: &Sandbox, done: Result<()>) -> Result<()> {
+        let Err(error) = done else { return self.around.settle_copies(one.machine, false).await };
         if error.code() != FILES_LOST {
             return Err(error);
         }
-        let text = format!("Work since its last stop is lost. {}", error.message());
-        self.note(id, |one| Sandbox { at_risk: Some(text), ..one }).await
+        self.around.settle_copies(one.machine, true).await?;
+        let why = error.message();
+        let text = format!(
+            "The files since its last stop are lost. {why} Unfinished work that could be saved before is on the hub."
+        );
+        self.note(one.id, |one| Sandbox { at_risk: Some(text), ..one }).await
     }
 
     async fn note(

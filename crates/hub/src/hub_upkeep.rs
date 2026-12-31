@@ -4,6 +4,7 @@ use huxflux_files::Files;
 use huxflux_kernel::{Result, Service};
 use huxflux_store::Store;
 use huxflux_web::forget_replies;
+use huxflux_workspaces::forget_old_work;
 use jiff::Timestamp;
 use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
@@ -46,6 +47,7 @@ impl Upkeep {
     async fn clean(&self, now_ms: i64) -> Result<()> {
         self.store.prune_events(now_ms - KEEP_EVENTS_MS).await?;
         self.store.write(move |tx| forget_replies(tx, now_ms - KEEP_REPLIES_MS)).await?;
+        self.store.write(move |tx| forget_old_work(tx, now_ms)).await?;
         self.files.remove_unused(&self.store, now_ms).await
     }
 }
@@ -63,7 +65,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let (store, service) = Store::open(
             &folder.path().join("hub.db"),
-            &[huxflux_web::MIGRATIONS, huxflux_files::MIGRATIONS].concat(),
+            &[huxflux_web::MIGRATIONS, huxflux_files::MIGRATIONS, huxflux_workspaces::MIGRATIONS].concat(),
         )
         .unwrap();
         let files = Files::open(&folder.path().join("files"), Limits::default()).unwrap();

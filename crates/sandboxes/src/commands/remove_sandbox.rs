@@ -7,16 +7,18 @@ use crate::{
     commands::decide_unknown::decide,
     sandboxes_model::{Fate, Sandbox, Stage},
     sandboxes_queries::save,
+    sandboxes_saving::saving,
     sandboxes_store, sandboxes_unknown_store,
 };
 
-/// Its work is saved first, unless the user has seen what is at risk and discards it.
+/// Everything in it goes too. If the user chose that a delete saves first, `discard_work` still does without.
 pub fn remove_sandbox(tx: &mut Tx<'_>, caller: Caller, id: SandboxId, discard_work: bool) -> Result<()> {
     caller.require_user()?;
     let Some(sandbox) = sandboxes_store::find(tx.connection(), id)? else {
         return remove_unknown(tx, id, discard_work);
     };
-    if discard_work || sandbox.stage == Stage::Removed {
+    let saves = saving(tx.connection())?.unless(sandbox.saving).on_delete;
+    if discard_work || !saves || sandbox.stage == Stage::Removed {
         return let_go(tx, sandbox);
     }
     let leaving = Sandbox { stage: Stage::Leaving, problem: None, at_risk: None, ..sandbox };

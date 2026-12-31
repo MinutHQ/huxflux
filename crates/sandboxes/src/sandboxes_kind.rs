@@ -131,6 +131,12 @@ pub trait Surroundings: Send + Sync {
 
     /// Brings unsaved work on this machine to where the user finds it. Fails if any of it would be lost.
     async fn save_work(&self, machine: MachineId) -> Result<()>;
+
+    /// Like `save_work`, but it is kept to itself until `settle_copies`.
+    async fn copy_work(&self, machine: MachineId) -> Result<()>;
+
+    /// Shows the copies to the user, or deletes them because the kind has kept the files.
+    async fn settle_copies(&self, machine: MachineId, are_needed: bool) -> Result<()>;
 }
 
 /// Those that this hub knows.

@@ -4816,13 +4816,44 @@
         }
       }
     },
+    "/v1/sandboxes/saving": {
+      "put": {
+        "tags": [
+          "sandboxes"
+        ],
+        "summary": "Choose what happens to unfinished work in all sandboxes that have no choice of their own.",
+        "operationId": "choose_saving_for_all",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxSaving"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sandboxes/{id}": {
       "delete": {
         "tags": [
           "sandboxes"
         ],
-        "summary": "Delete a sandbox with everything in it. It is listed until nothing of it is left.",
-        "description": "Unfinished work is saved first, or else `at_risk` says why it stays. An unknown one goes only with `discard_work`.",
+        "summary": "Delete a sandbox with everything in it. It is listed until nothing of it is left.\nIf the user chose that a delete saves first, `at_risk` says why it stays when that fails. An unknown one needs\n`discard_work`.",
         "operationId": "remove",
         "parameters": [
           {
@@ -4836,7 +4867,7 @@
           {
             "name": "discard_work",
             "in": "query",
-            "description": "Delete it at once, also with work that is nowhere else. Only after the user saw `at_risk`.",
+            "description": "Delete it at once, whatever the user chose for saving.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -4932,6 +4963,48 @@
         }
       }
     },
+    "/v1/sandboxes/{id}/saving": {
+      "put": {
+        "tags": [
+          "sandboxes"
+        ],
+        "summary": "Choose what happens to unfinished work in one sandbox.",
+        "operationId": "choose_saving",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SandboxId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SandboxSavingChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sandboxes/{id}/start": {
       "post": {
         "tags": [
@@ -4978,6 +5051,39 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/SandboxId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/saved_work/{id}": {
+      "delete": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Delete a copy of unfinished work from the hub. Otherwise it goes at its `expires_at_ms`.",
+        "operationId": "delete_saved",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -6369,7 +6475,7 @@
         "tags": [
           "workspaces"
         ],
-        "summary": "Remove a workspace. Its machine refuses if changes would be lost, unless they are to be discarded.",
+        "summary": "Remove a workspace with everything in it. The user's own folder always stays.",
         "operationId": "remove",
         "parameters": [
           {
@@ -6755,6 +6861,47 @@
         },
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/unsaved": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Find out what would be lost if a workspace was removed, to show it before the user confirms that.",
+        "description": "Its machine looks at it now, so this can take some seconds.",
+        "operationId": "unsaved",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsavedWork"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -13441,7 +13588,8 @@
         "type": "object",
         "properties": {
           "discard_changes": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "With `false`, its machine refuses if work would be lost."
           }
         }
       },
@@ -13832,7 +13980,8 @@
           "is_wanted",
           "is_running",
           "stage",
-          "is_saved"
+          "is_saved",
+          "saving"
         ],
         "properties": {
           "at_risk": {
@@ -13921,6 +14070,10 @@
               }
             ]
           },
+          "saving": {
+            "$ref": "#/components/schemas/SandboxSavingChoice",
+            "description": "What happens to unfinished work in it. What is missing is as for all sandboxes."
+          },
           "since_ms": {
             "type": [
               "integer",
@@ -13997,6 +14150,43 @@
           }
         }
       },
+      "SandboxSaving": {
+        "type": "object",
+        "required": [
+          "on_delete",
+          "on_loss"
+        ],
+        "properties": {
+          "on_delete": {
+            "type": "boolean",
+            "description": "Whether a delete saves unfinished work first, and waits if that fails. Otherwise everything is deleted."
+          },
+          "on_loss": {
+            "type": "boolean",
+            "description": "Whether unfinished work is saved before a sandbox ends that keeps no files, or whose files get lost."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SandboxSavingChoice": {
+        "type": "object",
+        "description": "For one sandbox. What is missing is as for all.",
+        "properties": {
+          "on_delete": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "on_loss": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "SandboxStage": {
         "type": "string",
         "enum": [
@@ -14014,7 +14204,8 @@
         "required": [
           "kinds",
           "sandboxes",
-          "unknown"
+          "unknown",
+          "saving"
         ],
         "properties": {
           "kinds": {
@@ -14029,6 +14220,10 @@
               "$ref": "#/components/schemas/Sandbox"
             }
           },
+          "saving": {
+            "$ref": "#/components/schemas/SandboxSaving",
+            "description": "What happens to unfinished work, for all that have no choice of their own."
+          },
           "unknown": {
             "type": "array",
             "items": {
@@ -14041,12 +14236,27 @@
       "SavedCopy": {
         "type": "object",
         "required": [
+          "id",
           "pieces",
-          "place",
-          "at_ms"
+          "file",
+          "at_ms",
+          "expires_at_ms"
         ],
         "properties": {
           "at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "expires_at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it is deleted."
+          },
+          "file": {
+            "$ref": "#/components/schemas/SavedFile",
+            "description": "To download from the hub."
+          },
+          "id": {
             "type": "integer",
             "format": "int64"
           },
@@ -14056,74 +14266,30 @@
               "type": "string"
             },
             "description": "Names of the commits, or another name for work without version control."
-          },
-          "place": {
-            "$ref": "#/components/schemas/SavedPlace"
           }
         }
       },
-      "SavedPlace": {
-        "oneOf": [
-          {
-            "type": "object",
-            "description": "Where the repository came from, without a password.",
-            "required": [
-              "lines"
-            ],
-            "properties": {
-              "lines": {
-                "type": "object",
-                "description": "Where the repository came from, without a password.",
-                "required": [
-                  "address",
-                  "lines"
-                ],
-                "properties": {
-                  "address": {
-                    "type": "string"
-                  },
-                  "lines": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
+      "SavedFile": {
+        "type": "object",
+        "description": "On the hub.",
+        "required": [
+          "hash",
+          "name",
+          "size"
+        ],
+        "properties": {
+          "hash": {
+            "$ref": "#/components/schemas/FileHash"
           },
-          {
-            "type": "object",
-            "description": "On the hub.",
-            "required": [
-              "file"
-            ],
-            "properties": {
-              "file": {
-                "type": "object",
-                "description": "On the hub.",
-                "required": [
-                  "hash",
-                  "name",
-                  "size"
-                ],
-                "properties": {
-                  "hash": {
-                    "$ref": "#/components/schemas/FileHash"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "size": {
-                    "type": "integer",
-                    "format": "int64",
-                    "minimum": 0
-                  }
-                }
-              }
-            }
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
-        ]
+        }
       },
       "Scope": {
         "type": "string",
@@ -15937,7 +16103,8 @@
             "required": [
               "kinds",
               "sandboxes",
-              "unknown"
+              "unknown",
+              "saving"
             ],
             "properties": {
               "kinds": {
@@ -15951,6 +16118,10 @@
                 "items": {
                   "$ref": "#/components/schemas/Sandbox"
                 }
+              },
+              "saving": {
+                "$ref": "#/components/schemas/SandboxSaving",
+                "description": "What happens to unfinished work, for all that have no choice of their own."
               },
               "unknown": {
                 "type": "array",
@@ -18125,7 +18296,7 @@
                 "items": {
                   "$ref": "#/components/schemas/SavedCopy"
                 },
-                "description": "Unfinished work that Huxflux saved before a machine went away, newest first."
+                "description": "Unfinished work that Huxflux saved because its machine was about to be gone, newest first."
               }
             }
           },
@@ -18970,6 +19141,29 @@
           }
         }
       },
+      "UnsavedWork": {
+        "type": "object",
+        "description": "What would be lost if a workspace was removed now.",
+        "required": [
+          "left_out"
+        ],
+        "properties": {
+          "has_work": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Missing if nobody can look at it now, such as while its machine is off."
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "New files and folders that would be lost and that can't be saved either, such as very large ones."
+          }
+        }
+      },
       "Upload": {
         "type": "object",
         "required": [
@@ -19135,7 +19329,7 @@
             "items": {
               "$ref": "#/components/schemas/SavedCopy"
             },
-            "description": "Unfinished work that Huxflux saved before a machine went away, newest first."
+            "description": "Unfinished work that Huxflux saved because its machine was about to be gone, newest first."
           }
         }
       },

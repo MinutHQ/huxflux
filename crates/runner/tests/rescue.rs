@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use huxflux_agents::NewAgent;
 use huxflux_files::Who;
 use huxflux_kernel::{FileHash, WorkspaceId};
-use huxflux_protocol::SavedPlace;
+use huxflux_protocol::SavedFile;
 use huxflux_workspaces::{Rescue, SavedCopy, WorkspaceState, work_in};
 use tokio::fs;
 
@@ -62,7 +62,7 @@ impl Place {
 
     /// The content of a file on the hub, if the user can read it.
     fn file(&self, copy: &SavedCopy) -> (FileHash, String) {
-        let SavedPlace::File { hash, name, size } = copy.place.clone() else { panic!("{copy:?}") };
+        let SavedFile { hash, name, size } = copy.file.clone();
         let files = self.machine.hub.files.clone();
         assert!(files.start_of(hash, 10).is_ok_and(|start| !start.is_empty()) && size > 0);
         (hash, name)
@@ -70,44 +70,28 @@ impl Place {
 }
 
 #[tokio::test]
-async fn it_goes_to_the_code_host_and_the_hub_knows_where() {
+async fn it_comes_to_the_hub_once_and_is_never_pushed() {
     let place = place(true).await;
     assert_eq!(place.has_unsaved().await, Ok(false));
     place.save().await.unwrap();
     assert_eq!(place.saved().await, []);
 
-    fs::write(place.folder.join("new.txt"), "work").await.unwrap();
-    assert_eq!(place.has_unsaved().await, Ok(true));
-    place.can_save().await.unwrap();
-    assert_eq!((place.saved().await, git(&place.origin, &["branch"]).await.lines().count()), (vec![], 1));
-    place.save().await.unwrap();
-    let saved = place.saved().await;
-    let [SavedCopy { place: SavedPlace::Lines { address, lines }, .. }] = &saved[..] else {
-        panic!("{saved:?}")
-    };
-    assert_eq!(address, place.origin.to_str().unwrap());
-    assert_eq!(git(&place.origin, &["show", &format!("{}:new.txt", lines[0])]).await, "work");
-    assert_eq!(place.has_unsaved().await, Ok(false));
-    place.save().await.unwrap();
-    assert_eq!(place.saved().await, saved, "it isn't saved twice");
-}
-
-#[tokio::test]
-async fn what_can_not_be_pushed_comes_to_the_hub_once() {
-    let place = place(true).await;
     fs::write(place.folder.join(".env"), "KEY=1").await.unwrap();
     assert_eq!(place.has_unsaved().await, Ok(true));
-    place.save().await.unwrap();
+    place.can_save().await.unwrap();
+    assert_eq!(place.saved().await, [], "it was only a try");
     place.save().await.unwrap();
     let saved = place.saved().await;
     assert_eq!(saved.len(), 1, "{saved:?}");
     assert!(place.file(&saved[0]).1.ends_with(".bundle"));
-    assert_eq!(git(&place.origin, &["branch"]).await.lines().count(), 1, "others may see that repository");
-    git(&place.folder, &["remote", "set-url", "origin", "/nowhere"]).await;
-    fs::remove_file(place.folder.join(".env")).await.unwrap();
+    assert_eq!(place.has_unsaved().await, Ok(false));
+    place.save().await.unwrap();
+    assert_eq!(place.saved().await, saved, "it isn't saved twice");
+
     fs::write(place.folder.join("more.txt"), "2").await.unwrap();
     place.save().await.unwrap();
     assert_eq!(place.saved().await.len(), 2);
+    assert_eq!(git(&place.origin, &["branch"]).await.lines().count(), 1, "others may see that repository");
 }
 
 #[tokio::test]
@@ -128,12 +112,11 @@ async fn work_without_a_repository_comes_as_an_archive() {
 #[tokio::test]
 async fn what_can_not_be_saved_is_never_called_safe() {
     let mut place = place(true).await;
-    git(&place.folder, &["remote", "set-url", "origin", "/nowhere"]).await;
     let noise: Vec<_> =
         (0..40_000_u64).map(|n| format!("{:x}", n.wrapping_mul(0x9e37_79b9_7f4a_7c15))).collect();
     fs::write(place.folder.join("large.txt"), noise.concat()).await.unwrap();
     for failed in [place.can_save().await.unwrap_err(), place.save().await.unwrap_err()] {
-        assert!(failed.contains("Git could not push") && failed.contains("at most"), "{failed}");
+        assert!(failed.contains("at most"), "{failed}");
     }
     fs::remove_file(place.folder.join("large.txt")).await.unwrap();
     fs::create_dir(place.folder.join("nested")).await.unwrap();

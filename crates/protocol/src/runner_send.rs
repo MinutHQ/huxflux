@@ -33,7 +33,7 @@ pub struct PushedWork {
     pub commit: String,
 }
 
-/// Bring everything that is only on this machine somewhere else, because the machine is about to go away.
+/// Bring everything that is only on this machine to the hub, because the machine is about to go away.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveWork {
     pub workspace: WorkspaceId,
@@ -58,17 +58,16 @@ pub enum Effort {
 pub struct SavedWork {
     /// Names of the work that was brought away now. Empty if there was nothing new.
     pub pieces: Vec<String>,
-    /// Missing if nothing was brought away, or it was only a try for the hub.
-    pub place: Option<SavedPlace>,
+    /// Missing if nothing was brought away, or it was only a try.
+    pub file: Option<SavedFile>,
     /// What could not be saved, such as very large files.
     pub left_out: Vec<String>,
 }
 
+/// On the hub.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum SavedPlace {
-    /// Where the repository came from, without a password.
-    Lines { address: String, lines: Vec<String> },
-    /// On the hub.
-    File { hash: FileHash, name: String, size: u64 },
+pub struct SavedFile {
+    pub hash: FileHash,
+    pub name: String,
+    pub size: u64,
 }

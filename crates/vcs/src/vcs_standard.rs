@@ -134,12 +134,6 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Save))
     }
 
-    /// Sends the `pieces` to where the repository came from, each to a line that is only for this. Lines that others use
-    /// stay as they are. Can be repeated. With `only_try`, it finds out whether this would work.
-    async fn rescue(&self, _workspace: &Workspace, _unsaved: &Unsaved, _only_try: bool) -> Result<Rescued> {
-        Err(self.missing(Capability::Publish))
-    }
-
     /// Puts the `pieces` into one file, for people without this system's help. Returns the ending for its name.
     async fn pack(&self, _workspace: &Workspace, _unsaved: &Unsaved, _file: &Path) -> Result<&'static str> {
         Err(self.missing(Capability::Save))
@@ -316,16 +310,8 @@ pub struct Published {
 pub struct Unsaved {
     /// Each has a different history. The same work always has the same name.
     pub pieces: Vec<Revision>,
-    /// A new file whose name says that it can hold a password, so the work shouldn't go where others see it.
-    pub secret: Option<String>,
     /// Files and folders that can't be saved, such as very large ones.
     pub left_out: Vec<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Rescued {
-    pub address: String,
-    pub lines: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

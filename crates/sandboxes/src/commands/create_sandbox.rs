@@ -8,6 +8,7 @@ use crate::{
     sandboxes_kind::Kinds,
     sandboxes_model::{NewSandbox, Sandbox, Stage},
     sandboxes_queries::save,
+    sandboxes_saving::SavingChoice,
 };
 
 /// Saves what is wanted. The service then makes it.
@@ -38,6 +39,7 @@ pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSa
         stage: Stage::Usual,
         is_saved: false,
         at_risk: None,
+        saving: SavingChoice::default(),
     };
     save(tx, "sandbox.created", Some(caller.name()), &one)?;
     Ok(id)

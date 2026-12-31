@@ -29,7 +29,7 @@ async fn lost_files_are_told_and_everything_goes_on() {
     run(&world, false).await;
     let one = world.until(|all| !all[0].is_running).await.remove(0);
     assert_eq!((one.stage, one.problem), (Stage::Usual, None));
-    assert!(one.at_risk.unwrap().contains("since its last stop is lost. Gone."));
+    assert!(one.at_risk.unwrap().contains("since its last stop are lost. Gone."));
     world.look().await;
     run(&world, true).await;
     let one = world.until(|all| all[0].is_running && all[0].at_risk.is_some()).await.remove(0);

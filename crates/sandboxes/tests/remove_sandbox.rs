@@ -16,7 +16,7 @@ async fn its_machine_and_its_files_go_too() {
     }
     world.until(<[_]>::is_empty).await;
     assert_eq!(world.hub.read(machines).await, []);
-    assert_eq!(world.kind.asked(), ["save", "remove"]);
+    assert_eq!(world.kind.asked(), ["remove"], "nothing is saved or holds it up");
 }
 
 #[tokio::test]

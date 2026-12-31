@@ -56,7 +56,7 @@ pub use runner_screen::{
     WATCH_SCREEN, WORKSPACE_BROWSER, WatchScreen, WorkspaceBrowser,
 };
 pub use runner_send::{
-    COMMIT_WORK, CommitWork, CommittedWork, Effort, PUSH_WORK, PushedWork, SAVE_WORK, SaveWork, SavedPlace,
+    COMMIT_WORK, CommitWork, CommittedWork, Effort, PUSH_WORK, PushedWork, SAVE_WORK, SaveWork, SavedFile,
     SavedWork, WorkspacePlace,
 };
 pub use runner_setup::{RUN_SETUP, RunSetup, SetupDone};

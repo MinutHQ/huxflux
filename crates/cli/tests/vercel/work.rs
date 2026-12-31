@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use huxflux_testkit::{Port, fake_agent};
+use reqwest::Method;
 use serde_json::{Value, json};
 
 use super::whole::{Cloud, Way};
@@ -55,7 +56,7 @@ impl GitServer {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_agent_works_in_a_sandbox_and_what_it_left_is_pushed_before_the_delete() {
+async fn an_agent_works_in_a_sandbox_and_what_it_left_can_be_saved_before_a_delete() {
     let (computer, server) = (Computer::new().await, GitServer::start().await);
     let address = format!("http://{}", computer.address);
     let settings = std::fs::read_to_string(computer.home.path().join("settings.json")).unwrap();
@@ -89,11 +90,20 @@ async fn an_agent_works_in_a_sandbox_and_what_it_left_is_pushed_before_the_delet
     assert!(Path::new(folder).starts_with(home.canonicalize().unwrap()), "{folder}");
     assert_eq!(server.ask(&["branch", "--format=%(refname:short)"]).await, "main\n");
 
+    let at = format!("/v1/workspaces/{}", workspaces[0]["id"].as_str().unwrap());
+    let unsaved = client.send(Method::GET, &format!("{at}/unsaved"), &json!({})).await.1;
+    assert_eq!(unsaved, json!({ "has_work": true, "left_out": [] }), "to show it before the delete");
+    let choice = json!({ "on_delete": true, "on_loss": true });
+    client.send(Method::PUT, "/v1/sandboxes/saving", &choice).await;
     cloud.delete(&computer, &path).await;
     assert!(!home.exists());
-    let work = format!("/v1/workspaces/{}/work", workspaces[0]["id"].as_str().unwrap());
-    let saved = client.get(&work).await.1["saved"][0].take();
-    let line = saved["place"]["lines"]["lines"][0].as_str().unwrap_or_else(|| panic!("{saved}"));
-    assert!(line.starts_with("huxflux/saved/"));
-    assert_eq!(server.ask(&["show", &format!("{line}:b.txt")]).await, "unfinished\n");
+    let saved = client.get(&format!("{at}/work")).await.1["saved"][0].take();
+    assert!(saved["expires_at_ms"].as_i64() > saved["at_ms"].as_i64(), "{saved}");
+    let file = format!("/v1/files/{}", saved["file"]["hash"].as_str().unwrap());
+    let answer = client.request(Method::GET, &file).send().await.unwrap();
+    let bundle = server.top.path().join("work.bundle");
+    std::fs::write(&bundle, answer.error_for_status().unwrap().bytes().await.unwrap()).unwrap();
+    let line = format!("huxflux/saved/{}", saved["pieces"][0].as_str().unwrap().split_at(16).0);
+    server.ask(&["fetch", "--quiet", bundle.to_str().unwrap(), &format!("{line}:mine")]).await;
+    assert_eq!(server.ask(&["show", "mine:b.txt"]).await, "unfinished\n");
 }

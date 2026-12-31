@@ -1,10 +1,12 @@
 use huxflux_kernel::{AgentId, MachineId, RepositoryId, Result, WorkspaceId};
 use huxflux_machines::Listener;
 use huxflux_policy::{Caller, Subject};
-use huxflux_protocol::RunnerEvent;
+use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace, RunnerEvent, WorkspacePrepared};
 use huxflux_store::Tx;
-use huxflux_testkit::Hub;
-use huxflux_workspaces::{NewWorkspace, Workspace, add_repository, create_workspace, react, workspace};
+use huxflux_testkit::{Hub, Runner};
+use huxflux_workspaces::{
+    NewWorkspace, Rescue, Workspace, add_repository, create_workspace, react, workspace,
+};
 
 struct Reactions;
 
@@ -52,4 +54,28 @@ pub(crate) async fn load(hub: &Hub, id: WorkspaceId) -> Workspace {
 
 pub(crate) fn an_agent() -> Caller {
     Caller::Agent(Subject { agent: AgentId::generate(), project: None })
+}
+
+/// A machine with one workspace that is ready.
+pub(crate) struct Place {
+    pub(crate) hub: Hub,
+    pub(crate) machine: MachineId,
+    pub(crate) runner: Runner,
+    pub(crate) workspace: WorkspaceId,
+}
+
+impl Place {
+    pub(crate) fn rescue(&self) -> Rescue {
+        Rescue { store: self.hub.store.clone(), live: self.hub.live.clone(), max_bytes: 100 }
+    }
+}
+
+pub(crate) async fn ready_place() -> Place {
+    let hub = hub();
+    let (machine, repository) = (hub.pair().await, repository(&hub).await);
+    let mut runner = hub.connect(machine).await;
+    let workspace = create(&hub, machine, on_line(repository, "a")).await.unwrap();
+    let (command, _) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
+    runner.done(command, &WorkspacePrepared { folder: "/w".into() }).await;
+    Place { hub, machine, runner, workspace }
 }

@@ -386,8 +386,7 @@ merge(workspace, revision, into)        → merged, or conflicts by path
 commit(workspace, message)              → everything that isn't ignored, as one revision
 publish(workspace)                      → sends the line, never over the work of others
 unsaved(workspace)                      → what would be lost with this copy
-rescue(workspace, unsaved)              → sends that to lines of its own
-pack(workspace, unsaved, file)          → or puts it into one file
+pack(workspace, unsaved, file)          → puts that into one file
 ```
 
 - **Capabilities, not names:** `lines`, `download`, `commit`, `publish`, `merge` and `save`. No code outside an adapter asks "is this Git?".

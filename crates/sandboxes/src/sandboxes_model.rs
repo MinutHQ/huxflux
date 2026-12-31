@@ -3,6 +3,8 @@ use huxflux_protocol::Isolation;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::sandboxes_saving::{Saving, SavingChoice};
+
 const LONGEST_IMAGE: usize = 500;
 pub(crate) const MINUTE: i64 = 60_000;
 /// How long before its end the user hears about it.
@@ -39,6 +41,8 @@ pub struct Sandbox {
     pub is_saved: bool,
     /// Work in it would be lost now, and why it can't be saved. The user should do something.
     pub at_risk: Option<String>,
+    /// What happens to unfinished work in it. What is missing is as for all sandboxes.
+    pub saving: SavingChoice,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -132,6 +136,8 @@ pub struct Overview {
     pub sandboxes: Vec<Sandbox>,
     /// Those that this hub finds but doesn't know. They can hold work and cost money.
     pub unknown: Vec<Unknown>,
+    /// What happens to unfinished work, for all that have no choice of their own.
+    pub saving: Saving,
 }
 
 impl NewSandbox {
@@ -210,6 +216,7 @@ mod tests {
             stage: Stage::Usual,
             is_saved: false,
             at_risk: None,
+            saving: SavingChoice::default(),
         }
     }
 

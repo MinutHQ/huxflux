@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// Someone waits for it.
-pub(crate) const PUSH: Duration = Duration::from_mins(2);
+const PUSH: Duration = Duration::from_mins(2);
 
 pub(crate) async fn commit(Workspace { folder, .. }: &Workspace, message: &str) -> Result<Revision> {
     if let Some(operation) = current_line(folder).await?.operation {
@@ -58,7 +58,7 @@ pub(crate) async fn push(Workspace { folder, .. }: &Workspace) -> Result<Publish
     Err(refused(&answer))
 }
 
-pub(crate) async fn remote_to_push_to(folder: &Path) -> Result<Remote> {
+async fn remote_to_push_to(folder: &Path) -> Result<Remote> {
     let mut remotes = remotes(folder).await?;
     let origin = remotes.iter().position(|remote| remote.name == "origin");
     let Some(at) = origin.or((remotes.len() == 1).then_some(0)) else {
@@ -67,7 +67,7 @@ pub(crate) async fn remote_to_push_to(folder: &Path) -> Result<Remote> {
     Ok(remotes.swap_remove(at))
 }
 
-pub(crate) fn refused(answer: &Answer) -> Error {
+fn refused(answer: &Answer) -> Error {
     let output = answer.text();
     let reason = output.lines().find(|line| line.starts_with('!')).unwrap_or_default();
     if reason.contains("[rejected]") {

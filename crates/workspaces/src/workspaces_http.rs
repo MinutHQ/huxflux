@@ -1,5 +1,6 @@
 use axum::{Extension, Json, extract::State};
 use huxflux_kernel::{Error, MachineId, MergeId, RepositoryId, WorkspaceId};
+use huxflux_machines::Live;
 use huxflux_policy::{Attempted, Caller};
 use huxflux_web::{Body, Command, Created, Failed, Id, Reply, Snapshot, Web};
 use rusqlite::Connection;
@@ -9,14 +10,15 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{
-        add_repository::add_repository, merge_work::merge_work, read_changes::read_changes,
-        remove_workspace::remove_workspace, set_repository_folder::set_repository_folder,
-        set_setup_script::set_setup_script,
+        add_repository::add_repository, forget_saved_work::delete_saved_work, merge_work::merge_work,
+        read_changes::read_changes, remove_workspace::remove_workspace,
+        set_repository_folder::set_repository_folder, set_setup_script::set_setup_script,
     },
     workspaces_changes::ChangedFiles,
     workspaces_merges::{Merge, NewMerge},
     workspaces_model::{Repository, Work, Workspace},
     workspaces_queries,
+    workspaces_rescue::{UnsavedWork, unsaved_in},
     workspaces_setup::{Setup, SetupScript},
 };
 
@@ -29,6 +31,8 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(list))
         .routes(routes!(get))
         .routes(routes!(work))
+        .routes(routes!(unsaved))
+        .routes(routes!(delete_saved))
         .routes(routes!(remove))
         .routes(routes!(changes))
         .routes(routes!(read))
@@ -51,8 +55,13 @@ struct NewFolder {
 
 #[derive(Debug, Deserialize, ToSchema)]
 struct RemoveWorkspace {
-    #[serde(default)]
+    /// With `false`, its machine refuses if work would be lost.
+    #[serde(default = "yes")]
     discard_changes: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// List the repositories.
@@ -183,7 +192,33 @@ async fn read(
     web.run(command, move |tx| read_changes(tx, caller, id)).await
 }
 
-/// Remove a workspace. Its machine refuses if changes would be lost, unless they are to be discarded.
+/// Find out what would be lost if a workspace was removed, to show it before the user confirms that.
+///
+/// Its machine looks at it now, so this can take some seconds.
+#[utoipa::path(get, path = "/v1/workspaces/{id}/unsaved", tag = "workspaces",
+    params(("id" = WorkspaceId, Path)), responses((status = 200, body = UnsavedWork)))]
+async fn unsaved(
+    State(web): State<Web>,
+    Extension(live): Extension<Live>,
+    Id(id): Id<WorkspaceId>,
+) -> Result<Json<UnsavedWork>, Failed> {
+    let workspace = web.store.read(move |connection| find(connection, id)).await?;
+    Ok(Json(unsaved_in(&live, workspace).await))
+}
+
+/// Delete a copy of unfinished work from the hub. Otherwise it goes at its `expires_at_ms`.
+#[utoipa::path(delete, path = "/v1/saved_work/{id}", tag = "workspaces",
+    params(("id" = i64, Path)), responses((status = 204)))]
+async fn delete_saved(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<i64>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| delete_saved_work(tx, caller, id)).await
+}
+
+/// Remove a workspace with everything in it. The user's own folder always stays.
 #[utoipa::path(post, path = "/v1/workspaces/{id}/remove", tag = "workspaces",
     params(("id" = WorkspaceId, Path)), request_body = RemoveWorkspace, responses((status = 204)))]
 async fn remove(

@@ -1,16 +1,15 @@
-//! Work that would be lost with this copy of the repository, and ways to keep it.
+//! Work that would be lost with this copy of the repository, and a file to keep it in.
 
 use std::path::Path;
 
 use huxflux_kernel::Result;
-use huxflux_vcs::{Rescued, Revision, Unsaved, Workspace};
+use huxflux_vcs::{Revision, Unsaved, Workspace};
 use tokio::fs;
 
 use crate::{
     git_command::{COPY_FILES, LOCAL, ask, ask_with, failed, git},
-    git_published::{Remote, other_folders},
+    git_published::other_folders,
     git_saves::{commit_as_it_is, with_copies},
-    git_send::{PUSH, refused, remote_to_push_to},
 };
 
 /// Long enough to be unique in any repository.
@@ -44,19 +43,7 @@ pub(crate) async fn unsaved(workspace: &Workspace) -> Result<Unsaved> {
             pieces.push(tip);
         }
     }
-    let secret = secret(workspace, &pieces).await?;
-    Ok(Unsaved { pieces: pieces.into_iter().map(Revision).collect(), secret, left_out })
-}
-
-async fn secret(workspace: &Workspace, pieces: &[String]) -> Result<Option<String>> {
-    if pieces.is_empty() {
-        return Ok(None);
-    }
-    let mut arguments = vec!["log", "--no-renames", "--diff-filter=A", "--name-only", "--format=", "-z"];
-    arguments.extend(pieces.iter().map(String::as_str));
-    arguments.extend(["--not", "--remotes"]);
-    let added = read(workspace, &arguments).await?;
-    Ok(added.split('\0').map(str::trim).find(|path| may_be_secret(path)).map(Into::into))
+    Ok(Unsaved { pieces: pieces.into_iter().map(Revision).collect(), left_out })
 }
 
 async fn read(workspace: &Workspace, arguments: &[&str]) -> Result<String> {
@@ -65,23 +52,9 @@ async fn read(workspace: &Workspace, arguments: &[&str]) -> Result<String> {
     if answer.succeeded { Ok(answer.text()) } else { Err(failed(&answer)) }
 }
 
-/// Its name says what is in it, so sending it twice changes nothing.
+/// Its name says what is in it.
 fn line(piece: &Revision) -> String {
     format!("huxflux/saved/{}", piece.0.get(..SHORT).unwrap_or(&piece.0))
-}
-
-pub(crate) async fn rescue(workspace: &Workspace, unsaved: &Unsaved, only_try: bool) -> Result<Rescued> {
-    let Remote { name, address } = remote_to_push_to(&workspace.folder).await?;
-    let lines: Vec<String> = unsaved.pieces.iter().map(line).collect();
-    let mut arguments = vec!["push", "--porcelain", "--recurse-submodules=no"];
-    arguments.extend(only_try.then_some("--dry-run"));
-    arguments.push(&name);
-    let pairs = unsaved.pieces.iter().zip(&lines);
-    let what: Vec<String> = pairs.map(|(piece, line)| format!("{}:refs/heads/{line}", piece.0)).collect();
-    arguments.extend(what.iter().map(String::as_str));
-    let copies = [with_copies(workspace)];
-    let answer = ask_with(&workspace.folder, &arguments, Vec::new(), &copies, PUSH).await?;
-    if answer.succeeded { Ok(Rescued { address, lines }) } else { Err(refused(&answer)) }
 }
 
 /// A bundle, which Git can fetch from like from any other repository. It builds on what the remotes have.
@@ -107,30 +80,4 @@ pub(crate) async fn pack(workspace: &Workspace, unsaved: &Unsaved, file: &Path) 
     let wanted = format!("--branches\n{}\n", remotes.await?.text());
     run(&["bundle", "create", "--quiet", &file.to_string_lossy(), "--stdin"], wanted).await?;
     Ok("bundle")
-}
-
-/// Does the name of this file say that it can hold a password or a key?
-fn may_be_secret(path: &str) -> bool {
-    let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
-    let is_example = [".example", ".sample", ".template", ".dist"].iter().any(|end| name.ends_with(end));
-    let is_known = [".npmrc", ".netrc", ".pypirc", ".git-credentials", "credentials", "credentials.json"]
-        .contains(&name.as_str());
-    let is_key = [".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"].iter().any(|end| name.ends_with(end))
-        || ["id_rsa", "id_ed25519", "id_ecdsa"].contains(&name.as_str());
-    !is_example && (is_known || is_key || name == ".env" || name.starts_with(".env."))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn files_that_can_hold_a_password_are_known_by_name() {
-        for name in [".env", "a/.env.local", "x/server.KEY", "id_rsa", ".aws/credentials", ".npmrc"] {
-            assert!(may_be_secret(name), "{name}");
-        }
-        for name in [".env.example", "environment.ts", "keys.rs", "id_rsa.pub", ".env/readme.md", "monkey"] {
-            assert!(!may_be_secret(name), "{name}");
-        }
-    }
 }

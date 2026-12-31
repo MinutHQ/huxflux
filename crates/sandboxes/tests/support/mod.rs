@@ -10,8 +10,8 @@ use huxflux_policy::Caller;
 use huxflux_profiles::{ProfileContent, create_profile};
 use huxflux_protocol::{Ability, Isolation, Network, RunnerEvent, START_TURN};
 use huxflux_sandboxes::{
-    Abilities, Blueprint, Door, Found, Kinds, NewSandbox, Sandbox, SandboxKind, SandboxesService,
-    Surroundings, create_sandbox, sandboxes,
+    Abilities, Blueprint, Door, Found, Kinds, NewSandbox, Sandbox, SandboxKind, SandboxesService, Saving,
+    Surroundings, create_sandbox, sandboxes, set_saving_for_all,
 };
 use huxflux_store::{Clock, NewEvent, Store, Tx};
 use huxflux_testkit::{Hub, hub_with_clock};
@@ -63,6 +63,8 @@ struct State {
     after: Option<&'static str>,
     /// Work that comes between the last look at it and its pause.
     surprise: Option<Store>,
+    /// For each answer of the service, whether copies of the work were needed.
+    settled: Vec<bool>,
 }
 
 impl Pretend {
@@ -83,6 +85,10 @@ impl Pretend {
 
     pub(crate) fn fail_after(&self, code: Option<&'static str>) {
         self.0.lock().unwrap().after = code;
+    }
+
+    pub(crate) fn settled(&self) -> Vec<bool> {
+        std::mem::take(&mut self.0.lock().unwrap().settled)
     }
 
     pub(crate) fn surprise(&self, store: Store) {
@@ -236,6 +242,15 @@ impl Surroundings for Pretend {
     async fn save_work(&self, _: MachineId) -> Result<()> {
         self.try_to("save")
     }
+
+    async fn copy_work(&self, _: MachineId) -> Result<()> {
+        self.try_to("copy")
+    }
+
+    async fn settle_copies(&self, _: MachineId, are_needed: bool) -> Result<()> {
+        self.0.lock().unwrap().settled.push(are_needed);
+        Ok(())
+    }
 }
 
 pub(crate) struct World {
@@ -317,6 +332,11 @@ impl World {
     pub(crate) async fn create(&self, profile: Option<ProfileId>) -> SandboxId {
         let kinds = self.kinds();
         self.hub.write(move |tx| create_sandbox(tx, Caller::User, &kinds, new(profile))).await.unwrap()
+    }
+
+    pub(crate) async fn save_on_delete(&self) {
+        let saving = Saving { on_delete: true, on_loss: true };
+        self.hub.write(move |tx| set_saving_for_all(tx, Caller::User, saving)).await.unwrap();
     }
 
     pub(crate) async fn profile(&self, network: Network) -> ProfileId {

@@ -52,7 +52,7 @@ pub fn shown_workspaces(connection: &Connection) -> Result<Vec<WorkspaceId>> {
 pub fn work_in(connection: &Connection, id: WorkspaceId) -> Result<Work> {
     let lines = workspaces_store::lines(connection, id)?;
     let published = workspaces_store::published(connection, id)?;
-    Ok(Work { lines, published, saved: workspaces_saved_store::saved(connection, id)? })
+    Ok(Work { lines, published, saved: workspaces_saved_store::saved(connection, id, false)? })
 }
 
 /// As last reported. Empty and without `read_at_ms` if nobody looked at it yet.

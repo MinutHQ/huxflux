@@ -8,12 +8,17 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{
-        create_sandbox::create_sandbox, decide_unknown::keep_unknown, remove_sandbox::remove_sandbox,
-        run_sandbox::run_sandbox, set_pause::set_pause,
+        create_sandbox::create_sandbox,
+        decide_unknown::keep_unknown,
+        remove_sandbox::remove_sandbox,
+        run_sandbox::run_sandbox,
+        set_pause::set_pause,
+        set_saving::{set_saving, set_saving_for_all},
     },
     sandboxes_kind::Kinds,
     sandboxes_model::{KindInfo, NewSandbox, Overview},
     sandboxes_queries::{sandboxes, unknown_sandboxes},
+    sandboxes_saving::{Saving, SavingChoice, saving},
 };
 
 /// These need `require_client` and an `Extension` with the hub's `Kinds`.
@@ -23,6 +28,8 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(start))
         .routes(routes!(stop))
         .routes(routes!(pause))
+        .routes(routes!(choose_saving_for_all))
+        .routes(routes!(choose_saving))
         .routes(routes!(remove))
         .routes(routes!(keep))
 }
@@ -50,7 +57,7 @@ async fn overview(
     }
     web.read(move |connection| {
         let (sandboxes, unknown) = (sandboxes(connection)?, unknown_sandboxes(connection)?);
-        Ok(Overview { kinds, sandboxes, unknown })
+        Ok(Overview { kinds, sandboxes, unknown, saving: saving(connection)? })
     })
     .await
 }
@@ -110,17 +117,40 @@ async fn pause(
     web.run(command, move |tx| set_pause(tx, caller, &kinds, id, minutes)).await
 }
 
+/// Choose what happens to unfinished work in all sandboxes that have no choice of their own.
+#[utoipa::path(put, path = "/v1/sandboxes/saving", tag = "sandboxes", request_body = Saving,
+    responses((status = 204)))]
+async fn choose_saving_for_all(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Body(saving, command): Body<Saving>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| set_saving_for_all(tx, caller, saving)).await
+}
+
+/// Choose what happens to unfinished work in one sandbox.
+#[utoipa::path(put, path = "/v1/sandboxes/{id}/saving", tag = "sandboxes", request_body = SavingChoice,
+    params(("id" = SandboxId, Path)), responses((status = 204)))]
+async fn choose_saving(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<SandboxId>,
+    Body(saving, command): Body<SavingChoice>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| set_saving(tx, caller, id, saving)).await
+}
+
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 struct Removal {
-    /// Delete it at once, also with work that is nowhere else. Only after the user saw `at_risk`.
+    /// Delete it at once, whatever the user chose for saving.
     #[serde(default)]
     discard_work: bool,
 }
 
 /// Delete a sandbox with everything in it. It is listed until nothing of it is left.
-///
-/// Unfinished work is saved first, or else `at_risk` says why it stays. An unknown one goes only with `discard_work`.
+/// If the user chose that a delete saves first, `at_risk` says why it stays when that fails. An unknown one needs
+/// `discard_work`.
 #[utoipa::path(delete, path = "/v1/sandboxes/{id}", tag = "sandboxes", params(("id" = SandboxId, Path), Removal),
     responses((status = 204)))]
 async fn remove(

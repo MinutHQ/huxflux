@@ -3,7 +3,10 @@ use std::str::FromStr;
 use huxflux_kernel::{MachineId, Result, SandboxId};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
-use crate::sandboxes_model::Sandbox;
+use crate::{
+    sandboxes_model::Sandbox,
+    sandboxes_saving::{Saving, SavingChoice},
+};
 
 fn parsed<T: FromStr>(text: &str) -> rusqlite::Result<T>
 where
@@ -31,6 +34,7 @@ fn sandbox(row: &Row<'_>) -> rusqlite::Result<Sandbox> {
         ends_at_ms: row.get("ends_at_ms")?,
         is_saved: row.get("is_saved")?,
         at_risk: row.get("at_risk")?,
+        saving: SavingChoice { on_delete: row.get("saves_on_delete")?, on_loss: row.get("saves_on_loss")? },
         stage: serde_json::from_value(row.get::<_, String>("stage")?.into())
             .map_err(|error| rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error)))?,
     })
@@ -54,12 +58,14 @@ pub(crate) fn on_machine(connection: &Connection, machine: MachineId) -> Result<
 pub(crate) fn save(connection: &Connection, one: &Sandbox) -> Result<()> {
     connection.execute(
         "INSERT INTO sandboxes (id, machine, name, kind, image, profile, is_wanted, is_running, problem, minutes,
-             since_ms, ends_at_ms, stage, is_saved, at_risk, pause_minutes, left_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
+             since_ms, ends_at_ms, stage, is_saved, at_risk, pause_minutes, left_ms,
+             saves_on_delete, saves_on_loss)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
          ON CONFLICT (id) DO UPDATE SET is_wanted = excluded.is_wanted, is_running = excluded.is_running,
              problem = excluded.problem, since_ms = excluded.since_ms, ends_at_ms = excluded.ends_at_ms,
              stage = excluded.stage, is_saved = excluded.is_saved, at_risk = excluded.at_risk,
-             pause_minutes = excluded.pause_minutes, left_ms = excluded.left_ms",
+             pause_minutes = excluded.pause_minutes, left_ms = excluded.left_ms,
+             saves_on_delete = excluded.saves_on_delete, saves_on_loss = excluded.saves_on_loss",
         params![
             one.id.to_string(),
             one.machine.to_string(),
@@ -78,6 +84,8 @@ pub(crate) fn save(connection: &Connection, one: &Sandbox) -> Result<()> {
             one.at_risk,
             one.pause_minutes,
             one.left_ms,
+            one.saving.on_delete,
+            one.saving.on_loss,
         ],
     )?;
     Ok(())
@@ -85,5 +93,18 @@ pub(crate) fn save(connection: &Connection, one: &Sandbox) -> Result<()> {
 
 pub(crate) fn remove(connection: &Connection, id: SandboxId) -> Result<()> {
     connection.execute("DELETE FROM sandboxes WHERE id = ?1", [id.to_string()])?;
+    Ok(())
+}
+
+pub(crate) fn saving(connection: &Connection) -> Result<Option<Saving>> {
+    let mut statement = connection.prepare_cached("SELECT on_delete, on_loss FROM sandboxes_saving")?;
+    let row = statement
+        .query_row([], |row| Ok(Saving { on_delete: row.get("on_delete")?, on_loss: row.get("on_loss")? }));
+    Ok(row.optional()?)
+}
+
+pub(crate) fn set_saving(connection: &Connection, saving: Saving) -> Result<()> {
+    let sql = "INSERT OR REPLACE INTO sandboxes_saving (id, on_delete, on_loss) VALUES (1, ?1, ?2)";
+    connection.execute(sql, params![saving.on_delete, saving.on_loss])?;
     Ok(())
 }

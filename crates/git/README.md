@@ -26,7 +26,7 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 ## Work that would be lost
 
 - `unsaved` counts whatever no remote is known to have: the files as they are now, all branches, the stash, and folders that an agent added. Unfinished files become a commit of their own that no branch in the repository has. The same files always give the same commit, so saving can be repeated.
-- Each piece goes to `huxflux/saved/` and the start of its commit's name. An existing branch is never moved.
+- They go into one bundle. In it, each piece is a branch `huxflux/saved/` with the start of its commit's name. Nothing is pushed, and the repository gets no new names.
 - What a remote has is known from the last fetch or push. A branch that someone deleted there since still counts.
 - Files in Git LFS go as pointers only, because hooks don't run. The same is true for `publish`.
 

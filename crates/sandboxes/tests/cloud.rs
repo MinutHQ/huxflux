@@ -56,6 +56,7 @@ async fn it_stays_in_the_list_until_nothing_is_left_to_pay_for() {
     world.serve();
     let id = world.create(None).await;
     world.until(|all| all[0].is_running).await;
+    world.kind.keep_unsaved(Some("Nobody saves this."));
     world.kind.fail(Some("Not now."));
     world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, false)).await.unwrap();
     let all = world.until(|all| all[0].problem.is_some()).await;
@@ -165,8 +166,9 @@ async fn what_can_not_be_saved_at_the_end_is_said_before_it() {
 }
 
 #[tokio::test]
-async fn it_is_deleted_only_once_its_work_is_safe_or_discarded() {
+async fn if_the_user_wants_it_a_delete_waits_until_its_work_is_safe() {
     let world = World::cloud();
+    world.save_on_delete().await;
     world.serve();
     let id = world.create(None).await;
     let machine = world.until(|all| all[0].is_running).await[0].machine;
@@ -198,6 +200,7 @@ async fn it_is_deleted_only_once_its_work_is_safe_or_discarded() {
 async fn a_stopped_one_is_deleted_only_if_nothing_was_left_in_it() {
     for unsaved in [None, Some("Not here.")] {
         let world = World::cloud();
+        world.save_on_delete().await;
         world.kind.keep_files();
         world.serve();
         let id = world.create(None).await;
@@ -206,10 +209,9 @@ async fn a_stopped_one_is_deleted_only_if_nothing_was_left_in_it() {
         world.kind.asked();
         world.hub.write(move |tx| run_sandbox(tx, Caller::User, id, false)).await.unwrap();
         let all = world.until(|all| !all[0].is_running).await;
-        assert_eq!(
-            (all[0].is_saved, world.kind.asked()),
-            (unsaved.is_none(), vec!["look".into(), "stop".into()])
-        );
+        assert_eq!(all[0].is_saved, unsaved.is_none());
+        let expected = if unsaved.is_none() { vec!["look", "stop"] } else { vec!["look", "copy", "stop"] };
+        assert_eq!(world.kind.asked(), expected);
         world.kind.keep_unsaved(Some("Nobody there."));
         world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, false)).await.unwrap();
         if unsaved.is_none() {

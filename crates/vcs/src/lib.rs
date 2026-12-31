@@ -9,6 +9,6 @@ pub use huxflux_protocol::{Change, ChangeKind, Lines};
 pub use vcs_folder::PlainFolder;
 pub use vcs_standard::{
     AgentAccess, Beginning, Capability, CurrentLine, Description, Locked, Merge, Merged, NewWorkspace,
-    Published, Rescued, Revision, State, Unsaved, VersionControl, Workspace, count_lines, is_within,
+    Published, Revision, State, Unsaved, VersionControl, Workspace, count_lines, is_within,
 };
 pub use vcs_systems::Systems;

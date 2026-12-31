@@ -30,6 +30,12 @@ pub(crate) enum Fault {
     OldAnswer,
     /// Of the limit for details, which is a success to HTTP.
     LimitInBody,
+    /// It does what was asked, but the answer is lost.
+    Lost,
+    /// The page of a network that wants a sign-in.
+    Page,
+    /// Nothing goes wrong, and the next one waits for another request.
+    No,
 }
 
 #[derive(Default)]
@@ -105,6 +111,14 @@ impl Server {
         change(pulls.iter_mut().find(|pull| pull.number == number).unwrap());
     }
 
+    /// Adds it, or replaces the one with its number.
+    pub(crate) fn put(&self, repository: &str, pull: Pull) {
+        let mut known = self.known();
+        let pulls = known.repositories.get_mut(repository).unwrap();
+        pulls.retain(|other| other.number != pull.number);
+        pulls.push(pull);
+    }
+
     pub(crate) fn fail(&self, faults: &[Fault]) {
         self.known().faults.extend(faults.iter().cloned());
     }
@@ -147,6 +161,9 @@ impl Server {
             }
             return response;
         }
+        if matches!(fault, Some(Fault::Page)) {
+            return (StatusCode::OK, "<html>Sign in</html>").into_response();
+        }
         let key = format!("{path}?{query}");
         if let (Some(Fault::OldAnswer), Some((status, headers, body))) = (&fault, known.old.get(&key)) {
             return (*status, headers.clone(), body.clone()).into_response();
@@ -166,6 +183,10 @@ impl Server {
         } else {
             known.read(&path, query)
         };
+
+        if matches!(fault, Some(Fault::Lost)) {
+            return StatusCode::BAD_GATEWAY.into_response();
+        }
 
         let mut hasher = DefaultHasher::new();
         body.hash(&mut hasher);

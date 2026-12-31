@@ -37,6 +37,7 @@ toml = { version = "1", default-features = false, features = ["parse", "serde", 
 tracing.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 huxflux-machines.workspace = true

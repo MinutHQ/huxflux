@@ -104,7 +104,7 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ),
 ];
 
-const UNRESTRICTED: &[&str] = &["cli", "e2e", "testkit", "trackerkit", "xtask"];
+const UNRESTRICTED: &[&str] = &["cli", "e2e", "hostkit", "testkit", "trackerkit", "xtask"];
 
 /// Crate name to the Huxflux crates it uses at runtime, without the `huxflux-` prefix.
 pub(crate) type Workspace = BTreeMap<String, Vec<String>>;

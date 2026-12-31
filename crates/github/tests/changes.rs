@@ -94,10 +94,3 @@ async fn a_repository_tells_its_new_name_and_its_parent() {
     assert_eq!(found.parent.as_deref(), Some("them/app"));
     assert_eq!(github.repository("me/none").await.result.unwrap_err().kind, HostErrorKind::NotFound);
 }
-
-#[tokio::test]
-async fn a_cursor_from_something_else_starts_again() {
-    let (server, github, _) = pair().await;
-    server.open("me/app", open(1, "a", "1"));
-    assert_eq!(github.changes("me/app", Some("?")).await.result.unwrap().pulls.len(), 1);
-}

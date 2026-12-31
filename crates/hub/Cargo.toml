@@ -66,6 +66,7 @@ utoipa.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
+huxflux-hostkit.workspace = true
 huxflux-relay.workspace = true
 huxflux-testkit.workspace = true
 huxflux-trackerkit.workspace = true

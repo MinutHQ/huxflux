@@ -22,6 +22,7 @@ huxflux-files = { path = "crates/files" }
 huxflux-git = { path = "crates/git" }
 huxflux-github = { path = "crates/github" }
 huxflux-harness = { path = "crates/harness" }
+huxflux-hostkit = { path = "crates/hostkit" }
 huxflux-hub = { path = "crates/hub" }
 huxflux-hux = { path = "crates/hux" }
 huxflux-jev = { path = "crates/jev" }

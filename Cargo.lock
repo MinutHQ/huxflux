@@ -1025,20 +1025,11 @@ dependencies = [
  "async-trait",
  "axum",
  "fastrand",
- "huxflux-access",
- "huxflux-agents",
- "huxflux-files",
+ "huxflux-hostkit",
  "huxflux-kernel",
- "huxflux-machines",
- "huxflux-policy",
- "huxflux-profiles",
- "huxflux-protocol",
  "huxflux-pulls",
- "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-testkit",
- "huxflux-tools",
- "huxflux-workspaces",
  "jiff",
  "reqwest",
  "serde",
@@ -1066,6 +1057,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-hostkit"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-profiles",
+ "huxflux-protocol",
+ "huxflux-pulls",
+ "huxflux-sandboxes",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-workspaces",
+ "serde_json",
+]
+
+[[package]]
 name = "huxflux-hub"
 version = "0.0.0"
 dependencies = [
@@ -1080,6 +1093,7 @@ dependencies = [
  "huxflux-decisions",
  "huxflux-files",
  "huxflux-github",
+ "huxflux-hostkit",
  "huxflux-importer",
  "huxflux-jev",
  "huxflux-jira",
@@ -1430,6 +1444,7 @@ dependencies = [
  "tokio-util",
  "toml",
  "tracing",
+ "url",
  "utoipa",
  "utoipa-axum",
 ]

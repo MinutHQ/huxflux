@@ -30,17 +30,8 @@ url.workspace = true
 [dev-dependencies]
 axum.workspace = true
 fastrand.workspace = true
-huxflux-access.workspace = true
-huxflux-agents.workspace = true
-huxflux-files.workspace = true
-huxflux-machines.workspace = true
-huxflux-policy.workspace = true
-huxflux-profiles.workspace = true
-huxflux-protocol.workspace = true
-huxflux-sandboxes.workspace = true
+huxflux-hostkit.workspace = true
 huxflux-testkit.workspace = true
-huxflux-tools.workspace = true
-huxflux-workspaces.workspace = true
 reqwest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["net", "test-util"] }

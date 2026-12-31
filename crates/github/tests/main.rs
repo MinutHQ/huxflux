@@ -14,6 +14,6 @@ mod details;
 mod errors;
 mod faults;
 #[cfg(unix)]
-mod open;
 mod program;
+mod suite;
 mod support;

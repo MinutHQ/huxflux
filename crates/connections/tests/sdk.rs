@@ -104,6 +104,17 @@ async fn stand_in_front(front: SecurePort, port: u16) {
     axum::serve(front, post(pass_on).into_make_service()).await.unwrap();
 }
 
+/// Below the ports that the system hands out by itself, or something else could get it before the program starts.
+async fn port_for_a_program() -> u16 {
+    let first = u16::try_from(std::process::id() % 10_000).unwrap();
+    for port in (0..10_000).map(|step| 20_000 + (first + step) % 10_000) {
+        if TcpListener::bind(("127.0.0.1", port)).await.is_ok() {
+            return port;
+        }
+    }
+    panic!("no port is free");
+}
+
 async fn run(program: &str) {
     run_with(program, "hello").await;
 }
@@ -116,7 +127,7 @@ async fn run_with(program: &str, text: &str) {
 
 async fn run_from(program: &str, text: &str, way: Way) {
     let mut world = World::new().await;
-    let port = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+    let port = port_for_a_program().await;
     let callback = format!("http://127.0.0.1:{port}/told");
     let front = SecurePort::open().await;
     let webhook = format!("https://localhost:{}/told", front.port());

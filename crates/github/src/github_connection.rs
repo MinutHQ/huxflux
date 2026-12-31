@@ -16,8 +16,41 @@ pub struct Ask {
     pub path: String,
     /// The version that is already known. GitHub answers 304 for free if it is still the newest.
     pub known: Option<String>,
-    /// Sent as JSON, with `POST`.
+    /// Sent as JSON.
     pub body: Option<Value>,
+    pub method: Method,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Method {
+    #[default]
+    Get,
+    Post,
+    Put,
+}
+
+impl Method {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Get => "GET",
+            Self::Post => "POST",
+            Self::Put => "PUT",
+        }
+    }
+}
+
+impl Ask {
+    pub(crate) fn get(path: String) -> Self {
+        Self { path, known: None, body: None, method: Method::Get }
+    }
+
+    pub(crate) fn post(path: String, body: Value) -> Self {
+        Self { path, known: None, body: Some(body), method: Method::Post }
+    }
+
+    pub(crate) fn put(path: String, body: Value) -> Self {
+        Self { method: Method::Put, ..Self::post(path, body) }
+    }
 }
 
 #[derive(Clone, Debug)]

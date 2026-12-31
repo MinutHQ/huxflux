@@ -15,7 +15,10 @@ use axum::{
 use huxflux_store::Clock;
 use serde_json::{Value, json};
 
-use super::pull::Pull;
+use super::{
+    merges::{Merges, Settings},
+    pull::Pull,
+};
 
 pub(crate) const SIZE: u32 = 5000;
 const HOUR: i64 = 3600;
@@ -39,8 +42,8 @@ pub(crate) enum Fault {
 }
 
 #[derive(Default)]
-struct Known {
-    repositories: BTreeMap<String, Vec<Pull>>,
+pub(crate) struct Known {
+    pub(crate) repositories: BTreeMap<String, Vec<Pull>>,
     renamed: BTreeMap<String, String>,
     parents: BTreeMap<String, String>,
     faults: VecDeque<Fault>,
@@ -50,7 +53,8 @@ struct Known {
     used: BTreeMap<(&'static str, i64), u32>,
     refused: u32,
     /// Sent with the next details.
-    errors: Vec<Value>,
+    pub(crate) errors: Vec<Value>,
+    pub(crate) merges: Merges,
 }
 
 #[derive(Clone)]
@@ -70,7 +74,7 @@ impl Server {
         server
     }
 
-    fn known(&self) -> MutexGuard<'_, Known> {
+    pub(crate) fn known(&self) -> MutexGuard<'_, Known> {
         self.known.lock().unwrap()
     }
 
@@ -121,6 +125,23 @@ impl Server {
 
     pub(crate) fn fail(&self, faults: &[Fault]) {
         self.known().faults.extend(faults.iter().cloned());
+    }
+
+    pub(crate) fn set(&self, repository: &str, change: impl FnOnce(&mut Settings)) {
+        change(self.known().settings(repository));
+    }
+
+    /// How pull requests were merged, such as `1 squash`.
+    pub(crate) fn merged(&self) -> Vec<String> {
+        self.known().merges.done.clone()
+    }
+
+    pub(crate) fn asked_reviewers(&self) -> Vec<String> {
+        let all = self.known().merges.reviewers.clone();
+        all.iter()
+            .flat_map(|names| names.as_array().unwrap())
+            .map(|name| name.as_str().unwrap().into())
+            .collect()
     }
 
     pub(crate) fn add_error(&self, error: Value) {
@@ -176,10 +197,12 @@ impl Server {
             (StatusCode::FORBIDDEN, json!({ "message": "API rate limit exceeded" }).to_string(), 0)
         } else if limit_in_body {
             (StatusCode::OK, json!({ "errors": [{ "type": "RATE_LIMITED" }] }).to_string(), 0)
+        } else if let Some(said) = known.act(method, &path, body, self.clock.now()) {
+            said
         } else if *method == Method::POST && path.ends_with("/pulls") {
             known.open(&path, body, self.clock.now())
         } else if *method == Method::POST {
-            known.details(body)
+            known.query(body, self.clock.now())
         } else {
             known.read(&path, query)
         };
@@ -284,8 +307,12 @@ impl Known {
         (StatusCode::CREATED, answer, 1)
     }
 
-    fn details(&mut self, body: &[u8]) -> (StatusCode, String, u32) {
+    fn query(&mut self, body: &[u8], now: jiff::Timestamp) -> (StatusCode, String, u32) {
         let body: Value = serde_json::from_slice(body).unwrap();
+        self.asked(&body, now).unwrap_or_else(|| self.details(&body))
+    }
+
+    fn details(&mut self, body: &Value) -> (StatusCode, String, u32) {
         let (variables, query) = (&body["variables"], body["query"].as_str().unwrap());
         let name =
             format!("{}/{}", variables["owner"].as_str().unwrap(), variables["name"].as_str().unwrap());

@@ -35,7 +35,7 @@ impl Program {
             command.args(["--header", &format!("If-None-Match: {known}")]);
         }
         if ask.body.is_some() {
-            command.args(["--method", "POST", "--input", "-"]);
+            command.args(["--method", ask.method.as_str(), "--input", "-"]);
         }
         command.arg(&ask.path);
         for name in NOT_INHERITED {

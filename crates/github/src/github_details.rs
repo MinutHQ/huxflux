@@ -11,18 +11,14 @@ use serde_json::Value;
 use crate::{
     github_changes::NOBODY,
     github_program::unavailable,
-    github_query::{Answered, Context, Conversation, Limit, List, Problem, Pull, Reviewed, Rollup, Said},
+    github_query::{
+        Answered, Brief, Context, Conversation, Limit, List, Problem, Pull, Reviewed, Rollup, Said,
+    },
 };
 
 impl Answered {
     pub(crate) fn used(&self) -> Option<Used> {
-        let limit = self.data.as_ref()?.rate_limit.as_ref()?;
-        let Limit { cost, size, remaining, reset_at } = *limit;
-        Some(Used { cost, size, remaining, resets_at_ms: reset_at.as_millisecond() })
-    }
-
-    pub(crate) fn is_limited(&self) -> bool {
-        self.errors.iter().any(|error| error.kind.starts_with("RATE_LIMIT"))
+        self.data.as_ref()?.rate_limit.as_ref().map(Limit::used)
     }
 
     /// A pull request that doesn't exist is left out. Any other missing one is an error, or it would look deleted.
@@ -54,14 +50,60 @@ impl Answered {
     }
 }
 
+impl Limit {
+    pub(crate) fn used(&self) -> Used {
+        let Self { cost, size, remaining, reset_at } = *self;
+        Used { cost, size, remaining, resets_at_ms: reset_at.as_millisecond() }
+    }
+}
+
 impl Problem {
-    fn meaning(&self) -> HostError {
+    pub(crate) fn is_about(&self, field: &str) -> bool {
+        self.path.iter().any(|part| part.as_str() == Some(field))
+    }
+
+    /// Of a change, which can be impossible as things are.
+    pub(crate) fn refusal(&self) -> HostError {
+        let mut error = self.meaning();
+        if matches!(self.kind.as_str(), "UNPROCESSABLE" | "STALE_DATA") {
+            error.kind = HostErrorKind::Conflict;
+        }
+        error
+    }
+
+    pub(crate) fn meaning(&self) -> HostError {
         let kind = match self.kind.as_str() {
             "NOT_FOUND" => HostErrorKind::NotFound,
             "FORBIDDEN" | "INSUFFICIENT_SCOPES" => HostErrorKind::NotAllowed,
             _ => HostErrorKind::Unavailable,
         };
         HostError { kind, message: format!("GitHub says: {}", self.message) }
+    }
+}
+
+impl Brief {
+    pub(crate) fn summary(&self) -> Summary {
+        let state = match (self.state.as_str(), self.is_draft) {
+            ("MERGED", _) => PullState::Merged,
+            ("CLOSED", _) => PullState::Closed,
+            (_, true) => PullState::Draft,
+            (_, false) => PullState::Open,
+        };
+        let from = self.head_repository.as_ref();
+        Summary {
+            number: self.number,
+            url: self.url.clone(),
+            title: self.title.clone(),
+            state,
+            author: self.author.as_ref().map_or_else(|| NOBODY.into(), |author| author.login.clone()),
+            from: from.map(|repository| repository.name_with_owner.to_ascii_lowercase()),
+            line: self.head_ref_name.clone(),
+            commit: self.head_ref_oid.clone(),
+            base: self.base_ref_name.clone(),
+            created_at_ms: self.created_at.as_millisecond(),
+            updated_at_ms: self.updated_at.as_millisecond(),
+            closed_at_ms: self.closed_at.map(Timestamp::as_millisecond),
+        }
     }
 }
 
@@ -75,26 +117,7 @@ impl Pull {
         if let Some(message) = hidden_checks {
             checks.push(unknown_check("Checks", &oid, message));
         }
-        let state = match (self.state.as_str(), self.is_draft) {
-            ("MERGED", _) => PullState::Merged,
-            ("CLOSED", _) => PullState::Closed,
-            (_, true) => PullState::Draft,
-            (_, false) => PullState::Open,
-        };
-        let summary = Summary {
-            number: self.number,
-            url: self.url,
-            title: self.title,
-            state,
-            author: self.author.map_or_else(|| NOBODY.into(), |author| author.login),
-            from: self.head_repository.map(|repo| repo.name_with_owner.to_ascii_lowercase()),
-            line: self.head_ref_name,
-            commit: self.head_ref_oid,
-            base: self.base_ref_name,
-            created_at_ms: self.created_at.as_millisecond(),
-            updated_at_ms: self.updated_at.as_millisecond(),
-            closed_at_ms: self.closed_at.map(Timestamp::as_millisecond),
-        };
+        let summary = self.brief.summary();
         let reviews = self.reviews.into_iter().flat_map(List::all);
         Details {
             summary,
@@ -108,15 +131,18 @@ impl Pull {
     }
 
     fn merge(&self, checks: Option<&str>) -> Merge {
+        let is_queued = self.is_in_merge_queue;
+        let of = |mergeable, reasons, note| Merge { mergeable, reasons, note, is_queued };
         let note = |text: &str| Some(text.to_owned());
-        let because = |reason, note| Merge { mergeable: Mergeable::No, reasons: vec![reason], note };
+        let because = |reason, note| of(Mergeable::No, vec![reason], note);
         if self.mergeable == "CONFLICTING" {
             return because(Reason::Conflicts, None);
         }
+        if self.brief.is_draft {
+            return because(Reason::Draft, None);
+        }
         match self.merge_state_status.as_str() {
-            "CLEAN" | "HAS_HOOKS" | "UNSTABLE" => {
-                Merge { mergeable: Mergeable::Yes, reasons: Vec::new(), note: None }
-            }
+            "CLEAN" | "HAS_HOOKS" | "UNSTABLE" => of(Mergeable::Yes, Vec::new(), None),
             "DIRTY" => because(Reason::Conflicts, None),
             "BEHIND" => because(Reason::Behind, None),
             "BLOCKED" => {
@@ -131,10 +157,10 @@ impl Pull {
                 if reasons.is_empty() {
                     return because(Reason::Other, note("BLOCKED"));
                 }
-                Merge { mergeable: Mergeable::No, reasons, note: None }
+                of(Mergeable::No, reasons, None)
             }
-            "DRAFT" => because(Reason::Other, note("DRAFT")),
-            other => Merge { mergeable: Mergeable::Unknown, reasons: Vec::new(), note: note(other) },
+            "DRAFT" => because(Reason::Draft, None),
+            other => of(Mergeable::Unknown, Vec::new(), note(other)),
         }
     }
 }
@@ -165,15 +191,31 @@ fn unknown_check(name: &str, commit: &str, note: String) -> Check {
 }
 
 impl Context {
-    fn check(self, commit: &str) -> Check {
+    /// As the settings of a repository name it.
+    pub(crate) fn name(&self) -> &str {
+        match self {
+            Self::CheckRun { name, .. } => name,
+            Self::Status { context, .. } => context,
+            Self::Other => "",
+        }
+    }
+
+    pub(crate) const fn is_required(&self) -> bool {
+        match self {
+            Self::CheckRun { is_required, .. } | Self::Status { is_required, .. } => *is_required,
+            Self::Other => true,
+        }
+    }
+
+    pub(crate) fn check(self, commit: &str) -> Check {
         let (name, word, url) = match self {
-            Self::CheckRun { name, status, conclusion, details_url, check_suite } => {
+            Self::CheckRun { name, status, conclusion, details_url, check_suite, .. } => {
                 let run = check_suite.and_then(|suite| suite.workflow_run);
                 // Different workflows can have a job of the same name.
                 let name = run.map_or(name.clone(), |run| format!("{} / {name}", run.workflow.name));
                 (name, conclusion.filter(|_| status == "COMPLETED").unwrap_or(status), details_url)
             }
-            Self::Status { context, state, target_url } => (context, state, target_url),
+            Self::Status { context, state, target_url, .. } => (context, state, target_url),
             Self::Other => return unknown_check("Check", commit, "A new kind of check".into()),
         };
         let state = match word.as_str() {

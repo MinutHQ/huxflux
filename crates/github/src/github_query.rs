@@ -6,28 +6,40 @@ use jiff::Timestamp;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-/// The cost depends on the number of lists, so 20 pull requests with 30 threads each cost about 7 points.
-const FIELDS: &str = "
-fragment who on Actor { __typename login }
+pub(crate) const WHO: &str = "
+fragment who on Actor { __typename login }";
+
+pub(crate) const SAID: &str = "
 fragment said on Comment {
   id body createdAt authorAssociation viewerDidAuthor author { ...who }
-}
-fragment all on PullRequest {
+}";
+
+/// What every answer about a pull request starts with. It needs `WHO`.
+pub(crate) const BRIEF: &str = "
+fragment brief on PullRequest {
   number url title state isDraft headRefName headRefOid baseRefName createdAt updatedAt closedAt
-  mergeable mergeStateStatus reviewDecision
   author { ...who }
   headRepository { nameWithOwner }
-  commits(last: 1) { nodes { commit { oid statusCheckRollup { state contexts(first: 100) { totalCount nodes {
+}";
+
+/// The cost depends on the number of lists, so 20 pull requests with 30 threads each cost about 7 points.
+const FIELDS: &str = "
+fragment all on PullRequest {
+  ...brief mergeable mergeStateStatus reviewDecision isInMergeQueue
+  commits(last: 1) { nodes { commit { oid statusCheckRollup { state contexts(first: 100) {
+    totalCount pageInfo { hasNextPage endCursor } nodes {
     __typename
     ... on CheckRun { name status conclusion detailsUrl checkSuite { workflowRun { workflow { name } } } }
     ... on StatusContext { context state targetUrl }
   } } } } } }
-  reviews(last: 50) { nodes { ...said state url submittedAt } }
-  reviewThreads(last: 30) { nodes { id isResolved path line comments(last: 20) { nodes {
+  reviews(last: 50) { pageInfo { ...before } nodes { ...said state url submittedAt } }
+  reviewThreads(last: 30) { pageInfo { ...before } nodes { id isResolved path line comments(last: 20) {
+    pageInfo { ...before } nodes {
     ...said url isMinimized
   } } } }
-  comments(last: 50) { nodes { ...said url isMinimized } }
-}";
+  comments(last: 50) { pageInfo { ...before } nodes { ...said url isMinimized } }
+}
+fragment before on PageInfo { hasPreviousPage startCursor }";
 
 pub(crate) fn query(repository: &str, numbers: &[u64]) -> Value {
     let (owner, name) = repository.split_once('/').unwrap_or_default();
@@ -37,7 +49,7 @@ pub(crate) fn query(repository: &str, numbers: &[u64]) -> Value {
     }
     let query = format!(
         "query($owner: String!, $name: String!) {{ rateLimit {{ cost limit remaining resetAt }} \
-         repository(owner: $owner, name: $name) {{{pulls} }} }}{FIELDS}"
+         repository(owner: $owner, name: $name) {{{pulls} }} }}{WHO}{SAID}{BRIEF}{FIELDS}"
     );
     json!({ "query": query, "variables": { "owner": owner, "name": name } })
 }
@@ -82,17 +94,49 @@ pub(crate) struct List<T> {
     pub(crate) total: usize,
     // Without the right to read one, GitHub sends nothing in its place.
     pub(crate) nodes: Vec<Option<T>>,
+    #[serde(rename = "pageInfo", default)]
+    page: PageInfo,
+}
+
+/// Lists are read from one end, so only one of the two sides counts.
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct PageInfo {
+    has_next_page: bool,
+    end_cursor: Option<String>,
+    has_previous_page: bool,
+    start_cursor: Option<String>,
 }
 
 impl<T> List<T> {
     pub(crate) fn all(self) -> impl Iterator<Item = T> {
         self.nodes.into_iter().flatten()
     }
+
+    /// Where to go on reading, if this isn't all.
+    pub(crate) fn rest(&self) -> Option<String> {
+        let PageInfo { has_next_page, end_cursor, has_previous_page, start_cursor } = &self.page;
+        let cursor = if *has_next_page { end_cursor } else { start_cursor };
+        cursor.clone().filter(|_| *has_next_page || *has_previous_page)
+    }
+
+    /// Without `more`, this is as far as it goes.
+    pub(crate) fn append(&mut self, more: Option<Self>) {
+        let (nodes, page) = more.map(|more| (more.nodes, more.page)).unwrap_or_default();
+        self.nodes.extend(nodes);
+        self.page = page;
+    }
+
+    pub(crate) fn prepend(&mut self, more: Option<Self>) {
+        let (mut nodes, page) = more.map(|more| (more.nodes, more.page)).unwrap_or_default();
+        nodes.append(&mut self.nodes);
+        (self.nodes, self.page) = (nodes, page);
+    }
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct Pull {
+pub(crate) struct Brief {
     pub(crate) number: u64,
     pub(crate) url: String,
     pub(crate) title: String,
@@ -104,11 +148,20 @@ pub(crate) struct Pull {
     pub(crate) created_at: Timestamp,
     pub(crate) updated_at: Timestamp,
     pub(crate) closed_at: Option<Timestamp>,
+    pub(crate) author: Option<Actor>,
+    pub(crate) head_repository: Option<Repository>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Pull {
+    #[serde(flatten)]
+    pub(crate) brief: Brief,
     pub(crate) mergeable: String,
     pub(crate) merge_state_status: String,
     pub(crate) review_decision: Option<String>,
-    pub(crate) author: Option<Actor>,
-    pub(crate) head_repository: Option<Repository>,
+    #[serde(default)]
+    pub(crate) is_in_merge_queue: bool,
     pub(crate) commits: List<CommitNode>,
     pub(crate) reviews: Option<List<Reviewed>>,
     pub(crate) review_threads: List<Conversation>,
@@ -155,9 +208,17 @@ pub(crate) enum Context {
         conclusion: Option<String>,
         details_url: Option<String>,
         check_suite: Option<Suite>,
+        #[serde(default)]
+        is_required: bool,
     },
     #[serde(rename = "StatusContext")]
-    Status { context: String, state: String, target_url: Option<String> },
+    Status {
+        context: String,
+        state: String,
+        target_url: Option<String>,
+        #[serde(default)]
+        is_required: bool,
+    },
     #[serde(other)]
     Other,
 }
@@ -210,4 +271,14 @@ pub(crate) struct Conversation {
     pub(crate) path: Option<String>,
     pub(crate) line: Option<u32>,
     pub(crate) comments: List<Said>,
+}
+
+/// An answer to any query.
+pub(crate) trait Queried: serde::de::DeserializeOwned {
+    fn limit(&self) -> Option<&Limit>;
+    fn errors(&self) -> &[Problem];
+}
+
+pub(crate) fn is_limited(errors: &[Problem]) -> bool {
+    errors.iter().any(|error| error.kind.starts_with("RATE_LIMIT"))
 }

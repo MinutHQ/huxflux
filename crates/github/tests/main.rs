@@ -13,6 +13,8 @@ mod day;
 mod details;
 mod errors;
 mod faults;
+mod merging;
+mod pages;
 #[cfg(unix)]
 mod program;
 mod suite;

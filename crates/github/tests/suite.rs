@@ -45,7 +45,27 @@ impl Place for Fake {
     }
 
     fn put(&self, repository: &str, pull: Details) {
+        // Only checks that a repository requires stand in the way.
+        let is_about_checks =
+            |reason: &Reason| matches!(reason, Reason::ChecksFailing | Reason::ChecksPending);
+        let is_required = pull.merge.reasons.iter().any(is_about_checks);
+        let names = pull.checks.iter().filter(|_| is_required).map(|check| &*check.name.clone().leak());
+        self.server.set(repository, |settings| settings.checks = names.collect());
         self.server.put(repository, translated(repository, pull));
+    }
+
+    fn make_administrator(&self, repository: &str) {
+        self.server.set(repository, |settings| {
+            (settings.permission, settings.is_admin) = ("ADMIN", true);
+        });
+    }
+
+    fn merges(&self) -> usize {
+        self.server.merged().len()
+    }
+
+    fn asked_reviewers(&self) -> Vec<String> {
+        self.server.asked_reviewers()
     }
 
     fn fail(&self, after: usize, fault: huxflux_hostkit::Fault) {
@@ -97,6 +117,7 @@ fn translated(repository: &str, pull: Details) -> Pull {
         (Mergeable::No, Some(Reason::ChangesRequested)) => ("BLOCKED", Some("CHANGES_REQUESTED"), "SUCCESS"),
         (Mergeable::No, Some(Reason::ChecksFailing)) => ("BLOCKED", None, "FAILURE"),
         (Mergeable::No, Some(Reason::ChecksPending)) => ("BLOCKED", None, "PENDING"),
+        (Mergeable::No, Some(Reason::Behind)) => ("BEHIND", None, "SUCCESS"),
         _ => ("UNKNOWN", None, "SUCCESS"),
     };
     let result = |state| match state {
@@ -144,5 +165,6 @@ fn translated(repository: &str, pull: Details) -> Pull {
         reviews: reviews.collect(),
         threads: threads.collect(),
         comments: comments.iter().map(comment).collect(),
+        stacked: None,
     }
 }

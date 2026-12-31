@@ -1,10 +1,11 @@
+pub(crate) mod merges;
 pub(crate) mod pull;
 pub(crate) mod server;
 pub(crate) mod world;
 
 use std::sync::Arc;
 
-use huxflux_github::{Ask, Connection, Github, Reply};
+use huxflux_github::{Ask, Connection, Github, Method, Reply};
 use huxflux_pulls::{HostError, HostErrorKind};
 use huxflux_store::Clock;
 use server::Server;
@@ -21,10 +22,14 @@ pub(crate) struct Direct {
 impl Connection for Direct {
     async fn send(&self, ask: Ask) -> Result<Reply, HostError> {
         let url = format!("{}/{}", self.url, ask.path);
-        let mut request = match &ask.body {
-            Some(body) => self.client.post(url).json(body),
-            None => self.client.get(url),
+        let mut request = match ask.method {
+            Method::Get => self.client.get(url),
+            Method::Post => self.client.post(url),
+            Method::Put => self.client.put(url),
         };
+        if let Some(body) = &ask.body {
+            request = request.json(body);
+        }
         if let Some(known) = ask.known {
             request = request.header("If-None-Match", known);
         }

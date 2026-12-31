@@ -9,6 +9,7 @@ const REASONS: Record<string, Reason> = {
   ci_still_running: "checks_pending",
   conflict: "conflicts",
   discussions_not_resolved: "threads_open",
+  draft_status: "draft",
   need_rebase: "behind",
   not_approved: "review_needed",
   requested_changes: "changes_requested",
@@ -19,7 +20,6 @@ const NOT_YET = new Set(["unchecked", "checking", "preparing", "approvals_syncin
 
 const OTHERS = new Set([
   "commits_status",
-  "draft_status",
   "jira_association_missing",
   "locked_lfs_files",
   "locked_paths",

@@ -15,6 +15,7 @@ const MOST_AT_ONCE: usize = 20;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[expect(clippy::struct_excessive_bools, reason = "each one is a line in the manifest")]
 pub struct CodeHostEntry {
     /// The plugin may always reach it, so its permissions don't repeat it.
     pub address: HostAddress,
@@ -30,6 +31,17 @@ pub struct CodeHostEntry {
     pub can_open: bool,
     #[serde(default)]
     pub has_drafts: bool,
+    #[serde(default)]
+    pub can_set_draft: bool,
+    #[serde(default)]
+    pub can_ask_reviewers: bool,
+    #[serde(default)]
+    pub can_merge: bool,
+    /// It knows everything that a repository requires, and whether this user may merge without it.
+    #[serde(default)]
+    pub can_skip_requirements: bool,
+    #[serde(default)]
+    pub can_delete_line: bool,
     /// How many pull requests `code_host/details` may ask for. Fewer if each one takes requests of its own.
     #[serde(default = "most_at_once")]
     pub details_at_once: usize,

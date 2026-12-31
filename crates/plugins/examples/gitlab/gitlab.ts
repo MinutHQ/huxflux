@@ -13,6 +13,12 @@ export interface Project {
   forked_from_project?: { path_with_namespace: string };
   /** Work in this fork is meant for the fork itself. */
   mr_default_target_self?: boolean;
+  /** `merge`, `rebase_merge`, or `ff` for no merge commit. */
+  merge_method: string;
+  /** `never`, `always`, `default_on` or `default_off`. */
+  squash_option: string;
+  /** Missing where there can be none. */
+  merge_trains_enabled?: boolean;
 }
 
 export interface MergeRequest {
@@ -41,6 +47,19 @@ export interface MergeRequest {
   detailed_merge_status?: string;
   /** Only when one is read alone. */
   head_pipeline?: Pipeline | null;
+  user?: { can_merge: boolean };
+  squash: boolean;
+  /** Counts the settings of the project in. */
+  squash_on_merge?: boolean;
+  should_remove_source_branch?: boolean | null;
+  force_remove_source_branch?: boolean | null;
+  /** Why the last try to merge it failed. */
+  merge_error?: string | null;
+}
+
+/** A merge request in a merge train. */
+export interface MergeTrainCar {
+  status: string;
 }
 
 export interface Pipeline {

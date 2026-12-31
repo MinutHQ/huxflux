@@ -3,8 +3,10 @@ import { createInterface } from "node:readline";
 
 import { Asking, Problem } from "./api.ts";
 import { findDetails } from "./details.ts";
-import type { NewPull } from "./huxflux.ts";
+import type { MergeOrder, NewPull } from "./huxflux.ts";
+import { findMerging, findMergeState, merge } from "./merging.ts";
 import { findChanges, findRepository, open } from "./pulls.ts";
+import { askReviewers, deleteLine, setDraft } from "./review.ts";
 
 type Params = Record<string, unknown>;
 
@@ -19,6 +21,16 @@ const questions: Record<string, (asking: Asking, repository: string, params: Par
   "code_host/changes": (asking, repository, { cursor }) => findChanges(asking, repository, cursor as string | null),
   "code_host/details": (asking, repository, { numbers }) => findDetails(asking, repository, numbers as number[]),
   "code_host/open": (asking, repository, { pull }) => open(asking, repository, pull as NewPull),
+  "code_host/set_draft": (asking, repository, { number, draft }) =>
+    setDraft(asking, repository, Number(number), draft === true),
+  "code_host/ask_reviewers": (asking, repository, { number, names }) =>
+    askReviewers(asking, repository, Number(number), names as string[]),
+  "code_host/merge_state": (asking, repository, { number }) => findMergeState(asking, repository, Number(number)),
+  "code_host/merge": (asking, repository, { number, order }) =>
+    merge(asking, repository, Number(number), order as MergeOrder),
+  "code_host/merging": (asking, repository, { number }) => findMerging(asking, repository, Number(number)),
+  "code_host/delete_line": (asking, repository, { line, commit }) =>
+    deleteLine(asking, repository, String(line), String(commit)),
 };
 
 let address = "";

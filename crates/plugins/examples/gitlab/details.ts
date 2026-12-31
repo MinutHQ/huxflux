@@ -3,10 +3,11 @@ import { type Asking, Problem } from "./api.ts";
 import { checksOf, mergeOf } from "./checks.ts";
 import type { Approvals, Discussion, Member, MergeRequest, Note, Project, Reviewer, User } from "./gitlab.ts";
 import type { Author, Comment, Details, Review, Thread } from "./huxflux.ts";
+import { isInTrain } from "./merging.ts";
 import { project, summaryOf } from "./pulls.ts";
 
 /** Pages of comments: the first, and the newest. */
-const MOST_PAGES = 3;
+const MOST_PAGES = 10;
 /** GitLab's level for those who may push. */
 const DEVELOPER = 30;
 const MOST_MEMBERS = 100;
@@ -36,7 +37,7 @@ export async function findDetails(asking: Asking, repository: string, numbers: n
     const { one, discussions } = all;
     found.push({
       summary: await summaryOf(asking, one),
-      merge: mergeOf(one),
+      merge: { ...mergeOf(one), is_queued: await isInTrain(asking, one) },
       checks: await checksOf(asking, one),
       reviews: reviewsOf(all, who),
       threads: discussions.filter((some) => !some.individual_note).flatMap((some) => threadOf(one, some, who)),

@@ -5,7 +5,7 @@ use std::time::Duration;
 use huxflux_plugins::{CodeHostEntry, Fault, Manifest, PluginId, Plugins};
 use huxflux_pulls::{
     Answer, Changes, CodeHost, Description, Details, FoundRepository, HostCapability, HostError,
-    HostErrorKind, NewPull, Request, Summary,
+    HostErrorKind, MergeOrder, MergeState, Merging, NewPull, Request, Summary,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -36,6 +36,20 @@ impl PluginHost {
         Some(Self { id: manifest.id.clone(), about, plugins: plugins.clone() })
     }
 
+    /// A plugin made before there was this question has never heard of it.
+    async fn ask_if<T: DeserializeOwned>(
+        &self,
+        needed: HostCapability,
+        method: &str,
+        params: Value,
+    ) -> Answer<T> {
+        if capabilities(&self.about).contains(&needed) {
+            return self.ask(method, params).await;
+        }
+        let message = format!("{} can't do this from here.", self.about.name);
+        Answer { result: Err(HostError { kind: HostErrorKind::Unsupported, message }), used: None }
+    }
+
     async fn ask<T: DeserializeOwned>(&self, method: &str, params: Value) -> Answer<T> {
         let answered = self.plugins.request(&self.id, &format!("code_host/{method}"), params, PATIENCE).await;
         let Said { result, used } = match answered.map(serde_json::from_value) {
@@ -51,6 +65,19 @@ impl PluginHost {
             Err(error) => broken(&error.to_string(), used),
         }
     }
+}
+
+fn capabilities(about: &CodeHostEntry) -> Vec<HostCapability> {
+    let all = [
+        (about.can_open, HostCapability::Open),
+        (about.can_open && about.has_drafts, HostCapability::Draft),
+        (about.can_set_draft, HostCapability::SetDraft),
+        (about.can_ask_reviewers, HostCapability::AskReviewers),
+        (about.can_merge, HostCapability::Merge),
+        (about.can_merge && about.can_skip_requirements, HostCapability::MergePastRequirements),
+        (about.can_delete_line, HostCapability::DeleteLine),
+    ];
+    all.into_iter().filter(|(can, _)| *can).map(|(_, what)| what).collect()
 }
 
 fn broken<T>(problem: &str, used: Option<huxflux_kernel::Used>) -> Answer<T> {
@@ -72,6 +99,7 @@ fn refused<T>(fault: &Fault) -> Answer<T> {
         }
         "unsupported" => HostErrorKind::Unsupported,
         "conflict" => HostErrorKind::Conflict,
+        "newer_commit" => HostErrorKind::Outdated,
         _ => HostErrorKind::Unavailable,
     };
     let used = data.get("used").and_then(|used| serde_json::from_value(used.clone()).ok());
@@ -123,11 +151,8 @@ fn recognise_pull(about: &CodeHostEntry, address: &str) -> Option<(String, u64)>
 #[async_trait::async_trait]
 impl CodeHost for PluginHost {
     fn describe(&self) -> Description {
-        let CodeHostEntry { address, name, pull, can_open, has_drafts, .. } = self.about.clone();
-        let capabilities =
-            [(can_open, HostCapability::Open), (can_open && has_drafts, HostCapability::Draft)];
-        let capabilities = capabilities.into_iter().filter(|(can, _)| *can).map(|(_, what)| what).collect();
-        Description { id: address.id(), name, pull, capabilities }
+        let CodeHostEntry { address, name, pull, .. } = self.about.clone();
+        Description { id: address.id(), name, pull, capabilities: capabilities(&self.about) }
     }
 
     fn recognise(&self, address: &str) -> Option<String> {
@@ -151,14 +176,42 @@ impl CodeHost for PluginHost {
     }
 
     async fn open(&self, repository: &str, new: &NewPull) -> Answer<Summary> {
-        if !self.about.can_open {
-            let message = format!("{} can't do this from here.", self.about.name);
-            return Answer {
-                result: Err(HostError { kind: HostErrorKind::Unsupported, message }),
-                used: None,
-            };
-        }
-        self.ask("open", json!({ "repository": repository, "pull": new })).await
+        self.ask_if(HostCapability::Open, "open", json!({ "repository": repository, "pull": new })).await
+    }
+
+    async fn set_draft(&self, repository: &str, number: u64, is_draft: bool) -> Answer<Summary> {
+        let params = json!({ "repository": repository, "number": number, "draft": is_draft });
+        self.ask_if(HostCapability::SetDraft, "set_draft", params).await
+    }
+
+    async fn ask_reviewers(&self, repository: &str, number: u64, names: &[String]) -> Answer<()> {
+        let params = json!({ "repository": repository, "number": number, "names": names });
+        self.ask_if(HostCapability::AskReviewers, "ask_reviewers", params).await
+    }
+
+    async fn merge_state(&self, repository: &str, number: u64) -> Answer<MergeState> {
+        let params = json!({ "repository": repository, "number": number });
+        self.ask_if(HostCapability::Merge, "merge_state", params).await
+    }
+
+    async fn merge(&self, repository: &str, number: u64, order: &MergeOrder) -> Answer<Merging> {
+        let needed = if order.skip_requirements {
+            HostCapability::MergePastRequirements
+        } else {
+            HostCapability::Merge
+        };
+        let params = json!({ "repository": repository, "number": number, "order": order });
+        self.ask_if(needed, "merge", params).await
+    }
+
+    async fn merging(&self, repository: &str, number: u64, ticket: &str) -> Answer<Merging> {
+        let params = json!({ "repository": repository, "number": number, "ticket": ticket });
+        self.ask_if(HostCapability::Merge, "merging", params).await
+    }
+
+    async fn delete_line(&self, repository: &str, line: &str, commit: &str) -> Answer<()> {
+        let params = json!({ "repository": repository, "line": line, "commit": commit });
+        self.ask_if(HostCapability::DeleteLine, "delete_line", params).await
     }
 
     async fn changes(&self, repository: &str, cursor: Option<&str>) -> Answer<Changes> {
@@ -183,6 +236,11 @@ mod tests {
             pull_path: pull_path.into(),
             can_open: true,
             has_drafts: false,
+            can_set_draft: false,
+            can_ask_reviewers: false,
+            can_merge: false,
+            can_skip_requirements: false,
+            can_delete_line: false,
             details_at_once: 20,
         }
     }
@@ -229,6 +287,17 @@ mod tests {
         }
         let page = "https://code.my.lan:8443/git/group/app/-/merge_requests/3";
         assert_eq!(recognise_pull(&about, page), Some(("group/app".into(), 3)));
+    }
+
+    #[test]
+    fn a_host_can_do_what_its_manifest_says() {
+        let mut about = about("/{repository}/pull/{number}");
+        assert_eq!(capabilities(&about), [HostCapability::Open]);
+        about.can_skip_requirements = true;
+        assert_eq!(capabilities(&about), [HostCapability::Open], "it takes a merge to go past anything");
+        about.can_merge = true;
+        let all = [HostCapability::Open, HostCapability::Merge, HostCapability::MergePastRequirements];
+        assert_eq!(capabilities(&about), all);
     }
 
     #[test]

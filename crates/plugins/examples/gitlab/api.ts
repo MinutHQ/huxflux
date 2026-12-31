@@ -7,11 +7,15 @@ export type Kind =
   | "not_allowed"
   | "rate_limited"
   | "conflict"
+  | "newer_commit"
+  | "unsupported"
   | "unavailable";
 
 export class Problem extends Error {
   kind: Kind;
   untilMs: number | null;
+  /** GitLab's own number, if it answered. */
+  status: number | undefined;
 
   constructor(kind: Kind, message: string, untilMs: number | null = null) {
     super(message);
@@ -71,6 +75,14 @@ export class Asking {
     return (await this.#send<T>("POST", path, {}, body)).body;
   }
 
+  async put<T>(path: string, body: object): Promise<T> {
+    return (await this.#send<T>("PUT", path, {}, body)).body;
+  }
+
+  async delete(path: string): Promise<void> {
+    await this.#send("DELETE", path, {});
+  }
+
   async #send<T>(method: string, path: string, query: Query, body?: object): Promise<{ body: T; headers: Headers }> {
     let url = new URL(path, this.#base);
     for (const [name, value] of Object.entries(query)) {
@@ -85,8 +97,8 @@ export class Asking {
         continue;
       }
       const answer = parsed(text);
-      if (!response.ok) throw refused(response, answer);
-      if (answer === undefined) {
+      if (!response.ok) throw Object.assign(refused(response, answer), { status: response.status });
+      if (answer === undefined && response.status !== 204) {
         throw new Problem("unavailable", `${this.#base.host} didn't answer like GitLab. Check the address.`);
       }
       return { body: answer as T, headers: response.headers };
@@ -163,7 +175,7 @@ function refused({ status, headers }: Response, answer: unknown): Problem {
   }
   if (status === 403) {
     const isScope = JSON.stringify(answer ?? "").includes("insufficient_scope");
-    return new Problem("not_allowed", isScope ? `${message} To open merge requests, it needs the scope api.` : message);
+    return new Problem("not_allowed", isScope ? `${message} To open or change merge requests, it needs the scope api.` : message);
   }
   if (status === 404) return new Problem("not_found", message);
   if (status === 400 || status === 409 || status === 422) return new Problem("conflict", message);

@@ -98,7 +98,8 @@ async fn why_it_cannot_be_merged_is_never_guessed() {
         ("need_rebase", Mergeable::No, vec![Reason::Behind], None),
         ("discussions_not_resolved", Mergeable::No, vec![Reason::ThreadsOpen], None),
         ("ci_still_running", Mergeable::No, vec![Reason::ChecksPending], None),
-        ("draft_status", Mergeable::No, vec![Reason::Other], Some("draft_status")),
+        ("draft_status", Mergeable::No, vec![Reason::Draft], None),
+        ("merge_time", Mergeable::No, vec![Reason::Other], Some("merge_time")),
         ("something_new", Mergeable::Unknown, vec![], Some("something_new")),
         ("constructor", Mergeable::Unknown, vec![], Some("constructor")),
     ] {
@@ -111,10 +112,10 @@ async fn why_it_cannot_be_merged_is_never_guessed() {
 #[tokio::test]
 async fn of_very_many_comments_the_newest_are_read() {
     let say = |number: i64| comment(&number.to_string(), author("ann", true), number);
-    let place = with(|one| one.comments = (1..=450).map(say).collect()).await;
+    let place = with(|one| one.comments = (1..=1150).map(say).collect()).await;
     let comments = read(&place).await.comments;
     let times: Vec<_> = comments.iter().map(|one| one.at_ms).collect();
-    assert_eq!(times, (1..=100).chain(301..=450).collect::<Vec<_>>());
+    assert_eq!(times, (1..=100).chain(301..=1150).collect::<Vec<_>>());
 }
 
 #[tokio::test]

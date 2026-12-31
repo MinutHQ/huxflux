@@ -61,6 +61,11 @@ pull = "merge request"
 pull_path = "/{repository}/-/merge_requests/{number}"
 can_open = true
 has_drafts = true
+can_set_draft = true         # these are all false without a line
+can_ask_reviewers = true
+can_merge = true
+can_skip_requirements = true # only with everything under "Merging" below
+can_delete_line = true
 details_at_once = 4          # up to 20. Fewer if each pull request takes requests of its own
 
 [sandboxes]
@@ -102,6 +107,12 @@ Several requests can arrive before you have answered the first. Answer in any or
 | `sandboxes/start` | see below | `{}` within 5 minutes |
 | `sandboxes/stop`, `sandboxes/remove` | `id` | `{}` within a minute, also if there is none |
 | `code_host/open` | `repository`, `pull` | the pull request, also if there was one already |
+| `code_host/set_draft` | `repository`, `number`, `draft` | the pull request, also if it is that already |
+| `code_host/ask_reviewers` | `repository`, `number`, `names` | `null` |
+| `code_host/merge_state` | `repository`, `number` | see below |
+| `code_host/merge` | `repository`, `number`, `order` | `"merged"`, `"queued"` or `{"pending": "…"}` |
+| `code_host/merging` | `repository`, `number`, `ticket` with your text from `pending` | the same |
+| `code_host/delete_line` | `repository`, `line`, `commit` | `null`, also if it is gone |
 
 **Tools.** Check the arguments yourself, because an agent wrote them. An error's message goes to the agent, so say what to do instead. The user's rules decide before you are called.
 
@@ -129,9 +140,18 @@ If one runs already, change its limits and its end without ending it. If the lim
 
 `can` says what your service holds: `chosen_hosts`, `chosen_ports`, `hidden_credentials`, `kept_files` if files are still there after a stop, and `shared_logins`. The hub stops a sandbox while nothing happens in it, and starts it again later with a new `code`. Without `kept_files`, it saves the unfinished work before and brings it back after the start, so an empty machine is right. Ignored files are lost then, and the agents have to read their conversations again. If the service stopped or started one but could not keep the files of the last run, do the rest and then answer with an error whose `data.kind` is `files_lost`. The hub tells the user. It repeats every other failed stop until it works, also when the sandbox has ended. Never claim more: the hub believes it, and users rely on it. **If any part of the list can't be read, answer with an error.** The hub takes what is missing for gone.
 
-**Code hosts.** Put the answer in `result`, and next to it `used` with `cost`, `size`, `remaining` and `resets_at_ms`, if the host tells you about its limit. The exact fields are in [`pulls_host.rs`](../pulls/src/pulls_host.rs). In an error, `data.kind` is `not_found`, `not_signed_in`, `not_allowed`, `rate_limited` with `until_ms`, `unsupported`, `conflict` or `unavailable`. Links must start with `https://` or `http://`. Only translate: the hub decides what is news and when to ask.
+**Code hosts.** Put the answer in `result`, and next to it `used` with `cost`, `size`, `remaining` and `resets_at_ms`, if the host tells you about its limit. The exact fields are in [`pulls_host.rs`](../pulls/src/pulls_host.rs). In an error, `data.kind` is `not_found`, `not_signed_in`, `not_allowed`, `rate_limited` with `until_ms`, `unsupported`, `conflict`, `newer_commit` or `unavailable`. Links must start with `https://` or `http://`. Only translate: the hub decides what is news and when to ask.
 
 The hub asks one question at a time. `code_host/changes` is asked most often, so make it cheap when nothing changed, and return only what did. `cursor` is yours: put into it what you need for that, and start again if you can't read it. Also put `used` into an error's `data`. If the limit can't be read, leave `used` out.
+
+**Merging.** `merge_state` has the `summary` of the pull request, `methods` (`merge`, `squash`, `rebase`) and the `usual` one, `is_queued`, `deletes_line` if the host does that by itself, `may_skip` and `blockers`. The fields are in [`pulls_blockers.rs`](../pulls/src/pulls_blockers.rs).
+
+- **`blockers` are everything that stands in the way,** each with a `reason`, a `name` that tells it apart from others with the same reason, a `note` in a whole sentence, and `can_skip`. List them also if this user could go past them. One that you leave out is skipped without the user knowing. If you know that something is missing but not what, add one with the reason `other` and without `can_skip`.
+- **Merge exactly `order.commit`,** and answer with `newer_commit` if there is a newer one.
+- **Skip nothing while `order.skip_requirements` is `false`,** even if the user has every right. Many hosts let administrators through by default. If yours can't be told not to, answer with `unsupported`.
+- **Only set `can_skip_requirements`** if your host says who may, in `may_skip`.
+- **`order.joins_queue`** is true if you had a blocker with the reason `merge_queue`. Then put it into the queue.
+- **An answer can be lost.** The hub asks again, so a second `merge` for the same commit answers with what became of the first.
 
 Huxflux's tests for code hosts are in [`hostkit`](../hostkit/README.md). GitHub and GitLab pass the same ones.
 

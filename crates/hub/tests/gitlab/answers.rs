@@ -12,7 +12,10 @@ pub(crate) fn time(ms: i64) -> String {
 
 pub(crate) fn project(project: &Project, parent: Option<&Project>) -> Value {
     let Project { id, path, .. } = project;
-    let mut answer = json!({ "id": id, "path_with_namespace": path, "default_branch": "main" });
+    let mut answer = json!({
+        "id": id, "path_with_namespace": path, "default_branch": "main", "merge_method": "merge",
+        "squash_option": "default_off", "merge_trains_enabled": project.has_trains,
+    });
     if let Some(parent) = parent {
         answer["forked_from_project"] = json!({ "id": parent.id, "path_with_namespace": parent.path });
         answer["mr_default_target_self"] = json!(false);
@@ -46,8 +49,9 @@ pub(crate) fn summary(project: &Project, pull: &Merge, from: Option<u64>, addres
     })
 }
 
-fn merge_word(details: &Details) -> &'static str {
+pub(crate) fn merge_word(details: &Details) -> &'static str {
     match (details.merge.mergeable, details.merge.reasons.first()) {
+        _ if details.summary.state == PullState::Draft => "draft_status",
         (Mergeable::Yes, _) => "mergeable",
         (Mergeable::No, Some(Reason::Conflicts)) => "conflict",
         (Mergeable::No, Some(Reason::ReviewNeeded)) => "not_approved",
@@ -59,6 +63,9 @@ fn merge_word(details: &Details) -> &'static str {
 
 /// What only the answer for a single one has.
 pub(crate) fn add_details(answer: &mut Value, project: &Project, pull: &Merge) {
+    answer["user"] = json!({ "can_merge": project.can_merge });
+    answer["squash"] = json!(false);
+    answer["merge_error"] = Value::Null;
     let Some((commit, checks)) = &pull.pipeline else { return };
     let has = |state| checks.iter().any(|check| check.state == state);
     let status = match (has(CheckState::Pending), has(CheckState::Failed)) {

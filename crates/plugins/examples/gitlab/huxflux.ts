@@ -44,6 +44,9 @@ export type Reason =
   | "changes_requested"
   | "threads_open"
   | "behind"
+  | "draft"
+  | "merge_queue"
+  | "not_allowed"
   | "other";
 
 export interface Merge {
@@ -51,7 +54,43 @@ export interface Merge {
   reasons: Reason[];
   /** The host's own words, where ours aren't enough. */
   note: string | null;
+  /** It waits, and the host merges it when it is its turn. */
+  is_queued?: boolean;
 }
+
+export type MergeMethod = "merge" | "squash" | "rebase";
+
+export interface Blocker {
+  reason: Reason;
+  /** Tells it apart from others with the same reason. */
+  name: string | null;
+  /** A whole sentence. */
+  note: string | null;
+  can_skip: boolean;
+}
+
+export interface MergeState {
+  summary: Summary;
+  methods: MergeMethod[];
+  usual: MergeMethod | null;
+  /** All of them, also those that wouldn't stop this user. */
+  blockers: Blocker[];
+  may_skip: boolean;
+  is_queued: boolean;
+  deletes_line: boolean;
+}
+
+export interface MergeOrder {
+  commit: string;
+  method: MergeMethod;
+  title: string | null;
+  text: string | null;
+  joins_queue: boolean;
+  skip_requirements: boolean;
+}
+
+/** With `pending`, the hub asks again and sends that text along. */
+export type Merging = "merged" | "queued" | { pending: string };
 
 export interface Check {
   name: string;

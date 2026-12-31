@@ -4522,7 +4522,7 @@
         "tags": [
           "pulls"
         ],
-        "summary": "List the pull requests that agents work on, newest first.",
+        "summary": "List the pull requests that agents work on, open ones first and then the newest.",
         "operationId": "list",
         "parameters": [
           {
@@ -4549,6 +4549,15 @@
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "description": "Those of every agent in it.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
             }
           }
         ],
@@ -4694,6 +4703,137 @@
         }
       }
     },
+    "/v1/pulls/{id}/draft": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Make a pull request ready for review, or a draft again. Only the user can, and it is safe to repeat.",
+        "operationId": "draft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PullId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PullDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pulls/{id}/merge": {
+      "get": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Ask the code host how a pull request can be merged now, and what stands in the way.",
+        "operationId": "options",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PullId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullMergeOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Merge exactly the commit that the user saw. It is safe to repeat.",
+        "description": "Requirements are only skipped if `skip_requirements` names all of them, or it is refused.",
+        "operationId": "merge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PullId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergePull"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullMerged"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/pulls/{id}/pass-on": {
       "post": {
         "tags": [
@@ -4765,6 +4905,56 @@
         },
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pulls/{id}/reviewers": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Ask people to review a pull request again, as the user.",
+        "operationId": "reviewers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PullId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskReviewers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskedReviewers"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -8466,6 +8656,35 @@
           "always"
         ]
       },
+      "AskReviewers": {
+        "type": "object",
+        "properties": {
+          "reviewers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "By their names on the code host. Without them, everyone whose last review wasn't an approval."
+          }
+        }
+      },
+      "AskedReviewers": {
+        "type": "object",
+        "required": [
+          "reviewers"
+        ],
+        "properties": {
+          "reviewers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "Assignee": {
         "oneOf": [
           {
@@ -9078,7 +9297,12 @@
         "type": "string",
         "enum": [
           "open",
-          "draft"
+          "draft",
+          "set_draft",
+          "ask_reviewers",
+          "merge",
+          "merge_past_requirements",
+          "delete_line"
         ]
       },
       "CodeHostDescription": {
@@ -11016,6 +11240,66 @@
       "MergeId": {
         "type": "string",
         "pattern": "^mrg_[0-9a-f]{32}$"
+      },
+      "MergeMethod": {
+        "type": "string",
+        "enum": [
+          "merge",
+          "squash",
+          "rebase"
+        ]
+      },
+      "MergePull": {
+        "type": "object",
+        "description": "How the user wants to merge.",
+        "required": [
+          "commit"
+        ],
+        "properties": {
+          "commit": {
+            "type": "string",
+            "description": "The commit that the user saw. It is refused if there is a newer one."
+          },
+          "delete_line": {
+            "type": "boolean",
+            "description": "Deletes the line on the code host after the merge. The workspace stays as it is."
+          },
+          "method": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MergeMethod",
+                "description": "Without it, the usual way of the repository."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skip_requirements": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Merges past what the repository requires. Only if the user agreed to skip exactly these, by the `id` of each.",
+            "uniqueItems": true
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Of the commit that the merge makes. Without it, or in a merge queue, the host's own."
+          }
+        }
       },
       "MergeState": {
         "type": "string",
@@ -14152,6 +14436,7 @@
           "host",
           "repository",
           "number",
+          "checks",
           "links",
           "attention"
         ],
@@ -14162,6 +14447,9 @@
               "$ref": "#/components/schemas/PullReason"
             },
             "description": "Why someone has to look at it. Empty if nobody has to."
+          },
+          "checks": {
+            "$ref": "#/components/schemas/PullChecks"
           },
           "host": {
             "type": "string",
@@ -14219,6 +14507,17 @@
               {
                 "$ref": "#/components/schemas/PullSummary",
                 "description": "Missing until the code host was asked about a pull request that the user linked."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_merge": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserMerge",
+                "description": "The last merge that the user asked for from here, unless it came to nothing."
               },
               {
                 "type": "null"
@@ -14289,6 +14588,16 @@
           "cancelled",
           "skipped",
           "unknown"
+        ]
+      },
+      "PullChecks": {
+        "type": "string",
+        "description": "All checks of the newest commit in one word.",
+        "enum": [
+          "none",
+          "running",
+          "passed",
+          "failed"
         ]
       },
       "PullComment": {
@@ -14366,6 +14675,18 @@
           }
         }
       },
+      "PullDraft": {
+        "type": "object",
+        "required": [
+          "draft"
+        ],
+        "properties": {
+          "draft": {
+            "type": "boolean",
+            "description": "False makes it ready for review."
+          }
+        }
+      },
       "PullId": {
         "type": "string",
         "pattern": "^pul_[0-9a-f]{32}$"
@@ -14393,6 +14714,10 @@
           "reasons"
         ],
         "properties": {
+          "is_queued": {
+            "type": "boolean",
+            "description": "It waits in the host's merge queue."
+          },
           "mergeable": {
             "$ref": "#/components/schemas/Mergeable"
           },
@@ -14412,6 +14737,106 @@
           }
         }
       },
+      "PullMergeOptions": {
+        "type": "object",
+        "description": "What an app needs to offer a merge, as it is now.",
+        "required": [
+          "commit",
+          "state",
+          "methods",
+          "can_merge",
+          "joins_queue",
+          "is_queued",
+          "blockers",
+          "can_skip",
+          "deletes_line"
+        ],
+        "properties": {
+          "blockers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullRequirement"
+            },
+            "description": "What stands in the way. Exactly these are skipped by a merge past the requirements."
+          },
+          "can_merge": {
+            "type": "boolean",
+            "description": "Nothing stands in the way of an ordinary merge."
+          },
+          "can_skip": {
+            "type": "boolean",
+            "description": "The host lets this user merge past everything in `blockers`."
+          },
+          "commit": {
+            "type": "string",
+            "description": "Name it in the request, so that nothing else is merged."
+          },
+          "deletes_line": {
+            "type": "boolean",
+            "description": "The host deletes the line by itself after a merge."
+          },
+          "is_queued": {
+            "type": "boolean"
+          },
+          "joins_queue": {
+            "type": "boolean",
+            "description": "An ordinary merge puts it into the host's queue instead of merging it at once."
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergeMethod"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/PullState"
+          },
+          "usual": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MergeMethod",
+                "description": "The one to offer first."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PullMergeProgress": {
+        "type": "string",
+        "enum": [
+          "asked",
+          "queued",
+          "merged"
+        ]
+      },
+      "PullMerged": {
+        "type": "object",
+        "required": [
+          "progress"
+        ],
+        "properties": {
+          "is_line_deleted": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the line is gone. Empty if that wasn't asked for."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the line is still there."
+          },
+          "progress": {
+            "$ref": "#/components/schemas/PullMergeProgress"
+          }
+        }
+      },
       "PullReason": {
         "type": "string",
         "enum": [
@@ -14422,9 +14847,44 @@
           "changes_requested",
           "threads_open",
           "behind",
+          "draft",
+          "merge_queue",
           "not_allowed",
           "other"
         ]
+      },
+      "PullRequirement": {
+        "type": "object",
+        "required": [
+          "id",
+          "reason",
+          "text",
+          "can_be_skipped"
+        ],
+        "properties": {
+          "can_be_skipped": {
+            "type": "boolean",
+            "description": "Whether this user can merge without it."
+          },
+          "id": {
+            "type": "string",
+            "description": "To name it in the request that skips it."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as the name of a check."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PullReason"
+          },
+          "text": {
+            "type": "string",
+            "description": "For the user, in plain words."
+          }
+        }
       },
       "PullReview": {
         "type": "object",
@@ -19320,6 +19780,7 @@
                 "host",
                 "repository",
                 "number",
+                "checks",
                 "links",
                 "attention"
               ],
@@ -19330,6 +19791,9 @@
                     "$ref": "#/components/schemas/PullReason"
                   },
                   "description": "Why someone has to look at it. Empty if nobody has to."
+                },
+                "checks": {
+                  "$ref": "#/components/schemas/PullChecks"
                 },
                 "host": {
                   "type": "string",
@@ -19387,6 +19851,17 @@
                     {
                       "$ref": "#/components/schemas/PullSummary",
                       "description": "Missing until the code host was asked about a pull request that the user linked."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "user_merge": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UserMerge",
+                      "description": "The last merge that the user asked for from here, unless it came to nothing."
                     },
                     {
                       "type": "null"
@@ -20960,6 +21435,43 @@
               "null"
             ],
             "description": "Such as `https://relay.example.com`. Without one, the hub can be reached only in its own network."
+          }
+        }
+      },
+      "UserMerge": {
+        "type": "object",
+        "description": "What the user asked for from here, and what came of it.",
+        "required": [
+          "progress",
+          "commit",
+          "method",
+          "skipped",
+          "by",
+          "at_ms"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "by": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/MergeMethod"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/PullMergeProgress"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullRequirement"
+            },
+            "description": "What the repository requires and the user chose to go without."
           }
         }
       },

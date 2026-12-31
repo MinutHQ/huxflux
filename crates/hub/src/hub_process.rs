@@ -174,7 +174,8 @@ impl Hub {
     pub async fn run(mut self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
         let ((ways, more_ways), (hosts, more_hosts)) = (watch::channel(vec![]), watch::channel(vec![]));
         self.parts.ways = self.parts.ways.with_added(more_ways);
-        self.parts.hosts = self.parts.hosts.with_added(more_hosts);
+        let all_hosts = self.parts.hosts.with_added(more_hosts);
+        self.parts.hosts = all_hosts.with_after_merge(huxflux_tasks::accept_merged);
         let (sandboxes, more_kinds) = watch::channel(vec![]);
         self.parts.kinds = self.parts.kinds.with_added(more_kinds);
         let (store, remote) = (self.store.clone(), self.parts.remote.clone());

@@ -1,7 +1,7 @@
 id = "huxflux.gitlab"
 name = "GitLab"
-description = "Follows and opens merge requests, on gitlab.com or a GitLab of your own."
-version = "1.0.0"
+description = "Follows, opens and merges merge requests, on gitlab.com or a GitLab of your own."
+version = "1.1.0"
 protocol = 1
 
 [server]
@@ -12,7 +12,7 @@ command = ["node", "--use-system-ca", "main.ts"]
 secrets = ["GITLAB_TOKEN"]
 
 [about_secrets]
-GITLAB_TOKEN = "Create one at {address}/-/user_settings/personal_access_tokens?name=Huxflux&scopes=read_api. The scope read_api is enough to follow merge requests. To open them too, choose api instead, which may do everything you may. A project access token with the role Developer reaches only that project."
+GITLAB_TOKEN = "Create one at {address}/-/user_settings/personal_access_tokens?name=Huxflux&scopes=read_api. The scope read_api is enough to follow merge requests. To open and merge them too, choose api instead, which may do everything you may. A project access token with the role Developer reaches only that project."
 
 [code_host]
 address = "https://gitlab.com"
@@ -22,5 +22,9 @@ pull = "merge request"
 pull_path = "/{repository}/-/merge_requests/{number}"
 can_open = true
 has_drafts = true
+can_set_draft = true
+can_ask_reviewers = true
+can_merge = true
+can_delete_line = true
 # Each one takes three to seven requests, and the free plan allows 100 in a minute.
 details_at_once = 4

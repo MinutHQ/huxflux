@@ -2,6 +2,9 @@
 
 mod answers;
 mod day;
+mod faults;
+mod merges;
+mod merging;
 mod only_gitlab;
 mod server;
 
@@ -116,6 +119,17 @@ impl Place for Asked {
 
     fn put(&self, repository: &str, pull: Details) {
         self.server.put(repository, pull);
+    }
+
+    /// What even the owner of a project can't go past in GitLab, except for a merge train.
+    fn make_administrator(&self, _: &str) {}
+
+    fn merges(&self) -> usize {
+        self.server.merged().len()
+    }
+
+    fn asked_reviewers(&self) -> Vec<String> {
+        self.server.asked_reviewers()
     }
 
     fn fail(&self, after: usize, fault: Fault) {

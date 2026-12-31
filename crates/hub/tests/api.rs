@@ -77,7 +77,13 @@ async fn mistakes_get_an_error_with_a_stable_code() {
     let home = hub().await;
     let gone = "agt_00000000000000000000000000000000";
     let gone_workspace = "wsp_00000000000000000000000000000000";
+    let gone_pull = "/v1/pulls/pul_00000000000000000000000000000000";
     let cases = [
+        (Method::GET, format!("{gone_pull}/merge"), Value::Null, 404, "pull_not_found"),
+        (Method::POST, format!("{gone_pull}/merge"), json!({ "commit": "c" }), 404, "pull_not_found"),
+        (Method::POST, format!("{gone_pull}/merge"), json!({}), 400, "invalid_body"),
+        (Method::POST, format!("{gone_pull}/draft"), json!({ "draft": true }), 404, "pull_not_found"),
+        (Method::POST, format!("{gone_pull}/reviewers"), json!({}), 404, "pull_not_found"),
         (Method::GET, "/v1/nothing".to_owned(), Value::Null, 404, "no_such_endpoint"),
         (Method::DELETE, "/v1/agents".into(), Value::Null, 400, "wrong_method"),
         (Method::GET, "/v1/agents/7".into(), Value::Null, 400, "invalid_id"),

@@ -17,7 +17,7 @@ use huxflux_store::Clock;
 use serde_json::{Value, json};
 use url::{Url, form_urlencoded};
 
-use super::answers;
+use super::{answers, faults::faulty, merges::Merges};
 
 pub(crate) const TOKEN: &str = "very-secret";
 const MINUTE_S: i64 = 60;
@@ -27,7 +27,10 @@ pub(crate) struct Project {
     pub(crate) path: String,
     pub(crate) parent: Option<u64>,
     old: Vec<String>,
-    pulls: Vec<Merge>,
+    pub(crate) pulls: Vec<Merge>,
+    pub(crate) has_trains: bool,
+    /// Whether this account may merge here.
+    pub(crate) can_merge: bool,
 }
 
 /// A merge request.
@@ -38,8 +41,8 @@ pub(crate) struct Merge {
 }
 
 #[derive(Default)]
-struct Known {
-    projects: Vec<Project>,
+pub(crate) struct Known {
+    pub(crate) projects: Vec<Project>,
     /// By name, whether they are developers.
     people: BTreeMap<String, (u64, bool)>,
     faults: VecDeque<Option<Fault>>,
@@ -52,6 +55,7 @@ struct Known {
     size: Option<u32>,
     used: BTreeMap<i64, u32>,
     refused: u32,
+    pub(crate) merges: Merges,
 }
 
 #[derive(Clone)]
@@ -75,7 +79,7 @@ impl Server {
         server
     }
 
-    fn known(&self) -> MutexGuard<'_, Known> {
+    pub(crate) fn known(&self) -> MutexGuard<'_, Known> {
         self.known.lock().unwrap()
     }
 
@@ -83,7 +87,8 @@ impl Server {
         let mut known = self.known();
         let parent = parent.map(|parent| known.project(parent).unwrap().id);
         let id = 10 + u64::try_from(known.projects.len()).unwrap();
-        known.projects.push(Project { id, path: path.into(), parent, old: Vec::new(), pulls: Vec::new() });
+        let (path, old, pulls) = (path.into(), Vec::new(), Vec::new());
+        known.projects.push(Project { id, path, parent, old, pulls, has_trains: false, can_merge: true });
     }
 
     pub(crate) fn rename(&self, from: &str, to: &str) {
@@ -173,9 +178,12 @@ impl Server {
         }
         let query: Vec<(String, String)> =
             form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes()).into_owned().collect();
-        let mut answer = if *method == Method::POST {
+        let now_ms = self.clock.now().as_millisecond();
+        let mut answer = if let Some(answer) = known.act(method, &path, body, &self.address, now_ms) {
+            answer
+        } else if *method == Method::POST {
             let new = serde_json::from_slice(body).unwrap();
-            known.open(&path, &new, &self.address, self.clock.now().as_millisecond())
+            known.open(&path, &new, &self.address, now_ms)
         } else {
             known.read(&path, &query, &self.address)
         };
@@ -194,31 +202,17 @@ impl Server {
     }
 }
 
-fn faulty(fault: Fault) -> Option<Response> {
-    let refused = |status, message: &str| said((status, Vec::new(), json!({ "message": message })));
-    let too_many = StatusCode::TOO_MANY_REQUESTS;
-    Some(match fault {
-        Fault::Limited(None) => (too_many, "Retry later\n").into_response(),
-        Fault::Limited(Some(s)) => {
-            (too_many, [("retry-after", s.to_string())], "Retry later\n").into_response()
-        }
-        Fault::SignedOut => refused(401, "401 Unauthorized"),
-        Fault::NotAllowed => refused(403, "403 Forbidden"),
-        Fault::Broken => StatusCode::BAD_GATEWAY.into_response(),
-        Fault::Page => (StatusCode::OK, "<html>Sign in</html>").into_response(),
-        Fault::Lost => return None,
-    })
-}
-
-fn said((status, headers, body): Said) -> Response {
-    let mut response = (StatusCode::from_u16(status).unwrap(), body.to_string()).into_response();
+pub(crate) fn said((status, headers, body): Said) -> Response {
+    let status = StatusCode::from_u16(status).unwrap();
+    let text = if status == StatusCode::NO_CONTENT { String::new() } else { body.to_string() };
+    let mut response = (status, text).into_response();
     for (name, value) in headers {
         response.headers_mut().insert(name, value.parse().unwrap());
     }
     response
 }
 
-fn missing(what: &str) -> Said {
+pub(crate) fn missing(what: &str) -> Said {
     (404, Vec::new(), json!({ "message": format!("404 {what} Not Found") }))
 }
 
@@ -284,11 +278,7 @@ impl Known {
             }
             // One that has an answer of its own is there.
             (["repository", "commits", _], _) if self.differs.contains_key(rest) => ok(Value::Null),
-            (["merge_requests", _], Some(pull)) => {
-                let mut answer = self.summary(project, pull, address);
-                answers::add_details(&mut answer, project, pull);
-                ok(answer)
-            }
+            (["merge_requests", _], Some(pull)) => ok(self.whole(project, pull, address)),
             (["merge_requests", _, "approvals"], Some(pull)) => ok(answers::approvals(pull, id_of)),
             (["merge_requests", _, "reviewers"], Some(pull)) => {
                 paged(&answers::reviewers(pull, id_of), query)
@@ -298,6 +288,13 @@ impl Known {
             }
             _ => missing("Not"),
         }
+    }
+
+    /// As read alone.
+    pub(crate) fn whole(&self, project: &Project, pull: &Merge, address: &str) -> Value {
+        let mut answer = self.summary(project, pull, address);
+        answers::add_details(&mut answer, project, pull);
+        answer
     }
 
     fn summary(&self, project: &Project, pull: &Merge, address: &str) -> Value {

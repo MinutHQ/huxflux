@@ -72,7 +72,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 ```
 
 - All requests to `api` have `Authorization: Bearer …`, except to read something public, as below. HTTPS is required, except for `localhost`.
-- **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. A client that the server has never seen identifies itself with a [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so nobody has to register it by hand. The scopes are `artifacts:read`, `artifacts:contribute`, `artifacts:comment` and `artifacts:write`.
+- **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. A client that the server has never seen identifies itself with a [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so nobody has to register it by hand. The scopes are `artifacts:read`, `artifacts:use`, `artifacts:comment` and `artifacts:write`.
 - **`token`:** the person makes a token in the server's own settings and pastes it into the client. Like a sign-in, it stands for this one person and never for a whole system.
 - `GET /me` returns whom the client acts for: `{ "id", "name", "avatar" }`. The client shows this, so nobody connects the wrong account unnoticed.
 - `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect, except for files as in 4.5.
@@ -121,12 +121,12 @@ The most recently changed first. Without `space`, all that the person may see.
   "kind": "html",
   "current": "5be1…",
   "updatedAt": "2027-01-04T09:30:00Z",
-  "access": { "can": ["read", "contribute", "comment", "write"], "agents": ["read"], "visibleTo": "shared" },
+  "access": { "can": ["read", "use", "comment", "write"], "agents": ["read"], "visibleTo": "shared" },
   "url": "https://agents.acme.com/a/art_71"
 }
 ```
 
-`can` is what this person may do, and `agents` what their agents may do, which is never more. `contribute` means adding to the data of a page, without changing the page. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. The items of 4.2 look the same.
+`can` is what this person may do, and `agents` what their agents may do, which is never more. `use` means working with a page: voting, filling in a form, adding an entry. It never allows changing the artifact itself, which is `write`. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. The items of 4.2 look the same.
 
 ### 4.4 `GET /artifacts/{id}/versions` and `/versions/{version}`
 
@@ -193,14 +193,14 @@ The manifest says what the page keeps:
 
 ```json
 "data": {
-  "votes": { "add": "contribute", "see": "all", "onePerPerson": true },
-  "answers": { "add": "contribute", "see": "own" }
+  "votes": { "add": "use", "see": "all", "onePerPerson": true },
+  "answers": { "add": "use", "see": "own" }
 }
 ```
 
 | Field | Values |
 |---|---|
-| `add` | Who can add a record: whoever can `contribute` (default) or `write` |
+| `add` | Who can add a record: whoever can `use` it (default) or `write` |
 | `see` | `all`: whoever can open the page (default). `own`: only one's own records, and those with `write` see all. |
 | `onePerPerson` | A second record by the same person is refused. Default: `false` |
 

@@ -86,12 +86,12 @@ impl Tool for PublishArtifact {
             input: json!({ "type": "object", "required": ["files"], "properties": {
                 "files": {
                     "type": "array", "items": { "type": "string" },
-                    "description": "Paths in your workspace. A folder counts with everything in it that isn't hidden.",
+                    "description": "Paths in your workspace. A folder means all in it that isn't hidden.",
                 },
                 "title": { "type": "string" },
                 "text": text("What it shows, for those who can't see it"),
                 "kind": { "enum": ["markdown", "html", "image", "file"] },
-                "artifact": { "type": "integer", "description": "Number of the one to make a new version of" },
+                "artifact": { "type": "integer", "description": "Number, to make a new version of it" },
                 "base": { "type": "integer", "description": "With `artifact`: the version you changed" },
             }}),
             roles: Role::ALL.into(),
@@ -169,7 +169,7 @@ impl Tool for ReadArtifact {
             name: TOOL_NAMES[1].into(),
             description: "Lists artifacts, or shows one of them, or a file in it.".into(),
             input: json!({ "type": "object", "properties": {
-                "artifact": { "type": "integer", "description": "Its number" },
+                "artifact": { "type": "integer" },
                 "version": { "type": "integer" },
                 "path": { "type": "string" },
             }}),

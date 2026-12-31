@@ -124,6 +124,8 @@ ids! {
     ConnectionId = "con";
     /// Work that one of those asked for.
     OutsideRequestId = "orq";
+    /// Another system that artifacts are exchanged with.
+    ServerId = "srv";
     /// Somewhere that notifications are sent to.
     DeviceId = "dev";
     NotificationId = "ntf";

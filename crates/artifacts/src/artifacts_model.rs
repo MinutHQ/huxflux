@@ -78,7 +78,7 @@ pub struct Version {
 }
 
 impl Version {
-    pub(crate) fn is_foreign(&self) -> bool {
+    pub fn is_foreign(&self) -> bool {
         self.made_by.is_none()
     }
 }

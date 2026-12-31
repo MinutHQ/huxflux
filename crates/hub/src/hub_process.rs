@@ -8,6 +8,7 @@ use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
 use huxflux_connections::{CallbacksService, ConnectionsService, Outbound};
 use huxflux_decisions::Deciders;
+use huxflux_exchange::{Exchange, ExchangeService};
 use huxflux_files::{Files, Limits};
 use huxflux_importer::{Copies, ImporterService, Ports};
 use huxflux_kernel::{Service, Supervisor};
@@ -60,6 +61,7 @@ pub struct Hub {
     address: SocketAddr,
     listener: TcpListener,
     store: Store,
+    web: Web,
     service: StoreService,
     files: Files,
     tools: Vec<Box<dyn Tool>>,
@@ -87,6 +89,7 @@ impl Hub {
         let timing = huxflux_plugins::Timing::default();
         let plugins = Plugins::new(store.clone(), folder, Arc::new(NoLimits), timing);
         let live = Live::default();
+        let web = Web::new(store.clone());
         let parts = Parts {
             hosts: CodeHosts::default(),
             ways: Ways::default(),
@@ -98,6 +101,7 @@ impl Hub {
             previews: Previews::new(Arc::new(OnMachines(live.clone()))),
             live,
             views: Views::default(),
+            exchange: Exchange::new(web.clone(), files.clone()).map_err(failed)?,
             copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
         };
         Ok(Self {
@@ -105,8 +109,9 @@ impl Hub {
             address,
             listener,
             store,
+            web,
             service,
-            tools: own_tools(&parts.live, &files),
+            tools: own_tools(&parts.live, &files, &parts.exchange),
             files,
             parts,
             supplies: Supplies::default(),
@@ -187,7 +192,7 @@ impl Hub {
         let (store, plugins) = (self.store.clone(), given.plugins.clone());
         let added = Added { store, plugins, ways, hosts, sandboxes, given };
         let api = Api {
-            web: Web::new(self.store.clone()),
+            web: self.web,
             home: self.settings.home,
             listener: self.listener,
             files: self.files.clone(),
@@ -209,6 +214,7 @@ impl Hub {
         let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
         let sandboxes =
             SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(around) };
+        let exchange = ExchangeService(self.parts.exchange.clone());
         let connections = ConnectionsService { store: self.store.clone() };
         let outbound = Outbound::new().map_err(|error| anyhow::anyhow!("{error}"))?;
         let callbacks = CallbacksService::new(self.store.clone(), self.files.clone(), outbound);
@@ -222,6 +228,7 @@ impl Hub {
             .with(attention)
             .with(connections)
             .with(callbacks)
+            .with(exchange)
             .with(notifications)
             .with(usage)
             .with(previews)
@@ -239,9 +246,11 @@ impl Hub {
 const ADMITTED: Admitted =
     Admitted { machines: huxflux_sandboxes::admitted_machines, topic: huxflux_sandboxes::TOPIC };
 
-fn own_tools(live: &Live, files: &Files) -> Vec<Box<dyn Tool>> {
+fn own_tools(live: &Live, files: &Files, exchange: &Exchange) -> Vec<Box<dyn Tool>> {
     let mut tools = huxflux_tasks::tools(huxflux_projects::may_start);
-    tools.extend(huxflux_artifacts::tools(live, files));
+    let artifacts = huxflux_artifacts::tools(live, files).into_iter();
+    tools.extend(artifacts.map(|tool| huxflux_exchange::with_homes(tool, exchange)));
+    tools.extend(huxflux_exchange::tools(exchange));
     tools.extend(huxflux_projects::tools());
     tools.extend(huxflux_agents::tools());
     tools
@@ -316,7 +325,9 @@ mod tests {
     fn described(role: Role) -> Vec<String> {
         let folder = tempfile::tempdir().unwrap();
         let files = Files::open(folder.path(), Limits::default()).unwrap();
-        let tools = Tools::new(own_tools(&Live::default(), &files), is_active).unwrap();
+        let (store, _service) = Store::open(&folder.path().join("hub.db"), &[]).unwrap();
+        let exchange = Exchange::new(Web::new(store), files.clone()).unwrap();
+        let tools = Tools::new(own_tools(&Live::default(), &files, &exchange), is_active).unwrap();
         tools.definitions(role).map(|tool| tool.described().to_string()).collect()
     }
 

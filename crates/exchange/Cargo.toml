@@ -16,30 +16,39 @@ path = "tests/main.rs"
 workspace = true
 
 [dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
 axum.workspace = true
+base64.workspace = true
+futures-util.workspace = true
 huxflux-access.workspace = true
+huxflux-agents.workspace = true
 huxflux-artifacts.workspace = true
 huxflux-commonartifacts.workspace = true
 huxflux-files.workspace = true
 huxflux-kernel.workspace = true
+huxflux-policy.workspace = true
 huxflux-projects.workspace = true
 huxflux-store.workspace = true
+huxflux-tools.workspace = true
 huxflux-web.workspace = true
 percent-encoding.workspace = true
+reqwest.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+tokio-util.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+url.workspace = true
+utoipa-axum.workspace = true
+utoipa.workspace = true
 
 [dev-dependencies]
-huxflux-agents.workspace = true
 huxflux-machines.workspace = true
-huxflux-policy.workspace = true
 huxflux-profiles.workspace = true
 huxflux-sandboxes.workspace = true
 huxflux-tasks.workspace = true
 huxflux-testkit.workspace = true
-huxflux-tools.workspace = true
 huxflux-workspaces.workspace = true
-reqwest.workspace = true

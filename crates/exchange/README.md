@@ -1,14 +1,21 @@
 # exchange
 
-Artifacts that this hub exchanges with other systems over [Common Artifacts](../commonartifacts/SPEC.md). It is the home of its own artifacts there.
+Artifacts that this hub exchanges with other systems over [Common Artifacts](../commonartifacts/SPEC.md). It is the home of its own artifacts there, and a client for artifacts whose home is another server.
 
-**Owns:** the protocol's API. It has no tables: artifacts and comments belong to [`artifacts`](../artifacts), and content to [`files`](../files).
+**Owns:** the servers that the user connected, with their tokens, which artifact here is which one there, and versions on their way. Tables start with `exchange`. Artifacts and comments belong to [`artifacts`](../artifacts), and content to [`files`](../files).
 
 **Public surface**
 
 | Item | What it does |
 |---|---|
 | `home_routes` | The protocol's API, for other systems of the user |
+| `Exchange` | Everything that asks other servers |
+| `routes` | `/v1/artifact-servers` and `/v1/artifacts/{id}/home`, for the user's apps |
+| `ask_home_first` | Around the routes of `artifacts`: asks the home before something is shown |
+| `tools`, `with_homes` | `push_artifact` for agents, and the same question before they read |
+| `ExchangeService` | Sends what agents push |
+
+Events: `artifact_server.connected` and `disconnected` about `artifact-server:{id}`, and `artifact.push_planned` and `pushed` about `artifact:{id}`.
 
 ## This hub as a home
 
@@ -18,6 +25,29 @@ Artifacts that this hub exchanges with other systems over [Common Artifacts](../
 - Files are only sent as downloads that can't run. Pages are shown with a view address, as before.
 - An app of this hub uses this API for comments on artifacts that have their home here.
 
+## This hub as a client
+
+| Step | What happens |
+|---|---|
+| **Connect** | With a pasted token, or by signing in. The hub asks `/me` and shows as whom. |
+| **Show** | `POST /v1/artifact-servers/{id}/artifacts` makes a copy here. Each time it is shown, its home is asked first. |
+| **Push** | `POST /v1/artifacts/{id}/home`. The same key is used until the answer is known, so a lost answer never makes two. |
+| **Comment** | Under `/v1/artifacts/{id}/home/…`. The hub only passes it on, and keeps nothing. |
+
+## Rules
+
+- **Tokens never leave this crate,** except to the server that they are for. They are encrypted in the database, and in no answer, event, log, page or tool.
+- **An address is someone else's input.** Private networks are refused when it is entered and again when its name is looked up. `localhost` works only if the user entered it. Redirects aren't followed, except one for a file, which goes without the token. No proxy is used, because a proxy would look up names without these checks.
+- **Everything that arrives is checked by its hash** before anything is saved.
+- **An agent gets something made elsewhere only if its home allows agents and the user gave it to them.** The home is asked once for the person and once for the agent, and only the second answer counts for agents. If the home has a newer version that agents can't see, they see none.
+- **Access that is gone** deletes the copy at once, and what was made here stays. A home that can't be reached deletes nothing.
+- **An agent's push asks the user,** with the files and the place. An agent can't push what came from elsewhere.
+- **If both sides have a new version, nothing is replaced.** The user takes theirs, or makes a copy and pushes that.
+
+## Signing in
+
+OAuth 2.1 with PKCE, as MCP does it. The app listens at `http://127.0.0.1:{port}/artifact-servers`, opens the address that the hub gives it, and passes back what the browser brings. The server knows this client by [`client.json`](./client.json), **which has to be published at the address that it names.** A server that only signs in apps it knows takes a token instead.
+
 ## Not here yet
 
-What pages save (`data`): the commands are in `artifacts`, and the addresses come back once an app passes a page's requests on. This hub as a client of other servers. Other systems reach this API at home or through the user's own network, not through the relay. Tokens for other systems with fewer rights than an app has. Links for publishing.
+What pages save (`data`): the commands are in `artifacts`, and the addresses come back once an app passes a page's requests on. Other systems reach this API at home or through the user's own network, not through the relay. Tokens for other systems with fewer rights than an app has. Links for publishing.

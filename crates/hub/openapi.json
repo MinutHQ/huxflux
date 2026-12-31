@@ -1430,6 +1430,340 @@
         }
       }
     },
+    "/v1/artifact-servers": {
+      "get": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "List the servers that the user connected.",
+        "operationId": "servers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Server"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Connect a server with a token that the user made there. For one that is connected already, this only changes the\ntoken. Then show `person_name`, so that nobody connects the wrong account unnoticed.",
+        "operationId": "connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewServer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_ServerId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact-servers/sign-in": {
+      "post": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Start to sign in to a server. If the code is `token_needed`, the server only takes a token.",
+        "operationId": "start_sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignIn"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact-servers/sign-in/finish": {
+      "post": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Finish signing in, with what the browser brought back. It works once, for ten minutes.",
+        "operationId": "finish_sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_ServerId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact-servers/{id}": {
+      "delete": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Disconnect a server. What came from there is deleted here, and what was made here stays in both places.",
+        "operationId": "disconnect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ServerId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact-servers/{id}/artifacts": {
+      "get": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "List what the user can see on a server, the most recently changed first.",
+        "operationId": "there",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ServerId"
+            }
+          },
+          {
+            "name": "space",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "path",
+            "description": "`next` from the answer before.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ArtifactInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Get an artifact from a server, to show it like one of this hub. The same one gives the same ID each time.",
+        "operationId": "open",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ServerId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Wanted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_ArtifactId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact-servers/{id}/spaces": {
+      "get": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "List where the user can push something new.",
+        "operationId": "spaces",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ServerId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Space"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/artifact-settings": {
       "get": {
         "tags": [
@@ -1889,6 +2223,293 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/home": {
+      "get": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Read how an artifact is at its home now. A newer version from there is then here too.",
+        "operationId": "home",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtHome"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Send the newest version to another server. Asking again after no answer never makes two.",
+        "description": "If someone was faster there, the code is `conflict`. Then get their version, or push a copy as a new artifact.",
+        "operationId": "push",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Destination"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/home/comments": {
+      "get": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "List the comments at the artifact's home.",
+        "operationId": "comments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_CommentInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Comment at the artifact's home, where others see it. Needs an `Idempotency-Key`.",
+        "operationId": "comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/home/comments/{comment}": {
+      "delete": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Delete a comment at the artifact's home.",
+        "operationId": "remove_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          },
+          {
+            "name": "comment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Change or resolve a comment at the artifact's home.",
+        "operationId": "change_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          },
+          {
+            "name": "comment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/home/newest": {
+      "post": {
+        "tags": [
+          "artifact servers"
+        ],
+        "summary": "Take the version from its home after a conflict. The ones made here stay in the history.",
+        "operationId": "get_newest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
         "responses": {
           "204": {},
           "default": {
@@ -8674,6 +9295,79 @@
         "type": "string",
         "pattern": "^art_[0-9a-f]{32}$"
       },
+      "ArtifactInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "current",
+          "updatedAt",
+          "access"
+        ],
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "current": {
+            "type": "string",
+            "description": "The ID of the newest version."
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "me": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID in `by` of the person that asks."
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "space": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/By",
+                "description": "Who published the current version."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where people open it on its own server, if it has a page for that."
+          }
+        }
+      },
       "ArtifactSettings": {
         "type": "object",
         "required": [
@@ -8786,6 +9480,73 @@
             }
           }
         ]
+      },
+      "AtHome": {
+        "type": "object",
+        "description": "An artifact at its home, as it is there now.",
+        "required": [
+          "server",
+          "server_name",
+          "features",
+          "can",
+          "agents",
+          "current",
+          "has_diverged"
+        ],
+        "properties": {
+          "agents": {
+            "$ref": "#/components/schemas/Rights",
+            "description": "What the user's agents may do there."
+          },
+          "can": {
+            "$ref": "#/components/schemas/Rights",
+            "description": "What the user may do there."
+          },
+          "current": {
+            "type": "string",
+            "description": "The hash of the newest version there."
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "has_diverged": {
+            "type": "boolean",
+            "description": "Someone published there since, and this hub has its own changes too. Get theirs, or push as a new artifact."
+          },
+          "me": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The user's ID in this artifact, to know their own comments and records."
+          },
+          "server": {
+            "$ref": "#/components/schemas/ServerId"
+          },
+          "server_name": {
+            "type": "string"
+          },
+          "updated_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/By"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where people open it there."
+          }
+        }
       },
       "Attachment": {
         "type": "object",
@@ -9570,9 +10331,66 @@
           }
         }
       },
+      "CommentChange": {
+        "type": "object",
+        "properties": {
+          "resolved": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "CommentId": {
         "type": "string",
         "pattern": "^cmt_[0-9a-f]{32}$"
+      },
+      "CommentInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "text",
+          "by",
+          "createdAt"
+        ],
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/By"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "editedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "place": {
+            "description": "Any JSON, because a newer server can have others than `Place`."
+          },
+          "resolved": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string",
+            "description": "The ID of the version that was open."
+          }
+        }
       },
       "CommittedWork": {
         "type": "object",
@@ -9845,6 +10663,19 @@
           }
         }
       },
+      "Created_ServerId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^srv_[0-9a-f]{32}$"
+          }
+        }
+      },
       "Created_String": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -10083,6 +10914,22 @@
           "next_turn",
           "this_turn"
         ]
+      },
+      "Destination": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NewHome",
+                "description": "Only for one that has no home on another server yet. Otherwise its next version goes to its home."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "Device": {
         "type": "string",
@@ -10967,6 +11814,48 @@
               "null"
             ],
             "description": "Where the user can see or change it."
+          }
+        }
+      },
+      "Limits": {
+        "type": "object",
+        "properties": {
+          "fileBytes": {
+            "type": "integer",
+            "format": "int64",
+            "default": 52428800,
+            "minimum": 0
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32",
+            "default": 500,
+            "minimum": 0
+          },
+          "manifestBytes": {
+            "type": "integer",
+            "format": "int64",
+            "default": 1048576,
+            "minimum": 0
+          },
+          "recordBytes": {
+            "type": "integer",
+            "format": "int64",
+            "default": 65536,
+            "minimum": 0
+          },
+          "records": {
+            "type": "integer",
+            "format": "int32",
+            "description": "In one artifact.",
+            "default": 10000,
+            "minimum": 0
+          },
+          "versionBytes": {
+            "type": "integer",
+            "format": "int64",
+            "default": 52428800,
+            "minimum": 0
           }
         }
       },
@@ -12179,6 +13068,23 @@
           }
         }
       },
+      "NewHome": {
+        "type": "object",
+        "description": "Where a version goes.",
+        "required": [
+          "server",
+          "space"
+        ],
+        "properties": {
+          "server": {
+            "$ref": "#/components/schemas/ServerId"
+          },
+          "space": {
+            "type": "string",
+            "description": "One of those that the server names."
+          }
+        }
+      },
       "NewImport": {
         "type": "object",
         "required": [
@@ -12504,6 +13410,39 @@
           }
         },
         "additionalProperties": false
+      },
+      "NewServer": {
+        "type": "object",
+        "required": [
+          "url",
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "$ref": "#/components/schemas/ApiKey",
+            "description": "From that server's own settings. It is kept encrypted and never shown again."
+          },
+          "url": {
+            "type": "string",
+            "description": "Such as `agents.acme.com`."
+          }
+        }
+      },
+      "NewSignIn": {
+        "type": "object",
+        "required": [
+          "url",
+          "redirect_uri"
+        ],
+        "properties": {
+          "redirect_uri": {
+            "type": "string",
+            "description": "`http://127.0.0.1:{port}/artifact-servers`, where the app listens on the computer of the user."
+          },
+          "url": {
+            "type": "string"
+          }
+        }
       },
       "NewTask": {
         "type": "object",
@@ -13098,6 +14037,171 @@
           },
           "type": {
             "type": "string"
+          }
+        }
+      },
+      "Page_ArtifactInfo": {
+        "type": "object",
+        "description": "A part of a list.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only on the first page of records: where to start with `changes`, so that nothing falls in between."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "kind",
+                "current",
+                "updatedAt",
+                "access"
+              ],
+              "properties": {
+                "access": {
+                  "$ref": "#/components/schemas/Access"
+                },
+                "current": {
+                  "type": "string",
+                  "description": "The ID of the newest version."
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "me": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The ID in `by` of the person that asks."
+                },
+                "owner": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Person"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "space": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "updatedBy": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/By",
+                      "description": "Who published the current version."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Where people open it on its own server, if it has a page for that."
+                }
+              }
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Missing on the last page. Send it back as `cursor`."
+          }
+        }
+      },
+      "Page_CommentInfo": {
+        "type": "object",
+        "description": "A part of a list.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only on the first page of records: where to start with `changes`, so that nothing falls in between."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "version",
+                "text",
+                "by",
+                "createdAt"
+              ],
+              "properties": {
+                "by": {
+                  "$ref": "#/components/schemas/By"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "editedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "place": {
+                  "description": "Any JSON, because a newer server can have others than `Place`."
+                },
+                "resolved": {
+                  "type": "boolean"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string",
+                  "description": "The ID of the version that was open."
+                }
+              }
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Missing on the last page. Send it back as `cursor`."
           }
         }
       },
@@ -16710,6 +17814,58 @@
         ],
         "description": "What the service expects."
       },
+      "Server": {
+        "type": "object",
+        "description": "Another system that the user connected, where artifacts can live.",
+        "required": [
+          "id",
+          "url",
+          "name",
+          "person_name",
+          "features",
+          "limits",
+          "signed_in",
+          "created_at_ms"
+        ],
+        "properties": {
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it offers besides showing: `push`, `comments`, `data` and others."
+          },
+          "id": {
+            "$ref": "#/components/schemas/ServerId"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "name": {
+            "type": "string",
+            "description": "What it calls itself."
+          },
+          "person_name": {
+            "type": "string",
+            "description": "Show it, so that nobody connects the wrong account unnoticed."
+          },
+          "signed_in": {
+            "type": "boolean",
+            "description": "Without, the user has to connect it again."
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "ServerId": {
+        "type": "string",
+        "pattern": "^srv_[0-9a-f]{32}$"
+      },
       "SetOutside": {
         "type": "object",
         "required": [
@@ -16946,6 +18102,30 @@
             }
           }
         ]
+      },
+      "SignIn": {
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Open it in the user's browser."
+          }
+        }
+      },
+      "SignedIn": {
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The whole address that the browser came back to."
+          }
+        }
       },
       "SilentMachine": {
         "type": "object",
@@ -20085,6 +21265,73 @@
           }
         }
       },
+      "Snapshot_Vec_Server": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Another system that the user connected, where artifacts can live.",
+              "required": [
+                "id",
+                "url",
+                "name",
+                "person_name",
+                "features",
+                "limits",
+                "signed_in",
+                "created_at_ms"
+              ],
+              "properties": {
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "features": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "What it offers besides showing: `push`, `comments`, `data` and others."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ServerId"
+                },
+                "limits": {
+                  "$ref": "#/components/schemas/Limits"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "What it calls itself."
+                },
+                "person_name": {
+                  "type": "string",
+                  "description": "Show it, so that nobody connects the wrong account unnoticed."
+                },
+                "signed_in": {
+                  "type": "boolean",
+                  "description": "Without, the user has to connect it again."
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Setting": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -20622,6 +21869,24 @@
             "format": "int64",
             "description": "The number of the newest event that `data` includes.",
             "minimum": 0
+          }
+        }
+      },
+      "Space": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "canPush": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -21563,6 +22828,14 @@
       "VersionId": {
         "type": "string",
         "pattern": "^ver_[0-9a-f]{32}$"
+      },
+      "VisibleTo": {
+        "type": "string",
+        "enum": [
+          "private",
+          "shared",
+          "public"
+        ]
       },
       "Wanted": {
         "type": "object",

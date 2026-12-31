@@ -1,13 +1,24 @@
-use std::time::Duration;
+pub(crate) mod apps;
+
+use std::{collections::BTreeMap, time::Duration};
 
 use axum::Extension;
 use huxflux_access::add_client;
-use huxflux_agents::AgentsListener;
-use huxflux_artifacts::allow_agents;
+use huxflux_agents::{AgentsListener, NewAgent, create_agent};
+use huxflux_artifacts::{
+    Incoming, NewVersion, Published, ReceivedFile, Target, Visitor, allow_agents, history, publish_artifact,
+    receive_version,
+};
 use huxflux_commonartifacts::Rights;
 use huxflux_exchange::home_routes;
-use huxflux_kernel::FileHash;
-use huxflux_policy::Caller::User;
+use huxflux_files::{Who, save_file, stop_using};
+use huxflux_kernel::{AgentId, ArtifactId, FileHash, MachineId, Result};
+use huxflux_policy::{
+    Attempted,
+    Caller::{self, User},
+    Subject,
+};
+use huxflux_store::Tx;
 use huxflux_tasks::TasksListener;
 use huxflux_testkit::Hub;
 use huxflux_web::Web;
@@ -38,6 +49,7 @@ pub(crate) fn hub() -> Hub {
         huxflux_artifacts::MIGRATIONS,
         huxflux_tasks::MIGRATIONS,
         huxflux_projects::MIGRATIONS,
+        huxflux_exchange::MIGRATIONS,
     ];
     huxflux_testkit::hub_with_files(&migrations, |files| TasksListener(AgentsListener::new(files.clone())))
 }
@@ -142,4 +154,99 @@ pub(crate) async fn problem(request: RequestBuilder) -> (u16, Value) {
 
 pub(crate) fn header(response: &Response, name: &str) -> String {
     response.headers().get(name).map(|value| value.to_str().unwrap().to_owned()).unwrap_or_default()
+}
+
+/// The next version there, as another person's app sends it.
+pub(crate) async fn next_there(home: &Home, there: &Value, html: &str) -> RequestBuilder {
+    let path = format!("/artifacts/{}", there["id"].as_str().unwrap());
+    let current = home.get(&path).await["current"].clone();
+    let content = json!({ "basedOn": current, "manifest": home.package(html, Value::Null).await });
+    home.ask(Method::POST, &format!("{path}/versions")).json(&content)
+}
+
+fn save(tx: &mut Tx<'_>, hub: &huxflux_files::Files, html: &str, from: Who) -> Result<FileHash> {
+    let hash = save_file(tx, hub, html.as_bytes(), from, "upload")?.hash;
+    stop_using(tx, "upload")?;
+    Ok(hash)
+}
+
+fn page(html: &str, hash: FileHash) -> String {
+    let file = json!({ "path": "index.html", "type": "text/html", "size": html.len(), "sha256": hash });
+    json!({
+        "format": 1, "kind": "html", "title": "Page", "entry": "index.html", "text": "a", "files": [file],
+    })
+    .to_string()
+}
+
+/// One whose home is this hub.
+pub(crate) async fn own_page(hub: &Hub, html: &'static str) -> ArtifactId {
+    let files = hub.files.clone();
+    let made = hub.write(move |tx| {
+        let manifest = page(html, save(tx, &files, html, Who::User)?);
+        let target = Target::New { project: None, key: html.into() };
+        receive_version(tx, &Visitor::USER, &Incoming { target, manifest })
+    });
+    made.await.unwrap().unwrap().id
+}
+
+/// Its next version, sent by another app of the user.
+pub(crate) async fn next_here(hub: &Hub, id: ArtifactId, html: &'static str) {
+    let files = hub.files.clone();
+    let made = hub.write(move |tx| {
+        let manifest = page(html, save(tx, &files, html, Who::User)?);
+        let based_on = history(tx.connection(), &Visitor::USER, id)?.first().map(|newest| newest.id.clone());
+        receive_version(
+            tx,
+            &Visitor::USER,
+            &Incoming { target: Target::Next { artifact: id, based_on }, manifest },
+        )
+    });
+    made.await.unwrap().unwrap();
+}
+
+/// An agent on a machine of its own.
+#[derive(Clone, Copy)]
+pub(crate) struct Worker {
+    pub(crate) agent: AgentId,
+    machine: MachineId,
+}
+
+pub(crate) async fn worker(hub: &Hub) -> Worker {
+    let machine = hub.pair().await;
+    let new = NewAgent {
+        name: Some("worker".into()),
+        message: None,
+        harness: "claude".into(),
+        machine,
+        repository: None,
+        base: None,
+        project: None,
+        direct: false,
+        access: None,
+        settings: BTreeMap::new(),
+    };
+    match hub.write(move |tx| create_agent(tx, User, new)).await.unwrap() {
+        Attempted::Done(agent) => Worker { agent, machine },
+        Attempted::NotAllowed(decision) => panic!("{decision:?}"),
+    }
+}
+
+impl Worker {
+    pub(crate) fn caller(self) -> Caller {
+        Caller::Agent(Subject { agent: self.agent, project: None })
+    }
+
+    pub(crate) async fn page(self, hub: &Hub, html: &'static str) -> ArtifactId {
+        let files = hub.files.clone();
+        let made: Result<Published> = hub
+            .write(move |tx| {
+                let hash = save(tx, &files, html, Who::Machine(self.machine))?;
+                let files = vec![ReceivedFile { path: "index.html".into(), hash }];
+                let title = Some("Sales".into());
+                let new = NewVersion { title, text: Some("a".into()), files, ..NewVersion::default() };
+                publish_artifact(tx, self.caller(), &new)
+            })
+            .await;
+        made.unwrap().id
+    }
 }

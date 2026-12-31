@@ -1,9 +1,14 @@
 use std::sync::Arc;
 
-use axum::{Extension, Json, Router, extract::DefaultBodyLimit, middleware::from_fn_with_state};
+use axum::{
+    Extension, Json, Router,
+    extract::DefaultBodyLimit,
+    middleware::{from_fn, from_fn_with_state},
+};
 use huxflux_access::{Attempts, require_client};
 use huxflux_artifacts::Views;
 use huxflux_decisions::Deciders;
+use huxflux_exchange::{Exchange, ask_home_first};
 use huxflux_files::Files;
 use huxflux_importer::Copies;
 use huxflux_kernel::{Error, ErrorKind};
@@ -63,7 +68,8 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_usage::routes())
         .merge(huxflux_workbench::routes())
         .merge(huxflux_previews::routes())
-        .merge(huxflux_artifacts::routes())
+        .merge(huxflux_artifacts::routes().route_layer(from_fn(ask_home_first)))
+        .merge(huxflux_exchange::routes())
         .merge(huxflux_pulls::routes())
         .merge(huxflux_tasks::routes(huxflux_projects::may_start))
         .merge(huxflux_projects::routes())
@@ -124,6 +130,8 @@ pub(crate) struct Parts {
     pub(crate) previews: Previews,
     /// Artifacts that are open in a browser.
     pub(crate) views: Views,
+    /// Artifacts on other servers.
+    pub(crate) exchange: Exchange,
     /// For what an import from the earlier version reads.
     pub(crate) copies: Copies,
 }
@@ -162,6 +170,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.remote))
         .layer(Extension(parts.attempts))
         .layer(Extension(parts.views))
+        .layer(Extension(parts.exchange))
         .layer(Extension(parts.previews))
         .layer(Extension(parts.copies))
         .layer(Extension(Viewers::default()))

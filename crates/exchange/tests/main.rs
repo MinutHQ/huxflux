@@ -1,10 +1,24 @@
 //! One test program for the whole crate: linking many takes longer than running them.
 
-#![expect(clippy::indexing_slicing, clippy::unwrap_used, reason = "a failed test should stop here")]
+#![expect(
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a failed test should stop here"
+)]
 
+mod agents;
+mod disconnect_server;
+mod finish_push;
 mod home;
 mod home_agents;
 mod home_answers;
 mod home_comments;
 mod home_errors;
+mod keep_version;
+mod lose_home;
+mod plan_push;
+mod save_server;
+mod sign_in;
 mod support;
+mod there;

@@ -1094,7 +1094,11 @@ dependencies = [
 name = "huxflux-exchange"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
+ "async-trait",
  "axum",
+ "base64 0.22.1",
+ "futures-util",
  "huxflux-access",
  "huxflux-agents",
  "huxflux-artifacts",
@@ -1117,8 +1121,13 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
+ "tokio-util",
  "tracing",
+ "url",
+ "utoipa",
+ "utoipa-axum",
 ]
 
 [[package]]

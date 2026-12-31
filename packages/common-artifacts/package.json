@@ -4,6 +4,11 @@
   "private": true,
   "description": "Libraries for the Common Artifacts protocol: exchanging artifacts between systems",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MinutHQ/huxflux.git",
+    "directory": "packages/common-artifacts"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {

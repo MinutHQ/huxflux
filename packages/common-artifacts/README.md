@@ -1,8 +1,8 @@
 # Common Artifacts for TypeScript
 
-Libraries for [Common Artifacts](../../crates/commonartifacts/SPEC.md), a protocol for exchanging artifacts between systems. No dependencies, MIT licence. Not published yet.
+Libraries for [Common Artifacts](https://github.com/MinutHQ/huxflux/blob/HEAD/crates/commonartifacts/SPEC.md), a protocol for exchanging artifacts between systems. No dependencies, MIT licence. Not published yet.
 
-Its tests use the [same examples](../../crates/commonartifacts/examples) as the library for Rust.
+Its tests use the [same examples](https://github.com/MinutHQ/huxflux/tree/HEAD/crates/commonartifacts/examples) as the library for Rust.
 
 | Import | For | State |
 |---|---|---|
@@ -115,13 +115,13 @@ You give the SDK an `ArtifactHost`. It has your people, access, database and fil
 
 | Type | What it is |
 |---|---|
-| [`ArtifactHost`](./src/server/host.ts) | Everything together. `HttpHost` adds what other systems need, such as checking a token. |
-| [`Caller`](./src/server/people.ts) | Who asks: a person, or an agent for a person. `system` is there if the request came from another system. `context` is yours. |
-| [`Access`](./src/server/people.ts) | What the person may do, what their agents may do, and whether this caller may delete |
-| [`ArtifactStore`](./src/server/store.ts) | Your database |
-| [`FileStore`](./src/server/files.ts) | Your file storage. It only saves, returns and deletes bytes. |
+| [`ArtifactHost`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/host.ts) | Everything together. `HttpHost` adds what other systems need, such as checking a token. |
+| [`Caller`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/people.ts) | Who asks: a person, or an agent for a person. `system` is there if the request came from another system. `context` is yours. |
+| [`Access`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/people.ts) | What the person may do, what their agents may do, and whether this caller may delete |
+| [`ArtifactStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/store.ts) | Your database |
+| [`FileStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/files.ts) | Your file storage. It only saves, returns and deletes bytes. |
 
-[`MemoryStore`](./src/testing/memory-store.ts) is a complete, small example of the rules.
+[`MemoryStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/testing/memory-store.ts) is a complete, small example of the rules.
 
 ### Using it
 

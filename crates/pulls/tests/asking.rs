@@ -165,14 +165,18 @@ async fn the_background_leaves_most_of_the_limit_to_the_user() {
     let used = world.host.requests().len();
     assert!(world.host.used() <= 200, "{} of 1000", world.host.used());
     assert!(used >= 180, "{used}, although there was more to ask");
+    assert_eq!(world.numbers(worker).await.len(), 60);
 
     let id = world.id(1).await;
     world.hub.write(move |tx| refresh_pull(tx, Caller::User, id)).await.unwrap();
     world.queue.step().await.unwrap();
     assert_eq!(world.host.requests().len(), 1, "the user doesn't wait");
 
-    world.pass(5 * HOUR).await;
-    assert_eq!(world.numbers(worker).await.len(), 60, "everything gets its turn");
+    // Each request is saved to disk, so more hours take too long on a busy computer.
+    world.pass(HOUR).await;
+    let asked = world.host.requests();
+    let is_asked = |number: i32| asked.contains(&format!("changes me/{number}"));
+    assert!((0..60).all(is_asked), "everything gets its turn: {asked:?}");
 }
 
 #[tokio::test]

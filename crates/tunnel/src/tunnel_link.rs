@@ -2,7 +2,7 @@
 
 use std::{fmt, str::FromStr};
 
-use huxflux_kernel::{Error, Result, is_protected};
+use huxflux_kernel::{Error, Result, Token, is_protected};
 use url::Url;
 
 use crate::tunnel_identity::PublicKey;
@@ -21,17 +21,23 @@ pub struct Link {
 const START: &str = "huxflux://pair";
 const WAY: &str = "huxflux://hub";
 
-/// How a machine finds its hub through a relay. Not a secret: the machine still needs a code or a token.
+/// How a machine finds its hub through a relay. The machine still needs a code or a token.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WayToHub {
     pub relay: Url,
     pub hub: String,
     pub key: PublicKey,
+    /// For a relay that people sign in to. It opens only the way to this hub, for as long as the hub says so.
+    pub pass: Option<Token>,
 }
 
 impl fmt::Display for WayToHub {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{WAY}?{}", fields(&self.relay, &self.hub, self.key).finish())
+        let mut fields = fields(&self.relay, &self.hub, self.key);
+        if let Some(pass) = &self.pass {
+            fields.append_pair("pass", pass.reveal());
+        }
+        write!(f, "{WAY}?{}", fields.finish())
     }
 }
 
@@ -40,7 +46,10 @@ impl FromStr for WayToHub {
 
     fn from_str(text: &str) -> Result<Self> {
         let field = read(text, WAY)?;
-        Ok(Self { relay: relay(&field("relay")?)?, hub: field("hub")?, key: field("key")?.parse()? })
+        let (relay, key) = (relay(&field("relay")?)?, field("key")?.parse()?);
+        // Two of them are as wrong as in any other field.
+        let pass = if text.contains("&pass=") { Some(field("pass")?.into()) } else { None };
+        Ok(Self { relay, hub: field("hub")?, key, pass })
     }
 }
 
@@ -116,8 +125,12 @@ mod tests {
     #[test]
     fn the_way_to_a_hub_has_no_code_and_is_no_pairing_link() {
         let Link { relay, hub, key, .. } = link();
-        let way = WayToHub { relay, hub, key };
+        let way = WayToHub { relay, hub, key, pass: None };
         assert_eq!(way.to_string().parse::<WayToHub>().unwrap(), way);
+        let with_pass = WayToHub { pass: Some("p&x9".to_owned().into()), ..way.clone() };
+        assert_eq!(with_pass.to_string().parse::<WayToHub>().unwrap(), with_pass);
+        assert!(format!("{with_pass}&pass=other").parse::<WayToHub>().is_err());
+        assert!(!format!("{with_pass:?}").contains("x9"));
         assert!(way.to_string().parse::<Link>().is_err());
         assert!(way.to_string().parse::<Url>().is_ok(), "it can be used as an address");
         assert!(way.to_string().replace("https%3A", "http%3A").parse::<WayToHub>().is_err());

@@ -109,8 +109,8 @@ pub trait SandboxKind: Send + Sync {
 /// What the service needs from other parts of the hub.
 #[async_trait::async_trait]
 pub trait Surroundings: Send + Sync {
-    /// Where a runner elsewhere reaches this hub. Otherwise why it can't, and what the user can do.
-    async fn door(&self) -> std::result::Result<Door, String>;
+    /// Where the runner of this machine reaches this hub from elsewhere. Otherwise why it can't, and what the user can do.
+    async fn door(&self, machine: MachineId) -> std::result::Result<Door, String>;
 
     /// Whether there is work on this machine that would be lost with it.
     async fn has_unsaved(&self, machine: MachineId) -> Result<bool>;

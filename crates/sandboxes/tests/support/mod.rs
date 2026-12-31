@@ -170,7 +170,7 @@ impl SandboxKind for Pretend {
 
 #[async_trait::async_trait]
 impl Surroundings for Pretend {
-    async fn door(&self) -> std::result::Result<Door, String> {
+    async fn door(&self, _: MachineId) -> std::result::Result<Door, String> {
         match self.0.lock().unwrap().door.clone() {
             Some(why) => Err(why),
             None => Ok(Door { address: "https://hub.example".into(), host: "hub.example".parse().unwrap() }),

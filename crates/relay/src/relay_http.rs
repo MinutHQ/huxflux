@@ -19,9 +19,11 @@ use tokio::{
     select,
     time::{interval, timeout},
 };
+use tokio_util::sync::CancellationToken;
 
 use crate::{
-    relay_hubs::{About, Guest, Registration, Relay, Waiting},
+    relay_hubs::{Guest, Registration, Relay, Waiting},
+    relay_passes::{About, LONGEST, Said},
     relay_pipe::{LARGEST, PING, SILENCE, pipe},
     relay_sign_in_http,
 };
@@ -30,7 +32,6 @@ use crate::{
 const PATIENCE: Duration = Duration::from_secs(10);
 /// A hub's access token. Its `Authorization` already shows which hub it is.
 const ACCESS: &str = "huxflux-access";
-const LONGEST_NAME: usize = 100;
 
 pub fn routes(relay: Relay) -> Router {
     let sign_in = relay.sign_in().cloned().map(relay_sign_in_http::routes).unwrap_or_default();
@@ -124,7 +125,9 @@ async fn hub(
     let access = headers.get(ACCESS).and_then(|access| access.to_str().ok()).unwrap_or_default();
     let guest = relay.guest(access).await?;
     let registration = relay.register(bearer(&headers), guest)?;
-    Ok(small(upgrade, 1024).on_upgrade(|socket| keep(socket, registration)))
+    // Most hubs have few passes, so the buffer stays small.
+    let upgrade = small(upgrade, LONGEST).read_buffer_size(1024);
+    Ok(upgrade.on_upgrade(|socket| keep(socket, registration)))
 }
 
 async fn keep(mut socket: WebSocket, mut registration: Registration) {
@@ -141,11 +144,8 @@ async fn keep(mut socket: WebSocket, mut registration: Registration) {
                     continue;
                 }
                 Some(Ok(Message::Text(text))) => {
-                    let Ok(mut about) = serde_json::from_str::<About>(&text) else { break };
-                    for text in [&mut about.name, &mut about.version] {
-                        *text = text.chars().filter(|letter| !letter.is_control()).take(LONGEST_NAME).collect();
-                    }
-                    registration.describe(about);
+                    let Some(said) = Said::read(&text) else { break };
+                    registration.describe(said);
                     continue;
                 }
                 _ => break,
@@ -161,15 +161,20 @@ async fn keep(mut socket: WebSocket, mut registration: Registration) {
     timeout(PATIENCE, socket.send(Message::Close(None))).await.ok();
 }
 
-/// An app's half.
+/// The half of an app, or of a machine with a pass from this hub.
 async fn connect(
     State(relay): State<Relay>,
     Path(hub): Path<String>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, Refused> {
-    let guest = relay.guest(bearer(&headers)).await?;
-    let waiting = relay.wait_for(&hub, guest.as_ref())?;
+    let shown = bearer(&headers);
+    let (waiting, guest, pass) = if let Some((waiting, ended)) = relay.wait_with_pass(&hub, shown)? {
+        (waiting, None, Some(ended))
+    } else {
+        let guest = relay.guest(shown).await?;
+        (relay.wait_for(&hub, guest.as_ref())?, guest, None)
+    };
     let stop = relay.stopped();
     let upgrade = small(upgrade, LARGEST);
     Ok(upgrade.on_upgrade(async move |socket| {
@@ -178,9 +183,17 @@ async fn connect(
             () = stop.cancelled() => {}
             () = signed_out(guest.as_ref()) => {}
             () = signed_out(hub.as_ref()) => {}
+            () = taken_back(pass) => {}
             () = join(socket, waiting) => {}
         }
     }))
+}
+
+async fn taken_back(pass: Option<CancellationToken>) {
+    match pass {
+        Some(pass) => pass.cancelled().await,
+        None => pending().await,
+    }
 }
 
 async fn join(socket: WebSocket, mut waiting: Waiting) {

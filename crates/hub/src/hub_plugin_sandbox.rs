@@ -2,7 +2,7 @@
 
 use std::{path::PathBuf, time::Duration};
 
-use huxflux_kernel::{Error, Result, SandboxId};
+use huxflux_kernel::{Error, MachineId, Result, SandboxId};
 use huxflux_plugins::{Fault, Manifest, PluginId, Plugins, SandboxesEntry};
 use huxflux_protocol::{Host, Isolation, NO_SECRET, Network};
 use huxflux_sandboxes::{Abilities, Blueprint, Found, SandboxKind, Surroundings, WayHome};
@@ -116,7 +116,8 @@ impl SandboxKind for PluginSandbox {
             }
         }
         self.ask("check", json!({}), PATIENCE).await.map_err(|error| error.message().to_owned())?;
-        self.given.around.door().await.map(drop)
+        // Any machine has the same way, except for its pass.
+        self.given.around.door(MachineId::generate()).await.map(drop)
     }
 
     async fn start(&self, blueprint: &Blueprint) -> Result<()> {

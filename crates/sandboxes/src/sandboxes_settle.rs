@@ -228,7 +228,12 @@ impl Settling {
                 sandboxes_store::remove(tx.connection(), id)?;
                 remember_deleted(tx, id, kind)?;
                 let data = serde_json::json!({ "id": id });
-                tx.publish(NewEvent { topic: "sandboxes".into(), kind: "sandbox.removed", actor: None, data })
+                tx.publish(NewEvent {
+                    topic: crate::TOPIC.into(),
+                    kind: "sandbox.removed",
+                    actor: None,
+                    data,
+                })
             })
             .await
     }
@@ -267,7 +272,7 @@ impl Settling {
     ) -> Result<Seen> {
         self.applied.remove(&one.id);
         let is_away = self.kind.abilities().is_away();
-        let door = if is_away { Some(self.around.door().await) } else { None };
+        let door = if is_away { Some(self.around.door(one.machine).await) } else { None };
         let door = match door.transpose() {
             Ok(door) => door,
             Err(why) => return Ok(Seen::new(is_running, Some(why))),

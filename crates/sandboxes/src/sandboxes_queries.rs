@@ -14,6 +14,13 @@ pub fn sandboxes(connection: &Connection) -> Result<Vec<Sandbox>> {
     sandboxes_store::sandboxes(connection)
 }
 
+/// The machines whose runner may come to the hub, until they have stopped or the user deletes them.
+pub fn admitted_machines(connection: &Connection) -> Result<Vec<MachineId>> {
+    let may_come = |one: &Sandbox| one.stage != Stage::Removed && (one.is_wanted || one.is_running);
+    let all = sandboxes_store::sandboxes(connection)?;
+    Ok(all.into_iter().filter(may_come).map(|one| one.machine).collect())
+}
+
 /// Those that are there, but that this hub knows nothing about.
 pub fn unknown_sandboxes(connection: &Connection) -> Result<Vec<Unknown>> {
     let all = sandboxes_unknown_store::all(connection)?;
@@ -62,5 +69,5 @@ pub(crate) fn blueprint(
 /// Saves it and tells everyone who follows.
 pub(crate) fn save(tx: &mut Tx<'_>, kind: &'static str, actor: Option<String>, one: &Sandbox) -> Result<()> {
     sandboxes_store::save(tx.connection(), one)?;
-    tx.publish(NewEvent { topic: "sandboxes".into(), kind, actor, data: serde_json::to_value(one)? })
+    tx.publish(NewEvent { topic: crate::TOPIC.into(), kind, actor, data: serde_json::to_value(one)? })
 }

@@ -24,13 +24,13 @@ fn door(address: String, place: &Url) -> Result<Door> {
 
 #[async_trait::async_trait]
 impl Surroundings for Around {
-    async fn door(&self) -> std::result::Result<Door, String> {
+    async fn door(&self, machine: MachineId) -> std::result::Result<Door, String> {
         let found = match &self.address {
             Some(address) if is_protected(address) => door(address.to_string(), address),
             Some(_) => Err(Error::invalid("invalid_address", "The hub's address has to start with https.")),
             None => {
                 let remote = self.remote.clone();
-                let way = self.store.read(move |connection| way_to_hub(connection, &remote)).await;
+                let way = self.store.read(move |connection| way_to_hub(connection, &remote, machine)).await;
                 way.and_then(|way| door(way.to_string(), &way.relay))
             }
         };

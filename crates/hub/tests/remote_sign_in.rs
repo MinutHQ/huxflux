@@ -130,8 +130,15 @@ async fn the_hub_signs_in_and_its_user_finds_it_by_name_but_still_has_to_pair() 
     let link = client.post("/v1/remote/links", &Value::Null).await;
     let link: Link = link["link"].as_str().unwrap().parse().unwrap();
     let identity = Identity::new(&Identity::generate().unwrap()).unwrap();
-    let app =
-        App { http, relay: link.relay, hub: found.hub, key: link.key, identity, session: Some(session) };
+    let app = App {
+        http,
+        relay: link.relay,
+        hub: found.hub,
+        key: link.key,
+        identity,
+        session: Some(session),
+        pass: None,
+    };
     let ask = async |request: &str| {
         let mut connection = app.connect().await.unwrap();
         tokio::io::AsyncWriteExt::write_all(&mut connection, request.as_bytes()).await.unwrap();

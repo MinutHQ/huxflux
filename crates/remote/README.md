@@ -14,7 +14,8 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | `pair_app`, `add_key` | Connects an app's key with its access |
 | `client_of`, `relay`, `signed_out` | Reads |
 | `Remote` | The hub's key and whether it is connected |
-| `way_to_hub` | What a runner far away needs to find this hub |
+| `way_to_hub` | What the runner of one machine far away needs to find this hub |
+| `Admitted` | Which machines may come through a relay with a sign-in |
 | `serve` | Stays connected to the relay and serves the API to paired apps |
 | `routes` | Everything under `/v1/remote` |
 
@@ -36,7 +37,9 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 
 **A short code to type works only at home.** Through a relay it isn't enough, because the relay could pretend to be the hub. Copy the whole link where there is no camera.
 
-**A runner on another machine** can come through the relay too, such as one in a [cloud sandbox](../sandboxes/README.md). `huxflux runner --hub "huxflux://hub?…" --code-file …` needs no key of its own: it knows the hub's key, and shows a code that works once and then its token. It reaches only what a runner needs, which `remote_machines.rs` lists. A relay with a sign-in doesn't let runners through yet.
+**A runner on another machine** can come through the relay too, such as one in a [cloud sandbox](../sandboxes/README.md). `huxflux runner --hub "huxflux://hub?…" --code-file …` needs no key of its own: it knows the hub's key, and shows a code that works once and then its token. It reaches only what a runner needs, which `remote_machines.rs` lists.
+
+**Through a relay with a sign-in,** the address of a sandbox's runner also has a pass. The hub makes it from its own token at the relay and the machine's ID, so nothing has to be saved, and names its hash to the relay for as long as the sandbox is wanted or runs. It opens the relay only. The hub still asks for the code and the token.
 
 **After a lost connection** an app follows `/v1/events` from its last event, as at home.
 
@@ -54,6 +57,7 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | runs or takes over the [push service](../phones/README.md) of a phone | see when the phone gets something from which hub, and whether it is long. Hold it back. Show notifications of their own | read or make up what the hub says |
 | listens on the network | see less than the relay, because HTTPS is around it | the same |
 | knows only the hub's address | open connections and see the hub's public key. Use up its room for connections | reach anything but pairing and the paths for runners, each of which asks for a token. Without one, the connection ends after a minute |
+| reads a cloud sandbox, such as an agent in it or the service | with a relay that has a sign-in: open connections to this hub until the sandbox has stopped, and use up its room | reach the user's other hubs, see their names, or use the relay as the user |
 | steals a runner's token and knows the hub's address | be this machine from anywhere: get its agents' prompts and files, and answer for them | reach another machine's work or anything of the API for apps |
 | sees the QR code within ten minutes | add an app before the user does. The user then sees an unknown app in the list, and their own app fails | use it a second time |
 | steals an app's token | nothing from elsewhere without a key that is paired as well. At home, use the hub as that app | |
@@ -88,7 +92,8 @@ Nothing here has been reviewed by a security expert yet. Do that before the offi
 7. The sign-in at the relay: `relay_provider.rs` checks what the provider says, and trusts HTTPS in place of the token's signature, as the standard allows. `relay_sign_in.rs` ties each sign-in to one browser and one device.
 8. Refresh tokens stay the same when they are used. So one that was copied works until somebody signs it out.
 9. The push service: `phones_vapid.rs` decides which hub may send, and `phones_seal.rs` protects the phones' tokens.
-10. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
+10. Passes: `relay_passes.rs` and `wait_with_pass` decide whom a pass lets through, and `admitted_machines` in `sandboxes` until when.
+11. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
 
 ## What an app must do
 
@@ -103,4 +108,4 @@ Nothing here has been reviewed by a security expert yet. Do that before the offi
 
 ## Not here yet
 
-Runners through a relay with a sign-in, more than one relay at a time, and an official relay. Nothing is deployed.
+Runners on the user's own computers elsewhere through a relay with a sign-in, more than one relay at a time, and an official relay. Nothing is deployed.

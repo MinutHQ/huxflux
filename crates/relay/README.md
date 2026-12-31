@@ -6,7 +6,7 @@ Connects apps with hubs that have no public address. It passes encrypted bytes o
 |---|---|---|
 | `GET /health` | The host | Says that it runs |
 | `GET /v1/hub` | A hub, with its own token | Stays open. The relay sends the name of each connection that an app opens |
-| `GET /v1/connect/{hub}` | An app | Waits up to ten seconds for the hub's half |
+| `GET /v1/connect/{hub}` | An app, or a machine with a pass | Waits up to ten seconds for the hub's half |
 | `GET /v1/accept/{connection}` | The hub | Becomes the other half. Each name works once |
 | `GET /v1/hubs` | Someone who signed in | Their own hubs that are connected, with name and version |
 | `POST /v1/oauth/device`, `/token`, `/revoke` | A hub or an app | Signing in, renewing and signing out |
@@ -39,6 +39,8 @@ There are no passwords here. People sign in at a standard identity provider with
 - **An account that was closed at the provider** keeps its devices here until you sign it out.
 - **Someone else's hub** gets the same answer as one that isn't there.
 - **Starting a sign-in saves nothing,** so many of them can't fill the relay. A restart in the middle loses none.
+
+**Passes for machines.** A runner in a cloud sandbox can't sign in, and must not get the user's sign-in. So its hub gives it a pass of its own, and tells the relay the hashes of all that work now, at most 200. A pass opens connections to this one hub. It can't list hubs, sign in or act as a hub. The relay keeps the hashes in memory only. Once the hub leaves one out, its connections end. They also end when the hub is signed out.
 
 Being signed in **never gives access to a hub**. For that, a device needs the link or QR code from the hub once.
 

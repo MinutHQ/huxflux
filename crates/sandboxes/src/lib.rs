@@ -25,8 +25,11 @@ pub use commands::{
 pub use sandboxes_http::routes;
 pub use sandboxes_kind::{Abilities, Blueprint, Door, Found, Kinds, SandboxKind, Surroundings, WayHome};
 pub use sandboxes_model::{Fate, KindInfo, NewSandbox, Overview, Sandbox, Stage, Unknown};
-pub use sandboxes_queries::{check_fits, is_sandbox, sandboxes, unknown_sandboxes};
+pub use sandboxes_queries::{admitted_machines, check_fits, is_sandbox, sandboxes, unknown_sandboxes};
 pub use sandboxes_service::SandboxesService;
+
+/// Of all events about sandboxes.
+pub const TOPIC: &str = "sandboxes";
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
     huxflux_store::Migration {

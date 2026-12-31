@@ -16,12 +16,13 @@ mod remote_queries;
 mod remote_service;
 mod remote_sign_in;
 mod remote_store;
+mod remote_told;
 
 pub use commands::{
     add_key::add_key, create_link::create_link, pair_app::pair_app, sign_in::sign_in, use_relay::use_relay,
 };
 pub use remote_http::routes;
-pub use remote_model::{Overview, Relay, Remote, State};
+pub use remote_model::{Admitted, Overview, Relay, Remote, State};
 pub use remote_queries::{client_of, relay, signed_out, way_to_hub};
 pub use remote_service::serve;
 

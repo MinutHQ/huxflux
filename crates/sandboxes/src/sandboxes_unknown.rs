@@ -15,7 +15,7 @@ pub(crate) const UNKNOWN: &str = "sandbox.unknown";
 pub(crate) fn save_unknown(tx: &mut Tx<'_>, kind: &'static str, one: &Unknown) -> Result<()> {
     sandboxes_unknown_store::save(tx.connection(), one)?;
     let data = serde_json::to_value(one)?;
-    tx.publish(NewEvent { topic: "sandboxes".into(), kind, actor: None, data })
+    tx.publish(NewEvent { topic: crate::TOPIC.into(), kind, actor: None, data })
 }
 
 /// Notes those in `found`, and deletes what the user deleted before. A service can list that for a while.

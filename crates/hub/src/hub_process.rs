@@ -17,7 +17,7 @@ use huxflux_placement::PlacementService;
 use huxflux_plugins::{NoLimits, Plugins, PluginsService};
 use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
-use huxflux_remote::Remote;
+use huxflux_remote::{Admitted, Remote};
 use huxflux_sandboxes::{Kinds, SandboxesService};
 use huxflux_store::{Store, StoreService};
 use huxflux_tasks::TasksListener;
@@ -264,6 +264,10 @@ impl Hub {
     }
 }
 
+/// Machines elsewhere come through a relay only while they are the user's sandboxes.
+const ADMITTED: Admitted =
+    Admitted { machines: huxflux_sandboxes::admitted_machines, topic: huxflux_sandboxes::TOPIC };
+
 fn own_tools(live: &Live, files: &Files) -> Vec<Box<dyn Tool>> {
     let mut tools = huxflux_tasks::tools(huxflux_projects::may_start);
     tools.extend(huxflux_artifacts::tools(live, files));
@@ -306,7 +310,7 @@ impl Service for Api {
             files,
             parts,
         );
-        web.tasks.spawn(huxflux_remote::serve(web.clone(), remote, routes.clone()));
+        web.tasks.spawn(huxflux_remote::serve(web.clone(), remote, routes.clone(), ADMITTED));
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());
         let stopping = stop.clone();
         // Otherwise the end of a longer answer can wait 40 ms for the client to confirm its start.

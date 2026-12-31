@@ -2,11 +2,14 @@
 
 use std::path::Path;
 
+use huxflux_relay::{Clock, Limits, Relay, SignIn, SignInSettings};
+use huxflux_testkit::{Browser, Client, IdentityProvider, RELAY_ID, RELAY_SECRET};
+use huxflux_tunnel::{App, Identity, WayToHub};
 use serde_json::{Value, json};
 
 use super::server::{PROJECT, Server, TOKEN};
 use crate::remote::relay;
-use crate::support::{Computer, install, until, write_settings};
+use crate::support::{Computer, SOON, install, until, write_settings};
 
 /// The example, but it asks the server on this computer.
 fn copied(server: &Server) -> tempfile::TempDir {
@@ -34,16 +37,67 @@ async fn a_worker_connects_from_a_sandbox_and_nothing_is_left_after_it() {
     let computer = Computer::new().await;
     let address = format!("http://{}", computer.address);
     write_settings(computer.home.path(), &json!({ "address": address })).await;
-    a_worker_comes_and_goes(&computer, None).await;
+    a_worker_comes_and_goes(&computer, &Way::Direct).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_worker_reaches_a_hub_at_home_through_its_relay() {
     let ((_relay, url), computer) = (relay().await, Computer::new().await);
-    a_worker_comes_and_goes(&computer, Some(&url)).await;
+    a_worker_comes_and_goes(&computer, &Way::Relay(url)).await;
 }
 
-async fn a_worker_comes_and_goes(computer: &Computer, relay: Option<&str>) {
+#[tokio::test(flavor = "multi_thread")]
+async fn a_worker_comes_through_a_relay_that_asks_who_somebody_is() {
+    let (provider, folder) = (IdentityProvider::start().await, tempfile::tempdir().unwrap());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let settings = SignInSettings {
+        url: url.parse().unwrap(),
+        issuer: provider.issuer.clone(),
+        client_id: RELAY_ID.into(),
+        client_secret: RELAY_SECRET.into(),
+        users: "example.com".parse().unwrap(),
+        file: folder.path().join("relay.db"),
+        clock: Clock::default(),
+    };
+    let relay = Relay::with_sign_in(Limits::default(), SignIn::open(settings).await.unwrap());
+    tokio::spawn(huxflux_relay::serve(listener, relay, std::future::pending()));
+    let computer = Computer::new().await;
+    a_worker_comes_and_goes(&computer, &Way::SignIn(url)).await;
+}
+
+/// How the sandbox reaches the hub.
+enum Way {
+    Direct,
+    Relay(String),
+    SignIn(String),
+}
+
+impl Way {
+    async fn open(&self, client: &Client) {
+        let (Self::Relay(relay) | Self::SignIn(relay)) = self else { return };
+        let problem = |all: &Value| all["kinds"][1]["problem"].as_str().unwrap_or_default().contains("relay");
+        until(client, "/v1/sandboxes", problem).await;
+        client.post("/v1/remote", &json!({ "relay": relay })).await;
+        if let Self::SignIn(_) = self {
+            until(client, "/v1/remote", |remote| remote["state"] == "signed_out").await;
+            let started = client.post("/v1/remote/sign-in", &json!({})).await;
+            let page = Browser::default().sign_in(started["address"].as_str().unwrap()).await;
+            assert_eq!(page.status, 200, "{}", page.text);
+        }
+        until(client, "/v1/remote", |remote| remote["state"] == "connected").await;
+    }
+}
+
+/// What the relay says to someone who has read everything in the sandbox.
+async fn knock(address: &str) -> String {
+    let WayToHub { relay, hub, key, pass } = address.parse().unwrap();
+    let identity = Identity::new(&Identity::generate().unwrap()).unwrap();
+    let app = App { http: reqwest::Client::new(), relay, hub, key, identity, session: None, pass };
+    app.connect().await.err().map_or_else(String::new, |error| error.code().to_owned())
+}
+
+async fn a_worker_comes_and_goes(computer: &Computer, way: &Way) {
     let server = Server::start().await;
     let address = format!("http://{}", computer.address);
     let _hub = computer.start(&["hub"]).await;
@@ -55,11 +109,7 @@ async fn a_worker_comes_and_goes(computer: &Computer, relay: Option<&str>) {
         json!({ "VERCEL_TOKEN": TOKEN, "VERCEL_TEAM_ID": "team_mine", "VERCEL_PROJECT_ID": PROJECT });
     client.post(&format!("/v1/plugins/{id}"), &json!({ "secrets": secrets })).await;
     install(&client, copy.path(), id).await;
-    if let Some(relay) = relay {
-        let problem = |all: &Value| all["kinds"][1]["problem"].as_str().unwrap_or_default().contains("relay");
-        until(&client, "/v1/sandboxes", problem).await;
-        assert!(computer.command(&["remote", relay]).status().await.unwrap().success());
-    }
+    way.open(&client).await;
     let ready = |all: &Value| {
         let kinds = all["kinds"].as_array().unwrap();
         kinds.iter().any(|kind| kind["name"] == id && kind["problem"].is_null())
@@ -79,6 +129,13 @@ async fn a_worker_comes_and_goes(computer: &Computer, relay: Option<&str>) {
     let code = server.only(|one| one.file("code"));
     assert!(!Path::new(&code).exists(), "it was used");
 
+    let script = server.only(|one| std::fs::read_to_string(one.file("run.sh")).unwrap());
+    let hub = script.split('\'').find(|part| part.starts_with("huxflux://hub?")).map(str::to_owned);
+    if let Some(hub) = &hub {
+        assert_eq!(hub.contains("&pass="), matches!(way, Way::SignIn(_)));
+        assert_eq!(knock(hub).await, "");
+    }
+
     let path = format!("/v1/sandboxes/{}", one["id"].as_str().unwrap());
     client.post(&format!("{path}/stop"), &json!({})).await;
     until(&client, "/v1/machines", |all| all[0]["connected"] == false).await;
@@ -93,4 +150,12 @@ async fn a_worker_comes_and_goes(computer: &Computer, relay: Option<&str>) {
     assert!(answer.status().is_success(), "{answer:?}");
     until(&client, "/v1/sandboxes", |all| all["sandboxes"] == json!([])).await;
     assert!(server.known().sandboxes.is_empty());
+    if let (Way::SignIn(_), Some(hub)) = (way, &hub) {
+        let ended = async {
+            while knock(hub).await != "sign_in_required" {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+        };
+        tokio::time::timeout(SOON, ended).await.expect("its pass ends with it");
+    }
 }

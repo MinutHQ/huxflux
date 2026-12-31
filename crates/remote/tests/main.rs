@@ -7,3 +7,4 @@ mod pair_app;
 mod sign_in;
 mod support;
 mod use_relay;
+mod way;

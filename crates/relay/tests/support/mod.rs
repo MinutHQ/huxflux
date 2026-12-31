@@ -90,6 +90,10 @@ impl World {
         dial(&self.http, self.at(&format!("v1/connect/{hub}")).parse().unwrap(), access).await
     }
 
+    pub(crate) async fn accept(&self, connection: &str) -> Socket {
+        dial(&self.http, self.at(&format!("v1/accept/{connection}")).parse().unwrap(), None).await.unwrap()
+    }
+
     /// The status and error of a request to a token endpoint.
     pub(crate) async fn post(&self, what: &str, form: &str) -> (u16, serde_json::Value) {
         let request = self.http.post(self.at(&format!("v1/oauth/{what}"))).body(form.to_owned());

@@ -6,7 +6,7 @@ use huxflux_machines::{authenticate, pair_machine};
 use huxflux_policy::Caller;
 use huxflux_profiles::{ProfileContent, update_profile};
 use huxflux_protocol::{Isolation, Network};
-use huxflux_sandboxes::{NewSandbox, Stage, create_sandbox, remove_sandbox, run_sandbox};
+use huxflux_sandboxes::{NewSandbox, Stage, admitted_machines, create_sandbox, remove_sandbox, run_sandbox};
 
 use crate::support::{World, new};
 
@@ -271,4 +271,23 @@ async fn limits_that_it_can_not_hold_are_refused_before_it_is_made() {
     let made = world.hub.write(move |tx| create_sandbox(tx, Caller::User, &kinds, new(Some(local)))).await;
     assert_eq!(made.unwrap_err().code(), "limits_unavailable");
     assert_eq!(world.all().await, []);
+}
+
+#[tokio::test]
+async fn its_runner_may_come_until_it_has_stopped() {
+    let world = World::cloud();
+    let kinds = world.kinds();
+    let id = world.hub.write(move |tx| create_sandbox(tx, Caller::User, &kinds, new(None))).await.unwrap();
+    let machine = world.all().await[0].machine;
+    assert_eq!(world.hub.read(admitted_machines).await, [machine], "before it is started");
+    world.serve();
+    world.until(|all| all[0].is_running).await;
+    world.hub.write(move |tx| run_sandbox(tx, Caller::User, id, false)).await.unwrap();
+    assert_eq!(world.hub.read(admitted_machines).await, [machine], "its work has to be saved");
+    world.until(|all| !all[0].is_running).await;
+    assert_eq!(world.hub.read(admitted_machines).await, []);
+    world.hub.write(move |tx| run_sandbox(tx, Caller::User, id, true)).await.unwrap();
+    assert_eq!(world.hub.read(admitted_machines).await, [machine]);
+    world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, true)).await.unwrap();
+    assert_eq!(world.hub.read(admitted_machines).await, []);
 }

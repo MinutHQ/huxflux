@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use futures_util::SinkExt;
+use futures_util::{SinkExt, StreamExt};
 use huxflux_kernel::hash_secret;
 use huxflux_relay::{Limits, SignIn};
 use huxflux_testkit::Browser;
@@ -12,6 +12,7 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::support::{DEVICE, SOON, World, next};
 
 const HUB: &str = "a token that is long enough to be one";
+const OTHER: &str = "another token that is long enough";
 const HOUR: Duration = Duration::from_hours(1);
 
 async fn code<T>(result: impl Future<Output = huxflux_kernel::Result<T>>) -> String {
@@ -284,4 +285,46 @@ async fn many_started_sign_ins_stop_nobody_and_one_person_cannot_fill_the_relay(
     assert!(world.hub("a third token that is long enough", Some(&access)).await.is_err());
     let bob = world.session("2", "bob@example.com").await.access().await.unwrap();
     world.hub("a third token that is long enough", Some(&bob)).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_machine_with_a_pass_reaches_only_the_hub_that_gave_it_and_only_until_it_is_taken_back() {
+    let world = World::start().await;
+    let access = world.session("1", "alice@example.com").await.access().await.unwrap();
+    let (mut hub, _other) =
+        (world.hub(HUB, Some(&access)).await.unwrap(), world.hub(OTHER, Some(&access)).await.unwrap());
+    let (address, pass) = (hash_secret(HUB), "the pass of one machine");
+    let say = |passes: &[&str]| {
+        let hashes: Vec<_> = passes.iter().map(|pass| hash_secret(pass)).collect();
+        Message::text(json!({ "name": "home", "passes": hashes }).to_string())
+    };
+    assert_eq!(code(world.app(&address, Some(pass))).await, "sign_in_required");
+    hub.send(say(&[pass, "another"])).await.unwrap();
+    let connected = async {
+        loop {
+            if let Ok(machine) = world.app(&address, Some(pass)).await {
+                return machine;
+            }
+            tokio::task::yield_now().await;
+        }
+    };
+    let machine = timeout(SOON, connected).await.unwrap();
+    let mut far = world.accept(&next(&mut hub).await.unwrap()).await;
+    let mut near = machine;
+    near.send(Message::binary("hello")).await.unwrap();
+    assert_eq!(timeout(SOON, far.next()).await.unwrap().unwrap().unwrap(), Message::binary("hello"));
+
+    // It isn't the person: not at their other hub, not in their list, and not as a hub.
+    assert_eq!(code(world.app(&hash_secret(OTHER), Some(pass))).await, "sign_in_required");
+    let list = world.http.get(world.at("v1/hubs")).bearer_auth(pass).send().await.unwrap();
+    assert_eq!(list.status(), 401);
+    assert_eq!(code(world.hub("a third token that is long enough", Some(pass))).await, "sign_in_required");
+    assert_eq!(code(world.app(&address, Some(&hash_secret(pass)))).await, "sign_in_required");
+
+    // The hub connects again and hasn't said anything yet.
+    let mut hub = world.hub(HUB, Some(&access)).await.unwrap();
+    world.app(&address, Some(pass)).await.unwrap();
+    hub.send(say(&["another"])).await.unwrap();
+    assert!(next(&mut near).await.is_none(), "its connection ends too");
+    assert_eq!(code(world.app(&address, Some(pass))).await, "sign_in_required");
 }

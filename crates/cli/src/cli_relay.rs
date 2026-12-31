@@ -14,8 +14,8 @@ pub(crate) async fn forward(way: WayToHub, tasks: &mut JoinSet<()>) -> anyhow::R
     // The hub knows this machine by its token, so a new key each time does no harm.
     let identity = Identity::new(&Identity::generate().map_err(failed)?).map_err(failed)?;
     let http = Client::builder().redirect(Policy::none()).build()?;
-    let WayToHub { relay, hub, key } = way;
-    let app = App { http, relay, hub, key, identity, session: None };
+    let WayToHub { relay, hub, key, pass } = way;
+    let app = App { http, relay, hub, key, identity, session: None, pass };
     let listener = TcpListener::bind("127.0.0.1:0").await.context("open a way to the relay")?;
     let here = format!("http://{}/", listener.local_addr()?).parse()?;
     tasks.spawn(accept(listener, Arc::new(app)));

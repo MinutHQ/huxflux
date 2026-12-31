@@ -15,6 +15,7 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 | `SandboxesService` | Makes it so |
 | `check_fits` | Whether an agent may work on this machine |
 | `sandboxes`, `is_sandbox`, `unknown_sandboxes` | Reads |
+| `admitted_machines` | Whose runners the hub lets through its relay |
 
 **API:** `/v1/sandboxes`, for clients only. **Events:** `sandbox.created`, `sandbox.changed`, `sandbox.checked`, `sandbox.ending`, `sandbox.ended`, `sandbox.leaving`, `sandbox.removing`, `sandbox.removed`, `sandbox.unknown`, `sandbox.unwanted`.
 

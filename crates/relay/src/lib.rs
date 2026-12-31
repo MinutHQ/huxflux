@@ -2,6 +2,7 @@
 
 mod relay_http;
 mod relay_hubs;
+mod relay_passes;
 mod relay_pipe;
 mod relay_provider;
 mod relay_sign_in;

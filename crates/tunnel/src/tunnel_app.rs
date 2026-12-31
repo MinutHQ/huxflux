@@ -1,4 +1,4 @@
-use huxflux_kernel::{ErrorKind, Result};
+use huxflux_kernel::{ErrorKind, Result, Token};
 use reqwest::Client;
 use url::Url;
 
@@ -19,6 +19,8 @@ pub struct App {
     pub identity: Identity,
     /// For a relay that asks who somebody is.
     pub session: Option<Session>,
+    /// In place of a session, for a machine that isn't signed in.
+    pub pass: Option<Token>,
 }
 
 impl App {
@@ -31,7 +33,7 @@ impl App {
         };
         let access = match &self.session {
             Some(session) => Some(session.access().await?),
-            None => None,
+            None => self.pass.as_ref().map(|pass| pass.reveal().to_owned()),
         };
         let socket = match (open(access.clone()).await, &self.session, access) {
             (Err(error), Some(session), Some(access)) if error.kind() == ErrorKind::Unauthenticated => {

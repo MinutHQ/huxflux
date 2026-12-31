@@ -1,5 +1,5 @@
 use huxflux_access::clients;
-use huxflux_kernel::{ClientId, Error, Result};
+use huxflux_kernel::{ClientId, Error, MachineId, Result};
 use huxflux_tunnel::{PublicKey, WayToHub};
 use rusqlite::Connection;
 use url::Url;
@@ -19,18 +19,17 @@ pub fn client_of(connection: &Connection, key: PublicKey) -> Result<Option<Clien
     Ok(clients(connection)?.iter().any(|client| client.id == id).then_some(id))
 }
 
-/// How a machine elsewhere can reach this hub. An error says what the user can do.
-pub fn way_to_hub(connection: &Connection, remote: &Remote) -> Result<WayToHub> {
+/// How `machine` can reach this hub from elsewhere. An error says what the user can do.
+pub fn way_to_hub(connection: &Connection, remote: &Remote, machine: MachineId) -> Result<WayToHub> {
     let missing = |text: &str| Error::conflict("hub_out_of_reach", text);
     let relay = remote_store::relay(connection)?.ok_or_else(|| {
         missing("Nothing outside can reach this hub. Choose a relay first, or give it an address.")
     })?;
-    if relay.signed_in.is_some() || remote_store::signed_out(connection)?.is_some() {
-        let text = "This relay asks who somebody is, and a machine can't answer that yet. \
-                    Use a relay without sign-in, or give this hub an address of its own.";
-        return Err(missing(text));
+    if remote_store::signed_out(connection)?.is_some() {
+        return Err(missing("Nothing outside can reach this hub. Sign in to its relay first."));
     }
-    Ok(WayToHub { hub: relay.hub(), relay: relay.url, key: remote.identity.public() })
+    let pass = relay.signed_in.is_some().then(|| relay.pass(machine));
+    Ok(WayToHub { hub: relay.hub(), relay: relay.url, key: remote.identity.public(), pass })
 }
 
 /// The relay, if the user has to sign in there before the hub can be reached.

@@ -3,14 +3,13 @@
 use std::{convert::Infallible, future::pending, sync::Arc, time::Duration};
 
 use axum::Router;
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{StreamExt, stream::SplitStream};
 use huxflux_kernel::{Error, ErrorKind, Result, Retry};
 use huxflux_protocol::Event;
 use huxflux_store::{NewEvent, Store};
 use huxflux_tunnel::{Session, Socket, bytes, dial, dial_as_hub};
 use huxflux_web::Web;
 use reqwest::{Client, redirect::Policy};
-use serde_json::json;
 use tokio::{
     select,
     sync::{
@@ -26,9 +25,9 @@ use crate::{
     commands::use_relay::RELAY_SET,
     remote_connection::serve_app,
     remote_ended::{end_all, keep_ending},
-    remote_model::{Relay, Remote, State},
-    remote_sign_in::own_name,
+    remote_model::{Admitted, Relay, Remote, State},
     remote_store,
+    remote_told::keep_telling,
 };
 
 /// The relay asks for a sign of life more often than this.
@@ -42,21 +41,23 @@ struct Host {
     web: Web,
     remote: Remote,
     api: Router,
+    admitted: Admitted,
     http: Client,
     room: Arc<Semaphore>,
 }
 
-/// Serves `api` to paired apps through the relay that the user chose, until the hub stops.
-pub async fn serve(web: Web, remote: Remote, api: Router) {
-    if let Err(error) = serve_until_stopped(web, remote, api).await {
+/// Serves `api` to paired apps and `admitted` machines through the relay that the user chose, until the hub stops.
+pub async fn serve(web: Web, remote: Remote, api: Router, admitted: Admitted) {
+    if let Err(error) = serve_until_stopped(web, remote, api, admitted).await {
         tracing::error!("access from anywhere ended: {error}");
     }
 }
 
-async fn serve_until_stopped(web: Web, remote: Remote, api: Router) -> Result<()> {
+async fn serve_until_stopped(web: Web, remote: Remote, api: Router, admitted: Admitted) -> Result<()> {
     let (stop, store, http) = (web.stop.clone(), web.store.clone(), http()?);
     let more = Arc::clone(&remote.sign_in_ended);
-    let host = Host { web, remote, api, http: http.clone(), room: Arc::new(Semaphore::new(CONNECTIONS)) };
+    let room = Arc::new(Semaphore::new(CONNECTIONS));
+    let host = Host { web, remote, api, admitted, http: http.clone(), room };
     select! {
         () = stop.cancelled() => {}
         never = follow_choice(host) => match never? {},
@@ -142,16 +143,31 @@ impl Host {
     }
 
     async fn listen(&self, relay: &Relay, session: Option<&Session>, apps: &mut JoinSet<()>) -> Result<()> {
-        let mut socket = self.connect(relay, session).await?;
+        let (mut sink, mut stream) = self.connect(relay, session).await?.split();
         self.tell(Some(relay), State::Connected).await;
-        while let Some(connection) = next(&mut socket).await {
+        // Only a relay that knows the user hears this, because the others let everyone through.
+        let telling = async {
+            match session {
+                Some(_) => keep_telling(&self.web.store, self.admitted, relay, &mut sink).await,
+                None => pending().await,
+            }
+        };
+        select! {
+            never = telling => match never? {},
+            () = self.answer(relay, &mut stream, apps) => Ok(()),
+        }
+    }
+
+    async fn answer(&self, relay: &Relay, stream: &mut SplitStream<Socket>, apps: &mut JoinSet<()>) {
+        while let Some(connection) = next(stream).await {
             // Forgets those that have ended.
             while apps.try_join_next().is_some() {}
             let Ok(room) = Arc::clone(&self.room).try_acquire_owned() else {
                 tracing::warn!("too many apps are connected");
                 continue;
             };
-            let (address, http) = (relay.address(&["accept", &connection])?, self.http.clone());
+            let Ok(address) = relay.address(&["accept", &connection]) else { return };
+            let http = self.http.clone();
             let (web, remote, api) = (self.web.clone(), self.remote.clone(), self.api.clone());
             apps.spawn(async move {
                 let served =
@@ -162,7 +178,6 @@ impl Host {
                 drop(room);
             });
         }
-        Ok(())
     }
 
     async fn connect(&self, relay: &Relay, session: Option<&Session>) -> Result<Socket> {
@@ -171,17 +186,13 @@ impl Host {
             return dial_as_hub(&self.http, address, &relay.token, None).await;
         };
         let access = session.access().await?;
-        let mut socket = match dial_as_hub(&self.http, address.clone(), &relay.token, Some(&access)).await {
+        match dial_as_hub(&self.http, address.clone(), &relay.token, Some(&access)).await {
             Err(error) if error.kind() == ErrorKind::Unauthenticated => {
                 let access = session.renew(&access).await?;
-                dial_as_hub(&self.http, address, &relay.token, Some(&access)).await?
+                dial_as_hub(&self.http, address, &relay.token, Some(&access)).await
             }
-            socket => socket?,
-        };
-        // Only a relay that knows the user hears this, so that they can choose between their hubs.
-        let about = json!({ "name": own_name(), "version": env!("CARGO_PKG_VERSION") });
-        socket.send(Message::text(about.to_string())).await?;
-        Ok(socket)
+            socket => socket,
+        }
     }
 
     async fn tell(&self, relay: Option<&Relay>, state: State) {
@@ -205,9 +216,9 @@ impl Host {
 }
 
 /// The name of the next connection. `None` once the relay is gone.
-async fn next(socket: &mut Socket) -> Option<String> {
+async fn next(stream: &mut SplitStream<Socket>) -> Option<String> {
     loop {
-        match timeout(SILENCE, socket.next()).await {
+        match timeout(SILENCE, stream.next()).await {
             Ok(Some(Ok(Message::Text(name)))) => return Some(name.to_string()),
             Ok(Some(Ok(Message::Ping(_) | Message::Pong(_)))) => {}
             _ => return None,

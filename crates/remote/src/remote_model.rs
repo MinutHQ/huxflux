@@ -1,8 +1,9 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use huxflux_access::Attempts;
-use huxflux_kernel::{Error, Result, hash_secret, is_protected};
+use huxflux_kernel::{Error, MachineId, Result, Token, hash_secret, is_protected};
 use huxflux_tunnel::{Identity, PublicKey, SignedIn};
+use rusqlite::Connection;
 use serde::Serialize;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
@@ -25,6 +26,12 @@ impl Relay {
     /// Where apps find this hub at the relay. Not a secret, but nobody can guess it.
     pub fn hub(&self) -> String {
         hash_secret(&self.token)
+    }
+
+    /// Lets one machine through a relay that asks who somebody is, for as long as the hub names it there. The hub itself
+    /// still asks for the machine's own token. Nothing saves it, because it is the same each time.
+    pub(crate) fn pass(&self, machine: MachineId) -> Token {
+        hash_secret(&format!("machine {machine} {}", self.token)).into()
     }
 
     pub(crate) fn address(&self, path: &[&str]) -> Result<Url> {
@@ -70,6 +77,14 @@ pub struct Overview {
     pub key: PublicKey,
     #[serde(flatten)]
     pub state: State,
+}
+
+/// The machines that may come through a relay without a sign-in of their own.
+#[derive(Clone, Copy)]
+pub struct Admitted {
+    pub machines: fn(&Connection) -> Result<Vec<MachineId>>,
+    /// Of the events after which there may be others.
+    pub topic: &'static str,
 }
 
 /// Shared between the connection to the relay and the API.

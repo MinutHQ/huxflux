@@ -248,8 +248,11 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pnpm install --frozen-lockfile --filter @huxflux/relay-client --filter huxflux
+          pnpm install --frozen-lockfile --filter @huxflux/relay-client --filter open-artifacts --filter huxflux
           pnpm --filter @huxflux/relay-client exec playwright install --with-deps --only-shell chromium
+
+      - name: Test that pages of strangers reach nothing
+        run: pnpm --filter open-artifacts test:browser
 
       - name: Lint
         run: cargo clippy -p huxflux-browser --target wasm32-unknown-unknown --locked -- -D warnings

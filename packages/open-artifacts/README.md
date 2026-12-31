@@ -7,7 +7,7 @@ Libraries for [Open Artifacts](../../crates/openartifacts/SPEC.md), a protocol f
 | `open-artifacts/format` | Making and reading manifests, and checking files | Done |
 | `open-artifacts/server` | Being a home for artifacts | **The interface.** The functions and the HTTP handler come next. |
 | `open-artifacts/testing` | A host in memory. Later also tests for your host and for any server. | The host's two stores |
-| `open-artifacts/view` | Showing a stranger's page safely, and telling before if this browser can do it | Not yet |
+| `open-artifacts/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
 | `open-artifacts/client` | Using artifacts of other systems | Not yet |
 
 It runs on Node 22 or newer. The parts for browsers will never load the server part.
@@ -37,6 +37,68 @@ const { manifest } = readManifest(bytes, id)
 - **JSON that systems read differently is refused,** such as a field that is there twice. Otherwise one system could show another title than the next one.
 - A `kind` that isn't known is refused when you make a manifest, but not when you read one.
 - Results are the same as those of the library for Rust.
+
+## Showing a page
+
+An `html` artifact is a stranger's code. It gets an origin that nobody else has, and no network. Your server answers for three addresses, after its own access check:
+
+```
+app ─▶ frame: outerPage ─▶ frame: pageFile
+       decides where the     the artifact's page. It can use scripts
+       inner frame may go    and its own files, and nothing else
+```
+
+```ts
+import { outerPage, pageFile, probeFile } from "open-artifacts/view"
+
+// The key is short-lived, and only works for this version.
+const folder = `https://view.example.com/${key}/files/`
+
+// GET /{key}/
+const { html, headers } = outerPage(manifest, { folder, embedder: "https://app.example.com/" })
+return new Response(html, { headers })
+
+// GET /{key}/files/{path}
+return pageFile({ manifest, path, folder, allowedHosts, request, open: (file, part) => read(file.sha256, part) })
+
+// GET /probe/{path}, without a sign-in
+return probeFile(path, "https://view.example.com/probe/")
+```
+
+```ts
+import { canShowPages, watchPage } from "open-artifacts/view"
+
+if (await canShowPages("https://view.example.com/probe/")) {
+  frame.setAttribute("sandbox", "allow-scripts")
+  frame.src = `https://view.example.com/${key}/`
+  watchPage(frame, ({ why, address }) => showAsText(why, address))
+}
+```
+
+**What you have to do**
+
+- **Send all headers as they are,** also with errors. Add none that allow more, and set no cookies.
+- **Never answer with a redirect in `folder`.** Browsers check only the host of its target, not the path. Get the file from your storage and pass it on.
+- **Put nothing else in `folder`.** A page can read everything in it.
+- **Use a host without your app and its API.** The rules also hold on the same host, but another one is a second lock.
+- **`allowedHosts` are those that this person has allowed,** never just the manifest's `network`. An allowed host can get everything that the page knows.
+- **What `watchPage` tells comes from the page.** Show it as text, never as a link.
+- The policy of your own app has to allow a frame from the host of the pages.
+
+An address that could add something to a security header is refused: it needs `https` (or this computer), a name or an IPv4 address, a plain path and a `/` at its end.
+
+**Not every browser can enforce everything**
+
+| | Chromium with `Connection-Allowlist` | Other browsers |
+|---|---|---|
+| Reading your app, its storage or its token | Stopped | Stopped |
+| Loading from other hosts, and leaving the page | Stopped | Stopped |
+| Sending something out with WebRTC, or by looking up a name | Stopped | **Possible** |
+
+- `canShowPages` finds out by trying it, in the same isolation as a page. It takes two to ten seconds, so ask early and remember the answer for this visit. The name of a browser says little.
+- **It says no whenever it can't tell,** such as when WebRTC is turned off or the probe can't be reached.
+- **If it says no, ask the person first.** Say that this page could send what it shows to someone. Or show `text` and `preview`.
+- Tried in Chromium 159, also without the new header. Firefox and Safari weren't tried. Web views in apps need their own test.
 
 ## Being a home
 
@@ -144,4 +206,4 @@ Optional additions to `ArtifactHost` and `FileStore`: comments, saved data of pa
 
 ## Development
 
-`pnpm --filter open-artifacts test`, `typecheck` and `build`. Inside this repository, the sources are used without a build. A package made with `pnpm pack` has JavaScript and types.
+`pnpm --filter open-artifacts test`, `test:browser`, `typecheck` and `build`. Inside this repository, the sources are used without a build. A package made with `pnpm pack` has JavaScript and types.

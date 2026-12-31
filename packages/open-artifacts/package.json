@@ -17,7 +17,8 @@
   "exports": {
     "./format": "./src/format/index.ts",
     "./server": "./src/server/index.ts",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./view": "./src/view/index.ts"
   },
   "publishConfig": {
     "exports": {
@@ -32,17 +33,24 @@
       "./testing": {
         "types": "./dist/testing/index.d.ts",
         "default": "./dist/testing/index.js"
+      },
+      "./view": {
+        "types": "./dist/view/index.d.ts",
+        "default": "./dist/view/index.js"
       }
     }
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --config vitest.config.ts"
+    "test": "vitest run --config vitest.config.ts",
+    "test:browser": "vitest run --config e2e/vitest.config.ts"
   },
   "devDependencies": {
     "@types/node": "^24.12.0",
+    "playwright": "1.63.0",
     "typescript": "~5.9.3",
+    "vite": "^8.0.1",
     "vitest": "^3.2.4"
   }
 }

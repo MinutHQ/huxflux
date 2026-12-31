@@ -152,7 +152,7 @@ POST   /v1/artifacts/{id}/push               to a connected server
 
 ## Sharing
 
-Huxflux has one user, so it doesn't share artifacts itself. The user pushes one to a connected server that has teams and access control, and shares it there. Exporting is always possible.
+Huxflux has one user, so it has no teams or roles. Whoever needs those pushes to a connected server. For everything else, see [publishing](#publishing-and-export).
 
 ## Where it lives
 
@@ -170,6 +170,32 @@ Huxflux has one user, so it doesn't share artifacts itself. The user pushes one 
 - A message from an artifact never creates a grant.
 - A live session: runner lost, helper crashed, slow viewer, and two people taking control at once. A fake helper is used in CI, and a real simulator on a Mac before a release.
 - **Budgets:** opening a stored artifact takes under 100 ms in the hub. Four live sessions don't noticeably delay turns.
+
+## Publishing and export
+
+**A proposal, except that export and Open Artifacts will be built.** An artifact has one button, Publish, with a list of destinations. None is needed: an artifact always works on the hub.
+
+| Destination | Who can open it | Needs |
+|---|---|---|
+| **Export** | Whoever gets the file | Nothing. A folder or a `.zip` that opens without Huxflux, and one single file for a simple page or document |
+| **A link to the hub** | Whoever has the link, while the hub is on | The hub's own [address at the relay](./004-protocols.md). The relay can't read it |
+| **The user's own hosting** | Whoever has the link, always | A plugin, such as for Vercel, Cloudflare, GitHub Pages or a storage bucket |
+| **An Open Artifacts server** | Whoever that server lets in | A connection, see [007](./007-open-artifacts-protocol.md) |
+
+- **Only the user publishes.** An agent can ask, and the question shows the files and the destination. It is asked again for each new destination, not for each version, if the user chooses so.
+- **One version is published.** A newer one goes out when the user says so, or by itself if they switched that on for this link.
+- **A link to the hub** has a secret, random address, only shows this artifact, ends after 7 days unless changed, can have a password, and can be taken back at once. The page has the same limits as at home. Comments, chats and names of other things aren't shown.
+- **A destination is a small contract for plugins:** publish these files, list what is published, remove it. The hub remembers what is where, so it can take everything back.
+- **What was published can have been copied.** The app says so before the first time.
+
+## Artifacts of the harness itself
+
+Some harnesses can publish to their maker's servers: Claude Code to claude.ai, and Codex to Sites by OpenAI. Reported from their documentation, not tried.
+
+- **The link is shown as an artifact** in the chat and in the list, with its title and where it lives. It opens at its home, with the user's own sign-in there. Huxflux never uses that sign-in and doesn't copy pages from there.
+- **If the agent published a file from its workspace,** Huxflux keeps a copy of that version, as with its own artifacts. So it can be seen in the app, compared, commented and exported. What only works at its home, such as live data, doesn't work in the copy.
+- **One setting says where agents make artifacts:** in Huxflux, at the harness's maker, or both. Otherwise an agent has two tools for the same thing, which costs tokens and splits the results.
+- **To be tried:** what each adapter tells us about such a tool, and whether it can be switched off for a session.
 
 ## Order
 

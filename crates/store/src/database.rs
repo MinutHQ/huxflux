@@ -68,6 +68,9 @@ impl Store {
         vault.help(&connection)?;
         migrations::run(&mut connection, migrations)?;
         leave_no_traces(&connection)?;
+        // How to undo each small step. In files, that took more time than saving. Only now, as the work before
+        // this can need as much memory as the database has.
+        connection.pragma_update(None, "temp_store", "MEMORY")?;
 
         let (sender, queue) = mpsc::channel(WRITE_QUEUE);
         let (published, _) = broadcast::channel(LIVE_EVENTS);

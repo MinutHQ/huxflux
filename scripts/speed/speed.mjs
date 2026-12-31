@@ -18,28 +18,35 @@ const { values: options } = parseArgs({
     rounds: { type: "string", default: "5" },
     tests: { type: "string", default: "10,50,200,large,start,data,burst" },
     seconds: { type: "string", default: "8" },
+    before: { type: "string" },
     results: { type: "string", default: join(work, "results.jsonl") },
   },
 })
 const programs = { folder: join(work, "programs"), today, new: next }
+// Another build of the new server takes turns with it, to see what a change does.
+const servers = options.before ? ["before", "new"] : ["today", "new"]
+const programsOf = (name) => (name === "before" ? { ...programs, new: options.before } : programs)
 const home = (name, use) => join(work, use, name)
-const kinds = { today: Today, new: New }
+const kinds = { today: Today, new: New, before: New }
 
 const TESTS = {
-  start: (kind, name) => starts(fresh(kind, name), () => new kind(programs, home(name, "run"))),
-  data: (kind, name) => withData(new kind(programs, home(name, "data"))),
+  start: (kind, name) => starts(fresh(kind, name), () => new kind(programsOf(name), home(name, "run"))),
+  data: (kind, name) => withData(new kind(programsOf(name), prepared(name, "data"))),
   10: (kind, name) => streaming(fresh(kind, name), { agents: 10, rate: 20, seconds: Number(options.seconds) }),
   50: (kind, name) => streaming(fresh(kind, name), { agents: 50, rate: 20, seconds: Number(options.seconds) }),
   200: (kind, name) => streaming(fresh(kind, name), { agents: 200, rate: 20, seconds: Number(options.seconds) }),
   "200x5": (kind, name) => streaming(fresh(kind, name), { agents: 200, rate: 5, seconds: Number(options.seconds) }),
   burst: (kind, name) => streaming(fresh(kind, name), { agents: 10, isBurst: true, rate: 1000, seconds: 0 }),
-  large: (kind, name) => largeRepository(new kind(programs, home(name, "large"))),
+  large: (kind, name) => largeRepository(new kind(programsOf(name), prepared(name, "large"))),
 }
+
+/** Both builds of the new server use the same data, one after the other. */
+const prepared = (name, use) => home(name === "before" ? "new" : name, use)
 
 /** With an empty home. */
 function fresh(kind, name) {
   rmSync(home(name, "run"), { recursive: true, force: true })
-  return new kind(programs, home(name, "run"))
+  return new kind(programsOf(name), home(name, "run"))
 }
 
 async function using(server, work) {
@@ -68,7 +75,8 @@ async function prepare() {
     await until("the import", async () => (await later.chats()).length === CHATS)
   })
 
-  for (const [name, kind] of Object.entries(kinds)) {
+  for (const name of ["today", "new"]) {
+    const kind = kinds[name]
     const server = new kind(programs, home(name, "large"))
     await using(server, async () => {
       const agent = await server.agent("large", await server.repository(join(work, "repository")))
@@ -89,7 +97,7 @@ function save(result) {
 async function run() {
   for (let round = 1; round <= Number(options.rounds); round++) {
     for (const test of options.tests.split(",")) {
-      const order = round % 2 ? ["today", "new"] : ["new", "today"]
+      const order = round % 2 ? servers : servers.toReversed()
       for (const server of order) {
         const about = { round, test, server, at: new Date().toISOString(), load: loadavg()[0], processors: cpus().length }
         const started = performance.now()

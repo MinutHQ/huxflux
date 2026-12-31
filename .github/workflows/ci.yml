@@ -118,8 +118,6 @@ jobs:
       # Without them, programs are a third of the size. Some tests send the whole program to a sandbox.
       CARGO_PROFILE_DEV_DEBUG: "false"
       CARGO_PROFILE_DEV_STRIP: debuginfo
-      # Tests run twice as fast. Everything that a debug build checks is still checked.
-      CARGO_PROFILE_DEV_OPT_LEVEL: 1
       # It would make up half of what is kept for the next build.
       CARGO_INCREMENTAL: 0
       # Many tests wait, such as for another program, and need no core meanwhile.
@@ -193,7 +191,7 @@ jobs:
         run: sudo mount -t tmpfs -o mode=1777,size=6g tmpfs /tmp
 
       - name: Test
-        run: cargo nextest run --workspace --locked
+        run: time cargo nextest run --workspace --locked
 
       # About twice what they need, because not every computer of GitHub is equally fast.
       - name: Tests are fast

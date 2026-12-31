@@ -1,6 +1,9 @@
 //! All of it together: the real hub, the plugin with its real limits, and a real runner in the sandbox.
 
-use std::path::Path;
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use huxflux_testkit::{Browser, Client};
 use huxflux_tunnel::{App, Identity, WayToHub};
@@ -26,6 +29,28 @@ fn copied(server: &Server, keeps_files: bool) -> tempfile::TempDir {
         .replace(", \"kept_files\"", if keeps_files { ", \"kept_files\"" } else { "" });
     std::fs::write(manifest, text).unwrap();
     copy
+}
+
+/// A folder with the programs as users get them. Packing and sending all of a debug build takes most of a test.
+fn small_programs() -> PathBuf {
+    let built = Path::new(env!("CARGO_BIN_EXE_huxflux")).parent().unwrap();
+    let folder = built.join("small");
+    std::fs::create_dir_all(&folder).unwrap();
+    let written = |file: &Path| std::fs::metadata(file).and_then(|about| about.modified());
+    for name in ["huxflux", "hux"] {
+        let (from, to) = (built.join(name), folder.join(name));
+        if written(&to).is_ok_and(|to| to > written(&from).unwrap()) {
+            continue;
+        }
+        // Other tests may do the same at this moment, and each must find a whole program.
+        let making = tempfile::tempdir_in(&folder).unwrap();
+        let copy = making.path().join(name);
+        #[expect(clippy::disallowed_methods, reason = "only the first test does it")]
+        let done = Command::new("strip").arg("-o").args([&copy, &from]).status();
+        assert!(done.unwrap().success());
+        std::fs::rename(copy, to).unwrap();
+    }
+    folder
 }
 
 fn only(all: &Value) -> &Value {
@@ -106,6 +131,10 @@ impl Cloud {
 
     async fn with(computer: &Computer, way: &Way, keeps_files: bool) -> Self {
         let server = Server::start().await;
+        let settings = std::fs::read_to_string(computer.home.path().join("settings.json")).unwrap();
+        let mut settings: Value = serde_json::from_str(&settings).unwrap();
+        settings["linux_programs"] = json!(small_programs());
+        write_settings(computer.home.path(), &settings).await;
         let hub = computer.start(&["hub"]).await;
         let client = computer.client().await;
         let copy = copied(&server, keeps_files);

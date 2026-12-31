@@ -179,10 +179,17 @@ async fn carry(
         }
     };
     let send = async {
-        while let Some(message) = outgoing.recv().await {
-            // Can't fail: these messages have no maps with keys that aren't text.
-            let text = serde_json::to_string(&message).unwrap_or_default();
-            if sink.send(Message::text(text)).await.is_err() {
+        let mut messages = Vec::with_capacity(QUEUE);
+        while outgoing.recv_many(&mut messages, QUEUE).await > 0 {
+            for message in messages.drain(..) {
+                // Can't fail: these messages have no maps with keys that aren't text.
+                let text = serde_json::to_string(&message).unwrap_or_default();
+                if sink.feed(Message::text(text)).await.is_err() {
+                    return;
+                }
+            }
+            // Together, because each write to the network costs more than most messages.
+            if sink.flush().await.is_err() {
                 return;
             }
         }

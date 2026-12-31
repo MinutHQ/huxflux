@@ -16,22 +16,24 @@ export function summary(results) {
   for (const { test, server, values } of results.filter((result) => result.values)) {
     for (const [name, value] of numbers(values)) {
       const key = `${test} ${name}`
-      const row = rows.get(key) ?? rows.set(key, { today: [], new: [] }).get(key)
-      row[server].push(value)
+      const row = rows.get(key) ?? rows.set(key, {}).get(key)
+      ;(row[server] ??= []).push(value)
     }
   }
   return rows
 }
 
 function shown(all) {
-  if (!all.length) return ""
+  if (!all) return ""
   const text = (number) => (number >= 100 ? number.toFixed(0) : number >= 10 ? number.toFixed(1) : number.toFixed(2))
   return `${text(middle(all))} (${text(Math.min(...all))}–${text(Math.max(...all))})`
 }
 
 export function table(results) {
-  const lines = ["| Test | Today | New |", "|---|---|---|"]
-  for (const [name, { today, new: next }] of summary(results)) lines.push(`| ${name} | ${shown(today)} | ${shown(next)} |`)
+  const servers = ["today", "before", "new"].filter((name) => results.some(({ server }) => server === name))
+  const row = (cells) => `| ${cells.join(" | ")} |`
+  const lines = [row(["test", ...servers]), row(["---", ...servers.map(() => "---")])]
+  for (const [name, values] of summary(results)) lines.push(row([name, ...servers.map((server) => shown(values[server]))]))
   const failed = results.filter((result) => result.error)
   lines.push("", `${results.length} runs, ${failed.length} failed.`)
   for (const { round, test, server, error } of failed) lines.push(`- Round ${round}, ${test}, ${server}: ${error.split("\n")[0]}`)

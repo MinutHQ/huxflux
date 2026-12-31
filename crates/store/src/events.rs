@@ -1,4 +1,4 @@
-use huxflux_kernel::Result;
+use huxflux_kernel::{Error, Result};
 use huxflux_protocol::Event;
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -23,11 +23,11 @@ pub enum Replay {
 pub(crate) fn insert(connection: &Connection, now: Timestamp, new: NewEvent) -> Result<Event> {
     let NewEvent { topic, kind, actor, data } = new;
     let at_ms = now.as_millisecond();
+    // With `RETURNING`, SQLite would prepare to undo every single one.
     let seq = connection
-        .prepare_cached(
-            "INSERT INTO events (at_ms, topic, kind, actor, data) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING seq",
-        )?
-        .query_row(params![at_ms, topic, kind, actor, data.to_string()], |row| row.get(0))?;
+        .prepare_cached("INSERT INTO events (at_ms, topic, kind, actor, data) VALUES (?1, ?2, ?3, ?4, ?5)")?
+        .insert(params![at_ms, topic, kind, actor, data.to_string()])?;
+    let seq = u64::try_from(seq).map_err(Error::internal)?;
     Ok(Event { seq, at_ms, topic, kind: kind.to_owned(), actor, data })
 }
 

@@ -10,6 +10,8 @@ use serde_json::{Value, json};
 async fn everything_can_be_done_over_http() {
     let home = hub().await;
     let client = &home.client;
+    let description: Value = serde_json::from_str(&huxflux_hub::openapi().unwrap()).unwrap();
+    assert_eq!(client.send(Method::GET, "/v1/openapi.json", &Value::Null).await.1, description);
     let (machine, _) = client.pair_machine("laptop").await;
     let (_, machines) = client.get("/v1/machines").await;
     assert_eq!((&machines[0]["name"], &machines[0]["connected"]), (&json!("laptop"), &json!(false)));

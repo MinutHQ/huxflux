@@ -155,6 +155,10 @@ jobs:
           fi
           works
 
+      # Tests make thousands of small databases that wait until the disk has everything. Memory answers at once.
+      - name: Keep the files of tests in memory
+        run: sudo mount -t tmpfs -o mode=1777,size=6g tmpfs /tmp
+
       - name: Test
         run: cargo nextest run --workspace --locked
 

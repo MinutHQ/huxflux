@@ -29,6 +29,7 @@ const TOO_LONG: Duration = Duration::from_secs(15);
 const MOST_INPUTS: usize = 200;
 /// In letters, for all inputs of one request.
 const LONGEST_TEXT: usize = 10_000;
+const LONGEST_ADDRESS: usize = 2000;
 const LARGEST_NUMBER: f64 = 100_000.0;
 
 pub(crate) fn routes() -> OpenApiRouter<Web> {
@@ -110,6 +111,7 @@ fn unreachable(why: &Error) -> Screen {
         reason: Some(why.message().into()),
         address: None,
         action: None,
+        dialog: None,
         control: Control::Agent,
         picture: None,
     }
@@ -146,6 +148,7 @@ async fn send(Viewer { place, at }: Viewer, body: huxflux_web::Body<Inputs>) -> 
 fn check(inputs: &[ScreenInput]) -> Result<()> {
     let is_near = |numbers: &[f64]| numbers.iter().all(|number| number.abs() <= LARGEST_NUMBER);
     let (mut letters, mut fits) = (0, inputs.len() <= MOST_INPUTS);
+    fits &= inputs.len() == 1 || !inputs.iter().any(ScreenInput::is_step);
     for input in inputs {
         fits &= match input {
             ScreenInput::Move { x, y, .. } => is_near(&[*x, *y]),
@@ -159,12 +162,24 @@ fn check(inputs: &[ScreenInput]) -> Result<()> {
                 letters += text.0.chars().count();
                 true
             }
+            ScreenInput::Open { address } => {
+                let is_page = ["http://", "https://"].iter().any(|start| address.0.starts_with(start));
+                is_page && address.0.len() <= LONGEST_ADDRESS
+            }
+            ScreenInput::Accept { text } => {
+                letters += text.as_ref().map_or(0, |text| text.0.chars().count());
+                true
+            }
+            ScreenInput::Back | ScreenInput::Dismiss => true,
         };
     }
     if fits && letters <= LONGEST_TEXT {
         return Ok(());
     }
-    Err(Error::invalid("invalid_input", "This is too much for one request, or no position on a screen."))
+    Err(Error::invalid(
+        "invalid_input",
+        "This is too much for one request, no position on a screen, or no address of a page.",
+    ))
 }
 
 #[cfg(test)]
@@ -181,6 +196,8 @@ mod tests {
             format!(r#"[{{ "type": "text", "text": "{long}" }}, {{ "type": "text", "text": "{long}" }}]"#),
             r#"[{ "type": "scroll", "x": 0, "y": 1, "right": 0, "down": 1e300 }]"#.into(),
             format!(r#"[{{ "type": "key_down", "key": "{long}" }}]"#),
+            r#"[{ "type": "open", "address": "file:///etc/passwd" }]"#.into(),
+            r#"[{ "type": "back" }, { "type": "back" }]"#.into(),
             format!("[{}]", [r#"{ "type": "move", "x": 0, "y": 1 }"#; MOST_INPUTS + 1].join(",")),
         ] {
             let error = check(&read(&wrong)).unwrap_err();

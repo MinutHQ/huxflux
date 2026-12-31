@@ -1,9 +1,9 @@
 //! Shows the browser to whoever watches, and passes on what the user does there.
 
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use huxflux_live::Session;
+use huxflux_protocol::ScreenInput;
 use huxflux_sandbox::{Back, Stream};
 use tokio::time::{sleep, timeout};
 use tokio_tungstenite::{
@@ -14,6 +14,7 @@ use tokio_tungstenite::{
 use crate::{
     pages_driver::StreamAt,
     pages_messages::{News, heard, messages, seen},
+    pages_user::Steps,
 };
 
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -24,7 +25,8 @@ const LARGEST: usize = 8 * 1024 * 1024;
 type Socket = WebSocketStream<Box<dyn Stream>>;
 
 /// Never ends by itself. Connected only while somebody watches, because the driver takes pictures as long as it is.
-pub(crate) async fn show(session: Arc<Session>, back: Back, at: StreamAt) {
+pub(crate) async fn show(steps: Steps, back: Back, at: StreamAt) {
+    let session = &steps.session;
     let mut is_shown = true;
     loop {
         session.until_watched().await;
@@ -33,7 +35,7 @@ pub(crate) async fn show(session: Arc<Session>, back: Back, at: StreamAt) {
                 if !std::mem::replace(&mut is_shown, true) {
                     session.runs();
                 }
-                pass_on(&session, &mut socket).await.ok();
+                pass_on(&steps, &mut socket).await.ok();
                 timeout(PAUSE, socket.close(None)).await.ok();
             }
             _ => {
@@ -53,7 +55,8 @@ async fn connect(back: &Back, at: &StreamAt) -> Option<Socket> {
     client_async_with_config(address, stream, Some(limits)).await.ok().map(|(socket, _)| socket)
 }
 
-async fn pass_on(session: &Session, socket: &mut Socket) -> Result<(), Error> {
+async fn pass_on(steps: &Steps, socket: &mut Socket) -> Result<(), Error> {
+    let session = &steps.session;
     loop {
         tokio::select! {
             biased;
@@ -61,11 +64,10 @@ async fn pass_on(session: &Session, socket: &mut Socket) -> Result<(), Error> {
                 if inputs.is_too_late() {
                     continue;
                 }
-                for message in inputs.inputs.iter().flat_map(messages) {
-                    socket.feed(Message::text(message)).await?;
+                match done(&inputs.inputs, steps, socket).await? {
+                    Ok(()) => inputs.sent(),
+                    Err(why) => inputs.refused(why),
                 }
-                socket.flush().await?;
-                inputs.sent();
             }
             message = socket.next() => match message.transpose()? {
                 Some(Message::Text(text)) => match heard(&text) {
@@ -83,4 +85,24 @@ async fn pass_on(session: &Session, socket: &mut Socket) -> Result<(), Error> {
             () = session.until_left() => return Ok(()),
         }
     }
+}
+
+/// Outside is whether the browser can still be used, and inside whether this was done.
+async fn done(
+    inputs: &[ScreenInput],
+    steps: &Steps,
+    socket: &mut Socket,
+) -> Result<huxflux_kernel::Result<()>, Error> {
+    for input in inputs {
+        if input.is_step() {
+            socket.flush().await?;
+            if let Err(why) = steps.begin(input).await {
+                return Ok(Err(why));
+            }
+        }
+        for message in messages(input) {
+            socket.feed(Message::text(message)).await?;
+        }
+    }
+    socket.flush().await.map(Ok)
 }

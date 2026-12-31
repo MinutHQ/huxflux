@@ -13192,6 +13192,17 @@
           "control": {
             "$ref": "#/components/schemas/Control"
           },
+          "dialog": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScreenDialog",
+                "description": "What the page asks and waits for. It is in no picture, and only told while a user has control."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "number": {
             "type": "integer",
             "format": "int64",
@@ -13218,6 +13229,23 @@
           },
           "state": {
             "$ref": "#/components/schemas/ScreenState"
+          }
+        }
+      },
+      "ScreenDialog": {
+        "type": "object",
+        "description": "The words are the page's own.",
+        "required": [
+          "message",
+          "wants_text"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "wants_text": {
+            "type": "boolean",
+            "description": "It wants a text, and not only a yes or no."
           }
         }
       },
@@ -13417,6 +13445,78 @@
                 "type": "string",
                 "enum": [
                   "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Go to an address that starts with `http://` or `https://`. The worker's limits apply. Like `back`, `accept` and\n`dismiss`, it has to be alone in its request, and is only begun when the answer comes.",
+            "required": [
+              "address",
+              "type"
+            ],
+            "properties": {
+              "address": {
+                "$ref": "#/components/schemas/Typed"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "open"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "back"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Answer the page's dialog with yes, or with a text.",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "text": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Typed"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "accept"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "dismiss"
                 ]
               }
             }

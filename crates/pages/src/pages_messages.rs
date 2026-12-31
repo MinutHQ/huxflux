@@ -116,6 +116,10 @@ pub(crate) fn messages(input: &ScreenInput) -> Vec<String> {
         }
         ScreenInput::KeyDown(key) => vec![pressed("keyDown", key)],
         ScreenInput::KeyUp(key) => vec![pressed("keyUp", key)],
+        // Those are for the driver itself.
+        ScreenInput::Open { .. } | ScreenInput::Back | ScreenInput::Accept { .. } | ScreenInput::Dismiss => {
+            Vec::new()
+        }
         ScreenInput::Text { text } => text.0.replace("\r\n", "\n").chars().flat_map(typed).collect(),
     };
     all.iter().map(Value::to_string).collect()

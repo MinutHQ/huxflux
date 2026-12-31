@@ -174,3 +174,86 @@ async fn the_agent_hears_once_that_the_user_was_there_and_the_user_why_it_ended(
     assert_eq!(ended.unwrap().state, ScreenState::Stopped);
     assert_eq!(screens.take(place).unwrap_err().code(), "screen_not_ready");
 }
+
+const ASKING: &str = r#"<!doctype html><title>Asking</title><body style="margin:0"><style>
+button { position: absolute; left: 0; width: 200px; height: 40px }</style>
+<button style="top:0" onclick="out.textContent += ` sure ${confirm('Sure?')}`">Sure</button>
+<button style="top:100px" onclick="out.textContent += ` name ${prompt('Your name?')}`">Name</button>
+<p id=out style="position:absolute;top:200px"></p>"#;
+
+#[tokio::test]
+#[ignore = "needs a browser"]
+async fn the_user_opens_an_address_and_goes_back() {
+    let site = Site::new(&[("/", PAGE), ("/asking", ASKING)]).await;
+    let refused = Site::new(&[("/", ASKING)]).await;
+    let world = World::new().await;
+    world.say(&format!("open localhost:{}", site.port)).await;
+    let open = |port: u16, path: &str| json!([{ "type": "open", "address": format!("http://localhost:{port}{path}") }]);
+    assert_eq!(world.send(open(site.port, "/asking")).await, Err("not_in_control"));
+    world.screens.take(world.place).unwrap();
+    world.send(open(site.port, "/asking")).await.unwrap();
+    let seen = world.watch_until(|seen| seen.address.as_ref().unwrap().ends_with("/asking")).await;
+    assert_eq!(seen.action.as_deref(), Some("open"), "only what the agent did");
+    world.send(json!([{ "type": "back" }])).await.unwrap();
+    world.watch_until(|seen| !seen.address.as_ref().unwrap().ends_with("/asking")).await;
+
+    // The agent never named this port, and the user naming it changes nothing.
+    world.send(open(refused.port, "/")).await.unwrap();
+    assert_eq!(
+        world.send(json!([{ "type": "open", "address": "file:///etc/passwd" }])).await,
+        Err("invalid_input")
+    );
+    world.screens.leave(world.place);
+    let page = world.parts("look").await.unwrap();
+    assert!(format!("{page:?}").contains("isn't open for pages"), "{page:?}");
+    assert_eq!(refused.heard(), [] as [String; 0]);
+}
+
+#[tokio::test]
+#[ignore = "needs a browser"]
+async fn the_user_sees_a_dialog_and_answers_it() {
+    let site = Site::new(&[("/", ASKING)]).await;
+    let world = World::new().await;
+    world.say(&format!("open localhost:{}", site.port)).await;
+    world.screens.take(world.place).unwrap();
+    for (y, message, wants_text, answer) in [
+        (20, "Sure?", false, json!({ "type": "dismiss" })),
+        (20, "Sure?", false, json!({ "type": "accept" })),
+        (120, "Your name?", true, json!({ "type": "accept", "text": "--Zoë \"x\"" })),
+    ] {
+        world.click(y).await;
+        let asked = world.watch_until(|seen| seen.dialog.is_some()).await.dialog.unwrap();
+        assert_eq!((asked.message.as_str(), asked.wants_text), (message, wants_text));
+        world.send(json!([answer])).await.unwrap();
+        world.watch_until(|seen| seen.dialog.is_none()).await;
+    }
+    world.click(20).await;
+    world.watch_until(|seen| seen.dialog.is_some()).await;
+    world.screens.leave(world.place);
+    world.watch_until(|seen| seen.dialog.is_none()).await;
+    world.parts("dismiss").await.unwrap_err();
+    world.say("dismiss").await;
+    let page = world.say("look").await;
+    assert!(page.contains(r#"sure false sure true name --Zoë \"x\" sure false"#), "{page}");
+}
+
+#[tokio::test]
+#[ignore = "needs a browser"]
+async fn what_the_user_opened_ends_with_the_agents_program() {
+    // Accepts, and never answers.
+    let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let (_site, world) = signing_in().await;
+    world.say(&format!("allow {port}")).await;
+    world.screens.take(world.place).unwrap();
+    let address = format!("http://localhost:{port}/");
+    world.send(json!([{ "type": "open", "address": address }])).await.unwrap();
+    let (stream, _) = timeout(SOON, silent.accept()).await.unwrap().unwrap();
+    assert_eq!(world.send(json!([{ "type": "back" }])).await, Err("screen_busy"));
+    let World { pages, .. } = world;
+    drop(pages);
+    let mut stream = stream;
+    let ended =
+        async { while tokio::io::AsyncReadExt::read(&mut stream, &mut [0; 1024]).await.unwrap() > 0 {} };
+    timeout(Duration::from_secs(5), ended).await.expect("the browser is gone");
+}

@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use huxflux_kernel::{ClientId, WorkspaceId};
 use huxflux_live::{AT_ONCE, LONGEST_WAIT, Screens, VIEWER_LASTS};
-use huxflux_protocol::{ScreenPlace, ScreenState, WatchScreen};
+use huxflux_protocol::{ScreenDialog, ScreenPlace, ScreenState, WatchScreen};
 use tokio::time::{Instant, advance, sleep, timeout};
 
 use crate::{MOMENT, World, picture, shown};
@@ -113,4 +113,39 @@ async fn without_a_screen_a_client_hears_why_and_is_kept_waiting() {
     let session = screens.open(workspace, "Not yet.");
     session.shows(picture("new"));
     assert_eq!(shown(&watch(Some(0)).await.unwrap()), "new");
+}
+
+#[tokio::test(start_paused = true)]
+async fn who_does_not_watch_can_know_whether_it_is_open() {
+    let World { screens, session, workspace } = World::new();
+    let mut is_open = session.is_open();
+    assert!(*is_open.borrow_and_update() && screens.is_open(workspace));
+    session.cannot_be_shown("No pictures.");
+    assert!(screens.is_open(workspace), "the agent still has it");
+    session.stops(ScreenState::Stopped, "Closed.");
+    assert!(!*is_open.borrow_and_update() && !screens.is_open(workspace));
+
+    // The newest one counts, also when the older one ends later.
+    session.runs();
+    let newer = screens.open(workspace, "Nothing is open.");
+    assert!(!screens.is_open(workspace));
+    newer.runs();
+    session.stops(ScreenState::Stopped, "Closed.");
+    drop(session);
+    assert!(screens.is_open(workspace) && is_open.changed().await.is_ok());
+    assert!(is_open.changed().await.is_err(), "it ends with its session");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_dialog_goes_with_its_browser() {
+    let world = World::new();
+    let client = ClientId::generate();
+    let dialog = ScreenDialog { message: "Sure?".into(), wants_text: false };
+    world.session.asks(Some(dialog.clone()));
+    let seen = world.watch(client, None).await;
+    assert_eq!(seen.dialog.as_ref(), Some(&dialog));
+    world.session.asks(Some(dialog));
+    assert_eq!(world.watch(client, None).await.number, seen.number, "nothing new");
+    world.session.stops(ScreenState::Stopped, "Closed.");
+    assert_eq!(world.watch(client, None).await.dialog, None);
 }

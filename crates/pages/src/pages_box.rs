@@ -26,6 +26,7 @@ use crate::{
     pages_driver::{Driver, Found, Programs},
     pages_stream::show,
     pages_text::{from_page, start_of},
+    pages_user::Steps,
     pages_words::{HELP, Step, understood},
 };
 
@@ -81,13 +82,13 @@ impl Drop for Pages {
     }
 }
 
-struct Open {
+pub(crate) struct Open {
     found: Found,
     input: ChildStdin,
     output: BufReader<ChildStdout>,
     used: Instant,
     idle: JoinHandle<()>,
-    shown: Option<JoinHandle<()>>,
+    shown: Option<[JoinHandle<()>; 2]>,
     // The order matters: the process ends before its connections and folders do.
     _child: Child,
     _keep: Ready,
@@ -96,8 +97,8 @@ struct Open {
 impl Drop for Open {
     fn drop(&mut self) {
         self.idle.abort();
-        if let Some(shown) = &self.shown {
-            shown.abort();
+        for task in self.shown.iter().flatten() {
+            task.abort();
         }
     }
 }
@@ -155,17 +156,7 @@ impl Pages {
             self.session.runs();
         }
         self.session.agent_did(shown(name, &values));
-        let Some(browser) = open.as_mut() else { return Err(ended()) };
-        let answers = browser.run(&self.place.driver, name, &values).await;
-        // It can't be used any more if it didn't answer. A command that failed is an answer.
-        let answers = match answers {
-            Ok(answers) => answers,
-            Err(error) => {
-                self.session.stops(ScreenState::Failed, error.message());
-                *open = None;
-                return Err(error);
-            }
-        };
+        let answers = act(&mut open, &self.place.driver, &self.session, name, &values).await?;
         drop(open);
         let mut parts = answered(name, part, &answers)?;
         if turn.was_used {
@@ -220,10 +211,32 @@ impl Pages {
         let idle =
             tokio::spawn(close_when_idle(Arc::downgrade(&self.open), Arc::clone(&self.session), *idle));
         let shown = driver.stream.clone().zip(keep.back.take());
-        let shown = shown.map(|(at, back)| tokio::spawn(show(Arc::clone(&self.session), back, at)));
+        let steps = || {
+            let (open, session) = (Arc::downgrade(&self.open), Arc::clone(&self.session));
+            Steps { open, driver: driver.clone(), session }
+        };
+        let shown = shown.map(|(at, back)| {
+            [tokio::spawn(show(steps(), back, at)), tokio::spawn(steps().follow_dialogs())]
+        });
         let output = BufReader::new(output);
         Ok(Open { found, input, output, used: Instant::now(), idle, shown, _child: child, _keep: keep })
     }
+}
+
+pub(crate) async fn act(
+    open: &mut Option<Open>,
+    driver: &Driver,
+    session: &Session,
+    name: &str,
+    values: &[String],
+) -> Result<Vec<Answered>> {
+    let answers = open.as_mut().ok_or_else(ended)?.run(driver, name, values).await;
+    // It can't be used any more if it didn't answer. A command that failed is an answer.
+    if let Err(error) = &answers {
+        session.stops(ScreenState::Failed, error.message());
+        *open = None;
+    }
+    answers
 }
 
 async fn close_when_idle(open: Weak<Mutex<Option<Open>>>, session: Arc<Session>, idle: Duration) {

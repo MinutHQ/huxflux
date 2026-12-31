@@ -1,7 +1,7 @@
 //! How an agent gets a browser. Here a script stands for it. Real ones are in `pages` and `cli`.
 #![cfg(target_os = "linux")]
 
-use std::os::unix::fs::PermissionsExt;
+use std::{os::unix::fs::PermissionsExt, time::Duration};
 
 use huxflux_harness::ToolsAs;
 use huxflux_hux::{DONE, FAILED};
@@ -11,11 +11,12 @@ use huxflux_policy::{Caller::User, Scope};
 use huxflux_profiles::{Access, set_access};
 use huxflux_protocol::Isolation;
 use huxflux_runner::Setup;
+use tokio::time::{sleep, timeout};
 
 use crate::{
     hux::{command, hux, sockets},
     limits::{limits, said},
-    support::Machine,
+    support::{Machine, SOON},
     tools::with_tools,
 };
 
@@ -53,6 +54,16 @@ async fn notices(machine: &Machine, agent: AgentId) -> Vec<String> {
     machine.hub.read(read).await
 }
 
+async fn told(machine: &Machine) -> Vec<String> {
+    let sql = "SELECT kind FROM events WHERE kind LIKE 'workspace.browser%' ORDER BY seq";
+    let read = move |connection: &rusqlite::Connection| {
+        let mut statement = connection.prepare(sql)?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    };
+    machine.hub.read(read).await
+}
+
 #[tokio::test]
 async fn without_the_users_choice_an_agent_hears_of_no_browser() {
     let machine = with_tools("", with_browser).await;
@@ -80,6 +91,12 @@ async fn an_agent_uses_a_browser_when_the_user_turned_it_on() {
     assert!(code == FAILED && early.contains("hux browser open"), "{early}");
     let (code, opened) = command(socket, &["browser", "open", "a.dev"]).await;
     assert!(code == DONE && opened.ends_with("\nopen https://a.dev/ for a page\n"), "{opened}");
+    let opened = async {
+        while told(&machine).await != ["workspace.browser_opened"] {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    timeout(SOON, opened).await.expect("clients hear of it");
     let (code, text) = command(socket, &["browser", "type", "e3", "--json"]).await;
     assert!(code == DONE && text.ends_with("fill @e3 -- --json for a page\n"), "{text}");
     let (code, failed) = command(socket, &["browser", "click", "3"]).await;

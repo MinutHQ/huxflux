@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use huxflux_kernel::ClientId;
+use huxflux_kernel::{ClientId, Error};
 use huxflux_live::{CONTROL_LASTS, VIEWER_LASTS};
 use huxflux_protocol::{Control, ScreenInput, ScreenState, Typed, UseScreen};
 use tokio::{
@@ -186,4 +186,16 @@ async fn what_is_not_there_can_not_be_taken_and_ends_control() {
     assert_eq!(world.watch(client, None).await.control, Control::Agent);
     assert_eq!(world.agent_waits().await, Ok(false));
     assert_eq!(world.screens.take(world.place(client)).unwrap_err().code(), "screen_not_ready");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_hears_why_something_was_refused() {
+    let world = Arc::new(World::new());
+    let phone = ClientId::generate();
+    world.take(phone);
+    let refusing = async {
+        world.session.next_inputs().await.unwrap().refused(Error::conflict("screen_busy", "Not now."));
+    };
+    let (sent, ()) = tokio::join!(world.send(phone, vec![ScreenInput::Back]), refusing);
+    assert_eq!(sent, Err("screen_busy"));
 }

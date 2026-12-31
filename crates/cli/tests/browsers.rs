@@ -145,11 +145,20 @@ async fn the_user_takes_over_from_a_phone_and_what_they_type_is_kept_nowhere() {
     ] });
     let refused = phone_client.refused(Method::POST, &input, &typed).await;
     assert_eq!(refused, (409, "not_in_control".into()));
+    let alone = json!({ "inputs": [{ "type": "back" }, { "type": "text", "text": "x" }] });
+    let refused = phone_client.refused(Method::POST, &input, &alone).await;
+    assert_eq!(refused, (400, "invalid_input".into()));
     let control = format!("{browser}/control");
     phone_client.send(Method::POST, &control, &Value::Null).await;
     watch(&client, &browser, |seen| seen["control"] == "another_client").await;
     let (status, reply) = phone_client.send(Method::POST, &input, &typed).await;
     assert_eq!(status, 204, "{reply}");
+    let elsewhere =
+        json!({ "inputs": [{ "type": "open", "address": "http://localhost:3000/#battery-staple" }] });
+    assert_eq!(phone_client.send(Method::POST, &input, &elsewhere).await.0, 204);
+    let at =
+        |seen: &Value| seen["address"].as_str().is_some_and(|address| address.ends_with("battery-staple"));
+    watch(&phone_client, &browser, at).await;
 
     say(&client, &agent, "shell hux browser look\nshell hux browser errors\nsay all done").await;
     phone_client.send(Method::DELETE, &control, &Value::Null).await;
@@ -163,4 +172,8 @@ async fn the_user_takes_over_from_a_phone_and_what_they_type_is_kept_nowhere() {
     let log_text = fs::read_to_string(&log).await.unwrap();
     assert!(log_text.contains("TRACE"), "this would prove nothing");
     assert_eq!(files_with(computer.home.path(), "correct-horse").await, Vec::<String>::new());
+    // The browser has a history of its own, in a folder that goes with it.
+    let own = |file: &String| file.contains("/runner/restricted/");
+    let found = files_with(computer.home.path(), "battery-staple").await;
+    assert!(found.iter().all(own), "{found:?}");
 }

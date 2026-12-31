@@ -7,7 +7,7 @@ use std::{
 };
 
 use huxflux_kernel::{ClientId, Error, Result};
-use huxflux_protocol::{Control, Picture, Screen, ScreenInput, ScreenState};
+use huxflux_protocol::{Control, Picture, Screen, ScreenDialog, ScreenInput, ScreenState};
 use jiff::Timestamp;
 use tokio::{
     sync::{Mutex as Lock, MutexGuard as LockGuard, mpsc, oneshot, watch},
@@ -30,6 +30,7 @@ struct Now {
     reason: Option<String>,
     address: Option<String>,
     action: Option<String>,
+    dialog: Option<ScreenDialog>,
     picture: Option<(u64, Arc<Picture>)>,
     holder: Option<Holder>,
     /// When a user last had control.
@@ -47,12 +48,16 @@ struct Holder {
 /// What one client sent. `sent` tells it that everything was passed on.
 pub struct Inputs {
     pub inputs: Vec<ScreenInput>,
-    sent: oneshot::Sender<()>,
+    sent: oneshot::Sender<Result<()>>,
 }
 
 impl Inputs {
     pub fn sent(self) {
-        self.sent.send(()).ok();
+        self.sent.send(Ok(())).ok();
+    }
+
+    pub fn refused(self, why: Error) {
+        self.sent.send(Err(why)).ok();
     }
 
     /// The client was told that it failed, so doing it now would be a surprise.
@@ -70,6 +75,7 @@ pub struct Turn<'a> {
 
 pub struct Session {
     now: watch::Sender<Now>,
+    is_open: watch::Sender<bool>,
     viewers: Mutex<HashMap<ClientId, Instant>>,
     /// When somebody last watched or used it.
     seen: watch::Sender<Option<Instant>>,
@@ -87,6 +93,7 @@ impl Session {
             reason: Some(reason.into()),
             address: None,
             action: None,
+            dialog: None,
             picture: None,
             holder: None,
             held: None,
@@ -95,6 +102,7 @@ impl Session {
         let (inputs, received) = mpsc::channel(1);
         Self {
             now: watch::Sender::new(now),
+            is_open: watch::Sender::new(false),
             viewers: Mutex::default(),
             seen: watch::Sender::new(None),
             acting: Lock::default(),
@@ -118,6 +126,12 @@ impl Session {
 
     pub fn runs(&self) {
         self.change(|now| (now.state, now.reason) = (ScreenState::Running, None));
+        self.is_open.send_replace(true);
+    }
+
+    /// Whether there is anything to see, also for who doesn't watch. It ends with the session.
+    pub fn is_open(&self) -> watch::Receiver<bool> {
+        self.is_open.subscribe()
     }
 
     /// The agent can still use it, but nobody can see it.
@@ -132,7 +146,9 @@ impl Session {
         self.change(|now| {
             (now.state, now.reason) = (state, Some(why.into()));
             (now.address, now.picture, now.holder, now.was_used) = (None, None, None, false);
+            now.dialog = None;
         });
+        self.is_open.send_replace(false);
     }
 
     pub fn shows(&self, picture: Picture) {
@@ -142,6 +158,12 @@ impl Session {
     pub fn is_at(&self, address: String) {
         if self.now.borrow().address.as_ref() != Some(&address) {
             self.change(|now| now.address = Some(address));
+        }
+    }
+
+    pub fn asks(&self, dialog: Option<ScreenDialog>) {
+        if self.now.borrow().dialog != dialog {
+            self.change(|now| now.dialog = dialog);
         }
     }
 
@@ -170,6 +192,14 @@ impl Session {
         self.received.lock().await.recv().await
     }
 
+    pub async fn until_held(&self) {
+        self.now.subscribe().wait_for(|now| now.holder.is_some_and(|holder| holder.is_there())).await.ok();
+    }
+
+    pub fn is_held(&self) -> bool {
+        self.now.borrow().holder.is_some_and(|holder| holder.is_there())
+    }
+
     /// When a user last had control.
     pub fn last_held(&self) -> Option<Instant> {
         self.now.borrow().held
@@ -186,7 +216,7 @@ impl Session {
             let Some(holder) = holder.filter(Holder::is_there) else {
                 let acting = self.acting.lock().await;
                 // Somebody can have taken it meanwhile.
-                if self.now.borrow().holder.is_some_and(|holder| holder.is_there()) {
+                if self.is_held() {
                     continue;
                 }
                 let mut was_used = false;
@@ -247,6 +277,7 @@ impl Session {
             reason: now.reason.clone(),
             address: now.address.clone(),
             action: now.action.clone(),
+            dialog: now.dialog.clone(),
             control: match now.holder.filter(Holder::is_there) {
                 None => Control::Agent,
                 Some(holder) if holder.client == client => Control::You,
@@ -294,7 +325,7 @@ impl Session {
         let (sent, done) = oneshot::channel();
         let pass_on = async {
             self.inputs.send(Inputs { inputs, sent }).await.map_err(|_| nothing_there())?;
-            done.await.map_err(|_| nothing_there())
+            done.await.map_err(|_| nothing_there())?
         };
         timeout_at(end, pass_on).await.map_err(|_| nothing_there())?
     }

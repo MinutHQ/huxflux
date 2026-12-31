@@ -33,6 +33,8 @@
     "wait": [["{driver}", "wait", "--text", "{1}", "--timeout", "20000"]],
     "accept": [["{driver}", "dialog", "accept"]],
     "dismiss": [["{driver}", "dialog", "dismiss"]],
+    "answer": [["{driver}", "dialog", "accept", "--", "{1}"]],
+    "dialog": [["{driver}", "dialog", "status", "--json"]],
     "tabs": [["{driver}", "tab"]],
     "tab": [["{driver}", "tab", "{1}"]],
     "size": [["{driver}", "set", "viewport", "{1}", "{2}"]],

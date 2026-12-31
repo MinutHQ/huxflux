@@ -1,6 +1,9 @@
 use crate::support::{create, hub, on_line, repository};
 use huxflux_kernel::WorkspaceId;
-use huxflux_protocol::{Published, WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceLine, WorkspacePublished};
+use huxflux_protocol::{
+    Published, WORKSPACE_BROWSER, WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceBrowser, WorkspaceLine,
+    WorkspacePublished,
+};
 use huxflux_testkit::{Hub, Runner};
 use huxflux_workspaces::{Work, work_in};
 
@@ -103,4 +106,22 @@ async fn another_machine_cannot_report_about_it() {
     place.runner = own;
     place.publish(&["b"], &[("a", &["1"])]).await;
     assert_eq!(place.work().await.lines, ["b"]);
+}
+
+#[tokio::test]
+async fn clients_hear_when_a_browser_opens_and_closes() {
+    let mut place = Place::new().await;
+    let topic = format!("workspace:{}", place.id);
+    let before = place.hub.events_about(&topic).await.len();
+    for is_open in [true, false] {
+        let content = WorkspaceBrowser { workspace: place.id, is_open };
+        place.runner.say(WORKSPACE_BROWSER, &content).await;
+    }
+    let events = place.hub.events_about(&topic).await;
+    assert_eq!(events[before..], ["workspace.browser_opened", "workspace.browser_closed"]);
+
+    let other = place.hub.pair().await;
+    let mut stranger = place.hub.connect(other).await;
+    stranger.say(WORKSPACE_BROWSER, &WorkspaceBrowser { workspace: place.id, is_open: true }).await;
+    assert_eq!(place.hub.events_about(&topic).await.len(), events.len());
 }

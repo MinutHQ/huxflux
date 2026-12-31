@@ -12,6 +12,9 @@ pub const TAKE_SCREEN: &str = "take_screen";
 pub const LEAVE_SCREEN: &str = "leave_screen";
 pub const USE_SCREEN: &str = "use_screen";
 
+/// The browser of an agent was opened or closed.
+pub const WORKSPACE_BROWSER: &str = "workspace.browser";
+
 /// Which screen, and who asks. Content of `take_screen` and `leave_screen`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScreenPlace {
@@ -49,6 +52,8 @@ pub struct Screen {
     /// What the agent did last, without what it typed.
     #[schema(example = "click e7")]
     pub action: Option<String>,
+    /// What the page asks and waits for. It is in no picture, and only told while a user has control.
+    pub dialog: Option<ScreenDialog>,
     pub control: Control,
     /// Missing if the client has the newest one already.
     pub picture: Option<Picture>,
@@ -73,6 +78,14 @@ pub enum Control {
     You,
     /// Another client of the user. Taking control is still possible.
     AnotherClient,
+}
+
+/// The words are the page's own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ScreenDialog {
+    pub message: String,
+    /// It wants a text, and not only a yes or no.
+    pub wants_text: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -122,6 +135,26 @@ pub enum ScreenInput {
     Text {
         text: Typed,
     },
+    /// Go to an address that starts with `http://` or `https://`. The worker's limits apply. Like `back`, `accept` and
+    /// `dismiss`, it has to be alone in its request, and is only begun when the answer comes.
+    Open {
+        #[schema(example = "https://example.com/")]
+        address: Typed,
+    },
+    Back,
+    /// Answer the page's dialog with yes, or with a text.
+    Accept {
+        #[serde(default)]
+        text: Option<Typed>,
+    },
+    Dismiss,
+}
+
+impl ScreenInput {
+    /// What the browser does as a whole, unlike a key or a finger.
+    pub fn is_step(&self) -> bool {
+        matches!(self, Self::Open { .. } | Self::Back | Self::Accept { .. } | Self::Dismiss)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
@@ -181,6 +214,13 @@ pub struct Modifiers {
     pub control: bool,
     pub alt: bool,
     pub meta: bool,
+}
+
+/// Content of a `workspace.browser` event. It doesn't say what is open there, because events are kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkspaceBrowser {
+    pub workspace: WorkspaceId,
+    pub is_open: bool,
 }
 
 /// What a person typed, which can be a password.

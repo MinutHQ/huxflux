@@ -5,6 +5,7 @@ mod pages_driver;
 mod pages_messages;
 mod pages_stream;
 mod pages_text;
+mod pages_user;
 mod pages_words;
 
 pub use pages_box::{Pages, Part, Place};

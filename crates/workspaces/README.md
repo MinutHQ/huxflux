@@ -24,7 +24,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `shown_workspaces` | Those that an app shows now |
 | `work_in` | Every line the work was on, and everything that was published from it |
 
-**Events:** `repository.added`, `repository.folder_set`, `repository.setup_script_changed`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.removing`, `workspace.removed`.
+**Events:** `repository.added`, `repository.folder_set`, `repository.setup_script_changed`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.browser_opened`, `workspace.browser_closed`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.removing`, `workspace.removed`.
 
 **Changed files:** `workspace.changes` has only the difference: `files` to add or replace by path, and `gone`. `failure` means that the list is out of date, `delayed` that the machine looks only every few seconds. An app that goes away is remembered for ten seconds, so connecting again costs nothing. Those from before a restart of the hub are forgotten.
 

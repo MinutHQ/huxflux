@@ -35,9 +35,11 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 
 - **Ask, show, ask again.** `GET browser` answers at once the first time, and with `after` when something is new or after 5 seconds. A slow client gets fewer pictures, never old ones. Nobody who asks means no pictures.
 - **Keep asking while you have control,** or it ends after a minute. So control never stays with a phone that lost its connection.
+- **The events** `workspace.browser_opened` and `workspace.browser_closed` say when it is worth asking. They hold no address or picture, because events are kept. Ask once at the start, because the hub doesn't keep whether one is open.
 - **Positions** are in the `width` and `height` of the picture, whatever size it is shown in.
 - **A phone** sends `touch` for fingers and `text` for its keyboard. Enter and Backspace are `key_down` and `key_up`.
-- **States** are `starting`, `running`, `unreachable`, `stopped` and `failed`, with a `reason` to show. If there is none open, ask on: it shows up when the agent opens a page.
+- **Go somewhere** with `open`, `back`, `accept` and `dismiss`, each alone in its request. The answer comes when it has begun, and the next picture shows the result, also if the address was refused. `dialog` says what the page asks, because no picture does.
+- **States** are `starting`, `running`, `unreachable`, `stopped` and `failed`, with a `reason` to show. If there is none open, wait for the event.
 - **Only the user's clients can watch,** because a screen can show private things. Agents can't, and nothing of it is saved.
 - **What the user types never reaches the agent, an event or a log.** The agent does see the page afterwards, and stays signed in there. Apps should say so before somebody types a password. See [pages](../pages#what-the-user-sees-and-does).
 - The codes that a button can explain are `not_in_control`, `screen_busy`, `screen_not_ready` and `too_many_viewers`.

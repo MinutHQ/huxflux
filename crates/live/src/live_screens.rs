@@ -14,8 +14,8 @@ use crate::live_session::{LONGEST_WAIT, Session};
 pub const AT_ONCE: usize = 4;
 
 /// The screens on this machine, by workspace.
-#[derive(Default)]
-pub struct Screens(Mutex<HashMap<WorkspaceId, Weak<Session>>>);
+#[derive(Clone, Default)]
+pub struct Screens(Arc<Mutex<HashMap<WorkspaceId, Weak<Session>>>>);
 
 impl Screens {
     /// It is gone when the last copy of the result is dropped. A newer one takes the place of an older one.
@@ -40,10 +40,16 @@ impl Screens {
                 reason: Some("The agent has no browser open.".into()),
                 address: None,
                 action: None,
+                dialog: None,
                 control: Control::Agent,
                 picture: None,
             }),
         }
+    }
+
+    /// Of the newest one there.
+    pub fn is_open(&self, workspace: WorkspaceId) -> bool {
+        self.find(workspace).is_some_and(|session| *session.is_open().borrow())
     }
 
     pub fn take(&self, place: ScreenPlace) -> Result<()> {

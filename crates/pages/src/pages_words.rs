@@ -3,13 +3,15 @@
 use huxflux_kernel::{Error, Result};
 use url::{Host, Url};
 
-/// Of the commands that a driver has to know.
+/// What a driver has to know. `answer` and `dialog` are only for the user.
 #[cfg(test)]
-pub(crate) const NAMES: [&str; 16] = [
+pub(crate) const NAMES: [&str; 18] = [
     "accept",
+    "answer",
     "back",
     "choose",
     "click",
+    "dialog",
     "dismiss",
     "errors",
     "look",

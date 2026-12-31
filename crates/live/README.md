@@ -17,6 +17,7 @@ Shows a screen on this machine to the user's clients, and lets one of them use i
 - **One controls at a time, the user or the agent.** A client can always take control, also from another client. Then the agent begins nothing new. Its running command ends first, and inputs wait up to 5 seconds for that.
 - **The agent waits a while, then hears why.** After the user had control, its next turn says so, because what it knows of the screen can be wrong.
 - **Control ends by itself** a minute after the client with control was last heard of. That is long enough to look up a password in another app of a phone. A client that comes back later has to take it again.
-- **An input that failed is never done later.**
+- **An input that failed is never done later.** The client hears why.
+- **`is_open` is also for who doesn't watch.** The runner tells the hub of each change.
 - **4 views at once on a machine,** because they share its connection to the hub.
 - **Nothing is saved.** A state in the database, as 005 has it for live artifacts, can be fed from `Session` once there is a kind that needs it.

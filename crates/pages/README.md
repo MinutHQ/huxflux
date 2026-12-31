@@ -50,10 +50,13 @@ The user can watch the browser and take it over from any client, through the hub
 - **Only pictures and addresses are passed on.** The driver also reports what the page logs and what the agent typed, and that ends here. A browser that a page has taken over can still show a false picture or address, like any page can.
 - **What the user types goes only to the browser.** The agent doesn't get it, and it is in no log, event or file of Huxflux.
 - **But the agent uses the same browser afterwards.** It sees the page, with the text in all normal fields, and it is signed in where the user signed in. A password field shows no text, unless the page itself shows it. So sign in only with accounts that this agent may use, and best with one for tests.
+- **The user can also go to an address, go back and answer a dialog.** The driver does these, one at a time, and the agent waits until each is done. The agent's limits apply: a refused address stays refused, and so does a port of `localhost` that only the user named. A page could otherwise have the agent ask the user to open one.
+- **A dialog is in no picture,** so the user is told its text while they have control. A page that asks something while it still loads blocks the driver for 25 seconds first.
+- **An address that the user opened** is private too. It is in the browser's own history, in a folder that goes with the browser.
 - **After the user had control,** a command of the agent that would change something is refused once, because its numbers belong to the page from before. `look` and the like work, and say that the user was there.
 - **The agent's last action is shown without what it typed.**
 
-Not here yet: opening an address or answering a dialog as the user, files, sound, and copying text out of the page.
+Not here yet: files, sound, and copying text out of the page.
 
 ## Tests
 

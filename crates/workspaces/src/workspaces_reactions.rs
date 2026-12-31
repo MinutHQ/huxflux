@@ -1,7 +1,8 @@
 use huxflux_kernel::{CommandId, Error, MachineId, Result, WorkspaceId};
 use huxflux_protocol::{
-    COMMAND_DONE, COMMAND_FAILED, Published, RunnerEvent, WORKSPACE_CHANGES, WORKSPACE_LINE,
-    WORKSPACE_PUBLISHED, WorkspaceLine, WorkspacePrepared, WorkspacePublished,
+    COMMAND_DONE, COMMAND_FAILED, Published, RunnerEvent, WORKSPACE_BROWSER, WORKSPACE_CHANGES,
+    WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceBrowser, WorkspaceLine, WorkspacePrepared,
+    WorkspacePublished,
 };
 use huxflux_store::{NewEvent, Tx};
 
@@ -25,6 +26,9 @@ pub fn react(tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result
     }
     if event.kind == WORKSPACE_CHANGES {
         return changes_reported(tx, machine, event.content()?).map(|()| None);
+    }
+    if event.kind == WORKSPACE_BROWSER {
+        return browser_reported(tx, machine, event.content()?).map(|()| None);
     }
     let (Some(command), COMMAND_DONE | COMMAND_FAILED) = (event.command, event.kind.as_str()) else {
         return Ok(None);
@@ -69,6 +73,18 @@ fn line_reported(tx: &mut Tx<'_>, machine: MachineId, reported: WorkspaceLine) -
     let workspace = Workspace { line, operation, ..known };
     workspaces_store::save_line(tx.connection(), &workspace)?;
     publish(tx, &workspace, "workspace.line_changed")
+}
+
+/// Only for clients that want to show it. What is true now is what the machine says when they look.
+fn browser_reported(tx: &mut Tx<'_>, machine: MachineId, reported: WorkspaceBrowser) -> Result<()> {
+    let id = on_machine(tx, machine, reported.workspace)?.id;
+    let kind = if reported.is_open { "workspace.browser_opened" } else { "workspace.browser_closed" };
+    tx.publish(NewEvent {
+        topic: format!("workspace:{id}"),
+        kind,
+        actor: None,
+        data: serde_json::json!({ "id": id }),
+    })
 }
 
 /// The machine repeats everything it knows of, so most of it isn't new.

@@ -1,12 +1,18 @@
 //! Gives an agent a browser on this machine, if the user turned it on. The hub has no part in what happens there.
 
-use huxflux_kernel::{Error, Result};
+use huxflux_kernel::{Error, Result, WorkspaceId};
+use huxflux_live::Screens;
 use huxflux_pages::{Driver, Pages, Part, Place};
-use huxflux_protocol::{Isolation, Network, StartTurn};
+use huxflux_protocol::{Isolation, Network, StartTurn, WorkspaceBrowser};
 use huxflux_sandbox::Rules;
 use serde_json::{Value, json};
+use tokio::sync::watch;
 
-use crate::{runner_commands::Tools, runner_limits::hub_of};
+use crate::{
+    runner_buffer::{Buffer, Write},
+    runner_commands::Tools,
+    runner_limits::hub_of,
+};
 
 pub(crate) const BROWSER: &str = "browser";
 
@@ -38,9 +44,22 @@ pub(crate) async fn pages(tools: &Tools, start: &StartTurn) -> Result<Option<Pag
     };
     let rules = Rules { network, hub: hub_of(setup), ..Rules::default() };
     let session = tools.screens.open(start.workspace, "The agent has no page open.");
+    let is_open = session.is_open();
     let pages = Pages::new(place, rules, session);
     pages.check().await?;
+    tokio::spawn(tell(tools.buffer.clone(), tools.screens.clone(), start.workspace, is_open));
     Ok(Some(pages))
+}
+
+/// Clients would have to ask all the time without it.
+async fn tell(buffer: Buffer, screens: Screens, workspace: WorkspaceId, mut changes: watch::Receiver<bool>) {
+    let mut is_there = true;
+    while is_there {
+        is_there = changes.changed().await.is_ok();
+        // Another agent in the same workspace can have a newer one, which is what clients see.
+        let is_open = screens.is_open(workspace);
+        buffer.add(Write::Browser(WorkspaceBrowser { workspace, is_open })).await.ok();
+    }
 }
 
 /// As the hub describes its tools.

@@ -5,7 +5,8 @@ use std::{collections::BTreeSet, path::Path};
 use huxflux_kernel::{CommandId, Error, Result, Service, SpoolId, TurnId, WorkspaceId};
 use huxflux_protocol::{
     COMMAND_DONE, COMMAND_FAILED, Failure, RUNNING, RunnerEvent, Running, TURN_ENDED, TURN_TEXT, TurnEnded,
-    TurnStarted, TurnText, WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceLine, WorkspacePublished,
+    TurnStarted, TurnText, WORKSPACE_BROWSER, WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceBrowser,
+    WorkspaceLine, WorkspacePublished,
 };
 use rusqlite::Connection;
 use serde::Serialize;
@@ -52,6 +53,8 @@ pub(crate) enum Write {
     /// Skipped if the hub was told the same before.
     Line(WorkspaceLine),
     Published(WorkspacePublished),
+    /// Skipped like `Line`.
+    Browser(WorkspaceBrowser),
     Running,
 }
 
@@ -87,6 +90,14 @@ struct Writer {
 impl Buffer {
     pub(crate) fn open(path: &Path, max_size: u64) -> anyhow::Result<(Self, BufferService)> {
         let connection = runner_store::open(path)?;
+        // Browsers ended with the runner, whatever stopped it.
+        let tx = connection.unchecked_transaction()?;
+        for workspace in runner_store::with_browser(&tx)? {
+            runner_store::save_browser(&tx, workspace, false)?;
+            let closed = serde_json::to_string(&WorkspaceBrowser { workspace, is_open: false })?;
+            runner_store::add_event(&tx, WORKSPACE_BROWSER, None, &closed)?;
+        }
+        tx.commit()?;
         let size = runner_store::size(&connection)?;
         let (newest, newest_seen) = watch::channel(runner_store::newest_event(&connection)?);
         let (has_room, room_seen) = watch::channel(size < max_size);
@@ -263,6 +274,12 @@ impl Writer {
                 }
                 Ok(())
             }
+            Write::Browser(browser) => {
+                if runner_store::save_browser(&self.connection, browser.workspace, browser.is_open)? {
+                    self.add(WORKSPACE_BROWSER, None, &browser)?;
+                }
+                Ok(())
+            }
             Write::Running => {
                 let running = Running { turns: self.running.iter().copied().collect() };
                 self.add(RUNNING, None, &running)
@@ -326,5 +343,31 @@ mod tests {
         }
         stop.cancel();
         service.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_browser_is_told_once_and_is_closed_after_a_crash() {
+        let home = tempfile::tempdir().unwrap();
+        let open = || Buffer::open(&home.path().join("runner.db"), 1_000_000).unwrap();
+        let workspace = WorkspaceId::generate();
+        let known = KnownWorkspace { system: "git".into(), folder: "/a".into(), follows_changes: false };
+        let (_, mut service) = open();
+        runner_store::save_workspace(&service.writer.connection, workspace, &known).unwrap();
+        for is_open in [false, true, true] {
+            service.writer.write(Write::Browser(WorkspaceBrowser { workspace, is_open })).unwrap();
+        }
+        let gone = WorkspaceBrowser { workspace: WorkspaceId::generate(), is_open: true };
+        service.writer.write(Write::Browser(gone)).unwrap();
+        let told = |service: &BufferService| {
+            let events = runner_store::events_after(&service.writer.connection, 0, 10).unwrap();
+            events.iter().map(|event| event.content().unwrap()).collect::<Vec<WorkspaceBrowser>>()
+        };
+        let [opened, closed] = [true, false].map(|is_open| WorkspaceBrowser { workspace, is_open });
+        assert_eq!(told(&service), [opened]);
+        drop(service);
+        drop(open());
+        let (buffer, service) = open();
+        assert_eq!(told(&service), [opened, closed]);
+        assert_eq!(*buffer.newest().borrow(), 2);
     }
 }

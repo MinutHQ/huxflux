@@ -8,8 +8,11 @@ use huxflux_kernel::{CommandId, SpoolId, WorkspaceId};
 use huxflux_protocol::RunnerEvent;
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
-const MIGRATIONS: [&str; 2] =
-    [include_str!("../migrations/0001_runner.sql"), include_str!("../migrations/0002_published.sql")];
+const MIGRATIONS: [&str; 3] = [
+    include_str!("../migrations/0001_runner.sql"),
+    include_str!("../migrations/0002_published.sql"),
+    include_str!("../migrations/0003_browser.sql"),
+];
 
 #[derive(Clone)]
 pub(crate) struct KnownWorkspace {
@@ -171,6 +174,22 @@ pub(crate) fn save_published(
 ) -> rusqlite::Result<bool> {
     let sql = "UPDATE runner_workspaces SET published = ?2 WHERE id = ?1 AND published IS NOT ?2";
     Ok(connection.prepare_cached(sql)?.execute(params![id.to_string(), published])? > 0)
+}
+
+/// Like `save_line`.
+pub(crate) fn save_browser(
+    connection: &Connection,
+    id: WorkspaceId,
+    is_open: bool,
+) -> rusqlite::Result<bool> {
+    let sql = "UPDATE runner_workspaces SET browser = ?2 WHERE id = ?1 AND browser IS NOT ?2";
+    Ok(connection.prepare_cached(sql)?.execute(params![id.to_string(), is_open])? > 0)
+}
+
+pub(crate) fn with_browser(connection: &Connection) -> rusqlite::Result<Vec<WorkspaceId>> {
+    let mut statement = connection.prepare("SELECT id FROM runner_workspaces WHERE browser")?;
+    let read = |row: &Row<'_>| row.get::<_, String>(0)?.parse().map_err(broken);
+    statement.query_map([], read)?.collect()
 }
 
 pub(crate) fn extra_folders(connection: &Connection, id: WorkspaceId) -> rusqlite::Result<Vec<PathBuf>> {

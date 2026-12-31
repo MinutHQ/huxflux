@@ -1,44 +1,22 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
-import type { AddressInfo } from "node:net"
-import { Readable } from "node:stream"
-import { pipeline } from "node:stream/promises"
-import { afterAll, beforeAll, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 
 import { describeFile, makeManifest } from "../../format/index.ts"
-import { memoryHost } from "../../testing/index.ts"
+import { memoryHost, serverTests } from "../../testing/index.ts"
 import { createHandler } from "../index.ts"
-import { adaHerself, all, spaces } from "../server.fixture.ts"
+import { adaHerself, all, kimHerself, spaces } from "../server.fixture.ts"
+import { listen } from "./node.fixture.ts"
 
+const system = { id: "acme", name: "Acme" }
 const host = memoryHost({
-  spaces, api: "/v1", tokens: { ada: { person: adaHerself, system: { id: "acme", name: "Acme" }, scopes: all } },
+  spaces,
+  api: "/v1",
+  tokens: { ada: { person: adaHerself, system, scopes: all }, kim: { person: kimHerself, system, scopes: all } },
 })
-const handler = createHandler(host)
-
-// The same as in the README.
-async function answer(from: IncomingMessage, to: ServerResponse): Promise<void> {
-  const { method = "GET", headers } = from
-  const hasBody = method !== "GET" && method !== "HEAD"
-  const request = new Request(`http://localhost${from.url}`, {
-    method,
-    headers: headers as Record<string, string>,
-    ...(hasBody && { body: Readable.toWeb(from) as ReadableStream, duplex: "half" }),
-  })
-  const response = await handler(request)
-  to.writeHead(response.status, Object.fromEntries(response.headers))
-  if (response.body) await pipeline(Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]), to)
-  else to.end()
-}
-
-const server = createServer((from, to) => void answer(from, to).catch(() => to.destroy()))
-let address = ""
-beforeAll(async () => {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
-  address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`
-})
+const { server, address } = await listen(createHandler(host))
 afterAll(() => void server.close())
 
 it("works in a real server, with a large file that arrives in parts", async () => {
-  const send = (method: string, path: string, body?: BodyInit) => fetch(`${address}/${path}`, {
+  const send = (method: string, path: string, body?: BodyInit) => fetch(`${address}/v1/${path}`, {
     method, headers: { authorization: "Bearer ada", "idempotency-key": "k" }, ...(body !== undefined && { body, duplex: "half" }),
   } as RequestInit)
   const content = new Uint8Array(5 << 20).map((_, index) => index % 251)
@@ -55,4 +33,11 @@ it("works in a real server, with a large file that arrives in parts", async () =
   const back = await send("GET", `artifacts/${id}/files/${file.sha256}`)
   expect(Buffer.from(await back.arrayBuffer()).equals(content)).toBe(true)
   expect((await send("HEAD", `artifacts/${id}/files/${file.sha256}`)).headers.get("content-length")).toBe(String(5 << 20))
+})
+
+describe("a real server", async () => {
+  const people = { person: { token: "ada", space: "team" }, someoneElse: { token: "kim", space: "team" } }
+  const share = async (id: string, access: { can: typeof all; agents: typeof all }) =>
+    host.store.share(id, kimHerself.id, access.can, access.agents)
+  for (const { name, skip, run } of await serverTests({ address, ...people, share })) it.skipIf(skip !== undefined)(name, run)
 })

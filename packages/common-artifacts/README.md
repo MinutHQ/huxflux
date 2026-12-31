@@ -8,7 +8,7 @@ Its tests use the [same examples](https://github.com/MinutHQ/huxflux/tree/HEAD/c
 |---|---|---|
 | `common-artifacts/format` | Making and reading manifests, and checking files | Done |
 | `common-artifacts/server` | Being a home for artifacts | Done |
-| `common-artifacts/testing` | Tests for your own host, and a host in memory. Later also tests for any server. | Done for hosts |
+| `common-artifacts/testing` | Tests for your own host and for any server, and a host in memory | Done, except for comments and data |
 | `common-artifacts/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
 | `common-artifacts/client` | Using artifacts of other systems | Not yet |
 
@@ -292,6 +292,42 @@ For tests of the rest of your app, `memoryHost` is a whole home in memory.
 ### Refusing something yourself
 
 Throw an `ArtifactError` in any function, such as `new ArtifactError("too_large", "Your team has no space left.")`. The caller gets this code and text. Over HTTP, other errors are passed to `onError`, and the client only gets `internal`.
+
+## Testing any server
+
+These tests only use HTTP, so the server can be written in any language, with or without this library.
+
+```ts
+import { serverTests } from "common-artifacts/testing"
+
+const tests = await serverTests({
+  address: "https://agents.example.com", // what a person would enter
+  person: { token, space },
+  someoneElse: { token, space }, // optional, and so are the next two
+  share: async (artifactId, { can, agents }) => { /* what your dialog for sharing does, for someoneElse */ },
+  makePublic: async (artifactId) => {},
+})
+for (const { name, skip, run } of tests) test(name, { skip }, run)
+```
+
+- **Use a server for tests.** They create artifacts with names that say nothing, and delete them at the end.
+- Tokens need all scopes. An agent uses the token of its person, so there is none for agents.
+- `someoneElse` must not see what the first person creates until it's shared.
+- What the server doesn't offer, or what you leave out, is skipped, and `skip` says why. **Without `someoneElse` and `share`, nothing checks whether people and agents stay apart.**
+- They wait and try again if the server says `rate_limited`, for up to a minute each time.
+
+**What can't be tested from outside**
+
+| Rule | Why |
+|---|---|
+| Someone who left the system has no access anymore | Only the system can remove them. The tests check that taking away a share counts at once. |
+| Tokens expire, and belong to one person | It takes too long, or nobody can see it |
+| Keys and `gone` last at least 30 days. Files that nothing uses can go after a day. | It takes too long |
+| Content is really deleted, and nothing private is in logs | The answers are the same if it isn't |
+| Two uploads of the same file are saved once | Allowed, only wasteful |
+| IDs can't be traced back to a person | The tests only see that they differ |
+| Signing in with OAuth to the end | A person has to agree. The tests check that a client finds out where. |
+| Everything about clients: checking hashes, keeping agents apart, showing both names, isolating pages, deleting copies | They ask, and servers answer |
 
 ## Later, without changing this
 

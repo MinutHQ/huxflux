@@ -5,17 +5,18 @@ import type { Action } from "../people.ts"
 import { json, problem } from "./answers.ts"
 import { askingFor, challenge, type Asking } from "./caller.ts"
 import { Others } from "./others.ts"
-import { matching, routesOf, type Route } from "./routes.ts"
+import { hasComments, matching, routesOf, type Route } from "./routes.ts"
 
 const WELL_KNOWN = "/.well-known/common-artifacts"
 
-function description({ name, api, offers, auth, limits }: HttpHost) {
+function description(host: HttpHost) {
+  const { name, api, offers, auth, limits } = host
   const { fileBytes, versionBytes, files, manifestBytes } = limits
   return {
     versions: [1],
     name,
     api,
-    features: [...(offers.push ? ["push"] : []), ...(offers.public ? ["public"] : [])],
+    features: [...(offers.push ? ["push"] : []), ...(hasComments(host) ? ["comments"] : []), ...(offers.public ? ["public"] : [])],
     auth: [...(auth.oauth ? ["oauth"] : []), ...(auth.token ? ["token"] : [])],
     limits: { fileBytes, versionBytes, files, manifestBytes },
   }

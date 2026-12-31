@@ -1,0 +1,21 @@
+{
+  "about": "Texts and places of new comments. A client can send those in `right`, and a home refuses those in `wrong` with `invalid`.",
+  "right": [
+    { "text": "Is this right?" },
+    { "text": "Two lines\nand a \ud83c\udf3b" },
+    { "text": "Here", "place": { "type": "quote", "text": "Sales per region" } },
+    { "text": "Here", "place": { "type": "area", "x": 0, "y": 0, "width": 1, "height": 1 } },
+    { "text": "Here", "place": { "type": "area", "x": 0.25, "y": 0.5, "width": 0.5, "height": 0.125 } }
+  ],
+  "wrong": [
+    { "text": "" },
+    { "text": " \n " },
+    { "text": "Here", "place": { "type": "quote", "text": "" } },
+    { "text": "Here", "place": { "type": "quote" } },
+    { "text": "Here", "place": { "type": "area", "x": 0.75, "y": 0, "width": 0.5, "height": 0.5 } },
+    { "text": "Here", "place": { "type": "area", "x": 0, "y": 0.75, "width": 0.5, "height": 0.5 } },
+    { "text": "Here", "place": { "type": "area", "x": -0.5, "y": 0, "width": 0.5, "height": 0.5 } },
+    { "text": "Here", "place": { "type": "area", "x": 0, "y": 0, "width": 0.5 } },
+    { "text": "Here", "place": { "type": "page" } }
+  ]
+}

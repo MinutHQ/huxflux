@@ -1,5 +1,7 @@
 import type { SealedManifest } from "../format/manifest.ts"
 import type { Destination, Publication } from "../publication.ts"
+import type { CommentRow } from "./comment-store.ts"
+import { Comments, type CommentChange, type NewComment, type SavedComment } from "./comments.ts"
 import { Gate, type Artifact } from "./gate.ts"
 import type { ArtifactHost } from "./host.ts"
 import type { Caller, Viewer } from "./people.ts"
@@ -43,6 +45,14 @@ export interface Artifacts<Context = unknown> {
   /** Deleting it again is a success. */
   deleteArtifact(caller: Caller<Context>, artifactId: string): Promise<void>
 
+  /** The oldest first. The next four only work if the host has `comments`. */
+  listComments(caller: Caller<Context>, artifactId: string, page?: Partial<PageRequest>): Promise<Page<CommentRow>>
+  addComment(caller: Caller<Context>, artifactId: string, comment: NewComment): Promise<SavedComment>
+  /** Its text only by whoever wrote it. Those who may change the artifact can mark it as resolved. */
+  changeComment(caller: Caller<Context>, artifactId: string, commentId: string, change: CommentChange): Promise<CommentRow>
+  /** By whoever wrote it, and by those who may change the artifact. */
+  deleteComment(caller: Caller<Context>, artifactId: string, commentId: string): Promise<void>
+
   /**
    * Deletes files that nothing has used for a day, and forgets artifacts that were deleted 30 days ago. Call it on a
    * schedule, such as every hour.
@@ -55,6 +65,7 @@ export function createArtifacts<Context = unknown>(host: ArtifactHost<Context>):
   const trash = new Trash(host)
   const reading = new Reading(host, gate)
   const uploads = new Uploads(host, gate, trash)
+  const comments = new Comments(host, gate)
   const publishing = new Publishing(host, gate, trash)
   return {
     listSpaces: (caller, page) => reading.listSpaces(caller, page),
@@ -70,6 +81,10 @@ export function createArtifacts<Context = unknown>(host: ArtifactHost<Context>):
     addVersion: (caller, input) => publishing.add(caller, input),
     deleteVersion: (caller, id, version) => publishing.deleteVersion(caller, id, version),
     deleteArtifact: (caller, id) => publishing.deleteArtifact(caller, id),
+    listComments: (caller, id, page) => comments.list(caller, id, page),
+    addComment: (caller, id, comment) => comments.add(caller, id, comment),
+    changeComment: (caller, id, comment, change) => comments.change(caller, id, comment, change),
+    deleteComment: (caller, id, comment) => comments.delete(caller, id, comment),
     cleanUp: () => trash.cleanUp(),
   }
 }

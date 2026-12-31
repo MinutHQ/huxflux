@@ -16,10 +16,10 @@ export function agreed(access: Access, scopes: Action[] = [...ACTIONS]): Access 
 }
 
 /**
- * What `access.agents` is until someone changes it, for agents of a system that asks. `isTheirs` is whether this system
- * pushed the artifact for this person.
+ * What `access.agents` is until someone changes it, for agents of a system that asks. `isPushedByThem` is whether
+ * this system pushed the artifact for this person.
  */
-export const agentsAtFirst = (can: Action[], isTheirs: boolean): Action[] => (isTheirs ? both(can, ["read", "write"]) : [])
+export const agentsAtFirst = (can: Action[], isPushedByThem: boolean): Action[] => (isPushedByThem ? both(can, ["read", "write"]) : [])
 
 /** What this viewer may do themselves. */
 export function rightsOf(viewer: Viewer, access: Access): Action[] {
@@ -28,15 +28,17 @@ export function rightsOf(viewer: Viewer, access: Access): Action[] {
   return viewer.actingAs === "person" ? can : agents
 }
 
+/** What agents did for a person counts as the person's own, but not the other way round. */
+export const isTheirs = (caller: Caller, { person, agent }: Author): boolean =>
+  person?.id === caller.person.id && (caller.actingAs === "person" || agent !== undefined)
+
 /**
  * Whether someone may hear that an artifact was deleted. An agent only does if one worked on it for the same person,
  * because it may never have been allowed to see it.
  */
 export function mayKnow(viewer: Viewer, { createdBy, deletedBy }: DeletedArtifact): boolean {
   if (viewer === null) return false
-  const isTheirs = ({ person, agent }: Author) =>
-    person?.id === viewer.person.id && (viewer.actingAs === "person" || agent !== undefined)
-  return isTheirs(createdBy) || isTheirs(deletedBy)
+  return isTheirs(viewer, createdBy) || isTheirs(viewer, deletedBy)
 }
 
 const personOf = ({ id, name, avatar }: Person): Person => ({ id, name, ...(avatar !== undefined && { avatar }) })

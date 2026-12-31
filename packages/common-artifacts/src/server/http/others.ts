@@ -1,4 +1,5 @@
 import { sha256 } from "../../format/sha256.ts"
+import type { CommentRow } from "../comment-store.ts"
 import type { Artifact } from "../gate.ts"
 import type { Action, Agent, Author, Person, Viewer } from "../people.ts"
 import { agreed } from "../rights.ts"
@@ -88,6 +89,17 @@ export class Others {
   version(artifactId: string, { id, basedOn, by, createdAt, deleted }: VersionRow) {
     const shown = { id, basedOn, by: this.by(artifactId, by), createdAt: createdAt.toISOString() }
     return deleted ? { ...shown, deleted } : shown
+  }
+
+  comment(artifactId: string, { id, version, text, place, by, createdAt, editedAt, resolved }: CommentRow) {
+    return {
+      id, version, text,
+      ...(place && { place }),
+      by: this.by(artifactId, by),
+      createdAt: createdAt.toISOString(),
+      ...(editedAt && { editedAt: editedAt.toISOString() }),
+      resolved,
+    }
   }
 
   space({ id, name, canPush }: Space) {

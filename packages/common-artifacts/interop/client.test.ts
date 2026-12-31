@@ -85,6 +85,19 @@ describe("the client and this server", () => {
     expect((await agent.get(artifact.id)).current).toBe(next.artifact.current)
   })
 
+  it("comment, if the server has comments", async ({ skip }) => {
+    if (!home.features.includes("comments")) skip()
+    const { artifact } = await publishNew(person, "<p>1")
+    const place = { type: "area", x: 0.25, y: 0, width: 0.5, height: 1 } as const
+    const comment = await person.comments.add(artifact.id, { version: artifact.current, text, place })
+    expect(comment).toMatchObject({ version: artifact.current, text, place, resolved: false, by: { person: { id: artifact.me } } })
+    expect((await person.comments.change(artifact.id, comment.id, { text: "New", resolved: true })).editedAt).toBeInstanceOf(Date)
+    expect((await person.comments.list(artifact.id)).items).toMatchObject([{ id: comment.id, text: "New", resolved: true }])
+    await person.comments.delete(artifact.id, comment.id)
+    await person.comments.delete(artifact.id, comment.id)
+    expect(await person.comments.list(artifact.id)).toEqual({ items: [] })
+  })
+
   it("agree on refusals", async () => {
     const { artifact } = await publishNew(person, "<p>1")
     const { artifact: next } = await person.publish({ artifact: artifact.id, basedOn: artifact.current, ...page("<p>2") })

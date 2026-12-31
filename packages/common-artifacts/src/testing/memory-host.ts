@@ -3,7 +3,7 @@ import type { MemorySpace } from "./memory-access.ts"
 import { MemoryFiles } from "./memory-files.ts"
 import { MemoryStore } from "./memory-store.ts"
 
-export interface MemoryHostOptions<Context> extends Partial<Omit<HttpHost<Context>, "store" | "files">> {
+export interface MemoryHostOptions<Context> extends Partial<Omit<HttpHost<Context>, "store" | "files" | "comments">> {
   spaces: MemorySpace[]
   /** Who signs in with which token. */
   tokens?: Record<string, SignIn<Context>>
@@ -11,15 +11,17 @@ export interface MemoryHostOptions<Context> extends Partial<Omit<HttpHost<Contex
 
 /** A whole home in memory, for your tests. Nothing in it is a secret, so never use it for anything else. */
 export function memoryHost<Context = unknown>({ spaces, tokens = {}, ...options }: MemoryHostOptions<Context>) {
+  const store = new MemoryStore(spaces)
   const host: HttpHost<Context> & { store: MemoryStore; files: MemoryFiles } = {
-    store: new MemoryStore(spaces),
+    store,
+    comments: store,
     files: new MemoryFiles(),
     limits: { fileBytes: 50 << 20, versionBytes: 50 << 20, files: 500, manifestBytes: 1 << 20 },
     idSecret: "only-for-tests-only-for-tests-only",
     name: "Memory",
     api: "https://memory.example/common-artifacts/v1",
     auth: { token: true },
-    offers: { push: true, public: true },
+    offers: { push: true, public: true, comments: true },
     urlOf: ({ id }) => `https://memory.example/a/${id}`,
     authenticate: async (request) => {
       const token = request.headers.get("authorization")?.replace(/^Bearer /i, "") ?? ""

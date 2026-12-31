@@ -115,6 +115,18 @@ const broken: Record<string, [test: string, server: (right: Handler, host: Host)
     request.url.endsWith("/files/x") ? Response.json({ code: "not_found" }, { status: 404 }) : answer)],
   "that says nothing about a wrong range": ["a part of a file", answering((answer) =>
     answer.status === 416 ? new Response(null, { status: 416, headers: answer.headers }) : answer)],
+  "that ignores keys of comments": ["a key adds one comment", asking((request) =>
+    request.url.endsWith("/comments") && request.method === "POST"
+      ? withHeader(request, "idempotency-key", crypto.randomUUID()) : request)],
+  "that lets agents edit what their person wrote": ["an agent can't change", asking((request) =>
+    request.method === "PATCH" ? withHeader(request, "common-artifacts-for", "person") : request)],
+  "that lets anyone edit a comment": ["comments of others", asking((request) =>
+    request.method === "PATCH" ? withHeader(request, "authorization", "Bearer ada") : request)],
+  "that never says that a text was edited": ["a comment is listed", withJson(({ editedAt: _, ...body }) => body)],
+  "that takes any place": ["wrong comments", answering((answer, request) =>
+    answer.status === 400 && request.url.endsWith("/comments") ? Response.json({}, { status: 201 }) : answer)],
+  "that shows comments to anyone": ["without signing in, there", asking((request) =>
+    request.headers.has("authorization") ? request : withHeader(request, "authorization", "Bearer ada"))],
   "that shows private artifacts to anyone": ["without signing in, only what is public", asking((request) =>
     request.headers.has("authorization") ? request : withHeader(request, "authorization", "Bearer ada"))],
 }

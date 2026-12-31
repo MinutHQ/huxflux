@@ -1,5 +1,7 @@
 export { ArtifactError, type ErrorCode, type ErrorDetails } from "../errors.ts"
 export { createArtifacts, type Artifacts } from "./artifacts.ts"
+export type * from "./comment-store.ts"
+export type { CommentChange, NewComment, SavedComment } from "./comments.ts"
 export type * from "./files.ts"
 export type { Destination, FileWithContent, Publication } from "../publication.ts"
 export type { Limits } from "../limits.ts"

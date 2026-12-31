@@ -4,6 +4,7 @@ import type { ServerKit } from "./server-kit.ts"
 export const NEEDS = {
   push: 'The server doesn\'t offer "push".',
   public: 'The server doesn\'t offer "public".',
+  comments: 'The server doesn\'t offer "comments".',
   oauth: 'The server doesn\'t offer "oauth".',
   someoneElse: "There is no second person.",
   share: "The tests got no function to share an artifact.",

@@ -1,13 +1,14 @@
 import { isDeepStrictEqual } from "node:util"
 
-import type { ArtifactStore } from "../server/store.ts"
+import type { ArtifactStore, CommentStore } from "../server/index.ts"
 import { MemoryStore, type MemorySpace } from "./index.ts"
 import { emptyState, type MemoryState } from "./memory-state.ts"
 
-export type StoreFunction = keyof ArtifactStore
+type Store = ArtifactStore & CommentStore
+export type StoreFunction = keyof Store
 
 const pause = () => new Promise<void>((resolve) => setImmediate(resolve))
-const TABLES = ["artifacts", "deleted", "keys", "files"] as const
+const TABLES = ["artifacts", "deleted", "keys", "files", "comments"] as const
 
 /** Writes the rows that a call has changed, without looking whether someone else did the same. */
 function writeRows(before: MemoryState, now: MemoryState, live: MemoryState): void {
@@ -37,7 +38,7 @@ export function waitingStore(spaces: MemorySpace[], unlocked: StoreFunction[] = 
     if (before) writeRows(before, now, live)
     return result
   }
-  const store = new Proxy({} as ArtifactStore, {
+  const store = new Proxy({} as Store, {
     get: (_, name: StoreFunction) => (...args: unknown[]) => {
       if (unlocked.includes(name)) return call(name, args)
       const result = queue.then(() => call(name, args))

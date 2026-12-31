@@ -218,9 +218,24 @@ describe("answers", () => {
   it("say what the home can do", async () => {
     const answer = await handler(new Request("https://memory.example/.well-known/common-artifacts"))
     expect(await bodyOf(answer)).toEqual({
-      versions: [1], name: "Memory", api: "https://memory.example/common-artifacts/v1", features: ["push", "public"],
+      versions: [1], name: "Memory", api: "https://memory.example/common-artifacts/v1", features: ["push", "comments", "public"],
       auth: ["token"], limits: { fileBytes: 50 << 20, versionBytes: 50 << 20, files: 500, manifestBytes: 1 << 20 },
     })
+  })
+
+  it("have comments only if the home offers them", async () => {
+    const { id, current } = await create()
+    const body = JSON.stringify({ version: current, text: "a" })
+    const headers = { "idempotency-key": "1" }
+    const added = await send("POST", `artifacts/${id}/comments`, { body, headers })
+    const comment = await bodyOf(added)
+    expect([added.status, JSON.stringify(comment).includes("u-ada")]).toEqual([201, false])
+    expect(await codeOf(await send("POST", `artifacts/${id}/comments`, { body, headers, token: "reader" }))).toEqual([403, "not_allowed"])
+    const change = JSON.stringify({ resolved: "yes" })
+    expect(await codeOf(await send("PATCH", `artifacts/${id}/comments/${comment.id}`, { body: change }))).toEqual([400, "invalid"])
+    expect(await codeOf(await send("DELETE", `artifacts/${id}/comments/${comment.id}`, { token: "reader" }))).toEqual([403, "not_allowed"])
+    handler = createHandler({ ...parts.host, offers: { push: true, public: true } })
+    expect(await codeOf(await send("GET", `artifacts/${id}/comments`))).toEqual([404, "not_found"])
   })
 
   it("have a tag that changes with the access", async () => {

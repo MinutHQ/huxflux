@@ -1,3 +1,4 @@
+import { commentRaces, comments } from "./host-comments.ts"
 import { storage } from "./host-files.ts"
 import { Kit, type HostUnderTest } from "./host-kit.ts"
 import { races } from "./host-races.ts"
@@ -14,6 +15,8 @@ export interface HostTest {
 export interface HostTestOptions {
   /** Your database does one transaction at a time. Then there are no races, and a test would only seem to pass. */
   oneAtATime?: boolean
+  /** You have comments, so test them too. */
+  comments?: boolean
 }
 
 /**
@@ -22,10 +25,10 @@ export interface HostTestOptions {
  */
 export function hostTests<Context = unknown>(
   open: () => Promise<HostUnderTest<Context>>,
-  { oneAtATime = false }: HostTestOptions = {},
+  { oneAtATime = false, comments: hasComments = false }: HostTestOptions = {},
 ): HostTest[] {
-  const inOrder = Object.entries({ ...publishing, ...deleting, ...files, ...lists })
-  const atOnce = Object.entries(races)
+  const inOrder = Object.entries({ ...publishing, ...deleting, ...files, ...lists, ...(hasComments && comments) })
+  const atOnce = Object.entries({ ...races, ...(hasComments && commentRaces) })
   const reason = "This database does one transaction at a time."
   return [
     ...inOrder.map(([name, rule]) => ({ name, run: async () => rule(await Kit.of(await open())) })),

@@ -10,6 +10,10 @@ The first version: `client`, `format`, `server`, `testing` and `view`.
 
 For those who already build on it. The commit named here is the last one without the change.
 
+After `965c625`:
+
+- New: comments. Add `comments` to your host and to `offers`. `hostTests` has the option `comments`, `serverTests` checks them if the server has them, and the client has `comments`. Nothing changes for a host without them.
+
 After `43c5aa5`:
 
 - **Breaking:** agents of the system that pushed an artifact start with exactly `read` and `write`, no longer with everything that the person may do. `agentsAtFirst` gives you this for your store.

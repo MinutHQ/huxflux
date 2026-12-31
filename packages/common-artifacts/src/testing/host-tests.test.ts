@@ -11,24 +11,24 @@ const kim: Caller = { person: { id: "kim", name: "Kim" }, actingAs: "person" }
 const opening = (unlocked: StoreFunction[]) => async (): Promise<HostUnderTest> => {
   const { store, app } = waitingStore(spaces, unlocked)
   const share: HostUnderTest["share"] = async (id, { person }, can) => app.share(id, person.id, can)
-  return { store, files: new MemoryFiles(), space: "team", people: [ada, kim], share }
+  return { store, files: new MemoryFiles(), comments: store, space: "team", people: [ada, kim], share }
 }
 
 describe("a store with locks", () => {
-  for (const { name, run } of hostTests(opening([]))) it(name, run, 60_000)
+  for (const { name, run } of hostTests(opening([]), { comments: true })) it(name, run, 60_000)
 })
 
 describe("a store without locks", () => {
   const all: StoreFunction[] = [
-    "createArtifact", "addVersion", "finishUpload", "markUnusedFiles", "deleteVersion", "deleteArtifact", "keepFiles",
+    "createArtifact", "addVersion", "finishUpload", "markUnusedFiles", "deleteVersion", "deleteArtifact", "keepFiles", "addComment",
   ]
   const race = (start: string): HostTest => {
-    const found = hostTests(opening(all)).find(({ name }) => name.startsWith(start))
+    const found = hostTests(opening(all), { comments: true }).find(({ name }) => name.startsWith(start))
     if (!found) throw new Error(`There is no test "${start}"`)
     return found
   }
 
-  it.each(["20 editors", "20 requests", "20 uploads", "pushes against", "deleting against", "20 workers"])(
+  it.each(["20 editors", "20 requests", "20 uploads", "pushes against", "deleting against", "20 workers", "20 comments"])(
     "fails: %s",
     async (start) => {
       await expect(race(start).run()).rejects.toThrow()

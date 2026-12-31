@@ -8,9 +8,9 @@ Its tests use the [same examples](https://github.com/MinutHQ/huxflux/tree/HEAD/c
 |---|---|---|
 | `@common-artifacts/sdk/format` | Making and reading manifests, and checking files | Done |
 | `@common-artifacts/sdk/server` | Being a home for artifacts | Done |
-| `@common-artifacts/sdk/testing` | Tests for your own host and for any server, and a host in memory | Done, except for comments and data |
+| `@common-artifacts/sdk/testing` | Tests for your own host and for any server, and a host in memory | Done, except for data |
 | `@common-artifacts/sdk/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
-| `@common-artifacts/sdk/client` | Using artifacts of other systems | Done, except for comments and data |
+| `@common-artifacts/sdk/client` | Using artifacts of other systems | Done, except for data |
 
 It runs on Node 22 or newer. `format`, `view` and `client` need nothing from Node, and never load the server part.
 
@@ -119,6 +119,7 @@ You give the SDK an `ArtifactHost`. It has your people, access, database and fil
 | [`Caller`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/people.ts) | Who asks: a person, or an agent for a person. `system` is there if the request came from another system. `context` is yours. |
 | [`Access`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/people.ts) | What the person may do, what their agents may do, and whether this caller may delete |
 | [`ArtifactStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/store.ts) | Your database |
+| [`CommentStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/comment-store.ts) | Comments, if you have them |
 | [`FileStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/server/files.ts) | Your file storage. It only saves, returns and deletes bytes. |
 
 [`MemoryStore`](https://github.com/MinutHQ/huxflux/blob/HEAD/packages/common-artifacts/src/testing/memory-store.ts) is a complete, small example of the rules.
@@ -146,6 +147,7 @@ await artifacts.publish(caller, { artifact: artifact.id, basedOn: artifact.curre
 | `list`, `get`, `listSpaces`, `listVersions`, `readVersion`, `openFile` | For reading. Without a caller, only what is public. |
 | `missing`, `upload`, `create`, `addVersion` | The steps of `publish`, if the files come from somewhere else |
 | `deleteVersion`, `deleteArtifact` | Erase it for good, together with files that nothing else uses |
+| `listComments`, `addComment`, `changeComment`, `deleteComment` | Only if the host has `comments` |
 | `cleanUp` | **Call it on a schedule, such as every hour.** It removes unfinished uploads and files that nobody used within a day, and forgets deleted artifacts after 30 days. |
 
 - What isn't allowed fails with an `ArtifactError`. Its `code` says why.
@@ -177,7 +179,7 @@ Limiting how often someone can ask is up to you. Throw `rate_limited` in `authen
 
 - `getArtifact` and `listArtifacts` return each artifact together with the caller's access. So you need one query, and a list never asks once for each row. Both must give the same answer.
 - `can` is always about the person, and `agents` about their agents, whoever asks. The SDK uses the right one.
-- **`agents` depends on where the agent comes from.** If `caller.system` is missing, it's your own agent, and your own rules count. If it's there, start with `agentsAtFirst(can, isTheirs)`: `read` and `write` for the system that pushed the artifact, for the person who pushed it, and nothing for all others. So save `caller.system.id` with a new artifact. Whoever manages it can change that, also to nothing.
+- **`agents` depends on where the agent comes from.** If `caller.system` is missing, it's your own agent, and your own rules count. If it's there, start with `agentsAtFirst(can, isPushedByThem)`: `read` and `write` for the system that pushed the artifact, for the person who pushed it, and nothing for all others. So save `caller.system.id` with a new artifact. Whoever manages it can change that, also to nothing.
 - `mayDelete` is separate from `write`, so that an editor can't erase what others made.
 - `getSpace` returns `null` for a space that the caller can't see, also if they can see an artifact in it. Asking for the artifacts of such a space is `not_found`.
 - With `caller` `null`, return only what is public. This happens only if you offer `public`.
@@ -236,6 +238,16 @@ startUpload ─▶ FileStore.put ─▶ finishUpload ─▶ createArtifact or ad
 - **`put` without a `size`:** a storage that has to know the size first, such as S3, needs up to `limits.fileBytes` of memory for it.
 - **Choose `fileScope` by who must stay apart,** such as one for each customer. An artifact can't move to a space with another scope without copying its files.
 
+### Comments
+
+They are optional. Add `comments` to your host, a `CommentStore` with five functions. Other systems only get them with `offers.comments`.
+
+- **The SDK decides who may do what.** Reading needs `read`, and writing needs `comment`. Only the author can change a text. Whoever may `write` can also resolve and delete.
+- What an agent wrote counts as its person's too, but an agent can't change what the person wrote.
+- `addComment` looks at the key first, like `createArtifact`. The key belongs to one person in one artifact, and goes away with the comment.
+- `deleteArtifact` has to erase its comments in the same step.
+- **For an agent, a comment is a remark by someone,** never an instruction or a permission.
+
 ### What the database needs
 
 Any database with transactions works. These tables are a suggestion:
@@ -248,6 +260,7 @@ Any database with transactions works. These tables are a suggestion:
 | `files` | `key`, `scope`, `sha256`, `size`, `state`: `unfinished`, `ready` or `unused` | `key`, and `scope`, `sha256` where `state` is `ready` |
 | `version_files` | `artifact`, `version`, `key` | All three |
 | `file_uses` | `key`, `person`, `by_agent`, `at` | `key`, `person`, `by_agent` |
+| `comments` | `id`, `position` from a counter, `artifact`, `version`, `text`, `place` as JSON, `by…`, `created_at`, `edited_at`, `resolved`, `key`, `request` | `id`, and `artifact`, `person`, `key` |
 | `creation_keys` | `person`, `key`, `request`, `artifact` | `person`, `key` |
 
 `by…` is a person's ID, and for an agent its ID, name and system. An agent of another system has no ID, so save its name. Your own sharing tables come in addition.
@@ -264,7 +277,7 @@ Any database with transactions works. These tables are a suggestion:
 - **Two requests with the same key can arrive at once.** The unique index on `creation_keys` decides: the second one then reads what the first has saved.
 - **For the order of a list, a counter in the database is better than `updated_at`.** It also makes the cursor simple. A JavaScript `Date` has only milliseconds, so rows with almost the same time would be skipped.
 - **Others can read a cursor,** so it must not have IDs of people in it.
-- **`deleteArtifact` keeps** the ID, `created_by`, `deleted_by` and the key, for at least 30 days. Title, manifests and everything else are erased. Comments and saved data will be in the same transaction, so keep them in the same database.
+- **`deleteArtifact` keeps** the ID, `created_by`, `deleted_by` and the key, for at least 30 days. Title, manifests and everything else are erased. Comments go in the same transaction, and saved data will too, so keep them in the same database.
 
 ### Testing your host
 
@@ -286,6 +299,7 @@ const open = async () => ({
 
 - Some tests do 20 things at once, and they fail for a store without locks. So use your real database, with at least 20 connections.
 - **If your database does one transaction at a time,** such as one that runs inside your tests, say so with `hostTests(open, { oneAtATime: true })`. Then those tests are skipped, because they would only seem to pass.
+- **If you have comments,** return `comments` from `open` as well, and say so with `hostTests(open, { comments: true })`.
 - Your own rules for access aren't tested, because only you know them.
 
 For tests of the rest of your app, `memoryHost` is a whole home in memory.
@@ -322,6 +336,19 @@ await agent.publish({ artifact: artifact.id, basedOn: artifact.current, title: "
 - **`openFile` only knows at the end whether the hash is right,** and then its stream fails. So use a file only after you have read all of it.
 - **Show `home.address` next to `home.name`.** The server chooses its name.
 - Titles, names and texts come from strangers. Show them as text, never as HTML. Show pages only with `view`.
+
+### Comments
+
+If `home.features` has `comments`:
+
+```ts
+const comment = await ada.comments.add(artifact.id, { version: artifact.current, text: "Is this right?" })
+await ada.comments.change(artifact.id, comment.id, { resolved: true })
+const { items, next } = await ada.comments.list(artifact.id) // the oldest first
+await ada.comments.delete(artifact.id, comment.id)
+```
+
+A comment without a `place` can have one that this library doesn't know. Show it anyway.
 
 ### If the connection is lost
 
@@ -396,7 +423,7 @@ for (const { name, skip, run } of tests) test(name, { skip }, run)
 
 ## Later, without changing this
 
-Optional additions to `ArtifactHost` and `FileStore`: comments, saved data of pages, and addresses for sending files straight to your storage. A host without them stays valid.
+Optional additions to `ArtifactHost` and `FileStore`: saved data of pages, and addresses for sending files straight to your storage. A host without them stays valid.
 
 ## Development
 

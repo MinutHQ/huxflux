@@ -1,5 +1,6 @@
 import type { DeletedArtifact } from "../server/store.ts"
 import type { Entry } from "./memory-access.ts"
+import type { CommentEntry } from "./memory-comments.ts"
 import type { FileRow } from "./memory-uploads.ts"
 
 export interface UsedKey {
@@ -17,8 +18,9 @@ export interface MemoryState {
   deleted: Map<string, Tombstone>
   keys: Map<string, UsedKey>
   files: Map<string, FileRow>
+  comments: Map<string, CommentEntry>
   changes: number
 }
 
 export const emptyState = (): MemoryState =>
-  ({ artifacts: new Map(), deleted: new Map(), keys: new Map(), files: new Map(), changes: 0 })
+  ({ artifacts: new Map(), deleted: new Map(), keys: new Map(), files: new Map(), comments: new Map(), changes: 0 })

@@ -1,4 +1,7 @@
 import { ArtifactError } from "../errors.ts"
+import type {
+  AddComment, AddCommentResult, ChangeComment, CommentRow, CommentStore,
+} from "../server/comment-store.ts"
 import type { FileRef, StoredFile } from "../server/files.ts"
 import type { Action, Caller, Viewer } from "../server/people.ts"
 import type {
@@ -9,6 +12,7 @@ import type {
 import {
   accessOf, currentOf, mayRead, refusalOf, toSpace, type Entry, type MemorySpace, type VersionContent,
 } from "./memory-access.ts"
+import { CommentIndex } from "./memory-comments.ts"
 import { emptyState, type MemoryState, type UsedKey } from "./memory-state.ts"
 import { FileIndex } from "./memory-uploads.ts"
 
@@ -27,12 +31,13 @@ function pageOf<T>(items: T[], { cursor, limit }: PageRequest, positionOf: (item
  * Keeps everything in memory, for tests and as an example. Nothing waits inside a function, so each is all or nothing.
  * An artifact starts private, and only its owner can delete it or a version.
  */
-export class MemoryStore implements ArtifactStore {
+export class MemoryStore implements ArtifactStore, CommentStore {
   readonly #spaces: MemorySpace[]
   readonly #artifacts: MemoryState["artifacts"]
   readonly #deleted: MemoryState["deleted"]
   readonly #keys: MemoryState["keys"]
   readonly #files: FileIndex
+  readonly #comments: CommentIndex
   readonly #state: MemoryState
 
   constructor(spaces: MemorySpace[], state = emptyState()) {
@@ -41,6 +46,7 @@ export class MemoryStore implements ArtifactStore {
     this.#artifacts = state.artifacts
     this.#deleted = state.deleted
     this.#keys = state.keys
+    this.#comments = new CommentIndex(state.comments)
     this.#files = new FileIndex(state.files, (key) =>
       this.#contents().some((content) => content.files.some((file) => file.key === key)),
     )
@@ -163,8 +169,32 @@ export class MemoryStore implements ArtifactStore {
     if (refused) return refused
     this.#artifacts.delete(artifactId)
     this.#deleted.set(artifactId, { createdBy: entry.createdBy, deletedBy: by, at })
+    this.#comments.delete(this.#comments.of(artifactId))
     const files = [...entry.contents.values()].flatMap((content) => content?.files ?? [])
     return { result: "deleted", unused: this.#files.release(files.map((file) => file.key)) }
+  }
+
+  async listComments(artifactId: string, page: PageRequest): Promise<Page<CommentRow>> {
+    const { items, ...rest } = pageOf(this.#comments.of(artifactId), page, (entry) => -entry.position)
+    return { ...rest, items: items.map(({ row }) => row) }
+  }
+
+  async getComment(artifactId: string, commentId: string): Promise<CommentRow | null> {
+    return this.#comments.find(artifactId, commentId)?.row ?? null
+  }
+
+  async addComment(caller: Caller, input: AddComment): Promise<AddCommentResult> {
+    if (!this.#artifacts.has(input.artifactId)) return { result: "not_found" }
+    return this.#comments.add(caller, input, ++this.#state.changes)
+  }
+
+  async changeComment(_: Caller, input: ChangeComment): Promise<CommentRow | null> {
+    return this.#comments.change(input)
+  }
+
+  async deleteComment(_: Caller, { artifactId, commentId }: { artifactId: string; commentId: string }): Promise<void> {
+    const entry = this.#comments.find(artifactId, commentId)
+    if (entry) this.#comments.delete([entry])
   }
 
   async keepFiles({ caller, scope, sha256, at }: KeepFiles): Promise<StoredFile[]> {

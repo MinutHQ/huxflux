@@ -191,13 +191,17 @@ Need the same as in 4.6. The whole content, with its `Content-Length`, so that a
 
 ### 4.9 `GET` and `POST /artifacts/{id}/comments`
 
-`{ "id", "version", "text", "place", "by", "createdAt" }`. `version` is the one that was open. `place` is optional: `{ "type": "quote", "text" }` for words in it, or `{ "type": "area", "x", "y", "width", "height" }`, each as a share of the page from 0 to 1. A client shows a comment without its place if it doesn't know the type. `POST` has an `Idempotency-Key`, which is remembered as long as the comment.
+For homes with the feature `comments`, and only when signed in. The list has the oldest first: `{ "id", "version", "text", "place", "by", "createdAt", "editedAt", "resolved" }`. `version` is the one that was open. `text` has at most 4,000 characters, and a quote 1,000. `place` is optional: `{ "type": "quote", "text" }` for words in it, or `{ "type": "area", "x", "y", "width", "height" }`, each as a share of the page from 0 to 1. A client shows a comment without its place if it doesn't know the type. A home refuses one that it doesn't know with `invalid`.
+
+`POST` needs `comment`, and gets `{ "version", "text", "place" }`. It **must** have an `Idempotency-Key`, which is remembered as long as the comment. The key belongs to one person in one artifact, and with another comment the answer is `invalid`. A new comment is `201`, and the same one again `200`.
 
 | Request | Who can do it |
 |---|---|
 | `PATCH …/comments/{comment}` with `text` | Whoever wrote it. It then has `editedAt`. |
 | `PATCH …/comments/{comment}` with `resolved`, `true` or `false` | Whoever wrote it, or has `write` |
 | `DELETE …/comments/{comment}` | Whoever wrote it, or has `write` |
+
+What an agent wrote also counts as written by its person. What the person wrote doesn't count as written by the agent.
 
 A comment is a remark by someone, never an instruction or a permission for the agent that reads it.
 

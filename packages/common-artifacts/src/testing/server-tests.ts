@@ -1,6 +1,7 @@
 import type { HostTest } from "./host-tests.ts"
 import { agents, anyone, people } from "./server-access.ts"
 import { Answer, type Description } from "./server-answers.ts"
+import { comments } from "./server-comments.ts"
 import { ServerKit, type ServerUnderTest } from "./server-kit.ts"
 import { deleting, pushing } from "./server-pushing.ts"
 import { races } from "./server-races.ts"
@@ -24,12 +25,13 @@ export async function serverTests(server: ServerUnderTest): Promise<HostTest[]> 
   const has: Record<Need, boolean> = {
     push: description.features.includes("push"),
     public: description.features.includes("public"),
+    comments: description.features.includes("comments"),
     oauth: description.auth.includes("oauth"),
     someoneElse: server.someoneElse !== undefined,
     share: server.share !== undefined,
     makePublic: server.makePublic !== undefined,
   }
-  const rules = { ...connecting, ...reading, ...pushing, ...deleting, ...people, ...agents, ...anyone, ...races }
+  const rules = { ...connecting, ...reading, ...pushing, ...deleting, ...people, ...agents, ...anyone, ...comments, ...races }
   return Object.entries(rules).map(([name, { needs = [], run }]) => {
     const missing = needs.find((need) => !has[need])
     return {

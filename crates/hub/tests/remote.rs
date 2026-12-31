@@ -1,11 +1,16 @@
 //! An app far away, through a real relay on this computer. Its requests are the same as at home.
 
+use std::time::Duration;
+
+use huxflux_kernel::SpoolId;
+use huxflux_protocol::PROTOCOL_VERSION;
 use huxflux_relay::{Limits, Relay, routes};
 use huxflux_testkit::{Client, Phone, identity};
 use huxflux_tunnel::{Link, PublicKey};
 use reqwest::Method;
 use serde_json::{Value, json};
 use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
     time::{sleep, timeout},
 };
@@ -38,7 +43,7 @@ async fn until(client: &Client, state: &str) -> Value {
             if text(&remote, "state") == state {
                 return remote;
             }
-            sleep(std::time::Duration::from_millis(5)).await;
+            sleep(Duration::from_millis(5)).await;
         }
     };
     timeout(SOON, waiting).await.unwrap()
@@ -85,7 +90,7 @@ async fn a_removed_app_is_cut_off_at_once() {
     let removed = home.client.request(Method::DELETE, &format!("/v1/clients/{id}")).send().await.unwrap();
     assert!(removed.status().is_success());
     let mut rest = Vec::new();
-    let ended = tokio::io::AsyncReadExt::read_to_end(&mut open, &mut rest);
+    let ended = open.read_to_end(&mut rest);
     timeout(SOON, ended).await.unwrap().ok();
     while follower.next().await.is_some() {}
     let again = phone.client().refused(Method::GET, "/v1/tasks", &Value::Null).await;
@@ -159,6 +164,21 @@ async fn an_app_from_home_can_go_out_and_nobody_can_pretend_to_be_the_hub() {
     assert_eq!(refused.err().unwrap().code(), "not_secure");
 }
 
+/// As a WebSocket message with a mask of zeros, and returns once the hub has answered.
+async fn say_hello(open: &mut reqwest::Upgraded) {
+    let hello = json!({ "type": "hello", "protocol": PROTOCOL_VERSION, "version": "1.0.0",
+        "spool": SpoolId::generate(), "newest_event": 0 });
+    let text = hello.to_string();
+    let mut frame = vec![0x81, 0xfe];
+    frame.extend(u16::try_from(text.len()).unwrap().to_be_bytes());
+    frame.extend([0; 4]);
+    frame.extend(text.as_bytes());
+    open.write_all(&frame).await.unwrap();
+    let mut answer = [0; 512];
+    let length = timeout(SOON, open.read(&mut answer)).await.unwrap().unwrap();
+    assert!(String::from_utf8_lossy(&answer[..length]).contains("welcome"));
+}
+
 /// What a runner does: a code, then its token, and nothing else.
 #[tokio::test]
 async fn a_machine_far_away_uses_only_what_a_runner_needs() {
@@ -187,12 +207,16 @@ async fn a_machine_far_away_uses_only_what_a_runner_needs() {
     };
     assert_eq!(socket(&far.url, "wrong").await.status(), 401);
     let token = far.token.clone().unwrap();
+    let mut silent = socket(&far.url, &token).await.upgrade().await.unwrap();
     let mut open = socket(&far.url, &token).await.upgrade().await.unwrap();
+    say_hello(&mut open).await;
     let removed = home.client.request(Method::DELETE, &format!("/v1/machines/{id}")).send().await.unwrap();
     assert!(removed.status().is_success());
-    let mut rest = Vec::new();
-    let ended = tokio::io::AsyncReadExt::read_to_end(&mut open, &mut rest);
-    timeout(SOON, ended).await.expect("it is cut off at once").ok();
+    for connection in [&mut open, &mut silent] {
+        let mut rest = Vec::new();
+        let ended = connection.read_to_end(&mut rest);
+        timeout(Duration::from_secs(5), ended).await.expect("it is cut off at once").ok();
+    }
     assert_eq!(socket(&far.url, &token).await.status(), 401);
 }
 
@@ -220,6 +244,6 @@ async fn a_machines_connection_ends_with_the_relay_and_an_apps_token_opens_nothi
     let mut open = request.send().await.unwrap().upgrade().await.unwrap();
     home.client.request(Method::POST, "/v1/remote").json(&json!({})).send().await.unwrap();
     let mut rest = Vec::new();
-    let ended = tokio::io::AsyncReadExt::read_to_end(&mut open, &mut rest);
+    let ended = open.read_to_end(&mut rest);
     timeout(SOON, ended).await.expect("no machine is left behind").ok();
 }

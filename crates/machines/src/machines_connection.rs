@@ -23,8 +23,6 @@ use crate::{
 const MAX_BATCH: usize = 256;
 const COMMANDS_AT_ONCE: u32 = 100;
 
-const REMOVED: &str = "machine.removed";
-
 /// Reacts to runners in the same transaction that marks their message as received.
 pub trait Listener: Send + Sync + 'static {
     /// An error that isn't internal skips this event for good.
@@ -77,8 +75,47 @@ struct Session {
     last_command: u64,
 }
 
-/// Serves one connection until it ends. The caller has already authenticated the machine.
+/// Serves one connection until it ends. The caller has already authenticated the machine. Whatever this waits for, it
+/// ends at once when the machine is removed, and then the caller must send nothing that still waits in the channel.
 pub async fn serve_runner(
+    web: Web,
+    listener: Arc<dyn Listener>,
+    live: &Live,
+    machine: MachineId,
+    channel: Channel,
+    timing: Timing,
+) -> Result<Ended> {
+    let removed = until_removed(web.store.clone(), machine);
+    tokio::select! {
+        biased;
+        () = removed => Ok(Ended::Removed),
+        ended = serve(web, listener, live, machine, channel, timing) => ended,
+    }
+}
+
+/// Also if it can't be known.
+async fn until_removed(store: Store, machine: MachineId) {
+    // Before reading, so that nothing falls in between.
+    let mut events = store.subscribe();
+    let topic = format!("machine:{machine}");
+    loop {
+        let known = store.read(move |connection| machines_store::link(connection, machine)).await;
+        if !matches!(known, Ok(Some(_))) {
+            return;
+        }
+        loop {
+            match events.recv().await {
+                Ok(event) if event.topic == topic && event.kind == "machine.removed" => return,
+                Ok(_) => {}
+                Err(RecvError::Lagged(_)) => break,
+                // The hub is stopping, which ends the connection in its own way.
+                Err(RecvError::Closed) => return std::future::pending().await,
+            }
+        }
+    }
+}
+
+async fn serve(
     web: Web,
     listener: Arc<dyn Listener>,
     live: &Live,
@@ -88,11 +125,7 @@ pub async fn serve_runner(
 ) -> Result<Ended> {
     let Web { store, stop, .. } = web;
     let Channel { mut incoming, outgoing } = channel;
-    let first = tokio::select! {
-        () = removed(store.subscribe(), machine) => return Ok(Ended::Removed),
-        first = timeout(timing.patience, incoming.recv()) => first,
-    };
-    let hello = match first {
+    let hello = match timeout(timing.patience, incoming.recv()).await {
         Ok(Some(RunnerMessage::Hello(hello))) => hello,
         Ok(Some(_)) => return Ok(Ended::Refused("hello_expected")),
         Ok(None) => return Ok(Ended::Closed),
@@ -116,19 +149,6 @@ pub async fn serve_runner(
     let ended = session.run(incoming, calls, events, opened.last_event, stop).await;
     store.write(move |tx| disconnect(tx, machine, connection)).await?;
     ended
-}
-
-/// Also a machine that hasn't said anything yet is cut off at once.
-async fn removed(mut events: tokio::sync::broadcast::Receiver<Arc<Event>>, machine: MachineId) {
-    let topic = format!("machine:{machine}");
-    loop {
-        match events.recv().await {
-            Ok(event) if event.topic == topic && event.kind == REMOVED => return,
-            // The first message is refused if it was among these.
-            Ok(_) | Err(RecvError::Lagged(_)) => {}
-            Err(RecvError::Closed) => return std::future::pending().await,
-        }
-    }
 }
 
 impl Session {
@@ -234,7 +254,6 @@ impl Session {
         Ok(match event.kind.as_str() {
             "machine.command_queued" => self.send_waiting_commands().await?,
             "machine.connected" if newer_than(event, self.connection) => Some(Ended::Replaced),
-            REMOVED => Some(Ended::Removed),
             _ => None,
         })
     }

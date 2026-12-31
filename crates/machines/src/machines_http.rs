@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{pin::pin, sync::Arc, time::Duration};
 
 use axum::{
     Extension, Json, Router,
@@ -17,13 +17,13 @@ use huxflux_policy::Caller;
 use huxflux_protocol::{HubMessage, RunnerMessage};
 use huxflux_web::{Body, Command, Failed, Id, Reply, Snapshot, Web};
 use serde::{Deserialize, Serialize};
-use tokio::sync::mpsc;
+use tokio::{sync::mpsc, time::timeout};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{pair_machine::pair_machine, remove_machine::remove_machine},
-    machines_connection::{Channel, Listener, Timing, serve_runner},
+    machines_connection::{Channel, Ended, Listener, Timing, serve_runner},
     machines_live::Live,
     machines_model::Machine,
     machines_queries,
@@ -115,12 +115,33 @@ async fn connect(
         let (outgoing, receiver) = mpsc::channel(QUEUE);
         let channel = Channel { incoming, outgoing };
         let served = serve_runner(web, listener, &live, machine, channel, timing);
-        match tokio::join!(served, carry(socket, sender, receiver)).0 {
+        match while_carried(served, carry(socket, sender, receiver), timing.patience).await {
             Ok(ended) => tracing::info!(%machine, ?ended, "a machine disconnected"),
             Err(error) => tracing::error!(%machine, "a machine's connection failed: {error}"),
         }
         drop(task);
     }))
+}
+
+/// What still waits to be sent is dropped with the socket: it may be work for a machine that was just removed. Only a
+/// refusal and a hub that is stopping say so first.
+async fn while_carried(
+    served: impl Future<Output = Result<Ended>>,
+    carried: impl Future<Output = ()>,
+    patience: Duration,
+) -> Result<Ended> {
+    let (mut served, mut carried) = (pin!(served), pin!(carried));
+    tokio::select! {
+        // So that nothing more is sent once it was removed.
+        biased;
+        ended = &mut served => {
+            if matches!(ended, Ok(Ended::Refused(_) | Ended::Stopping)) {
+                timeout(patience, carried).await.ok();
+            }
+            ended
+        }
+        () = &mut carried => served.await,
+    }
 }
 
 /// Ends when either side does.

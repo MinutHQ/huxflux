@@ -147,12 +147,11 @@ pub(crate) async fn use_folder(workspace: &Workspace, base: Option<&str>) -> Res
         Some(line) => existing(&workspace.folder, line).await?,
         None => None,
     };
-    let start = match base {
-        Some(start) => start,
-        None => {
-            let commit = commit(&workspace.folder, "HEAD").await?.ok_or_else(|| no_start("HEAD"))?;
-            Start { branch: None, commit }
-        }
+    let start = if let Some(start) = base {
+        start
+    } else {
+        let commit = commit(&workspace.folder, "HEAD").await?.ok_or_else(|| no_start("HEAD"))?;
+        Start { branch: None, commit }
     };
     let notes = Notes {
         own: false,

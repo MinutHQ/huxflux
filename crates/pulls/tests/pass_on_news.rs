@@ -1,5 +1,5 @@
 use crate::support::{MINUTE, Worker, World, comment, open};
-use huxflux_agents::{Delivery, NewMessage, send_message};
+use huxflux_agents::{NewMessage, send_message};
 use huxflux_kernel::Result;
 use huxflux_policy::{Caller, Subject};
 use huxflux_pulls::{Held, HeldReason, pass_on_news};
@@ -43,7 +43,7 @@ async fn the_users_own_words_are_told_when_no_agent_worked() {
 #[tokio::test]
 async fn what_can_be_the_agents_own_is_held_until_the_user_passes_it_on() {
     let (mut world, worker) = commented().await;
-    let new = NewMessage { text: "work".into(), files: Vec::new(), delivery: Delivery::NextTurn, key: None };
+    let new = NewMessage { text: "work".into(), ..NewMessage::default() };
     world.hub.write(move |tx| send_message(tx, Caller::User, worker.agent, new)).await.unwrap();
     world.pass(MINUTE).await;
     say(&world, "during", "me");

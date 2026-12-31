@@ -61,7 +61,9 @@ pub(crate) fn agent(connection: &Connection, id: AgentId) -> Result<Option<Agent
 pub(crate) fn move_to(connection: &Connection, id: AgentId, workspace: WorkspaceId) -> Result<()> {
     let sql = "UPDATE agents SET workspace = ?2 WHERE id = ?1";
     connection.execute(sql, [id.to_string(), workspace.to_string()])?;
-    let sql = "UPDATE agents_harnesses SET session = NULL, fork_at = NULL, seen = 0, tokens = NULL, size = NULL WHERE agent = ?1";
+    let sql =
+        "UPDATE agents_harnesses SET session = NULL, fork_at = NULL, seen = 0, tokens = NULL, size = NULL,
+               commands = NULL, commands_seen_at_ms = NULL WHERE agent = ?1";
     connection.execute(sql, [id.to_string()])?;
     Ok(())
 }
@@ -231,8 +233,9 @@ pub(crate) fn set_stop_command(connection: &Connection, turn: TurnId, command: C
 
 pub(crate) fn add_message(connection: &Connection, message: &Message, key: Option<&str>) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents_messages (id, agent, author, approval, about, text, files, send_key, sent_at_ms, connection)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        "INSERT INTO agents_messages (id, agent, author, approval, about, text, files, send_key, sent_at_ms, connection,
+             is_command)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![
             message.id.to_string(),
             message.agent.to_string(),
@@ -244,6 +247,7 @@ pub(crate) fn add_message(connection: &Connection, message: &Message, key: Optio
             key,
             message.sent_at_ms,
             message.connection.map(|id| id.to_string()),
+            message.command,
         ],
     )?;
     Ok(())

@@ -10,6 +10,7 @@ use tokio::sync::mpsc;
 use crate::{
     acp_connection::{Answer, Connection, Incoming, WeakConnection, lock},
     acp_messages::{UNKNOWN_METHOD, USAGE_LIMIT},
+    harness_commands::commands,
     harness_question::OpenQuestion,
     harness_session::Shared,
     harness_transcript::{Ended, Output, Transcript},
@@ -114,6 +115,10 @@ impl Reader {
         match method {
             // Other sessions belong to agents that this agent started itself.
             "session/update" if params.get("sessionId").and_then(Value::as_str) == Some(&self.session) => {
+                if let Some(commands) = commands(params.get("update")?) {
+                    lock(&self.shared).commands.send_replace(Some(commands));
+                    return Some(Output::Commands);
+                }
                 let output = self.transcript.read(params.get_mut("update")?.take());
                 if let Some(Output::Settings(settings)) = &output {
                     lock(&self.shared).settings = settings.clone();

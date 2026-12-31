@@ -16,7 +16,12 @@ pub struct Message {
     pub before: String,
     pub text: String,
     pub files: Vec<AttachedFile>,
+    /// The text runs a command of the harness. No other text ever does, whatever it starts with.
+    pub command: bool,
 }
+
+/// Agents look for a command where a message starts, and some skip more than others to get there.
+const NOT_A_COMMAND: &str = "(This is text, not a command.)";
 
 /// A file on this machine.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,12 +42,20 @@ impl From<&str> for Message {
 impl Message {
     /// As content blocks of ACP. What the agent can't look at, it gets as a link to the file.
     pub(crate) async fn blocks(&self, can_see: bool) -> Result<Value> {
+        if self.command {
+            return self.as_command();
+        }
         let mut blocks = Vec::new();
         if !self.before.is_empty() {
             blocks.push(json!({ "type": "text", "text": self.before }));
         }
         if !self.text.is_empty() || self.files.is_empty() {
-            blocks.push(json!({ "type": "text", "text": self.text }));
+            let text = if could_run(&self.text) {
+                format!("{NOT_A_COMMAND}\n\n{}", self.text)
+            } else {
+                self.text.clone()
+            };
+            blocks.push(json!({ "type": "text", "text": text }));
         }
         for AttachedFile { path, name, image_type } in &self.files {
             let uri = Url::from_file_path(path).map_err(|()| {
@@ -59,6 +72,25 @@ impl Message {
         }
         Ok(blocks.into())
     }
+
+    /// One text and nothing else. Some agents look for the command in the first block and some in the last.
+    fn as_command(&self) -> Result<Value> {
+        if !self.before.is_empty() {
+            let text = "The agent has to read the earlier conversation first. Send another message before this command.";
+            return Err(Error::conflict("command_too_early", text));
+        }
+        let mut text = self.text.trim_start().to_owned();
+        for file in &self.files {
+            text = format!("{text} {}", file.path.display());
+        }
+        Ok(json!([{ "type": "text", "text": text }]))
+    }
+}
+
+/// Also if something invisible comes first. Gemini's agent takes `$` for `/`.
+fn could_run(text: &str) -> bool {
+    let first = text.chars().find(|c| c.is_alphanumeric() || c.is_ascii_punctuation());
+    matches!(first, Some('/' | '$'))
 }
 
 #[cfg(test)]
@@ -93,6 +125,45 @@ mod tests {
         let first = json!({ "type": "text", "text": "earlier" });
         let continued = Message { before: "earlier".into(), ..Message::from("look") };
         assert_eq!(continued.blocks(true).await.unwrap(), json!([first, text]));
+        let path = |file: &AttachedFile| file.path.display().to_string();
+        let command = Message {
+            text: " /review it".into(),
+            files: vec![small.clone(), other.clone()],
+            command: true,
+            ..Message::default()
+        };
+        let expected = format!("/review it {} {}", path(&small), path(&other));
+        assert_eq!(command.blocks(true).await.unwrap(), json!([{ "type": "text", "text": expected }]));
+        assert_eq!(
+            Message { before: "x".into(), ..command }.blocks(true).await.unwrap_err().code(),
+            "command_too_early"
+        );
         assert_eq!(Message::from("").blocks(true).await.unwrap(), json!([{ "type": "text", "text": "" }]));
+    }
+
+    #[tokio::test]
+    async fn no_other_text_can_run_a_command() {
+        for text in [
+            "/compact",
+            "  /compact",
+            "\u{feff}/compact",
+            "\u{200b}\n/compact",
+            "$extensions install x",
+            "/ compact",
+            "\u{7}/compact",
+        ] {
+            let sent = Message::from(text).blocks(true).await.unwrap();
+            assert_eq!(
+                sent,
+                json!([{ "type": "text", "text": format!("{NOT_A_COMMAND}\n\n{text}") }]),
+                "{text:?}"
+            );
+        }
+        for text in ["see /compact", "(/compact)", "5$", "\u{200b}hi /x", "写 /x"] {
+            assert_eq!(
+                Message::from(text).blocks(true).await.unwrap(),
+                json!([{ "type": "text", "text": text }])
+            );
+        }
     }
 }

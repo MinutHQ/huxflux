@@ -11,6 +11,8 @@ use serde_json::json;
 
 use crate::{
     agents_choices::{Choice, category_of},
+    agents_commands::{as_words, expected, is_command},
+    agents_commands_store::Place,
     agents_connections::{check_new, works_for},
     agents_harness_store::offered_to_others,
     agents_limits::check_room,
@@ -43,18 +45,7 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, mut new: NewAgent) -> Resul
         new.access = Some(rights(tx.connection(), id)?.access);
     }
     check_room(tx.connection(), project, None)?;
-    let (name, name_source) = match (&new.name, &new.message) {
-        (Some(name), _) => {
-            let is_from_agent = matches!(caller, Caller::Agent(_));
-            let source = if is_from_agent { NameSource::Task } else { NameSource::User };
-            (check_name(name)?.to_owned(), source)
-        }
-        (None, Some(message)) => {
-            check_content(&message.text, message.files.len())?;
-            name_of(&message.text, &message.files.iter().map(|file| file.name.as_str()).collect::<Vec<_>>())
-        }
-        (None, None) => return Err(Error::invalid("no_name", "Give the worker a message or a name.")),
-    };
+    let (name, name_source) = first_name(tx, caller, &new)?;
     if caller != Caller::User {
         check_start(tx, caller, project, &new)?;
     }
@@ -105,6 +96,25 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, mut new: NewAgent) -> Resul
         send_message(tx, caller, id, message)?;
     }
     Ok(Attempted::Done(id))
+}
+
+/// The one that was given, or one from the message.
+fn first_name(tx: &Tx<'_>, caller: Caller, new: &NewAgent) -> Result<(String, NameSource)> {
+    if let Some(name) = &new.name {
+        let is_from_agent = matches!(caller, Caller::Agent(_));
+        let source = if is_from_agent { NameSource::Task } else { NameSource::User };
+        return Ok((check_name(name)?.to_owned(), source));
+    }
+    let message = new
+        .message
+        .as_ref()
+        .ok_or_else(|| Error::invalid("no_name", "Give the worker a message or a name."))?;
+    check_content(&message.text, message.files.len())?;
+    let place = Place { machine: new.machine, harness: &new.harness, repository: new.repository };
+    let is_command = is_command(caller, message, || expected(tx.connection(), place))?;
+    let text = if is_command { as_words(&message.text) } else { message.text.as_str().into() };
+    let files: Vec<_> = message.files.iter().map(|file| file.name.as_str()).collect();
+    Ok(name_of(&text, &files))
 }
 
 /// Leaders and outside agents choose a harness, model and effort within what the user allows, and nothing else.

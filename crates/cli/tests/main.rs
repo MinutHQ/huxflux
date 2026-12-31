@@ -14,6 +14,7 @@ mod browsers;
 mod budgets;
 mod changes;
 mod code_hosts;
+mod commands;
 mod files;
 mod import;
 mod isolation;

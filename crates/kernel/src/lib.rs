@@ -1,8 +1,9 @@
-//! IDs, errors, lifecycles, secrets, links, and the form of agents' settings. Depends on no other Huxflux crate.
+//! IDs, errors, lifecycles, secrets, links, and the form of agents' settings and commands. Depends on no other Huxflux crate.
 
 mod address;
 mod budget;
 mod clock;
+mod command;
 mod error;
 mod file_hash;
 mod ids;
@@ -16,6 +17,7 @@ mod setting;
 pub use address::{is_link_local, is_protected, is_public, is_this_computer};
 pub use budget::{Limit, Used, wait_after};
 pub use clock::{Clock, in_ms};
+pub use command::{command_word, runs_command, why_left_out};
 pub use error::{Error, ErrorKind, Result};
 pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{

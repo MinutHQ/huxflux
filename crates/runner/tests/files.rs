@@ -16,7 +16,8 @@ use axum::{
 };
 use futures_util::stream;
 use huxflux_agents::{
-    AgentFile, Delivery, NewAttachment, NewMessage, fetch_file, files, machine_routes, send_message,
+    AgentFile, AsCommand, Delivery, NewAttachment, NewMessage, fetch_file, files, machine_routes,
+    send_message,
 };
 use huxflux_files::{Who, routes, save_file, use_file};
 use huxflux_kernel::{AgentId, FileHash};
@@ -108,7 +109,13 @@ pub(crate) async fn send(
     delivery: Delivery,
 ) {
     let files = files.iter().map(|(hash, name)| NewAttachment { hash: *hash, name: (*name).into() });
-    let new = NewMessage { text: text.into(), files: files.collect(), delivery, key: None };
+    let new = NewMessage {
+        text: text.into(),
+        files: files.collect(),
+        delivery,
+        key: None,
+        command: AsCommand::Never,
+    };
     machine.hub.write(move |tx| send_message(tx, Caller::User, to, new)).await.unwrap();
 }
 

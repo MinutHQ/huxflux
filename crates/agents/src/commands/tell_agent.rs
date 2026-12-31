@@ -23,6 +23,7 @@ pub fn tell_agent(tx: &mut Tx<'_>, agent: AgentId, about: String, text: String) 
         approval: None,
         about: Some(about),
         text,
+        command: false,
         files: Vec::new(),
         state: MessageState::Waiting,
         sent_at_ms: tx.now().as_millisecond(),

@@ -1,6 +1,8 @@
 //! When names change. Every moment is fixed here, so it never depends on an agent remembering it.
 
-use huxflux_kernel::{AgentId, CommandId, MachineId, Result};
+use std::borrow::Cow;
+
+use huxflux_kernel::{AgentId, CommandId, MachineId, Result, command_word};
 use huxflux_machines::send_command;
 use huxflux_policy::Caller;
 use huxflux_protocol::{ASK, AgentTitle, Answered, Ask, COMMAND_DONE, Failure, Limits, RunnerEvent};
@@ -9,6 +11,7 @@ use huxflux_workspaces::rename_line;
 
 use crate::{
     agents_access::reach,
+    agents_commands::{as_words, is_bare},
     agents_model::{AgentRecord, Message, Turn, agent_not_found},
     agents_names::{line_name, name_of},
     agents_naming::{NameSource, NamedBy, Suggestion, may_ask, question, suggestion},
@@ -45,19 +48,26 @@ fn ask(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message, reply: Option<&s
         return Ok(());
     }
     // Nobody knows what a ticket or a file is about before the agent has read it.
-    let (_, source) = name_of(&message.text, &[]);
-    if reply.is_none() && (source == NameSource::Ticket || message.text.trim().is_empty()) {
+    let text = said(message);
+    let (_, source) = name_of(&text, &[]);
+    let says_little = text.trim().is_empty() || (message.command && is_bare(&message.text));
+    if reply.is_none() && (source == NameSource::Ticket || says_little) {
         return Ok(());
     }
     let question = Ask {
         harness: naming.harness.unwrap_or_else(|| agent.harness.clone()),
         model: naming.model,
-        text: question(&agent.name, &message.text, reply),
+        text: question(&agent.name, &text, reply),
         // It only has to answer.
         limits: Limits { credentials: Vec::new(), ..reach(tx.connection(), agent.id)? },
     };
     let command = send_command(tx, agent.machine, ASK, serde_json::to_value(question)?)?;
     agents_naming_store::add_request(tx.connection(), agent.id, command)
+}
+
+/// What a message says about the work. Nobody calls their work "/review".
+fn said(message: &Message) -> Cow<'_, str> {
+    if message.command { as_words(&message.text) } else { message.text.as_str().into() }
 }
 
 /// False if this command didn't ask for a name.
@@ -98,7 +108,9 @@ pub(crate) fn titled(tx: &mut Tx<'_>, machine: MachineId, titled: &AgentTitle) -
         return Err(agent_not_found());
     }
     // Some harnesses use the first message as it is, with its links.
-    let (name, source) = name_of(&titled.title, &[]);
+    let is_command = command_word(&titled.title).is_some_and(|word| !word.contains('/'));
+    let title = if is_command { as_words(&titled.title) } else { titled.title.as_str().into() };
+    let (name, source) = name_of(&title, &[]);
     if naming(tx.connection())?.by != NamedBy::Harness || source == NameSource::Ticket {
         return Ok(());
     }
@@ -143,7 +155,7 @@ pub(crate) fn name_automatically(tx: &mut Tx<'_>, agent: AgentRecord, by: Caller
         return rename(tx, agent, name, NameSource::Task, Some(by));
     };
     let files: Vec<_> = message.files.iter().map(|file| file.name.as_str()).collect();
-    let (name, source) = name_of(&message.text, &files);
+    let (name, source) = name_of(&said(&message), &files);
     let id = agent.id;
     rename(tx, agent, name, source, Some(by))?;
     let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;

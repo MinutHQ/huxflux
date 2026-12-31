@@ -29,6 +29,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `choose_for_worker` | A leader chooses the harness, model and effort of a worker, with a reason |
 | `set_choices`, `choices`, `choices_in` | Which harnesses and models leaders can choose, the default and the user's advice, for everything or one project |
 | `choice_for`, `check_planned`, `offers` | What a new worker gets, if a plan is possible, and the list for a leader |
+| `commands` | The commands and skills that a message to an agent can start with, where the list is from and how old it is |
 | `switch_cost` | How much a harness would have to read again after such a change |
 | `answer_limit` | At a usage limit: wait, stop waiting or try now |
 | `copy_agent` | Starts another worker that goes on from some moment of this one's conversation |
@@ -43,7 +44,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `reach`, `access` | What its programs can reach, for the machine and for people. The choice is in [`profiles`](../profiles). |
 | `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `points`, `versions`, `files`, `settings`, `naming`, `is_active`, `quiet_since` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 
@@ -118,7 +119,18 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - If a turn fails before the agent says anything, the handover may be lost, so it is sent again.
 - If the harness no longer has its session, the turn starts again in a new one, once, with everything handed over. A notice in the conversation says so. If this shows only after the turn started, that turn fails and the next message starts the new session.
 - `switch_cost` adds the length that the harness itself reported and an estimate for the handover, at four bytes per token. It doesn't include the harness's own instructions, and nothing is known about the price.
-- A command of the harness, such as `/compact`, doesn't work in the first message after a change, because the handover comes before it.
+- A command can't be the first message after a change, see below.
+
+## Commands of the harness
+
+- A message can run a command or skill of the harness, such as `/review the diff`. `AsCommand` in the message says if it is one, and that is decided once, when it is sent. The transcript and the queue show what the user typed, with `command` set.
+- **Only the user can run one.** The text of another agent, an outside agent or the hub is always text, whatever it starts with. Otherwise it would be a way around permissions.
+- `if_known` is for an app that only passes on what was typed: `/review` runs if it is in the list, and `/home/me` is text. `always` is for one that was chosen from the list. If the agent doesn't have it when its turn comes, the turn fails and the agent gets nothing.
+- **The list is of this moment.** Each harness of an agent has its own, kept while nothing runs. Before the first start, `commands` shows the list of the last agent with the same harness, machine and repository, or else with the same harness and machine but without what is marked as from a repository. `from` and `seen_at_ms` say so. Nothing is started to find out, because a start can run hooks of the user and needs a login.
+- **A command always starts a turn of its own,** also with `this_turn`, because agents don't look for commands in a running turn.
+- **Nothing comes before a command, so it can't bring a handover.** If the harness still has to read the conversation, the command is refused with `command_too_early`, and the user sends another message first.
+- Old commands in a handover are never at its start, so they don't run again.
+- A chat is named after what the command does, such as "Code review".
 
 ## Going back
 

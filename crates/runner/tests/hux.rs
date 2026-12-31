@@ -7,9 +7,11 @@ use std::{
 };
 
 use crate::{support::Machine, tools::with_tools};
+use huxflux_agents::{AsCommand, NewMessage, send_message};
 use huxflux_harness::ToolsAs;
 use huxflux_hux::{DONE, FAILED, Terminal, WAITING, WRONG_USE, run};
 use huxflux_kernel::AgentId;
+use huxflux_policy::Caller;
 use huxflux_runner::{Hux, Setup};
 use serde_json::Value;
 use tokio::{
@@ -79,9 +81,13 @@ async fn an_agent_that_cannot_use_mcp_gets_commands() {
 
 #[tokio::test]
 async fn a_program_is_told_about_its_commands_in_its_first_message() {
-    let machine = with_tools("no-mcp", hux).await;
+    let machine = with_tools("no-mcp,commands", hux).await;
     let agent = machine.agent().await;
-    assert_eq!(finished(&machine, agent, "/note").await, "", "it would be the command's argument");
+    let command =
+        NewMessage { text: "/review\nnote".into(), command: AsCommand::Always, ..NewMessage::default() };
+    machine.hub.write(move |tx| send_message(tx, Caller::User, agent, command)).await.unwrap();
+    assert_eq!(machine.outcome(agent).await.0, "finished");
+    assert_eq!(machine.texts(agent).await[1], "ran /review", "it would be the command's argument");
     assert_eq!(finished(&machine, agent, "note").await, NOTE);
     assert_eq!(machine.texts(agent).await[2], "note", "the user sees only their own words");
 }

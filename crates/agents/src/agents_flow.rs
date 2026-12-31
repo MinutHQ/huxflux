@@ -16,6 +16,7 @@ use huxflux_workspaces::{
 
 use crate::{
     agents_access::reach,
+    agents_commands::too_early,
     agents_entry_store, agents_harness_store,
     agents_limits::is_held,
     agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
@@ -47,7 +48,8 @@ pub(crate) fn add_message(
         data: serde_json::to_value(message)?,
     })?;
     first_message(tx, agent, message)?;
-    if delivery == Delivery::ThisTurn {
+    // Agents don't look for commands in what comes into a turn.
+    if delivery == Delivery::ThisTurn && !message.command {
         send_into_turn(tx, agent, message)?;
     }
     start_next(tx, agent.id)
@@ -75,7 +77,7 @@ fn input(tx: &Tx<'_>, message: Message) -> Result<Input> {
         ),
         None => message.text,
     };
-    Ok(Input { id: message.id, text, files: message.files })
+    Ok(Input { id: message.id, text, files: message.files, command: message.command })
 }
 
 /// The only way a turn changes. When it ends, the next message in the queue starts a new one.
@@ -160,6 +162,9 @@ fn send_when_ready(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<
         let failure = Failure { code: error.code().into(), message: error.message().into() };
         return apply(tx, turn, Change::Failed, Some(failure)).map(drop);
     }
+    if let Some(failure) = command_too_early(tx, agent, turn)? {
+        return apply(tx, turn, Change::Failed, Some(failure)).map(drop);
+    }
     let turn = send_start(tx, agent, turn, folder)?;
     apply(tx, &turn, Change::Sent, None).map(drop)
 }
@@ -176,6 +181,9 @@ pub(crate) fn start_anew(tx: &mut Tx<'_>, turn: &Turn, failure: Failure) -> Resu
     let folder = workspace(tx.connection(), agent.workspace)?.and_then(|workspace| workspace.folder);
     match folder {
         Some(folder) if turn.state == TurnState::Starting => {
+            if let Some(failure) = command_too_early(tx, &agent, turn)? {
+                return change_turn(tx, turn, Change::Failed, Some(failure));
+            }
             if failure.code == SESSION_LOST {
                 tell_user(tx, turn, SESSION_LOST_NOTICE)?;
             }
@@ -183,6 +191,11 @@ pub(crate) fn start_anew(tx: &mut Tx<'_>, turn: &Turn, failure: Failure) -> Resu
         }
         _ => change_turn(tx, turn, Change::Failed, Some(failure)),
     }
+}
+
+fn command_too_early(tx: &Tx<'_>, agent: &AgentRecord, turn: &Turn) -> Result<Option<Failure>> {
+    let message = agents_store::message(tx.connection(), turn.message)?;
+    Ok(message.map(|message| too_early(tx.connection(), agent, &message)).transpose()?.flatten())
 }
 
 fn forget_session(tx: &Tx<'_>, turn: &Turn) -> Result<()> {

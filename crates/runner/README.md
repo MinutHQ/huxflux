@@ -30,7 +30,9 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Leaving a setting to the harness again starts a new program,** because only that goes back to the harness's own choice.
 - **Every program gets its own token for the hub's tools,** if the hub has any for the agent. It is made here and only its hash is sent. The program starts once the hub has confirmed that.
 - **Tools are offered over MCP or as [`hux`](../hux), never both.** An agent that can't use MCP gets commands, or any agent for which the user chose that. Then the token never leaves the runner: the program gets a socket of its own, which ends with it.
-- **An agent hears about `hux` once per program,** in one line after the user's message. That is at the end, so it doesn't break the prompt cache. The transcript shows only what the user wrote.
+- **An agent hears about `hux` once per program,** in one line after the user's message. Never after a command, which would take it as its argument. That is at the end, so it doesn't break the prompt cache. The transcript shows only what the user wrote.
+- **A command of the harness runs only if the program lists it at that moment.** After a start, the runner waits up to 10 seconds for the first list. Without the command the turn fails with `command_not_found`, and the agent gets nothing.
+- **The hub hears of the list of commands** when a program starts and when it changes.
 - **A change of tools starts a new program** at the next turn, because programs read the list once.
 - **Stopping never waits in a queue.** An agent that doesn't stop in time has its program ended.
 - **Files of a message are here before the agent gets it,** or the turn fails. An agent sees images if it can, and gets a link to any other file. If it changed its copy, it gets a new one when the file is sent again.

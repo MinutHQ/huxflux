@@ -1,10 +1,10 @@
 //! An agent's program: how it starts, with which settings and with which tools.
 
-use std::{collections::BTreeMap, future::pending, path::PathBuf, pin::pin, sync::Arc};
+use std::{collections::BTreeMap, future::pending, path::PathBuf, pin::pin, sync::Arc, time::Duration};
 
 use huxflux_harness::{Harness, Message, Output, Session, Start, ToolServer, ToolsAs};
-use huxflux_kernel::{Error, Result};
-use huxflux_protocol::{Isolation, Limits, StartTurn};
+use huxflux_kernel::{Error, Result, command_word};
+use huxflux_protocol::{Input, Isolation, Limits, StartTurn};
 use huxflux_sandbox::Ready;
 use serde_json::Value;
 use tokio::{fs, sync::mpsc};
@@ -12,7 +12,7 @@ use tokio::{fs, sync::mpsc};
 use crate::{
     runner_commands::Tools,
     runner_files::files_folder,
-    runner_hux::{BROWSER_HINT, HINT, Socket, takes_hint},
+    runner_hux::{BROWSER_HINT, HINT, Socket},
     runner_limits::{Spot, replaced},
     runner_pages::{Browser, pages},
     runner_processes::Started,
@@ -161,9 +161,20 @@ impl Program {
         }
     }
 
+    /// Fails if this is a command that the agent doesn't have now, because it would read it as words.
+    pub(crate) async fn check(&self, message: &Input, patience: Duration) -> Result<()> {
+        if !message.command || self.session.runs(&message.text, patience).await == Some(true) {
+            return Ok(());
+        }
+        let name = command_word(&message.text).unwrap_or_default();
+        let text = format!("The agent has no command /{name} now, so nothing was sent to it.");
+        Err(Error::not_found("command_not_found", text))
+    }
+
     /// The user's message as the agent gets it.
     pub(crate) fn worded(&mut self, mut message: Message) -> Message {
-        if takes_hint(&message.text)
+        // A command would get it as its argument.
+        if !message.command
             && let Some(hint) = self.hint.take()
         {
             message.text = format!("{}\n\n{hint}", message.text).trim_start().into();

@@ -9,14 +9,12 @@ use std::{
 };
 
 use huxflux_harness::{Added, Ended, Message, Output, Session};
-use huxflux_kernel::{AgentId, CommandId, EntryId, Error, Result, TurnId, WorkspaceId};
+use huxflux_kernel::{AgentId, CommandId, Error, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
-    AGENT_SETTINGS, AGENT_TITLE, AgentSettings, AgentTitle, Outcome, StartTurn, TURN_ASKED, TURN_CURSOR,
-    TURN_ENTRY, TURN_SAVED, TURN_WITHDRAWN, TurnAsked, TurnCursor, TurnEnded, TurnEntry, TurnSaved,
-    TurnStarted, TurnText, TurnWithdrawn,
+    Outcome, StartTurn, TURN_ASKED, TURN_CURSOR, TURN_ENTRY, TURN_SAVED, TURN_WITHDRAWN, TurnAsked,
+    TurnCursor, TurnEnded, TurnEntry, TurnSaved, TurnStarted, TurnText, TurnWithdrawn,
 };
 use jiff::Timestamp;
-use serde_json::{Value, json};
 use tokio::{
     sync::mpsc,
     time::{Instant, sleep_until, timeout},
@@ -31,6 +29,7 @@ use crate::{
     runner_processes::LOOK_AGAIN,
     runner_program::Program,
     runner_saves::save,
+    runner_told::{Told, tell_notice, tell_title},
     runner_usage::{Usage, is_usage},
 };
 
@@ -41,8 +40,7 @@ pub(crate) struct Agent {
     open: Option<Program>,
     turn: Option<Turn>,
     request: Option<Request>,
-    /// The harness and settings that the hub was told last.
-    told: Option<(String, Value)>,
+    told: Told,
     usage: Usage,
     /// While no turn runs.
     close_at: Instant,
@@ -74,7 +72,7 @@ impl Agent {
             open: None,
             turn: None,
             request: None,
-            told: None,
+            told: Told::default(),
             usage: Usage::default(),
             close_at: Instant::now(),
         }
@@ -167,7 +165,10 @@ impl Agent {
                 (Err(Error::conflict("stopped", "It was stopped before it started.")), false),
             both = async { tokio::join!(self.open(&start), save(&tools, start.workspace, &name)) } => both,
         };
-        self.tell_settings().await?;
+        if let Some(open) = &self.open {
+            self.told.settings(&self.tools, self.id, open).await?;
+            self.told.commands(&self.tools, self.id, open).await?;
+        }
         // Before the new turn, so what was used until now isn't counted for it.
         for output in self.open.as_mut().map(|open| std::mem::take(&mut open.heard)).unwrap_or_default() {
             self.read(Some(output)).await?;
@@ -201,7 +202,9 @@ impl Agent {
             let data = serde_json::to_value(TurnSaved { turn: start.turn })?;
             self.tools.buffer.add(Write::Event { kind: TURN_SAVED, data }).await?;
         }
-        self.tell_notice(start.turn).await?;
+        if let Some(open) = &mut self.open {
+            tell_notice(&self.tools, start.turn, open).await?;
+        }
         let message = self.open.as_mut().map(|open| open.worded(message)).unwrap_or_default();
         if let Err(error) = session.prompt(message).await {
             self.open = None;
@@ -216,10 +219,12 @@ impl Agent {
         if !self.open.as_ref().is_some_and(|open| open.fits(start)) {
             // The earlier program ends first.
             self.open = None;
+            self.told.begin();
             self.open = Some(Program::start(&self.tools, start).await?);
         }
         let Some(open) = &mut self.open else { return Err(not_running()) };
         open.apply(&start.settings).await?;
+        open.check(&start.message, self.tools.setup.grace).await?;
         Ok((Arc::clone(&open.session), message))
     }
 
@@ -230,31 +235,6 @@ impl Agent {
         }
     }
 
-    async fn tell_notice(&mut self, turn: TurnId) -> Result<()> {
-        let Some(text) = self.open.as_mut().and_then(|open| open.notice.take()) else { return Ok(()) };
-        let content = json!({ "text": text });
-        let entry = TurnEntry { turn, id: EntryId::generate(), kind: "notice".into(), content };
-        let data = serde_json::to_value(entry)?;
-        self.tools.buffer.add(Write::Event { kind: TURN_ENTRY, data }).await
-    }
-
-    async fn tell_title(&mut self, title: String) -> Result<()> {
-        let data = serde_json::to_value(AgentTitle { agent: self.id, title })?;
-        self.tools.buffer.add(Write::Event { kind: AGENT_TITLE, data }).await
-    }
-
-    async fn tell_settings(&mut self) -> Result<()> {
-        let Some(open) = &self.open else { return Ok(()) };
-        let now = (open.harness.clone(), open.session.settings());
-        if self.told.as_ref() == Some(&now) {
-            return Ok(());
-        }
-        let (harness, settings) = now.clone();
-        let data = serde_json::to_value(AgentSettings { agent: self.id, harness, settings })?;
-        self.told = Some(now);
-        self.tools.buffer.add(Write::Event { kind: AGENT_SETTINGS, data }).await
-    }
-
     async fn read(&mut self, output: Option<Output>) -> Result<()> {
         let Some(output) = output else {
             let why = self.explained(Error::conflict("harness_ended", "The agent ended."));
@@ -262,11 +242,12 @@ impl Agent {
             return self.end(Outcome::Failed(failure(&why))).await;
         };
         if let Output::Title(title) = output {
-            return self.tell_title(title).await;
+            return tell_title(&self.tools, self.id, title).await;
         }
-        if matches!(output, Output::Settings(_)) {
+        if let (Output::Settings(_) | Output::Commands, Some(open)) = (&output, &self.open) {
             // What it holds may be older than what applies now.
-            return self.tell_settings().await;
+            self.told.settings(&self.tools, self.id, open).await?;
+            return self.told.commands(&self.tools, self.id, open).await;
         }
         if is_usage(&output) {
             let Some(open) = &self.open else { return Ok(()) };
@@ -301,6 +282,7 @@ impl Agent {
             | Output::Context(_)
             | Output::Limits(_)
             | Output::Settings(_)
+            | Output::Commands
             | Output::Title(_) => return Ok(()),
             Output::Ended(ended) => {
                 return self

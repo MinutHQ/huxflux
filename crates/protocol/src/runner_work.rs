@@ -164,6 +164,9 @@ pub struct Input {
     /// The machine downloads them from the hub.
     #[serde(default)]
     pub files: Vec<Attachment>,
+    /// Run it as a command of the harness, or fail. Without this, the harness must not take it for one.
+    #[serde(default)]
+    pub command: bool,
 }
 
 /// A file in the hub's storage, with the name it has here.

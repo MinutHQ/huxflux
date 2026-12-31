@@ -94,7 +94,7 @@ async fn a_message_from_the_user_does_not_look_like_an_answer() {
     let content = hub.read(read).await[0].content.clone();
     assert_eq!(
         content,
-        json!({ "text": "hello", "files": [], "author": null, "approval": null, "about": null,
+        json!({ "text": "hello", "files": [], "author": null, "approval": null, "about": null, "command": false,
             "connection": null })
     );
 }

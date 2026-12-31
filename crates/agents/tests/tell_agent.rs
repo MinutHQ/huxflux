@@ -24,7 +24,7 @@ async fn news_waits_for_the_turn_and_is_not_from_the_user() {
     start(&mut runner, "news").await;
     let entries = hub.read(move |connection| transcript(connection, agent, None, 1)).await;
     let content = json!({ "text": "news", "files": [], "author": null, "approval": null, "about": "thing:1",
-            "connection": null });
+            "connection": null, "command": false });
     assert_eq!(entries[0].content, content);
 }
 

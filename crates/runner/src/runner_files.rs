@@ -49,7 +49,7 @@ pub(crate) fn files_folder(home: &Path, workspace: WorkspaceId) -> PathBuf {
 
 /// Gets the files that came with a message.
 pub(crate) async fn receive(setup: &Setup, workspace: WorkspaceId, input: Input) -> Result<Message> {
-    let mut message = Message { text: input.text, ..Message::default() };
+    let mut message = Message { text: input.text, command: input.command, ..Message::default() };
     if input.files.is_empty() {
         return Ok(message);
     }

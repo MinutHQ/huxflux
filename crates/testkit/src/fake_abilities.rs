@@ -77,6 +77,10 @@ pub(crate) fn report(step: &str, rest: &str) -> bool {
         "say" => words(rest),
         "update" => serde_json::from_str(rest).unwrap(),
         "used" => context(rest),
+        "commands" => commands(rest),
+        // A message that only starts like a command, but was marked as text.
+        "read" => words(&format!("read {rest}")),
+        _ if step.starts_with('/') => words(format!("ran {step} {rest}").trim_end()),
         "tokens" => tokens(rest),
         "quota" => {
             quota(rest);
@@ -116,4 +120,21 @@ pub(crate) fn quota(percent: &str) {
     let meters = json!([{ "meterId": "week", "usedPercent": used, "resetsAt": "2100-01-01T00:00:00Z" }]);
     let params = json!({ "pools": [{ "poolId": "plan", "meters": meters }] });
     Agent::send(&json!({ "jsonrpc": "2.0", "method": "quota/status_update", "params": params }));
+}
+
+/// Just after a conversation was opened, as real agents do.
+pub(crate) fn list_commands(has: impl Fn(&str) -> bool) {
+    if has("commands") {
+        report("commands", "review compact logout");
+    }
+    if has("fewer-commands") {
+        report("commands", "compact");
+    }
+}
+
+/// The names of all commands, with spaces between them.
+fn commands(names: &str) -> Value {
+    let command = |name| json!({ "name": name, "description": format!("Does {name} (project)"), "input": { "hint": "[what]" } });
+    let commands: Vec<_> = names.split_whitespace().map(command).collect();
+    json!({ "sessionUpdate": "available_commands_update", "availableCommands": commands })
 }

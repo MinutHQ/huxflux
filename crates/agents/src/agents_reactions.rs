@@ -3,16 +3,17 @@ use huxflux_kernel::{AgentId, CommandId, Error, MachineId, Result, TurnId};
 use huxflux_machines::{Listener, send_command};
 use huxflux_policy::Caller;
 use huxflux_protocol::{
-    AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE, COMMAND_FAILED,
-    FORK_FAILED, Failure, Outcome, RUNNING, RunnerEvent, Running, SESSION_LOST, STOP_TURN, StopTurn,
-    TURN_ASKED, TURN_CONTEXT, TURN_CURSOR, TURN_ENDED, TURN_ENTRY, TURN_SAVED, TURN_TEXT, TURN_TOKENS,
-    TURN_WITHDRAWN, TurnAsked, TurnContext, TurnCursor, TurnEnded, TurnEntry, TurnSaved, TurnStarted,
-    TurnText, TurnTokens, TurnWithdrawn,
+    AGENT_COMMANDS, AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE,
+    COMMAND_FAILED, FORK_FAILED, Failure, Outcome, RUNNING, RunnerEvent, Running, SESSION_LOST, STOP_TURN,
+    StopTurn, TURN_ASKED, TURN_CONTEXT, TURN_CURSOR, TURN_ENDED, TURN_ENTRY, TURN_SAVED, TURN_TEXT,
+    TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnContext, TurnCursor, TurnEnded, TurnEntry, TurnSaved,
+    TurnStarted, TurnText, TurnTokens, TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{role, save_token};
 
 use crate::{
+    agents_commands::listed,
     agents_entry_store,
     agents_files::{fetched, store_images},
     agents_flow::{change_turn, deliver, start_anew, start_next, workspace_changed},
@@ -56,6 +57,7 @@ impl Listener for AgentsListener {
             (TURN_TOKENS, _) => tokens_used(tx, machine, &event.content()?),
             (TURN_ENDED, _) => ended(tx, machine, event.content()?),
             (AGENT_SETTINGS, _) => offered(tx, machine, &event.content()?),
+            (AGENT_COMMANDS, _) => listed(tx, machine, &event.content()?),
             (TURN_CONTEXT, _) => context(tx, machine, &event.content()?),
             (TURN_SAVED, _) => saved(tx, machine, event.content()?),
             (TURN_CURSOR, _) => at_its_end(tx, machine, &event.content()?),

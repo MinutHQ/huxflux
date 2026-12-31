@@ -7,6 +7,7 @@ use huxflux_tools::role;
 
 use crate::{
     agents_callers::check_can_message,
+    agents_commands::{check_not_too_early, commands, is_command},
     agents_connections::check_work,
     agents_files::attach,
     agents_flow::add_message,
@@ -56,6 +57,7 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
     }
 
     let id = EntryId::generate();
+    let command = is_command(caller, &new, || commands(tx.connection(), to))?;
     let owner = sender.map_or(Who::User, |sender| Who::Machine(sender.machine));
     let readers = [Who::Machine(agent.machine), Who::User];
     let files = attach(tx, new.files, owner, &readers, &id.to_string())?;
@@ -67,11 +69,13 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         approval: None,
         about: None,
         text: new.text,
+        command,
         files,
         state: MessageState::Waiting,
         sent_at_ms: tx.now().as_millisecond(),
         turn: None,
     };
+    check_not_too_early(tx.connection(), &agent, &message)?;
     add_message(tx, &agent, &message, Some(caller.name()), new.delivery, new.key.as_deref())?;
     if caller == Caller::User {
         note_user(tx, agent.machine)?;

@@ -3,6 +3,7 @@
 mod acp_connection;
 mod acp_messages;
 mod harness_ask;
+mod harness_commands;
 mod harness_definition;
 mod harness_message;
 mod harness_opening;

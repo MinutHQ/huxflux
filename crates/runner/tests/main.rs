@@ -11,6 +11,7 @@ mod browse;
 mod browser;
 mod changes;
 mod collect;
+mod commands;
 mod connection;
 mod copies;
 mod files;

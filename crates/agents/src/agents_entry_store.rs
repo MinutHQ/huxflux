@@ -71,7 +71,8 @@ const ENTRY: &str = "SELECT e.position, e.seq, e.id, e.turn, e.kind,
          FROM agents_entry_text t WHERE t.entry = e.id HAVING count(*) > 0),
         e.content,
         json_object('text', m.text, 'files', json(m.files), 'author', m.author,
-            'approval', m.approval, 'about', m.about, 'connection', m.connection)
+            'approval', m.approval, 'about', m.about, 'connection', m.connection,
+            'command', json(iif(m.is_command, 'true', 'false')))
     ) AS content
     FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id";
 

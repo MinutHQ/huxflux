@@ -27,11 +27,6 @@ pub(crate) const HINT: &str = "(Tools of Huxflux are available in your shell. Ru
 pub(crate) const BROWSER_HINT: &str =
     "(You have a browser to test web pages with. Run `hux browser` in your shell to see how.)";
 
-/// Text that starts like this is a command of the harness, and would get the hint as its argument.
-pub(crate) fn takes_hint(message: &str) -> bool {
-    !message.trim_start().starts_with('/')
-}
-
 /// Only `hux` is added to an agent's path, not the folder where Huxflux itself is.
 fn folder(home: &Path) -> PathBuf {
     home.join("bin")

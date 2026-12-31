@@ -11,6 +11,7 @@ mod runner_gates;
 mod runner_harnesses;
 mod runner_live;
 mod runner_merge;
+mod runner_offers;
 mod runner_processes;
 mod runner_saves;
 mod runner_screen;
@@ -43,6 +44,7 @@ pub use runner_live::{
     TerminalOutput, TerminalPlace, TerminalSize, WRITE_TERMINAL, WorkspacePath, WriteTerminal,
 };
 pub use runner_merge::{MERGE, Merge, MergeDone};
+pub use runner_offers::{AGENT_COMMANDS, AgentCommands, CommandSource, OfferedCommand};
 pub use runner_processes::{
     LIST_PROCESSES, ListProcesses, OpenPort, PortReach, RunningProcess, STOP_PROCESS, StartedBy, StopProcess,
     WORKSPACE_PROCESSES, WorkspaceProcesses,

@@ -30,6 +30,25 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 
 `ask` puts one question to a model in a program of its own, such as what to call some work. `questions` in an entry makes that cheap: `small_models` are words in the names of its small models, and `session` is the `_meta` for a session without the harness's own instructions and tools. If no model fits, it fails rather than use a larger one. What a question really costs with each harness isn't measured yet.
 
+## Commands
+
+Agents list their commands and skills just after a conversation is open, and again when they change. `Session::commands` has the newest list, and `Output::Commands` says that there is a new one.
+
+- **A message is a command only if `Message::command` says so.** Then it is one text and nothing else, because some agents look for the command in the first block and some in the last. Files are added to it as paths, also images. With a `Message::before`, it is refused.
+- **Any other text that starts with `/` or `$` gets a line before it,** also if something invisible comes first. So a path stays a path, and a text from another agent can't run anything.
+- `why_left_out` in [`kernel`](../kernel) lists the commands that are never offered or run, each with a reason.
+- ACP doesn't say where a command is from. Claude adds `(project)` or `(user)` to its description, which becomes `source`. For any other it is missing.
+
+| Agent | What it lists | Looks for a command in |
+|---|---|---|
+| Claude | Commands, skills, those of plugins, prompts of MCP servers. The hint is often there. | the last block |
+| Codex | A few of its own, and skills as `$name`. No list at all if it is empty. | the first block, in any case, also with a space after the slash |
+| Gemini | `memory`, `extensions`, `init`, `restore`, `about`, `help`. No commands from files and no skills. | all text, with `/` or `$` |
+| Pi | A few of its own, prompt templates, and skills as `skill:name` | all text |
+| OpenCode, not included yet | Its commands and skills, without hints | all text |
+
+Claude was started once without a login or a prompt to see its list. The others were read in their source.
+
 ## How it works
 
 - One program runs one conversation. It ends when the `Session` is dropped, and is killed if it doesn't.

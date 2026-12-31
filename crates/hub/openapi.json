@@ -228,6 +228,47 @@
         }
       }
     },
+    "/v1/agents/{id}/commands": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "The commands and skills that a message to this agent can start with, such as `/review`.",
+        "description": "They belong to its harness. Load them again after `agent.commands_changed` and `agent.harness_changed`.",
+        "operationId": "of_agent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Commands"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/continue": {
       "post": {
         "tags": [
@@ -2151,6 +2192,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Snapshot_Vec_CodeHost"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/commands": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "The commands that a new agent would probably have.",
+        "description": "This is what the last agent like it listed, so it can be old or empty. Nothing is started to find out.",
+        "operationId": "before_it_starts",
+        "parameters": [
+          {
+            "name": "harness",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "machine",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "description": "Without one, for an agent in an empty folder.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Commands"
                 }
               }
             }
@@ -8137,6 +8236,15 @@
           }
         }
       },
+      "AsCommand": {
+        "type": "string",
+        "description": "Whether the text runs a command.",
+        "enum": [
+          "never",
+          "if_known",
+          "always"
+        ]
+      },
       "Assignee": {
         "oneOf": [
           {
@@ -8840,6 +8948,59 @@
             "minimum": 0
           }
         }
+      },
+      "CommandSource": {
+        "type": "string",
+        "enum": [
+          "repository",
+          "user"
+        ]
+      },
+      "Commands": {
+        "type": "object",
+        "description": "What a message can start with, after a slash. It may be incomplete, so an app shows it as a help and not as all\nthere is.",
+        "required": [
+          "harness",
+          "commands"
+        ],
+        "properties": {
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferedCommand"
+            }
+          },
+          "from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CommandsFrom",
+                "description": "Missing if nothing is known yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "harness": {
+            "type": "string"
+          },
+          "seen_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the harness last listed them, in Unix milliseconds. Files that define commands can have changed since."
+          }
+        }
+      },
+      "CommandsFrom": {
+        "type": "string",
+        "enum": [
+          "agent",
+          "same_repository",
+          "same_machine"
+        ]
       },
       "Comment": {
         "type": "object",
@@ -10620,6 +10781,7 @@
           "id",
           "agent",
           "text",
+          "command",
           "files",
           "state",
           "sent_at_ms"
@@ -10656,6 +10818,10 @@
                 "type": "null"
               }
             ]
+          },
+          "command": {
+            "type": "boolean",
+            "description": "The text runs a command of the harness, such as `/review`."
           },
           "connection": {
             "oneOf": [
@@ -11517,6 +11683,10 @@
           "text"
         ],
         "properties": {
+          "command": {
+            "$ref": "#/components/schemas/AsCommand",
+            "description": "By default, `if_known`. An app that shows a list and lets the user choose from it says `always`. A command always\nstarts a turn of its own, also with `this_turn`."
+          },
           "delivery": {
             "$ref": "#/components/schemas/Delivery"
           },
@@ -12036,6 +12206,42 @@
           },
           "problem": {
             "type": "string"
+          }
+        }
+      },
+      "OfferedCommand": {
+        "type": "object",
+        "description": "A command or skill of the harness. A message that is `/`, its name and any other text runs it.",
+        "required": [
+          "name",
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Can be empty."
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What to write after the name, if the harness says so."
+          },
+          "name": {
+            "type": "string",
+            "description": "Without the slash."
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CommandSource",
+                "description": "Missing if the harness doesn't say."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -16191,6 +16397,60 @@
           }
         }
       },
+      "Snapshot_Commands": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What a message can start with, after a slash. It may be incomplete, so an app shows it as a help and not as all\nthere is.",
+            "required": [
+              "harness",
+              "commands"
+            ],
+            "properties": {
+              "commands": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OfferedCommand"
+                }
+              },
+              "from": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CommandsFrom",
+                    "description": "Missing if nothing is known yet."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "harness": {
+                "type": "string"
+              },
+              "seen_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "When the harness last listed them, in Unix milliseconds. Files that define commands can have changed since."
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_DeciderOverview": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -17904,6 +18164,7 @@
                 "id",
                 "agent",
                 "text",
+                "command",
                 "files",
                 "state",
                 "sent_at_ms"
@@ -17940,6 +18201,10 @@
                       "type": "null"
                     }
                   ]
+                },
+                "command": {
+                  "type": "boolean",
+                  "description": "The text runs a command of the harness, such as `/review`."
                 },
                 "connection": {
                   "oneOf": [

@@ -86,12 +86,7 @@ async fn an_answer_that_is_late_or_repeated_changes_nothing() {
 async fn an_agent_that_works_is_told_afterwards() {
     let (mut world, worker) = with_pull().await;
     let (agent, text) = (worker.agent, "work".to_owned());
-    let new = huxflux_agents::NewMessage {
-        text,
-        files: Vec::new(),
-        delivery: huxflux_agents::Delivery::NextTurn,
-        key: None,
-    };
+    let new = huxflux_agents::NewMessage { text, ..Default::default() };
     world.hub.write(move |tx| huxflux_agents::send_message(tx, Caller::User, agent, new)).await.unwrap();
     world.host.check(1, "test", CheckState::Failed);
     world.pass(5 * MINUTE).await;

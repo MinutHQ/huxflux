@@ -5,14 +5,18 @@ use std::{
     time::Duration,
 };
 
-use huxflux_kernel::{CommandId, Error, RequestId, Result, check_setting, find_setting};
-use huxflux_protocol::LimitPool;
+use huxflux_kernel::{CommandId, Error, RequestId, Result, check_setting, find_setting, runs_command};
+use huxflux_protocol::{LimitPool, OfferedCommand};
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
+use tokio::{
+    sync::{mpsc, watch},
+    time::timeout,
+};
 
 use crate::{
     acp_connection::{Connection, Incoming, lock},
     acp_messages::{Abilities, STEER, VERSION, abilities, initialize},
+    harness_commands::commands,
     harness_definition::Harness,
     harness_message::Message,
     harness_opening::{START, Start, open},
@@ -45,6 +49,8 @@ pub(crate) struct Shared {
     pub(crate) in_turn: bool,
     pub(crate) stopping: bool,
     pub(crate) settings: Value,
+    /// Missing until the agent lists them.
+    pub(crate) commands: watch::Sender<Option<Vec<OfferedCommand>>>,
     /// The end of the last turn, for `Start::fork_at`.
     pub(crate) cursor: Option<String>,
     pub(crate) questions: HashMap<RequestId, OpenQuestion>,
@@ -67,11 +73,14 @@ impl Session {
             Ok::<_, Error>(session)
         };
         // Loading a conversation repeats all of it. We have that already.
-        let (session, limits) = only_limits(&mut incoming, ready).await;
+        let (session, Early { limits, commands }) = only_the_newest(&mut incoming, ready).await;
         let session = session?;
+        let commands = commands.filter(|(from, _)| *from == session.id).map(|(_, commands)| commands);
         let (sender, outputs) = mpsc::channel(QUEUE);
         let first = Output::Settings(lock(&session.shared).settings.clone());
-        for output in std::iter::once(first).chain(limits.map(Output::Limits)) {
+        let listed = commands.is_some().then_some(Output::Commands);
+        lock(&session.shared).commands.send_replace(commands);
+        for output in [Some(first), limits.map(Output::Limits), listed].into_iter().flatten() {
             drop(sender.send(output).await);
         }
         let reader = Reader {
@@ -175,6 +184,19 @@ impl Session {
         lock(&self.shared).settings.clone()
     }
 
+    /// The commands that a message can start with. Missing if the agent didn't list any yet.
+    pub fn commands(&self) -> Option<Vec<OfferedCommand>> {
+        lock(&self.shared).commands.borrow().clone()
+    }
+
+    /// Whether this text runs one of its commands. Agents list them just after they are ready, so this waits a while
+    /// for the first list. `None` if there is still none.
+    pub async fn runs(&self, text: &str, patience: Duration) -> Option<bool> {
+        let mut listed = lock(&self.shared).commands.subscribe();
+        let known = timeout(patience, listed.wait_for(Option::is_some)).await.ok()?.ok()?;
+        Some(known.as_ref()?.iter().any(|command| runs_command(text, &command.name)))
+    }
+
     /// The end of the last turn, to go on from there later with `Start::fork_at`. Missing if the agent can't do that.
     pub fn cursor(&self) -> Option<String> {
         lock(&self.shared).cursor.clone()
@@ -216,21 +238,35 @@ impl Session {
     }
 }
 
-/// Waits for the result and throws away what the agent sends until then, except the newest limits of the account.
-async fn only_limits<T>(
+/// What counts of everything that the agent sent before it was ready.
+#[derive(Default)]
+struct Early {
+    limits: Option<Vec<LimitPool>>,
+    /// With the conversation that they are for.
+    commands: Option<(String, Vec<OfferedCommand>)>,
+}
+
+/// Waits for the result and throws away what the agent sends until then, except the newest of what still applies.
+async fn only_the_newest<T>(
     incoming: &mut mpsc::Receiver<Incoming>,
     result: impl Future<Output = T>,
-) -> (T, Option<Vec<LimitPool>>) {
-    let (mut result, mut newest) = (pin!(result), None);
+) -> (T, Early) {
+    let (mut result, mut early) = (pin!(result), Early::default());
     loop {
         tokio::select! {
             biased;
-            Some(message) = incoming.recv() => if let Incoming::Notice { method, params } = message
-                && method == QUOTA
-            {
-                newest = limits(&params).or(newest);
+            Some(message) = incoming.recv() => match message {
+                Incoming::Notice { method, params } if method == QUOTA => {
+                    early.limits = limits(&params).or(early.limits);
+                }
+                Incoming::Notice { method, params } if method == "session/update" => {
+                    let session = params.get("sessionId").and_then(Value::as_str).map(ToOwned::to_owned);
+                    let commands = params.get("update").and_then(commands);
+                    early.commands = session.zip(commands).or(early.commands);
+                }
+                _ => {}
             },
-            result = &mut result => return (result, newest),
+            result = &mut result => return (result, early),
         }
     }
 }

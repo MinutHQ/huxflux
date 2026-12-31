@@ -90,7 +90,7 @@ fn start_turn(folder: &TempDir, text: &str) -> StartTurn {
         handover: false,
         settings: BTreeMap::new(),
         tools: Vec::new(),
-        message: Input { id: EntryId::generate(), text: text.into(), files: Vec::new() },
+        message: Input { id: EntryId::generate(), text: text.into(), files: Vec::new(), command: false },
         limits: Limits::as_you(),
     }
 }
@@ -201,7 +201,7 @@ async fn commands_that_make_no_sense_fail_with_a_reason() {
     let process = Process::start(setup(home.path(), ""));
     let (mut link, _) = Link::greet(&process.runner, 0).await;
     let turn = TurnId::generate();
-    let message = Input { id: EntryId::generate(), text: "hi".into(), files: Vec::new() };
+    let message = Input { id: EntryId::generate(), text: "hi".into(), files: Vec::new(), command: false };
     assert_eq!(link.failure(STOP_TURN, &StopTurn { turn }).await, "turn_not_running");
     assert_eq!(link.failure(SEND_INPUT, &SendInput { turn, message }).await, "turn_not_running");
     assert_eq!(link.failure(START_TURN, &json!({})).await, "invalid_command");

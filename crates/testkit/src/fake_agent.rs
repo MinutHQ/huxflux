@@ -184,7 +184,7 @@ impl Agent {
                 self.cursor("before");
                 match fake_prompt::name(&params["prompt"]) {
                     Some(name) => self.name(&name),
-                    None => self.turn(fake_prompt::script(&params["prompt"])),
+                    None => self.turn(&fake_prompt::script(&params["prompt"])),
                 }
             }
             "_session/steering" => {
@@ -192,6 +192,10 @@ impl Agent {
                 Self::reply(id, &json!({ "outcome": "promptRequired", "reason": "noRunningTurn" }));
             }
             _ => {}
+        }
+        if ["session/new", "session/resume", "session/load"].iter().any(|method| message["method"] == *method)
+        {
+            fake_abilities::list_commands(|quirk| self.has(quirk));
         }
     }
 
@@ -216,9 +220,7 @@ impl Agent {
     /// Steps that never wait. Returns false for any other.
     fn act(&mut self, step: &str, rest: &str) -> bool {
         match step {
-            "subagent" => {
-                Self::update("ses-2", &fake_abilities::words(rest));
-            }
+            "subagent" => Self::update("ses-2", &fake_abilities::words(rest)),
             "flood" => {
                 let count: u32 = rest.parse().unwrap();
                 (0..count).for_each(|_| Self::say("x"));
@@ -227,16 +229,12 @@ impl Agent {
                 let (name, arguments) = rest.split_once(' ').unwrap();
                 Self::say(&fake_tools::call(self.server(), name, arguments));
             }
-            "shell" => {
-                Self::say(&fake_tools::shell(rest));
-            }
+            "shell" => Self::say(&fake_tools::shell(rest)),
             // For a test that looks for it where it should not be.
             "keep-token" => {
                 std::fs::write(rest, fake_tools::token(self.server())).unwrap();
             }
-            "change-mode" => {
-                self.change_mode(rest);
-            }
+            "change-mode" => self.change_mode(rest),
             _ => return fake_abilities::report(step, rest),
         }
         true
@@ -245,8 +243,7 @@ impl Agent {
     fn turn(&mut self, script: &str) {
         for line in script.lines() {
             let (step, rest) = line.split_once(' ').unwrap_or((line, ""));
-            // Real agents have commands that start with a slash.
-            if let Some(fact) = self.fact(step.trim_start_matches('/')) {
+            if let Some(fact) = self.fact(step) {
                 Self::say(&fact);
                 continue;
             }

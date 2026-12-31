@@ -11,6 +11,7 @@ mod cancel_message;
 mod change_harness;
 mod change_repository;
 mod choose_for_worker;
+mod commands;
 mod continue_elsewhere;
 mod copy_agent;
 mod create_agent;

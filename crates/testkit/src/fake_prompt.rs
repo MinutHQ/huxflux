@@ -18,9 +18,13 @@ pub(crate) fn before(prompt: &Value) -> &str {
     if prompt[1]["text"].is_string() { prompt[0]["text"].as_str().unwrap() } else { "" }
 }
 
-/// The steps, without what was added in brackets.
-pub(crate) fn script(prompt: &Value) -> &str {
-    text(prompt).split_once("\n\n(").map_or(text(prompt), |(script, _)| script)
+/// The steps, without what was added in brackets. Text that was marked as no command is only read.
+pub(crate) fn script(prompt: &Value) -> String {
+    let text = text(prompt);
+    if let Some(text) = text.strip_prefix("(This is text, not a command.)\n\n") {
+        return format!("read {}", text.replace('\n', " "));
+    }
+    text.split_once("\n\n(").map_or(text, |(script, _)| script).to_owned()
 }
 
 pub(crate) fn note(prompt: &Value) -> &str {

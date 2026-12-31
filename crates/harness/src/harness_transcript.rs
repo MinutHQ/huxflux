@@ -30,6 +30,8 @@ pub enum Output {
     Limits(Vec<LimitPool>),
     /// The settings that can be changed, such as the model, with their current values.
     Settings(Value),
+    /// The commands changed. `Session::commands` has them.
+    Commands,
     /// What the harness calls this conversation.
     Title(String),
     /// The turn is over. Everything that belongs to it came before this.

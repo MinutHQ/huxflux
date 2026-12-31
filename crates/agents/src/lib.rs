@@ -5,6 +5,9 @@ mod agents_callers;
 mod agents_choices;
 mod agents_choices_http;
 mod agents_choices_store;
+mod agents_commands;
+mod agents_commands_http;
+mod agents_commands_store;
 mod agents_connections;
 mod agents_copies;
 mod agents_copies_store;
@@ -78,6 +81,7 @@ mod commands {
 
 pub use agents_access::{access, reach};
 pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
+pub use agents_commands::{AsCommand, Commands, CommandsFrom, commands};
 pub use agents_connections::{agents_of, go_on_for, tokens_of_connection};
 pub use agents_copies::NewCopy;
 pub use agents_earlier::{EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened};
@@ -199,5 +203,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 17,
         sql: include_str!("../migrations/0017_reading.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 18,
+        sql: include_str!("../migrations/0018_commands.sql"),
     },
 ];

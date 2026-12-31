@@ -11,6 +11,7 @@ use serde_json::Value;
 use utoipa::ToSchema;
 
 use crate::{
+    agents_commands::AsCommand,
     agents_limits::Tokens,
     agents_naming::{NameSource, NamingUse},
     agents_reading::Reading,
@@ -155,6 +156,10 @@ pub struct NewMessage {
     pub files: Vec<NewAttachment>,
     #[serde(default)]
     pub delivery: Delivery,
+    /// By default, `if_known`. An app that shows a list and lets the user choose from it says `always`. A command always
+    /// starts a turn of its own, also with `this_turn`.
+    #[serde(default = "AsCommand::if_known")]
+    pub command: AsCommand,
     /// Sending again with the same key does nothing. Over HTTP, `Idempotency-Key` does this for every command.
     #[serde(skip)]
     pub key: Option<String>,
@@ -214,6 +219,8 @@ pub struct Message {
     /// After `sender:`, it is the name of who wrote it in an earlier version.
     pub about: Option<String>,
     pub text: String,
+    /// The text runs a command of the harness, such as `/review`.
+    pub command: bool,
     pub files: Vec<Attachment>,
     pub state: MessageState,
     pub sent_at_ms: i64,

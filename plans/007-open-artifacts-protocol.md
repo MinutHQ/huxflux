@@ -14,6 +14,8 @@ An open protocol for artifacts made by agents: how one is described, shown, stor
        server and client                                  server and client
 ```
 
+**The exact rules of version 1 are in the [draft](../crates/openartifacts/SPEC.md).** Where they differ from the overview of the API below, the draft counts.
+
 ## Principles
 
 1. **Neutral.** Nothing in it mentions Huxflux, agents' turns or projects.
@@ -177,7 +179,7 @@ JSON Schemas are the source. The types in every language are generated from them
 ## Order
 
 1. Package and hashes, used by Huxflux's own storage from the start.
-2. Core API and push, with the TypeScript package, test suite and example server.
+2. **Next:** the core API and push, with the TypeScript package, test suite and example server. The other system's builders comment on the [draft](../crates/openartifacts/SPEC.md) first.
 3. The general agent system connects. Show, push and pull work in both directions.
 4. Comments and events, then `data`.
 5. Name, licence and publication. Version 1 only after both systems have used it for real work.

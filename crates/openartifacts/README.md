@@ -1,6 +1,6 @@
 # openartifacts
 
-The package of the Open Artifacts protocol, which is described in [007](../../plans/007-open-artifacts-protocol.md): one manifest that names the files of a version. It uses no other crate of ours, so it can move to a repository of its own.
+The package of the Open Artifacts protocol, which is described in [007](../../plans/007-open-artifacts-protocol.md): one manifest that names the files of a version. [SPEC.md](./SPEC.md) is the draft that servers and clients follow. It uses no other crate of ours, so it can move to a repository of its own.
 
 **Public surface**
 
@@ -20,4 +20,4 @@ The package of the Open Artifacts protocol, which is described in [007](../../pl
 
 ## Not here yet
 
-The API between servers, viewers inside a package, and shared data.
+The API of the draft, viewers inside a package, and shared data.

@@ -173,7 +173,7 @@ Huxflux has one user, so it has no teams or roles. Whoever needs those pushes to
 
 ## Publishing and export
 
-**A proposal, except that export and Open Artifacts will be built.** An artifact has one button, Publish, with a list of destinations. None is needed: an artifact always works on the hub.
+**Open Artifacts comes first, then export. The rest is a proposal.** An artifact has one button, Publish, with a list of destinations. None is needed: an artifact always works on the hub.
 
 | Destination | Who can open it | Needs |
 |---|---|---|
@@ -190,12 +190,7 @@ Huxflux has one user, so it has no teams or roles. Whoever needs those pushes to
 
 ## Artifacts of the harness itself
 
-Some harnesses can publish to their maker's servers: Claude Code to claude.ai, and Codex to Sites by OpenAI. Reported from their documentation, not tried.
-
-- **The link is shown as an artifact** in the chat and in the list, with its title and where it lives. It opens at its home, with the user's own sign-in there. Huxflux never uses that sign-in and doesn't copy pages from there.
-- **If the agent published a file from its workspace,** Huxflux keeps a copy of that version, as with its own artifacts. So it can be seen in the app, compared, commented and exported. What only works at its home, such as live data, doesn't work in the copy.
-- **One setting says where agents make artifacts:** in Huxflux, at the harness's maker, or both. Otherwise an agent has two tools for the same thing, which costs tokens and splits the results.
-- **To be tried:** what each adapter tells us about such a tool, and whether it can be switched off for a session.
+Claude Code can publish pages to claude.ai, and Codex to Sites by OpenAI. **Showing those in Huxflux is left out for now.** A link in a chat stays a normal link.
 
 ## Order
 

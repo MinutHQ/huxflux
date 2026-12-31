@@ -21,6 +21,10 @@ The hub sends its own programs along. If it runs on a Mac, set `linux_programs` 
 
 Vercel's image has Claude Code, Codex, OpenCode and Pi. Open a terminal on the machine and sign in with the agent's own command. The sign-in stays with this sandbox until you delete it. Huxflux never reads it. An agent in there can.
 
+## Repositories
+
+Give the profile a credential for the code host, with a token that ends soon and reaches only the needed repositories. Vercel adds it to requests, so remotes must start with `https`. Agents push their work as usual. A stopped sandbox keeps what wasn't pushed, and a deleted one doesn't.
+
 ## What it costs
 
 Vercel charges for the time that a sandbox runs, and for keeping the files of a stopped one. Its packages don't name prices, so look at your plan. To keep it small:
@@ -51,4 +55,4 @@ The Hobby plan allows 45 minutes for one start. Choose fewer there.
 
 ## Not from the client
 
-These parts are guesses: what Vercel answers if a name is taken, whether the first of several fitting hosts counts, how long a sandbox takes to end, and that everything a program started ends with its sandbox.
+These parts are guesses: what Vercel answers if a name is taken, whether the first of several fitting hosts counts, how long a sandbox takes to end, that everything a program started ends with its sandbox, and that programs in there trust the certificate with which Vercel adds credentials.

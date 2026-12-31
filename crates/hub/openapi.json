@@ -10185,6 +10185,7 @@
           "sign_in",
           "usage_limit",
           "tokens_used_up",
+          "sandbox_ends",
           "failed",
           "blocked",
           "repository",

@@ -23,6 +23,8 @@ pub enum Kind {
     UsageLimit,
     /// A project has used up its tokens.
     TokensUsedUp,
+    /// A cloud sandbox stops within minutes, and its agents with it, unless the user gives it more time.
+    SandboxEnds,
     /// An agent's turn failed, and nothing happened since.
     Failed,
     /// Only the user can let a task go on.
@@ -40,13 +42,14 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Approval,
         Self::Question,
         Self::Proposal,
         Self::SignIn,
         Self::UsageLimit,
         Self::TokensUsedUp,
+        Self::SandboxEnds,
         Self::Failed,
         Self::Blocked,
         Self::Repository,
@@ -64,6 +67,7 @@ impl Kind {
             Self::TokensUsedUp => "tokens_used_up",
             Self::SignIn => "sign_in",
             Self::UsageLimit => "usage_limit",
+            Self::SandboxEnds => "sandbox_ends",
             Self::Failed => "failed",
             Self::Blocked => "blocked",
             Self::Repository => "repository",

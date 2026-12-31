@@ -254,3 +254,27 @@ async fn a_plugin_that_kept_failing_waits_until_it_is_on_again() {
     world.run(move |tx| change_plugin(tx, User, &id, &on)).await;
     assert_eq!(world.needs().await, []);
 }
+
+#[tokio::test]
+async fn a_sandbox_that_ends_can_get_more_time() {
+    let world = World::new().await;
+    let id = huxflux_kernel::SandboxId::generate();
+    let machine = world.machine.to_string();
+    let stage = async |stage: &'static str| {
+        let (sql, machine) = (
+            "INSERT INTO sandboxes (id, machine, name, kind, image, is_wanted, is_running, ends_at_ms, stage)
+             VALUES (?1, ?2, 'Box', 'far', 'a', 1, 1, 5, ?3) ON CONFLICT (id) DO UPDATE SET stage = ?3",
+            machine.clone(),
+        );
+        let write = move |tx: &mut huxflux_store::Tx<'_>| {
+            Ok(tx.connection().execute(sql, [&id.to_string(), &machine, stage])?)
+        };
+        world.hub.write(write).await.unwrap();
+        world.needs().await
+    };
+    assert_eq!(stage("usual").await, []);
+    let needs = stage("ending").await;
+    assert_eq!((needs[0].kind, needs[0].title.as_str()), (Kind::SandboxEnds, "Box"));
+    assert_eq!(needs[0].answer_at, Some(format!("/v1/sandboxes/{id}/start")));
+    assert_eq!(stage("over").await, []);
+}

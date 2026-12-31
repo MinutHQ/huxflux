@@ -56,7 +56,7 @@ A named set of limits, chosen per worker or project and used for every choice ex
 2. The proxy with credentials. **Built.**
 3. Local sandbox with Docker. **Built,** for a hub on Linux. The user names the image; there is [an example](../crates/docker/README.md#an-example-image).
 4. Local sandbox with [microsandbox](https://github.com/superradcompany/microsandbox). It becomes the preferred one if it holds up.
-5. Cloud sandboxes. The standard and [Vercel Sandbox](../crates/plugins/examples/vercel/README.md) are **built,** but never ran against the real service. Then Modal, then Kubernetes with [Agent Sandbox](https://github.com/kubernetes-sigs/agent-sandbox). The user will say more about the last one. The standard must fit all three before it is stable.
+5. Cloud sandboxes. The standard and [Vercel Sandbox](../crates/plugins/examples/vercel/README.md) are **built,** but never ran against the real service. Then Modal, [which needs a decision](./004-protocols.md#sandbox-plugins), then Kubernetes with [Agent Sandbox](https://github.com/kubernetes-sigs/agent-sandbox). The user will say more about the last one. The standard must fit all three before it is stable.
 
 ## What the restricted process costs
 

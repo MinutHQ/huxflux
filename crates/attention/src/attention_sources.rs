@@ -7,6 +7,7 @@ use huxflux_policy::waiting_requests;
 use huxflux_projects::waiting_projects;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
 use huxflux_remote::signed_out as relay_signed_out;
+use huxflux_sandboxes::{Stage, sandboxes};
 use huxflux_tasks::{Attention, Filter, tasks};
 use huxflux_tools::{Role, role};
 use rusqlite::Connection;
@@ -16,8 +17,19 @@ use crate::attention_model::{Kind, Need, asked};
 /// Reads what waits for the user. Every need needs a key that no other source uses.
 type Source = fn(&Connection) -> Result<Vec<Need>>;
 
-pub(crate) const SOURCES: &[Source] =
-    &[approvals, questions, usage_limits, failures, work, led_work, sign_ins, relay, plugins, pull_requests];
+pub(crate) const SOURCES: &[Source] = &[
+    approvals,
+    questions,
+    usage_limits,
+    failures,
+    work,
+    led_work,
+    sign_ins,
+    relay,
+    plugins,
+    sandbox_ends,
+    pull_requests,
+];
 
 fn approvals(connection: &Connection) -> Result<Vec<Need>> {
     let need = |request: huxflux_policy::Request| Need {
@@ -196,6 +208,20 @@ fn plugins(connection: &Connection) -> Result<Vec<Need>> {
         )
     };
     Ok(turned_off(connection)?.into_iter().map(need).collect())
+}
+
+fn sandbox_ends(connection: &Connection) -> Result<Vec<Need>> {
+    let ending = sandboxes(connection)?.into_iter().filter(|one| one.stage == Stage::Ending);
+    let need = |one: huxflux_sandboxes::Sandbox| Need {
+        answer_at: Some(format!("/v1/sandboxes/{}/start", one.id)),
+        ..Need::new(
+            Kind::SandboxEnds,
+            format!("sandbox-ends:{}:{}", one.id, one.ends_at_ms.unwrap_or_default()),
+            one.name,
+            "This sandbox stops within ten minutes, and its agents with it. Start it again to give it more time.",
+        )
+    };
+    Ok(ending.map(need).collect())
 }
 
 fn pull_requests(connection: &Connection) -> Result<Vec<Need>> {

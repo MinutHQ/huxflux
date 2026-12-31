@@ -505,6 +505,21 @@ Docker on the user's computer follows the same standard ([sandboxes](../crates/s
 - The cloud account's key stays with the hub and the plugin. It never enters a sandbox.
 - **Git access** is a credential of the profile, which the service adds outside of the sandbox. The hub can't make short-lived ones itself yet. Until then, use a token that ends soon and reaches only the needed repositories.
 
+**Modal fits on paper too,** read from the `api.proto` in its published client. It isn't built, because of two choices for the user:
+
+- **How to talk to it.** Modal offers packages for some languages, and no plain HTTP interface that we found. Below them is gRPC without a promise that it stays the same. So the plugin either contains Modal's package and what that needs, or its own copy of about ten calls that can break with any change at Modal.
+- **How the hub's programs get there.** Modal takes large files through a storage service whose address isn't known before. So the plugin has to be allowed to reach more hosts, or the programs have to be in the image.
+
+| Standard | There |
+|---|---|
+| `start` | `SandboxCreateV2` with the hub's ID as its name, `timeout_secs` for the end, and tags with the hub's mark. The code goes in as a secret that Modal doesn't store |
+| `stop`, `remove` | Both are `SandboxTerminateV2`. The files are gone, so a new start needs a new code |
+| `list` | `SandboxListPage` by tag |
+| Limits | An outbound policy with names and ports. It adds headers outside of the sandbox, like Vercel. It can change while the sandbox runs |
+| Shared logins | A volume. That several sandboxes can write to it at once is from memory |
+
+Before a kind that forgets its files is offered, the hub has to bring unsaved work to a branch first. The standard has the place for it (`save_work`), but nothing behind it.
+
 **Kubernetes with Agent Sandbox fits on paper,** read from its `v1beta1` types:
 
 | Standard | There |

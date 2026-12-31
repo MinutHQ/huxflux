@@ -1,6 +1,6 @@
 # Linked systems and bots in chats
 
-Another agent system can have many people with roles, and bots that work for them, such as one that looks after a person's email and tasks. Its user also uses Huxflux. **A proposal.** Today, such a system can give work to a hub over MCP and A2A with a key. It shows up under the name of the key.
+Another agent system can have many people with roles, and bots that work for them, such as one that looks after a person's email and tasks. Its user also uses Huxflux. **Agreed in outline, not built.** Today, such a system can give work to a hub over MCP and A2A with a key. It shows up under the name of the key.
 
 ## Linking a person
 
@@ -51,6 +51,23 @@ A link can have several bots. Each is a participant with its own name and pictur
 - **What a bot writes is never the user's word.** The worker is told who wrote it.
 - **No endless talks.** After ten messages between a bot and a worker without the user or finished work, the hub stops and asks the user.
 - **The user can mute a bot** in one chat or everywhere. It can't write then, and work that it started goes on.
+
+## Bots that several people use
+
+A bot can be shared in its own system. The user decides for each bot whose words it may bring to this hub:
+
+| Choice | Who can write through it |
+|---|---|
+| **Only me** (default) | The linked person |
+| **People I choose** | Those people as well |
+| **Everyone with access to the bot** | Whoever its own system lets use it, also people added later |
+
+- **The user takes the risk, and is told so before allowing it:** these people can have workers run code on the user's machines, use up the user's subscription, and read what the workers answer. The hub shows what the bot may do in the same place.
+- **The bot's rights are the limit for all of them.** A user who shares a bot can give it fewer rights, such as one repository in a sandbox.
+- **Others stay guests.** They have no account here and see only what the bot sees. The chat shows their name and the bot: "Kim, through Helper".
+- **Their words are never the user's.** They can't approve anything, change settings or invite others. A bot that may answer for the user does this only for the linked person.
+- **The other system says who wrote.** The hub can't check this itself, and refuses a message that doesn't say it.
+- **The user can remove a person or the whole bot at any time,** which counts at once.
 
 ## What is needed
 

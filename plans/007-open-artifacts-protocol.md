@@ -184,7 +184,7 @@ Records always live at the artifact's home and are never part of a version.
 ## Before we publish
 
 1. **Name.** npm's `openartifacts` is taken, and at least four products use the name. We need one that is free.
-2. **Licence: decided.** The specification, schemas, test suite, example server and libraries use Apache 2.0. Huxflux's own licence doesn't change.
+2. **Licence: decided.** The specification, schemas, test suite, example server and libraries use MIT. Huxflux's own licence doesn't change.
 3. **Working with others.** The Agent Artifact Protocol has similar aims and covers one server well. We cover moving artifacts between servers. Combining them may be better than having two, so we should talk to its author before version 1.
 
 The general agent system is written in TypeScript and has no artifacts yet, so it can build on this protocol from the start. Nothing needs to be migrated.

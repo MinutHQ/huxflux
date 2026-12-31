@@ -1,7 +1,7 @@
 use axum::{Extension, Json, extract::State};
 use huxflux_kernel::CredentialId;
 use huxflux_policy::Caller;
-use huxflux_web::{Body, Command, Created, Failed, Id, Reply, Snapshot, Web};
+use huxflux_web::{Command, Created, Failed, Id, Private, Reply, Snapshot, Web};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
@@ -32,7 +32,7 @@ async fn list_credentials(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Cr
 async fn add_credential(
     State(web): State<Web>,
     Extension(caller): Extension<Caller>,
-    Body(new, command): Body<NewCredential>,
+    Private(new, command): Private<NewCredential>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| Ok(Created { id: create_credential(tx, caller, new)? })).await
 }
@@ -44,7 +44,7 @@ async fn change_credential(
     State(web): State<Web>,
     Extension(caller): Extension<Caller>,
     Id(id): Id<CredentialId>,
-    Body(new, command): Body<NewCredential>,
+    Private(new, command): Private<NewCredential>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| update_credential(tx, caller, id, new)).await
 }

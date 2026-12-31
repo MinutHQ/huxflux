@@ -4,7 +4,9 @@
 
 use std::str::FromStr;
 
-use huxflux_agents::{Activity, TurnResult, TurnState, agent, agent_in, tokens_of_project, turn_result};
+use huxflux_agents::{
+    Activity, TurnResult, TurnState, agent, agent_in, tokens_of_project, turn_result, waits_for_secret,
+};
 use huxflux_kernel::{AgentId, ProjectId, Result, TaskId, WorkspaceId};
 use huxflux_policy::waiting_requests;
 use huxflux_protocol::Event;
@@ -150,7 +152,8 @@ fn turn_ended(tx: &mut Tx<'_>, id: AgentId) -> Result<Option<ProjectId>> {
     let worker = agent(connection, id)?;
     // At a usage limit it isn't idle: the user is asked, and then it goes on.
     let has_ended = worker.activity == Activity::Idle && worker.waiting_messages == 0;
-    let asks = waiting_requests(connection)?.iter().any(|request| request.agent == id);
+    let asks = waiting_requests(connection)?.iter().any(|request| request.agent == id)
+        || waits_for_secret(connection, id)?;
     if id == record.leader || !has_ended || asks {
         return Ok(Some(project));
     }

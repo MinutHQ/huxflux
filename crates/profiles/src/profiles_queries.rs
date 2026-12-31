@@ -1,11 +1,13 @@
-use huxflux_kernel::{CredentialId, Error, ProfileId, Result};
+use huxflux_kernel::{CredentialId, Error, MachineId, ProfileId, Result};
 use huxflux_policy::{Scope, Subject};
 use huxflux_protocol::{CredentialHeader, Isolation, Limits, UsedCredential};
 use rusqlite::Connection;
 
 use crate::{
+    profiles_credentials::{Credential, Used},
     profiles_credentials_store,
-    profiles_model::{Access, AccessInfo, Profile, ProfileContent, is_within},
+    profiles_given::GivenTo,
+    profiles_model::{Access, AccessInfo, Profile, ProfileContent, add, is_within},
     profiles_standard::standard,
     profiles_store,
     profiles_words::meaning,
@@ -38,7 +40,7 @@ pub(crate) fn limits(connection: &Connection, access: Access) -> Result<Limits> 
     Ok(Limits { browser: access.browser, ..limits })
 }
 
-pub(crate) fn used(connection: &Connection, content: &ProfileContent) -> Result<Vec<UsedCredential>> {
+pub(crate) fn used(connection: &Connection, content: &ProfileContent) -> Result<Vec<Used>> {
     let used = |id: &CredentialId| profiles_credentials_store::used(connection, *id).transpose();
     content.credentials.iter().filter_map(used).collect()
 }
@@ -55,8 +57,43 @@ pub fn access_of(connection: &Connection, subject: Subject) -> Result<Access> {
     Ok(Access::default())
 }
 
+/// Also what the user gave it besides its profile.
 pub fn limits_of(connection: &Connection, subject: Subject) -> Result<Limits> {
-    limits(connection, access_of(connection, subject)?)
+    let limits = limits(connection, access_of(connection, subject)?)?;
+    with_given(connection, limits, &those_of(subject))
+}
+
+/// The same on a machine. In a sandbox, it also has what all who work there have.
+pub fn limits_on(connection: &Connection, subject: Subject, machine: MachineId) -> Result<Limits> {
+    with_given(connection, limits_of(connection, subject)?, &[GivenTo::Machine(machine)])
+}
+
+/// The widest first. If two are for the same place, the last one counts.
+fn those_of(subject: Subject) -> Vec<GivenTo> {
+    let project = subject.project.map(GivenTo::Project);
+    [Some(GivenTo::Everyone), project, Some(GivenTo::Agent(subject.agent))].into_iter().flatten().collect()
+}
+
+fn with_given(connection: &Connection, mut limits: Limits, to: &[GivenTo]) -> Result<Limits> {
+    for to in to {
+        for id in profiles_credentials_store::given(connection, *to)? {
+            if let Some(used) = profiles_credentials_store::used(connection, id)? {
+                add(&mut limits, used);
+            }
+        }
+    }
+    Ok(limits)
+}
+
+/// What a sandbox gets besides its profile. Has to be added outside of it.
+pub fn given_on(connection: &Connection, machine: MachineId) -> Result<Vec<UsedCredential>> {
+    let to = [GivenTo::Everyone, GivenTo::Machine(machine)];
+    let limits = Limits { isolation: Isolation::LocalSandbox, ..Limits::default() };
+    Ok(with_given(connection, limits, &to)?.credentials)
+}
+
+pub fn credential(connection: &Connection, id: CredentialId) -> Result<Credential> {
+    profiles_credentials_store::credential(connection, id)
 }
 
 /// What a sandbox with this profile can reach, whoever works in it. An error if the profile is gone.
@@ -76,7 +113,13 @@ pub fn access_in(connection: &Connection, scope: Scope, subject: Option<Subject>
         (None, Some(subject)) => access_of(connection, subject)?,
         (None, None) => profiles_store::access(connection, Scope::Default)?.unwrap_or_default(),
     };
-    Ok(AccessInfo { chosen, applies, meaning: meaning(&limits(connection, applies)?) })
+    let to = match (scope, subject) {
+        (_, Some(subject)) => those_of(subject),
+        (Scope::Project(project), None) => vec![GivenTo::Everyone, GivenTo::Project(project)],
+        _ => vec![GivenTo::Everyone],
+    };
+    let limits = with_given(connection, limits(connection, applies)?, &to)?;
+    Ok(AccessInfo { chosen, applies, meaning: meaning(&limits) })
 }
 
 /// The secret, ready to be sent. Only for the machine whose agent uses it.

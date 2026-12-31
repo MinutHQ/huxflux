@@ -51,6 +51,18 @@ A named set of limits, chosen per worker or project and used for every choice ex
 - **To test:** several running agents that share one folder, and the macOS Keychain from a restricted process.
 - **To ask Anthropic before release,** together with the question about subscriptions.
 
+**Agents ask for what is missing. Built.** For plain information, such as an email address, an agent asks a normal question. For a secret, it says what it needs, for which host and why. This appears in "Needs you", and the user answers in a form. The secret goes from there to the hub and is added from outside. The agent hears only that it is ready. The user decides about the hosts and who can use it: this worker, its project or everything. In a sandbox, it is everyone who works there.
+
+| Where the agent runs | What the user can give |
+|---|---|
+| On the machine, with limits | Both kinds. Huxflux on that machine adds the secret. |
+| On the machine, without limits | Only a secret that the agent can read. Nothing is between it and the network. |
+| Sandbox | Both kinds, if this kind of sandbox can add it from outside. Docker and Vercel can. |
+
+A secret that a program has to read, such as a database password, is a choice of its own. The app says that the agent can read it.
+
+Huxflux doesn't type a website's login into the agent's browser. The agent could read it there. The user can take over the browser and sign in.
+
 ## Order
 
 1. Restricted process on Linux and macOS, with profiles for folders and network. **Built.** The macOS part has never run.

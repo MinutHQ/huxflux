@@ -2,7 +2,7 @@
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use huxflux_kernel::{CredentialId, Error, Result, check_name};
-use huxflux_protocol::{CredentialHeader, Host, UsedCredential};
+use huxflux_protocol::{CredentialHeader, Host, ReadableSecret, UsedCredential};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -44,7 +44,22 @@ pub enum SentAs {
     Password { user: String },
     /// A header of its own, such as `X-Api-Key`.
     Header { name: String },
+    /// Huxflux doesn't send it. The agent's programs read it from this variable, so the agent can read it too. It has
+    /// no hosts, and works also without limits.
+    Variable { name: String },
 }
+
+/// How an agent has it.
+pub(crate) enum Used {
+    Hidden(UsedCredential),
+    Readable(ReadableSecret),
+}
+
+/// They decide which programs run or whom those trust.
+const NOT_FOR_SECRETS: [&str; 9] =
+    ["PATH", "HOME", "SHELL", "USER", "IFS", "ENV", "BASH_ENV", "PYTHONPATH", "PERL5LIB"];
+const NOT_IN_SECRETS: [&str; 10] =
+    ["LD_", "DYLD_", "HUX", "SSL_", "PROXY", "COMMAND", "CONFIG", "OPTIONS", "ASKPASS", "EDITOR"];
 
 #[derive(Clone, Deserialize, ToSchema)]
 pub struct NewCredential {
@@ -55,10 +70,14 @@ pub struct NewCredential {
 }
 
 impl CredentialContent {
-    pub(crate) fn checked(self) -> Result<Self> {
+    pub fn checked(self) -> Result<Self> {
         let refused = |why: &str| Err(Error::invalid("invalid_credential", why));
         let name = check_name(&self.name)?.to_owned();
-        if self.hosts.is_empty() || self.hosts.len() > MOST_HOSTS {
+        let is_readable = matches!(self.sent_as, SentAs::Variable { .. });
+        if is_readable && !(self.hosts.is_empty() && self.variables.is_empty()) {
+            return refused("A secret that programs read is sent nowhere by Huxflux, so it has no hosts.");
+        }
+        if !is_readable && self.hosts.is_empty() || self.hosts.len() > MOST_HOSTS {
             return refused("Say for which hosts it is, at most 50.");
         }
         let is_plain = |text: &str| {
@@ -74,6 +93,9 @@ impl CredentialContent {
             }
             SentAs::Password { user } if user.contains(':') || !is_visible(user) => {
                 return refused("This can't be a user name.");
+            }
+            SentAs::Variable { name } if !is_plain(name) || !is_harmless(name) => {
+                return refused("Use another name for the variable, such as DB_PASSWORD.");
             }
             _ => {}
         }
@@ -95,13 +117,25 @@ impl CredentialContent {
             SentAs::Header { name } => {
                 CredentialHeader { name: name.to_ascii_lowercase(), value: secret.to_owned() }
             }
+            SentAs::Variable { name } => CredentialHeader { name: name.clone(), value: secret.to_owned() },
         }
     }
 
-    pub(crate) fn used(self, id: CredentialId, version: u32) -> UsedCredential {
-        let Self { name, hosts, variables, .. } = self;
-        UsedCredential { id, version, name, hosts, variables }
+    pub(crate) fn used(self, id: CredentialId, version: u32) -> Used {
+        let Self { name, hosts, variables, sent_as } = self;
+        if let SentAs::Variable { name: variable } = sent_as {
+            return Used::Readable(ReadableSecret { id, version, name, variable });
+        }
+        Used::Hidden(UsedCredential { id, version, name, hosts, variables })
     }
+}
+
+fn is_harmless(variable: &str) -> bool {
+    let name = variable.to_ascii_uppercase();
+    !name.contains('-')
+        && !name.starts_with(|c: char| c.is_ascii_digit())
+        && !NOT_FOR_SECRETS.contains(&name.as_str())
+        && !NOT_IN_SECRETS.iter().any(|part| name.contains(part))
 }
 
 pub(crate) fn check_secret(secret: &str) -> Result<&str> {
@@ -138,6 +172,20 @@ mod tests {
             assert_eq!((header.name.as_str(), header.value.as_str()), (name, value));
             assert!(!format!("{header:?}").contains(value));
         }
+    }
+
+    #[test]
+    fn a_secret_for_programs_has_a_harmless_variable_and_no_hosts() {
+        let inside = |name: &str| {
+            let sent_as = SentAs::Variable { name: name.into() };
+            CredentialContent { name: "A".into(), hosts: Vec::new(), sent_as, variables: Vec::new() }
+        };
+        assert_eq!(inside("DB_PASSWORD").checked().unwrap().header("x").name, "DB_PASSWORD");
+        for name in ["PATH", "path", "LD_PRELOAD", "HUXFLUX_HOME", "https_proxy", "A-B", "1A", "", "A=B"] {
+            assert_eq!(inside(name).checked().unwrap_err().code(), "invalid_credential", "{name}");
+        }
+        let hosts = vec!["a.dev".parse().unwrap()];
+        assert!(CredentialContent { hosts, ..inside("DB_PASSWORD") }.checked().is_err());
     }
 
     #[test]

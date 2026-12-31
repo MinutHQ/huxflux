@@ -37,7 +37,8 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 - **It has one profile for all who work in it.** An agent that may reach less than the sandbox can't work there. This is checked when it is made and at every turn. Folders don't count, because none of the user's are in it.
 - **A changed profile applies at once,** without ending what runs. Only names of new credentials appear at the next start.
 - **When limits can't be applied, nothing can be reached.** Without its profile, a sandbox is stopped. It never gets another one instead.
-- **Credentials never get in.** The hub's proxy adds them. The runner inside is refused if it asks for one.
+- **Credentials never get in.** The hub's proxy adds them. The runner inside is refused if it asks for one, except for a secret that the user gave for programs to read.
+- What the user gives everyone, or all who work in this sandbox, is added while it runs. If its kind can't add it from outside, it is left out.
 
 **What is lost**
 

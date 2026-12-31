@@ -69,6 +69,24 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Body<T> {
     }
 }
 
+/// A command with something secret in it. An error never repeats what was sent.
+pub struct Private<T>(pub T, pub Command);
+
+impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Private<T> {
+    type Rejection = Failed;
+
+    async fn from_request(request: Request, state: &S) -> Result<Self, Failed> {
+        let (command, bytes) = receive(request, state).await?;
+        let content = serde_json::from_slice(&bytes).map_err(|_| {
+            Error::invalid(
+                "invalid_body",
+                "The content is wrong. Details are left out, because it can be secret.",
+            )
+        })?;
+        Ok(Self(content, command))
+    }
+}
+
 /// Saves the reply in the same transaction as the change, so a crash can't separate them.
 pub(crate) fn once<T: Serialize>(
     tx: &mut Tx<'_>,

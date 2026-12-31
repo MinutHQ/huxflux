@@ -242,6 +242,7 @@ fn own_tools(live: &Live, files: &Files) -> Vec<Box<dyn Tool>> {
     let mut tools = huxflux_tasks::tools(huxflux_projects::may_start);
     tools.extend(huxflux_artifacts::tools(live, files));
     tools.extend(huxflux_projects::tools());
+    tools.extend(huxflux_agents::tools());
     tools
 }
 

@@ -1,7 +1,7 @@
 //! What a kind of sandbox can hold, and what the user hears about the rest.
 
 use huxflux_kernel::{Error, Result};
-use huxflux_protocol::{Ability, Limits, Network};
+use huxflux_protocol::{Ability, Limits, Network, UsedCredential};
 
 use crate::sandboxes_kind::Abilities;
 
@@ -72,6 +72,14 @@ impl Abilities {
             );
         }
         Ok(())
+    }
+
+    /// The same for a credential that the user gives those who work there.
+    pub(crate) fn check_given(&self, title: &str, used: &UsedCredential) -> Result<()> {
+        let is_chosen = self.can(Ability::ChosenHosts);
+        let network = if is_chosen { Network::Hosts(used.hosts.clone()) } else { Network::Everything };
+        let credentials = vec![used.clone()];
+        self.check(title, &Limits { isolation: self.isolation, network, credentials, ..Limits::default() })
     }
 
     pub(crate) fn missing(&self) -> Vec<String> {

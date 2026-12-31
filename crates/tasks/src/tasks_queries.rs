@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use huxflux_agents::{agent, is_active};
+use huxflux_agents::{agent, is_active, waiting_secrets};
 use huxflux_kernel::{AgentId, Link, ProjectId, RepositoryId, Result, TaskId, WorkspaceId};
 use huxflux_policy::waiting_requests;
 use huxflux_workspaces::workspace;
@@ -98,9 +98,11 @@ pub fn passed_gates(connection: &Connection, workspace: WorkspaceId, revision: &
     Ok(results.into_iter().filter(|(_, passed)| *passed).map(|(name, _)| name).collect())
 }
 
-/// Agents that wait for the user's permission.
+/// Agents that wait for the user's permission, or for something secret.
 pub(crate) fn asking(connection: &Connection) -> Result<BTreeSet<AgentId>> {
-    Ok(waiting_requests(connection)?.into_iter().map(|request| request.agent).collect())
+    let permissions = waiting_requests(connection)?.into_iter().map(|request| request.agent);
+    let secrets = waiting_secrets(connection)?.into_iter().map(|request| request.agent);
+    Ok(permissions.chain(secrets).collect())
 }
 
 pub(crate) fn describe(

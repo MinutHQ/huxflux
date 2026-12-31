@@ -1,6 +1,6 @@
 //! When the user should look at what a project has done. Only the user closes it.
 
-use huxflux_agents::{Activity, TurnState, agent, busy_workers, turn_result};
+use huxflux_agents::{Activity, TurnState, agent, busy_workers, turn_result, waiting_secrets};
 use huxflux_kernel::Result;
 use huxflux_policy::waiting_requests;
 use huxflux_store::Tx;
@@ -70,6 +70,7 @@ fn look(connection: &Connection, project: &ProjectRecord) -> Result<Now> {
         && busy_workers(connection, id)?.is_empty()
         && !projects_store::unsent_news(connection, id)?.iter().any(|news| news.urgency.wakes())
         && !waiting_requests(connection)?.iter().any(|request| request.project == Some(id))
+        && !waiting_secrets(connection)?.iter().any(|request| request.project == Some(id))
         && has_reported(connection, project)?;
     Ok(Now { has_work, is_over })
 }

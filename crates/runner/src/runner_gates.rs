@@ -21,6 +21,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     runner_commands::{Tools, lock},
+    runner_files::readable,
     runner_limits::{Spot, replaced},
     runner_lines::Followed,
 };
@@ -74,6 +75,7 @@ async fn check(tools: &Tools, of: &Followed, gates: &[CommandGate], limits: &Lim
         return Ok(GatesDone { revision, unfit: Some(Unfit::Unsaved), results: Vec::new() });
     }
     let mut results = Vec::new();
+    let secrets = readable(&tools.setup, limits).await?;
     for gate in gates {
         let place = Spot {
             name: &of.id.to_string(),
@@ -83,7 +85,8 @@ async fn check(tools: &Tools, of: &Followed, gates: &[CommandGate], limits: &Lim
         };
         // Kept until the command has ended.
         let limited = tools.limit_command(limits, place, &gate.command).await?;
-        let command = limited.as_ref().map_or_else(|| shell(&gate.command), started);
+        let mut command = limited.as_ref().map_or_else(|| shell(&gate.command), started);
+        command.envs(&secrets);
         let result = run(command, &of.workspace.folder, gate).await?;
         if let Some(path) = limited.as_ref().and_then(Ready::replaced) {
             return Err(replaced(&path));

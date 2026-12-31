@@ -11,7 +11,7 @@ use tokio::{fs, sync::mpsc};
 
 use crate::{
     runner_commands::Tools,
-    runner_files::files_folder,
+    runner_files::{files_folder, readable},
     runner_hux::{BROWSER_HINT, HINT, Socket},
     runner_limits::{Spot, replaced},
     runner_pages::{Browser, pages},
@@ -79,6 +79,7 @@ impl Program {
         let is_limited = start.limits.isolation == Isolation::Restricted;
         let who = Who::Agent(start.agent);
         let started = tools.processes.starting(Starter { workspace: start.workspace, who }, is_limited);
+        harness.environment.extend(readable(&tools.setup, &start.limits).await?);
         harness.environment.extend([started.mark.clone()].map(|(name, value)| (name.into(), value)));
         let (mut launch, mut connections) = (None, None);
         if let Some(limited) = tools.limit_harness(&harness, &start.limits, place, server.clone()).await? {
@@ -89,14 +90,12 @@ impl Program {
             (launch, server, connections) = (Some(limited.launch), limited.tools, Some(limited.keep));
         }
         let more_folders = vec![files];
-        let session = start.session.clone();
-        let fork_at = start.fork_at.clone();
         let process = Some(Arc::clone(&started.process));
         let options = Start {
             folder,
             more_folders,
-            session,
-            fork_at,
+            session: start.session.clone(),
+            fork_at: start.fork_at.clone(),
             tools: server,
             for_question: false,
             launch,

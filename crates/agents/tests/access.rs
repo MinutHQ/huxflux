@@ -8,7 +8,7 @@ use huxflux_kernel::SandboxId;
 use huxflux_policy::{Attempted, Caller, Scope};
 use huxflux_profiles::{
     Access, CredentialContent, NewCredential, ProfileContent, SentAs, create_credential, create_profile,
-    set_access, update_profile,
+    set_access, update_credential, update_profile,
 };
 use huxflux_protocol::{
     ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network, START_TURN, StartTurn,
@@ -104,6 +104,7 @@ async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
     let hosts = vec!["api.example.com".parse().unwrap()];
     let content =
         CredentialContent { name: "A".into(), hosts, sent_as: SentAs::Bearer, variables: Vec::new() };
+    let hidden = content.clone();
     let new = NewCredential { content, secret: Some("s3cret".into()) };
     let id = hub.write(move |tx| create_credential(tx, Caller::User, new)).await.unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -139,6 +140,13 @@ async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
     .await
     .unwrap();
     assert_eq!(get(&token).await.0, 403);
+    let sent_as = SentAs::Variable { name: "DB_PASSWORD".into() };
+    let readable = CredentialContent { hosts: Vec::new(), sent_as, ..hidden.clone() };
+    for (content, status) in [(readable, 200), (hidden, 403)] {
+        let new = NewCredential { content, secret: None };
+        hub.write(move |tx| update_credential(tx, Caller::User, id, new)).await.unwrap();
+        assert_eq!(get(&token).await.0, status, "only what programs are meant to read gets in");
+    }
     hub.write(|tx| Ok(tx.connection().execute("DELETE FROM sandboxes", [])?)).await.unwrap();
     assert_eq!(get(&token).await.0, 200);
 
@@ -158,7 +166,7 @@ async fn an_agent_works_in_a_sandbox_only_while_that_can_not_reach_more() {
     let content = |network| ProfileContent { name: "A".into(), network, ..ProfileContent::default() };
     let nothing = content(Network::Nothing);
     let profile = hub.write(move |tx| create_profile(tx, Caller::User, nothing)).await.unwrap();
-    let kinds = Kinds::new(vec![Arc::new(NoKind)]);
+    let kinds = Kinds::new(vec![Arc::new(NoKind(Abilities::local()))]);
     let new = NewSandbox {
         name: "Box".into(),
         kind: "none".into(),
@@ -191,12 +199,12 @@ async fn an_agent_works_in_a_sandbox_only_while_that_can_not_reach_more() {
     assert_eq!(refused.code(), "sandbox_reaches_more");
 }
 
-struct NoKind;
+pub(crate) struct NoKind(pub(crate) Abilities);
 
 #[async_trait::async_trait]
 impl SandboxKind for NoKind {
     fn abilities(&self) -> Abilities {
-        Abilities::local()
+        self.0.clone()
     }
 
     fn name(&self) -> &'static str {

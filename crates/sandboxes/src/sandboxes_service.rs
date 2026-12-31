@@ -26,7 +26,7 @@ const STIRS: [&str; 2] = ["machine.command_queued", "machine.connected"];
 /// While there should be none at a cloud service.
 const LOOK_SELDOM: Duration = Duration::from_mins(10);
 /// Events after which something else may be wanted. Its own, such as `sandbox.checked`, aren't.
-const NUDGES: [&str; 10] = [
+const NUDGES: [&str; 12] = [
     "sandbox.created",
     "sandbox.changed",
     "sandbox.leaving",
@@ -35,6 +35,8 @@ const NUDGES: [&str; 10] = [
     "sandbox.waking",
     "profile.changed",
     "credential.changed",
+    "credential.given",
+    "credential.removed",
     "machine.removed",
     "remote.changed",
 ];

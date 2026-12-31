@@ -22,7 +22,18 @@ pub struct UsedCredential {
     pub variables: Vec<String>,
 }
 
+/// A secret that an agent's programs get in a variable. The machine asks for it like for a header.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadableSecret {
+    pub id: CredentialId,
+    /// Changes with every change, so that programs with the old one are replaced.
+    pub version: u32,
+    pub name: String,
+    pub variable: String,
+}
+
 /// What to add to a request. A machine asks for it with `GET /v1/credentials/{id}/header`, and keeps it only in memory.
+/// For a readable secret, `name` is the variable.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CredentialHeader {
     pub name: String,

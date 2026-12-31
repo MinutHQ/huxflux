@@ -7,6 +7,12 @@ const SHOWN: usize = 5;
 
 pub(crate) fn meaning(limits: &Limits) -> Vec<String> {
     let mut meaning = without_browser(limits);
+    for secret in &limits.readable {
+        meaning.push(format!(
+            "Its programs read {} from {}, so it can read that too.",
+            secret.name, secret.variable
+        ));
+    }
     if limits.browser {
         let text =
             "It can open web pages in a browser of its own on its machine, without any of your logins.";
@@ -90,6 +96,7 @@ mod tests {
             change: folders(2),
             network,
             credentials,
+            readable: Vec::new(),
             browser: true,
         };
         let text = meaning(&limits).join(" ");

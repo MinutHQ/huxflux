@@ -15,6 +15,8 @@ pub enum Kind {
     Approval,
     /// An agent asks something.
     Question,
+    /// An agent needs a password or key. Only the form for it takes one, never a message.
+    Secret,
     /// A leader proposes a project or other limits.
     Proposal,
     /// Something needs the user to sign in again.
@@ -44,9 +46,10 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Approval,
         Self::Question,
+        Self::Secret,
         Self::Proposal,
         Self::SignIn,
         Self::UsageLimit,
@@ -66,6 +69,7 @@ impl Kind {
         match self {
             Self::Approval => "approval",
             Self::Question => "question",
+            Self::Secret => "secret",
             Self::Proposal => "proposal",
             Self::TokensUsedUp => "tokens_used_up",
             Self::SignIn => "sign_in",

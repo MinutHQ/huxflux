@@ -1,5 +1,5 @@
 use huxflux_access::rights;
-use huxflux_agents::{Work, WorkState, open_questions, tokens_of_connection, work_for};
+use huxflux_agents::{Work, WorkState, open_questions, tokens_of_connection, waits_for_secret, work_for};
 use huxflux_kernel::{ConnectionId, ErrorKind, OutsideRequestId, Result, TaskId, TurnId};
 use huxflux_policy::waiting_requests;
 use huxflux_projects::{ProjectState, project};
@@ -148,6 +148,8 @@ fn with_questions(
     });
     if let Some(permission) = permission {
         (waits_for, needs_user) = (Some(format!("The user has to allow this: {}", permission.summary)), true);
+    } else if waits_for_secret(connection, request.agent)? {
+        (waits_for, needs_user) = (Some("The user has to give the agent something secret.".into()), true);
     } else if is_for_user {
         (waits_for, needs_user) = (Some("The user has to allow what the agent wants to do.".into()), true);
     } else if let Some(rights) = rights

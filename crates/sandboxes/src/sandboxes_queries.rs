@@ -1,11 +1,11 @@
 use huxflux_kernel::{Error, MachineId, Result, SandboxId};
-use huxflux_profiles::{credential_header, limits_of_sandbox, may_work_in};
-use huxflux_protocol::Limits;
+use huxflux_profiles::{credential_header, given_on, limits_of_sandbox, may_work_in};
+use huxflux_protocol::{Ability, Limits, UsedCredential};
 use huxflux_store::{NewEvent, Tx};
 use rusqlite::Connection;
 
 use crate::{
-    sandboxes_kind::{Blueprint, SandboxKind},
+    sandboxes_kind::{Blueprint, Kinds, SandboxKind},
     sandboxes_model::{Sandbox, Stage, Unknown},
     sandboxes_store, sandboxes_unknown_store,
 };
@@ -29,6 +29,25 @@ pub fn unknown_sandboxes(connection: &Connection) -> Result<Vec<Unknown>> {
 
 pub fn is_sandbox(connection: &Connection, machine: MachineId) -> Result<bool> {
     Ok(sandboxes_store::on_machine(connection, machine)?.is_some())
+}
+
+/// Whether credentials can be added outside of this sandbox. `None` if this machine isn't one.
+pub fn hides_credentials(connection: &Connection, kinds: &Kinds, machine: MachineId) -> Result<Option<bool>> {
+    let Some(sandbox) = sandboxes_store::on_machine(connection, machine)? else { return Ok(None) };
+    let kind = kinds.find(&sandbox.kind);
+    Ok(Some(kind.is_ok_and(|kind| kind.abilities().can(Ability::HiddenCredentials))))
+}
+
+/// Whether this machine can use a credential for these hosts. If it is no sandbox, its own runner sees to that.
+pub fn check_credential(
+    connection: &Connection,
+    kinds: &Kinds,
+    machine: MachineId,
+    used: &UsedCredential,
+) -> Result<()> {
+    let Some(sandbox) = sandboxes_store::on_machine(connection, machine)? else { return Ok(()) };
+    let kind = kinds.find(&sandbox.kind)?;
+    kind.abilities().check_given(kind.title(), used)
 }
 
 /// A sandbox has the same limits for all who work in it, so an agent that may reach less can't work there.
@@ -56,11 +75,17 @@ pub(crate) fn blueprint(
     kind: &dyn SandboxKind,
     sandbox: Sandbox,
 ) -> Result<Blueprint> {
-    let limits = limits_of_sandbox(connection, sandbox.profile, kind.abilities().isolation)?;
+    let mut limits = limits_of_sandbox(connection, sandbox.profile, kind.abilities().isolation)?;
     // The profile can have changed since the sandbox was made.
     kind.abilities().check(kind.title(), &limits)?;
-    let with_header =
-        |used: &huxflux_protocol::UsedCredential| Ok((used.clone(), credential_header(connection, used.id)?));
+    for used in given_on(connection, sandbox.machine)? {
+        // What this kind can't hold is left out. An error would stop the sandbox, and whoever gave it was told.
+        let fits = kind.abilities().check_given(kind.title(), &used).is_ok();
+        if fits && !limits.credentials.iter().any(|one| one.id == used.id) {
+            limits.credentials.push(used);
+        }
+    }
+    let with_header = |used: &UsedCredential| Ok((used.clone(), credential_header(connection, used.id)?));
     let credentials = limits.credentials.iter().map(with_header).collect::<Result<_>>()?;
     let Sandbox { id, name, image, ends_at_ms, .. } = sandbox;
     Ok(Blueprint { id, name, image, limits, credentials, token: None, home: None, ends_at_ms })

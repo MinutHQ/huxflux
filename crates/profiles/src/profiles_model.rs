@@ -3,9 +3,11 @@
 use std::path::Path;
 
 use huxflux_kernel::{CredentialId, Error, ProfileId, Result, check_name};
-use huxflux_protocol::{Host, Isolation, Limits, Network, UsedCredential};
+use huxflux_protocol::{Host, Isolation, Limits, Network};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+
+use crate::profiles_credentials::Used;
 
 const MOST_ENTRIES: usize = 500;
 
@@ -78,9 +80,30 @@ impl ProfileContent {
         Ok(Self { name, ..self })
     }
 
-    pub(crate) fn limits(&self, isolation: Isolation, credentials: Vec<UsedCredential>) -> Limits {
+    pub(crate) fn limits(&self, isolation: Isolation, credentials: Vec<Used>) -> Limits {
         let Self { read, change, network, .. } = self.clone();
-        Limits { isolation, read, change, network, credentials, browser: false }
+        let mut limits = Limits { isolation, read, change, network, ..Limits::default() };
+        for used in credentials {
+            add(&mut limits, used);
+        }
+        limits
+    }
+}
+
+/// Without limits, nothing could hide a credential, so only readable ones are added.
+pub(crate) fn add(limits: &mut Limits, used: Used) {
+    match used {
+        Used::Hidden(used) => {
+            if limits.isolation != Isolation::AsYou && !limits.credentials.iter().any(|one| one.id == used.id)
+            {
+                limits.credentials.push(used);
+            }
+        }
+        Used::Readable(secret) => {
+            if !limits.readable.iter().any(|one| one.id == secret.id) {
+                limits.readable.push(secret);
+            }
+        }
     }
 }
 
@@ -118,6 +141,7 @@ pub(crate) fn is_within(limits: &Limits, others: &Limits) -> bool {
         && limits.change.iter().all(|folder| is_in(folder, &others.change))
         && reaches_no_more(&limits.network, &others.network)
         && limits.credentials.iter().all(|used| others.credentials.iter().any(|other| other.id == used.id))
+        && limits.readable.iter().all(|secret| others.readable.iter().any(|other| other.id == secret.id))
 }
 
 fn reaches_no_more(network: &Network, other: &Network) -> bool {
@@ -135,6 +159,8 @@ fn reaches_no_more(network: &Network, other: &Network) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use huxflux_protocol::UsedCredential;
+
     use super::*;
 
     fn limits(isolation: Isolation, read: &[&str], change: &[&str], hosts: Option<&[&str]>) -> Limits {

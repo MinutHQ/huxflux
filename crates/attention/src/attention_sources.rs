@@ -3,6 +3,7 @@
 use huxflux_access::connections;
 use huxflux_agents::{
     LastTurn, TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions, tokens_of_connection,
+    waiting_secrets,
 };
 use huxflux_kernel::Result;
 use huxflux_plugins::turned_off;
@@ -26,6 +27,7 @@ type Source = fn(&Connection) -> Result<Vec<Need>>;
 pub(crate) const SOURCES: &[Source] = &[
     approvals,
     questions,
+    secrets,
     usage_limits,
     failures,
     work,
@@ -59,6 +61,16 @@ fn questions(connection: &Connection) -> Result<Vec<Need>> {
         }));
     }
     Ok(needs)
+}
+
+fn secrets(connection: &Connection) -> Result<Vec<Need>> {
+    let need = |request: huxflux_agents::SecretRequest| Need {
+        agent: Some(request.agent),
+        project: request.project,
+        answer_at: Some(format!("/v1/secret-requests/{}/answer", request.id)),
+        ..Need::new(Kind::Secret, request.id.to_string(), "", request.wanted.summary())
+    };
+    Ok(waiting_secrets(connection)?.into_iter().map(need).collect())
 }
 
 fn usage_limits(connection: &Connection) -> Result<Vec<Need>> {

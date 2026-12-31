@@ -179,3 +179,15 @@ async fn a_leader_picks_a_repository_from_the_short_list() {
     let task = load(&hub, id).await.task;
     assert_eq!((task.repository, task.repository_choice), (Some(api), None), "not a choice of the user");
 }
+
+#[tokio::test]
+async fn a_worker_that_needs_a_secret_waits_for_the_user() {
+    let hub = hub();
+    let id = create(&hub, titled("Deploy")).await;
+    let player = Player::on(&hub, id).await;
+    let caller = as_agent(player.agent);
+    let wanted = json!({ "what": "Token", "why": "To deploy", "hosts": ["a.dev"] });
+    hub.write(move |tx| huxflux_agents::tools().remove(0).call(tx, caller, wanted).map(drop)).await.unwrap();
+    let waiting = load(&hub, id).await.task.needs_attention;
+    assert_eq!(waiting, Some(huxflux_tasks::Attention::Approval));
+}

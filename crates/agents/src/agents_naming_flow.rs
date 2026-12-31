@@ -59,7 +59,7 @@ fn ask(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message, reply: Option<&s
         model: naming.model,
         text: question(&agent.name, &text, reply),
         // It only has to answer.
-        limits: Limits { credentials: Vec::new(), ..reach(tx.connection(), agent.id)? },
+        limits: Limits { credentials: Vec::new(), readable: Vec::new(), ..reach(tx.connection(), agent.id)? },
     };
     let command = send_command(tx, agent.machine, ASK, serde_json::to_value(question)?)?;
     agents_naming_store::add_request(tx.connection(), agent.id, command)

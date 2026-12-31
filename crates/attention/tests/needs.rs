@@ -343,3 +343,15 @@ async fn reading_a_chat_answers_nothing() {
     let kinds: Vec<_> = world.needs().await.into_iter().map(|need| need.kind).collect();
     assert_eq!(kinds, [Kind::Question, Kind::Failed]);
 }
+
+#[tokio::test]
+async fn a_secret_that_an_agent_needs_waits_for_the_user() {
+    let mut world = World::new().await;
+    let ann = world.worker("ann").await;
+    let wanted = json!({ "what": "Token", "why": "To deploy", "hosts": ["a.dev"] });
+    let caller = Caller::Agent(Subject { agent: ann, project: None });
+    world.run(move |tx| huxflux_agents::tools().remove(0).call(tx, caller, wanted).map(drop)).await;
+    assert_eq!(world.listed().await, one(Kind::Secret, "ann", "It asks for a secret for a.dev: Token"));
+    let need = world.needs().await.remove(0);
+    assert_eq!(need.answer_at, Some(format!("/v1/secret-requests/{}/answer", need.key)));
+}

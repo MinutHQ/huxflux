@@ -5,7 +5,7 @@ mod web_error;
 mod web_input;
 mod web_state;
 
-pub use web_command::{Body, Command, Sender, forget_replies};
+pub use web_command::{Body, Command, Private, Sender, forget_replies};
 pub use web_error::{Failed, Problem, ProblemDetails};
 pub use web_input::{Id, Query};
 pub use web_state::{Created, Reply, Snapshot, Web};

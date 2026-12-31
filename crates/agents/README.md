@@ -13,6 +13,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `cancel_message` | Takes a message out of the queue |
 | `stop_agent` | Ends the current turn, or gives up what a usage limit interrupted |
 | `answer_question` | The user's answer to a question from the agent |
+| `answer_secret`, `waiting_secrets`, `waits_for_secret` | The user's answer to an agent that asks for a password or key, and who waits for one |
 | `answer_approval` | Allows or refuses what an agent asked permission for, and tells the agent |
 | `fetch_file` | Gets a file from the agent's machine for the user, without asking the agent |
 | `tell_agent` | Passes on news from the hub itself, such as a failed check |
@@ -44,7 +45,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `reach`, `access` | What its programs can reach, for the machine and for people. The choice is in [`profiles`](../profiles). |
 | `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `points`, `versions`, `files`, `settings`, `naming`, `is_active`, `quiet_since` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`, `secret.asked`, `secret.answered`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 
@@ -102,6 +103,16 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - Only settings with the ACP category `model` or `thought_level` are open to them, whatever the harness calls them. `category_of` decides. So a permission mode can't get through under another name.
 - `check_choice` runs where every start by an agent passes. The user's own choices for an agent aren't limited.
 - A usage limit is known from the agents that it holds up on the same machine.
+
+## Secrets that agents ask for
+
+- An agent asks with the tool `ask_for_secret`, also as `hux ask_for_secret`: what, why and for which hosts. For anything else, such as an email address, it asks a normal question.
+- The user's answer goes to `/v1/secret-requests/{id}/answer` and into a credential, never into a message, an event or an error. The agent hears only ready, refused or later.
+- **The request is only a suggestion.** Hosts, header and who gets it are what the user sends. The agent's words are cleaned of marks that hide something, and an app has to show them as the agent's. Using a saved credential never changes its hosts.
+- **Nothing is promised that isn't true.** Without limits, or in a sandbox that can't add it from outside, only a secret that programs read can be given, and the answer says why. In a sandbox, it is for all who work there, because they can't be kept apart.
+- The turn after the answer has it. The runner replaces the program for that and goes on with the same conversation, because what a program trusts is set when it starts. A running sandbox has it within seconds.
+- Asking again for the same changes nothing, and after a no it is refused. Five can wait at once.
+- **A website's login isn't typed for the agent.** It controls the same browser, so it could read the password from the page. The user can take over the browser and sign in.
 
 ## Limits of a project
 

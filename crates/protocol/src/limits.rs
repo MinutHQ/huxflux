@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{Host, UsedCredential};
+use crate::{Host, ReadableSecret, UsedCredential};
 
 /// Which ways to limit agents work on this machine. Sent after every connect.
 pub const ISOLATION: &str = "runner.isolation";
@@ -32,6 +32,9 @@ pub struct Limits {
     pub network: Network,
     #[serde(default)]
     pub credentials: Vec<UsedCredential>,
+    /// Secrets that its programs read from a variable, so it can read them too. They have nothing to do with its limits.
+    #[serde(default)]
+    pub readable: Vec<ReadableSecret>,
     /// Whether it gets a browser on its machine. That one has the same network, and none of the credentials.
     #[serde(default)]
     pub browser: bool,

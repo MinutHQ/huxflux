@@ -1,6 +1,7 @@
 //! Moves files between this machine and the hub. Large ones continue where they were when a connection breaks.
 
 use std::{
+    collections::BTreeMap,
     io::{self, SeekFrom},
     path::{Path, PathBuf},
     time::Duration,
@@ -8,7 +9,9 @@ use std::{
 
 use huxflux_harness::{AttachedFile, Message};
 use huxflux_kernel::{CredentialId, Error, FileHash, FileHasher, Result, Token, TurnId, WorkspaceId};
-use huxflux_protocol::{Attachment, CredentialHeader, FetchFile, Handover, Input, StartTurn, UsedCredential};
+use huxflux_protocol::{
+    Attachment, CredentialHeader, FetchFile, Handover, Input, Limits, StartTurn, UsedCredential,
+};
 use huxflux_sandbox::Credential;
 use reqwest::{
     Client, Method, RequestBuilder, Response, StatusCode,
@@ -130,6 +133,16 @@ pub(crate) async fn credentials(setup: &Setup, used: &[UsedCredential]) -> Resul
         credentials.push(Credential::new(hosts.clone(), variables.clone(), &name, &value)?);
     }
     Ok(credentials)
+}
+
+/// The secrets that an agent's programs read, by the name of their variable. They are never saved here.
+pub(crate) async fn readable(setup: &Setup, limits: &Limits) -> Result<BTreeMap<String, String>> {
+    let mut variables = BTreeMap::new();
+    for secret in &limits.readable {
+        let CredentialHeader { name, value } = server(setup)?.credential(secret.id).await?;
+        variables.insert(name, value);
+    }
+    Ok(variables)
 }
 
 pub(crate) fn server(setup: &Setup) -> Result<&FileServer> {

@@ -11,7 +11,7 @@ use axum::{
 };
 use huxflux_kernel::{Error, Supervisor};
 use huxflux_store::{Migration, Store};
-use huxflux_web::{Body, Created, Failed, MIGRATIONS, Reply, Sender, Web, forget_replies};
+use huxflux_web::{Body, Created, Failed, MIGRATIONS, Private, Reply, Sender, Web, forget_replies};
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -111,4 +111,14 @@ async fn wrong_requests_get_an_error_with_a_code() {
         assert!(text.starts_with(&format!(r#"{{"error":{{"code":"{code}","#)), "{text}");
     }
     assert_eq!(hub.done().await, 0);
+}
+
+#[tokio::test]
+async fn an_error_about_something_private_does_not_repeat_it() {
+    async fn save(Private(_, _): Private<bool>) {}
+    let request = Request::post("/").body(Content::from(r#""pl4nted""#)).unwrap();
+    let reply = Router::<()>::new().route("/", post(save)).oneshot(request).await.unwrap();
+    assert_eq!(reply.status(), StatusCode::BAD_REQUEST);
+    let text = String::from_utf8(to_bytes(reply.into_body(), 10_000).await.unwrap().to_vec()).unwrap();
+    assert!(text.contains("invalid_body") && !text.contains("pl4nted"), "{text}");
 }

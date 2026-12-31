@@ -39,7 +39,10 @@ pub use sandboxes_kind::{
     Abilities, Blueprint, Door, FILES_LOST, Found, Kinds, SandboxKind, Surroundings, WayHome,
 };
 pub use sandboxes_model::{Fate, KindInfo, NewSandbox, Overview, Sandbox, Stage, Unknown};
-pub use sandboxes_queries::{admitted_machines, check_fits, is_sandbox, sandboxes, unknown_sandboxes};
+pub use sandboxes_queries::{
+    admitted_machines, check_credential, check_fits, hides_credentials, is_sandbox, sandboxes,
+    unknown_sandboxes,
+};
 pub use sandboxes_saving::{Saving, SavingChoice, saving};
 pub use sandboxes_service::SandboxesService;
 

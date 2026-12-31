@@ -305,3 +305,18 @@ async fn a_project_is_unread_when_its_leader_is_and_not_for_its_workers() {
     run(&team.hub, move |tx| mark_unread(tx, User, leader)).await.unwrap();
     assert!(team.load().await.unread && team.hub.read(projects).await[0].unread);
 }
+
+#[tokio::test]
+async fn a_worker_that_waits_for_a_secret_has_not_stopped() {
+    let mut team = Team::new(Some(1)).await;
+    let leader = caller(&team.hub, team.leader).await;
+    team.plan(leader, "Deploy").await;
+    let (_, start) = team.hire(1).await;
+    let worker = caller(&team.hub, start.agent).await;
+    let wanted = json!({ "what": "Token", "why": "To deploy", "hosts": ["a.dev"] });
+    run(&team.hub, move |tx| huxflux_agents::tools().remove(0).call(tx, worker, wanted).map(drop))
+        .await
+        .unwrap();
+    team.end(&start, Outcome::Finished).await;
+    assert!(team.is_quiet().await, "only the user can help");
+}

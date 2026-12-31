@@ -5674,6 +5674,78 @@
         }
       }
     },
+    "/v1/secret-requests": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List the passwords and keys that agents ask for.",
+        "operationId": "list_secret_requests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_OpenSecretRequest"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/secret-requests/{id}/answer": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Give an agent what it asks for, or say no. This is the only place for the secret: never send it in a message.",
+        "operationId": "answer_secret_request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RequestId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/task-changes/{id}/undo": {
       "post": {
         "tags": [
@@ -11381,6 +11453,7 @@
         "enum": [
           "approval",
           "question",
+          "secret",
           "proposal",
           "sign_in",
           "usage_limit",
@@ -12397,6 +12470,42 @@
             "description": "Its work must have been pushed."
           }
         }
+      },
+      "OpenSecretRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SecretRequest"
+          },
+          {
+            "type": "object",
+            "required": [
+              "can_hide",
+              "may_be_for",
+              "meaning"
+            ],
+            "properties": {
+              "can_hide": {
+                "type": "boolean",
+                "description": "Whether it can be added from outside, so that the worker never sees it. Otherwise only `sent_as` a variable works."
+              },
+              "may_be_for": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SecretFor"
+                },
+                "description": "Who can get it. The first is the narrowest."
+              },
+              "meaning": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What that means, for people. One sentence each."
+              }
+            }
+          }
+        ],
+        "description": "A request, with what the user can choose."
       },
       "OpenVersion": {
         "type": "object",
@@ -15780,6 +15889,147 @@
           "failed"
         ]
       },
+      "SecretAnswer": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Saves a new credential. Its hosts and how it is sent are the user's choice, not the agent's.",
+            "required": [
+              "credential",
+              "to",
+              "answer"
+            ],
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "give"
+                ]
+              },
+              "credential": {
+                "$ref": "#/components/schemas/NewCredential"
+              },
+              "to": {
+                "$ref": "#/components/schemas/SecretFor"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Lets it use one that is saved already. It is still sent only to its own hosts.",
+            "required": [
+              "credential",
+              "to",
+              "answer"
+            ],
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "use"
+                ]
+              },
+              "credential": {
+                "$ref": "#/components/schemas/CredentialId"
+              },
+              "to": {
+                "$ref": "#/components/schemas/SecretFor"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "answer"
+            ],
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "refuse"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The agent goes on without it for now.",
+            "required": [
+              "answer"
+            ],
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "later"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Has no `Debug`, because of what is in it."
+      },
+      "SecretFor": {
+        "type": "string",
+        "description": "Who can use it from then on.",
+        "enum": [
+          "worker",
+          "sandbox",
+          "project",
+          "everyone"
+        ]
+      },
+      "SecretRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WantedSecret"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "agent",
+              "state",
+              "asked_at_ms"
+            ],
+            "properties": {
+              "agent": {
+                "$ref": "#/components/schemas/AgentId"
+              },
+              "asked_at_ms": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "id": {
+                "$ref": "#/components/schemas/RequestId"
+              },
+              "project": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "state": {
+                "$ref": "#/components/schemas/SecretState"
+              }
+            }
+          }
+        ],
+        "description": "Something secret that an agent needs."
+      },
+      "SecretState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "later",
+          "ready",
+          "refused"
+        ]
+      },
       "Sees": {
         "type": "string",
         "enum": [
@@ -15827,6 +16077,27 @@
               "header": {
                 "type": "object",
                 "description": "A header of its own, such as `X-Api-Key`.",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Huxflux doesn't send it. The agent's programs read it from this variable, so the agent can read it too. It has\nno hosts, and works also without limits.",
+            "required": [
+              "variable"
+            ],
+            "properties": {
+              "variable": {
+                "type": "object",
+                "description": "Huxflux doesn't send it. The agent's programs read it from this variable, so the agent can read it too. It has\nno hosts, and works also without limits.",
                 "required": [
                   "name"
                 ],
@@ -18481,6 +18752,61 @@
           }
         }
       },
+      "Snapshot_Vec_OpenSecretRequest": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/SecretRequest"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "can_hide",
+                    "may_be_for",
+                    "meaning"
+                  ],
+                  "properties": {
+                    "can_hide": {
+                      "type": "boolean",
+                      "description": "Whether it can be added from outside, so that the worker never sees it. Otherwise only `sent_as` a variable works."
+                    },
+                    "may_be_for": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SecretFor"
+                      },
+                      "description": "Who can get it. The first is the narrowest."
+                    },
+                    "meaning": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "What that means, for people. One sentence each."
+                    }
+                  }
+                }
+              ],
+              "description": "A request, with what the user can choose."
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_OutsideAgent": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -20573,6 +20899,23 @@
             "format": "int32",
             "description": "The newest one if it is missing.",
             "minimum": 0
+          }
+        }
+      },
+      "WantedSecret": {
+        "type": "object",
+        "description": "The agent's words. Show them as such, because it can be mistaken or misled. Only what the user sends applies.",
+        "required": [
+          "why",
+          "suggested"
+        ],
+        "properties": {
+          "suggested": {
+            "$ref": "#/components/schemas/CredentialContent",
+            "description": "What the form starts with. The user can change all of it."
+          },
+          "why": {
+            "type": "string"
           }
         }
       },

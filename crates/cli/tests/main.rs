@@ -27,6 +27,7 @@ mod projects;
 mod remote;
 mod restarts;
 mod sandboxes;
+mod secrets;
 mod support;
 mod tasks;
 mod tools;

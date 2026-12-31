@@ -137,3 +137,18 @@ async fn nothing_starts_without_rights_or_beyond_them() {
     world.take_back().await;
     assert_eq!(world.ask(work("x")).await, Err("connection_removed"));
 }
+
+#[tokio::test]
+async fn who_asked_hears_that_the_user_has_to_give_something() {
+    let mut world = World::new().await;
+    let id = world.ask(work("Deploy it")).await.unwrap();
+    world.prepare().await;
+    world.started().await;
+    let worker = Caller::Agent(Subject { agent: world.load(id).await.request.agent, project: None });
+    let wanted = serde_json::json!({ "what": "Token", "why": "To deploy", "hosts": ["a.dev"] });
+    let asked =
+        world.run(move |tx| huxflux_agents::tools().remove(0).call(tx, worker, wanted).map(drop)).await;
+    assert_eq!(asked, Ok(()));
+    let told = world.load(id).await.told;
+    assert!(told.needs_user && !told.waits_for.unwrap().contains("Token"), "no details for others");
+}

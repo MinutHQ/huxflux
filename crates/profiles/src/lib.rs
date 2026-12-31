@@ -4,6 +4,7 @@ mod commands {
     pub(crate) mod create_credential;
     pub(crate) mod create_profile;
     pub(crate) mod give_access;
+    pub(crate) mod give_credential;
     pub(crate) mod remove_credential;
     pub(crate) mod remove_profile;
     pub(crate) mod set_access;
@@ -12,6 +13,7 @@ mod commands {
 mod profiles_credentials;
 mod profiles_credentials_http;
 mod profiles_credentials_store;
+mod profiles_given;
 mod profiles_http;
 mod profiles_model;
 mod profiles_queries;
@@ -23,16 +25,19 @@ pub use commands::{
     create_credential::{create_credential, update_credential},
     create_profile::create_profile,
     give_access::{copy_access, give_access},
+    give_credential::give_credential,
     remove_credential::remove_credential,
     remove_profile::remove_profile,
     set_access::set_access,
     update_profile::update_profile,
 };
 pub use profiles_credentials::{Credential, CredentialContent, NewCredential, SentAs};
+pub use profiles_given::GivenTo;
 pub use profiles_http::routes;
 pub use profiles_model::{Access, AccessInfo, Profile, ProfileContent};
 pub use profiles_queries::{
-    access_in, access_of, credential_header, limits_of, limits_of_sandbox, may_work_in, profiles,
+    access_in, access_of, credential, credential_header, given_on, limits_of, limits_of_sandbox, limits_on,
+    may_work_in, profiles,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -55,6 +60,11 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "profiles",
         version: 4,
         sql: include_str!("../migrations/0004_sealed.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "profiles",
+        version: 5,
+        sql: include_str!("../migrations/0005_given.sql"),
     },
 ];
 

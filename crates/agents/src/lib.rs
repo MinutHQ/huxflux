@@ -39,8 +39,13 @@ mod agents_reading_flow;
 mod agents_reading_http;
 mod agents_reading_store;
 mod agents_rows;
+mod agents_secrets;
+mod agents_secrets_http;
+mod agents_secrets_queries;
+mod agents_secrets_store;
 mod agents_sessions;
 mod agents_store;
+mod agents_tools;
 mod agents_turn;
 mod agents_usage;
 mod agents_usage_flow;
@@ -55,6 +60,8 @@ mod commands {
     pub(crate) mod answer_approval;
     pub(crate) mod answer_limit;
     pub(crate) mod answer_question;
+    pub(crate) mod answer_secret;
+    pub(crate) mod ask_for_secret;
     pub(crate) mod cancel_message;
     pub(crate) mod change_harness;
     pub(crate) mod change_repository;
@@ -102,7 +109,10 @@ pub use agents_queries::{
 pub use agents_reactions::AgentsListener;
 pub use agents_reading::Reading;
 pub use agents_reading_flow::{reading, readings};
+pub use agents_secrets::{SecretAnswer, SecretFor, SecretRequest, SecretState, WantedSecret};
+pub use agents_secrets_queries::{waiting_secrets, waits_for_secret};
 pub use agents_sessions::{Context, SwitchCost, TurnPlace};
+pub use agents_tools::tools;
 pub use agents_turn::TurnState;
 pub use agents_usage::{LimitChoice, USAGE_LIMIT, UsageLimit};
 pub use agents_usage_service::UsageService;
@@ -110,12 +120,13 @@ pub use agents_versions::{Point, Version};
 pub use agents_work::{Work, WorkState, work_for};
 pub use commands::{
     answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
-    cancel_message::cancel_message, change_harness::change_harness, change_repository::change_repository,
-    choose_for_worker::choose_for_worker, continue_elsewhere::continue_elsewhere, copy_agent::copy_agent,
-    create_agent::create_agent, dismiss_failure::dismiss_failure, fetch_file::fetch_file, go_back::go_back,
-    import_agent::import_agent, mark_read::mark_read, mark_unread::mark_unread, open_version::open_version,
-    rename_agent::rename_agent, send_message::send_message, set_choices::set_choices, set_limits::set_limits,
-    set_naming::set_naming, set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
+    answer_secret::answer_secret, cancel_message::cancel_message, change_harness::change_harness,
+    change_repository::change_repository, choose_for_worker::choose_for_worker,
+    continue_elsewhere::continue_elsewhere, copy_agent::copy_agent, create_agent::create_agent,
+    dismiss_failure::dismiss_failure, fetch_file::fetch_file, go_back::go_back, import_agent::import_agent,
+    mark_read::mark_read, mark_unread::mark_unread, open_version::open_version, rename_agent::rename_agent,
+    send_message::send_message, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
+    set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -208,5 +219,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 18,
         sql: include_str!("../migrations/0018_commands.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 19,
+        sql: include_str!("../migrations/0019_secrets.sql"),
     },
 ];

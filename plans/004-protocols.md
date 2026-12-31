@@ -79,8 +79,7 @@ event: task.completed
 data: {"at":"2026-12-28T20:14:03Z","topic":"task:tsk_41","actor":"agt_9c1","data":{"status":"done"}}
 ```
 
-- **Numbered events** are saved. A client reconnects with the last number it saw and misses nothing.
-- **Live events** have no number. They carry streamed text and progress, and may be dropped. The finished block always follows as a numbered event.
+- **Every event has a number and is saved,** streamed text too. A client reconnects with the last number it saw and misses nothing.
 - **Starting up:** each read returns the event number it was accurate at. A client loads its data, then follows events from that number, with no gap in between.
 - **Too far behind:** the hub sends `reset`, and the client reloads.
 - **Unknown event types must be ignored,** so we can add events without breaking clients.

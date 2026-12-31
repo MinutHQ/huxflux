@@ -6,6 +6,7 @@ use std::{path::Path, time::Duration};
 
 use huxflux_kernel::{Error, Result, Supervisor};
 use huxflux_store::{Migration, NewEvent, Replay, Store, Tx, current_seq, events_about};
+use rusqlite::StatementStatus;
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle};
 
@@ -159,6 +160,31 @@ async fn events_about_one_thing_have_the_same_numbers_and_the_same_limits() {
     assert_eq!(about(9, 1).await, Replay::Reset);
     store.prune_events(i64::MAX).await.unwrap();
     assert_eq!(about(4, 1).await, Replay::Reset, "one of the others is missing, but it can't know that");
+}
+
+/// Reading a statement takes longer than running it.
+#[tokio::test]
+async fn sqlite_reads_each_statement_only_once() {
+    let directory = TempDir::new().unwrap();
+    let Running { store, .. } = start(directory.path());
+    let read = |connection: &rusqlite::Connection| {
+        // For each new value, SQLite could look again at whether this fits.
+        connection.execute("CREATE INDEX IF NOT EXISTS some ON notes (text) WHERE text > 'a'", []).ok();
+        let mut again = 0;
+        for text in ["a", "b", "c"] {
+            for number in 0..100 {
+                let sql = format!("SELECT {number} FROM notes WHERE text > ?1");
+                let mut statement = connection.prepare_cached(&sql)?;
+                let is_kept = statement.get_status(StatementStatus::Run) > 0;
+                statement.exists([text])?;
+                let is_read = statement.get_status(StatementStatus::RePrepare) > 0;
+                again += u32::from((!is_kept && text != "a") || is_read);
+            }
+        }
+        Ok(again)
+    };
+    assert_eq!(store.write(move |tx| read(tx.connection())).await.unwrap(), 0);
+    assert_eq!(store.read(read).await.unwrap(), 0);
 }
 
 #[tokio::test]

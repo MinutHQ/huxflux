@@ -7,7 +7,7 @@ use std::{
 use anyhow::Context;
 use huxflux_kernel::{Error, ErrorKind, Result, Service};
 use huxflux_protocol::Event;
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::{Connection, OpenFlags, config::DbConfig};
 use tokio::sync::{Semaphore, broadcast, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
@@ -24,6 +24,8 @@ const WRITE_QUEUE: usize = 1024;
 /// A subscriber this many events behind is told so, and catches up with `events_after`.
 const LIVE_EVENTS: usize = 4096;
 const READERS: usize = 4;
+/// More than the hub has.
+const STATEMENTS: usize = 512;
 
 #[derive(Clone)]
 pub struct Store {
@@ -150,7 +152,16 @@ fn writable(path: &Path) -> anyhow::Result<Connection> {
     // Otherwise what was deleted, such as a key, stays readable in the file.
     connection.pragma_update(None, "secure_delete", true)?;
     connection.busy_timeout(Duration::from_secs(5))?;
+    keep_statements(&connection)?;
     Ok(connection)
+}
+
+/// Otherwise SQLite reads most statements again each time, which takes longer than running them.
+fn keep_statements(connection: &Connection) -> rusqlite::Result<()> {
+    connection.set_prepared_statement_cache_capacity(STATEMENTS);
+    // Else a statement is planned again for each value if a partial index could fit some of them.
+    connection.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
+    Ok(())
 }
 
 /// Before secrets were encrypted, deleted ones could stay in unused parts of the file. The log has old pages as well.
@@ -178,6 +189,7 @@ impl Readers {
         }
         let connection = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         connection.busy_timeout(Duration::from_secs(5))?;
+        keep_statements(&connection)?;
         self.vault.help(&connection)?;
         Ok(connection)
     }

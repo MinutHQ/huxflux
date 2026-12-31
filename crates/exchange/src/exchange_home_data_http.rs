@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     routing::{get, patch, put},
@@ -44,7 +44,7 @@ pub(crate) fn routes() -> Router<Web> {
 
 async fn comments(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path(id): Path<String>,
 ) -> Answer<Json<Page<CommentInfo>>> {
     let id = artifact_id(&id)?;
@@ -54,19 +54,20 @@ async fn comments(
 
 async fn comment(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path(id): Path<String>,
     headers: HeaderMap,
     Sent(new): Sent<NewComment>,
-) -> Answer<Json<CommentInfo>> {
+) -> Answer<(StatusCode, Json<CommentInfo>)> {
     let (id, key) = (artifact_id(&id)?, key_of(&headers)?);
     let work = web.store.write(move |tx| comment_from_elsewhere(tx, &asking.visitor, id, new, &key));
-    Ok(Json(work.await?))
+    let (comment, is_new) = work.await?;
+    Ok((if is_new { StatusCode::CREATED } else { StatusCode::OK }, Json(comment)))
 }
 
 async fn edit_comment(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, comment)): Path<(String, String)>,
     Sent(new): Sent<CommentChange>,
 ) -> Answer<Json<CommentInfo>> {
@@ -77,7 +78,7 @@ async fn edit_comment(
 
 async fn remove_comment(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, comment)): Path<(String, String)>,
 ) -> Answer<StatusCode> {
     let id = artifact_id(&id)?;
@@ -92,7 +93,7 @@ struct Listing {
 
 async fn list(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, collection)): Path<(String, String)>,
     Query(Listing { cursor }): Query<Listing>,
 ) -> Answer<Json<Page<Record>>> {
@@ -113,7 +114,7 @@ struct Following {
 
 async fn changes(
     State(web): State<Web>,
-    Asking { visitor, client }: Asking,
+    Extension(Asking { visitor, client }): Extension<Asking>,
     Path((id, collection)): Path<(String, String)>,
     Query(Following { after, wait }): Query<Following>,
 ) -> Answer<Json<RecordChanges>> {
@@ -167,19 +168,20 @@ async fn news(
 
 async fn add(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, collection)): Path<(String, String)>,
     headers: HeaderMap,
     Sent(NewRecord { value }): Sent<NewRecord>,
-) -> Answer<Json<Record>> {
+) -> Answer<(StatusCode, Json<Record>)> {
     let (id, key) = (artifact_id(&id)?, key_of(&headers)?);
     let work = web.store.write(move |tx| add_record(tx, &asking.visitor, id, &collection, value, &key));
-    Ok(Json(work.await?))
+    let (record, is_new) = work.await?;
+    Ok((if is_new { StatusCode::CREATED } else { StatusCode::OK }, Json(record)))
 }
 
 async fn change(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, collection, record)): Path<(String, String, String)>,
     headers: HeaderMap,
     Sent(NewRecord { value }): Sent<NewRecord>,
@@ -194,7 +196,7 @@ async fn change(
 
 async fn remove(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, collection, record)): Path<(String, String, String)>,
 ) -> Answer<StatusCode> {
     let id = artifact_id(&id)?;

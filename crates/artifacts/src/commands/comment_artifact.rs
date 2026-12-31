@@ -1,4 +1,4 @@
-use huxflux_commonartifacts::{CommentInfo, Right};
+use huxflux_commonartifacts::{CommentInfo, Right, sha256};
 use huxflux_kernel::{ArtifactId, CommentId, Error, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
@@ -7,7 +7,7 @@ use crate::{
     artifacts_model::{Comment, MAX_COMMENTS, NewComment, Origin, Place, version_not_found},
     artifacts_protocol::comment_info,
     artifacts_queries::find,
-    artifacts_store,
+    artifacts_store::{self, Key, key_reused},
     artifacts_visitor::Visitor,
 };
 
@@ -55,7 +55,7 @@ fn empty(tx: &Tx<'_>) -> Comment {
     }
 }
 
-fn save(tx: &mut Tx<'_>, id: ArtifactId, comment: &Comment, key: Option<&str>) -> Result<()> {
+fn save(tx: &mut Tx<'_>, id: ArtifactId, comment: &Comment, key: Option<&Key>) -> Result<()> {
     artifacts_store::add_comment(tx.connection(), id, comment, key)?;
     tx.publish(NewEvent {
         topic: format!("artifact:{id}"),
@@ -72,18 +72,22 @@ fn from_elsewhere(place: huxflux_commonartifacts::Place) -> Place {
     }
 }
 
-/// A comment that comes from another system. The same `key` again returns the same one.
+/// A comment that comes from another system, and whether it is new. The same `key` again returns the same one.
 pub fn comment_from_elsewhere(
     tx: &mut Tx<'_>,
     visitor: &Visitor,
     id: ArtifactId,
     new: huxflux_commonartifacts::NewComment,
     key: &str,
-) -> Result<CommentInfo> {
+) -> Result<(CommentInfo, bool)> {
     let (_, allowed) = visitor.find(tx.connection(), id)?;
     allowed.needs(Right::Comment)?;
-    if let Some(known) = artifacts_store::comment_with_key(tx.connection(), id, key)? {
-        return comment_info(tx.connection(), id, known);
+    let key = Key { key: key.into(), is_for: sha256(&serde_json::to_vec(&new)?) };
+    if let Some((known, was_for)) = artifacts_store::comment_with_key(tx.connection(), id, &key.key)? {
+        if was_for != key.is_for {
+            return Err(key_reused());
+        }
+        return Ok((comment_info(tx.connection(), id, known)?, false));
     }
     let number =
         artifacts_store::number_of(tx.connection(), id, &new.version)?.ok_or_else(version_not_found)?;
@@ -94,6 +98,6 @@ pub fn comment_from_elsewhere(
     }
     let by = Some(visitor.by(tx.connection(), id)?);
     let comment = Comment { version: number, place, text, by, ..empty(tx) };
-    save(tx, id, &comment, Some(key))?;
-    comment_info(tx.connection(), id, comment)
+    save(tx, id, &comment, Some(&key))?;
+    Ok((comment_info(tx.connection(), id, comment)?, true))
 }

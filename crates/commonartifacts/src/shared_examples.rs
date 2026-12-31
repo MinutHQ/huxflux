@@ -100,6 +100,38 @@ fn deleted_artifacts() {
 }
 
 #[test]
+fn error_codes() {
+    #[derive(Deserialize)]
+    struct Examples {
+        codes: BTreeMap<String, u16>,
+    }
+    let codes = read::<Examples>(include_str!("../examples/errors.json")).codes;
+    assert_eq!(codes.len(), 11);
+    for (name, status) in codes {
+        let code = Code::read(status, Some(&name)).unwrap();
+        assert_eq!((code.as_str(), code.status()), (name.as_str(), status));
+    }
+}
+
+#[test]
+fn agents_at_first() {
+    #[derive(Deserialize)]
+    struct Example {
+        can: Rights,
+        pushed: bool,
+        agents: Rights,
+    }
+    #[derive(Deserialize)]
+    struct Examples {
+        examples: Vec<Example>,
+    }
+    for Example { can, pushed, agents } in read::<Examples>(include_str!("../examples/agents.json")).examples
+    {
+        assert_eq!(Rights::of_agents_at_first(&can, pushed), agents, "{can:?} {pushed}");
+    }
+}
+
+#[test]
 fn paths() {
     let examples: Pairs<String> = read(include_str!("../examples/paths.json"));
     for path in examples.right {

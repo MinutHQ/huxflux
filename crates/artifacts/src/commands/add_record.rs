@@ -1,4 +1,4 @@
-use huxflux_commonartifacts::{Limits, Record, Sees};
+use huxflux_commonartifacts::{Limits, Record, Sees, sha256};
 use huxflux_kernel::{ArtifactId, Error, RecordId, Result};
 use huxflux_store::{NewEvent, Tx};
 use serde_json::{Value, json};
@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use crate::{
     artifacts_records_queries::{rules, shown},
     artifacts_records_store::{self as store, Saved},
+    artifacts_store::{Key, key_reused},
     artifacts_visitor::{USER, Visitor, not_allowed},
 };
 
@@ -28,7 +29,7 @@ pub(crate) fn tell(tx: &mut Tx<'_>, id: ArtifactId, collection: &str) -> Result<
     })
 }
 
-/// The same `key` again returns the same record.
+/// Also says whether it is new. The same `key` again returns the same record.
 pub fn add_record(
     tx: &mut Tx<'_>,
     visitor: &Visitor,
@@ -36,15 +37,17 @@ pub fn add_record(
     collection: &str,
     value: Value,
     key: &str,
-) -> Result<Record> {
+) -> Result<(Record, bool)> {
     let (artifact, allowed) = visitor.find(tx.connection(), id)?;
     let rules = rules(tx.connection(), &artifact, collection)?;
     let actor = allowed.actor();
     rules.may_add(actor).map_err(|_| not_allowed())?;
-    if let Some(known) = store::with_key(tx.connection(), id, collection, USER, key)? {
-        let is_visible = rules.may_see(actor, known.kept());
-        let used = || Error::conflict("key_used", "Someone else has used this key.");
-        return is_visible.then(|| shown(known)).ok_or_else(used);
+    let key = Key { key: key.into(), is_for: sha256(value.to_string().as_bytes()) };
+    if let Some((known, was_for)) = store::with_key(tx.connection(), id, collection, USER, &key.key)? {
+        if was_for != key.is_for || !rules.may_see(actor, known.kept()) {
+            return Err(key_reused());
+        }
+        return Ok((shown(known), false));
     }
     check_value(&value)?;
     if rules.one_per_person && store::has_one_of(tx.connection(), id, collection, USER)? {
@@ -68,7 +71,7 @@ pub fn add_record(
         change: store::next_change(tx.connection(), id)?,
         created_at_ms: tx.now().as_millisecond(),
     };
-    store::add(tx.connection(), id, collection, &new, Some(key))?;
+    store::add(tx.connection(), id, collection, &new, Some(&key))?;
     tell(tx, id, collection)?;
-    Ok(shown(new))
+    Ok((shown(new), true))
 }

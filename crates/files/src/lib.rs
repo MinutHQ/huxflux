@@ -22,7 +22,7 @@ pub use commands::{
 pub use files_disk::Files;
 pub use files_http::routes;
 pub use files_model::{Limits, StoredFile, Upload, Who};
-pub use files_queries::file_for;
+pub use files_queries::{file_for, uses_of};
 pub use files_receive::receive_file;
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {

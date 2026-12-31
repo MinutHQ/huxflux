@@ -22,12 +22,14 @@ pub enum Code {
     /// old.
     Gone,
     TooLarge,
+    /// What is asked for starts behind the end of the file.
+    InvalidRange,
     RateLimited,
     /// Trying again later can help.
     Internal,
 }
 
-const CODES: [(Code, u16, &str); 10] = [
+const CODES: [(Code, u16, &str); 11] = [
     (Code::Invalid, 400, "invalid"),
     (Code::NotSignedIn, 401, "not_signed_in"),
     (Code::NotAllowed, 403, "not_allowed"),
@@ -36,6 +38,7 @@ const CODES: [(Code, u16, &str); 10] = [
     (Code::MissingFiles, 409, "missing_files"),
     (Code::Gone, 410, "gone"),
     (Code::TooLarge, 413, "too_large"),
+    (Code::InvalidRange, 416, "invalid_range"),
     (Code::RateLimited, 429, "rate_limited"),
     (Code::Internal, 500, "internal"),
 ];

@@ -1,5 +1,6 @@
 use huxflux_kernel::{Error, FileHash, Result};
 use huxflux_store::Store;
+use rusqlite::Connection;
 
 use crate::{
     commands::add_part::finish,
@@ -7,6 +8,28 @@ use crate::{
     files_model::{Upload, Who},
     files_store,
 };
+
+pub(crate) fn check_size(files: &Files, size: u64) -> Result<()> {
+    if size > files.limits.max_file {
+        let text = format!("A file can have at most {} MB.", files.limits.max_file / 1024 / 1024);
+        return Err(Error::invalid("file_too_large", text));
+    }
+    Ok(())
+}
+
+pub(crate) fn check_space(
+    connection: &Connection,
+    hash: FileHash,
+    who: Who,
+    size: u64,
+    max_total: u64,
+) -> Result<()> {
+    if files_store::total_without(connection, hash, who)?.saturating_add(size) > max_total {
+        let text = "There is no space left for files. The limit is in the hub's settings.";
+        return Err(Error::conflict("storage_full", text));
+    }
+    Ok(())
+}
 
 /// Tells how much of this file is here, and keeps that much for a day.
 ///
@@ -18,10 +41,7 @@ pub(crate) async fn start_upload(
     hash: FileHash,
     size: u64,
 ) -> Result<Upload> {
-    if size > files.limits.max_file {
-        let text = format!("A file can have at most {} MB.", files.limits.max_file / 1024 / 1024);
-        return Err(Error::invalid("file_too_large", text));
-    }
+    check_size(files, size)?;
     let max_total = files.limits.max_total;
     let present = store
         .write(move |tx| {
@@ -30,10 +50,7 @@ pub(crate) async fn start_upload(
                 files_store::touch(connection, hash, now)?;
                 return Ok(true);
             }
-            if files_store::total_without(connection, hash, who)?.saturating_add(size) > max_total {
-                let text = "There is no space left for files. The limit is in the hub's settings.";
-                return Err(Error::conflict("storage_full", text));
-            }
+            check_space(connection, hash, who, size, max_total)?;
             files_store::save_upload(connection, hash, who, size, now)?;
             Ok(false)
         })

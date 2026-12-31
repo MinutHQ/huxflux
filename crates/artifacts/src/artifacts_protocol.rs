@@ -2,22 +2,25 @@
 
 use huxflux_agents::agent;
 use huxflux_commonartifacts::{
-    Access, Agent, ArtifactInfo, By, CommentInfo, Limits, Manifest, Obstacle, Page, VersionInfo, VisibleTo,
-    check_files, person_here,
+    Access, Agent, ArtifactInfo, Audience, By, CommentInfo, Limits, Manifest, Obstacle, Page, VersionInfo,
+    VisibleTo, check_files, person_here,
 };
-use huxflux_files::{Who, file_for};
-use huxflux_kernel::{ArtifactId, Error, FileHash, Result};
+use huxflux_files::{Who, file_for, find_missing, uses_of};
+use huxflux_kernel::{ArtifactId, Error, ErrorKind, FileHash, Result};
+use huxflux_store::Tx;
 use rusqlite::Connection;
 
 use crate::{
     artifacts_access::rights,
-    artifacts_model::{Artifact, Comment, MAX_FILES, Published, Version, version_not_found},
+    artifacts_model::{
+        Artifact, Comment, MAX_FILES, Published, Version, artifact_not_found, version_not_found,
+    },
     artifacts_queries::{manifest, settings},
     artifacts_records_queries::when,
     artifacts_sharing_store,
-    artifacts_store::{self, Key},
+    artifacts_store::{self, Key, key_reused},
     artifacts_visitor::{Visitor, user_here},
-    commands::receive_version::unchanged,
+    commands::{publish_artifact::artifact_in, receive_version::unchanged},
 };
 
 /// The space of everything that is in no project.
@@ -31,15 +34,48 @@ pub fn limits(connection: &Connection) -> Result<Limits> {
     Ok(Limits { file_bytes: bytes, version_bytes: bytes, files, ..Limits::default() })
 }
 
-pub(crate) fn obstacle(connection: &Connection, manifest: &Manifest, json: &str) -> Result<Option<Obstacle>> {
+pub(crate) fn obstacle(
+    connection: &Connection,
+    visitor: &Visitor,
+    manifest: &Manifest,
+    json: &str,
+) -> Result<Option<Obstacle>> {
     if let Err(obstacle) = limits(connection)?.check(manifest, json) {
         return Ok(Some(obstacle));
     }
     let size_of = |hash: &str| {
         let hash: FileHash = hash.parse().map_err(Error::internal)?;
-        Ok::<_, Error>(file_for(connection, Who::User, hash)?.map(|file| file.size))
+        let who = if reads_file(connection, visitor, hash)? { Who::User } else { visitor.who() };
+        Ok::<_, Error>(file_for(connection, who, hash)?.map(|file| file.size))
     };
     Ok(check_files(manifest, size_of)?.err())
+}
+
+/// Whether the file is in something that this agent may read.
+fn reads_file(connection: &Connection, visitor: &Visitor, hash: FileHash) -> Result<bool> {
+    if !visitor.is_agent() {
+        return Ok(false);
+    }
+    for user in uses_of(connection, hash)? {
+        let Some(artifact) = artifact_in(&user) else { continue };
+        match check_shared_file(connection, visitor, artifact, hash) {
+            Ok(()) => return Ok(true),
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(false)
+}
+
+/// Which of these they have to send. An agent hears nothing about what only the user has sent.
+pub fn missing_files(tx: &mut Tx<'_>, visitor: &Visitor, hashes: &[FileHash]) -> Result<Vec<FileHash>> {
+    let mut missing = Vec::new();
+    for hash in find_missing(tx, visitor.who(), hashes)? {
+        if !reads_file(tx.connection(), visitor, hash)? {
+            missing.push(hash);
+        }
+    }
+    Ok(missing)
 }
 
 /// The ID of the current version.
@@ -48,17 +84,18 @@ pub(crate) fn newest(connection: &Connection, artifact: &Artifact) -> Result<Str
     Ok(found.ok_or_else(version_not_found)?.0)
 }
 
-/// What an earlier request with this key has made. It has to be the same request.
+/// What an earlier request with this key has made. It has to be the same request, for something they can see.
 pub(crate) fn with_key(connection: &Connection, visitor: &Visitor, key: &Key) -> Result<Option<Published>> {
+    let hidden =
+        |error: Error| if error.code() == artifact_not_found().code() { key_reused() } else { error };
     if let Some((artifact, was_for)) = artifacts_store::with_key(connection, &key.key)? {
         if was_for != key.is_for {
-            let text = "This Idempotency-Key was for another manifest or space.";
-            return Err(Error::invalid("key_reused", text));
+            return Err(key_reused());
         }
-        return Ok(Some(unchanged(&artifact)));
+        return visitor.find(connection, artifact.id).map(|_| Some(unchanged(&artifact))).map_err(hidden);
     }
     match artifacts_sharing_store::deleted_with_key(connection, &key.key)? {
-        Some(id) => visitor.find(connection, id).map(|_| None),
+        Some(id) => visitor.find(connection, id).map(|_| None).map_err(hidden),
         None => Ok(None),
     }
 }
@@ -78,37 +115,30 @@ pub fn shared(
         }
         None => None,
     };
-    let needs_agents = matches!(visitor, Visitor::Agent(_));
-    let found = artifacts_store::shared(connection, space, needs_agents, before, LISTED)?;
+    let found = artifacts_store::shared(connection, visitor, space, before, LISTED)?;
     let last = found.last().filter(|_| found.len() == LISTED);
     let next = last.map(|last| format!("{}.{}", last.updated_at_ms, last.number));
     let mut items = Vec::with_capacity(found.len());
     for artifact in found {
         if !visitor.allowed(&artifact).rights.is_empty() {
-            items.push(described(connection, &artifact)?);
+            items.push(described(connection, visitor, &artifact)?);
         }
     }
     Ok(Page { items, next, after: None })
 }
 
 pub fn shared_artifact(connection: &Connection, visitor: &Visitor, id: ArtifactId) -> Result<ArtifactInfo> {
-    described(connection, &visitor.find(connection, id)?.0)
+    described(connection, visitor, &visitor.find(connection, id)?.0)
 }
 
-/// Also for whoever has just pushed it and may not read it.
-pub fn pushed_artifact(connection: &Connection, id: ArtifactId) -> Result<ArtifactInfo> {
-    let artifact = artifacts_store::artifact(connection, id)?;
-    described(connection, &artifact.ok_or_else(crate::artifacts_model::artifact_not_found)?)
-}
-
-fn described(connection: &Connection, artifact: &Artifact) -> Result<ArtifactInfo> {
+fn described(connection: &Connection, visitor: &Visitor, artifact: &Artifact) -> Result<ArtifactInfo> {
     let id = artifact.id;
     let versions = artifacts_store::versions(connection, id)?;
     let current = versions.iter().find(|version| version.number == artifact.version);
     let current = current.ok_or_else(version_not_found)?;
     let access = Access {
-        can: rights(huxflux_commonartifacts::Audience::Person, artifact),
-        agents: rights(huxflux_commonartifacts::Audience::Agent, artifact),
+        can: rights(Audience::Person, visitor.system, artifact),
+        agents: rights(Audience::Agent, visitor.system, artifact),
         visible_to: VisibleTo::Private,
     };
     let user = user_here(connection, id)?;

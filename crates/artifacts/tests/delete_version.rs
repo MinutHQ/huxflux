@@ -13,7 +13,7 @@ async fn a_version_with_a_password_goes_for_good() {
     let (_, sealed) = hub.read(read).await;
     let hash = sealed.id.clone();
     let delete =
-        async |hash: String| run(&hub, move |tx| delete_version(tx, &Visitor::User, id, &hash)).await;
+        async |hash: String| run(&hub, move |tx| delete_version(tx, &Visitor::USER, id, &hash)).await;
     assert_eq!(delete(hash.clone()).await, Err("version_in_use"));
     maker.next(&hub, id, 1, "clean").await.unwrap();
     delete(hash.clone()).await.unwrap();
@@ -21,9 +21,9 @@ async fn a_version_with_a_password_goes_for_good() {
     assert_eq!(delete("a".repeat(64)).await, Err("version_not_found"));
     assert_eq!(uses(&hub, FileHash::of(b"password")).await, 0, "its file goes too");
     let asked = hash.clone();
-    let gone = hub.store.read(move |connection| shared_version(connection, &Visitor::User, id, &asked)).await;
+    let gone = hub.store.read(move |connection| shared_version(connection, &Visitor::USER, id, &asked)).await;
     assert_eq!(gone.unwrap_err().code(), "version_deleted");
-    let entries = hub.read(move |connection| history(connection, &Visitor::User, id)).await;
+    let entries = hub.read(move |connection| history(connection, &Visitor::USER, id)).await;
     assert_eq!(entries.iter().map(|entry| entry.deleted).collect::<Vec<_>>(), [false, true]);
 
     // Neither an agent here nor another system brings it back.
@@ -31,6 +31,6 @@ async fn a_version_with_a_password_goes_for_good() {
     let clean = entries[0].id.clone();
     assert_eq!(sha256(sealed.json.as_bytes()), hash);
     package(&hub, "password", Value::Null).await;
-    assert_eq!(push_next(&hub, Visitor::User, id, &clean, sealed.json).await, Err("version_deleted"));
+    assert_eq!(push_next(&hub, Visitor::USER, id, &clean, sealed.json).await, Err("version_deleted"));
     assert_eq!(load(&hub, id).await.artifact.version, 2);
 }

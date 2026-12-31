@@ -24,6 +24,11 @@ pub(crate) fn user_of(id: ArtifactId, version: u32) -> String {
     format!("artifact:{id}:{version}")
 }
 
+/// The other way round. `None` for what isn't an artifact.
+pub(crate) fn artifact_in(user: &str) -> Option<ArtifactId> {
+    user.strip_prefix("artifact:")?.split(':').next()?.parse().ok()
+}
+
 /// Saves a new artifact, or a new version of one. Its files have to be here already, sent by the agent's machine.
 pub fn publish_artifact(tx: &mut Tx<'_>, caller: Caller, new: &NewVersion) -> Result<Published> {
     let Caller::Agent(maker) = caller else {
@@ -70,6 +75,7 @@ pub fn publish_artifact(tx: &mut Tx<'_>, caller: Caller, new: &NewVersion) -> Re
         project: maker.project,
         origin: Origin::Here,
         agents: Rights::default(),
+        pushed_by: None,
         home_agents: None,
         version: 0,
         created_at_ms: 0,

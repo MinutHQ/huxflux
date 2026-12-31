@@ -68,6 +68,7 @@ async fn whoever_was_slower_hears_what_is_there_now() {
     let path = format!("/artifacts/{}/versions", made["id"].as_str().unwrap());
     let next = async |html, based_on: &Value| {
         let content = json!({ "basedOn": based_on, "manifest": home.package(html, Value::Null).await });
+        home.agent_uploads(html).await;
         home.agent(Method::POST, &path).json(&content)
     };
     let second = created(next("2", &made["current"]).await).await;
@@ -155,10 +156,10 @@ async fn an_agent_hears_of_a_deletion_only_if_an_agent_was_involved() {
         assert_eq!(refused(home.ask(Method::GET, &path)).await.0, 410);
     }
     let made = json!({ "space": "general", "manifest": home.package("3", Value::Null).await });
+    home.agent_uploads("3").await;
     let made =
         created(home.agent(Method::POST, "/artifacts").header("idempotency-key", "3").json(&made)).await;
     let path = format!("/artifacts/{}", made["id"].as_str().unwrap());
-    assert_eq!(refused(home.agent(Method::GET, &path)).await.0, 404, "the user hasn't allowed agents");
     ok(home.ask(Method::DELETE, &path)).await;
     assert_eq!(refused(home.agent(Method::GET, &path)).await.0, 410, "it made this one");
 }
@@ -167,4 +168,16 @@ async fn an_agent_hears_of_a_deletion_only_if_an_agent_was_involved() {
 async fn a_wrong_method_is_a_place_that_does_not_exist() {
     let home = home().await;
     assert_eq!(refused(home.ask(Method::DELETE, "/me")).await, (404, "not_found".into()));
+    for path in ["/me", "/nothing"] {
+        let request = home.plain(Method::DELETE, &format!("/common-artifacts/v1{path}"));
+        assert_eq!(refused(request).await.0, 401, "{path}: not told without signing in");
+    }
+}
+
+#[tokio::test]
+async fn what_can_not_be_a_file_is_wrong_wherever_it_is_asked_for() {
+    let home = home().await;
+    let made = home.push("1", Value::Null).await;
+    let path = format!("/artifacts/{}/files/unknown", made["id"].as_str().unwrap());
+    assert_eq!(refused(home.ask(Method::GET, &path)).await, (400, "invalid".into()));
 }

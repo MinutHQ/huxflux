@@ -19,7 +19,7 @@ fn found(tx: &Tx<'_>, id: ArtifactId, comment: &str) -> Result<Comment> {
 
 /// An agent didn't write what its user did.
 fn wrote(visitor: &Visitor, comment: &Comment) -> bool {
-    *visitor == Visitor::User || comment.by.as_ref().is_some_and(|by| by.agent.is_some())
+    !visitor.is_agent() || comment.by.as_ref().is_some_and(|by| by.agent.is_some())
 }
 
 fn wrote_or_manages(visitor: &Visitor, allowed: &Allowed, comment: &Comment) -> Result<()> {

@@ -10,3 +10,8 @@ use crate::{
 pub fn file_for(connection: &Connection, who: Who, hash: FileHash) -> Result<Option<StoredFile>> {
     files_store::file_for(connection, who, hash)
 }
+
+/// What needs this file now, as it was named to `use_file`.
+pub fn uses_of(connection: &Connection, hash: FileHash) -> Result<Vec<String>> {
+    files_store::uses_of(connection, hash)
+}

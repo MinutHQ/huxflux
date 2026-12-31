@@ -43,8 +43,9 @@ pub(crate) fn receivers(connection: &Connection, id: ArtifactId) -> Result<Vec<(
     many(connection, sql, [id.to_string()], |row| Ok((row.get(0)?, row.get(1)?)))
 }
 
+/// The user has decided, so the system that pushed it has no say anymore.
 pub(crate) fn set_agents(connection: &Connection, id: ArtifactId, agents: &Rights) -> Result<()> {
-    let sql = "UPDATE artifacts SET agents = ?2 WHERE id = ?1";
+    let sql = "UPDATE artifacts SET agents = ?2, pushed_by = NULL WHERE id = ?1";
     connection.execute(sql, [id.to_string(), serde_json::to_string(agents)?])?;
     Ok(())
 }

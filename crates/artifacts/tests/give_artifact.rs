@@ -65,9 +65,9 @@ async fn the_maker_does_not_see_what_came_later_from_elsewhere() {
     let hub = hub();
     let maker = maker(&hub).await;
     let id = maker.page(&hub, "1").await.id;
-    let first = hub.read(move |connection| shared_artifact(connection, &Visitor::User, id)).await.current;
+    let first = hub.read(move |connection| shared_artifact(connection, &Visitor::USER, id)).await.current;
     let next = package(&hub, "from elsewhere", Value::Null).await.replace("\"Page\"", "\"Secret plan\"");
-    push_next(&hub, Visitor::User, id, &first, next).await.unwrap();
+    push_next(&hub, Visitor::USER, id, &first, next).await.unwrap();
     assert_eq!(sees(&hub, maker, id).await, Some(1));
     let caller = maker.caller();
     let seen = hub.read(move |connection| artifact(connection, caller, id)).await;

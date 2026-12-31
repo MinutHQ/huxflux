@@ -18,18 +18,18 @@ async fn try_comment(
     id: ArtifactId,
     key: &'static str,
 ) -> Result<CommentInfo, &'static str> {
-    let version = hub.read(move |connection| shared_artifact(connection, &Visitor::User, id)).await.current;
+    let version = hub.read(move |connection| shared_artifact(connection, &Visitor::USER, id)).await.current;
     let new = huxflux_commonartifacts::NewComment { version, text: "Too red".into(), place: None };
     let add = move |tx: &mut huxflux_store::Tx<'_>| comment_from_elsewhere(tx, &visitor, id, new, key);
-    run(hub, add).await
+    run(hub, add).await.map(|(comment, _)| comment)
 }
 
 #[tokio::test]
 async fn an_agent_changes_only_what_agents_wrote() {
     let hub = hub();
     let id = pushed(&hub, "1", Value::Null).await;
-    let from_user = comment(&hub, Visitor::User, id, "a").await;
-    assert_eq!(comment(&hub, Visitor::User, id, "a").await, from_user, "the answer was lost");
+    let from_user = comment(&hub, Visitor::USER, id, "a").await;
+    assert_eq!(comment(&hub, Visitor::USER, id, "a").await, from_user, "the answer was lost");
     let from_agent = comment(&hub, guest(), id, "b").await;
     assert_eq!(from_agent.by.to_string(), "Report, on behalf of The user");
     let change = async |visitor: Visitor, comment: &CommentInfo, text: Option<&str>, resolved| {
@@ -42,10 +42,10 @@ async fn an_agent_changes_only_what_agents_wrote() {
     assert_eq!(change(guest(), &from_agent, Some("Good"), None).await, Ok(("Good".into(), false)));
     assert_eq!(change(guest(), &from_user, None, Some(true)).await, Ok(("Too red".into(), true)));
     let gone = from_user.id.clone();
-    run(&hub, move |tx| delete_comment(tx, &Visitor::User, id, &gone)).await.unwrap();
+    run(&hub, move |tx| delete_comment(tx, &Visitor::USER, id, &gone)).await.unwrap();
     let left = hub.read(move |connection| shared_comments(connection, &guest(), id)).await;
     assert_eq!(left.len(), 1);
-    assert_eq!(change(Visitor::User, &from_user, None, Some(true)).await, Err("comment_not_found"));
+    assert_eq!(change(Visitor::USER, &from_user, None, Some(true)).await, Err("comment_not_found"));
 }
 
 #[tokio::test]

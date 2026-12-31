@@ -14,6 +14,7 @@ Files that users and agents send each other. [Artifacts](../artifacts) are store
 | `stop_using` | Ends that |
 | `Files::content`, `start_of` | Content for a feature that has checked who asks, and that makes it safe itself |
 | `receive_file` | Saves a whole file that arrives in one request, such as from another system |
+| `uses_of` | What needs a file now |
 | `find_missing` | Which files somebody still has to send. The others then stay for a day. |
 | `save_file` | Stores small content that the hub already holds, such as an image from an agent |
 | `routes` | Uploads and downloads, for clients and machines |

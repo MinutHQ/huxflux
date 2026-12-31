@@ -1,7 +1,8 @@
 use huxflux_commonartifacts::{
     Actor, Agent, Audience, By, Party, Person, Right, Rights, hears_of_deletion, person_here,
 };
-use huxflux_kernel::{ArtifactId, Error, Result};
+use huxflux_files::Who;
+use huxflux_kernel::{ArtifactId, ClientId, Error, Result};
 use rusqlite::Connection;
 
 use crate::{
@@ -16,10 +17,11 @@ const NO_NAME: &str = "The user";
 
 /// Who asks over the protocol: the user, or one of their agents in another system.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Visitor {
-    User,
+pub struct Visitor {
+    /// The client whose token it is.
+    pub system: Option<ClientId>,
     /// The name is what the other system says.
-    Agent(Agent),
+    pub agent: Option<Agent>,
 }
 
 /// What someone may do, as the rules of the protocol need it.
@@ -48,20 +50,21 @@ fn deleted() -> Error {
 }
 
 impl Visitor {
-    pub(crate) fn audience(&self) -> Audience {
-        match self {
-            Self::User => Audience::Person,
-            Self::Agent(_) => Audience::Agent,
-        }
+    /// Without a system, such as for this hub itself.
+    pub const USER: Self = Self { system: None, agent: None };
+
+    pub fn is_agent(&self) -> bool {
+        self.agent.is_some()
     }
 
-    pub(crate) fn is_agent(&self) -> bool {
-        self.audience() == Audience::Agent
+    /// As whom they send and find files.
+    pub fn who(&self) -> Who {
+        if self.is_agent() { Who::AgentsElsewhere } else { Who::User }
     }
 
     pub(crate) fn allowed(&self, artifact: &Artifact) -> Allowed {
-        let audience = self.audience();
-        Allowed { rights: rights(audience, artifact), is_agent: self.is_agent() }
+        let audience = if self.is_agent() { Audience::Agent } else { Audience::Person };
+        Allowed { rights: rights(audience, self.system, artifact), is_agent: self.is_agent() }
     }
 
     /// An artifact whose home is this hub, if this visitor may read it. A copy of another one doesn't exist here.
@@ -89,11 +92,7 @@ impl Visitor {
     }
 
     pub(crate) fn by(&self, connection: &Connection, id: ArtifactId) -> Result<By> {
-        let agent = match self {
-            Self::User => None,
-            Self::Agent(agent) => Some(agent.clone()),
-        };
-        Ok(By { person: Some(user_here(connection, id)?), agent })
+        Ok(By { person: Some(user_here(connection, id)?), agent: self.agent.clone() })
     }
 }
 

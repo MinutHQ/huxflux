@@ -6,6 +6,8 @@ use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::artifacts_store::Key;
+
 /// What a page saved, or what is left of it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Saved {
@@ -83,12 +85,12 @@ pub(crate) fn add(
     artifact: ArtifactId,
     collection: &str,
     new: &Saved,
-    key: Option<&str>,
+    key: Option<&Key>,
 ) -> Result<()> {
     let sql = "INSERT INTO artifacts_records
                (id, artifact, collection, person, by_agent, only_own, value, author, key, rev, change,
-                created_at_ms, changed_at_ms)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)";
+                created_at_ms, changed_at_ms, key_for)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12, ?13)";
     connection.prepare_cached(sql)?.execute(params![
         new.id.to_string(),
         artifact.to_string(),
@@ -98,10 +100,11 @@ pub(crate) fn add(
         new.only_own,
         new.value.as_ref().map(Value::to_string),
         serde_json::to_string(&new.author)?,
-        key,
+        key.map(|key| &key.key),
         new.rev,
         new.change,
         new.created_at_ms,
+        key.map(|key| &key.is_for),
     ])?;
     Ok(())
 }
@@ -129,17 +132,19 @@ pub(crate) fn record(
     Ok(connection.prepare_cached(sql)?.query_row(values, saved).optional()?)
 }
 
+/// With what its request was about.
 pub(crate) fn with_key(
     connection: &Connection,
     artifact: ArtifactId,
     collection: &str,
     person: &str,
     key: &str,
-) -> Result<Option<Saved>> {
+) -> Result<Option<(Saved, String)>> {
     let sql = "SELECT * FROM artifacts_records
                WHERE artifact = ?1 AND collection = ?2 AND person = ?3 AND key = ?4";
     let values = params![artifact.to_string(), collection, person, key];
-    Ok(connection.prepare_cached(sql)?.query_row(values, saved).optional()?)
+    let read = |row: &Row<'_>| Ok((saved(row)?, row.get::<_, Option<_>>("key_for")?.unwrap_or_default()));
+    Ok(connection.prepare_cached(sql)?.query_row(values, read).optional()?)
 }
 
 pub(crate) fn has_one_of(

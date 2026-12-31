@@ -44,8 +44,8 @@ pub use artifacts_model::{
     ReceivedFile, Version,
 };
 pub use artifacts_protocol::{
-    NO_PROJECT, check_shared_file, history, limits, pushed_artifact, shared, shared_artifact,
-    shared_comments, shared_version,
+    NO_PROJECT, check_shared_file, history, limits, missing_files, shared, shared_artifact, shared_comments,
+    shared_version,
 };
 pub use artifacts_queries::{
     Filter, Made, artifact, artifact_with_number, artifacts, given_to, made_since, manifest, manifest_for,
@@ -90,5 +90,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "artifacts",
         version: 3,
         sql: include_str!("../migrations/0003_protocol.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "artifacts",
+        version: 4,
+        sql: include_str!("../migrations/0004_who_pushed.sql"),
     },
 ];

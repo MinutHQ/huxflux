@@ -82,6 +82,28 @@ impl IntoResponse for Refused {
     }
 }
 
+/// Errors that something else has made, such as for an address that can't be read, get the form of the protocol too.
+pub(crate) async fn in_form(response: Response) -> Response {
+    let status = response.status();
+    let form = response.headers().get(header::CONTENT_TYPE);
+    if !(status.is_client_error() || status.is_server_error())
+        || form.is_some_and(|form| form == Refusal::MEDIA_TYPE)
+    {
+        return response;
+    }
+    let (code, detail) = match Code::read(status.as_u16(), None) {
+        Some(Code::InvalidRange) => (Code::InvalidRange, "This starts behind the end of the file."),
+        Some(code) => (code, "This request can't be read."),
+        None if status.is_client_error() => (Code::Invalid, "This request can't be read."),
+        None => (Code::Internal, "Something went wrong."),
+    };
+    let mut refused = Refused(Box::new(Refusal::new(code, detail))).into_response();
+    if let Some(range) = response.headers().get(header::CONTENT_RANGE) {
+        refused.headers_mut().insert(header::CONTENT_RANGE, range.clone());
+    }
+    refused
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

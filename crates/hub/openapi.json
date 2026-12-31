@@ -8225,6 +8225,17 @@
               }
             ]
           },
+          "pushed_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClientId",
+                "description": "The client that pushed it to this hub. Its agents may read and change it until the user decides, whatever\n`agents` says. Missing after that."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string"
           },
@@ -17783,6 +17794,17 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/ProjectId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pushed_by": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ClientId",
+                      "description": "The client that pushed it to this hub. Its agents may read and change it until the user decides, whatever\n`agents` says. Missing after that."
                     },
                     {
                       "type": "null"

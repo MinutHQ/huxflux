@@ -1,6 +1,7 @@
 //! Who sees which versions. Anything else must look as if it doesn't exist.
 
 use huxflux_commonartifacts::{Audience, Right, Rights};
+use huxflux_kernel::ClientId;
 use huxflux_policy::Subject;
 
 use crate::artifacts_model::{Artifact, Origin};
@@ -56,14 +57,17 @@ fn allowed_by_homes(artifact: &Artifact) -> Rights {
     allowed.usable()
 }
 
-/// What the user may do over the protocol with an artifact of this hub, or an agent of theirs in another system.
-pub(crate) fn rights(audience: Audience, artifact: &Artifact) -> Rights {
+/// What the user may do over the protocol with an artifact of this hub, or their agents in `system`.
+pub(crate) fn rights(audience: Audience, system: Option<ClientId>, artifact: &Artifact) -> Rights {
     match audience {
         // The hub has one user.
         Audience::Person => Rights::all(),
         // What came from another home stays under its rules.
         Audience::Agent => {
-            artifact.agents.and(artifact.home_agents.as_ref().unwrap_or(&Rights::all())).usable()
+            let is_pushed = system.is_some() && system == artifact.pushed_by;
+            let at_first = Rights::of_agents_at_first(&Rights::all(), is_pushed);
+            let agents = if is_pushed { &at_first } else { &artifact.agents };
+            agents.and(artifact.home_agents.as_ref().unwrap_or(&Rights::all())).usable()
         }
     }
 }
@@ -84,6 +88,7 @@ mod tests {
             project,
             origin: if agent.is_some() { Origin::Here } else { Origin::Elsewhere },
             agents: Rights::default(),
+            pushed_by: None,
             home_agents: None,
             version: 1,
             created_at_ms: 0,
@@ -138,17 +143,25 @@ mod tests {
     }
 
     #[test]
-    fn agents_in_other_systems_start_with_nothing() {
+    fn agents_in_other_systems_start_with_nothing_unless_theirs_pushed_it() {
+        let system = Some(ClientId::generate());
         let mut one = artifact(Some(AgentId::generate()), None);
-        assert!(rights(Audience::Agent, &one).is_empty());
-        assert_eq!(rights(Audience::Person, &one), Rights::all());
+        assert!(rights(Audience::Agent, None, &one).is_empty(), "nobody pushed it");
+        one.pushed_by = system;
+        assert_eq!(rights(Audience::Agent, system, &one), [Right::Read, Right::Write].into_iter().collect());
+        one.pushed_by = Some(ClientId::generate());
+        assert!(rights(Audience::Agent, system, &one).is_empty());
+        assert_eq!(rights(Audience::Person, system, &one), Rights::all());
         one.agents = [Right::Write].into_iter().collect();
-        assert!(rights(Audience::Agent, &one).is_empty(), "without reading, the rest is worth nothing");
+        assert!(
+            rights(Audience::Agent, system, &one).is_empty(),
+            "without reading, the rest is worth nothing"
+        );
         one.agents = Rights::all();
-        assert_eq!(rights(Audience::Agent, &one), Rights::all());
+        assert_eq!(rights(Audience::Agent, system, &one), Rights::all());
         one.home_agents = Some(Rights::default());
         assert!(
-            rights(Audience::Agent, &one).is_empty(),
+            rights(Audience::Agent, system, &one).is_empty(),
             "part of it came from a home that doesn't allow them"
         );
     }

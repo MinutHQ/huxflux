@@ -52,6 +52,12 @@ pub(crate) fn add_use(connection: &Connection, hash: FileHash, used_by: &str) ->
     Ok(())
 }
 
+pub(crate) fn uses_of(connection: &Connection, hash: FileHash) -> Result<Vec<String>> {
+    let mut query = connection.prepare_cached("SELECT used_by FROM files_uses WHERE hash = ?1")?;
+    let rows = query.query_map([hash.to_string()], |row| row.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 pub(crate) fn remove_uses(connection: &Connection, used_by: &str, now_ms: i64) -> Result<()> {
     connection.execute(
         "UPDATE files SET touched_at_ms = ?2 WHERE hash IN (SELECT hash FROM files_uses WHERE used_by = ?1)",

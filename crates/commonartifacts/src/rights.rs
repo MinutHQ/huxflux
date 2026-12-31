@@ -48,6 +48,17 @@ impl Rights {
         if self.has(Right::Read) { self } else { Self::default() }
     }
 
+    /// What agents of the system that asks may do at first, if their person may do what `can` says. `is_pushed` is
+    /// whether that system pushed the artifact for this person.
+    #[must_use]
+    pub fn of_agents_at_first(can: &Self, is_pushed: bool) -> Self {
+        if is_pushed {
+            can.and(&[Right::Read, Right::Write].into_iter().collect()).usable()
+        } else {
+            Self::default()
+        }
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = Right> {
         self.0.iter().copied()
     }

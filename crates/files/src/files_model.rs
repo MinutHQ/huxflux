@@ -24,6 +24,8 @@ impl Default for Limits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Who {
     User,
+    /// The user's agents in other systems. What only the user has sent stays unknown to them.
+    AgentsElsewhere,
     Machine(MachineId),
 }
 
@@ -31,6 +33,7 @@ impl fmt::Display for Who {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::User => f.write_str("user"),
+            Self::AgentsElsewhere => f.write_str("agents-elsewhere"),
             Self::Machine(id) => id.fmt(f),
         }
     }

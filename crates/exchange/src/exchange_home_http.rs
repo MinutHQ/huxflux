@@ -4,18 +4,19 @@ use axum::{
     Extension, Json, Router,
     extract::{FromRequest, Path, Query, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
+    middleware::{from_fn_with_state, map_response},
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
 use huxflux_artifacts::{
-    Incoming, Published, Target, Visitor, check_shared_file, delete_version, history, limits,
-    pushed_artifact, receive_version, remove_shared, shared, shared_artifact, shared_version, user_name,
+    Incoming, Published, Target, Visitor, check_shared_file, delete_version, history, limits, missing_files,
+    receive_version, remove_shared, shared, shared_artifact, shared_version, user_name,
 };
 use huxflux_commonartifacts::{
     ArtifactInfo, Code, Description, Me, Missing, NewArtifact, NewVersion, Obstacle, Page, Refusal, Space,
     VERSION, VersionInfo, WELL_KNOWN, sha256,
 };
-use huxflux_files::{Files, Who, find_missing, receive_file};
+use huxflux_files::{Files, Who, receive_file};
 use huxflux_kernel::{ArtifactId, Error, FileHash, Result};
 use huxflux_store::Tx;
 use huxflux_web::Web;
@@ -24,8 +25,8 @@ use serde::{Deserialize, de::DeserializeOwned};
 
 use crate::{
     exchange_home_data_http,
-    exchange_home_visitor::Asking,
-    exchange_refused::{Answer, Refused},
+    exchange_home_visitor::{Asking, sign_in},
+    exchange_refused::{Answer, Refused, in_form},
     exchange_spaces::{project_of, spaces},
 };
 
@@ -33,7 +34,7 @@ pub(crate) const API: &str = "/common-artifacts/v1";
 const LONGEST_KEY: usize = 200;
 
 /// Each request brings its own token. They need an `Extension` with `Files`.
-pub fn home_routes() -> Router<Web> {
+pub fn home_routes(web: &Web) -> Router<Web> {
     let api = Router::new()
         .route("/me", get(me))
         .route("/spaces", get(list_spaces))
@@ -47,7 +48,9 @@ pub fn home_routes() -> Router<Web> {
         .route("/artifacts/{id}/files/{hash}", get(file).put(send_file_for))
         .merge(exchange_home_data_http::routes())
         .fallback(nothing)
-        .method_not_allowed_fallback(nothing);
+        .method_not_allowed_fallback(nothing)
+        .layer(from_fn_with_state(web.clone(), sign_in))
+        .layer(map_response(in_form));
     Router::new().route(WELL_KNOWN, get(describe)).nest(API, api)
 }
 
@@ -97,49 +100,51 @@ async fn describe(State(web): State<Web>) -> Answer<Json<Description>> {
     }))
 }
 
-async fn me(State(web): State<Web>, _: Asking) -> Answer<Json<Me>> {
+async fn me(State(web): State<Web>) -> Answer<Json<Me>> {
     let name = web.store.read(user_name).await?;
     Ok(Json(Me { id: "user".into(), name, avatar: None }))
 }
 
-async fn list_spaces(State(web): State<Web>, _: Asking) -> Answer<Json<Page<Space>>> {
+async fn list_spaces(State(web): State<Web>) -> Answer<Json<Page<Space>>> {
     let items = web.store.read(spaces).await?;
     Ok(Json(Page { items, next: None, after: None }))
 }
 
-/// A file counts as missing if the user hasn't sent it and can't read it already.
 async fn missing(
     State(web): State<Web>,
-    _: Asking,
+    Extension(asking): Extension<Asking>,
     Path(space): Path<String>,
     Sent(asked): Sent<Missing>,
 ) -> Answer<Json<Missing>> {
-    which_missing(&web, asked, move |connection| project_of(connection, &space).map(drop)).await
+    which_missing(&web, asking.visitor, asked, move |connection, _| project_of(connection, &space).map(drop))
+        .await
 }
 
 /// For someone who may edit this artifact, without seeing its space.
 async fn missing_for(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path(id): Path<String>,
     Sent(asked): Sent<Missing>,
 ) -> Answer<Json<Missing>> {
     let id = artifact_id(&id)?;
-    which_missing(&web, asked, move |connection| asking.visitor.check_write(connection, id)).await
+    which_missing(&web, asking.visitor, asked, move |connection, visitor| visitor.check_write(connection, id))
+        .await
 }
 
 async fn which_missing(
     web: &Web,
+    visitor: Visitor,
     asked: Missing,
-    may: impl FnOnce(&Connection) -> Result<()> + Send + 'static,
+    may: impl FnOnce(&Connection, &Visitor) -> Result<()> + Send + 'static,
 ) -> Answer<Json<Missing>> {
     let hashes = asked.sha256.iter().map(|hash| file_hash(hash)).collect::<Answer<Vec<_>>>()?;
     let read = web.store.write(move |tx| {
-        may(tx.connection())?;
+        may(tx.connection(), &visitor)?;
         if hashes.len() as u64 > u64::from(limits(tx.connection())?.files) {
             return Err(Error::invalid("too_large", "Ask about fewer files at once."));
         }
-        let missing = find_missing(tx, Who::User, &hashes)?;
+        let missing = missing_files(tx, &visitor, &hashes)?;
         Ok(missing.iter().map(ToString::to_string).collect())
     });
     Ok(Json(Missing { sha256: read.await?, ..Missing::default() }))
@@ -148,41 +153,42 @@ async fn which_missing(
 async fn send_file(
     State(web): State<Web>,
     Extension(files): Extension<Files>,
-    _: Asking,
+    Extension(asking): Extension<Asking>,
     Path((space, hash)): Path<(String, String)>,
     request: Request,
 ) -> Answer<StatusCode> {
-    save_file(&web, &files, &hash, request, move |connection| project_of(connection, &space).map(drop)).await
+    let hash = file_hash(&hash)?;
+    web.store.read(move |connection| project_of(connection, &space)).await?;
+    save_file(&web, &files, hash, asking.visitor.who(), request).await
 }
 
 async fn send_file_for(
     State(web): State<Web>,
     Extension(files): Extension<Files>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, hash)): Path<(String, String)>,
     request: Request,
 ) -> Answer<StatusCode> {
-    let id = artifact_id(&id)?;
-    save_file(&web, &files, &hash, request, move |connection| asking.visitor.check_write(connection, id))
-        .await
+    let (id, hash, who) = (artifact_id(&id)?, file_hash(&hash)?, asking.visitor.who());
+    web.store.read(move |connection| asking.visitor.check_write(connection, id)).await?;
+    save_file(&web, &files, hash, who, request).await
 }
 
 async fn save_file(
     web: &Web,
     files: &Files,
-    hash: &str,
+    hash: FileHash,
+    who: Who,
     request: Request,
-    may: impl FnOnce(&Connection) -> Result<()> + Send + 'static,
 ) -> Answer<StatusCode> {
-    let hash = file_hash(hash)?;
-    let limits = web.store.read(move |connection| may(connection).and_then(|()| limits(connection))).await?;
+    let limits = web.store.read(limits).await?;
     let size =
         request.headers().get(header::CONTENT_LENGTH).and_then(|size| size.to_str().ok()?.parse().ok());
     let size: u64 = size.ok_or_else(|| Refused::invalid("Say how long it is with Content-Length."))?;
     if size > limits.file_bytes {
         return Err(Obstacle::TooLarge.into());
     }
-    receive_file(web, files, Who::User, hash, size, request.into_body()).await?;
+    receive_file(&web.store, files, who, hash, size, request.into_body()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -194,7 +200,7 @@ struct Listing {
 
 async fn list(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Query(Listing { space, cursor }): Query<Listing>,
 ) -> Answer<Json<Page<ArtifactInfo>>> {
     let read = web.store.read(move |connection| {
@@ -208,7 +214,7 @@ async fn list(
 
 async fn info(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Answer<Response> {
@@ -234,7 +240,7 @@ fn save(tx: &mut Tx<'_>, visitor: &Visitor, new: &Incoming) -> Result<Answer<Sav
     match receive_version(tx, visitor, new) {
         Ok(Ok(Published { id, is_new, .. })) => {
             let status = if is_new { StatusCode::CREATED } else { StatusCode::OK };
-            Ok(Ok((status, Json(pushed_artifact(tx.connection(), id)?))))
+            Ok(Ok((status, Json(shared_artifact(tx.connection(), visitor, id)?))))
         }
         Ok(Err(obstacle)) => Ok(Err(Refused::from(obstacle))),
         Err(error) if error.code() == "artifact_changed" => {
@@ -252,7 +258,7 @@ fn save(tx: &mut Tx<'_>, visitor: &Visitor, new: &Incoming) -> Result<Answer<Sav
 
 async fn create(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     headers: HeaderMap,
     Sent(NewArtifact { space, manifest }): Sent<NewArtifact>,
 ) -> Answer<Saved> {
@@ -266,7 +272,7 @@ async fn create(
 
 async fn add_version(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path(id): Path<String>,
     Sent(NewVersion { based_on, manifest }): Sent<NewVersion>,
 ) -> Answer<Saved> {
@@ -274,7 +280,11 @@ async fn add_version(
     web.store.write(move |tx| save(tx, &asking.visitor, &Incoming { target, manifest })).await?
 }
 
-async fn remove(State(web): State<Web>, asking: Asking, Path(id): Path<String>) -> Answer<StatusCode> {
+async fn remove(
+    State(web): State<Web>,
+    Extension(asking): Extension<Asking>,
+    Path(id): Path<String>,
+) -> Answer<StatusCode> {
     let id = artifact_id(&id)?;
     web.store.write(move |tx| remove_shared(tx, &asking.visitor, id)).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -282,7 +292,7 @@ async fn remove(State(web): State<Web>, asking: Asking, Path(id): Path<String>) 
 
 async fn versions(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path(id): Path<String>,
 ) -> Answer<Json<Page<VersionInfo>>> {
     let id = artifact_id(&id)?;
@@ -292,7 +302,7 @@ async fn versions(
 
 async fn version(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, version)): Path<(String, String)>,
 ) -> Answer<Response> {
     let id = artifact_id(&id)?;
@@ -305,7 +315,7 @@ async fn version(
 
 async fn remove_version(
     State(web): State<Web>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, version)): Path<(String, String)>,
 ) -> Answer<StatusCode> {
     let id = artifact_id(&id)?;
@@ -316,11 +326,12 @@ async fn remove_version(
 async fn file(
     State(web): State<Web>,
     Extension(files): Extension<Files>,
-    asking: Asking,
+    Extension(asking): Extension<Asking>,
     Path((id, hash)): Path<(String, String)>,
     request: Request,
 ) -> Answer<Response> {
-    let (id, hash) = (artifact_id(&id)?, file_hash(&hash)?);
+    let id = artifact_id(&id)?;
+    let hash = file_hash(&hash)?;
     web.store.read(move |connection| check_shared_file(connection, &asking.visitor, id, hash)).await?;
     let mut response = files.content(hash, request).await?;
     let plain = HeaderValue::from_static("application/octet-stream");

@@ -27,7 +27,7 @@ async fn a_copy_belongs_to_its_home() {
     let to = GivenTo { receiver: Receiver::Agent(maker.agent), gift: Gift::Write };
     run(&hub, move |tx| give_artifact(tx, User, id, to)).await.unwrap();
     assert_eq!(load(&hub, id).await.artifact.origin, Origin::Elsewhere);
-    let again = hub.store.read(move |connection| shared_artifact(connection, &Visitor::User, id)).await;
+    let again = hub.store.read(move |connection| shared_artifact(connection, &Visitor::USER, id)).await;
     assert_eq!(again.unwrap_err().code(), "artifact_not_found", "this hub doesn't pass it on");
     let new = NewComment { version: 1, place: None, text: "a".into() };
     let refused = run(&hub, move |tx| comment_artifact(tx, User, id, new)).await;

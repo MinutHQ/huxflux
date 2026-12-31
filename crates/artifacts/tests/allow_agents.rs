@@ -18,7 +18,7 @@ async fn agents_elsewhere_see_only_what_the_user_allows() {
         found.items.into_iter().map(|item| item.id).collect::<Vec<_>>()
     };
     assert_eq!(list(guest()).await, [id.to_string()]);
-    assert_eq!(list(Visitor::User).await.len(), 2);
+    assert_eq!(list(Visitor::USER).await.len(), 2);
     let found = hub.store.read(move |connection| shared_artifact(connection, &guest(), hidden)).await;
     assert_eq!(found.unwrap_err().code(), "artifact_not_found");
     let info = hub.read(move |connection| shared_artifact(connection, &guest(), id)).await;

@@ -95,6 +95,7 @@ mod tests {
             project: None,
             origin: Origin::Here,
             agents: Rights::default(),
+            pushed_by: None,
             home_agents: None,
             version: 2,
             created_at_ms: 0,

@@ -1,5 +1,5 @@
 use huxflux_commonartifacts::{Manifest, Obstacle, Right, Rights, Sealed};
-use huxflux_files::{Who, use_file};
+use huxflux_files::{Who, file_for, use_file};
 use huxflux_kernel::{ArtifactId, Error, ProjectId, Result};
 use huxflux_store::Tx;
 
@@ -44,7 +44,8 @@ pub fn receive_version(
             if let Some(known) = with_key(tx.connection(), visitor, &key)? {
                 return Ok(Ok(known));
             }
-            let artifact = Artifact { project: *project, ..fresh(&manifest, Origin::Received) };
+            let pushed_by = visitor.system;
+            let artifact = Artifact { project: *project, pushed_by, ..fresh(&manifest, Origin::Received) };
             (artifact, Some(key))
         }
         Target::Next { artifact, based_on } => {
@@ -63,7 +64,7 @@ pub fn receive_version(
             (artifact, None)
         }
     };
-    if let Some(obstacle) = obstacle(tx.connection(), &manifest, &sealed.json)? {
+    if let Some(obstacle) = obstacle(tx.connection(), visitor, &manifest, &sealed.json)? {
         return Ok(Err(obstacle));
     }
     let author = Author::Elsewhere(visitor.by(tx.connection(), artifact.id)?);
@@ -96,6 +97,7 @@ pub(crate) fn fresh(manifest: &Manifest, origin: Origin) -> Artifact {
         project: None,
         origin,
         agents: Rights::default(),
+        pushed_by: None,
         home_agents: None,
         version: 0,
         created_at_ms: 0,
@@ -112,7 +114,9 @@ pub(crate) fn keep(tx: &mut Tx<'_>, artifact: Artifact, new: Fresh, key: Option<
     let user = user_of(artifact.id, artifacts_store::next_number(tx.connection(), artifact.id)?);
     for file in &new.manifest.files {
         let hash = file.sha256.parse().map_err(Error::internal)?;
-        if use_file(tx, Who::User, hash, &[], &user)?.size != file.size {
+        // An agent has sent it, if the user hasn't. Now it is the user's too.
+        let owner = file_for(tx.connection(), Who::User, hash)?.map_or(Who::AgentsElsewhere, |_| Who::User);
+        if use_file(tx, owner, hash, &[Who::User], &user)?.size != file.size {
             return Err(invalid(format!("{} has another size.", file.path)));
         }
     }

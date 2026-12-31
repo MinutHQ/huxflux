@@ -34,7 +34,8 @@ Events have the topic `artifact:{id}`: `artifact.created`, `versioned`, `comment
 - **A hidden file such as `.env` is refused,** with a message that says why, unless the user allows its name in the settings. An agent can still copy its content into another file, so this stops mistakes and not intent. Only limits keep an agent from reading something.
 - **An agent sees what it made, what was made in its project, and what the user gave it.** Anything else looks as if it doesn't exist. What was made elsewhere also needs its home to allow agents, and can only be read unless the user gives more.
 - **An agent sees no version that its home keeps from agents,** also if it made an earlier one.
-- **The user's agents in other systems see nothing** until the user allows it for one artifact.
+- **The user's agents in other systems see nothing** until the user allows it for one artifact. If their system pushed it, they can read and change it from the start, until the user decides something else.
+- **They never hear that the user has sent a file,** only what they sent themselves or can read in an artifact (`missing_files`).
 - **A deleted version doesn't come back,** also if someone sends the same one again.
 - **Only files that the agent's own machine sent can be in its artifact.** A hash alone gives nobody a file.
 - **The content decides what is a picture,** not the name.

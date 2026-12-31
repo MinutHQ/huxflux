@@ -132,10 +132,11 @@ pub(crate) async fn uses(hub: &Hub, hash: FileHash) -> u32 {
     hub.read(move |connection| Ok(connection.query_row(sql, [hash.to_string()], |row| row.get(0))?)).await
 }
 
-/// The manifest of a page with this content, which the user has sent.
+/// The manifest of a page with this content, which the user and an agent have sent.
 pub(crate) async fn package(hub: &Hub, html: &str, data: Value) -> String {
     let (store, content) = (hub.files.clone(), html.as_bytes().to_vec());
     let save = move |tx: &mut Tx<'_>| {
+        save_file(tx, &store, &content, Who::AgentsElsewhere, "upload")?;
         let hash = save_file(tx, &store, &content, Who::User, "upload")?.hash;
         huxflux_files::stop_using(tx, "upload")?;
         Ok(hash)
@@ -153,7 +154,8 @@ pub(crate) async fn package(hub: &Hub, html: &str, data: Value) -> String {
 
 /// An agent of the user in another system.
 pub(crate) fn guest() -> Visitor {
-    Visitor::Agent(Agent { name: "Report".into(), system: Some("Laptop".into()), ..Agent::default() })
+    let agent = Agent { name: "Report".into(), system: Some("Laptop".into()), ..Agent::default() };
+    Visitor { agent: Some(agent), ..Visitor::USER }
 }
 
 /// A page that another system pushed for the user, with everything allowed for agents.
@@ -161,7 +163,7 @@ pub(crate) async fn pushed(hub: &Hub, html: &str, data: Value) -> ArtifactId {
     let manifest = package(hub, html, data).await;
     let target = Target::New { project: None, key: html.into() };
     let new = Incoming { target, manifest };
-    let made = run(hub, move |tx| receive_version(tx, &Visitor::User, &new)).await.unwrap().unwrap();
+    let made = run(hub, move |tx| receive_version(tx, &Visitor::USER, &new)).await.unwrap().unwrap();
     run(hub, move |tx| allow_agents(tx, User, made.id, &Rights::all())).await.unwrap();
     made.id
 }

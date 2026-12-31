@@ -47,7 +47,7 @@ pub(crate) async fn home() -> Home {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let web = Web::new(hub.store.clone());
-    let app = home_routes().layer(Extension(hub.files.clone())).with_state(web);
+    let app = home_routes(&web).layer(Extension(hub.files.clone())).with_state(web);
     tokio::spawn(async move { axum::serve(listener, app).await });
     let (_, token) = hub.write(|tx| add_client(tx, User, "Laptop")).await.unwrap();
     let http = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(20)).build().unwrap();
@@ -81,6 +81,11 @@ impl Home {
         let path = format!("/spaces/general/files/{hash}");
         ok(self.ask(Method::PUT, &path).body(content.to_owned())).await;
         hash
+    }
+
+    pub(crate) async fn agent_uploads(&self, content: &str) {
+        let path = format!("/spaces/general/files/{}", FileHash::of(content.as_bytes()));
+        ok(self.agent(Method::PUT, &path).body(content.to_owned())).await;
     }
 
     /// A page with this content, as an agent or person sends it.

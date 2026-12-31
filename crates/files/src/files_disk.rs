@@ -11,6 +11,7 @@ use std::{
 
 use anyhow::Context;
 use huxflux_kernel::{Error, FileHash, FileHasher, Result};
+use tempfile::{NamedTempFile, TempPath};
 use tokio::{
     fs,
     io::{AsyncReadExt, AsyncWriteExt},
@@ -32,6 +33,15 @@ pub struct Files {
 pub(crate) struct Unfinished {
     path: PathBuf,
     busy: Arc<Mutex<HashSet<PathBuf>>>,
+}
+
+/// A whole file that one request brings. Dropping it removes it.
+pub(crate) struct Arriving {
+    file: fs::File,
+    path: TempPath,
+    hash: FileHasher,
+    size: u64,
+    media_type: Option<String>,
 }
 
 impl Drop for Unfinished {
@@ -86,11 +96,23 @@ impl Files {
 
     /// Call it in a write to the database.
     pub(crate) fn write(&self, hash: FileHash, content: &[u8]) -> io::Result<()> {
-        let mut file = tempfile::NamedTempFile::new_in(self.unfinished().join("halves"))?;
+        let mut file = NamedTempFile::new_in(self.unfinished().join("halves"))?;
         file.write_all(content)?;
         file.as_file().sync_data()?;
         file.persist(self.path(hash))?;
         Ok(())
+    }
+
+    /// Call it in a write to the database.
+    pub(crate) fn arriving(&self) -> io::Result<Arriving> {
+        let (file, path) = NamedTempFile::new_in(self.unfinished().join("halves"))?.into_parts();
+        let (hash, file) = (FileHasher::default(), fs::File::from_std(file));
+        Ok(Arriving { file, path, hash, size: 0, media_type: None })
+    }
+
+    /// Call it in a write to the database.
+    pub(crate) fn keep(&self, path: TempPath, hash: FileHash) -> io::Result<()> {
+        Ok(path.persist(self.path(hash))?)
     }
 
     /// The start of a file, for the hub itself. Call it in a write to the database.
@@ -103,6 +125,25 @@ impl Files {
     /// Call it in a write to the database.
     pub(crate) fn remove(&self, hash: FileHash) -> io::Result<()> {
         ignore_missing(std::fs::remove_file(self.path(hash)))
+    }
+}
+
+impl Arriving {
+    /// The first part has to be long enough to tell what kind of file it is.
+    pub(crate) async fn add(&mut self, content: &[u8]) -> io::Result<()> {
+        if self.size == 0 {
+            self.media_type = image_type(content).map(Into::into);
+        }
+        self.hash.update(content);
+        self.size += content.len() as u64;
+        self.file.write_all(content).await
+    }
+
+    pub(crate) async fn finish(mut self) -> io::Result<(StoredFile, TempPath)> {
+        self.file.flush().await?;
+        self.file.sync_data().await?;
+        let file = StoredFile { hash: self.hash.finish(), size: self.size, media_type: self.media_type };
+        Ok((file, self.path))
     }
 }
 

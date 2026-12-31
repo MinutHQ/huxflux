@@ -1,10 +1,9 @@
 use std::io;
 
 use axum::body::Body;
-use futures_util::stream;
+use futures_util::{future::join_all, stream};
 use huxflux_files::{Who, receive_file};
 use huxflux_kernel::FileHash;
-use huxflux_web::Web;
 
 use crate::support::{Hub, hub};
 
@@ -13,13 +12,12 @@ async fn receive(hub: &Hub, content: &[u8], hash: FileHash, size: u64, sent: usi
     let pieces = content[..sent.min(content.len())].chunks(100_000).map(|piece| Ok(piece.to_vec()));
     let end = (sent < content.len()).then(|| Err(io::Error::other("cut off")));
     let body = Body::from_stream(stream::iter(pieces.chain(end).collect::<Vec<_>>()));
-    let web = Web::new(hub.inner.store.clone());
-    let received = receive_file(&web, &hub.files, Who::User, hash, size, body).await;
+    let received = receive_file(&hub.inner.store, &hub.files, Who::User, hash, size, body).await;
     received.map_err(|error| error.code().into())
 }
 
 #[tokio::test]
-async fn a_large_file_continues_after_it_was_cut_off() {
+async fn a_large_file_can_be_sent_again_after_it_was_cut_off() {
     let hub = hub().await;
     let content: Vec<u8> = (0..3_000_000_u32).map(|at| u8::try_from(at % 251).unwrap()).collect();
     let (hash, size) = (FileHash::of(&content), content.len() as u64);
@@ -28,6 +26,21 @@ async fn a_large_file_continues_after_it_was_cut_off() {
     receive(&hub, &content, hash, size, usize::MAX).await.unwrap();
     assert_eq!(hub.get(&hub.user, hash).await, (200, content.clone()));
     receive(&hub, &content, hash, size, usize::MAX).await.unwrap();
+}
+
+#[tokio::test]
+async fn the_same_file_can_arrive_many_times_at_once() {
+    let hub = hub().await;
+    let content = vec![7; 2_500_000];
+    let hash = FileHash::of(&content);
+    // One of them is wrong, and must not spoil the others.
+    let wrong = vec![8; 2_500_000];
+    let all = (0..12).map(|at| if at == 5 { &wrong } else { &content });
+    let done = join_all(all.map(|content| receive(&hub, content, hash, 2_500_000, usize::MAX))).await;
+    let refused: Vec<_> =
+        done.into_iter().enumerate().filter_map(|(at, one)| Some((at, one.err()?))).collect();
+    assert_eq!(refused, [(5, "wrong_hash".to_owned())]);
+    assert_eq!(hub.get(&hub.user, hash).await, (200, content));
 }
 
 #[tokio::test]

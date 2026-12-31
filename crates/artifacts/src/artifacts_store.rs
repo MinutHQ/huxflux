@@ -1,11 +1,14 @@
 use std::str::FromStr;
 
-use huxflux_kernel::{AgentId, ArtifactId, CommentId, ProjectId, Result};
+use huxflux_kernel::{AgentId, ArtifactId, CommentId, Error, ProjectId, Result};
 use huxflux_policy::Subject;
 use rusqlite::{Connection, Params, Row, params, types::Type};
 use serde::de::DeserializeOwned;
 
-use crate::artifacts_model::{Artifact, Comment, Origin, Version};
+use crate::{
+    artifacts_model::{Artifact, Comment, Origin, Version},
+    artifacts_visitor::Visitor,
+};
 
 fn broken(error: impl std::error::Error + Send + Sync + 'static) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
@@ -61,6 +64,7 @@ fn artifact_row(row: &Row<'_>) -> rusqlite::Result<Artifact> {
         project: maybe_id(row, "project")?,
         origin: origin(row)?,
         agents: json(row, "agents")?.unwrap_or_default(),
+        pushed_by: maybe_id(row, "pushed_by")?,
         home_agents: json(row, "home_agents")?,
         version: row.get("version")?,
         created_at_ms: row.get("created_at_ms")?,
@@ -145,15 +149,20 @@ pub(crate) fn newest_of(connection: &Connection, agent: AgentId) -> Result<Optio
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Key {
     pub(crate) key: String,
-    /// The space and version of the first request.
+    /// What the first request was about.
     pub(crate) is_for: String,
+}
+
+/// Also for something that this one can't see, so it doesn't say what it was.
+pub(crate) fn key_reused() -> Error {
+    Error::invalid("key_reused", "Use a new Idempotency-Key. This one was for something else.")
 }
 
 /// Returns its number.
 pub(crate) fn add(connection: &Connection, new: &Artifact, key: Option<&Key>) -> Result<u32> {
     let sql = "INSERT INTO artifacts (id, agent, project, kind, title, version, created_at_ms, updated_at_ms,
-                   origin, agents, home_agents, key, key_for)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12) RETURNING number";
+                   origin, agents, home_agents, key, key_for, pushed_by)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8, ?9, ?10, ?11, ?12, ?13) RETURNING number";
     let origin = ORIGINS.into_iter().find(|(known, _)| *known == new.origin).map(|(_, name)| name);
     let values = params![
         new.id.to_string(),
@@ -168,6 +177,7 @@ pub(crate) fn add(connection: &Connection, new: &Artifact, key: Option<&Key>) ->
         new.home_agents.as_ref().map(serde_json::to_string).transpose()?,
         key.map(|key| &key.key),
         key.map(|key| &key.is_for),
+        new.pushed_by.map(|client| client.to_string()),
     ];
     Ok(connection.prepare_cached(sql)?.query_row(values, |row| row.get(0))?)
 }
@@ -185,21 +195,22 @@ pub(crate) fn with_key(connection: &Connection, key: &str) -> Result<Option<(Art
     Ok(many(connection, "SELECT * FROM artifacts WHERE key = ?1", [key], read)?.pop())
 }
 
-/// For everyone else, the most recently changed first. Not the copies of what has another home.
+/// What this one may see, the most recently changed first. Not the copies of what has another home.
 pub(crate) fn shared(
     connection: &Connection,
+    visitor: &Visitor,
     space: Option<&str>,
-    needs_agents: bool,
     before: Option<(i64, u32)>,
     limit: usize,
 ) -> Result<Vec<Artifact>> {
     let sql = "SELECT * FROM artifacts WHERE origin <> 'elsewhere'
-               AND (?1 IS NULL OR coalesce(project, 'general') = ?1) AND (NOT ?2 OR agents <> '[]')
+               AND (?1 IS NULL OR coalesce(project, 'general') = ?1) AND (NOT ?2 OR agents <> '[]' OR pushed_by = ?6)
                AND (?3 IS NULL OR (updated_at_ms, number) < (?3, ?4))
                ORDER BY updated_at_ms DESC, number DESC LIMIT ?5";
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let (at_ms, number) = before.unzip();
-    many(connection, sql, params![space, needs_agents, at_ms, number, limit], artifact_row)
+    let system = visitor.system.map(|client| client.to_string());
+    many(connection, sql, params![space, visitor.is_agent(), at_ms, number, limit, system], artifact_row)
 }
 
 pub(crate) fn add_version(
@@ -310,26 +321,30 @@ pub(crate) fn add_comment(
     connection: &Connection,
     artifact: ArtifactId,
     comment: &Comment,
-    key: Option<&str>,
+    key: Option<&Key>,
 ) -> Result<()> {
     let sql =
-        "INSERT INTO artifacts_comments (id, artifact, version, place, text, created_at_ms, author, key)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)";
+        "INSERT INTO artifacts_comments (id, artifact, version, place, text, created_at_ms, author, key, key_for)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)";
     let place = comment.place.as_ref().map(serde_json::to_string).transpose()?;
     let by = comment.by.as_ref().map(serde_json::to_string).transpose()?;
     let Comment { id, version, text, created_at_ms, .. } = comment;
     let (id, artifact) = (id.to_string(), artifact.to_string());
-    connection.execute(sql, params![id, artifact, version, place, text, created_at_ms, by, key])?;
+    let (key, is_for) = key.map(|key| (&key.key, &key.is_for)).unzip();
+    connection.execute(sql, params![id, artifact, version, place, text, created_at_ms, by, key, is_for])?;
     Ok(())
 }
 
+/// With what its request was about.
 pub(crate) fn comment_with_key(
     connection: &Connection,
     artifact: ArtifactId,
     key: &str,
-) -> Result<Option<Comment>> {
+) -> Result<Option<(Comment, String)>> {
     let sql = "SELECT * FROM artifacts_comments WHERE artifact = ?1 AND key = ?2";
-    Ok(many(connection, sql, [artifact.to_string(), key.into()], comment_row)?.pop())
+    let read =
+        |row: &Row<'_>| Ok((comment_row(row)?, row.get::<_, Option<_>>("key_for")?.unwrap_or_default()));
+    Ok(many(connection, sql, [artifact.to_string(), key.into()], read)?.pop())
 }
 
 pub(crate) fn change_comment(connection: &Connection, comment: &Comment) -> Result<()> {

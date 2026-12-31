@@ -66,8 +66,8 @@ function stateOf(word: string): Check["state"] {
     case "canceling":
       return "cancelled";
     case "skipped":
-    // It waits for a person, who may never come.
     case "manual":
+      // A manual one waits for a person, who may never come.
       return "skipped";
     default:
       return "unknown";

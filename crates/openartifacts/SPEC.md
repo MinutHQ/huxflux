@@ -47,7 +47,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 | `madeBy` | Optional. A claim, to be shown as one. |
 
 - **The version's ID is the SHA-256 of the manifest's exact bytes.** Keep and send those bytes. Reading the JSON and writing it again can change them, and then the ID is wrong.
-- A path is relative and uses `/`. It has at most 1,024 bytes, no empty part, `.`, `..`, `\\` or control character, and no `:` as its second character.
+- A path is relative and uses `/`. It has at most 1,024 bytes, no empty part, `.`, `..`, `\` or control character, and no `:` as its second character.
 - Unknown fields **must** be kept and never cause an error. An unknown `kind` is shown as its preview and text.
 - Whoever receives a file or manifest **must** check its hash and size before using it.
 

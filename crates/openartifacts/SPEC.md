@@ -163,7 +163,7 @@ A server **must** send files from the API as `application/octet-stream` with `X-
 
 ### 4.7 `PUT /spaces/{space}/files/{sha256}`
 
-The whole content. The server **must** refuse it if the hash is another one. Sending it twice is fine. Files that no version uses can be deleted after a day.
+The whole content. The server **must** refuse it if the hash is another one. Sending it twice is fine. Files that no version uses can be deleted after a day. The day starts again each time 4.6 says that the file is there, so it can't disappear during a push.
 
 ### 4.8 `POST /artifacts` and `POST /artifacts/{id}/versions`
 
@@ -173,10 +173,11 @@ The whole content. The server **must** refuse it if the hash is another one. Sen
 ```
 
 - `manifest` is a string, so that its exact bytes arrive.
-- `POST /artifacts` **must** have an `Idempotency-Key` header, which the server remembers for as long as the artifact exists, and 30 days after it was deleted. The same key returns the same artifact, or `gone`, so a lost answer never creates two, also after a weekend.
+- `POST /artifacts` **must** have an `Idempotency-Key` header, which the server remembers for as long as the artifact exists, and 30 days after it was deleted. The same key returns the same artifact, or `gone`. It belongs to one person, and with another manifest or space the answer is `invalid`. So a lost answer never creates two, also after a weekend.
 - `basedOn` **must** be the current version. Otherwise the answer is `conflict`, and nothing changes. The answer has `current`, the ID of the current version, and `updatedBy`, so that a client or agent can read it and try again. The home **must** check and save in one step, so that two editors at once can't both succeed.
 - The same manifest as the current version is a success and changes nothing, whatever `basedOn` is.
 - All files **must** be there first. Otherwise the answer is `missing_files`, with their hashes in `sha256`.
+- **If several of these fit, the first counts:** `gone`, the same manifest, `conflict`, `missing_files`.
 - Both return the artifact, as in 4.3.
 
 ### 4.9 `GET` and `POST /artifacts/{id}/comments`

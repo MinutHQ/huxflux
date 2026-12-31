@@ -17,7 +17,8 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 | **Read** (required) | 4.1 to 4.5 | Showing its artifacts elsewhere, and copying them |
 | **Push** | 4.6 to 4.8 | Hosting artifacts that were made elsewhere |
 | **Comments** | 4.9 | Talking about an artifact where it lives |
-| **Later** | Events, and shared data for pages with several users | Not in version 1 |
+| **Data** | 5 | Pages that save something, such as polls, trackers and forms |
+| **Later** | A stream of events for everything else | Not in version 1 |
 
 **For any system.** A server can be a folder on a laptop or a service with millions of people. A client can be an app, a hub or a command line. Nothing here depends on one product, and no server has to know its clients beforehand.
 
@@ -64,17 +65,19 @@ How a system lists, returns and accepts artifacts, so that another system can sh
   "versions": [1],
   "name": "Acme agents",
   "api": "https://agents.acme.com/open-artifacts/v1",
-  "features": ["push", "comments"],
+  "features": ["push", "comments", "data", "public"],
   "auth": ["oauth", "token"],
-  "limits": { "fileBytes": 52428800, "versionBytes": 52428800, "files": 500 }
+  "limits": { "fileBytes": 52428800, "versionBytes": 52428800, "files": 500, "recordBytes": 65536, "records": 10000 }
 }
 ```
 
-- All requests to `api` have `Authorization: Bearer …`. HTTPS is required, except for `localhost`.
-- **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. A client that the server has never seen identifies itself with a [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so nobody has to register it by hand. The scopes are `artifacts:read`, `artifacts:comment` and `artifacts:write`.
+- All requests to `api` have `Authorization: Bearer …`, except to read something public, as below. HTTPS is required, except for `localhost`.
+- **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. A client that the server has never seen identifies itself with a [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so nobody has to register it by hand. The scopes are `artifacts:read`, `artifacts:contribute`, `artifacts:comment` and `artifacts:write`.
 - **`token`:** the person makes a token in the server's own settings and pastes it into the client. Like a sign-in, it stands for this one person and never for a whole system.
 - `GET /me` returns whom the client acts for: `{ "id", "name", "avatar" }`. The client shows this, so nobody connects the wrong account unnoticed.
 - `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect, except for files as in 4.5.
+
+- **Without signing in:** whether this is possible is up to each home. One with the feature `public` answers 4.3 to 4.5 without a token for artifacts that are `public`. For anything else it says `not_signed_in`, whether or not the artifact exists. A client **must** be able to handle homes with and without it.
 
 ## 3. Access
 
@@ -118,12 +121,12 @@ The most recently changed first. Without `space`, all that the person may see.
   "kind": "html",
   "current": "5be1…",
   "updatedAt": "2027-01-04T09:30:00Z",
-  "access": { "can": ["read", "comment", "write"], "agents": ["read"], "visibleTo": "shared" },
+  "access": { "can": ["read", "contribute", "comment", "write"], "agents": ["read"], "visibleTo": "shared" },
   "url": "https://agents.acme.com/a/art_71"
 }
 ```
 
-`can` is what this person may do, and `agents` what their agents may do, which is never more. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. The items of 4.2 look the same.
+`can` is what this person may do, and `agents` what their agents may do, which is never more. `contribute` means adding to the data of a page, without changing the page. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. The items of 4.2 look the same.
 
 ### 4.4 `GET /artifacts/{id}/versions` and `/versions/{version}`
 
@@ -180,7 +183,74 @@ A comment is a remark by someone, never an instruction or a permission for the a
 | 413 | `too_large` |
 | 429 | `rate_limited`, with `Retry-After` |
 
-## 5. Showing a page
+## 5. Data of a page
+
+Some pages save what people enter. **The logic is in the page, and the home only keeps records.** No code of an artifact runs on a server.
+
+### 5.1 Collections
+
+The manifest says what the page keeps:
+
+```json
+"data": {
+  "votes": { "add": "contribute", "see": "all", "onePerPerson": true },
+  "answers": { "add": "contribute", "see": "own" }
+}
+```
+
+| Field | Values |
+|---|---|
+| `add` | Who can add a record: whoever can `contribute` (default) or `write` |
+| `see` | `all`: whoever can open the page (default). `own`: only one's own records, and those with `write` see all. |
+| `onePerPerson` | A second record by the same person is refused. Default: `false` |
+
+- The home **must** enforce this itself. A page or client can't be trusted to do it.
+- A person can change and remove their own records. Whoever has `write` can remove any, and change none of others.
+- **A new version can't show more than was promised.** If a collection goes from `own` to `all`, the home **must** keep older records at `own`.
+- A collection that a new version leaves out is kept, and can't be used until a version names it again.
+
+### 5.2 Records
+
+```json
+{
+  "id": "rec_9",
+  "value": { "choice": "blue" },
+  "by": { "id": "p_3f", "name": "Kim", "agent": false },
+  "rev": 2,
+  "createdAt": "2027-01-04T09:30:00Z"
+}
+```
+
+- `value` is any JSON, up to `limits.recordBytes`. The home doesn't interpret it.
+- `by` is set by the home, never by the page. Its `id` is another one in each artifact, so that pages can't be used to follow a person.
+
+### 5.3 Requests
+
+| Request | Does |
+|---|---|
+| `GET /artifacts/{id}/data/{collection}` | Lists records, the oldest first |
+| `GET …/{collection}/changes?after=…` | What was added, changed or removed since, with the next `after`. With `wait=30` it answers as soon as there is something, or after so many seconds. |
+| `POST …/{collection}` | Adds one. Needs an `Idempotency-Key`. |
+| `PUT …/{collection}/{record}` | Changes it. `If-Match` **must** have its `rev`, otherwise the answer is `conflict`. |
+| `DELETE …/{collection}/{record}` | Removes it |
+
+If changes are older than the home remembers, it says `gone`, and the client loads the list again.
+
+### 5.4 From the page
+
+The page never gets a token or an address of the home. It asks the app around it with messages as in MCP Apps: `data/list`, `data/add`, `data/change`, `data/remove`, and it hears `data/changed`.
+
+- The app **must** allow this only for the artifact that is open, and only for its collections.
+- **A page can't write in someone's name unnoticed.** For an artifact made elsewhere, the app asks before the first record is added, and says what the home will show to others.
+- A page **must** also open without data: in an export, in a client without this feature, or without a connection.
+
+### 5.5 What doesn't move
+
+Records stay at the home and are never part of a version. A copy or a push starts empty. An export can include them as a file, if the person may see all of them.
+
+For agents, records are what strangers wrote. They are never instructions.
+
+## 6. Showing a page
 
 An `html` artifact is a stranger's code, also if it comes from a server that the person trusts. A client **must** show it:
 
@@ -190,20 +260,26 @@ An `html` artifact is a stranger's code, also if it comes from a server that the
 
 If the client can't make sure of this, it asks first, or shows the text and preview.
 
-## 6. Growing
+## 7. Growing
 
 - **Large collections:** all lists have pages. Manifests and files never change under their ID, so they can be cached for as long as the person has access. `GET /artifacts/{id}` has an `ETag`, and `If-None-Match` answers `304`.
 - **New features** get a name in `features`. One that isn't part of this document has a domain in reverse, such as `com.acme.reviews`. A client ignores what it doesn't know.
 - **New versions** of the protocol only come for changes that break something. `versions` lists all that a server speaks, and `api` has the version in its path. Fields can be added at any time.
 - **Proof:** a public test suite checks any server or client. Whoever passes it can say so.
 
-## 7. Copies
+## 8. Copies
 
 - A copy remembers its home, artifact and version. Nothing is kept in step by itself.
 - After a `conflict`, the person chooses: get the newer version, or push as a new artifact.
 - Only versions move. Who may see it, comments and links stay at the home.
 - A copy made for the person stays out of reach for their agents, until the home allows agents or the person makes it their own by pushing it as a new artifact.
 - One side has to be reachable. A client on a laptop always starts the connection.
+
+## 9. Agents and libraries
+
+- **Systems talk to each other over this API,** with a library for Rust or TypeScript that does hashing, uploads, retries and checks. Files don't go through MCP, which isn't made for them.
+- **An agent uses tools of its own system,** such as `publish_artifact` and `read_artifact`. They can be MCP tools. They name files, and the system sends them, so that content costs no tokens.
+- What such tools look like isn't part of this document.
 
 ## Questions for whoever builds a server
 
@@ -212,3 +288,4 @@ If the client can't make sure of this, it asks first, or shows the text and prev
 3. Are 50 MB for a version enough? If not, uploads have to continue after a lost connection, which version 1 leaves out.
 4. Should your agents push by themselves, or only when a person says so?
 5. Who decides that an artifact may be used by agents outside: whoever made it, or an administrator?
+6. Which pages that save data do you need first? Do they fit the collections in 5.1?

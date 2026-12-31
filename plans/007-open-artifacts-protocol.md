@@ -144,7 +144,7 @@ OAuth 2.1 with PKCE, found the same way as in MCP authorization, with the scopes
 
 ## Shared data in a page
 
-Polls, trackers and forms with several users need stored records. This is an optional feature named `data`, **not in the first version**. The [Agent Artifact Protocol](https://github.com/deependras1110/agent-artifact-protocol) draft has a careful design for this part. We start from it, with credit, instead of inventing another.
+Polls, trackers and forms with several users need stored records. **This is the feature `data` of version 1,** see the [draft](../crates/openartifacts/SPEC.md#5-data-of-a-page). It is small on purpose: collections with a few rules, and no code on a server. The [Agent Artifact Protocol](https://github.com/deependras1110/agent-artifact-protocol) draft has a careful design for this part. Compare with it before building, and give credit for what we take.
 
 Records always live at the artifact's home and are never part of a version.
 
@@ -195,7 +195,7 @@ JSON Schemas are the source. The types in every language are generated from them
 ## Order
 
 1. Package and hashes, used by Huxflux's own storage from the start.
-2. **Next:** the core API, access, push and comments, with the TypeScript package, test suite and example server. The other system's builders comment on the [draft](../crates/openartifacts/SPEC.md) first.
+2. **Next:** the core API, access, push, comments and data, with the TypeScript package, test suite and example server. The other system's builders comment on the [draft](../crates/openartifacts/SPEC.md) first.
 3. The general agent system connects. Show, push and pull work in both directions.
-4. Events, then `data`.
+4. Events.
 5. Name, licence and publication. Version 1 only after both systems have used it for real work.

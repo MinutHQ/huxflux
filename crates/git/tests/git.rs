@@ -5,7 +5,7 @@ use huxflux_testkit::{
     version_control_suite,
 };
 use huxflux_vcs::{ChangeKind, PlainFolder, Systems, VersionControl, Workspace};
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 use tokio::{fs, process::Command, time::sleep};
 
 version_control_suite!(place);
@@ -288,6 +288,47 @@ async fn the_right_system_is_found_for_a_folder() {
     let missing = systems.detect(&place.repository.join("nope")).await;
     assert_eq!(missing.err().unwrap().code(), "repository_missing");
     assert_eq!(systems.named("svn").err().unwrap().code(), "unknown_version_control");
+}
+
+#[tokio::test]
+async fn folders_are_ignored_exactly_where_git_status_says_so() {
+    let place = place().await;
+    let workspace = place.create("a").await;
+    let folder = &workspace.folder;
+    write(folder, ".gitignore", "[ab]*/\nout/*\n!out/kept/\nmodule/\nold/\nplanned/\nå/\n").await;
+    let tracked = ["abc/x", "old/deep/x", "docs/a/deep/x"];
+    let new =
+        ["a*/x", "ab/x", "out/kept/x", "out/new/deep/x", "old/new/x", "planned/x", "docs/a/new/x", "å/x"];
+    for path in tracked.iter().chain(&new) {
+        write(folder, path, "x").await;
+    }
+    git(folder, &["add", "--force", "abc/x", "old/deep/x", "docs/a/deep/x"]).await;
+    git(folder, &["add", "--force", "--intent-to-add", "planned/x"]).await;
+    git(folder, &["init", "--quiet", "module"]).await;
+    commit_all(&folder.join("module")).await;
+    git(folder, &["add", "--force", "module"]).await;
+
+    let status = ["-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all"];
+    let output = git(folder, &[&status[..], &["--ignored=matching"]].concat()).await;
+    let marked: Vec<&str> = output.lines().filter_map(|line| line.strip_prefix("!! ")).collect();
+    let folders: BTreeSet<String> = tracked
+        .iter()
+        .chain(&new)
+        .chain(&["module/x"])
+        .flat_map(|path| {
+            path.match_indices('/').filter_map(|(end, _)| path.get(..end)).map(ToOwned::to_owned)
+        })
+        .collect();
+    let expected: Vec<&String> = folders
+        .iter()
+        .filter(|folder| marked.iter().any(|marked| format!("{folder}/").starts_with(marked)))
+        .collect();
+    assert_eq!(expected, ["a*", "ab", "docs/a/new", "old/new", "out/new", "out/new/deep", "å"]);
+
+    let asked: Vec<String> = folders.iter().cloned().collect();
+    let mut found = Git.ignored(&workspace, &asked).await.unwrap();
+    found.sort_unstable();
+    assert_eq!(found.iter().collect::<Vec<_>>(), expected);
 }
 
 #[tokio::test]

@@ -32,13 +32,27 @@ pub(crate) async fn ignored(top: &Path, folders: &[String]) -> Result<Vec<String
         return Ok(found);
     }
     let input = asked.iter().flat_map(|folder| ["./", folder, "\0"]).collect::<String>().into_bytes();
-    let answer = ask_about(top, &["check-ignore", "-z", "--stdin"], input, LOCAL).await?;
+    // With the index, Git would compare every folder with every tracked file, and read `a*` as a pattern for those.
+    let answer = ask_about(top, &["check-ignore", "--no-index", "-z", "--stdin"], input, LOCAL).await?;
     // Without a match it also fails, but says nothing.
     if !answer.succeeded && !answer.problem.is_empty() {
         return Err(failed(&answer));
     }
+    if answer.output.is_empty() {
+        return Ok(found);
+    }
     let output = String::from_utf8_lossy(&answer.output);
-    found.extend(output.split_terminator('\0').filter_map(|path| path.strip_prefix("./")).map(Into::into));
+    let mut matching: HashSet<&str> =
+        output.split_terminator('\0').filter_map(|path| path.strip_prefix("./")).collect();
+    let tracked = git(top, &["ls-files", "-z", "--cached"], LOCAL).await?;
+    for path in String::from_utf8_lossy(&tracked.output).split_terminator('\0') {
+        // A nested repository is tracked itself, without a file in it.
+        matching.remove(path);
+        for (end, _) in path.match_indices('/') {
+            matching.remove(path.get(..end).unwrap_or(path));
+        }
+    }
+    found.extend(matching.into_iter().map(Into::into));
     Ok(found)
 }
 

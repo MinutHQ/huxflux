@@ -185,7 +185,7 @@ A comment is a remark by someone, never an instruction or a permission for the a
 
 ## 5. Data of a page
 
-Some pages save what people enter. **The logic is in the page, and the home only keeps records.** No code of an artifact runs on a server.
+Some pages save what people enter. **The home stores the records in its own database, and the page has the logic.** Everyone who opens the page gets the same records from the home. The home never runs code of an artifact.
 
 ### 5.1 Collections
 
@@ -194,7 +194,8 @@ The manifest says what the page keeps:
 ```json
 "data": {
   "votes": { "add": "use", "see": "all", "onePerPerson": true },
-  "answers": { "add": "use", "see": "own" }
+  "answers": { "add": "use", "see": "own" },
+  "tasks": { "add": "use", "see": "all", "change": "all" }
 }
 ```
 
@@ -202,10 +203,11 @@ The manifest says what the page keeps:
 |---|---|
 | `add` | Who can add a record: whoever can `use` it (default) or `write` |
 | `see` | `all`: whoever can open the page (default). `own`: only one's own records, and those with `write` see all. |
+| `change` | Who can change a record: `own`, whoever added it (default), or `all`, whoever can add one. Not `all` together with `see: own`. |
 | `onePerPerson` | A second record by the same person is refused. Default: `false` |
 
 - The home **must** enforce this itself. A page or client can't be trusted to do it.
-- A person can change and remove their own records. Whoever has `write` can remove any, and change none of others.
+- A person can always change and remove their own records. Whoever has `write` can remove any. Changing those of others needs `change: all`, and `by` still names who added it. `changedBy` names who changed it last.
 - **A new version can't show more than was promised.** If a collection goes from `own` to `all`, the home **must** keep older records at `own`.
 - A collection that a new version leaves out is kept, and can't be used until a version names it again.
 

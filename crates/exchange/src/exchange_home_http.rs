@@ -19,6 +19,7 @@ use huxflux_files::{Files, Who, find_missing, receive_file};
 use huxflux_kernel::{ArtifactId, Error, FileHash, Result};
 use huxflux_store::Tx;
 use huxflux_web::Web;
+use rusqlite::Connection;
 use serde::{Deserialize, de::DeserializeOwned};
 
 use crate::{
@@ -42,12 +43,16 @@ pub fn home_routes() -> Router<Web> {
         .route("/artifacts/{id}", get(info).delete(remove))
         .route("/artifacts/{id}/versions", get(versions).post(add_version))
         .route("/artifacts/{id}/versions/{version}", get(version).delete(remove_version))
-        .route("/artifacts/{id}/files/{hash}", get(file))
+        .route("/artifacts/{id}/missing", post(missing_for))
+        .route("/artifacts/{id}/files/{hash}", get(file).put(send_file_for))
         .merge(exchange_home_data_http::routes())
-        .fallback(async || {
-            Refused(Box::new(Refusal::new(Code::NotFound, "There is nothing at this address.")))
-        });
+        .fallback(nothing)
+        .method_not_allowed_fallback(nothing);
     Router::new().route(WELL_KNOWN, get(describe)).nest(API, api)
+}
+
+async fn nothing() -> Refused {
+    Refused(Box::new(Refusal::new(Code::NotFound, "There is nothing at this address.")))
 }
 
 /// JSON, with errors in the form of the protocol.
@@ -109,9 +114,28 @@ async fn missing(
     Path(space): Path<String>,
     Sent(asked): Sent<Missing>,
 ) -> Answer<Json<Missing>> {
+    which_missing(&web, asked, move |connection| project_of(connection, &space).map(drop)).await
+}
+
+/// For someone who may edit this artifact, without seeing its space.
+async fn missing_for(
+    State(web): State<Web>,
+    asking: Asking,
+    Path(id): Path<String>,
+    Sent(asked): Sent<Missing>,
+) -> Answer<Json<Missing>> {
+    let id = artifact_id(&id)?;
+    which_missing(&web, asked, move |connection| asking.visitor.check_write(connection, id)).await
+}
+
+async fn which_missing(
+    web: &Web,
+    asked: Missing,
+    may: impl FnOnce(&Connection) -> Result<()> + Send + 'static,
+) -> Answer<Json<Missing>> {
     let hashes = asked.sha256.iter().map(|hash| file_hash(hash)).collect::<Answer<Vec<_>>>()?;
     let read = web.store.write(move |tx| {
-        project_of(tx.connection(), &space)?;
+        may(tx.connection())?;
         if hashes.len() as u64 > u64::from(limits(tx.connection())?.files) {
             return Err(Error::invalid("too_large", "Ask about fewer files at once."));
         }
@@ -128,21 +152,37 @@ async fn send_file(
     Path((space, hash)): Path<(String, String)>,
     request: Request,
 ) -> Answer<StatusCode> {
-    let hash = file_hash(&hash)?;
-    let limits = web
-        .store
-        .read(move |connection| {
-            project_of(connection, &space)?;
-            limits(connection)
-        })
-        .await?;
+    save_file(&web, &files, &hash, request, move |connection| project_of(connection, &space).map(drop)).await
+}
+
+async fn send_file_for(
+    State(web): State<Web>,
+    Extension(files): Extension<Files>,
+    asking: Asking,
+    Path((id, hash)): Path<(String, String)>,
+    request: Request,
+) -> Answer<StatusCode> {
+    let id = artifact_id(&id)?;
+    save_file(&web, &files, &hash, request, move |connection| asking.visitor.check_write(connection, id))
+        .await
+}
+
+async fn save_file(
+    web: &Web,
+    files: &Files,
+    hash: &str,
+    request: Request,
+    may: impl FnOnce(&Connection) -> Result<()> + Send + 'static,
+) -> Answer<StatusCode> {
+    let hash = file_hash(hash)?;
+    let limits = web.store.read(move |connection| may(connection).and_then(|()| limits(connection))).await?;
     let size =
         request.headers().get(header::CONTENT_LENGTH).and_then(|size| size.to_str().ok()?.parse().ok());
     let size: u64 = size.ok_or_else(|| Refused::invalid("Say how long it is with Content-Length."))?;
     if size > limits.file_bytes {
         return Err(Obstacle::TooLarge.into());
     }
-    receive_file(&web, &files, Who::User, hash, size, request.into_body()).await?;
+    receive_file(web, files, Who::User, hash, size, request.into_body()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -187,10 +227,15 @@ async fn info(
     Ok(response)
 }
 
+type Saved = (StatusCode, Json<ArtifactInfo>);
+
 /// Everything is checked in the same transaction that saves, so nothing can change in between.
-fn save(tx: &mut Tx<'_>, visitor: &Visitor, new: &Incoming) -> Result<Answer<Json<ArtifactInfo>>> {
+fn save(tx: &mut Tx<'_>, visitor: &Visitor, new: &Incoming) -> Result<Answer<Saved>> {
     match receive_version(tx, visitor, new) {
-        Ok(Ok(Published { id, .. })) => Ok(Ok(Json(pushed_artifact(tx.connection(), id)?))),
+        Ok(Ok(Published { id, is_new, .. })) => {
+            let status = if is_new { StatusCode::CREATED } else { StatusCode::OK };
+            Ok(Ok((status, Json(pushed_artifact(tx.connection(), id)?))))
+        }
         Ok(Err(obstacle)) => Ok(Err(Refused::from(obstacle))),
         Err(error) if error.code() == "artifact_changed" => {
             let Refused(mut refusal) = error.into();
@@ -210,7 +255,7 @@ async fn create(
     asking: Asking,
     headers: HeaderMap,
     Sent(NewArtifact { space, manifest }): Sent<NewArtifact>,
-) -> Answer<Json<ArtifactInfo>> {
+) -> Answer<Saved> {
     let key = key_of(&headers)?;
     let work = web.store.write(move |tx| {
         let project = project_of(tx.connection(), &space)?;
@@ -224,7 +269,7 @@ async fn add_version(
     asking: Asking,
     Path(id): Path<String>,
     Sent(NewVersion { based_on, manifest }): Sent<NewVersion>,
-) -> Answer<Json<ArtifactInfo>> {
+) -> Answer<Saved> {
     let target = Target::Next { artifact: artifact_id(&id)?, based_on };
     web.store.write(move |tx| save(tx, &asking.visitor, &Incoming { target, manifest })).await?
 }

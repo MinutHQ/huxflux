@@ -15,6 +15,7 @@ The Common Artifacts protocol: how an artifact is packed, what is sent over its 
 | `Description`, `ArtifactInfo`, `Record` and others in `api.rs` | What is sent |
 | `Code`, `Refusal` | Why something was refused |
 | `entered`, `api_address`, `elsewhere`, `is_public` | Which addresses a client may use |
+| `hears_of_deletion` | Who hears that an artifact is gone, and for whom it never existed |
 | `person_here` | The ID of a person in one artifact |
 | `check_path`, `is_kind`, `sha256` | Whether a path or a kind is allowed, and a hash |
 | `media_type`, `kind_of` | The type of a file by its name, and the kind that opens such a file |
@@ -29,4 +30,4 @@ The Common Artifacts protocol: how an artifact is packed, what is sent over its 
 
 ## Examples
 
-`examples` has manifests with their IDs, kinds, paths, addresses and rules for records, right and wrong ones. It also has the error codes, and what agents may do at first. Libraries in other languages test against the same files.
+`examples` has manifests with their IDs, kinds, paths, addresses, rules for records, answers and error codes, right and wrong ones, and what agents may do at first. Libraries in other languages test against the same files.

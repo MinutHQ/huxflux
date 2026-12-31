@@ -1,0 +1,73 @@
+{
+  "about": "The status of a success. `if` says when, if there are several.",
+  "answers": [
+    {
+      "request": "POST /artifacts",
+      "if": "it was created",
+      "status": 201
+    },
+    {
+      "request": "POST /artifacts",
+      "if": "the key was used before",
+      "status": 200
+    },
+    {
+      "request": "POST /artifacts/{id}/versions",
+      "if": "it was added",
+      "status": 201
+    },
+    {
+      "request": "POST /artifacts/{id}/versions",
+      "if": "it is the current version already",
+      "status": 200
+    },
+    {
+      "request": "DELETE /artifacts/{id}",
+      "status": 204
+    },
+    {
+      "request": "DELETE /artifacts/{id}/versions/{version}",
+      "status": 204
+    },
+    {
+      "request": "PUT /spaces/{space}/files/{sha256}",
+      "status": 204
+    },
+    {
+      "request": "PUT /artifacts/{id}/files/{sha256}",
+      "status": 204
+    },
+    {
+      "request": "POST /spaces/{space}/missing",
+      "status": 200
+    },
+    {
+      "request": "POST /artifacts/{id}/missing",
+      "status": 200
+    },
+    {
+      "request": "POST /artifacts/{id}/comments",
+      "status": 200
+    },
+    {
+      "request": "PATCH /artifacts/{id}/comments/{comment}",
+      "status": 200
+    },
+    {
+      "request": "DELETE /artifacts/{id}/comments/{comment}",
+      "status": 204
+    },
+    {
+      "request": "POST /artifacts/{id}/data/{collection}",
+      "status": 200
+    },
+    {
+      "request": "PUT /artifacts/{id}/data/{collection}/{record}",
+      "status": 200
+    },
+    {
+      "request": "DELETE /artifacts/{id}/data/{collection}/{record}",
+      "status": 204
+    }
+  ]
+}

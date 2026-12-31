@@ -1,4 +1,6 @@
-use huxflux_commonartifacts::{Actor, Agent, Audience, By, Person, Right, Rights, person_here};
+use huxflux_commonartifacts::{
+    Actor, Agent, Audience, By, Party, Person, Right, Rights, hears_of_deletion, person_here,
+};
 use huxflux_kernel::{ArtifactId, Error, Result};
 use rusqlite::Connection;
 
@@ -53,25 +55,37 @@ impl Visitor {
         }
     }
 
+    pub(crate) fn is_agent(&self) -> bool {
+        self.audience() == Audience::Agent
+    }
+
     pub(crate) fn allowed(&self, artifact: &Artifact) -> Allowed {
         let audience = self.audience();
-        Allowed { rights: rights(audience, artifact), is_agent: audience == Audience::Agent }
+        Allowed { rights: rights(audience, artifact), is_agent: self.is_agent() }
     }
 
     /// An artifact whose home is this hub, if this visitor may read it. A copy of another one doesn't exist here.
     pub(crate) fn find(&self, connection: &Connection, id: ArtifactId) -> Result<(Artifact, Allowed)> {
         let Some(artifact) = artifacts_store::artifact(connection, id)? else {
-            let was_visible = match artifacts_sharing_store::deleted(connection, id)? {
-                Some(agents) => *self == Self::User || agents,
-                None => false,
-            };
-            return Err(if was_visible { deleted() } else { artifact_not_found() });
+            let hears = artifacts_sharing_store::deleted(connection, id)?.is_some_and(|by_agent| {
+                let user = Party { person: USER, is_agent: false };
+                let agent = by_agent.then_some(Party { person: USER, is_agent: true });
+                let asks = Party { person: USER, is_agent: self.is_agent() };
+                let involved: Vec<_> = agent.into_iter().chain([user]).collect();
+                hears_of_deletion(asks, &involved)
+            });
+            return Err(if hears { deleted() } else { artifact_not_found() });
         };
         let allowed = self.allowed(&artifact);
         if artifact.origin == Origin::Elsewhere || !allowed.rights.has(Right::Read) {
             return Err(artifact_not_found());
         }
         Ok((artifact, allowed))
+    }
+
+    /// Whether they may send files for its next version.
+    pub fn check_write(&self, connection: &Connection, id: ArtifactId) -> Result<()> {
+        self.find(connection, id)?.1.needs(Right::Write)
     }
 
     pub(crate) fn by(&self, connection: &Connection, id: ArtifactId) -> Result<By> {

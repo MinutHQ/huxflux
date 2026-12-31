@@ -1,0 +1,123 @@
+{
+  "about": "What someone hears of a deleted artifact. `involved` are those who created it or deleted it.",
+  "cases": [
+    {
+      "about": "whoever made it",
+      "asks": {
+        "person": "ada",
+        "isAgent": false
+      },
+      "involved": [
+        {
+          "person": "ada",
+          "isAgent": false
+        },
+        {
+          "person": "bo",
+          "isAgent": false
+        }
+      ],
+      "answer": "gone"
+    },
+    {
+      "about": "whoever deleted it",
+      "asks": {
+        "person": "bo",
+        "isAgent": false
+      },
+      "involved": [
+        {
+          "person": "ada",
+          "isAgent": false
+        },
+        {
+          "person": "bo",
+          "isAgent": false
+        }
+      ],
+      "answer": "gone"
+    },
+    {
+      "about": "somebody else",
+      "asks": {
+        "person": "cy",
+        "isAgent": false
+      },
+      "involved": [
+        {
+          "person": "ada",
+          "isAgent": false
+        },
+        {
+          "person": "bo",
+          "isAgent": false
+        }
+      ],
+      "answer": "not_found"
+    },
+    {
+      "about": "a person, whose agent made it",
+      "asks": {
+        "person": "ada",
+        "isAgent": false
+      },
+      "involved": [
+        {
+          "person": "ada",
+          "isAgent": true
+        }
+      ],
+      "answer": "gone"
+    },
+    {
+      "about": "an agent, if one made it for the same person",
+      "asks": {
+        "person": "ada",
+        "isAgent": true
+      },
+      "involved": [
+        {
+          "person": "ada",
+          "isAgent": true
+        },
+        {
+          "person": "bo",
+          "isAgent": false
+        }
+      ],
+      "answer": "gone"
+    },
+    {
+      "about": "an agent, if only its person made it",
+      "asks": {
+        "person": "ada",
+        "isAgent": true
+      },
+      "involved": [
+        {
+          "person": "ada",
+          "isAgent": false
+        }
+      ],
+      "answer": "not_found"
+    },
+    {
+      "about": "an agent, if one did it for somebody else",
+      "asks": {
+        "person": "ada",
+        "isAgent": true
+      },
+      "involved": [
+        {
+          "person": "ada",
+          "isAgent": false
+        },
+        {
+          "person": "bo",
+          "isAgent": true
+        }
+      ],
+      "answer": "not_found"
+    }
+  ]
+}

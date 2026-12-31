@@ -79,7 +79,7 @@ pub fn drop_copy(tx: &mut Tx<'_>, id: ArtifactId) -> Result<bool> {
     let (copied, own): (Vec<_>, Vec<_>) =
         versions.into_iter().filter(|version| !version.deleted).partition(|version| version.copied);
     let Some(last) = own.last() else {
-        remove(tx, Caller::User, &artifact)?;
+        remove(tx, Caller::User, &artifact, false)?;
         return Ok(false);
     };
     artifacts_sharing_store::make_own(tx.connection(), id)?;

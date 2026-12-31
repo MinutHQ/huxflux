@@ -5,7 +5,7 @@ use huxflux_policy::Caller::User;
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use crate::support::{header, home, ok, problem, refused};
+use crate::support::{created, header, home, ok, problem, refused};
 
 #[tokio::test]
 async fn everyone_learns_what_it_can_and_nothing_else() {
@@ -70,7 +70,7 @@ async fn whoever_was_slower_hears_what_is_there_now() {
         let content = json!({ "basedOn": based_on, "manifest": home.package(html, Value::Null).await });
         home.agent(Method::POST, &path).json(&content)
     };
-    let second = ok(next("2", &made["current"]).await).await;
+    let second = created(next("2", &made["current"]).await).await;
     assert_eq!(second["updatedBy"]["agent"], json!({ "name": "Report", "system": "Laptop" }));
     let (status, conflict) = problem(next("3", &made["current"]).await).await;
     assert_eq!((status, &conflict["code"]), (409, &json!("conflict")));
@@ -81,6 +81,10 @@ async fn whoever_was_slower_hears_what_is_there_now() {
     let content = json!({ "basedOn": second["current"], "manifest": unsent });
     let (_, missing) = problem(home.ask(Method::POST, &path).json(&content)).await;
     assert_eq!((&missing["code"], &missing["sha256"]), (&json!("missing_files"), &json!(["a".repeat(64)])));
+
+    let same = json!({ "basedOn": null, "manifest": home.package("2", Value::Null).await });
+    let same = home.ask(Method::POST, &path).json(&same).send().await.unwrap();
+    assert_eq!(same.status().as_u16(), 200, "nothing was added");
 
     let old = format!("{path}/{}", made["current"].as_str().unwrap());
     ok(home.ask(Method::DELETE, &old)).await;
@@ -114,4 +118,53 @@ async fn losing_access_changes_the_mark_of_an_unchanged_artifact() {
     ok(home.ask(Method::DELETE, &path)).await;
     assert_eq!(refused(home.ask(Method::GET, &path)).await, (410, "gone".into()));
     assert_eq!(refused(home.agent(Method::GET, &path)).await.0, 404, "an agent never knew of it");
+}
+
+#[tokio::test]
+async fn an_editor_of_one_artifact_sends_files_without_its_space() {
+    let home = home().await;
+    let made = home.push("1", Value::Null).await;
+    let path = format!("/artifacts/{}", made["id"].as_str().unwrap());
+    let hash = FileHash::of(b"new").to_string();
+    let ask = || home.agent(Method::POST, &format!("{path}/missing")).json(&json!({ "sha256": [hash] }));
+    let send = || home.agent(Method::PUT, &format!("{path}/files/{hash}")).body("new");
+    assert_eq!(ok(ask()).await["sha256"], json!([hash]));
+    assert_eq!(send().send().await.unwrap().status().as_u16(), 204);
+    assert_eq!(ok(ask()).await["sha256"], json!([]));
+
+    let id = made["id"].as_str().unwrap().parse().unwrap();
+    let read = [Right::Read].into_iter().collect();
+    home.hub.write(move |tx| allow_agents(tx, User, id, &read)).await.unwrap();
+    assert_eq!(refused(ask()).await, (403, "not_allowed".into()));
+    assert_eq!(refused(send()).await, (403, "not_allowed".into()));
+    home.hub.write(move |tx| allow_agents(tx, User, id, &[].into_iter().collect())).await.unwrap();
+    assert_eq!(refused(ask()).await, (404, "not_found".into()));
+    assert_eq!(refused(send()).await, (404, "not_found".into()));
+}
+
+#[tokio::test]
+async fn an_agent_hears_of_a_deletion_only_if_an_agent_was_involved() {
+    let home = home().await;
+    for (html, by_agent, expected) in [("1", false, 404), ("2", true, 410)] {
+        let made = home.push(html, Value::Null).await;
+        let path = format!("/artifacts/{}", made["id"].as_str().unwrap());
+        let delete =
+            if by_agent { home.agent(Method::DELETE, &path) } else { home.ask(Method::DELETE, &path) };
+        ok(delete).await;
+        assert_eq!(refused(home.agent(Method::GET, &path)).await.0, expected);
+        assert_eq!(refused(home.ask(Method::GET, &path)).await.0, 410);
+    }
+    let made = json!({ "space": "general", "manifest": home.package("3", Value::Null).await });
+    let made =
+        created(home.agent(Method::POST, "/artifacts").header("idempotency-key", "3").json(&made)).await;
+    let path = format!("/artifacts/{}", made["id"].as_str().unwrap());
+    assert_eq!(refused(home.agent(Method::GET, &path)).await.0, 404, "the user hasn't allowed agents");
+    ok(home.ask(Method::DELETE, &path)).await;
+    assert_eq!(refused(home.agent(Method::GET, &path)).await.0, 410, "it made this one");
+}
+
+#[tokio::test]
+async fn a_wrong_method_is_a_place_that_does_not_exist() {
+    let home = home().await;
+    assert_eq!(refused(home.ask(Method::DELETE, "/me")).await, (404, "not_found".into()));
 }

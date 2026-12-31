@@ -6,8 +6,8 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{
-    Actor, Code, Collection, Kept, Manifest, Rights, api_address, check_path, elsewhere, entered, is_kind,
-    is_public, kind_of,
+    Actor, Code, Collection, Kept, Manifest, Party, Rights, api_address, check_path, elsewhere, entered,
+    hears_of_deletion, is_kind, is_public, kind_of,
 };
 
 fn read<T: DeserializeOwned>(text: &str) -> T {
@@ -66,6 +66,36 @@ fn kinds() {
     }
     for (media_type, expected) in examples.types {
         assert_eq!(kind_of(&media_type), expected, "{media_type}");
+    }
+}
+
+#[test]
+fn deleted_artifacts() {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Someone {
+        person: String,
+        is_agent: bool,
+    }
+    #[derive(Deserialize)]
+    struct Example {
+        about: String,
+        asks: Someone,
+        involved: Vec<Someone>,
+        answer: String,
+    }
+    #[derive(Deserialize)]
+    struct Examples {
+        cases: Vec<Example>,
+    }
+    fn party(one: &Someone) -> Party<'_> {
+        Party { person: &one.person, is_agent: one.is_agent }
+    }
+    let examples: Examples = read(include_str!("../examples/deleted.json"));
+    for Example { about, asks, involved, answer } in &examples.cases {
+        let involved: Vec<_> = involved.iter().map(party).collect();
+        let code = if hears_of_deletion(party(asks), &involved) { Code::Gone } else { Code::NotFound };
+        assert_eq!(serde_json::to_value(code).unwrap(), *answer, "{about}");
     }
 }
 

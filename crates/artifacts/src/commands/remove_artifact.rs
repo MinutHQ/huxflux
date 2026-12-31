@@ -1,4 +1,4 @@
-use huxflux_commonartifacts::{Audience, Right};
+use huxflux_commonartifacts::Right;
 use huxflux_files::stop_using;
 use huxflux_kernel::{ArtifactId, Result};
 use huxflux_policy::Caller;
@@ -6,15 +6,15 @@ use huxflux_store::{NewEvent, Tx};
 use serde_json::json;
 
 use crate::{
-    artifacts_access::rights, artifacts_model::Artifact, artifacts_queries::find, artifacts_sharing_store,
-    artifacts_store, artifacts_visitor::Visitor, commands::publish_artifact::user_of,
+    artifacts_model::Artifact, artifacts_queries::find, artifacts_sharing_store, artifacts_store,
+    artifacts_visitor::Visitor, commands::publish_artifact::user_of,
 };
 
 /// With all versions and comments. Its files go a day later, if nothing else uses them.
 pub fn remove_artifact(tx: &mut Tx<'_>, caller: Caller, id: ArtifactId) -> Result<()> {
     caller.require_user()?;
     let artifact = find(tx.connection(), caller, id)?;
-    remove(tx, caller, &artifact)
+    remove(tx, caller, &artifact, false)
 }
 
 /// For whoever asks from another system. Doing it again is a success.
@@ -25,15 +25,17 @@ pub fn remove_shared(tx: &mut Tx<'_>, visitor: &Visitor, id: ArtifactId) -> Resu
         Err(error) => return Err(error),
     };
     allowed.needs(Right::Write)?;
-    remove(tx, Caller::User, &artifact)
+    remove(tx, Caller::User, &artifact, visitor.is_agent())
 }
 
-pub(crate) fn remove(tx: &mut Tx<'_>, caller: Caller, artifact: &Artifact) -> Result<()> {
+pub(crate) fn remove(tx: &mut Tx<'_>, caller: Caller, artifact: &Artifact, by_agent: bool) -> Result<()> {
     let id = artifact.id;
-    for version in artifacts_store::versions(tx.connection(), id)? {
+    let versions = artifacts_store::versions(tx.connection(), id)?;
+    for version in &versions {
         stop_using(tx, &user_of(id, version.number))?;
     }
-    let agents = rights(Audience::Agent, artifact).has(Right::Read);
+    let first = versions.iter().min_by_key(|version| version.number).and_then(|first| first.by.as_ref());
+    let agents = by_agent || first.is_some_and(|by| by.agent.is_some());
     artifacts_sharing_store::remove(tx.connection(), id, agents, tx.now().as_millisecond())?;
     tx.publish(NewEvent {
         topic: format!("artifact:{id}"),

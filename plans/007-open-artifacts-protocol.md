@@ -148,6 +148,16 @@ Polls, trackers and forms with several users need stored records. **This is the 
 
 Records always live at the artifact's home and are never part of a version.
 
+## Artifacts and apps
+
+| | Artifact | App |
+|---|---|---|
+| **What it is** | Files, with logic only in the page | Has a server of its own |
+| **What it can keep** | Records at its home, by the rules of the protocol | Whatever its server does |
+| **Examples** | A report, a prototype, a poll, a form, a tracker | Sends email, uses secret keys, calls other services, runs on a schedule |
+
+**Apps are left out for now** and will be something of their own, not a kind of artifact. The protocol gets no feature that runs code on a server.
+
 ## With MCP and A2A
 
 - **MCP:** a server can also offer artifacts as MCP tools and resources, so that agents need no special client.

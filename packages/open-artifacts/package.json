@@ -1,0 +1,25 @@
+{
+  "name": "open-artifacts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Libraries for the Open Artifacts protocol: exchanging artifacts between systems",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    "./server": "./src/server/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config vitest.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.0",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

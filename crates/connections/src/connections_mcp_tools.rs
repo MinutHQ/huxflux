@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::{
     commands::{answer::answer, ask::ask, stop_request::stop_request},
-    connections_follow::{Desk, NewsOf},
+    connections_follow::{Desk, Held, NewsOf},
     connections_model::{Kind, NewRequest, Progress, State},
     connections_places::Choices,
     connections_queries::{find, listed, progress},
@@ -225,7 +225,7 @@ async fn newest(desk: &Desk, me: ConnectionId) -> Result<Value> {
 
 async fn shown(desk: &Desk, me: ConnectionId, id: OutsideRequestId, patience: Duration) -> Result<Value> {
     if !patience.is_zero() {
-        let news = NewsOf::new(desk, me)?;
+        let news = NewsOf::new(desk, me, Held::Answer)?;
         desk.settled(news, me, id, patience, |progress| progress.state != State::Working).await?;
     }
     desk.read(me, move |connection| whole(connection, &progress(connection, me, id)?)).await

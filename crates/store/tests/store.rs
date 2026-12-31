@@ -5,7 +5,7 @@
 use std::{path::Path, time::Duration};
 
 use huxflux_kernel::{Error, Result, Supervisor};
-use huxflux_store::{Migration, NewEvent, Replay, Store, Tx, current_seq};
+use huxflux_store::{Migration, NewEvent, Replay, Store, Tx, current_seq, events_about};
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle};
 
@@ -143,6 +143,22 @@ async fn a_client_that_missed_pruned_events_is_told_to_reset() {
 
     store.write(|tx| add(tx, "d")).await.unwrap();
     assert_eq!(replayed(&store, 3).await, [4], "numbers are never reused");
+}
+
+#[tokio::test]
+async fn events_about_one_thing_have_the_same_numbers_and_the_same_limits() {
+    let directory = TempDir::new().unwrap();
+    let Running { store, .. } = start(directory.path());
+    for topic in ["a", "b", "a", "b", "a"] {
+        let new = NewEvent { topic: topic.into(), kind: "x", actor: None, data: serde_json::Value::Null };
+        store.write(move |tx| tx.publish(new)).await.unwrap();
+    }
+    let about = async |seen, limit| store.read(move |tx| events_about(tx, "a", seen, limit)).await.unwrap();
+    let Replay::Events(found) = about(1, 1).await else { panic!("unexpected reset") };
+    assert_eq!(found.iter().map(|event| event.seq).collect::<Vec<_>>(), [3]);
+    assert_eq!(about(9, 1).await, Replay::Reset);
+    store.prune_events(i64::MAX).await.unwrap();
+    assert_eq!(about(4, 1).await, Replay::Reset, "one of the others is missing, but it can't know that");
 }
 
 #[tokio::test]

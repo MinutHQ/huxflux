@@ -25,7 +25,7 @@ use crate::{
     connections_a2a_model::{Sent, Wanted, is_settled, read_state, task},
     connections_a2a_results::with_results,
     connections_a2a_stream::stream,
-    connections_follow::{Desk, NewsOf},
+    connections_follow::{Desk, Held, NewsOf},
     connections_mcp_http::enter,
     connections_model::Progress,
     connections_queries::{listed, progress},
@@ -127,7 +127,11 @@ async fn send(Shared(desk): Shared<Desk>, headers: HeaderMap, Query(query): Aske
     let me = admit(&desk, &headers, &query).await?.id;
     let sent = read_sent(&body)?;
     // Without a free place, it is refused before it starts anything.
-    let news = if sent.configuration.return_immediately { None } else { Some(NewsOf::new(&desk, me)?) };
+    let news = if sent.configuration.return_immediately {
+        None
+    } else {
+        Some(NewsOf::new(&desk, me, Held::Answer)?)
+    };
     let id = carry_out(&desk, me, sent).await?;
     if let Some(news) = news {
         desk.settled(news, me, id, LONGEST_WAIT, is_settled).await?;
@@ -142,7 +146,7 @@ async fn send_and_follow(
     body: Bytes,
 ) -> Answer {
     let me = admit(&desk, &headers, &query).await?.id;
-    let (sent, news) = (read_sent(&body)?, NewsOf::new(&desk, me)?);
+    let (sent, news) = (read_sent(&body)?, NewsOf::new(&desk, me, Held::Answer)?);
     let id = carry_out(&desk, me, sent).await?;
     stream(&desk, news, me, id).await
 }
@@ -172,13 +176,13 @@ async fn act(
         "subscribe" if has_ended => {
             Err(Refusal::standard("UNSUPPORTED_OPERATION", "This task has ended. Nothing more will come."))
         }
-        "subscribe" => stream(&desk, NewsOf::new(&desk, me)?, me, id).await,
+        "subscribe" => stream(&desk, NewsOf::new(&desk, me, Held::Answer)?, me, id).await,
         "cancel" if has_ended => {
             Err(Refusal::standard("TASK_NOT_CANCELABLE", "This task has ended already."))
         }
         "cancel" => {
             // Stopping has to work without a free place, too.
-            let news = NewsOf::new(&desk, me).ok();
+            let news = NewsOf::new(&desk, me, Held::Answer).ok();
             desk.web.store.write(move |tx| stop_request(tx, me, id)).await?;
             if let Some(news) = news {
                 desk.settled(news, me, id, STOP_WAIT, |progress| progress.state.has_ended()).await?;

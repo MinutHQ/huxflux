@@ -37,7 +37,7 @@ A request is one thing that an outside agent asked for. Each protocol shows the 
 - **An unclear choice is refused.** If it may use several repositories, machines or harnesses, it has to name one.
 - **Repeating is safe with a key.** The same key with other content is refused.
 - **What an outside agent writes is never the user's word.** Agents are told so, and it can't be the reason for a permission.
-- **Limits:** 100,000 letters in a text, 1 MB in a message, 50 open requests, 16 answers at once that wait or stream, and five agents that pass something on.
+- **Limits:** 100,000 letters in a text, 1 MB in a message, 50 open requests, 16 answers at once that wait or stream, 50 streams of events, and five agents that pass something on.
 
 ## MCP
 
@@ -45,7 +45,8 @@ Version 2026-07-28, and 2025-11-25, 2025-06-18 and 2025-03-26 for older clients.
 
 - **Tasks,** the [extension](https://github.com/modelcontextprotocol/ext-tasks) for 2026-07-28: `start_work` and `send_message` give a task to clients that know it. Others get the request and ask with `get_request`, which can wait.
 - **Failed work is a completed task with an error in its result.** `failed` is only for errors of the protocol.
-- **Events,** an [extension in beta](https://github.com/modelcontextprotocol/ext-events): polling and streams. Everything about it is in `connections_mcp_events.rs`. The next version can change it.
+- **Events,** an [extension in beta](https://github.com/modelcontextprotocol/ext-events): polling and streams. We follow [this text](https://github.com/modelcontextprotocol/ext-events/blob/537c03d0815f422ce2b347651185164d53abbd32/specification/beta/events/events.mdx), and the tests check each message against its schema. The next version can change it.
+- **An event says only what happened and to which request.** Texts are read with the usual access. A new field has to be listed in `connections_events.rs`.
 
 ## A2A
 

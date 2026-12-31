@@ -66,6 +66,7 @@ async-trait = "0.1"
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "matched-path", "query", "tokio", "ws"] }
 base64 = "0.22"
+boon = "0.6"
 clap = { version = "4", features = ["derive", "env"] }
 fastrand = "2"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }

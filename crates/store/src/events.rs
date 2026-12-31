@@ -48,6 +48,15 @@ pub fn next_seq(connection: &Connection) -> Result<u64> {
 
 /// In one transaction with a change, it tells whether that change is based on everything so far.
 pub fn events_after(connection: &Connection, seen: u64, limit: u32) -> Result<Replay> {
+    read(connection, None, seen, limit)
+}
+
+/// Those about one thing only, without reading the content of the others.
+pub fn events_about(connection: &Connection, topic: &str, seen: u64, limit: u32) -> Result<Replay> {
+    read(connection, Some(topic), seen, limit)
+}
+
+fn read(connection: &Connection, topic: Option<&str>, seen: u64, limit: u32) -> Result<Replay> {
     let newest = current_seq(connection)?;
     if seen == newest {
         return Ok(Replay::Events(Vec::new()));
@@ -58,9 +67,10 @@ pub fn events_after(connection: &Connection, seen: u64, limit: u32) -> Result<Re
         return Ok(Replay::Reset);
     }
     let mut statement = connection.prepare_cached(
-        "SELECT seq, at_ms, topic, kind, actor, data FROM events WHERE seq > ?1 ORDER BY seq LIMIT ?2",
+        "SELECT seq, at_ms, topic, kind, actor, data FROM events
+         WHERE seq > ?1 AND (?3 IS NULL OR topic = ?3) ORDER BY seq LIMIT ?2",
     )?;
-    let rows = statement.query_map(params![seen, limit], |row| {
+    let rows = statement.query_map(params![seen, limit, topic], |row| {
         let data: String = row.get(5)?;
         let event = Event {
             seq: row.get(0)?,

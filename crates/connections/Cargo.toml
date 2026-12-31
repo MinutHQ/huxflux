@@ -48,6 +48,7 @@ tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
+boon.workspace = true
 huxflux-profiles.workspace = true
 huxflux-remote.workspace = true
 huxflux-sandboxes.workspace = true

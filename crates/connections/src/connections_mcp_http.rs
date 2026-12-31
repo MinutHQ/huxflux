@@ -105,7 +105,7 @@ async fn answer(desk: &Desk, me: &OutsideAgent, request: &McpRequest) -> Result<
             needs(request, TASKS)?;
             task(desk, me, request).await?
         }
-        method if method.starts_with("events/") => return events::serve(desk, me.id, request).await,
+        method if method.starts_with("events/") => return events::serve(desk, me, request).await,
         _ => return Err(request.unknown_method()),
     };
     Ok(Json(request.answer(result)).into_response())

@@ -18,7 +18,16 @@ use tokio::{
 use crate::{connections_model::Progress, connections_queries::progress};
 
 /// Answers that one connection can have open at once. Each holds a place in memory until it ends.
-const MOST_OPEN_ANSWERS: usize = 16;
+const MOST_ANSWERS: usize = 16;
+/// Apart from the others, because a client needs one for each kind of event, and they stay open.
+pub(crate) const MOST_SUBSCRIPTIONS: usize = 50;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Held {
+    /// Waits for something, or follows one request to its end.
+    Answer,
+    Subscription,
+}
 
 /// What serves outside agents, whichever protocol they use.
 #[derive(Clone)]
@@ -29,20 +38,24 @@ pub(crate) struct Desk {
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct Waiting(Arc<Mutex<BTreeMap<ConnectionId, usize>>>);
+pub(crate) struct Waiting(Arc<Mutex<BTreeMap<(ConnectionId, Held), usize>>>);
 
 /// A place among the answers that are open. Dropping it gives the place back.
 pub(crate) struct Seat {
     waiting: Waiting,
-    owner: ConnectionId,
+    owner: (ConnectionId, Held),
 }
 
 impl Waiting {
-    pub(crate) fn enter(&self, owner: ConnectionId) -> Result<Seat> {
+    pub(crate) fn enter(&self, owner: ConnectionId, what: Held) -> Result<Seat> {
+        let (most, owner) = match what {
+            Held::Answer => (MOST_ANSWERS, (owner, what)),
+            Held::Subscription => (MOST_SUBSCRIPTIONS, (owner, what)),
+        };
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let open = all.entry(owner).or_default();
-        if *open >= MOST_OPEN_ANSWERS {
-            let text = format!("You have {MOST_OPEN_ANSWERS} open answers already. Close one first.");
+        if *open >= most {
+            let text = format!("You have {most} open answers already. Close one first.");
             return Err(Error::new(ErrorKind::Limited, "too_many_open", text));
         }
         *open += 1;
@@ -109,12 +122,12 @@ pub(crate) struct NewsOf {
 }
 
 impl NewsOf {
-    pub(crate) fn new(desk: &Desk, me: ConnectionId) -> Result<Self> {
+    pub(crate) fn new(desk: &Desk, me: ConnectionId, what: Held) -> Result<Self> {
         Ok(Self {
             live: desk.web.store.subscribe(),
             stop: desk.web.stop.clone(),
             topic: format!("connection:{me}"),
-            _seat: desk.waiting.enter(me)?,
+            _seat: desk.waiting.enter(me, what)?,
         })
     }
 
@@ -142,11 +155,15 @@ mod tests {
     #[test]
     fn a_place_is_given_back() {
         let (waiting, me) = (Waiting::default(), ConnectionId::generate());
-        let mut seats: Vec<_> = (0..MOST_OPEN_ANSWERS).map(|_| waiting.enter(me).unwrap()).collect();
-        assert_eq!(waiting.enter(me).err().unwrap().code(), "too_many_open");
-        assert!(waiting.enter(ConnectionId::generate()).is_ok(), "others have places of their own");
+        let mut seats: Vec<_> = (0..MOST_ANSWERS).map(|_| waiting.enter(me, Held::Answer).unwrap()).collect();
+        assert_eq!(waiting.enter(me, Held::Answer).err().unwrap().code(), "too_many_open");
+        assert!(
+            waiting.enter(ConnectionId::generate(), Held::Answer).is_ok(),
+            "others have places of their own"
+        );
+        assert!(waiting.enter(me, Held::Subscription).is_ok(), "counted apart");
         seats.pop();
-        assert!(waiting.enter(me).is_ok());
+        assert!(waiting.enter(me, Held::Answer).is_ok());
         drop(seats);
         assert!(waiting.0.lock().unwrap().is_empty());
     }

@@ -39,6 +39,7 @@ pub(crate) enum Incoming {
     Notice { method: String, params: Value },
     TurnEnded(Answer),
     MessageAnswered(SentMessage, Answer),
+    Answered(oneshot::Sender<Answer>, Answer),
 }
 
 /// A message for a running turn, and who waits for the agent's answer to it.
@@ -50,6 +51,7 @@ pub(crate) struct SentMessage {
 
 enum Waiting {
     Caller(oneshot::Sender<Answer>),
+    CallerInOrder(oneshot::Sender<Answer>),
     Turn,
     Message(SentMessage),
 }
@@ -166,6 +168,18 @@ impl Connection {
     pub(crate) async fn request(&self, method: &str, params: Value, limit: Duration) -> Result<Value> {
         let (sender, answer) = oneshot::channel();
         self.send_request(method, &params, Waiting::Caller(sender)).await?;
+        self.wait(answer, limit).await
+    }
+
+    /// The answer comes after the reader has read everything that was sent before it.
+    pub(crate) async fn request_in_order(
+        &self,
+        method: &str,
+        params: Value,
+        limit: Duration,
+    ) -> Result<Value> {
+        let (sender, answer) = oneshot::channel();
+        self.send_request(method, &params, Waiting::CallerInOrder(sender)).await?;
         self.wait(answer, limit).await
     }
 
@@ -292,6 +306,7 @@ async fn read_messages(
                 match request {
                     Some(Waiting::Turn) => Incoming::TurnEnded(answer),
                     Some(Waiting::Message(message)) => Incoming::MessageAnswered(message, answer),
+                    Some(Waiting::CallerInOrder(caller)) => Incoming::Answered(caller, answer),
                     Some(Waiting::Caller(caller)) => {
                         // The caller may have given up.
                         drop(caller.send(answer));

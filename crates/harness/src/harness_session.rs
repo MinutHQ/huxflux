@@ -208,7 +208,7 @@ impl Session {
         let id = check_setting(&lock(&self.shared).settings, setting, &value)?;
         let kind = if value.is_boolean() { "boolean" } else { "select" };
         let params = json!({ "sessionId": self.id, "configId": id, "value": value, "type": kind });
-        let mut answer = self.connection.request("session/set_config_option", params, SHORT).await?;
+        let mut answer = self.connection.request_in_order("session/set_config_option", params, SHORT).await?;
         if let Some(settings) = answer.get_mut("configOptions") {
             lock(&self.shared).settings = settings.take();
         }

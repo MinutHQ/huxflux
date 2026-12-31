@@ -1,5 +1,8 @@
+use std::time::Duration;
+
 use huxflux_harness::{AnswerTokens, Ended, Harness, Output, Session, Start};
 use huxflux_protocol::{Cost, TokenUse};
+use tokio::time::timeout;
 
 use crate::session::{Talk, fake, in_folder, start};
 
@@ -75,4 +78,21 @@ async fn limits_context_and_cost_come_as_the_agent_reports_them() {
         assert_eq!((now.tokens, now.size, now.cost), expected);
     }
     assert!(matches!(talk.next().await, Output::Ended(Ended::Finished)));
+}
+
+#[tokio::test]
+async fn a_setting_applies_after_the_tokens_sent_before_it_even_if_nobody_reads_them() {
+    let mut talk = start("busy-between", in_folder(&std::env::temp_dir())).await.unwrap();
+    while talk.outputs.try_recv().is_ok() {}
+    let mut modes = ["edit", "ask"].into_iter().cycle();
+    let mut applied = 0;
+    // Without a reader the queue fills up, and then the next setting has to wait.
+    while let Some(mode) = modes.next()
+        && let Ok(result) = timeout(Duration::from_millis(200), talk.session.set("mode", mode.into())).await
+    {
+        result.unwrap();
+        applied += 1;
+        assert_eq!(talk.outputs.len(), applied);
+    }
+    assert!(applied > 0);
 }

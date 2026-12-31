@@ -131,16 +131,7 @@ impl Program {
     /// Between turns, so most of what the program says meanwhile belongs to nothing. It must be read all the same.
     pub(crate) async fn apply(&mut self, settings: &BTreeMap<String, Value>) -> Result<()> {
         self.settings.clone_from(settings);
-        let mut applying = pin!(self.session.apply(settings));
-        loop {
-            tokio::select! {
-                biased;
-                Some(output) = self.outputs.recv() => if matches!(output, Output::Title(_)) || is_usage(&output) {
-                    self.heard.push(output);
-                },
-                result = &mut applying => return result,
-            }
-        }
+        hear_during(&mut self.outputs, &mut self.heard, self.session.apply(settings)).await
     }
 
     /// The user's message as the agent gets it.
@@ -154,6 +145,31 @@ impl Program {
     }
 }
 
+async fn hear_during<T>(
+    outputs: &mut mpsc::Receiver<Output>,
+    heard: &mut Vec<Output>,
+    work: impl Future<Output = T>,
+) -> T {
+    let mut work = pin!(work);
+    let mut hear = |output| {
+        if matches!(output, Output::Title(_)) || is_usage(&output) {
+            heard.push(output);
+        }
+    };
+    let result = loop {
+        tokio::select! {
+            biased;
+            Some(output) = outputs.recv() => hear(output),
+            result = &mut work => break result,
+        }
+    };
+    // What came together with the result was still said before the next turn.
+    while let Ok(output) = outputs.try_recv() {
+        hear(output);
+    }
+    result
+}
+
 fn open_socket(
     tools: &Tools,
     server: Option<ToolServer>,
@@ -162,4 +178,24 @@ fn open_socket(
 ) -> std::result::Result<Socket, String> {
     let hux = tools.setup.hux.as_ref().ok_or("`hux` is missing on this machine.")?;
     Socket::open(&tools.setup.home, hux, server, browser, harness).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use huxflux_kernel::EntryId;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn what_arrives_together_with_the_result_belongs_to_the_time_before() {
+        let (sender, mut outputs) = mpsc::channel(4);
+        let work = async {
+            sender.send(Output::Text { id: EntryId::generate(), text: "late".into() }).await.unwrap();
+            sender.send(Output::Title("A name".into())).await.unwrap();
+        };
+        let mut heard = Vec::new();
+        hear_during(&mut outputs, &mut heard, work).await;
+        assert!(matches!(&heard[..], [Output::Title(title)] if title == "A name"));
+        assert!(outputs.try_recv().is_err(), "nothing is left for the next turn");
+    }
 }

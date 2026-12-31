@@ -45,6 +45,10 @@ impl Reader {
                     drop(message.caller.send(answer));
                     None
                 }
+                Incoming::Answered(caller, answer) => {
+                    drop(caller.send(answer));
+                    None
+                }
                 Incoming::TurnEnded(answer) => {
                     if let Some(used) = self.tokens_in(&answer)
                         && self.outputs.send(Output::Tokens(used)).await.is_err()

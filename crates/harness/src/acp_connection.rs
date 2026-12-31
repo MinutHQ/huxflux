@@ -4,7 +4,7 @@ use std::{
     collections::HashMap,
     io,
     process::Stdio,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::Ordering},
     time::Duration,
 };
 
@@ -113,7 +113,7 @@ impl Connection {
     /// The token for the tools is hidden in everything the program says. The program ends when the connection and all its copies are dropped.
     pub(crate) fn open(
         harness: &Harness,
-        Start { folder, tools, launch, .. }: &Start,
+        Start { folder, tools, launch, process, .. }: &Start,
     ) -> Result<(Self, mpsc::Receiver<Incoming>)> {
         let secret = tools.as_ref().map(|server| server.token.clone());
         let mut child = command(harness, launch.as_ref())
@@ -134,6 +134,9 @@ impl Connection {
                 }
                 _ => error.into(),
             })?;
+        if let (Some(process), Some(id)) = (process, child.id()) {
+            process.store(id, Ordering::Release);
+        }
         let (writer, lines) = mpsc::channel(QUEUE);
         let (sender, incoming) = mpsc::channel(QUEUE);
         let connection = Self {

@@ -25,6 +25,7 @@ mod merge;
 mod names;
 mod processes;
 mod published;
+mod remains;
 mod rescue;
 mod setup;
 mod support;

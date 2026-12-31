@@ -38,6 +38,7 @@ huxflux-pages = { path = "crates/pages" }
 huxflux-placement = { path = "crates/placement" }
 huxflux-plugins = { path = "crates/plugins" }
 huxflux-policy = { path = "crates/policy" }
+huxflux-processes = { path = "crates/processes" }
 huxflux-profiles = { path = "crates/profiles" }
 huxflux-projects = { path = "crates/projects" }
 huxflux-protocol = { path = "crates/protocol" }
@@ -81,7 +82,7 @@ qrcode = { version = "0.14", default-features = false }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream", "system-proxy"] }
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
-rustix = { version = "1", features = ["fs", "process"] }
+rustix = { version = "1", features = ["fs", "param", "process"] }
 rustls = { version = "0.23", default-features = false, features = ["std"] }
 rustls-native-certs = "0.8"
 serde = { version = "1", features = ["derive"] }

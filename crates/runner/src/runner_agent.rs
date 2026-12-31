@@ -28,6 +28,7 @@ use crate::{
     runner_buffer::Write,
     runner_commands::{Tools, failure, lock},
     runner_files::{receive, receive_first},
+    runner_processes::LOOK_AGAIN,
     runner_program::Program,
     runner_saves::save,
     runner_usage::{Usage, is_usage},
@@ -43,7 +44,8 @@ pub(crate) struct Agent {
     /// The harness and settings that the hub was told last.
     told: Option<(String, Value)>,
     usage: Usage,
-    idle_since: Instant,
+    /// While no turn runs.
+    close_at: Instant,
 }
 
 struct Turn {
@@ -74,7 +76,7 @@ impl Agent {
             request: None,
             told: None,
             usage: Usage::default(),
-            idle_since: Instant::now(),
+            close_at: Instant::now(),
         }
     }
 
@@ -89,7 +91,7 @@ impl Agent {
             // In this order, a job never meets a program that has already ended.
             biased;
             () = asked_to_stop(self.turn.as_ref()) => self.stop().await,
-            output = next(&mut self.open) => self.read(output).await?,
+            output = Program::next(&mut self.open) => self.read(output).await?,
             result = finished(self.request.as_mut()) => {
                 if let Some(Request { command, .. }) = self.request.take() {
                     self.tools.reply(command, result).await?;
@@ -99,7 +101,12 @@ impl Agent {
                 Some(job) => self.begin(job).await?,
                 None => return Ok(false),
             },
-            () = wait_until(deadline) => {
+            () = sleep_until(deadline.unwrap_or_else(Instant::now)), if deadline.is_some() => {
+                if self.turn.is_none() && self.tools.processes.serves(self.id).await {
+                    // With limits, the server would end together with the program.
+                    self.close_at = Instant::now() + self.tools.setup.idle.clamp(LOOK_AGAIN.0, LOOK_AGAIN.1);
+                    return Ok(true);
+                }
                 self.close().await?;
                 return Ok(!self.leave(jobs));
             }
@@ -110,7 +117,7 @@ impl Agent {
     fn deadline(&self) -> Option<Instant> {
         match &self.turn {
             Some(turn) => turn.stop_by,
-            None => self.open.as_ref().map(|_| self.idle_since + self.tools.setup.idle),
+            None => self.open.as_ref().map(|_| self.close_at),
         }
     }
 
@@ -175,6 +182,9 @@ impl Agent {
         let folder = PathBuf::from(&start.folder);
         self.tools.work.began(&folder, Timestamp::now());
         self.usage.began(start.turn);
+        if let Some(open) = &self.open {
+            open.started.works().await;
+        }
         self.turn = Some(Turn {
             id: start.turn,
             folder,
@@ -336,9 +346,12 @@ impl Agent {
     }
 
     async fn end(&mut self, outcome: Outcome) -> Result<()> {
-        self.idle_since = Instant::now();
+        self.close_at = Instant::now() + self.tools.setup.idle;
         let Some(Turn { id, folder, replied, .. }) = self.turn.take() else { return Ok(()) };
         self.forget(id);
+        if let Some(open) = &self.open {
+            open.started.rests();
+        }
         self.tools.work.ended(&folder, Timestamp::now());
         self.usage.tell(&self.tools).await?;
         if let Some(cursor) = self.open.as_ref().and_then(|open| open.session.cursor()) {
@@ -378,23 +391,9 @@ async fn asked_to_stop(turn: Option<&Turn>) {
     }
 }
 
-async fn next(open: &mut Option<Program>) -> Option<Output> {
-    match open {
-        Some(open) => open.outputs.recv().await,
-        None => pending().await,
-    }
-}
-
 async fn finished(request: Option<&mut Request>) -> Result<()> {
     match request {
         Some(request) => request.result.as_mut().await,
-        None => pending().await,
-    }
-}
-
-async fn wait_until(deadline: Option<Instant>) {
-    match deadline {
-        Some(deadline) => sleep_until(deadline).await,
         None => pending().await,
     }
 }

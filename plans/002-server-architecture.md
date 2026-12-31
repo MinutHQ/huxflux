@@ -76,6 +76,7 @@ crates/
   harness/           Runs coding agents over ACP. Which ones there are is data. Used by the runner.
   sandbox/           Limits what a program can reach. See 008.
   pages/             The browser that agents test with. See 009.
+  processes/         What runs because of Huxflux, and where it listens
   runner/            Runner process
   cli/               The `huxflux` binary
   testkit/           Fake harness, fake runner, temporary store. Dev-dependency only.
@@ -464,7 +465,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 |---|---|
 | **Away from the computer** | "Needs you", phone notifications, remote access through a [relay](../crates/remote/README.md) |
 | **Safe places to run** | Restricted process, credentials set up once, local sandbox with Docker. See [008](./008-access-and-sandboxes.md). |
-| **Working in a workspace** | File browser, terminal, setup script, app preview, buttons to commit, push and open a pull request |
+| **Working in a workspace** | File browser, terminal, running processes with their ports, setup script, app preview, buttons to commit, push and open a pull request |
 | **Tokens** | Tokens per turn with the part from the cache, sums and usage limits. What is possible depends on the harness, see [usage](../crates/usage/README.md). |
 | **Browser control** | Agents test in a browser on their machine, which every client can watch. See [009](./009-browser-control.md). |
 | **Artifacts** | Documents, web pages, comments and evidence for tasks. See [artifacts](../crates/artifacts/README.md). |
@@ -487,6 +488,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 - **Files are shown, not edited, for now.** An editor would need a rule for a file that an agent changes at the same moment. Proposal: save only if the file is still the version that was opened, and otherwise show both.
 - **A setup script belongs to the repository and is written by the user.** It has the agent's limits. The user chooses whether the first message waits for it. A failed setup is shown and doesn't stop the agent, which can often repair it.
 - **The user commits, pushes and opens pull requests with buttons.** Agents get no tool for it and use their own programs. A commit takes everything that isn't ignored. It uses the user's name and sign-in for Git, but no hooks: an agent can have written those, and they would run outside of its limits. A push never replaces the work of others.
+- **What runs is read from the system,** not from what programs print. See [processes](../crates/processes/README.md).
 - **App preview is a proposal, not built yet.** See [below](#app-preview).
 - **A terminal belongs to the user but has the agent's limits.** An agent can leave a script that does more when it runs outside of them. The user can choose a terminal without limits each time.
 

@@ -4,6 +4,7 @@ mod workbench_browser;
 mod workbench_files;
 mod workbench_follow;
 mod workbench_place;
+mod workbench_processes;
 mod workbench_send;
 mod workbench_setup;
 mod workbench_terminals;
@@ -15,6 +16,7 @@ use utoipa_axum::router::OpenApiRouter;
 pub fn routes() -> OpenApiRouter<Web> {
     workbench_browser::routes()
         .merge(workbench_files::routes())
+        .merge(workbench_processes::routes())
         .merge(workbench_send::routes())
         .merge(workbench_setup::routes())
         .merge(workbench_terminals::routes())

@@ -1,0 +1,45 @@
+# processes
+
+What runs on this computer because of Huxflux, and where it listens. The system says it, never the text that a program prints. Only the [runner](../runner) uses it, and it knows nothing of agents or the hub.
+
+**Owns:** no data. A `Reader` remembers what can't change about a process, so that looking again costs little.
+
+**Public surface**
+
+| Item | What it does |
+|---|---|
+| `Reader::read` | Everything that was started here and still runs, with memory and ports |
+| `Reader::describe` | A name and command to show, with what looks like a secret replaced by `•••` |
+| `Reader::below`, `Reader::identity` | A process with all below it, and what tells it from a later one with the same number |
+| `stop` | Asks a process and all below it to end, then ends them by force |
+| `Root` | A process that the runner started itself, and what of it isn't worth showing |
+| `MARK` | The variable that everything started here inherits |
+
+## Whose is it
+
+1. **What descends from a process that the runner started belongs to it.** The kernel says so, and no program can change it. With limits that is everything, because nothing gets out of its process namespace.
+2. **Otherwise the mark counts.** A program without limits can cut itself loose, like a server started with `setsid` after its shell ended. It still has the variable.
+
+The mark is no secret and gives no rights. A program without limits can remove it or name another agent, which only makes a process of its own show up in the wrong place. One with limits can't, because its mark is ignored. Another process can't be claimed that way: a mark is only read from the process itself.
+
+A process is known by its number together with the moment it began. So a number that is used again is another process, and `stop` checks it once more after it holds the process, before it sends anything.
+
+## What is missed
+
+- **Without limits:** programs that something else starts for the agent, such as a container of Docker, `systemd-run` or `cron`, and those that cut themselves loose and remove the mark.
+- Helpers that a coding agent starts for itself after its first message look like its work.
+- Only TCP. No UDP and no Unix sockets.
+- Programs of another user on this computer, whose files the system doesn't show.
+- **Only Linux.** On macOS and Windows `read` is `Unsupported`, because nobody has built and tried it there.
+
+## What it costs
+
+One look at 200 agents with 6 processes each takes 26 ms without limits and 56 ms with them, on one core of a cloud computer. The runner looks once a second while something can start, about every two seconds when it is quiet, and not at all when nothing runs. So it is 1 to 6 % of one core in that case, and next to nothing for a few agents.
+
+Listing what listens in a network takes the system over a millisecond, however small the network is. So with limits it is asked only when the programs in there have other sockets than before, and at every tenth look, for one that began to listen late.
+
+Measure it with `cargo nextest run --release -p huxflux-processes --run-ignored only --no-capture`.
+
+## Tests
+
+`tests/` starts real programs in Python, some of them in restricted processes of `bwrap`.

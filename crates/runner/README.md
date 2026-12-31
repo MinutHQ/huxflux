@@ -36,8 +36,11 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Files of a message are here before the agent gets it,** or the turn fails. An agent sees images if it can, and gets a link to any other file. If it changed its copy, it gets a new one when the file is sent again.
 - **Only files of a workspace are sent to the hub,** also through links, and only when the user asks. That costs the agent no tokens.
 - **For an artifact, an agent names files and the runner copies them.** It opens every folder from the one above, and follows no link, so the agent can't swap a path in between. A folder leaves out links and hidden files. A hidden file that is named is refused unless the user allows its name. So is a hard link, because it could lead to a file that the agent can't read. A file that changed just now is looked at again a moment later, because a hard link could have been removed in between.
-- **Idle programs are ended** and the conversation continues in a new one.
-- **Whether something that was started here still runs** comes from the operating system, not from what a terminal printed. It counts what was started by the runner, carries its mark in the environment, or works in a folder of a workspace. A shell that waits for the user doesn't count. Only Linux can say it so far. A program that gave up its user, its environment and its folder isn't found.
+- **Idle programs are ended** and the conversation continues in a new one. Not while a server that the agent started still listens, because with limits it would end too. One that listens on nothing doesn't count.
+- **What runs is read from the system,** never guessed from output. See [processes](../processes). Everything that an agent, a terminal or a setup script starts gets a mark with its workspace and who it was. The programs of agents themselves, and shells at their prompt, aren't listed.
+- **Clients hear of a server within two seconds,** also when it ends. Other programs are told once they ran for 5 seconds, or every command of an agent would be news. The event has only a count and the ports, never a name or command.
+- **Only what belongs to the workspace that is named can be stopped.** What is left when a workspace is removed is stopped too, because nobody could find it afterwards.
+- **Whether anything still runs** is asked before a sandbox is paused, and rather says yes too often. It also counts what the list above can't assign to anybody: what was started by the runner, carries its mark in the environment, or works in a folder of a workspace. A shell that waits for the user doesn't count. Only Linux can say it so far. A program that gave up its user, its environment and its folder isn't found.
 - **A full buffer pauses agents.** Nothing is dropped.
 - **An agent is looked up each time it is started,** so one that was just installed works at once.
 - **Plugins of the hub can add agents.** They are kept in the runner's folder, so they work without the hub. None replaces one of this machine, and a broken entry is left out.
@@ -86,4 +89,4 @@ They use a real hub, real Git and a fake agent that runs as a real program. In `
 - Telling the user that a machine can't watch the line of a workspace. For changed files it does.
 - The content of a change as a diff.
 - A terminal outside of a workspace, which installing and signing in to agents need.
-- Programs that an agent started and left behind.
+- Listing processes on macOS and Windows (`not_supported`).

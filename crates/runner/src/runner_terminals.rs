@@ -17,7 +17,8 @@ use tokio::process::Command;
 use crate::{
     runner_commands::{Tools, lock},
     runner_limits::Spot,
-    runner_processes::name_of,
+    runner_remains::name_of,
+    runner_starters::{Starter, Who},
     runner_terminal::{Job, Session},
 };
 
@@ -91,7 +92,7 @@ impl Terminals {
         }
         self.make_room(workspace)?;
         let place = self.tools.open(workspace).await?;
-        let name = id.to_string();
+        let (name, is_setup) = (id.to_string(), script.is_some());
         let spot = Spot {
             name: &name,
             folder: &place.workspace.folder,
@@ -112,7 +113,10 @@ impl Terminals {
         };
         command.current_dir(&place.workspace.folder);
         let is_limited = limited.is_some();
-        let session = Session::start(command, size, limited)?;
+        let who = if is_setup { Who::Setup(id) } else { Who::Terminal(id) };
+        let started = self.tools.processes.starting(Starter { workspace, who }, is_limited);
+        command.env(started.mark.0, &started.mark.1);
+        let session = Session::start(command, size, limited, started)?;
         let name = shell.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let open = Open {
             workspace,
@@ -155,7 +159,7 @@ impl Terminals {
             // Like a terminal on a Mac does, because this process may not have the user's settings.
             command.arg("-l");
         }
-        command.envs(SURROUNDINGS).envs([self.tools.processes.mark()]);
+        command.envs(SURROUNDINGS);
         command
     }
 
@@ -203,7 +207,9 @@ impl Terminals {
     }
 
     pub(crate) async fn pass(&self, place: TerminalPlace, job: Job) -> Result<()> {
-        self.at(place)?.pass(job).await
+        self.at(place)?.pass(job).await?;
+        self.tools.processes.typed();
+        Ok(())
     }
 
     pub(crate) fn close(&self, place: TerminalPlace) {
@@ -227,6 +233,8 @@ impl Terminals {
         for session in closed {
             session.finished().await;
         }
+        // Also what cut itself loose, and what an agent left. Nobody could find it afterwards.
+        self.tools.processes.stop_all(workspace).await;
     }
 }
 

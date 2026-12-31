@@ -3510,6 +3510,70 @@
         }
       }
     },
+    "/v1/processes": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "List what agents, terminals and setup scripts started and still runs, with the ports where it listens. The machines\nare asked now. `workspace.processes_changed` and `machine.connected` say when it is worth asking again.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "machine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "workspace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles": {
       "get": {
         "tags": [
@@ -6439,6 +6503,47 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/processes/{process}": {
+      "delete": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Stop a process and all that it started. It is asked first, and ended by force after 5 seconds.",
+        "operationId": "stop",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          },
+          {
+            "name": "process",
+            "in": "path",
+            "description": "The `id` from the list",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -9745,6 +9850,45 @@
           }
         }
       },
+      "ListedProcess": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RunningProcess"
+          },
+          {
+            "type": "object",
+            "required": [
+              "machine"
+            ],
+            "properties": {
+              "agent": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentId",
+                    "description": "Whose workspace it is, also if the user started it there."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              },
+              "project": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
       "Looking": {
         "type": "object",
         "required": [
@@ -11470,6 +11614,23 @@
           }
         }
       },
+      "OpenPort": {
+        "type": "object",
+        "required": [
+          "port",
+          "reach"
+        ],
+        "properties": {
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "reach": {
+            "$ref": "#/components/schemas/PortReach"
+          }
+        }
+      },
       "OpenPull": {
         "type": "object",
         "description": "What the user wants to open.",
@@ -12179,6 +12340,15 @@
           }
         }
       },
+      "PortReach": {
+        "type": "string",
+        "description": "Who can connect to a port.",
+        "enum": [
+          "closed",
+          "this_computer",
+          "network"
+        ]
+      },
       "Preset": {
         "type": "string",
         "enum": [
@@ -12271,6 +12441,29 @@
           "message": {
             "type": "string",
             "description": "For people."
+          }
+        }
+      },
+      "ProcessList": {
+        "type": "object",
+        "required": [
+          "processes",
+          "missing"
+        ],
+        "properties": {
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SilentMachine"
+            },
+            "description": "These can have more."
+          },
+          "processes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListedProcess"
+            },
+            "description": "Longest running first."
           }
         }
       },
@@ -13877,6 +14070,74 @@
         },
         "additionalProperties": false
       },
+      "RunningProcess": {
+        "type": "object",
+        "description": "A program that runs, with everything that it started.",
+        "required": [
+          "id",
+          "workspace",
+          "started_by",
+          "name",
+          "command",
+          "started_at_ms",
+          "memory",
+          "processes",
+          "ports"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "What looks like a password or key is replaced by `•••`."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stays the same while it runs, and is never used again."
+          },
+          "memory": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In bytes, without what its processes share.",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "example": "npm run dev"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenPort"
+            },
+            "description": "Where it listens, by number."
+          },
+          "processes": {
+            "type": "integer",
+            "description": "How many processes it consists of.",
+            "minimum": 0
+          },
+          "started_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "started_by": {
+            "$ref": "#/components/schemas/StartedBy"
+          },
+          "terminal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TerminalId",
+                "description": "The terminal or setup script that it runs in, while that is open."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          }
+        }
+      },
       "Sandbox": {
         "type": "object",
         "required": [
@@ -14827,6 +15088,27 @@
             }
           }
         ]
+      },
+      "SilentMachine": {
+        "type": "object",
+        "description": "A machine that can't say what runs there.",
+        "required": [
+          "machine",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Such as `machine_not_connected`, or `not_supported` if its system can't be asked."
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       },
       "Snapshot_AccessInfo": {
         "type": "object",
@@ -18269,6 +18551,14 @@
             "description": "At most 100."
           }
         }
+      },
+      "StartedBy": {
+        "type": "string",
+        "enum": [
+          "agent",
+          "terminal",
+          "setup"
+        ]
       },
       "Sum": {
         "type": "object",

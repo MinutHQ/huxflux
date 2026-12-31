@@ -1,6 +1,11 @@
 //! Starts or continues a conversation in a program that has just started.
 
-use std::{collections::BTreeMap, path::PathBuf, time::Duration};
+use std::{
+    collections::BTreeMap,
+    path::PathBuf,
+    sync::{Arc, atomic::AtomicU32},
+    time::Duration,
+};
 
 use huxflux_kernel::{Error, Result, Token};
 use serde_json::{Map, Value, json};
@@ -28,6 +33,8 @@ pub struct Start {
     pub for_question: bool,
     /// How to start the program with limits. Without this, it can do what the user can.
     pub launch: Option<Launch>,
+    /// Gets the number of the process as soon as there is one.
+    pub process: Option<Arc<AtomicU32>>,
 }
 
 /// Used in place of the harness's own program.

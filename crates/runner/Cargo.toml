@@ -26,6 +26,7 @@ huxflux-hux.workspace = true
 huxflux-kernel.workspace = true
 huxflux-live.workspace = true
 huxflux-pages.workspace = true
+huxflux-processes.workspace = true
 huxflux-protocol.workspace = true
 huxflux-sandbox.workspace = true
 huxflux-vcs.workspace = true

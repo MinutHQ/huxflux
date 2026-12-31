@@ -1513,6 +1513,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-processes"
+version = "0.0.0"
+dependencies = [
+ "rustix",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "huxflux-profiles"
 version = "0.0.0"
 dependencies = [
@@ -1707,6 +1716,7 @@ dependencies = [
  "huxflux-machines",
  "huxflux-pages",
  "huxflux-policy",
+ "huxflux-processes",
  "huxflux-profiles",
  "huxflux-protocol",
  "huxflux-sandbox",

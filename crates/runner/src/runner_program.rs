@@ -1,10 +1,10 @@
 //! An agent's program: how it starts, with which settings and with which tools.
 
-use std::{collections::BTreeMap, path::PathBuf, pin::pin, sync::Arc};
+use std::{collections::BTreeMap, future::pending, path::PathBuf, pin::pin, sync::Arc};
 
 use huxflux_harness::{Harness, Message, Output, Session, Start, ToolServer, ToolsAs};
 use huxflux_kernel::{Error, Result};
-use huxflux_protocol::{Limits, StartTurn};
+use huxflux_protocol::{Isolation, Limits, StartTurn};
 use huxflux_sandbox::Ready;
 use serde_json::Value;
 use tokio::{fs, sync::mpsc};
@@ -15,6 +15,8 @@ use crate::{
     runner_hux::{BROWSER_HINT, HINT, Socket, takes_hint},
     runner_limits::{Spot, replaced},
     runner_pages::{Browser, pages},
+    runner_processes::Started,
+    runner_starters::{Starter, Who},
     runner_tools::tool_server,
     runner_usage::is_usage,
 };
@@ -40,6 +42,8 @@ pub(crate) struct Program {
     limits: Limits,
     /// What a program with limits reaches outside. It ends with the program.
     connections: Option<Ready>,
+    /// Tells what the agent starts apart from the agent itself.
+    pub(crate) started: Started,
 }
 
 impl Program {
@@ -72,6 +76,10 @@ impl Program {
             notes: Some(tools.setup.home.join("notes").join(start.workspace.to_string())),
             more_folders: vec![files.clone()],
         };
+        let is_limited = start.limits.isolation == Isolation::Restricted;
+        let who = Who::Agent(start.agent);
+        let started = tools.processes.starting(Starter { workspace: start.workspace, who }, is_limited);
+        harness.environment.extend([started.mark.clone()].map(|(name, value)| (name.into(), value)));
         let (mut launch, mut connections) = (None, None);
         if let Some(limited) = tools.limit_harness(&harness, &start.limits, place, server.clone()).await? {
             if let (Some(pages), Some(back)) = (&pages, &limited.keep.back) {
@@ -82,8 +90,17 @@ impl Program {
         let more_folders = vec![files];
         let session = start.session.clone();
         let fork_at = start.fork_at.clone();
-        let options =
-            Start { folder, more_folders, session, fork_at, tools: server, for_question: false, launch };
+        let process = Some(Arc::clone(&started.process));
+        let options = Start {
+            folder,
+            more_folders,
+            session,
+            fork_at,
+            tools: server,
+            for_question: false,
+            launch,
+            process,
+        };
         let (session, outputs) = Session::start(&harness, options).await?;
         let mut hint = if start.tools.is_empty() { BROWSER_HINT } else { HINT };
         if gets_server && session.takes_tools() {
@@ -108,6 +125,7 @@ impl Program {
             _commands: commands,
             limits: start.limits.clone(),
             connections,
+            started,
         })
     }
 
@@ -132,6 +150,14 @@ impl Program {
     pub(crate) async fn apply(&mut self, settings: &BTreeMap<String, Value>) -> Result<()> {
         self.settings.clone_from(settings);
         hear_during(&mut self.outputs, &mut self.heard, self.session.apply(settings)).await
+    }
+
+    /// Without a program, it never comes.
+    pub(crate) async fn next(open: &mut Option<Self>) -> Option<Output> {
+        match open {
+            Some(open) => open.outputs.recv().await,
+            None => pending().await,
+        }
     }
 
     /// The user's message as the agent gets it.

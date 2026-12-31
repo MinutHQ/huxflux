@@ -1,6 +1,6 @@
 # workbench
 
-What the user does by hand in a workspace, next to its agent: look at files, use terminals and the agent's browser, run the setup script again, commit and push. Agents can't use any of it.
+What the user does by hand in a workspace, next to its agent: look at files, use terminals and the agent's browser, see and stop what runs, run the setup script again, commit and push. Agents can't use any of it.
 
 **Owns:** no data. The machine of the workspace answers while somebody waits, through `Live` of [machines](../machines/README.md), so nothing here works while it is away (`machine_not_connected`).
 
@@ -8,7 +8,7 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 
 **Public surface:** `routes`, which need `Live` as an `Extension`.
 
-**API**, all under `/v1/workspaces/{id}`:
+**API**, all under `/v1/workspaces/{id}`, except for `GET /v1/processes`:
 
 | Endpoint | What it does |
 |---|---|
@@ -22,6 +22,8 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 | `GET browser?after=` | The agent's browser: state, address, last action, who has control, and the newest picture |
 | `POST browser/control`, `DELETE browser/control` | Take control, or hand it back |
 | `POST browser/input` | What the user did: mouse, touch, keys or text |
+| `GET /v1/processes?machine=&project=&agent=&workspace=` | What runs on all machines, or only what fits: name, command, who started it, since when, memory and ports |
+| `DELETE processes/{process}` | Stops it and what it started |
 | `POST commit` | Commits everything that isn't ignored, with a `message` |
 | `POST push` | Sends the line to where the repository came from. Then [`POST /v1/pulls`](../pulls/README.md) opens a pull request. |
 | `POST setup/run` | Runs the setup script of the repository again. [workspaces](../workspaces/README.md) has its state. |
@@ -32,6 +34,15 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 - Requests and Server-Sent Events also work through the relay, where a WebSocket would not.
 - Input isn't repeated by itself: a client sends the next piece when the last one was accepted. If a request fails, nobody knows whether the text arrived, so show that instead of sending it again.
 - The hub asks for the next piece of output only after the client took the last one, so it keeps nothing in memory.
+
+## What runs
+
+- **Ask once, then on events.** `workspace.processes_changed` has the number of processes and the open ports, for a badge. Ask again for the names if they are shown, and when a machine connects.
+- **`missing` lists machines that couldn't answer:** not connected, too slow, or `not_supported`, as on macOS. Say so, instead of showing nothing.
+- **`terminal` is there only while that terminal is open,** so it can be a link.
+- **`reach` says who can connect to a port:** `closed` (inside the limits or the sandbox), `this_computer` or `network`. A firewall can still stop others.
+- **Names and commands can be private.** What looks like a secret is hidden, but no rule finds them all. They are never saved. Agents can't ask: each can already see and stop its own with `ps` and `kill`, so a tool would only cost tokens.
+- The codes that a button can explain are `process_not_found`, for one that has ended or belongs elsewhere, and `process_stays`.
 
 ## The browser of the agent
 

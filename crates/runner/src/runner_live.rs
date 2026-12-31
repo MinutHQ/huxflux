@@ -3,10 +3,10 @@
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
     CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CollectFiles, CommitWork, CommittedWork, FIND_FILES,
-    FindFiles, LEAVE_SCREEN, LIST_FOLDER, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer,
-    LiveQuestion, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_TERMINAL, RESIZE_TERMINAL,
-    ReadTerminal, ResizeTerminal, SAVE_WORK, StillRunning, TAKE_SCREEN, TerminalPlace, USE_SCREEN,
-    WATCH_SCREEN, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
+    FindFiles, LEAVE_SCREEN, LIST_FOLDER, LIST_PROCESSES, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals,
+    LiveAnswer, LiveQuestion, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_TERMINAL,
+    RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, SAVE_WORK, STOP_PROCESS, StillRunning, TAKE_SCREEN,
+    TerminalPlace, USE_SCREEN, WATCH_SCREEN, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -91,9 +91,11 @@ impl Runner {
                 Ok(Value::Null)
             }
             LOOK_FOR_PROCESSES => {
-                let any = self.tools.processes.still_run(&terminals.waiting_shells().await).await?;
+                let any = self.tools.remains.still_run(&terminals.waiting_shells().await).await?;
                 answer(StillRunning { any })
             }
+            LIST_PROCESSES => answer(self.tools.processes.list(content(kind, data)?).await?),
+            STOP_PROCESS => answer(self.tools.processes.stop(content(kind, data)?).await?),
             WATCH_SCREEN => answer(self.tools.screens.watch(content(kind, data)?).await?),
             TAKE_SCREEN => answer(self.tools.screens.take(content(kind, data)?)?),
             LEAVE_SCREEN => {

@@ -19,11 +19,12 @@ use tokio::{
 const QUEUE: usize = 64;
 
 /// What machines answer with, so that clients get the same codes from every version of the runner.
-const FAILURES: [(ErrorKind, &str); 33] = [
+const FAILURES: [(ErrorKind, &str); 35] = [
     (ErrorKind::NotFound, "file_missing"),
     (ErrorKind::NotFound, "no_workspace"),
     (ErrorKind::NotFound, "workspace_missing"),
     (ErrorKind::NotFound, "terminal_not_found"),
+    (ErrorKind::NotFound, "process_not_found"),
     (ErrorKind::Denied, "outside_workspace"),
     (ErrorKind::Denied, "hidden_file"),
     (ErrorKind::Denied, "linked_file"),
@@ -36,6 +37,7 @@ const FAILURES: [(ErrorKind, &str); 33] = [
     (ErrorKind::Conflict, "file_changed"),
     (ErrorKind::Conflict, "limits_unavailable"),
     (ErrorKind::Conflict, "not_supported"),
+    (ErrorKind::Conflict, "process_stays"),
     (ErrorKind::Conflict, "terminal_ended"),
     (ErrorKind::Conflict, "operation_unfinished"),
     (ErrorKind::Conflict, "conflicts"),

@@ -1,8 +1,8 @@
 use crate::support::{create, hub, on_line, repository};
 use huxflux_kernel::WorkspaceId;
 use huxflux_protocol::{
-    Published, WORKSPACE_BROWSER, WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceBrowser, WorkspaceLine,
-    WorkspacePublished,
+    Published, WORKSPACE_BROWSER, WORKSPACE_LINE, WORKSPACE_PROCESSES, WORKSPACE_PUBLISHED, WorkspaceBrowser,
+    WorkspaceLine, WorkspaceProcesses, WorkspacePublished,
 };
 use huxflux_testkit::{Hub, Runner};
 use huxflux_workspaces::{Work, work_in};
@@ -124,4 +124,16 @@ async fn clients_hear_when_a_browser_opens_and_closes() {
     let mut stranger = place.hub.connect(other).await;
     stranger.say(WORKSPACE_BROWSER, &WorkspaceBrowser { workspace: place.id, is_open: true }).await;
     assert_eq!(place.hub.events_about(&topic).await.len(), events.len());
+}
+
+#[tokio::test]
+async fn clients_hear_when_processes_change_but_only_from_their_own_machine() {
+    let mut place = Place::new().await;
+    let topic = format!("workspace:{}", place.id);
+    let before = place.hub.events_about(&topic).await.len();
+    let content = WorkspaceProcesses { workspace: place.id, running: 1, ports: Vec::new() };
+    place.runner.say(WORKSPACE_PROCESSES, &content).await;
+    let other = place.hub.pair().await;
+    place.hub.connect(other).await.say(WORKSPACE_PROCESSES, &content).await;
+    assert_eq!(place.hub.events_about(&topic).await[before..], ["workspace.processes_changed"]);
 }

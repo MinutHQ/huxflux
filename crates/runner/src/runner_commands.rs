@@ -30,6 +30,7 @@ use crate::{
     runner_harnesses::AddedHarnesses,
     runner_hux::{Hux, prepare},
     runner_processes::Processes,
+    runner_remains::Remains,
     runner_shots::Shots,
     runner_systems::built_in,
     runner_terminals::Terminals,
@@ -130,6 +131,7 @@ pub(crate) struct Tools {
     pub(crate) screens: huxflux_live::Screens,
     pub(crate) shots: Shots,
     pub(crate) processes: Processes,
+    pub(crate) remains: Remains,
     /// Commands whose result is not saved yet.
     working_on: Mutex<HashSet<CommandId>>,
 }
@@ -166,7 +168,6 @@ impl Tools {
             Error::not_found("harness_missing", text)
         })?;
         ready.environment.extend(self.setup.share_logins([harness].into_iter()).await?);
-        ready.environment.extend([self.processes.mark()]);
         Ok(ready)
     }
 }
@@ -197,8 +198,9 @@ impl Runner {
         }
         let known = service.workspaces()?;
         let harnesses = AddedHarnesses::open(&setup);
-        let processes = Processes { runner: buffer.id(), workspaces: setup.home.join("workspaces") };
+        let remains = Remains { runner: buffer.id(), workspaces: setup.home.join("workspaces") };
         let tools = Arc::new(Tools {
+            processes: Processes::new(buffer.clone(), setup.sandbox.is_some()),
             buffer,
             setup,
             work: Work::default(),
@@ -206,7 +208,7 @@ impl Runner {
             harnesses,
             screens: huxflux_live::Screens::default(),
             shots: Shots::default(),
-            processes,
+            remains,
             working_on: Mutex::default(),
         });
         let runner = Self {

@@ -190,3 +190,53 @@ async fn the_user_commits_and_pushes_the_work() {
     assert_eq!(sent, json!({ "address": other, "line": line, "commit": made }));
     assert_eq!(json!(git(&other, &["rev-parse", &line]).await.trim()), made);
 }
+
+/// Not a part of what events describe, so an app can only ask again.
+async fn running(client: &Client, which: &str, wanted: impl Fn(&Value) -> bool) -> Value {
+    for _ in 0..1000 {
+        let (_, list) = client.send(Method::GET, &format!("/v1/processes{which}"), &Value::Null).await;
+        if wanted(&list) {
+            return list;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("nothing came")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_finds_what_runs_and_stops_it() {
+    let bench = bench().await;
+    let machine = machine(&bench.client).await;
+    let agent = bench.client.get("/v1/agents").await.1[0]["id"].as_str().unwrap().to_owned();
+    let terminals = format!("{}/terminals", bench.path);
+    let new = json!({ "size": { "columns": 80, "rows": 24 } });
+    let id = bench.client.post(&terminals, &new).await["id"].as_str().unwrap().to_owned();
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let text = format!("API_TOKEN=abc python3 -m http.server {port} --bind 127.0.0.1\r");
+    bench.client.post(&format!("{terminals}/{id}/input"), &json!({ "text": text })).await;
+
+    let is_serving = |list: &Value| list["processes"][0]["ports"][0]["port"] == port;
+    let list = running(&bench.client, &format!("?agent={agent}"), is_serving).await;
+    let shown = &list["processes"][0];
+    let expected = json!([machine, agent, null, "terminal", id, format!("http.server {port}")]);
+    let named = ["machine", "agent", "project", "started_by", "terminal", "name"].map(|name| &shown[name]);
+    assert_eq!(json!(named), expected);
+    assert_eq!(shown["ports"], json!([{ "port": port, "reach": "this_computer" }]));
+    assert!(!list.to_string().contains("abc"), "{list}");
+    let nobody = "prj_00000000000070008000000000000000";
+    let other =
+        bench.client.send(Method::GET, &format!("/v1/processes?project={nobody}"), &Value::Null).await.1;
+    assert_eq!(other, json!({ "processes": [], "missing": [] }));
+
+    let one = format!("processes/{}", shown["id"].as_str().unwrap());
+    let (status, _) = bench.client.send(Method::DELETE, &format!("{}/{one}", bench.path), &Value::Null).await;
+    assert_eq!(status.as_u16(), 204);
+    let refused = bench.refused(Method::DELETE, &one, &Value::Null).await;
+    assert_eq!(refused, (404, "process_not_found".into()));
+
+    let Bench { mut runner, client, .. } = bench;
+    runner.kill().await.unwrap();
+    let is_missing = |list: &Value| list["missing"][0].is_object();
+    let list = running(&client, &format!("?machine={machine}"), is_missing).await;
+    assert_eq!(list["missing"][0]["code"], "machine_not_connected");
+}

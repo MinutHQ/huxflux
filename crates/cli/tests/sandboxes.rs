@@ -12,6 +12,7 @@ use huxflux_testkit::{
     Client,
     fake_agent::{ARGUMENTS, SWITCH},
 };
+use reqwest::Method;
 use serde_json::{Value, json};
 use tokio::{fs, process::Command};
 
@@ -227,4 +228,30 @@ shell cd $LOGIN; mv plugins other; rm -r plugins; touch plugins/run; mv $LOGIN $
     assert!(!said.contains("run\n") && !said.contains("other\n"), "{said}");
     let elsewhere = sandboxes.computer.home.path().join("hub/logins/fake/login");
     assert_eq!(fs::read_to_string(elsewhere).await.unwrap(), "100\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs Docker"]
+async fn a_server_in_a_container_is_found_and_stopped() {
+    let boxed = Boxed::new(1).await;
+    let server =
+        "use IO::Socket::INET; $s=IO::Socket::INET->new(Listen=>5,LocalAddr=>\"0.0.0.0:3000\"); sleep 300";
+    boxed.run(&format!("shell perl -e '{server}' >/dev/null 2>&1 &")).await;
+    let path = format!("/v1/processes?machine={}", boxed.all[0].1);
+    let look = async || boxed.client.send(Method::GET, &path, &Value::Null).await.1;
+    let mut list = look().await;
+    for _ in 0..200 {
+        if list["processes"][0]["ports"][0].is_object() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        list = look().await;
+    }
+    let shown = &list["processes"][0];
+    let ports = json!([{ "port": 3000, "reach": "closed" }]);
+    assert_eq!((&shown["ports"], &shown["started_by"]), (&ports, &json!("agent")), "{list}");
+    let (workspace, id) = (shown["workspace"].as_str().unwrap(), shown["id"].as_str().unwrap());
+    let one = format!("/v1/workspaces/{workspace}/processes/{id}");
+    assert_eq!(boxed.client.send(Method::DELETE, &one, &Value::Null).await.0.as_u16(), 204);
+    assert_eq!(look().await, json!({ "processes": [], "missing": [] }));
 }

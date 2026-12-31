@@ -11,6 +11,7 @@ mod runner_gates;
 mod runner_harnesses;
 mod runner_live;
 mod runner_merge;
+mod runner_processes;
 mod runner_saves;
 mod runner_screen;
 mod runner_send;
@@ -41,6 +42,10 @@ pub use runner_live::{
     TerminalOutput, TerminalPlace, TerminalSize, WRITE_TERMINAL, WorkspacePath, WriteTerminal,
 };
 pub use runner_merge::{MERGE, Merge, MergeDone};
+pub use runner_processes::{
+    LIST_PROCESSES, ListProcesses, OpenPort, PortReach, RunningProcess, STOP_PROCESS, StartedBy, StopProcess,
+    WORKSPACE_PROCESSES, WorkspaceProcesses,
+};
 pub use runner_saves::{
     CopyFiles, FORK_FAILED, RESTORE_FILES, RestoreFiles, SESSION_LOST, TURN_CURSOR, TURN_SAVED, TurnCursor,
     TurnSaved,

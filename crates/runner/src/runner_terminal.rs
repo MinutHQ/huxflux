@@ -17,7 +17,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::runner_commands::lock;
+use crate::{runner_commands::lock, runner_processes::Started};
 
 /// What each terminal keeps of its output. Older output is gone for those who haven't read it.
 pub(crate) const KEPT: usize = 1024 * 1024;
@@ -91,7 +91,12 @@ impl Output {
 
 impl Session {
     /// `keep` holds the connections of a program with limits.
-    pub(crate) fn start(command: Command, size: TerminalSize, keep: Option<Ready>) -> Result<Self> {
+    pub(crate) fn start(
+        command: Command,
+        size: TerminalSize,
+        keep: Option<Ready>,
+        started: Started,
+    ) -> Result<Self> {
         let (jobs, waiting) = mpsc::channel(JOBS);
         let mut session = Self {
             output: Arc::new(watch::Sender::new(Output::default())),
@@ -100,7 +105,7 @@ impl Session {
             size: Arc::new(Mutex::new(size)),
             program: None,
         };
-        session.program = run(&session, command, waiting, keep)?;
+        session.program = run(&session, command, waiting, keep, started)?;
         Ok(session)
     }
 
@@ -159,7 +164,7 @@ fn as_end(status: std::io::Result<ExitStatus>) -> TerminalEnd {
 }
 
 #[cfg(not(unix))]
-fn run(_: &Session, _: Command, _: mpsc::Receiver<Job>, _: Option<Ready>) -> Result<Option<u32>> {
+fn run(_: &Session, _: Command, _: mpsc::Receiver<Job>, _: Option<Ready>, _: Started) -> Result<Option<u32>> {
     Err(Error::conflict("not_supported", "Terminals don't work on this system yet."))
 }
 
@@ -169,6 +174,7 @@ fn run(
     command: Command,
     mut jobs: mpsc::Receiver<Job>,
     keep: Option<Ready>,
+    started: Started,
 ) -> Result<Option<u32>> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -178,6 +184,7 @@ fn run(
     terminal.resize(as_size(session.size())).map_err(failed)?;
     let mut child = pty_process::Command::from(command).kill_on_drop(true).spawn(inside).map_err(failed)?;
     let group = child.id();
+    started.process.store(group.unwrap_or_default(), std::sync::atomic::Ordering::Release);
     let (mut from, mut to) = terminal.into_split();
     let (output, end) = (Arc::clone(&session.output), session.end.clone());
     tokio::spawn(async move {
@@ -222,7 +229,7 @@ fn run(
             tokio::time::timeout(LAST_WORDS, reading).await.ok();
         }
         let replaced = keep.as_ref().and_then(Ready::replaced);
-        drop(keep);
+        drop((keep, started));
         output.send_modify(|output| {
             if let Some(path) = replaced {
                 let path = path.display();

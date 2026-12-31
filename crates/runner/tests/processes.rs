@@ -1,82 +1,259 @@
-//! What still runs on a machine, as the hub asks before it stops one.
+//! What agents and terminals leave running, as the system says it. All of these are real programs.
 #![cfg(target_os = "linux")]
 
 use std::time::Duration;
 
-use huxflux_kernel::{TerminalId, WorkspaceId};
+use huxflux_kernel::{AgentId, Result, TerminalId, WorkspaceId};
 use huxflux_protocol::{
-    LOOK_FOR_PROCESSES, Limits, OPEN_TERMINAL, OpenTerminal, StillRunning, Terminal, TerminalPlace,
-    TerminalSize, WRITE_TERMINAL, WriteTerminal,
+    CLOSE_TERMINAL, Isolation, LIST_PROCESSES, Limits, ListProcesses, OPEN_TERMINAL, OpenPort, OpenTerminal,
+    PortReach, RunningProcess, STOP_PROCESS, StartedBy, StopProcess, Terminal, TerminalPlace, TerminalSize,
+    WRITE_TERMINAL, WriteTerminal,
 };
+use huxflux_runner::Setup;
 use huxflux_workspaces::WorkspaceState;
-use tokio::{
-    process::Command,
-    time::{sleep, timeout},
+use tokio::time::{sleep, timeout};
+
+use crate::{
+    limits::{limited, said},
+    support::{Machine, SOON, limit, remove, wait_while, workspace_of},
 };
 
-use crate::support::{Machine, SOON, wait_while};
+/// Nothing in these tests may depend on a port that is taken here.
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+}
 
-async fn until(machine: &Machine, any: bool) {
-    let waiting = async {
-        loop {
-            let content = serde_json::json!({});
-            let asked = machine.hub.live.ask::<StillRunning>(machine.id, LOOK_FOR_PROCESSES, &content, SOON);
-            if asked.await.unwrap().any == any {
-                return;
+fn server(port: u16) -> String {
+    format!("python3 -u -m http.server {port} --bind 127.0.0.1")
+}
+
+fn in_background(command: &str) -> String {
+    format!("shell {command} >/dev/null 2>&1 &")
+}
+
+struct Place {
+    machine: Machine,
+}
+
+impl Place {
+    /// Its agents have the limits of a restricted process, or none.
+    async fn new(isolation: Isolation, change: impl FnOnce(&mut Setup)) -> Self {
+        let machine = limited(change).await;
+        limit(&machine.hub, isolation).await;
+        Self { machine }
+    }
+
+    async fn ask<T: serde::de::DeserializeOwned>(
+        &self,
+        kind: &'static str,
+        content: &(impl serde::Serialize + Sync),
+    ) -> Result<T> {
+        self.machine.hub.live.ask(self.machine.id, kind, content, SOON).await
+    }
+
+    async fn all(&self) -> Vec<RunningProcess> {
+        self.ask(LIST_PROCESSES, &ListProcesses::default()).await.unwrap()
+    }
+
+    async fn of(&self, agent: AgentId) -> Vec<RunningProcess> {
+        let workspace = Some(self.workspace(agent).await);
+        self.ask(LIST_PROCESSES, &ListProcesses { workspace }).await.unwrap()
+    }
+
+    async fn until(&self, agent: AgentId, wanted: impl Fn(&[RunningProcess]) -> bool) -> Vec<RunningProcess> {
+        let mut last = Vec::new();
+        let waiting = async {
+            loop {
+                last = self.of(agent).await;
+                if wanted(&last) {
+                    return;
+                }
+                sleep(Duration::from_millis(10)).await;
             }
+        };
+        let result = timeout(SOON, waiting).await;
+        assert!(result.is_ok(), "{last:?}");
+        last
+    }
+
+    async fn until_serving(&self, agent: AgentId, port: u16) -> RunningProcess {
+        let is_there = |found: &[RunningProcess]| found.iter().any(|one| serves(one, port));
+        let found = self.until(agent, is_there).await;
+        found.into_iter().find(|one| serves(one, port)).unwrap()
+    }
+
+    async fn stop(&self, workspace: WorkspaceId, process: &RunningProcess) -> Result<()> {
+        self.ask(STOP_PROCESS, &StopProcess { workspace, process: process.id.clone() }).await
+    }
+
+    async fn workspace(&self, agent: AgentId) -> WorkspaceId {
+        workspace_of(&self.machine, agent).await.id
+    }
+
+    async fn terminal(&self, agent: AgentId, limits: Limits, text: &str) -> TerminalPlace {
+        let workspace = wait_while(&self.machine, agent, WorkspaceState::Preparing).await.id;
+        let id = TerminalId::generate();
+        let size = TerminalSize { columns: 80, rows: 24 };
+        self.ask::<Terminal>(OPEN_TERMINAL, &OpenTerminal { id, workspace, limits, size }).await.unwrap();
+        let place = TerminalPlace { workspace, terminal: id };
+        self.ask::<()>(WRITE_TERMINAL, &WriteTerminal { place, text: format!("{text}\r") }).await.unwrap();
+        place
+    }
+}
+
+fn serves(one: &RunningProcess, port: u16) -> bool {
+    one.ports.iter().any(|open| open.port == port)
+}
+
+fn runs(pid: &str) -> bool {
+    #[expect(clippy::disallowed_methods, reason = "the system makes this file up in memory")]
+    let state = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+    state.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with('Z'))
+}
+
+/// The agent's own program, as the computer sees it.
+async fn program_of(place: &Place, agent: AgentId, server: &RunningProcess) -> String {
+    let limited = server.ports[0].reach == PortReach::Closed;
+    if !limited {
+        let said = said(&place.machine, agent, "shell echo $PPID").await;
+        return said.lines().next().unwrap().to_owned();
+    }
+    let pid = u32::from_str_radix(server.id.split_once('-').unwrap().1, 16).unwrap();
+    pid.to_string()
+}
+
+async fn stays_while_its_server_listens(isolation: Isolation) {
+    let place = Place::new(isolation, |setup| setup.idle = Duration::from_millis(300)).await;
+    let agent = place.machine.agent().await;
+    let port = free_port();
+    said(&place.machine, agent, &in_background(&server(port))).await;
+    let server = place.until_serving(agent, port).await;
+    let program = program_of(&place, agent, &server).await;
+    // Several times as long as it may be idle.
+    sleep(Duration::from_secs(2)).await;
+    let serving = place.of(agent).await.iter().any(|one| one.id == server.id);
+    assert_eq!((runs(&program), serving), (true, true), "its own program, and its server");
+
+    place.stop(server.workspace, &server).await.unwrap();
+    let waiting = async {
+        while runs(&program) {
             sleep(Duration::from_millis(10)).await;
         }
     };
-    timeout(SOON, waiting).await.unwrap_or_else(|_| panic!("never {any}"));
-}
-
-async fn end(command: &str) {
-    let ended = Command::new("pkill").args(["--full", "--exact", command]).status().await.unwrap();
-    assert!(ended.success(), "{command} doesn't run");
+    assert!(timeout(SOON, waiting).await.is_ok(), "nothing holds it any more");
 }
 
 #[tokio::test]
-async fn what_an_agent_left_in_the_background_still_runs_after_its_program() {
-    let machine = Machine::start("", |setup| setup.idle = Duration::ZERO).await;
-    // Neither tells by its parent whose it is, and each lacks something else.
-    for (number, start) in [(1, "cd / && /bin/sleep"), (2, "/usr/bin/env -i /bin/sleep")] {
-        let agent = machine.agent().await;
-        wait_while(&machine, agent, WorkspaceState::Preparing).await;
-        until(&machine, false).await;
-        let seconds = 100_000 + std::process::id() * 10 + number;
-        machine.say(agent, &format!("shell ({start} {seconds} >/dev/null 2>&1 &)")).await;
-        assert_eq!(machine.outcome(agent).await.0, "finished");
-        // By then, the agent's own program is gone.
-        sleep(Duration::from_millis(500)).await;
-        until(&machine, true).await;
-        end(&format!("/bin/sleep {seconds}")).await;
-        until(&machine, false).await;
+async fn an_idle_agent_stays_while_its_server_listens() {
+    stays_while_its_server_listens(Isolation::AsYou).await;
+}
+
+#[tokio::test]
+async fn an_idle_agent_with_limits_stays_while_its_server_listens() {
+    stays_while_its_server_listens(Isolation::Restricted).await;
+}
+
+#[tokio::test]
+async fn a_server_is_listed_with_its_agent_and_clients_hear_of_it() {
+    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let (agent, other) = (place.machine.agent().await, place.machine.agent().await);
+    said(&place.machine, agent, "shell true").await;
+    said(&place.machine, other, "shell true").await;
+    assert_eq!(place.all().await, [], "agents that rest are no programs of their own");
+    let topic = format!("workspace:{}", place.workspace(agent).await);
+    let news = async || {
+        let events = place.machine.hub.events_about(&topic).await;
+        events.iter().filter(|kind| *kind == "workspace.processes_changed").count()
+    };
+    let port = free_port();
+    said(&place.machine, agent, &in_background(&server(port))).await;
+    let shown = place.until_serving(agent, port).await;
+    assert_eq!(place.all().await, std::slice::from_ref(&shown));
+    assert_eq!((shown.started_by, shown.terminal), (StartedBy::Agent, None));
+    assert_eq!(shown.name, format!("http.server {port}"));
+    assert_eq!(shown.ports, [OpenPort { port, reach: PortReach::ThisComputer }]);
+    let until_news = async |count| {
+        while news().await < count {
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(Duration::from_secs(2), until_news(1)).await.expect("within two seconds");
+
+    let elsewhere = place.stop(place.workspace(other).await, &shown).await.unwrap_err();
+    assert_eq!(elsewhere.code(), "process_not_found");
+    assert_eq!(place.of(agent).await.len(), 1);
+    place.stop(shown.workspace, &shown).await.unwrap();
+    assert_eq!(place.all().await, []);
+    timeout(Duration::from_secs(2), until_news(2)).await.expect("within two seconds");
+    assert_eq!(place.stop(shown.workspace, &shown).await.unwrap_err().code(), "process_not_found");
+}
+
+#[tokio::test]
+async fn a_server_in_a_terminal_leads_back_to_the_terminal() {
+    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let agent = place.machine.agent().await;
+    let port = free_port();
+    for limits in [Limits::as_you(), Limits { isolation: Isolation::Restricted, ..Limits::default() }] {
+        let is_limited = limits.isolation == Isolation::Restricted;
+        let terminal = place.terminal(agent, limits, "true").await;
+        sleep(Duration::from_millis(300)).await;
+        assert_eq!(place.all().await, [], "a shell that waits is no program");
+        let text = format!("{}\r", server(port));
+        place.ask::<()>(WRITE_TERMINAL, &WriteTerminal { place: terminal, text }).await.unwrap();
+        let shown = place.until_serving(agent, port).await;
+        assert_eq!((shown.started_by, shown.terminal), (StartedBy::Terminal, Some(terminal.terminal)));
+        let reach = if is_limited { PortReach::Closed } else { PortReach::ThisComputer };
+        assert_eq!(shown.ports, [OpenPort { port, reach }]);
+        place.ask::<()>(CLOSE_TERMINAL, &terminal).await.unwrap();
+        place.until(agent, <[_]>::is_empty).await;
     }
 }
 
 #[tokio::test]
-async fn a_shell_that_waits_does_not_count_but_what_it_runs_does() {
-    let machine = Machine::start("", |_| {}).await;
-    let agent = machine.agent().await;
-    let workspace = wait_while(&machine, agent, WorkspaceState::Preparing).await.id;
-    let first = open(&machine, workspace).await;
-    until(&machine, false).await;
-    write(&machine, first, "/bin/sleep 300\r").await;
-    until(&machine, true).await;
-    write(&machine, first, "\u{3}").await;
-    until(&machine, false).await;
-    write(&machine, first, "exec /bin/sleep 300\r").await;
-    until(&machine, true).await;
+async fn what_outlives_its_terminal_can_still_be_found() {
+    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let agent = place.machine.agent().await;
+    let port = free_port();
+    let text = format!("setsid {} & sleep 0.2; exit", server(port));
+    place.terminal(agent, Limits::as_you(), &text).await;
+    place.until(agent, |found| found.iter().any(|one| serves(one, port) && one.terminal.is_none())).await;
+    let shown = place.until_serving(agent, port).await;
+    place.stop(shown.workspace, &shown).await.unwrap();
+    assert_eq!(place.all().await, []);
 }
 
-async fn open(machine: &Machine, workspace: WorkspaceId) -> TerminalPlace {
-    let (id, size) = (TerminalId::generate(), TerminalSize { columns: 80, rows: 24 });
-    let new = OpenTerminal { id, workspace, limits: Limits::as_you(), size };
-    let opened: Terminal = machine.hub.live.ask(machine.id, OPEN_TERMINAL, &new, SOON).await.unwrap();
-    TerminalPlace { workspace, terminal: opened.id }
+#[tokio::test]
+async fn agents_with_limits_have_the_same_port_and_can_not_name_another() {
+    let place = Place::new(Isolation::Restricted, |_| {}).await;
+    let (one, two) = (place.machine.agent().await, place.machine.agent().await);
+    let mark = said(&place.machine, one, "shell printenv HUXFLUX_STARTED_BY").await;
+    let mark = mark.lines().next().unwrap();
+    said(&place.machine, one, &in_background(&server(3000))).await;
+    let forged = format!("setsid env HUXFLUX_STARTED_BY={mark} {}", server(3000));
+    said(&place.machine, two, &in_background(&forged)).await;
+    let (first, second) = (place.until_serving(one, 3000).await, place.until_serving(two, 3000).await);
+    assert_eq!((place.of(one).await.len(), place.of(two).await.len()), (1, 1));
+    assert_eq!(second.ports, [OpenPort { port: 3000, reach: PortReach::Closed }]);
+    place.stop(second.workspace, &second).await.unwrap();
+    assert_eq!(place.all().await.iter().map(|one| &one.id).collect::<Vec<_>>(), [&first.id]);
 }
 
-async fn write(machine: &Machine, place: TerminalPlace, text: &str) {
-    let content = WriteTerminal { place, text: text.into() };
-    machine.hub.live.ask::<()>(machine.id, WRITE_TERMINAL, &content, SOON).await.unwrap();
+#[tokio::test]
+async fn what_runs_ends_with_its_workspace() {
+    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let (agent, other) = (place.machine.agent().await, place.machine.agent().await);
+    let ports = [free_port(), free_port()];
+    for (agent, port) in [agent, other].into_iter().zip(ports) {
+        said(&place.machine, agent, &in_background(&format!("setsid {}", server(port)))).await;
+        place.until_serving(agent, port).await;
+    }
+    remove(&place.machine, agent, true).await;
+    let waiting = async {
+        while place.all().await.len() > 1 {
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(SOON, waiting).await.unwrap();
+    let left = place.until_serving(other, ports[1]).await;
+    place.stop(left.workspace, &left).await.unwrap();
 }

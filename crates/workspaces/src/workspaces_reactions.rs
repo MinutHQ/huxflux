@@ -1,8 +1,8 @@
 use huxflux_kernel::{CommandId, Error, MachineId, Result, WorkspaceId};
 use huxflux_protocol::{
     COMMAND_DONE, COMMAND_FAILED, Published, RunnerEvent, WORKSPACE_BROWSER, WORKSPACE_CHANGES,
-    WORKSPACE_LINE, WORKSPACE_PUBLISHED, WorkspaceBrowser, WorkspaceLine, WorkspacePrepared,
-    WorkspacePublished,
+    WORKSPACE_LINE, WORKSPACE_PROCESSES, WORKSPACE_PUBLISHED, WorkspaceBrowser, WorkspaceLine,
+    WorkspacePrepared, WorkspaceProcesses, WorkspacePublished,
 };
 use huxflux_store::{NewEvent, Tx};
 
@@ -29,6 +29,9 @@ pub fn react(tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result
     }
     if event.kind == WORKSPACE_BROWSER {
         return browser_reported(tx, machine, event.content()?).map(|()| None);
+    }
+    if event.kind == WORKSPACE_PROCESSES {
+        return processes_reported(tx, machine, event.content()?).map(|()| None);
     }
     let (Some(command), COMMAND_DONE | COMMAND_FAILED) = (event.command, event.kind.as_str()) else {
         return Ok(None);
@@ -84,6 +87,18 @@ fn browser_reported(tx: &mut Tx<'_>, machine: MachineId, reported: WorkspaceBrow
         kind,
         actor: None,
         data: serde_json::json!({ "id": id }),
+    })
+}
+
+/// Like the browser, only a sign to look. Names and commands can be private, so they are in no event.
+fn processes_reported(tx: &mut Tx<'_>, machine: MachineId, reported: WorkspaceProcesses) -> Result<()> {
+    let WorkspaceProcesses { workspace, running, ports } = reported;
+    let id = on_machine(tx, machine, workspace)?.id;
+    tx.publish(NewEvent {
+        topic: format!("workspace:{id}"),
+        kind: "workspace.processes_changed",
+        actor: None,
+        data: serde_json::json!({ "id": id, "running": running, "ports": ports }),
     })
 }
 

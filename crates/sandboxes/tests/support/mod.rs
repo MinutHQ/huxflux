@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use huxflux_kernel::{Error, MachineId, ProfileId, Result, SandboxId, Supervisor};
+use huxflux_kernel::{Error, MachineId, ProfileId, Result, SandboxId, Service};
 use huxflux_machines::{Listener, pair_machine, send_command};
 use huxflux_policy::Caller;
 use huxflux_profiles::{ProfileContent, create_profile};
@@ -21,6 +21,7 @@ use tokio::{
     task::JoinHandle,
     time::{sleep, timeout},
 };
+use tokio_util::sync::CancellationToken;
 
 /// A service that does everything for its limits, and forgets files.
 fn cloud() -> Abilities {
@@ -327,7 +328,7 @@ impl World {
         Kinds::new(vec![Arc::new(self.kind.clone())])
     }
 
-    /// Until the handle is aborted, as if the hub crashed.
+    /// Until the handle is aborted, as if the hub crashed. The services of a `Supervisor` would go on.
     pub(crate) fn serve(&self) -> JoinHandle<()> {
         self.serve_with(self.kinds())
     }
@@ -340,10 +341,9 @@ impl World {
     }
 
     fn serve_with(&self, kinds: Kinds) -> JoinHandle<()> {
-        let around = Arc::new(self.kind.clone());
-        let service = SandboxesService { store: self.hub.store.clone(), kinds, around };
-        let running = Supervisor::new(Duration::from_secs(5)).with(service).run(std::future::pending());
-        tokio::spawn(async move { drop(running.await) })
+        let (store, around) = (self.hub.store.clone(), Arc::new(self.kind.clone()));
+        let service = SandboxesService { store, kinds, around };
+        tokio::spawn(async move { drop(Box::new(service).run(CancellationToken::new()).await) })
     }
 
     /// The runner in the sandbox that was started last uses its code.

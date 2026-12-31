@@ -132,8 +132,15 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
-          restore-keys: tests-${{ runner.os }}-
+          key: new-server-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          restore-keys: new-server-tests-${{ runner.os }}-
+
+      # What an earlier state of the code needed stays in it. Beyond this size, getting it takes longer than building.
+      - name: Start anew if the build has grown
+        run: |
+          size=$(du -sm target 2>/dev/null | cut -f1)
+          echo "The last build has ${size:=0} MB"
+          if [ "$size" -gt 10000 ]; then rm -rf target; fi
 
       - name: Know what is as in the last build
         run: node scripts/keep-file-times.mjs restore
@@ -184,7 +191,7 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          key: new-server-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
 
       # Tests make thousands of small databases that wait until the disk has everything. Memory answers at once.
       - name: Keep the files of tests in memory

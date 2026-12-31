@@ -163,7 +163,7 @@ async fn only_the_browser_with_the_link_gets_in_and_only_until_it_ends() {
     // As after the app started anew. The preview of the other app stays.
     let (viewed, again) = away.show().await;
     assert!(!echoes(&mut socket).await);
-    assert_eq!(shown.get("/").await.status().as_u16(), 502);
+    assert_eq!(shown.get_anew("/").await.status().as_u16(), 502);
     let list = home.send(Method::GET, "/v1/previews", &Value::Null).await.1;
     assert_eq!(list.as_array().unwrap().len(), 2);
     home.send(Method::DELETE, own.strip_suffix("/connections").unwrap(), &Value::Null).await;
@@ -172,7 +172,7 @@ async fn only_the_browser_with_the_link_gets_in_and_only_until_it_ends() {
     // Closed on another device.
     away.bench.client.send(Method::DELETE, &format!("/v1/previews/{}", viewed.id), &Value::Null).await;
     assert!(!echoes(&mut socket).await);
-    let closed = shown.get("/").await;
+    let closed = shown.get_anew("/").await;
     assert_eq!(closed.status().as_u16(), 502);
     assert!(closed.text().await.unwrap().contains("This preview is closed"));
 
@@ -181,7 +181,7 @@ async fn only_the_browser_with_the_link_gets_in_and_only_until_it_ends() {
     let path = format!("/v1/clients/{}", away.client);
     away.bench.client.send(Method::DELETE, &path, &Value::Null).await;
     assert!(!echoes(&mut socket).await, "it ends with the access of the app");
-    assert_eq!(shown.get("/").await.status().as_u16(), 502);
+    assert_eq!(shown.get_anew("/").await.status().as_u16(), 502);
     let gone = async {
         let list = async || away.bench.client.send(Method::GET, "/v1/previews", &Value::Null).await.1;
         while list().await != json!([]) {

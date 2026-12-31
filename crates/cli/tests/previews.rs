@@ -98,6 +98,13 @@ impl Shown {
         self.try_get(path).await.unwrap()
     }
 
+    /// Over a new connection. The ones from before end with the preview, maybe just while a request is on its way.
+    pub(crate) async fn get_anew(&self, path: &str) -> Response {
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let (preview, cookie) = (self.preview.clone(), self.cookie.clone());
+        Self { http, preview, cookie }.get(path).await
+    }
+
     pub(crate) async fn post(&self, path: &str, content: Vec<u8>) -> Response {
         self.try_post(path, content).await.unwrap()
     }

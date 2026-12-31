@@ -11,7 +11,6 @@ use rusqlite::Connection;
 use crate::{
     projects_merging::go_on_merging,
     projects_model::{ProjectChange, ProjectRecord, ProjectState, project_not_found},
-    projects_news::tell_leader,
     projects_store,
 };
 
@@ -90,11 +89,11 @@ pub(crate) fn advice(tx: &Tx<'_>, id: ProjectId) -> Result<String> {
     Ok(note.map_or_else(String::new, |note| format!("\n\nThe user about harnesses and models: {note}")))
 }
 
-/// Does what is possible now: the next merges, and news for the leader. Doing it again changes nothing.
+/// Starts the merges that are possible now. Only [`crate::ProjectsService`] tells the leader, because only it
+/// knows whether everything so far was handled.
 pub(crate) fn settle(tx: &mut Tx<'_>, id: ProjectId) -> Result<()> {
     let project = find(tx.connection(), id)?;
-    go_on_merging(tx, &project)?;
-    tell_leader(tx, &project)
+    go_on_merging(tx, &project)
 }
 
 /// Makes the agent the leader. It can't have another project.

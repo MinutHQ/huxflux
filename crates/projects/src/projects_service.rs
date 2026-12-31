@@ -1,6 +1,7 @@
-use huxflux_kernel::Service;
+use huxflux_kernel::{Result, Service};
 use huxflux_protocol::Event;
-use huxflux_store::{Replay, Store, current_seq};
+use huxflux_store::{Replay, Store, current_seq, events_after};
+use rusqlite::Connection;
 use tokio::sync::broadcast::error::RecvError;
 use tokio_util::sync::CancellationToken;
 
@@ -33,9 +34,7 @@ impl Service for ProjectsService {
         let seen = self.store.read(projects_store::seen).await.map_err(|error| failed(&error))?;
         // The hub may have stopped after a reaction and before the leaders were told.
         let mut now = Position { seen, has_waiting_news: true };
-        self.handle_all(&mut now).await?;
-        self.tell_leaders(&mut now).await?;
-        self.handle_all(&mut now).await?;
+        self.handle_all(&mut now, true).await?;
         loop {
             let heard = tokio::select! {
                 () = stop.cancelled() => return Ok(()),
@@ -46,7 +45,7 @@ impl Service for ProjectsService {
                 Ok(event) if event.seq <= now.seen => {}
                 // Most events end here, without asking the database.
                 Ok(event) if event.seq == now.seen + 1 && !now.counts(&event) => now.seen = event.seq,
-                Ok(_) | Err(RecvError::Lagged(_)) => self.handle_all(&mut now).await?,
+                Ok(_) | Err(RecvError::Lagged(_)) => self.handle_all(&mut now, false).await?,
             }
         }
     }
@@ -68,10 +67,18 @@ fn failed(error: &huxflux_kernel::Error) -> anyhow::Error {
     anyhow::anyhow!("{error}")
 }
 
+/// Whether a project still has to react to something. Finished work, for example, isn't on its way to the
+/// project's line before that, so it would look as if nothing was left.
+fn is_behind(connection: &Connection, seen: u64) -> Result<bool> {
+    Ok(match events_after(connection, seen, PAGE)? {
+        Replay::Events(events) => events.len() >= PAGE as usize || events.iter().any(matters),
+        Replay::Reset => true,
+    })
+}
+
 impl ProjectsService {
     /// Everything that happened since, and what follows from it.
-    async fn handle_all(&self, now: &mut Position) -> anyhow::Result<()> {
-        let mut has_reacted = false;
+    async fn handle_all(&self, now: &mut Position, mut has_reacted: bool) -> anyhow::Result<()> {
         loop {
             let events =
                 match self.store.events_after(now.seen, PAGE).await.map_err(|error| failed(&error))? {
@@ -86,8 +93,7 @@ impl ProjectsService {
                 if !has_reacted {
                     return Ok(());
                 }
-                has_reacted = false;
-                self.tell_leaders(now).await?;
+                has_reacted = !self.tell_leaders(now).await?;
                 continue;
             };
             let is_full = events.len() >= PAGE as usize;
@@ -104,17 +110,20 @@ impl ProjectsService {
         }
     }
 
-    async fn tell_leaders(&self, now: &mut Position) -> anyhow::Result<()> {
-        now.has_waiting_news = self
-            .store
-            .write(|tx| {
-                let waits = tell_leaders(tx)?;
-                notice_reached(tx)?;
-                Ok(waits)
-            })
-            .await
-            .map_err(|error| failed(&error))?;
-        Ok(())
+    /// Does nothing and returns `false` if something happened in the meantime. That comes first.
+    async fn tell_leaders(&self, now: &mut Position) -> anyhow::Result<bool> {
+        let seen = now.seen;
+        let told = self.store.write(move |tx| {
+            if is_behind(tx.connection(), seen)? {
+                return Ok(None);
+            }
+            let waits = tell_leaders(tx)?;
+            notice_reached(tx)?;
+            Ok(Some(waits))
+        });
+        let Some(waits) = told.await.map_err(|error| failed(&error))? else { return Ok(false) };
+        now.has_waiting_news = waits;
+        Ok(true)
     }
 
     /// The work and the event's number are saved together, so it is neither lost nor done twice.

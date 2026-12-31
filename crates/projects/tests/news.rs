@@ -1,8 +1,10 @@
 use crate::support::{Team, User, caller, merged, react, run, say};
 use huxflux_agents::{USAGE_LIMIT, cancel_message, waiting_messages};
-use huxflux_kernel::{RequestId, Service};
+use huxflux_kernel::{CommandId, RequestId, Service};
 use huxflux_projects::{Attention, ProjectChange, ProjectsService, change_project};
-use huxflux_protocol::{Failure, Outcome, TURN_ASKED, TURN_TOKENS, TokenUse, TurnAsked, TurnTokens};
+use huxflux_protocol::{
+    Failure, GatesDone, Outcome, TURN_ASKED, TURN_TOKENS, TokenUse, TurnAsked, TurnTokens,
+};
 use huxflux_tasks::{block_task, close_task};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
@@ -241,4 +243,44 @@ async fn waiting_news_is_told_when_the_others_wait_for_the_user() {
     assert!(told.message.text.contains("#1 \"1\" is done"), "{}", told.message.text);
     stop.cancel();
     running.await.unwrap().unwrap();
+}
+
+/// The first task is merged, which can wait. The second one's gates are about to end.
+async fn almost_done() -> (Team, CommandId, GatesDone) {
+    let mut team = Team::new(Some(2)).await;
+    let (first, second) = (team.planned("1").await, team.planned("2").await);
+    let (_, one) = team.hire(1).await;
+    let (_, two) = team.hire(2).await;
+    team.check(first, &one, "r1", true).await;
+    team.merge(merged()).await;
+    let (command, done) = team.gates(second, &two, "r2", true).await;
+    assert!(team.is_quiet().await, "the second one is still checked");
+    (team, command, done)
+}
+
+async fn hears_of_both_after_the_last_merge(mut team: Team) {
+    team.merge(merged()).await;
+    let heard = team.hear(team.leader).await;
+    assert!(heard.contains("- #1 \"1\" is done and its work is merged into"), "{heard}");
+    assert!(heard.contains("- #2 \"2\" is done and its work is merged into"), "{heard}");
+    assert!(heard.ends_with("Nothing else is planned or running."), "{heard}");
+    assert!(team.is_quiet().await);
+}
+
+#[tokio::test]
+async fn work_that_is_done_just_before_the_leader_is_told_is_merged_first() {
+    let (mut team, command, done) = almost_done().await;
+    team.end_gates_late(command, &done).await;
+    hears_of_both_after_the_last_merge(team).await;
+}
+
+#[tokio::test]
+async fn a_change_by_the_user_does_not_tell_the_leader_too_early() {
+    let (mut team, command, done) = almost_done().await;
+    team.runner.done(command, &done).await;
+    let (id, tokens) = (team.id, Some(1000));
+    let change = ProjectChange { tokens, ..ProjectChange::default() };
+    run(&team.hub, move |tx| change_project(tx, User, id, &change)).await.unwrap();
+    react(&team.hub).await;
+    hears_of_both_after_the_last_merge(team).await;
 }

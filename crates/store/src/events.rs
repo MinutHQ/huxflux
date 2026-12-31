@@ -40,7 +40,8 @@ pub fn current_seq(connection: &Connection) -> Result<u64> {
     Ok(seq.unwrap_or(0))
 }
 
-pub(crate) fn after(connection: &Connection, seen: u64, limit: u32) -> Result<Replay> {
+/// In one transaction with a change, it tells whether that change is based on everything so far.
+pub fn events_after(connection: &Connection, seen: u64, limit: u32) -> Result<Replay> {
     let newest = current_seq(connection)?;
     if seen == newest {
         return Ok(Replay::Events(Vec::new()));

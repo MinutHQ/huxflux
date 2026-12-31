@@ -1,6 +1,7 @@
 use crate::support::{Team, User, caller, merged, react, run, say};
 use huxflux_projects::{Attention, ProjectChange, ProjectState, change_project, move_project};
 use huxflux_protocol::{Failure, MERGE, Merge, Outcome};
+use huxflux_store::Replay;
 use huxflux_tasks::{TaskState, close_task, reopen_task};
 
 async fn needs(team: &Team) -> Option<Attention> {
@@ -140,5 +141,24 @@ async fn nobody_looks_at_a_result_while_someone_still_works() {
     team.end(&reporting, Outcome::Finished).await;
     assert_eq!(needs(&team).await, None);
     team.end(&answering, Outcome::Finished).await;
+    assert_eq!(needs(&team).await, Some(Attention::GoalReached));
+}
+
+#[tokio::test]
+async fn work_that_is_done_but_not_merged_yet_is_no_result() {
+    let mut team = reached().await;
+    let id = team.planned("2").await;
+    let (_, turn) = team.hire(2).await;
+    let (command, done) = team.gates(id, &turn, "r2", true).await;
+    assert_eq!(needs(&team).await, None);
+    let before = team.hub.read(huxflux_store::current_seq).await;
+    team.end_gates_late(command, &done).await;
+    let Replay::Events(events) = team.hub.store.events_after(before, 100).await.unwrap() else {
+        panic!("events are missing");
+    };
+    let shown: Vec<_> = events.iter().filter(|event| event.kind == "project.changed").collect();
+    assert!(shown.is_empty(), "{shown:?}");
+    team.merge(merged()).await;
+    team.hear(team.leader).await;
     assert_eq!(needs(&team).await, Some(Attention::GoalReached));
 }

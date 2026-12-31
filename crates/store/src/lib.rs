@@ -8,6 +8,6 @@ mod writer;
 
 pub use clock::Clock;
 pub use database::{Store, StoreService};
-pub use events::{NewEvent, Replay, current_seq};
+pub use events::{NewEvent, Replay, current_seq, events_after};
 pub use migrations::Migration;
 pub use writer::Tx;

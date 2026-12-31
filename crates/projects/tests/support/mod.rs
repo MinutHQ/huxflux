@@ -1,10 +1,12 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Duration};
 
 use huxflux_agents::{
     AgentsListener, Choices, NamedBy, Naming, NewAgent, NewMessage, agent, create_agent, send_message,
     set_naming, waiting_messages,
 };
-use huxflux_kernel::{AgentId, MachineId, ProjectId, RepositoryId, Result, Service, TaskId, WorkspaceId};
+use huxflux_kernel::{
+    AgentId, CommandId, MachineId, ProjectId, RepositoryId, Result, Service, TaskId, WorkspaceId,
+};
 use huxflux_policy::{Attempted, Caller, Subject};
 use huxflux_projects::{
     NewLeader, NewProject, Project, ProjectLeader, ProjectsService, create_project, project, tools,
@@ -20,6 +22,7 @@ use huxflux_testkit::{Hub, Runner};
 use huxflux_tools::role;
 use huxflux_workspaces::add_repository;
 use serde_json::Value;
+use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use Caller::User;
@@ -181,6 +184,7 @@ impl Team {
     }
 
     pub(crate) async fn start(&mut self, agent: AgentId) -> StartTurn {
+        react(&self.hub).await;
         let (command, start) = self.runner.expect::<StartTurn>(START_TURN).await;
         assert_eq!(start.agent, agent, "{}", start.message.text);
         self.runner.done(command, &TurnStarted { session: Some("s".into()) }).await;
@@ -232,6 +236,19 @@ impl Team {
 
     /// The worker reports it finished, its turn ends, and every gate ends like this.
     pub(crate) async fn check(&mut self, id: TaskId, start: &StartTurn, revision: &str, passed: bool) {
+        let (command, done) = self.gates(id, start, revision, passed).await;
+        self.runner.done(command, &done).await;
+        react(&self.hub).await;
+    }
+
+    /// The same, but the hub hasn't heard yet how the gates ended.
+    pub(crate) async fn gates(
+        &mut self,
+        id: TaskId,
+        start: &StartTurn,
+        revision: &str,
+        passed: bool,
+    ) -> (CommandId, GatesDone) {
         let worker = caller(&self.hub, start.agent).await;
         run(&self.hub, move |tx| check_task(tx, worker, id)).await.unwrap();
         self.end(start, Outcome::Finished).await;
@@ -244,9 +261,38 @@ impl Team {
             output: "the output".into(),
         };
         let results = gates.gates.iter().map(result).collect();
-        let done = GatesDone { revision: Some(revision.into()), unfit: None, results };
-        self.runner.done(command, &done).await;
-        react(&self.hub).await;
+        (command, GatesDone { revision: Some(revision.into()), unfit: None, results })
+    }
+
+    /// Projects have reacted to all events when the gates end, and are about to tell the leaders.
+    pub(crate) async fn end_gates_late(&mut self, command: CommandId, done: &GatesDone) {
+        let (store, reacting) = (self.hub.store.clone(), self.hub.store.clone());
+        let (started, is_held) = tokio::sync::oneshot::channel();
+        let (release, wait) = tokio::sync::oneshot::channel::<()>();
+        // Nothing is saved until the release. What is queued by then is saved in that order.
+        let hold = tokio::spawn(async move {
+            let hold = move |_: &mut Tx<'_>| {
+                started.send(()).ok();
+                wait.blocking_recv().ok();
+                Ok(())
+            };
+            store.write(hold).await.unwrap();
+        });
+        is_held.await.unwrap();
+        let reaction = tokio::spawn(async move {
+            sleep(Duration::from_millis(100)).await;
+            let stopped = CancellationToken::new();
+            stopped.cancel();
+            Box::new(ProjectsService { store: reacting }).run(stopped).await.unwrap();
+        });
+        let releasing = tokio::spawn(async move {
+            sleep(Duration::from_millis(300)).await;
+            release.send(()).ok();
+        });
+        self.runner.done(command, done).await;
+        for task in [hold, reaction, releasing] {
+            task.await.unwrap();
+        }
     }
 
     /// A task that is done, with its merge on the way.

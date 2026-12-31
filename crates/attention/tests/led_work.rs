@@ -6,7 +6,7 @@ use huxflux_projects::{
     NewProject, ProjectChange, ProjectLeader, ProjectState, Proposal, ProposalAnswer, answer_proposal,
     create_project, move_project, start_project,
 };
-use huxflux_protocol::{Outcome, TURN_TOKENS, TokenUse, TurnTokens};
+use huxflux_protocol::{TURN_TOKENS, TokenUse, TurnTokens};
 use huxflux_workspaces::remove_workspace;
 
 #[tokio::test]
@@ -57,8 +57,6 @@ async fn a_project_that_is_done_waits_for_the_user_to_look() {
         access: None,
     };
     let id = world.run(move |tx| create_project(tx, User, new)).await;
-    let turn = world.started().await;
-    world.end(turn, Outcome::Finished).await;
     // Projects decide when that is, and test it. Here it only has to be shown.
     let reach = "UPDATE projects SET reached_at_ms = 5";
     world.run(move |tx| Ok(tx.connection().execute(reach, [])?)).await;

@@ -110,7 +110,7 @@ impl Store {
     }
 
     pub async fn events_after(&self, seen: u64, limit: u32) -> Result<Replay> {
-        self.read(move |connection| events::after(connection, seen, limit)).await
+        self.read(move |connection| events::events_after(connection, seen, limit)).await
     }
 
     /// New events as they are saved. Subscribe first, then replay, to leave no gap.

@@ -1,9 +1,14 @@
 //! The standard that every kind of sandbox follows, whether it is a container, a microVM or a cloud service.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
-use huxflux_kernel::{Error, Result, SandboxId, Token};
-use huxflux_protocol::{CredentialHeader, Limits, UsedCredential};
+use huxflux_kernel::{Error, MachineId, Result, SandboxId, Token};
+use huxflux_protocol::{CredentialHeader, Host, Isolation, Limits, UsedCredential};
+use serde::{Deserialize, Serialize};
+use tokio::{sync::watch, time::timeout};
+
+/// How long to wait for the kinds that are added after the start.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 /// What a sandbox is to be.
 #[derive(Clone, Debug)]
@@ -17,56 +22,165 @@ pub struct Blueprint {
     pub credentials: Vec<(UsedCredential, CredentialHeader)>,
     /// With what its runner connects from now on. Missing if the one that it has still works.
     pub token: Option<Token>,
+    /// Only for a sandbox that isn't on the hub's computer.
+    pub home: Option<WayHome>,
+    /// When it has to be gone, also if the hub isn't there to end it.
+    pub ends_at_ms: Option<i64>,
+}
+
+/// How a runner elsewhere reaches the hub.
+#[derive(Clone, Debug)]
+pub struct WayHome {
+    pub hub: Door,
+    /// Works once, and only for this sandbox. Missing if its runner has a token already.
+    pub code: Option<Token>,
+}
+
+/// Where the hub can be reached from anywhere.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Door {
+    /// What the runner is told.
+    pub address: String,
+    /// What has to be open for that.
+    pub host: Host,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Found {
     pub id: SandboxId,
     pub is_running: bool,
+    /// Missing if nobody keeps that.
+    pub since_ms: Option<i64>,
+}
+
+/// What a kind can hold. The user hears about the rest before anything is made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Abilities {
+    /// `CloudSandbox` for one that isn't on the user's computer, and so costs money while it runs.
+    pub isolation: Isolation,
+    pub can: Vec<Ability>,
+    /// The most that the service lets one run.
+    pub longest_minutes: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ability {
+    /// It can open chosen places on the network and nothing else.
+    ChosenHosts,
+    /// It can open a single port of a place.
+    ChosenPorts,
+    /// It can add credentials to requests outside the sandbox.
+    HiddenCredentials,
+    /// The files are still there after it was stopped.
+    KeptFiles,
+    /// Signing in to a coding agent in one of them is enough for all.
+    SharedLogins,
+}
+
+impl Ability {
+    pub const ALL: [Self; 5] =
+        [Self::ChosenHosts, Self::ChosenPorts, Self::HiddenCredentials, Self::KeptFiles, Self::SharedLogins];
+}
+
+impl Abilities {
+    /// For a kind on the hub's own computer, whose limits the hub holds.
+    pub fn local() -> Self {
+        Self { isolation: Isolation::LocalSandbox, can: Ability::ALL.to_vec(), longest_minutes: None }
+    }
+
+    pub(crate) fn can(&self, ability: Ability) -> bool {
+        self.can.contains(&ability)
+    }
+
+    pub(crate) fn is_away(&self) -> bool {
+        self.isolation == Isolation::CloudSandbox
+    }
 }
 
 /// A way to make sandboxes. All of it can be repeated without harm.
 #[async_trait::async_trait]
 pub trait SandboxKind: Send + Sync {
     /// Never changes, because it is saved.
-    fn name(&self) -> &'static str;
+    fn name(&self) -> &str;
 
     /// For people.
-    fn title(&self) -> &'static str;
+    fn title(&self) -> &str;
+
+    fn abilities(&self) -> Abilities;
 
     /// Why it doesn't work here, and what the user can do.
     async fn check(&self) -> std::result::Result<(), String>;
 
-    /// Makes it run with exactly these limits. One that already runs keeps running, but gets the new limits. If this
-    /// fails, nothing can be reached from inside.
+    /// Makes it run with exactly these limits. One that already runs keeps running, but gets the new limits and the new
+    /// end. If this fails, nothing can be reached from inside.
     async fn start(&self, blueprint: &Blueprint) -> Result<()>;
 
-    /// Its files stay.
+    /// Its files stay if the kind keeps them.
     async fn stop(&self, id: SandboxId) -> Result<()>;
 
-    /// Also its files.
+    /// Also its files. Succeeds if there is none.
     async fn remove(&self, id: SandboxId) -> Result<()>;
 
-    /// All that this hub made, also those that it has forgotten.
+    /// All that this hub made, also those that it has forgotten, and none that another hub made. Fails rather than
+    /// leaving one out.
     async fn list(&self) -> Result<Vec<Found>>;
+}
+
+/// What the service needs from other parts of the hub.
+#[async_trait::async_trait]
+pub trait Surroundings: Send + Sync {
+    /// Where a runner elsewhere reaches this hub. Otherwise why it can't, and what the user can do.
+    async fn door(&self) -> std::result::Result<Door, String>;
+
+    /// Brings unsaved work on this machine to where its repository came from. Fails if some of it stays behind.
+    async fn save_work(&self, machine: MachineId) -> Result<()>;
 }
 
 /// Those that this hub knows.
 #[derive(Clone, Default)]
-pub struct Kinds(Arc<Vec<Box<dyn SandboxKind>>>);
+pub struct Kinds {
+    own: Arc<Vec<Arc<dyn SandboxKind>>>,
+    added: Option<watch::Receiver<Vec<Arc<dyn SandboxKind>>>>,
+}
 
 impl Kinds {
-    pub fn new(kinds: Vec<Box<dyn SandboxKind>>) -> Self {
-        Self(Arc::new(kinds))
+    pub fn new(kinds: Vec<Arc<dyn SandboxKind>>) -> Self {
+        Self { own: Arc::new(kinds), added: None }
     }
 
-    pub(crate) fn all(&self) -> impl Iterator<Item = &dyn SandboxKind> {
-        self.0.iter().map(Box::as_ref)
+    /// More of them, which can change at any time.
+    #[must_use]
+    pub fn with_added(self, added: watch::Receiver<Vec<Arc<dyn SandboxKind>>>) -> Self {
+        Self { added: Some(added), ..self }
     }
 
-    pub(crate) fn find(&self, name: &str) -> Result<&dyn SandboxKind> {
+    pub(crate) fn all(&self) -> Vec<Arc<dyn SandboxKind>> {
+        let added = self.added.as_ref().map(|added| added.borrow().clone()).unwrap_or_default();
+        self.own.iter().cloned().chain(added).collect()
+    }
+
+    pub(crate) fn find(&self, name: &str) -> Result<Arc<dyn SandboxKind>> {
         let unknown =
             || Error::invalid("unknown_sandbox_kind", "This hub can't make sandboxes of this kind.");
-        self.all().find(|kind| kind.name() == name).ok_or_else(unknown)
+        self.all().into_iter().find(|kind| kind.name() == name).ok_or_else(unknown)
+    }
+
+    /// Returns once those are known that are added after the start.
+    pub(crate) async fn ready(&mut self) {
+        if self.added.is_some() {
+            timeout(PATIENCE, self.changed()).await.ok();
+        }
+    }
+
+    /// Returns when there are others than at the last call.
+    pub(crate) async fn changed(&mut self) {
+        let changed = match &mut self.added {
+            Some(added) => added.changed().await.is_ok(),
+            None => false,
+        };
+        if !changed {
+            std::future::pending::<()>().await;
+        }
     }
 }

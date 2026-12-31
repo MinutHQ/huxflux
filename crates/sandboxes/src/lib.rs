@@ -10,19 +10,30 @@ mod sandboxes_kind;
 mod sandboxes_model;
 mod sandboxes_queries;
 mod sandboxes_service;
+mod sandboxes_settle;
+mod sandboxes_steps;
 mod sandboxes_store;
 
 pub use commands::{
     create_sandbox::create_sandbox, remove_sandbox::remove_sandbox, run_sandbox::run_sandbox,
 };
 pub use sandboxes_http::routes;
-pub use sandboxes_kind::{Blueprint, Found, Kinds, SandboxKind};
-pub use sandboxes_model::{KindInfo, NewSandbox, Overview, Sandbox};
+pub use sandboxes_kind::{
+    Abilities, Ability, Blueprint, Door, Found, Kinds, SandboxKind, Surroundings, WayHome,
+};
+pub use sandboxes_model::{KindInfo, NewSandbox, Overview, Sandbox, Stage};
 pub use sandboxes_queries::{check_fits, is_sandbox, sandboxes};
 pub use sandboxes_service::SandboxesService;
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "sandboxes",
-    version: 1,
-    sql: include_str!("../migrations/0001_sandboxes.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "sandboxes",
+        version: 1,
+        sql: include_str!("../migrations/0001_sandboxes.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "sandboxes",
+        version: 2,
+        sql: include_str!("../migrations/0002_lifetime.sql"),
+    },
+];

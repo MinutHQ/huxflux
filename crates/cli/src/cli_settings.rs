@@ -13,7 +13,7 @@ use huxflux_harness::Harnesses;
 use huxflux_hub::Limits;
 use huxflux_kernel::Token;
 use huxflux_pages::{Driver, Programs};
-use huxflux_protocol::Host;
+use huxflux_protocol::{Host, Isolation};
 use huxflux_runner::FileServer;
 use huxflux_sandbox::Tool;
 use serde::Deserialize;
@@ -249,7 +249,10 @@ impl Settings {
         }
         // The hub's database and its keys are there too.
         setup.private = vec![self.home.clone()];
-        setup.in_sandbox = var_os(IN_SANDBOX).is_some();
+        setup.sandbox = var_os(IN_SANDBOX).map(|kind| match kind.to_str() {
+            Some("cloud") => Isolation::CloudSandbox,
+            _ => Isolation::LocalSandbox,
+        });
         setup.logins = var_os(SHARED_LOGINS).map(PathBuf::from);
         // Missing only if someone copied `huxflux` alone. Agents that need it then say so.
         if program.is_file() {

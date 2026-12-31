@@ -2,12 +2,22 @@ use huxflux_kernel::{Result, SandboxId};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
-use crate::{sandboxes_model::Sandbox, sandboxes_queries};
+use crate::{
+    sandboxes_model::{Sandbox, Stage},
+    sandboxes_queries,
+};
 
-/// Starts or stops it. Its files stay when it is stopped.
+/// Starts or stops it. Starting one that runs already gives it its full time again.
 pub fn run_sandbox(tx: &mut Tx<'_>, caller: Caller, id: SandboxId, is_wanted: bool) -> Result<()> {
     caller.require_user()?;
     let sandbox = sandboxes_queries::found(tx.connection(), id)?;
-    let changed = Sandbox { is_wanted, problem: None, ..sandbox };
+    let changed = Sandbox {
+        is_wanted,
+        problem: None,
+        // While it is being stopped, the end that the user allowed still counts.
+        ends_at_ms: sandbox.ends_at_ms.filter(|_| !is_wanted),
+        stage: Stage::Usual,
+        ..sandbox
+    };
     sandboxes_queries::save(tx, "sandbox.changed", Some(caller.name()), &changed)
 }

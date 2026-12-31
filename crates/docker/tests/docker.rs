@@ -84,6 +84,8 @@ impl World {
             limits: Limits::default(),
             credentials: Vec::new(),
             token: Some(Token::from("s3cret".to_owned())),
+            home: None,
+            ends_at_ms: None,
         };
         Self { folder, docker, open, blueprint }
     }
@@ -100,7 +102,7 @@ impl World {
     }
 
     fn found(&self, is_running: bool) -> Vec<Found> {
-        vec![Found { id: self.blueprint.id, is_running }]
+        vec![Found { id: self.blueprint.id, is_running, since_ms: None }]
     }
 }
 

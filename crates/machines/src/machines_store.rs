@@ -61,6 +61,34 @@ pub(crate) fn save_token(connection: &Connection, id: MachineId, token_hash: &st
     Ok(connection.execute(sql, params![id.to_string(), token_hash])? > 0)
 }
 
+pub(crate) fn save_own_code(
+    connection: &Connection,
+    id: MachineId,
+    code_hash: &str,
+    until_ms: i64,
+) -> Result<bool> {
+    let sql = "UPDATE machines SET own_code = ?2, own_code_until_ms = ?3 WHERE id = ?1";
+    Ok(connection.execute(sql, params![id.to_string(), code_hash, until_ms])? > 0)
+}
+
+pub(crate) fn has_own_code(connection: &Connection, id: MachineId) -> Result<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM machines WHERE id = ?1 AND own_code IS NOT NULL)";
+    Ok(connection.prepare_cached(sql)?.query_row([id.to_string()], |row| row.get(0))?)
+}
+
+/// The machine that the code is for. It works only once.
+pub(crate) fn use_own_code(
+    connection: &Connection,
+    code_hash: &str,
+    now_ms: i64,
+) -> Result<Option<MachineId>> {
+    let sql = "UPDATE machines SET own_code = NULL, own_code_until_ms = NULL
+               WHERE own_code = ?1 AND own_code_until_ms > ?2 RETURNING id";
+    let id: Option<String> =
+        connection.prepare_cached(sql)?.query_row(params![code_hash, now_ms], |row| row.get(0)).optional()?;
+    Ok(id.map(|id| id.parse().map_err(broken)).transpose()?)
+}
+
 pub(crate) fn remove_machine(connection: &Connection, id: MachineId) -> Result<bool> {
     Ok(connection.execute("DELETE FROM machines WHERE id = ?1", [id.to_string()])? > 0)
 }

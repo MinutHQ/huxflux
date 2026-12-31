@@ -19,6 +19,7 @@ workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
 axum.workspace = true
+futures-util.workspace = true
 huxflux-kernel.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true

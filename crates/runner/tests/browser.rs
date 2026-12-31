@@ -145,7 +145,7 @@ async fn has_none(change: impl FnOnce(&mut Setup), expected: &str) {
 #[tokio::test]
 async fn there_is_no_browser_where_it_could_not_be_limited() {
     has_none(|setup| setup.restricted = None, "can't restrict").await;
-    has_none(|setup| setup.in_sandbox = true, "in a sandbox").await;
+    has_none(|setup| setup.sandbox = Some(Isolation::LocalSandbox), "in a sandbox").await;
 }
 
 #[tokio::test]

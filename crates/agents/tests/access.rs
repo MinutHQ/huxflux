@@ -1,5 +1,7 @@
 //! From the user's choice to what the machine is told.
 
+use std::sync::Arc;
+
 use crate::support::{create, hub, lead, new_agent, prepare, ready_agent, say};
 use huxflux_agents::{NewAgent, NewCopy, access, copy_agent, create_agent, machine_routes, reach};
 use huxflux_kernel::SandboxId;
@@ -11,7 +13,9 @@ use huxflux_profiles::{
 use huxflux_protocol::{
     ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network, START_TURN, StartTurn,
 };
-use huxflux_sandboxes::{Blueprint, Found, Kinds, NewSandbox, SandboxKind, create_sandbox, sandboxes};
+use huxflux_sandboxes::{
+    Abilities, Blueprint, Found, Kinds, NewSandbox, SandboxKind, create_sandbox, sandboxes,
+};
 use huxflux_testkit::Hub;
 
 const AS_YOU: Access = Access { isolation: Isolation::AsYou, profile: None, browser: false };
@@ -154,9 +158,14 @@ async fn an_agent_works_in_a_sandbox_only_while_that_can_not_reach_more() {
     let content = |network| ProfileContent { name: "A".into(), network, ..ProfileContent::default() };
     let nothing = content(Network::Nothing);
     let profile = hub.write(move |tx| create_profile(tx, Caller::User, nothing)).await.unwrap();
-    let kinds = Kinds::new(vec![Box::new(NoKind)]);
-    let new =
-        NewSandbox { name: "Box".into(), kind: "none".into(), image: "image".into(), profile: Some(profile) };
+    let kinds = Kinds::new(vec![Arc::new(NoKind)]);
+    let new = NewSandbox {
+        name: "Box".into(),
+        kind: "none".into(),
+        image: "image".into(),
+        profile: Some(profile),
+        minutes: None,
+    };
     hub.write(move |tx| create_sandbox(tx, Caller::User, &kinds, new)).await.unwrap();
     let machine = hub.read(sandboxes).await[0].machine;
 
@@ -185,6 +194,10 @@ struct NoKind;
 
 #[async_trait::async_trait]
 impl SandboxKind for NoKind {
+    fn abilities(&self) -> Abilities {
+        Abilities::local()
+    }
+
     fn name(&self) -> &'static str {
         "none"
     }

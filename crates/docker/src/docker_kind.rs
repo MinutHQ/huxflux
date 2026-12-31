@@ -9,7 +9,7 @@ use std::{
 };
 
 use huxflux_kernel::{Error, Result, SandboxId};
-use huxflux_sandboxes::{Blueprint, Found, SandboxKind};
+use huxflux_sandboxes::{Abilities, Blueprint, Found, SandboxKind};
 use tokio::{fs, process::Command, sync::Mutex, time::timeout};
 
 use crate::docker_command::{DOORS, EMPTY, HOME, LABEL, Login, PROGRAMS, Plan, container, run};
@@ -131,6 +131,10 @@ impl SandboxKind for Docker {
         "Container (Docker)"
     }
 
+    fn abilities(&self) -> Abilities {
+        Abilities::local()
+    }
+
     async fn check(&self) -> std::result::Result<(), String> {
         if !cfg!(target_os = "linux") {
             return Err("Containers work only if the hub runs on Linux.".into());
@@ -222,7 +226,7 @@ impl SandboxKind for Docker {
         let mut found = Vec::new();
         while let Some(entry) = entries.next_entry().await? {
             if let Ok(id) = entry.file_name().to_string_lossy().parse() {
-                found.push(Found { id, is_running: running.contains(&id) });
+                found.push(Found { id, is_running: running.contains(&id), since_ms: None });
             }
         }
         Ok(found)

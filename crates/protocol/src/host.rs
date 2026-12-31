@@ -61,6 +61,11 @@ impl Host {
     pub fn name(&self) -> &str {
         &self.name
     }
+
+    /// Missing for the two of the web.
+    pub fn port(&self) -> Option<u16> {
+        self.port
+    }
 }
 
 fn is_web(port: u16) -> bool {

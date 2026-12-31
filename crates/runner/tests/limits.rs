@@ -152,20 +152,20 @@ async fn an_agent_never_starts_with_fewer_limits_than_chosen() {
 /// Someone outside holds the limits there, so only an agent that was given those may start.
 #[tokio::test]
 async fn in_a_sandbox_only_its_own_limits_are_accepted() {
-    let machine = with_tools("", |setup| {
-        limits(setup);
-        setup.in_sandbox = true;
-    })
-    .await;
-    let agent = machine.agent().await;
-    wait_while(&machine, agent, WorkspaceState::Preparing).await;
-    limit(&machine.hub, Isolation::LocalSandbox).await;
-    assert!(said(&machine, agent, "shell echo $((40 + 2))").await.contains("42"));
-    for isolation in [Isolation::Restricted, Isolation::CloudSandbox] {
-        limit(&machine.hub, isolation).await;
-        machine.say(agent, "say x").await;
-        let outcome = machine.outcome(agent).await;
-        assert_eq!(outcome, ("failed".into(), Some("limits_unavailable".into())), "{isolation:?}");
+    for (own, other) in [
+        (Isolation::LocalSandbox, Isolation::CloudSandbox),
+        (Isolation::CloudSandbox, Isolation::LocalSandbox),
+    ] {
+        let machine = limited(|setup| setup.sandbox = Some(own)).await;
+        limit(&machine.hub, own).await;
+        let agent = machine.agent().await;
+        assert!(said(&machine, agent, "shell echo $((40 + 2))").await.contains("42"));
+        for isolation in [Isolation::Restricted, other] {
+            limit(&machine.hub, isolation).await;
+            machine.say(agent, "say x").await;
+            let outcome = machine.outcome(agent).await;
+            assert_eq!(outcome, ("failed".into(), Some("limits_unavailable".into())), "{isolation:?}");
+        }
     }
 }
 
@@ -179,7 +179,7 @@ async fn in_a_sandbox_the_login_is_shared_and_nothing_else() {
         Harness { shared_login: Some(shared(LoginAt::Link(".mine/login".into()))), ..fake("linked", "") };
     let machine = with_tools("", |setup| {
         limits(setup);
-        setup.in_sandbox = true;
+        setup.sandbox = Some(Isolation::LocalSandbox);
         setup.user_home = setup.home.join("user");
         setup.logins = Some(setup.home.join("logins"));
         for one in [&moved, &linked] {

@@ -20,7 +20,7 @@ mod machines_queries;
 mod machines_store;
 
 pub use commands::{
-    add_machine::{add_machine, renew_token},
+    add_machine::{add_machine, create_machine_code, renew_token},
     disconnect::disconnect_all,
     offer_harnesses::offer_harnesses,
     pair_machine::pair_machine,
@@ -31,7 +31,7 @@ pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};
 pub use machines_http::{open_routes, routes, runner_routes};
 pub use machines_live::Live;
 pub use machines_model::Machine;
-pub use machines_queries::{authenticate, check_isolation, machines};
+pub use machines_queries::{authenticate, check_isolation, machines, waits_for_runner};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
     huxflux_store::Migration {
@@ -48,5 +48,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "machines",
         version: 3,
         sql: include_str!("../migrations/0003_offered.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "machines",
+        version: 4,
+        sql: include_str!("../migrations/0004_own_code.sql"),
     },
 ];

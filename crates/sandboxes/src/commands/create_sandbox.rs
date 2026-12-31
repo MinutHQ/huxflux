@@ -6,16 +6,19 @@ use huxflux_store::Tx;
 
 use crate::{
     sandboxes_kind::Kinds,
-    sandboxes_model::{NewSandbox, Sandbox},
+    sandboxes_model::{NewSandbox, Sandbox, Stage},
     sandboxes_queries::save,
 };
 
 /// Saves what is wanted. The service then makes it.
 pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSandbox) -> Result<SandboxId> {
     caller.require_user()?;
-    let NewSandbox { name, kind, image, profile } = new.checked()?;
-    kinds.find(&kind)?;
-    limits_of_sandbox(tx.connection(), profile)?;
+    let NewSandbox { name, kind, image, profile, minutes } = new.checked()?;
+    let known = kinds.find(&kind)?;
+    let abilities = known.abilities();
+    let limits = limits_of_sandbox(tx.connection(), profile, abilities.isolation)?;
+    abilities.check(known.title(), &limits)?;
+    let minutes = abilities.minutes(minutes)?;
     let (id, machine) = (SandboxId::generate(), add_machine(tx, caller, &name)?);
     let one = Sandbox {
         id,
@@ -27,6 +30,10 @@ pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSa
         is_wanted: true,
         is_running: false,
         problem: None,
+        minutes,
+        since_ms: None,
+        ends_at_ms: None,
+        stage: Stage::Usual,
     };
     save(tx, "sandbox.created", Some(caller.name()), &one)?;
     Ok(id)

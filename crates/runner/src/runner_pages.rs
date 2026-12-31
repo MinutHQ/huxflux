@@ -28,7 +28,7 @@ pub(crate) async fn pages(tools: &Tools, start: &StartTurn) -> Result<Option<Pag
     }
     let setup = &tools.setup;
     let refused = |why: &str| Error::conflict("browser_unavailable", why);
-    if setup.in_sandbox {
+    if setup.sandbox.is_some() {
         return Err(refused("A browser doesn't work in a sandbox yet, because it can't make its own there."));
     }
     let tool = setup.restricted.clone();

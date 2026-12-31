@@ -33,6 +33,7 @@ use crate::{
     hub_api::{self, Parts},
     hub_home,
     hub_plugins::Added,
+    hub_surroundings::Around,
     hub_upkeep::Upkeep,
 };
 
@@ -210,7 +211,8 @@ impl Hub {
         let pulls = PullsService { store: self.store.clone(), hosts: self.parts.hosts };
         let notifications = NotificationsService { store: self.store.clone(), ways: self.parts.ways };
         let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
-        let sandboxes = SandboxesService { store: self.store.clone(), kinds: self.parts.kinds };
+        let sandboxes =
+            SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(Around) };
         let trackers = TrackersService(huxflux_trackers::Queue {
             store: self.store.clone(),
             trackers: self.parts.trackers,

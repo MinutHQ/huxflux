@@ -9,6 +9,7 @@ mod hub_plugin_host;
 mod hub_plugin_way;
 mod hub_plugins;
 mod hub_process;
+mod hub_surroundings;
 mod hub_trackers;
 mod hub_upkeep;
 mod hub_ways;

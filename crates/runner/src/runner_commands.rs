@@ -10,9 +10,10 @@ use huxflux_harness::{Harness, Harnesses};
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES,
-    ISOLATION, KnownHarness, KnownHarnesses, KnownIsolation, MERGE, PREPARE_WORKSPACE, READ_CHANGES,
-    REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES, RUN_SETUP, RemoveWorkspace, RestoreFiles,
-    RunnerCommand, SEND_INPUT, SET_HARNESSES, START_TURN, STOP_TURN, SendInput, SetHarnesses, StopTurn,
+    ISOLATION, Isolation, KnownHarness, KnownHarnesses, KnownIsolation, MERGE, PREPARE_WORKSPACE,
+    READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES, RUN_SETUP, RemoveWorkspace,
+    RestoreFiles, RunnerCommand, SEND_INPUT, SET_HARNESSES, START_TURN, STOP_TURN, SendInput, SetHarnesses,
+    StopTurn,
 };
 use huxflux_sandbox::Tool;
 use huxflux_vcs::Systems;
@@ -43,8 +44,8 @@ pub struct Setup {
     pub user_home: PathBuf,
     /// Folders that no agent with limits may see or get, because Huxflux keeps its data there.
     pub private: Vec<PathBuf>,
-    /// It runs in a sandbox, whose limits are held from outside. So it adds none.
-    pub in_sandbox: bool,
+    /// The kind of sandbox that it runs in, whose limits are held from outside. So it adds none.
+    pub sandbox: Option<Isolation>,
     /// Has a folder for the login of each harness, which all sandboxes share.
     pub logins: Option<PathBuf>,
     /// What limits agents on this machine.
@@ -81,7 +82,7 @@ impl Setup {
         Self {
             user_home: home.parent().unwrap_or(&home).into(),
             private: vec![home.clone()],
-            in_sandbox: false,
+            sandbox: None,
             logins: None,
             restricted: None,
             browser: huxflux_pages::Programs::default(),

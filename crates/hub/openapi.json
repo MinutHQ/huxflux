@@ -4585,7 +4585,7 @@
         "tags": [
           "sandboxes"
         ],
-        "summary": "Make a sandbox. It becomes a machine for agents that have the local sandbox as their limit.",
+        "summary": "Make a sandbox. It becomes a machine for agents that have this kind of isolation as their limit.",
         "operationId": "create",
         "requestBody": {
           "content": {
@@ -4625,7 +4625,7 @@
         "tags": [
           "sandboxes"
         ],
-        "summary": "Delete a sandbox with everything in it.",
+        "summary": "Delete a sandbox with everything in it. It is listed until nothing of it is left.",
         "operationId": "remove",
         "parameters": [
           {
@@ -4657,7 +4657,7 @@
         "tags": [
           "sandboxes"
         ],
-        "summary": "Start a sandbox.",
+        "summary": "Start a sandbox, or give one that runs its full time again.",
         "operationId": "start",
         "parameters": [
           {
@@ -4689,7 +4689,7 @@
         "tags": [
           "sandboxes"
         ],
-        "summary": "Stop a sandbox and its agents. Its files stay.",
+        "summary": "Stop a sandbox and its agents. Its files stay if its kind keeps them.",
         "operationId": "stop",
         "parameters": [
           {
@@ -10785,6 +10785,15 @@
           "kind": {
             "type": "string"
           },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The most minutes that it runs. One that costs money always has an end, by default after four hours.",
+            "minimum": 0
+          },
           "name": {
             "type": "string"
           },
@@ -13430,9 +13439,18 @@
           "kind",
           "image",
           "is_wanted",
-          "is_running"
+          "is_running",
+          "stage"
         ],
         "properties": {
+          "ends_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When it is stopped. Starting it again before that moves this on."
+          },
           "id": {
             "$ref": "#/components/schemas/SandboxId"
           },
@@ -13453,6 +13471,15 @@
             "$ref": "#/components/schemas/MachineId",
             "description": "Where its agents run."
           },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The most minutes that it runs after each start by the user. Missing if there is no end.",
+            "minimum": 0
+          },
           "name": {
             "type": "string"
           },
@@ -13461,7 +13488,7 @@
               "string",
               "null"
             ],
-            "description": "Why it doesn't run although it should."
+            "description": "What is wrong with it, such as why it doesn't run although it should."
           },
           "profile": {
             "oneOf": [
@@ -13473,6 +13500,17 @@
                 "type": "null"
               }
             ]
+          },
+          "since_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Since when it runs, in Unix milliseconds."
+          },
+          "stage": {
+            "$ref": "#/components/schemas/SandboxStage"
           }
         }
       },
@@ -13484,9 +13522,30 @@
         "type": "object",
         "required": [
           "name",
-          "title"
+          "title",
+          "isolation",
+          "cannot"
         ],
         "properties": {
+          "cannot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it can't do, for people. Show it before one is made."
+          },
+          "isolation": {
+            "$ref": "#/components/schemas/Isolation",
+            "description": "Which agents can work in it: those with this way to limit them. At a cloud service, it costs money while it runs."
+          },
+          "longest_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
           "name": {
             "type": "string"
           },
@@ -13501,6 +13560,15 @@
             "type": "string"
           }
         }
+      },
+      "SandboxStage": {
+        "type": "string",
+        "enum": [
+          "usual",
+          "ending",
+          "over",
+          "removed"
+        ]
       },
       "Sandboxes": {
         "type": "object",

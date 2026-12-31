@@ -3,6 +3,7 @@
 use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use anyhow::Context;
@@ -15,7 +16,7 @@ use url::Url;
 
 use crate::cli_settings::{Settings, url};
 
-/// Set in a sandbox, where agents need no further limits.
+/// Set to `local` or `cloud` in a sandbox, where agents need no further limits.
 pub(crate) const IN_SANDBOX: &str = "HUXFLUX_SANDBOX";
 /// Where the logins are that all sandboxes share.
 pub(crate) const SHARED_LOGINS: &str = "HUXFLUX_LOGINS";
@@ -85,7 +86,7 @@ pub(crate) async fn kinds(settings: &Settings, address: SocketAddr) -> anyhow::R
         programs: program.parent().map(PathBuf::from).unwrap_or_default(),
     };
     let ways = Ways { hub, harnesses: settings.harness_hosts() };
-    Ok(Kinds::new(vec![Box::new(Docker::new(program, Box::new(ways)))]))
+    Ok(Kinds::new(vec![Arc::new(Docker::new(program, Box::new(ways)))]))
 }
 
 /// Who runs the hub, because its folder is theirs.

@@ -5,16 +5,26 @@ use std::{
 };
 
 use huxflux_kernel::{Error, MachineId, ProfileId, Result, SandboxId, Supervisor};
-use huxflux_machines::Listener;
+use huxflux_machines::{Listener, pair_machine};
 use huxflux_policy::Caller;
 use huxflux_profiles::{ProfileContent, create_profile};
-use huxflux_protocol::{Network, RunnerEvent};
+use huxflux_protocol::{Isolation, Network, RunnerEvent};
 use huxflux_sandboxes::{
-    Blueprint, Found, Kinds, NewSandbox, Sandbox, SandboxKind, SandboxesService, create_sandbox, sandboxes,
+    Abilities, Ability, Blueprint, Door, Found, Kinds, NewSandbox, Sandbox, SandboxKind, SandboxesService,
+    Surroundings, create_sandbox, sandboxes,
 };
-use huxflux_store::Tx;
-use huxflux_testkit::{Hub, hub};
-use tokio::time::{sleep, timeout};
+use huxflux_store::{Clock, NewEvent, Tx};
+use huxflux_testkit::{Hub, hub_with_clock};
+use tokio::{
+    sync::watch,
+    time::{sleep, timeout},
+};
+
+/// A service that does everything for its limits, and forgets files.
+fn cloud() -> Abilities {
+    let can = vec![Ability::ChosenHosts, Ability::ChosenPorts, Ability::HiddenCredentials];
+    Abilities { isolation: Isolation::CloudSandbox, can, longest_minutes: Some(600) }
+}
 
 struct Nobody;
 
@@ -30,10 +40,17 @@ pub(crate) struct Pretend(Arc<Mutex<State>>);
 
 #[derive(Default)]
 struct State {
+    abilities: Option<Abilities>,
     made: BTreeMap<SandboxId, bool>,
     asked: Vec<String>,
     last: Option<Blueprint>,
     problem: Option<String>,
+    /// It does what it was asked, but its answer gets lost.
+    loses_answers: bool,
+    /// It can't say what there is.
+    is_blind: bool,
+    door: Option<String>,
+    unsaved: Option<String>,
 }
 
 impl Pretend {
@@ -47,6 +64,33 @@ impl Pretend {
 
     pub(crate) fn fail(&self, problem: Option<&str>) {
         self.0.lock().unwrap().problem = problem.map(Into::into);
+    }
+
+    pub(crate) fn lose_answers(&self, yes: bool) {
+        self.0.lock().unwrap().loses_answers = yes;
+    }
+
+    pub(crate) fn go_blind(&self, yes: bool) {
+        self.0.lock().unwrap().is_blind = yes;
+    }
+
+    /// Why the hub can't be reached from elsewhere.
+    pub(crate) fn close_door(&self, why: Option<&str>) {
+        self.0.lock().unwrap().door = why.map(Into::into);
+    }
+
+    /// Why work in it can't be saved.
+    pub(crate) fn keep_unsaved(&self, why: Option<&str>) {
+        self.0.lock().unwrap().unsaved = why.map(Into::into);
+    }
+
+    /// It ends by itself, as if the service took it away.
+    pub(crate) fn vanish(&self) {
+        self.0.lock().unwrap().made.clear();
+    }
+
+    pub(crate) fn count(&self) -> usize {
+        self.0.lock().unwrap().made.len()
     }
 
     /// As if it was made before this hub started.
@@ -65,19 +109,25 @@ impl SandboxKind for Pretend {
         "Pretend"
     }
 
+    fn abilities(&self) -> Abilities {
+        self.0.lock().unwrap().abilities.clone().unwrap_or_else(Abilities::local)
+    }
+
     async fn check(&self) -> std::result::Result<(), String> {
         Ok(())
     }
 
     async fn start(&self, blueprint: &Blueprint) -> Result<()> {
         let mut state = self.0.lock().unwrap();
-        state.asked.push(format!("start {}", if blueprint.token.is_some() { "new" } else { "again" }));
+        let code = blueprint.home.as_ref().and_then(|home| home.code.as_ref());
+        let is_new = blueprint.token.is_some() || code.is_some();
+        state.asked.push(format!("start {}", if is_new { "new" } else { "again" }));
         state.last = Some(blueprint.clone());
         if let Some(problem) = &state.problem {
             return Err(Error::conflict("pretend", problem.clone()));
         }
         state.made.insert(blueprint.id, true);
-        Ok(())
+        if state.loses_answers { Err(Error::conflict("pretend", "No answer.")) } else { Ok(()) }
     }
 
     async fn stop(&self, id: SandboxId) -> Result<()> {
@@ -90,23 +140,51 @@ impl SandboxKind for Pretend {
     async fn remove(&self, id: SandboxId) -> Result<()> {
         let mut state = self.0.lock().unwrap();
         state.asked.push("remove".into());
+        if let Some(problem) = &state.problem {
+            return Err(Error::conflict("pretend", problem.clone()));
+        }
         state.made.remove(&id);
         Ok(())
     }
 
     async fn list(&self) -> Result<Vec<Found>> {
         let state = self.0.lock().unwrap();
-        Ok(state.made.iter().map(|(id, is_running)| Found { id: *id, is_running: *is_running }).collect())
+        if state.is_blind {
+            return Err(Error::conflict("pretend", "Out of order."));
+        }
+        let found = |(id, is_running): (&_, &_)| Found { id: *id, is_running: *is_running, since_ms: None };
+        Ok(state.made.iter().map(found).collect())
+    }
+}
+
+#[async_trait::async_trait]
+impl Surroundings for Pretend {
+    async fn door(&self) -> std::result::Result<Door, String> {
+        match self.0.lock().unwrap().door.clone() {
+            Some(why) => Err(why),
+            None => Ok(Door { address: "https://hub.example".into(), host: "hub.example".parse().unwrap() }),
+        }
+    }
+
+    async fn save_work(&self, _: MachineId) -> Result<()> {
+        let mut state = self.0.lock().unwrap();
+        state.asked.push("save".into());
+        match state.unsaved.clone() {
+            Some(why) => Err(Error::conflict("unsaved", why)),
+            None => Ok(()),
+        }
     }
 }
 
 pub(crate) struct World {
     pub(crate) hub: Hub,
     pub(crate) kind: Pretend,
+    /// Moves only by hand.
+    pub(crate) clock: Clock,
 }
 
 pub(crate) fn new(profile: Option<ProfileId>) -> NewSandbox {
-    NewSandbox { name: "Box".into(), kind: "pretend".into(), image: "image".into(), profile }
+    NewSandbox { name: "Box".into(), kind: "pretend".into(), image: "image".into(), profile, minutes: None }
 }
 
 impl World {
@@ -118,16 +196,51 @@ impl World {
             huxflux_machines::MIGRATIONS,
             huxflux_sandboxes::MIGRATIONS,
         ];
-        Self { hub: hub(&migrations, Nobody), kind: Pretend::default() }
+        let clock = Clock::stopped_at("2026-01-01T00:00:00Z".parse().unwrap());
+        Self { hub: hub_with_clock(&migrations, |_| Nobody, clock.clone()), kind: Pretend::default(), clock }
+    }
+
+    /// With a kind that isn't on this computer.
+    pub(crate) fn cloud() -> Self {
+        let world = Self::new();
+        world.kind.0.lock().unwrap().abilities = Some(cloud());
+        world
+    }
+
+    /// Makes the service look again now instead of after its usual wait.
+    pub(crate) async fn look(&self) {
+        let event = |tx: &mut Tx<'_>| {
+            let (topic, data) = ("sandboxes".into(), serde_json::json!({}));
+            tx.publish(NewEvent { topic, kind: "sandbox.changed", actor: None, data })
+        };
+        self.hub.write(event).await.unwrap();
     }
 
     pub(crate) fn kinds(&self) -> Kinds {
-        Kinds::new(vec![Box::new(self.kind.clone())])
+        Kinds::new(vec![Arc::new(self.kind.clone())])
     }
 
     pub(crate) fn serve(&self) {
-        let service = SandboxesService { store: self.hub.store.clone(), kinds: self.kinds() };
+        self.serve_with(self.kinds());
+    }
+
+    /// With the kind of a plugin that can be turned on and off.
+    pub(crate) fn serve_added(&self) -> watch::Sender<Vec<Arc<dyn SandboxKind>>> {
+        let (sender, added) = watch::channel(Vec::new());
+        self.serve_with(Kinds::default().with_added(added));
+        sender
+    }
+
+    fn serve_with(&self, kinds: Kinds) {
+        let around = Arc::new(self.kind.clone());
+        let service = SandboxesService { store: self.hub.store.clone(), kinds, around };
         tokio::spawn(Supervisor::new(Duration::from_secs(5)).with(service).run(std::future::pending()));
+    }
+
+    /// The runner in the sandbox that was started last uses its code.
+    pub(crate) async fn come(&self) -> (MachineId, String) {
+        let code = self.kind.last().home.unwrap().code.unwrap().reveal().to_owned();
+        self.hub.write(move |tx| pair_machine(tx, &code, "x")).await.unwrap()
     }
 
     pub(crate) async fn create(&self, profile: Option<ProfileId>) -> SandboxId {

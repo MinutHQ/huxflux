@@ -16,6 +16,11 @@ pub fn authenticate(connection: &Connection, token: &str) -> Result<Machine> {
     })
 }
 
+/// Whether the code of a machine that the hub made elsewhere is still unused, so its runner never came.
+pub fn waits_for_runner(connection: &Connection, id: MachineId) -> Result<bool> {
+    machines_store::has_own_code(connection, id)
+}
+
 /// Refuses early what the machine would refuse. One that hasn't said yet decides when the agent starts.
 pub fn check_isolation(connection: &Connection, id: MachineId, wanted: Isolation) -> Result<()> {
     let ways =

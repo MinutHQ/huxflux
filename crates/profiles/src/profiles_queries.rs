@@ -59,8 +59,12 @@ pub fn limits_of(connection: &Connection, subject: Subject) -> Result<Limits> {
 }
 
 /// What a sandbox with this profile can reach, whoever works in it. An error if the profile is gone.
-pub fn limits_of_sandbox(connection: &Connection, profile: Option<ProfileId>) -> Result<Limits> {
-    limits(connection, Access { isolation: Isolation::LocalSandbox, profile, browser: false })
+pub fn limits_of_sandbox(
+    connection: &Connection,
+    profile: Option<ProfileId>,
+    isolation: Isolation,
+) -> Result<Limits> {
+    limits(connection, Access { isolation, profile, browser: false })
 }
 
 /// `subject` is needed for an agent, because this doesn't know its project.

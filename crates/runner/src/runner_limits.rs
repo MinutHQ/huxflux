@@ -50,24 +50,21 @@ pub(crate) struct Limited {
 impl Tools {
     /// Which ways to limit agents work here.
     pub(crate) async fn isolation(&self) -> Vec<IsolationWay> {
-        let in_sandbox = self.setup.in_sandbox;
+        let own = self.setup.sandbox;
         let restricted = match &self.setup.restricted {
-            _ if in_sandbox => {
-                Some("Agents in a sandbox have its limits. Choose the local sandbox.".to_owned())
-            }
+            _ if own.is_some() => Some(later(Isolation::Restricted).to_owned()),
             Some(tool) => tool.check().await.err(),
             None => Some("This machine has no way to restrict programs that Huxflux knows.".to_owned()),
         };
-        let later = |isolation| IsolationWay { isolation, problem: Some(later(isolation).into()) };
+        let sandbox = |isolation| {
+            let problem = (own != Some(isolation)).then(|| later(isolation).to_owned());
+            IsolationWay { isolation, problem }
+        };
         vec![
             IsolationWay { isolation: Isolation::AsYou, problem: None },
             IsolationWay { isolation: Isolation::Restricted, problem: restricted },
-            if in_sandbox {
-                IsolationWay { isolation: Isolation::LocalSandbox, problem: None }
-            } else {
-                later(Isolation::LocalSandbox)
-            },
-            later(Isolation::CloudSandbox),
+            sandbox(Isolation::LocalSandbox),
+            sandbox(Isolation::CloudSandbox),
         ]
     }
 
@@ -82,8 +79,8 @@ impl Tools {
         let refused = |why: &str| Error::conflict("limits_unavailable", why);
         match limits.isolation {
             Isolation::AsYou => return Ok(None),
-            Isolation::LocalSandbox if self.setup.in_sandbox => return Ok(None),
-            Isolation::Restricted if !self.setup.in_sandbox => {}
+            own if self.setup.sandbox == Some(own) => return Ok(None),
+            Isolation::Restricted if self.setup.sandbox.is_none() => {}
             other => return Err(refused(later(other))),
         }
         let tool = self.setup.restricted.as_ref();
@@ -176,7 +173,7 @@ impl Tools {
         place: Spot<'_>,
         tools: Option<ToolServer>,
     ) -> Result<Option<Limited>> {
-        let is_held_outside = self.setup.in_sandbox && limits.isolation == Isolation::LocalSandbox;
+        let is_held_outside = self.setup.sandbox == Some(limits.isolation);
         if limits.isolation == Isolation::AsYou || is_held_outside {
             return Ok(None);
         }
@@ -331,9 +328,13 @@ const ANY_SHELL: &str = "command -v bash >/dev/null && exec bash; exec sh";
 
 fn later(isolation: Isolation) -> &'static str {
     match isolation {
-        Isolation::LocalSandbox => "This machine isn't a sandbox. Make one, and let the agent work there.",
-        Isolation::Restricted => "Agents in a sandbox have its limits. Choose the local sandbox.",
-        _ => "Cloud sandboxes don't work yet. Choose the restricted process.",
+        Isolation::LocalSandbox => {
+            "This machine isn't a sandbox on your computer. Make one, and let the agent work there."
+        }
+        Isolation::CloudSandbox => {
+            "This machine isn't a sandbox at a cloud service. Make one, and let the agent work there."
+        }
+        _ => "Agents in a sandbox have its limits. Choose the kind of sandbox that this machine is.",
     }
 }
 

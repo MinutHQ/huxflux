@@ -30,12 +30,20 @@ async fn overview(
     let mut kinds = Vec::new();
     for kind in known.all() {
         let problem = kind.check().await.err();
-        kinds.push(KindInfo { name: kind.name().into(), title: kind.title().into(), problem });
+        let abilities = kind.abilities();
+        kinds.push(KindInfo {
+            name: kind.name().into(),
+            title: kind.title().into(),
+            problem,
+            isolation: abilities.isolation,
+            cannot: abilities.missing(),
+            longest_minutes: abilities.longest_minutes,
+        });
     }
     web.read(move |connection| Ok(Overview { kinds, sandboxes: sandboxes(connection)? })).await
 }
 
-/// Make a sandbox. It becomes a machine for agents that have the local sandbox as their limit.
+/// Make a sandbox. It becomes a machine for agents that have this kind of isolation as their limit.
 #[utoipa::path(post, path = "/v1/sandboxes", tag = "sandboxes", request_body = NewSandbox,
     responses((status = 200, body = Created<SandboxId>)))]
 async fn create(
@@ -47,7 +55,7 @@ async fn create(
     web.run(command, move |tx| Ok(Created { id: create_sandbox(tx, caller, &kinds, new)? })).await
 }
 
-/// Start a sandbox.
+/// Start a sandbox, or give one that runs its full time again.
 #[utoipa::path(post, path = "/v1/sandboxes/{id}/start", tag = "sandboxes",
     params(("id" = SandboxId, Path)), responses((status = 204)))]
 async fn start(
@@ -59,7 +67,7 @@ async fn start(
     web.run(command, move |tx| run_sandbox(tx, caller, id, true)).await
 }
 
-/// Stop a sandbox and its agents. Its files stay.
+/// Stop a sandbox and its agents. Its files stay if its kind keeps them.
 #[utoipa::path(post, path = "/v1/sandboxes/{id}/stop", tag = "sandboxes",
     params(("id" = SandboxId, Path)), responses((status = 204)))]
 async fn stop(
@@ -71,7 +79,7 @@ async fn stop(
     web.run(command, move |tx| run_sandbox(tx, caller, id, false)).await
 }
 
-/// Delete a sandbox with everything in it.
+/// Delete a sandbox with everything in it. It is listed until nothing of it is left.
 #[utoipa::path(delete, path = "/v1/sandboxes/{id}", tag = "sandboxes", params(("id" = SandboxId, Path)),
     responses((status = 204)))]
 async fn remove(

@@ -10,7 +10,7 @@ use crate::Access;
 
 pub const VERSION: u32 = 1;
 /// Where a server describes itself.
-pub const WELL_KNOWN: &str = "/.well-known/open-artifacts";
+pub const WELL_KNOWN: &str = "/.well-known/common-artifacts";
 
 /// What a server says about itself to anyone.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]

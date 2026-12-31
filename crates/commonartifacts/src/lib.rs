@@ -1,4 +1,4 @@
-//! The Open Artifacts protocol: what an artifact consists of, what is sent over its API, and the rules that a server
+//! The Common Artifacts protocol: what an artifact consists of, what is sent over its API, and the rules that a server
 //! or client has to follow. It sends nothing itself.
 
 mod address;

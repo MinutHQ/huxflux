@@ -48,7 +48,7 @@ export interface SignIn<Context = unknown> {
 export interface HttpHost<Context = unknown> extends ArtifactHost<Context> {
   /** Your system's name, as people know it. */
   name: string
-  /** The address of the API, such as `https://agents.example.com/open-artifacts/v1`. */
+  /** The address of the API, such as `https://agents.example.com/common-artifacts/v1`. */
   api: string
   /**
    * Called for every request with an `Authorization` header. The request here has no content. `null` if the token isn't

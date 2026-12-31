@@ -1,6 +1,6 @@
 # artifacts
 
-Something that an agent makes for people to look at, use or review: a document, a web page, a picture or a file. The plan is in [005](../../plans/005-artifacts.md). The data model of a version is that of [Open Artifacts](../openartifacts).
+Something that an agent makes for people to look at, use or review: a document, a web page, a picture or a file. The plan is in [005](../../plans/005-artifacts.md). The data model of a version is that of [Common Artifacts](../commonartifacts).
 
 **Owns:** artifacts, their versions, comments and kinds, the addresses under which a page can be opened, and the user's settings for them. Tables start with `artifacts`. The content of files belongs to [`files`](../files).
 

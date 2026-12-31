@@ -1,23 +1,23 @@
-# Open Artifacts for TypeScript
+# Common Artifacts for TypeScript
 
-Libraries for [Open Artifacts](../../crates/openartifacts/SPEC.md), a protocol for exchanging artifacts between systems. No dependencies, MIT licence. Not published yet.
+Libraries for [Common Artifacts](../../crates/commonartifacts/SPEC.md), a protocol for exchanging artifacts between systems. No dependencies, MIT licence. Not published yet.
 
-Its tests use the [same examples](../../crates/openartifacts/examples) as the library for Rust.
+Its tests use the [same examples](../../crates/commonartifacts/examples) as the library for Rust.
 
 | Import | For | State |
 |---|---|---|
-| `open-artifacts/format` | Making and reading manifests, and checking files | Done |
-| `open-artifacts/server` | Being a home for artifacts | **The interface.** The functions and the HTTP handler come next. |
-| `open-artifacts/testing` | A host in memory. Later also tests for your host and for any server. | The host's two stores |
-| `open-artifacts/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
-| `open-artifacts/client` | Using artifacts of other systems | Not yet |
+| `common-artifacts/format` | Making and reading manifests, and checking files | Done |
+| `common-artifacts/server` | Being a home for artifacts | **The interface.** The functions and the HTTP handler come next. |
+| `common-artifacts/testing` | A host in memory. Later also tests for your host and for any server. | The host's two stores |
+| `common-artifacts/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
+| `common-artifacts/client` | Using artifacts of other systems | Not yet |
 
 It runs on Node 22 or newer. The parts for browsers will never load the server part.
 
 ## Format
 
 ```ts
-import { describeFile, makeManifest, readManifest } from "open-artifacts/format"
+import { describeFile, makeManifest, readManifest } from "common-artifacts/format"
 
 const page = await describeFile("index.html", html)
 const { id, bytes } = makeManifest({ title: "Sales", text: "Sales per region.", files: [page] })
@@ -51,7 +51,7 @@ app ─▶ frame: outerPage ─▶ frame: pageFile
 ```
 
 ```ts
-import { outerPage, pageFile, probeFile } from "open-artifacts/view"
+import { outerPage, pageFile, probeFile } from "common-artifacts/view"
 
 // The key is short-lived, and only works for this version.
 const folder = `https://view.example.com/${key}/files/`
@@ -68,7 +68,7 @@ return probeFile(path, "https://view.example.com/probe/")
 ```
 
 ```ts
-import { canShowPages, watchPage } from "open-artifacts/view"
+import { canShowPages, watchPage } from "common-artifacts/view"
 
 if (await canShowPages("https://view.example.com/probe/")) {
   frame.setAttribute("sandbox", "allow-scripts")
@@ -220,4 +220,4 @@ Optional additions to `ArtifactHost` and `FileStore`: comments, saved data of pa
 
 ## Development
 
-`pnpm --filter open-artifacts test`, `test:browser`, `typecheck` and `build`. Inside this repository, the sources are used without a build. A package made with `pnpm pack` has JavaScript and types.
+`pnpm --filter common-artifacts test`, `test:browser`, `typecheck` and `build`. Inside this repository, the sources are used without a build. A package made with `pnpm pack` has JavaScript and types.

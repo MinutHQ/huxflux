@@ -4,8 +4,8 @@ use axum::{
     http::header::CONTENT_TYPE,
     response::{IntoResponse, Response},
 };
+use huxflux_commonartifacts::Manifest;
 use huxflux_kernel::{AgentId, ArtifactId, CommentId, EntryId, Error, ProjectId, Result};
-use huxflux_openartifacts::Manifest;
 use huxflux_policy::Caller;
 use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Sender, Snapshot, Web};
 use jiff::Timestamp;

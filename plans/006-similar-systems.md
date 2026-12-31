@@ -34,7 +34,7 @@ Researched on 2026-12-28, to learn from others before building. **Read** means w
 | [Open Artifacts](https://github.com/openartifactsai/open-artifacts) (was baoyu-design) | A local format and editors for nine kinds, Apache 2.0 | Teams, exchange between servers |
 | [Open Artifacts](https://github.com/emaxe/open-artifacts) (emaxe) | Self-hosted pages for agents, MIT | The same |
 
-Read in their own documentation. This is why we design a small protocol for exchange, see [007](./007-open-artifacts-protocol.md).
+Read in their own documentation. This is why we design a small protocol for exchange, see [007](./007-common-artifacts-protocol.md).
 
 ## What this means for us
 

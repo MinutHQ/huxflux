@@ -823,10 +823,10 @@ dependencies = [
  "axum",
  "huxflux-access",
  "huxflux-agents",
+ "huxflux-commonartifacts",
  "huxflux-files",
  "huxflux-kernel",
  "huxflux-machines",
- "huxflux-openartifacts",
  "huxflux-policy",
  "huxflux-profiles",
  "huxflux-protocol",
@@ -947,6 +947,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-commonartifacts"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "url",
+ "utoipa",
+]
+
+[[package]]
 name = "huxflux-connections"
 version = "0.0.0"
 dependencies = [
@@ -958,10 +969,10 @@ dependencies = [
  "huxflux-access",
  "huxflux-agents",
  "huxflux-artifacts",
+ "huxflux-commonartifacts",
  "huxflux-files",
  "huxflux-kernel",
  "huxflux-machines",
- "huxflux-openartifacts",
  "huxflux-policy",
  "huxflux-profiles",
  "huxflux-projects",
@@ -1334,17 +1345,6 @@ dependencies = [
  "tracing",
  "utoipa",
  "utoipa-axum",
-]
-
-[[package]]
-name = "huxflux-openartifacts"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "sha2",
- "url",
- "utoipa",
 ]
 
 [[package]]

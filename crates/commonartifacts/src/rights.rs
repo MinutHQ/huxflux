@@ -76,7 +76,7 @@ impl<'de> Deserialize<'de> for Rights {
 }
 
 /// The name of the agent, in UTF-8 with percent-encoding. A claim by the client.
-pub const AGENT_HEADER: &str = "open-artifacts-agent";
+pub const AGENT_HEADER: &str = "common-artifacts-agent";
 
 /// For whom a request is. A server treats one that doesn't say so as one for an agent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -87,7 +87,7 @@ pub enum Audience {
 }
 
 impl Audience {
-    pub const HEADER: &'static str = "open-artifacts-for";
+    pub const HEADER: &'static str = "common-artifacts-for";
 
     pub const fn as_str(self) -> &'static str {
         match self {

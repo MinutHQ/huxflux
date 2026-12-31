@@ -1,6 +1,6 @@
 use huxflux_agents::{agent, agents_of};
+use huxflux_commonartifacts::{Manifest, Sealed};
 use huxflux_kernel::{AgentId, ArtifactId, Error, ProjectId, Result};
-use huxflux_openartifacts::{Manifest, Sealed};
 use huxflux_policy::Caller;
 use huxflux_tools::is_on;
 use rusqlite::Connection;

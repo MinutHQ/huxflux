@@ -2,7 +2,7 @@
 
 An artifact is **something an agent makes for people to look at, use or review**: a document, a small web app, a 3D model, a recording, or a running iOS simulator. What we learned from similar systems is in [006](./006-similar-systems.md).
 
-**Stored artifacts follow an open protocol,** described in [007](./007-open-artifacts-protocol.md), so that other systems can show, create and exchange them. This document covers what is specific to Huxflux.
+**Stored artifacts follow an open protocol,** described in [007](./007-common-artifacts-protocol.md), so that other systems can show, create and exchange them. This document covers what is specific to Huxflux.
 
 ## The model
 
@@ -132,7 +132,7 @@ server = ["check", "preview"]         # optional
 
 ## API
 
-Stored artifacts use the [protocol's API](./007-open-artifacts-protocol.md#server-api), for our own clients too. Huxflux adds only what the protocol doesn't cover:
+Stored artifacts use the [protocol's API](./007-common-artifacts-protocol.md#server-api), for our own clients too. Huxflux adds only what the protocol doesn't cover:
 
 ```
 GET    /v1/artifacts?agent=…&project=…       find artifacts by who made them
@@ -157,7 +157,7 @@ Huxflux has one user, so it has no teams or roles. Whoever needs those pushes to
 ## Where it lives
 
 - **`artifacts`** is a feature crate after `agents`. It owns artifacts, versions, comments, kinds and the state of live sessions. `pulls` and `tasks` may use it.
-- **`openartifacts`** holds the protocol: packages, hashes and messages. It uses no other Huxflux crate, so it can move to a repository of its own.
+- **`commonartifacts`** holds the protocol: packages, hashes and messages. It uses no other Huxflux crate, so it can move to a repository of its own.
 - **File storage** is its own crate, `files`, because messages have attachments too.
 - **`live`** runs on the runner's side. It starts helpers and passes on video and input, and knows nothing about specific kinds.
 
@@ -173,14 +173,14 @@ Huxflux has one user, so it has no teams or roles. Whoever needs those pushes to
 
 ## Publishing and export
 
-**Open Artifacts comes first, then export. The rest is a proposal.** An artifact has one button, Publish, with a list of destinations. None is needed: an artifact always works on the hub.
+**Common Artifacts comes first, then export. The rest is a proposal.** An artifact has one button, Publish, with a list of destinations. None is needed: an artifact always works on the hub.
 
 | Destination | Who can open it | Needs |
 |---|---|---|
 | **Export** | Whoever gets the file | Nothing. A folder or a `.zip` that opens without Huxflux, and one single file for a simple page or document |
 | **A link to the hub** | Whoever has the link, while the hub is on | The hub's own [address at the relay](./004-protocols.md). The relay can't read it |
 | **The user's own hosting** | Whoever has the link, always | A plugin, such as for Vercel, Cloudflare, GitHub Pages or a storage bucket |
-| **An Open Artifacts server** | Whoever that server lets in | A connection, see [007](./007-open-artifacts-protocol.md) |
+| **A Common Artifacts server** | Whoever that server lets in | A connection, see [007](./007-common-artifacts-protocol.md) |
 
 - **Only the user publishes.** An agent can ask, and the question shows the files and the destination. It is asked again for each new destination, not for each version, if the user chooses so.
 - **One version is published.** A newer one goes out when the user says so, or by itself if they switched that on for this link.

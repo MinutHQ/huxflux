@@ -1,8 +1,8 @@
 import { sha256 } from "../format/sha256.ts"
 
 /** What a page could not load. It comes from the page itself, so it's a claim: show it as text and nothing more. */
-export const BLOCKED = "open-artifacts/blocked"
-export const PROBED = "open-artifacts/probed"
+export const BLOCKED = "common-artifacts/blocked"
+export const PROBED = "common-artifacts/probed"
 
 /** Runs in the page before everything else, and says what is missing. It leaves nothing behind. */
 export const reporter = (folder: string): string =>

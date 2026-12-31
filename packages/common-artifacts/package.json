@@ -1,8 +1,8 @@
 {
-  "name": "open-artifacts",
+  "name": "common-artifacts",
   "version": "0.0.0",
   "private": true,
-  "description": "Libraries for the Open Artifacts protocol: exchanging artifacts between systems",
+  "description": "Libraries for the Common Artifacts protocol: exchanging artifacts between systems",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

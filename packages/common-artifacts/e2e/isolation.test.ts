@@ -132,15 +132,15 @@ describe("an app", () => {
   it("hears what is missing in a page, once and only from that page", async () => {
     const html = `<!doctype html><img src="none.png"><img src="https://cdn.example/a.png"><img src="https://cdn.example/a.png">
       <script>console.info(document.compatMode, document.scripts.length)
-      parent.postMessage({ type: "open-artifacts/blocked", why: "bad", address: "x" }, "*")
-      parent.postMessage({ type: "open-artifacts/probed", found: {} }, "*")
+      parent.postMessage({ type: "common-artifacts/blocked", why: "bad", address: "x" }, "*")
+      parent.postMessage({ type: "common-artifacts/probed", found: {} }, "*")
       parent.postMessage({ type: "other", why: "left", address: "y" }, "*")</script>`
     const address = await world.publish("missing", { "index.html": html })
     const page = await start()
     const said: string[] = []
     page.on("console", (message) => said.push(message.text()))
     await page.goto(`${world.app}/?page=${address}`)
-    await page.evaluate(() => postMessage({ type: "open-artifacts/blocked", why: "left", address: "mine" }, "*"))
+    await page.evaluate(() => postMessage({ type: "common-artifacts/blocked", why: "left", address: "mine" }, "*"))
     await expect.poll(() => page.evaluate(() => window.blocked.length)).toBe(2)
     await page.waitForTimeout(500)
     const blocked = await page.evaluate(() => window.blocked)

@@ -1,7 +1,7 @@
 //! What an artifact can be. The built-in kinds are declared in the way that plugins will declare theirs.
 
+use huxflux_commonartifacts::{PackedFile, media_type};
 use huxflux_kernel::{Error, Result};
-use huxflux_openartifacts::{PackedFile, media_type};
 use serde::Serialize;
 use utoipa::ToSchema;
 

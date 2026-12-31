@@ -10,8 +10,8 @@ use huxflux_artifacts::{
     ArtifactSettings, Filter, NewVersion, artifact, artifact_with_number, artifacts, made_since, manifest,
     publish_artifact, set_artifact_settings,
 };
+use huxflux_commonartifacts::Manifest;
 use huxflux_kernel::{FileHash, ProjectId};
-use huxflux_openartifacts::Manifest;
 use huxflux_policy::{Attempted, Caller};
 use huxflux_profiles::Access;
 

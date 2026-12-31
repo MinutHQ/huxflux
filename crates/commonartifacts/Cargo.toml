@@ -1,6 +1,6 @@
 [package]
-name = "huxflux-openartifacts"
-description = "The Open Artifacts protocol: packages, what is sent over the API, and the rules for servers and clients"
+name = "huxflux-commonartifacts"
+description = "The Common Artifacts protocol: packages, what is sent over the API, and the rules for servers and clients"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

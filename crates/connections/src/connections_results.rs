@@ -64,7 +64,7 @@ pub(crate) fn described(
     let known = artifact(connection, caller, id)?.artifact;
     let version = version.unwrap_or(known.version);
     let (manifest, _) = manifest(connection, id, version)?;
-    let file = |file: huxflux_openartifacts::PackedFile| MadeFile {
+    let file = |file: huxflux_commonartifacts::PackedFile| MadeFile {
         path: file.path,
         media_type: file.media_type,
         size: file.size,

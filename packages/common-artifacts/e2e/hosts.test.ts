@@ -13,7 +13,7 @@ const HOSTS = ["api.example.com", "other.example.com"]
 
 /** A server that is two hosts on the internet for the browser. */
 async function hosts() {
-  const folder = mkdtempSync(join(tmpdir(), "open-artifacts-"))
+  const folder = mkdtempSync(join(tmpdir(), "common-artifacts-"))
   const [key, cert] = [join(folder, "key.pem"), join(folder, "cert.pem")]
   const names = ["-subj", "/CN=example.com", "-keyout", key, "-out", cert]
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", ...names], { stdio: "ignore" })

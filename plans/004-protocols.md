@@ -17,7 +17,7 @@ We reuse a standard where one fits, and publish a small specification where none
 | Runner ⇄ harness | ACP v1 over stdio | Standard, with one shared extension |
 | Hub ⇄ runner | Runner protocol | Ours |
 | Hub ⇄ plugin server part | Plugin protocol, JSON-RPC 2.0 over stdio | Ours, on a standard base |
-| Artifacts, between any server and client | [Open Artifacts](./007-open-artifacts-protocol.md) (working name) | Ours, made to be used by others |
+| Artifacts, between any server and client | [Common Artifacts](./007-common-artifacts-protocol.md) (working name) | Ours, made to be used by others |
 | App ⇄ artifact or plugin client part | [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) messages to an isolated frame | Standard, with our additions |
 
 All message types live in `crates/protocol`. OpenAPI, JSON Schema and the TypeScript client are generated from it.

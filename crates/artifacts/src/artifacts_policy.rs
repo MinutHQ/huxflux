@@ -2,8 +2,8 @@
 //! without storage. An outer page of ours decides where its frame may go.
 
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
+use huxflux_commonartifacts::PackedFile;
 use huxflux_kernel::{Error, Result};
-use huxflux_openartifacts::PackedFile;
 
 /// What the page never gets, whatever the browser would otherwise ask the user.
 const NO_DEVICES: &str = "accelerometer=(), bluetooth=(), camera=(), clipboard-read=(), clipboard-write=(), \

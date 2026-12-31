@@ -1,6 +1,6 @@
-# Open Artifacts, version 1 (draft for comments)
+# Common Artifacts, version 1 (draft for comments)
 
-How a system lists, returns and accepts artifacts, so that another system can show, copy and push them. This is what a server and a client have to do. Why it is made this way is in the [plan](../../plans/007-open-artifacts-protocol.md).
+How a system lists, returns and accepts artifacts, so that another system can show, copy and push them. This is what a server and a client have to do. Why it is made this way is in the [plan](../../plans/007-common-artifacts-protocol.md).
 
 **State:** only the [package](#1-package) is built. The name isn't final. **Must** marks what a test suite will check.
 
@@ -60,13 +60,13 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 
 ## 2. Connecting
 
-`GET /.well-known/open-artifacts` needs no sign-in:
+`GET /.well-known/common-artifacts` needs no sign-in:
 
 ```json
 {
   "versions": [1],
   "name": "Acme agents",
-  "api": "https://agents.acme.com/open-artifacts/v1",
+  "api": "https://agents.acme.com/common-artifacts/v1",
   "features": ["push", "comments", "data", "public"],
   "auth": ["oauth", "token"],
   "limits": { "fileBytes": 52428800, "versionBytes": 52428800, "files": 500, "manifestBytes": 1048576, "recordBytes": 65536, "records": 10000 }
@@ -88,7 +88,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 
 A client **must** ask again before it shows a copy that it keeps, if it can reach the home. If the person has lost access, or the version is `gone`, it deletes the copy. What an agent has already used, such as a summary in a conversation, can't be called back. Versions that were made on the client's side are its own and stay.
 
-**Seeing something doesn't mean that one's agents may see it.** Every request says for whom it is, with `Open-Artifacts-For: person` or `Open-Artifacts-For: agent`. Without it, a server **must** treat the request as one for an agent. `Open-Artifacts-Agent` can give the agent's name, in UTF-8 with percent-encoding. It is a claim by the client, and appears in `by.agent`. Without it, the name of the client's system is used.
+**Seeing something doesn't mean that one's agents may see it.** Every request says for whom it is, with `Common-Artifacts-For: person` or `Common-Artifacts-For: agent`. Without it, a server **must** treat the request as one for an agent. `Common-Artifacts-Agent` can give the agent's name, in UTF-8 with percent-encoding. It is a claim by the client, and appears in `by.agent`. Without it, the name of the client's system is used.
 
 **An agent always acts for one person: the one who asked for the work.** Many people can share an agent, but each request has the token of the person whose work it is.
 

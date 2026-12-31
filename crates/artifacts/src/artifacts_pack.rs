@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
+use huxflux_commonartifacts::{PackedFile, media_type};
 use huxflux_files::StoredFile;
-use huxflux_openartifacts::{PackedFile, media_type};
 
 use crate::artifacts_model::ReceivedFile;
 

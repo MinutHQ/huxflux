@@ -5,7 +5,7 @@ import { kindOf, makeManifest, pathProblem, readManifest } from "./index.ts"
 
 /** The files that the libraries for all languages agree on. */
 const read = (name: string) =>
-  JSON.parse(readFileSync(new URL(`../../../../crates/openartifacts/examples/${name}.json`, import.meta.url), "utf8"))
+  JSON.parse(readFileSync(new URL(`../../../../crates/commonartifacts/examples/${name}.json`, import.meta.url), "utf8"))
 
 describe("the shared examples", () => {
   it("have the right manifests", () => {

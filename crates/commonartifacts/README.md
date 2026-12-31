@@ -1,6 +1,6 @@
-# openartifacts
+# commonartifacts
 
-The Open Artifacts protocol: how an artifact is packed, what is sent over its API, and the rules that every server and client has to follow. [SPEC.md](./SPEC.md) is the draft. This crate uses none of the others here, so it can move to a repository of its own. It sends nothing itself, and saves nothing.
+The Common Artifacts protocol: how an artifact is packed, what is sent over its API, and the rules that every server and client has to follow. [SPEC.md](./SPEC.md) is the draft. This crate uses none of the others here, so it can move to a repository of its own. It sends nothing itself, and saves nothing.
 
 **Public surface**
 

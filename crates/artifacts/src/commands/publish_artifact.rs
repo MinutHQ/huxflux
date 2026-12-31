@@ -1,7 +1,7 @@
 use huxflux_agents::agent;
+use huxflux_commonartifacts::{FORMAT, Maker, Manifest};
 use huxflux_files::{StoredFile, Who, stop_using, use_file};
 use huxflux_kernel::{AgentId, ArtifactId, Error, Result};
-use huxflux_openartifacts::{FORMAT, Maker, Manifest};
 use huxflux_policy::{Caller, Subject};
 use huxflux_store::{NewEvent, Tx};
 use rusqlite::Connection;

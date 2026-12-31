@@ -1,6 +1,6 @@
-# Open Artifacts protocol
+# Common Artifacts protocol
 
-**Working name.** "Open Artifacts" is already used by several projects, so the name must change before anything is published. See [Before we publish](#before-we-publish).
+**Working name.** "Common Artifacts" is already used by several projects, so the name must change before anything is published. See [Before we publish](#before-we-publish).
 
 An open protocol for artifacts made by agents: how one is described, shown, stored, and moved between systems. **Any server and any client can use it,** from a folder on a laptop to a service for millions of people. Huxflux and the general agent system are only the first two. A rule that is there for just one of them doesn't belong in it.
 
@@ -14,7 +14,7 @@ An open protocol for artifacts made by agents: how one is described, shown, stor
        server and client                                  server and client
 ```
 
-**The exact rules of version 1 are in the [draft](../crates/openartifacts/SPEC.md).** Where they differ from the overview of the API below, the draft counts.
+**The exact rules of version 1 are in the [draft](../crates/commonartifacts/SPEC.md).** Where they differ from the overview of the API below, the draft counts.
 
 ## Principles
 
@@ -69,7 +69,7 @@ Core kinds are `markdown`, `html`, `model`, `image`, `video`, `pdf`, `table` and
 
 ## Server API
 
-A server describes itself at `/.well-known/open-artifacts`: its name, address, protocol versions, limits, sign-in method and features.
+A server describes itself at `/.well-known/common-artifacts`: its name, address, protocol versions, limits, sign-in method and features.
 
 ```
 Core
@@ -144,7 +144,7 @@ OAuth 2.1 with PKCE, found the same way as in MCP authorization, with the scopes
 
 ## Shared data in a page
 
-Polls, trackers and forms with several users need stored records. **This is the feature `data` of version 1,** see the [draft](../crates/openartifacts/SPEC.md#5-data-of-a-page). It is small on purpose: collections with a few rules, and no code on a server. The [Agent Artifact Protocol](https://github.com/deependras1110/agent-artifact-protocol) draft has a careful design for this part. Compare with it before building, and give credit for what we take.
+Polls, trackers and forms with several users need stored records. **This is the feature `data` of version 1,** see the [draft](../crates/commonartifacts/SPEC.md#5-data-of-a-page). It is small on purpose: collections with a few rules, and no code on a server. The [Agent Artifact Protocol](https://github.com/deependras1110/agent-artifact-protocol) draft has a careful design for this part. Compare with it before building, and give credit for what we take.
 
 Records always live at the artifact's home and are never part of a version.
 
@@ -165,7 +165,7 @@ Records always live at the artifact's home and are never part of a version.
 
 ## How Huxflux uses it
 
-- **Its own clients use this API for stored artifacts,** so it is tested every day and any Open Artifacts client can connect to Huxflux.
+- **Its own clients use this API for stored artifacts,** so it is tested every day and any Common Artifacts client can connect to Huxflux.
 - The user connects another server once, in settings. Its artifacts then appear beside local ones, marked with where they live.
 - All remote files are checked against their hash and shown in Huxflux's own isolated frame. A connected server is trusted to hold its artifacts, not to run code outside the frame.
 - **Pushing is a policy action,** because content leaves the machine. The default is Ask, and the question shows the files and the destination. Making something public is only done by a person, on the other server.
@@ -183,7 +183,7 @@ Records always live at the artifact's home and are never part of a version.
 
 ## Before we publish
 
-1. **Name.** npm's `openartifacts` is taken, and at least four products use the name. We need one that is free.
+1. **Name: decided.** Common Artifacts. "Open Artifacts" was used by at least four products, and is taken on npm.
 2. **Licence: decided.** The specification, schemas, test suite, example server and libraries use MIT. Huxflux's own licence doesn't change.
 3. **Working with others.** The Agent Artifact Protocol has similar aims and covers one server well. We cover moving artifacts between servers. Combining them may be better than having two, so we should talk to its author before version 1.
 
@@ -205,7 +205,7 @@ JSON Schemas are the source. The types in every language are generated from them
 ## Order
 
 1. Package and hashes, used by Huxflux's own storage from the start.
-2. **Next:** the core API, access, push, comments and data, with the TypeScript package, test suite and example server. The other system's builders comment on the [draft](../crates/openartifacts/SPEC.md) first.
+2. **Next:** the core API, access, push, comments and data, with the TypeScript package, test suite and example server. The other system's builders comment on the [draft](../crates/commonartifacts/SPEC.md) first.
 3. The general agent system connects. Show, push and pull work in both directions.
 4. Events.
 5. Name, licence and publication. Version 1 only after both systems have used it for real work.

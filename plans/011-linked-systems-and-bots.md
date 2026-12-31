@@ -15,7 +15,7 @@ The user signs in to the other system once, from Huxflux. This link says: *this 
 - **OAuth 2.1, as for MCP.** The hub acts for this person only, never for the whole system.
 - **The same step gives the other system its key for the hub,** so the user doesn't have to copy one. The user sees both directions before agreeing: what Huxflux may see there, and what the bots may do here.
 - **Roles stay in the other system.** It answers each request with what this person may do now. If a role changes there, the next request already follows it. Huxflux has no copy of roles or groups.
-- **Artifacts use the same link,** see [Open Artifacts](../crates/openartifacts/SPEC.md#3-access).
+- **Artifacts use the same link,** see [Common Artifacts](../crates/commonartifacts/SPEC.md#3-access).
 - **Either side can end it,** and both directions end at once.
 
 ## Bots
@@ -76,4 +76,4 @@ A bot can be shared in its own system. The user decides for each bot whose words
 3. The hub as a client of A2A, to reach a bot. Today it only answers calls. The hub starts the connection, so it works on a laptop. To be reached while it runs, it has its own address at the relay.
 4. Linking by signing in.
 
-The extension for the sender and tags is written down like Open Artifacts, so any agent system can use it.
+The extension for the sender and tags is written down like Common Artifacts, so any agent system can use it.

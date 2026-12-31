@@ -63,6 +63,8 @@ async fn a_page_goes_from_the_agent_to_a_browser_and_comments_come_back() {
     until(&client, &messages, told).await;
 }
 
+const FILES: usize = 20;
+
 /// Every file of every version, as a client reads them.
 async fn check_everything(client: &Client) -> usize {
     let artifacts = client.get("/v1/artifacts").await.1;
@@ -70,7 +72,7 @@ async fn check_everything(client: &Client) -> usize {
         let path = format!("/v1/artifacts/{}/versions/1", artifact["id"].as_str().unwrap());
         let manifest: Value = client.request(Method::GET, &path).send().await.unwrap().json().await.unwrap();
         let files = manifest["files"].as_array().unwrap();
-        assert_eq!(files.len(), 100);
+        assert_eq!(files.len(), if artifact["title"] == "Many" { FILES } else { 1 });
         for file in files {
             let hash = file["sha256"].as_str().unwrap();
             let got = client.request(Method::GET, &format!("/v1/files/{hash}")).send().await.unwrap();
@@ -81,36 +83,73 @@ async fn check_everything(client: &Client) -> usize {
     artifacts.as_array().unwrap().len()
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn killing_the_hub_during_a_save_leaves_a_whole_artifact_or_none() {
+#[derive(Clone, Copy)]
+enum Moment {
+    /// After the agent was told to publish something, in milliseconds.
+    After(u64),
+    /// Hits the save on a computer of any speed.
+    AsSoonAsItCanBeSeen,
+}
+
+/// Kills the hub while an agent publishes something, next to what is there already.
+async fn kill_during_a_save(moment: Moment) {
     let computer = Computer::new().await;
     let mut hub = computer.start(&["hub"]).await;
     let client = computer.client().await;
     let _runner = computer.start(&["runner"]).await;
     let agent = agent(&client, &machine(&client).await).await;
     let publish = r#"tool publish_artifact {"files":["out"],"title":"Many","text":"Many files"}"#;
-    for (round, wait) in [0, 40, 80, 160, 320].into_iter().enumerate() {
-        let make = format!(
-            "shell mkdir -p out; for n in $(seq 100); do head -c 50000 /dev/urandom > out/$n.txt; done; echo made{round}"
-        );
-        say(&client, &agent, &make).await;
-        until(&client, &format!("/v1/agents/{agent}"), |agent| agent["activity"] == "idle").await;
-        say(&client, &agent, publish).await;
-        sleep(Duration::from_millis(wait)).await;
-        hub.start_kill().unwrap();
-        hub.wait().await.unwrap();
-        hub = computer.start(&["hub"]).await;
-        computer.client().await;
-        machine(&client).await;
-        until(&client, &format!("/v1/agents/{agent}"), |agent| agent["activity"] == "idle").await;
-        let whole = check_everything(&client).await;
-        assert!(whole <= round + 1, "{whole} after {round}");
-    }
-    let before = check_everything(&client).await;
-    say(&client, &agent, &format!("shell echo new > out/1.txt\n{publish}")).await;
+    let make =
+        format!("shell mkdir -p out; head -c {} /dev/urandom | split -b 50000 - out/x", FILES * 50_000);
+    let old = r#"tool publish_artifact {"files":["old.txt"],"title":"Old","text":"One file"}"#;
+    say(&client, &agent, &format!("{make}; echo old > old.txt\n{old}")).await;
     let text = said(&client, &agent).await;
-    assert!(text.contains(&format!("Published as artifact {}, version 1.", before + 1)), "{text}");
-    assert_eq!(check_everything(&client).await, before + 1);
+    assert!(text.contains("Published as artifact 1, version 1."), "{text}");
+
+    say(&client, &agent, publish).await;
+    match moment {
+        Moment::After(wait) => sleep(Duration::from_millis(wait)).await,
+        Moment::AsSoonAsItCanBeSeen => {
+            while client.get("/v1/artifacts").await.1.as_array().unwrap().len() < 2 {}
+        }
+    }
+    hub.start_kill().unwrap();
+    hub.wait().await.unwrap();
+    let _hub = computer.start(&["hub"]).await;
+    computer.client().await;
+    machine(&client).await;
+    until(&client, &format!("/v1/agents/{agent}"), |agent| agent["activity"] == "idle").await;
+    let whole = check_everything(&client).await;
+    assert!((1..=2).contains(&whole), "{whole}");
+
+    say(&client, &agent, &format!("shell echo new > out/xaa\n{publish}")).await;
+    let text = said(&client, &agent).await;
+    assert!(text.contains(&format!("Published as artifact {}, version 1.", whole + 1)), "{text}");
+    assert_eq!(check_everything(&client).await, whole + 1);
+}
+
+/// One test for each moment, so that they run at the same time.
+macro_rules! killing_the_hub_during_a_save_leaves_a_whole_artifact_or_none {
+    ($($name:ident: $moment:expr,)*) => {
+        mod killing_the_hub_during_a_save_leaves_a_whole_artifact_or_none {
+            use super::{Moment, kill_during_a_save};
+
+            $(
+                #[tokio::test(flavor = "multi_thread")]
+                async fn $name() {
+                    kill_during_a_save($moment).await;
+                }
+            )*
+        }
+    };
+}
+
+killing_the_hub_during_a_save_leaves_a_whole_artifact_or_none! {
+    at_once: Moment::After(0),
+    after_40_ms: Moment::After(40),
+    after_80_ms: Moment::After(80),
+    after_160_ms: Moment::After(160),
+    as_soon_as_it_can_be_seen: Moment::AsSoonAsItCanBeSeen,
 }
 
 /// The budget is in `plans/005-artifacts.md`. Run it like the others in `budgets.rs`.

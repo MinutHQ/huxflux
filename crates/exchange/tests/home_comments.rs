@@ -43,3 +43,25 @@ async fn a_key_is_for_one_comment_also_after_it_was_changed() {
     assert_eq!(again.json::<Value>().await.unwrap()["id"], first["id"]);
     assert_eq!(refused(send("Better")).await, (400, "invalid".into()));
 }
+
+#[tokio::test]
+async fn people_and_agents_talk_about_it() {
+    let home = home().await;
+    let made = home.push("1", Value::Null).await;
+    let path = format!("/artifacts/{}/comments", made["id"].as_str().unwrap());
+    let content =
+        json!({ "version": made["current"], "text": "Good", "place": { "type": "quote", "text": "1" } });
+    let send = || home.agent(Method::POST, &path).header("idempotency-key", "a").json(&content);
+    let first = ok(send()).await;
+    assert_eq!(ok(send()).await["id"], first["id"]);
+    assert_eq!(first["by"]["agent"]["system"], "Laptop");
+    assert!(first["by"]["person"]["name"].is_string());
+    let one = format!("{path}/{}", first["id"].as_str().unwrap());
+    let changed = ok(home.ask(Method::PATCH, &one).json(&json!({ "resolved": true }))).await;
+    assert_eq!((&changed["resolved"], &changed["place"]["text"]), (&json!(true), &json!("1")));
+    let wrong = json!({ "version": "a".repeat(64), "text": "a" });
+    let wrong = home.ask(Method::POST, &path).header("idempotency-key", "b").json(&wrong);
+    assert_eq!(refused(wrong).await, (404, "not_found".into()));
+    ok(home.ask(Method::DELETE, &one)).await;
+    assert_eq!(home.get(&path).await["items"], json!([]));
+}

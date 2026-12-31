@@ -177,18 +177,6 @@ pub(crate) fn records(
     many(connection, sql, artifact, collection, after, limit)
 }
 
-/// The newest first.
-pub(crate) fn newest_records(
-    connection: &Connection,
-    artifact: ArtifactId,
-    collection: &str,
-    limit: usize,
-) -> Result<Vec<Saved>> {
-    let sql = "SELECT * FROM artifacts_records WHERE artifact = ?1 AND collection = ?2 AND number > ?3
-               AND value IS NOT NULL ORDER BY number DESC LIMIT ?4";
-    many(connection, sql, artifact, collection, 0, limit)
-}
-
 /// In the order in which they changed, also what was removed.
 pub(crate) fn changed(
     connection: &Connection,

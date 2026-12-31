@@ -1,14 +1,13 @@
-use huxflux_commonartifacts::{Actor, Collection, Page, Record, RecordChanges, Right};
+use huxflux_commonartifacts::{Collection, Page, Record, RecordChanges};
 use huxflux_kernel::{ArtifactId, Error, Result};
-use huxflux_policy::Caller;
 use jiff::Timestamp;
 use rusqlite::Connection;
 
 use crate::{
     artifacts_model::Artifact,
-    artifacts_queries::{manifest, manifest_for},
+    artifacts_queries::manifest,
     artifacts_records_store::{self as store, Saved},
-    artifacts_visitor::{Allowed, USER, Visitor},
+    artifacts_visitor::{Allowed, Visitor},
 };
 
 /// The most in one answer.
@@ -65,23 +64,6 @@ pub fn records(
     let items = found.into_iter().filter(|one| rules.may_see(allowed.actor(), one.kept())).map(shown);
     let newest = store::changes(connection, id)?.0;
     Ok(Page { items: items.collect(), next, after: after.is_none().then(|| newest.to_string()) })
-}
-
-/// The newest first, for an agent of this hub that sees the artifact.
-pub(crate) fn records_for_agent(
-    connection: &Connection,
-    caller: Caller,
-    artifact: &Artifact,
-    collection: &str,
-) -> Result<Vec<Record>> {
-    let (manifest, _) = manifest_for(connection, caller, artifact.id, artifact.version)?;
-    let missing = || Error::not_found("collection_not_found", "The page saves nothing with this name.");
-    let rules = manifest.collection(collection).ok_or_else(missing)?;
-    let rights = [Right::Read].into_iter().collect();
-    let actor = Actor { person: USER, is_agent: caller != Caller::User, rights: &rights };
-    let mut found = store::newest_records(connection, artifact.id, collection, MOST)?;
-    found.retain(|one| rules.may_see(actor, one.kept()));
-    Ok(found.into_iter().map(shown).collect())
 }
 
 /// What changed since `after`, which is from an earlier answer.

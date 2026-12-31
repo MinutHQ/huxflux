@@ -14,11 +14,10 @@ use crate::exchange_refused::{Answer, Refused};
 
 const LONGEST_NAME: usize = 100;
 
-/// Who asks over the protocol, and with which client's token.
+/// Who asks over the protocol.
 #[derive(Clone, Debug)]
 pub(crate) struct Asking {
     pub(crate) visitor: Visitor,
-    pub(crate) client: String,
 }
 
 /// Around the whole API: nobody hears anything without a valid token, not even that something doesn't exist.
@@ -27,7 +26,7 @@ pub(crate) async fn sign_in(State(web): State<Web>, mut request: Request, next: 
     let client = web.store.read(move |connection| authenticate_client(connection, &token)).await?;
     let agent = agent(request.headers(), &client.name)?;
     let visitor = Visitor { system: Some(client.id), agent };
-    request.extensions_mut().insert(Asking { visitor, client: client.id.to_string() });
+    request.extensions_mut().insert(Asking { visitor });
     Ok(next.run(request).await)
 }
 

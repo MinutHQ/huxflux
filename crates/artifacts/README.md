@@ -96,7 +96,7 @@ Built-in kinds are declared in the way that plugins will declare theirs. Add one
 
 ## What a page saves
 
-The manifest names collections and their rules, and the protocol's library decides by them. A record that only its person could see stays that way if a new version changes the rules. Removed records are remembered for a week, so that a page that was away hears of it. Agents of this hub read records with `read_artifact`, but can't add any.
+The manifest names collections and their rules, and the protocol's library decides by them. A record that only its person could see stays that way if a new version changes the rules. Removed records are remembered for a week, so that a page that was away hears of it. **Nothing offers this yet:** no app passes a page's requests on, so the [protocol's API](../exchange) and the agents' tools don't mention it.
 
 ## Not here yet
 

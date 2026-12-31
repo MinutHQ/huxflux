@@ -190,15 +190,22 @@ async fn a_folder_that_becomes_a_link_at_the_wrong_moment_gives_nothing_away() {
     swapping.abort();
 }
 
-/// Until the key is gone.
+/// Until the key is gone. The file that may be sent is never touched, only its folder.
 #[expect(
     clippy::disallowed_methods,
     reason = "it has a thread of its own, or it is too slow to hit the moment"
 )]
-fn link_again_and_again(key: &Path, real: &Path, shown: &Path) {
+fn link_again_and_again(key: &Path, real: &Path, trap: &Path, shown: &Path) {
     use std::fs::{hard_link, remove_file, rename};
-    while hard_link(key, shown).is_ok() {
-        remove_file(shown).unwrap();
+    loop {
+        rename(trap, shown).unwrap();
+        for _ in 0..20 {
+            if hard_link(key, shown.join("a.txt")).is_err() {
+                return;
+            }
+            remove_file(shown.join("a.txt")).unwrap();
+        }
+        rename(shown, trap).unwrap();
         rename(real, shown).unwrap();
         rename(shown, real).unwrap();
     }
@@ -216,21 +223,24 @@ async fn a_hard_link_gives_nothing_away() {
     assert_eq!(place.found(&["dist"]).await, Err("linked_file"), "nothing is left out without a word");
     fs::remove_file(place.folder.join("dist/key.txt")).await.unwrap();
 
-    let (real, shown) = (place.folder.join("dist/a.txt"), place.folder.join("dist/shown.txt"));
+    let [real, trap, shown] = ["dist", "trap", "shown"].map(|name| place.folder.join(name));
+    fs::create_dir(&trap).await.unwrap();
     let swapping = std::thread::spawn({
         let key = key.clone();
-        move || link_again_and_again(&key, &real, &shown)
+        move || link_again_and_again(&key, &real, &trap, &shown)
     });
     let (mut fine, mut tries) = (0, 0);
     while tries < 400 || fine == 0 {
         assert!(tries < 100_000, "it should have been there at times");
         tries += 1;
-        match place.collect(&["dist/shown.txt"], 1, 100, &[]).await {
+        match place.collect(&["shown/a.txt"], 1, 100, &[]).await {
             Ok(found) => {
                 assert_eq!(found.files[0].hash, FileHash::of(b"fine"));
                 fine += 1;
             }
-            Err(error) => assert!(matches!(error.code(), "file_missing" | "linked_file"), "{error}"),
+            Err(error) => {
+                assert!(matches!(error.code(), "file_missing" | "linked_file" | "file_changed"), "{error}");
+            }
         }
     }
     fs::remove_file(key).await.unwrap();

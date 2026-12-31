@@ -36,6 +36,7 @@ async fn copy(server: &FileServer, top: &Path, path: String) -> Result<Collected
         Opened::File(file) => Ok(file),
         Opened::Folder(_) => Err(missing(&name)),
         Opened::Linked => Err(linked(&name)),
+        Opened::Changing => Err(changing(&name)),
     });
     let (hash, _) = server.upload(&mut opened.await??.into()).await?;
     Ok(CollectedFile { path, hash })
@@ -51,6 +52,7 @@ fn list(top: &Path, wanted: &CollectFiles) -> Result<Vec<String>> {
             Opened::File(file) => found.add(path, &file)?,
             Opened::Folder(folder) => found.look(&folder, &path, 0)?,
             Opened::Linked => return Err(linked(&path)),
+            Opened::Changing => return Err(changing(&path)),
         }
     }
     if found.paths.is_empty() {
@@ -101,6 +103,7 @@ impl Found<'_> {
                 Ok(Opened::File(file)) => self.add(path, &file)?,
                 Ok(Opened::Folder(folder)) => self.look(&folder, &path, depth + 1)?,
                 Ok(Opened::Linked) => return Err(linked(&path)),
+                Ok(Opened::Changing) => return Err(changing(&path)),
                 Err(_) => {}
             }
         }
@@ -147,6 +150,11 @@ fn linked(path: &str) -> Error {
     Error::denied("linked_file", text)
 }
 
+fn changing(path: &str) -> Error {
+    let text = format!("{path} keeps changing. Publish it when it is done, or publish a copy of it.");
+    Error::conflict("file_changed", text)
+}
+
 fn missing(path: &str) -> Error {
     let text = format!("There is no file {path}. Links and hidden places aren't followed.");
     Error::not_found("file_missing", text)
@@ -167,6 +175,8 @@ enum Opened {
     Folder(Folder),
     /// It has another name, maybe in a place that its agent can't read.
     Linked,
+    /// Nobody can say what it is while it changes all the time.
+    Changing,
 }
 
 #[cfg(unix)]
@@ -179,9 +189,10 @@ mod unix {
         io,
         os::{fd::OwnedFd, unix::fs::MetadataExt},
         path::Path,
+        time::{Duration, SystemTime, UNIX_EPOCH},
     };
 
-    use rustix::fs::{AtFlags, Dir, Mode, OFlags, open, openat, statat};
+    use rustix::fs::{Dir, Mode, OFlags, open, openat};
 
     use super::Opened;
 
@@ -190,28 +201,38 @@ mod unix {
     /// A pipe would otherwise wait for someone to write.
     const HOW: OFlags = OFlags::RDONLY.union(OFlags::CLOEXEC).union(OFlags::NONBLOCK);
 
+    /// The time of a change can be this much too early, because the system reads its clock only now and then.
+    const INEXACT: Duration = Duration::from_millis(20);
+    const TRIES: u32 = 50;
+
     impl Folder {
         pub(super) fn top(path: &Path) -> io::Result<Self> {
             Ok(Self(open(path, HOW | OFlags::DIRECTORY, Mode::empty())?))
         }
 
+        /// Every new or removed name renews the time of a change. If that is older than the moment before the file
+        /// was opened, it had the same number of names then.
+        #[expect(clippy::disallowed_methods, reason = "this always runs on a thread that may wait")]
         pub(super) fn open(&self, name: &str) -> io::Result<Opened> {
-            // Looking only afterwards would miss a link that is gone again by then.
-            let before = statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW)?;
-            let file = File::from(openat(&self.0, name, HOW | OFlags::NOFOLLOW, Mode::empty())?);
-            let after = file.metadata()?;
-            let kind = after.file_type();
-            if kind.is_dir() {
-                Ok(Opened::Folder(Self(file.into())))
-            } else if (before.st_dev, before.st_ino) != (after.dev(), after.ino()) {
-                Err(io::ErrorKind::NotFound.into())
-            } else if kind.is_file() && (before.st_nlink > 1 || after.nlink() > 1) {
-                Ok(Opened::Linked)
-            } else if kind.is_file() {
-                Ok(Opened::File(file))
-            } else {
-                Err(io::ErrorKind::InvalidInput.into())
+            for _ in 0..TRIES {
+                let before = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+                let file = File::from(openat(&self.0, name, HOW | OFlags::NOFOLLOW, Mode::empty())?);
+                let about = file.metadata()?;
+                if about.is_dir() {
+                    return Ok(Opened::Folder(Self(file.into())));
+                } else if !about.is_file() {
+                    return Err(io::ErrorKind::InvalidInput.into());
+                } else if about.nlink() > 1 {
+                    return Ok(Opened::Linked);
+                }
+                let seconds = u64::try_from(about.ctime()).unwrap_or(u64::MAX);
+                let nanos = u32::try_from(about.ctime_nsec()).unwrap_or_default();
+                if Duration::new(seconds, nanos).saturating_add(INEXACT) < before {
+                    return Ok(Opened::File(file));
+                }
+                std::thread::sleep(INEXACT);
             }
+            Ok(Opened::Changing)
         }
 
         /// Those that aren't text are left out.

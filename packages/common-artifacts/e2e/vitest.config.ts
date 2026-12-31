@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   test: {
-    name: "common-artifacts in a browser",
+    name: "@common-artifacts/sdk in a browser",
     environment: "node",
     pool: "forks",
     globals: false,

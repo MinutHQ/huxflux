@@ -1,5 +1,5 @@
 {
-  "name": "common-artifacts",
+  "name": "@common-artifacts/sdk",
   "version": "0.1.0",
   "private": true,
   "description": "Libraries for the Common Artifacts protocol: exchanging artifacts between systems",
@@ -27,6 +27,7 @@
     "./view": "./src/view/index.ts"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       "./format": {
         "types": "./dist/format/index.d.ts",

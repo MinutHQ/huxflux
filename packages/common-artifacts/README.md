@@ -6,18 +6,18 @@ Its tests use the [same examples](https://github.com/MinutHQ/huxflux/tree/HEAD/c
 
 | Import | For | State |
 |---|---|---|
-| `common-artifacts/format` | Making and reading manifests, and checking files | Done |
-| `common-artifacts/server` | Being a home for artifacts | Done |
-| `common-artifacts/testing` | Tests for your own host and for any server, and a host in memory | Done, except for comments and data |
-| `common-artifacts/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
-| `common-artifacts/client` | Using artifacts of other systems | Not yet |
+| `@common-artifacts/sdk/format` | Making and reading manifests, and checking files | Done |
+| `@common-artifacts/sdk/server` | Being a home for artifacts | Done |
+| `@common-artifacts/sdk/testing` | Tests for your own host and for any server, and a host in memory | Done, except for comments and data |
+| `@common-artifacts/sdk/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
+| `@common-artifacts/sdk/client` | Using artifacts of other systems | Not yet |
 
 It runs on Node 22 or newer. The parts for browsers will never load the server part.
 
 ## Format
 
 ```ts
-import { describeFile, makeManifest, readManifest } from "common-artifacts/format"
+import { describeFile, makeManifest, readManifest } from "@common-artifacts/sdk/format"
 
 const page = await describeFile("index.html", html)
 const { id, bytes } = makeManifest({ title: "Sales", text: "Sales per region.", files: [page] })
@@ -51,7 +51,7 @@ app ─▶ frame: outerPage ─▶ frame: pageFile
 ```
 
 ```ts
-import { outerPage, pageFile, probeFile } from "common-artifacts/view"
+import { outerPage, pageFile, probeFile } from "@common-artifacts/sdk/view"
 
 // The key is short-lived, and only works for this version.
 const folder = `https://view.example.com/${key}/files/`
@@ -68,7 +68,7 @@ return probeFile(path, "https://view.example.com/probe/")
 ```
 
 ```ts
-import { canShowPages, watchPage } from "common-artifacts/view"
+import { canShowPages, watchPage } from "@common-artifacts/sdk/view"
 
 if (await canShowPages("https://view.example.com/probe/")) {
   frame.setAttribute("sandbox", "allow-scripts")
@@ -126,7 +126,7 @@ You give the SDK an `ArtifactHost`. It has your people, access, database and fil
 ### Using it
 
 ```ts
-import { createArtifacts, createHandler } from "common-artifacts/server"
+import { createArtifacts, createHandler } from "@common-artifacts/sdk/server"
 
 const artifacts = createArtifacts(host) // for your own app
 const answer = createHandler(host) // for other systems: Request in, Response out
@@ -268,7 +268,7 @@ Any database with transactions works. These tables are a suggestion:
 ### Testing your host
 
 ```ts
-import { hostTests } from "common-artifacts/testing"
+import { hostTests } from "@common-artifacts/sdk/testing"
 
 for (const { name, skip, run } of hostTests(open)) test(name, { skip }, run) // node:test, or any other runner
 ```
@@ -298,7 +298,7 @@ Throw an `ArtifactError` in any function, such as `new ArtifactError("too_large"
 These tests only use HTTP, so the server can be written in any language, with or without this library.
 
 ```ts
-import { serverTests } from "common-artifacts/testing"
+import { serverTests } from "@common-artifacts/sdk/testing"
 
 const tests = await serverTests({
   address: "https://agents.example.com", // what a person would enter
@@ -335,4 +335,4 @@ Optional additions to `ArtifactHost` and `FileStore`: comments, saved data of pa
 
 ## Development
 
-`pnpm --filter common-artifacts test`, `test:browser`, `typecheck` and `build`. Inside this repository, the sources are used without a build. A package made with `pnpm pack` has JavaScript and types.
+`pnpm --filter @common-artifacts/sdk test`, `test:browser`, `typecheck` and `build`. Inside this repository, the sources are used without a build. A package made with `pnpm pack` has JavaScript and types.

@@ -2,7 +2,7 @@
 
 **Working name.** "Open Artifacts" is already used by several projects, so the name must change before anything is published. See [Before we publish](#before-we-publish).
 
-An open protocol for artifacts made by agents: how one is described, shown, stored, and moved between systems. Any server and any client can use it. Huxflux is one of them, and the general agent system is another.
+An open protocol for artifacts made by agents: how one is described, shown, stored, and moved between systems. **Any server and any client can use it,** from a folder on a laptop to a service for millions of people. Huxflux and the general agent system are only the first two. A rule that is there for just one of them doesn't belong in it.
 
 ```
           Huxflux                                      General agent system
@@ -129,6 +129,7 @@ OAuth 2.1 with PKCE, found the same way as in MCP authorization, with the scopes
 | **Made in Huxflux, hosted elsewhere** | Yes | The same. Where it is hosted changes nothing |
 | **Made elsewhere** | If that system lets them | No, unless they are given access |
 
+- **Reading is the default.** The user can also let a worker or project comment and make changes.
 - **An agent gets something made elsewhere** only if its home allows agents, and the user gives it to a worker or a project. The user can do this in a message, by adding the artifact to it.
 - **The hub enforces this for its agents.** They never have the key for the other system. They ask the hub with the same tools as for local artifacts, and one they may not have looks as if it doesn't exist.
 - **Huxflux keeps the versions that were made here** also when they are hosted elsewhere. They stay readable if the other system is away or the connection ends.
@@ -166,6 +167,7 @@ Records always live at the artifact's home and are never part of a version.
 
 - **Two independent servers** before version 1: Huxflux in Rust, and the general agent system in TypeScript.
 - **One public test suite** that checks any server or client through its API. It covers interrupted uploads, wrong hashes, two pushes at once, access to another tenant's artifacts, and pages that try to escape.
+- **A third server that neither team wrote for itself,** the example, has to work with both without a change to them.
 - A small example server that keeps artifacts in a folder, so others can start in minutes.
 - The library has no dependency on other Huxflux code. `cargo xtask` checks this.
 

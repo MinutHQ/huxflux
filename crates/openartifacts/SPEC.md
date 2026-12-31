@@ -19,6 +19,8 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 | **Comments** | 4.9 | Talking about an artifact where it lives |
 | **Later** | Events, and shared data for pages with several users | Not in version 1 |
 
+**For any system.** A server can be a folder on a laptop or a service with millions of people. A client can be an app, a hub or a command line. Nothing here depends on one product, and no server has to know its clients beforehand.
+
 ## 1. Package
 
 ```json
@@ -69,10 +71,10 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 ```
 
 - All requests to `api` have `Authorization: Bearer …`. HTTPS is required, except for `localhost`.
-- **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. The scopes are `artifacts:read`, `artifacts:comment` and `artifacts:write`.
+- **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. A client that the server has never seen identifies itself with a [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so nobody has to register it by hand. The scopes are `artifacts:read`, `artifacts:comment` and `artifacts:write`.
 - **`token`:** the person makes a token in the server's own settings and pastes it into the client. Like a sign-in, it stands for this one person and never for a whole system.
 - `GET /me` returns whom the client acts for: `{ "id", "name", "avatar" }`. The client shows this, so nobody connects the wrong account unnoticed.
-- `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect there.
+- `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect, except for files as in 4.5.
 
 ## 3. Access
 
@@ -87,6 +89,7 @@ A client **must** ask again before it shows a copy that it keeps, if it can reac
 | **Pushed by this client** | Starts with reading and changing it | The same, if the client lets them |
 | **Made elsewhere** | What the home gives them, which may be nothing | Nothing, until someone gives it to them |
 
+- **Reading is the default for agents.** Commenting and changing are given separately, for each artifact, worker or project.
 - **Two sides have to agree for an agent.** The home says whether agents of this person may have it, in `access.agents`. The client says which of its agents get it. Either can say no.
 - **For an artifact made elsewhere,** `access.agents` **must** start as `[]`. Whoever manages it at its home can change that.
 - **Whoever pushed an artifact keeps their own copy** of what they pushed. At the home, their access follows its roles like that of everyone else.
@@ -130,11 +133,13 @@ The list has `{ "id", "basedOn", "createdAt" }`, the newest first. One version r
 
 The content of a file that is in any version of this artifact. `Range` **should** work, for videos.
 
+A server **may** answer with `307` to its file storage, so that large files don't pass through it. The client then **must** follow it only once and only to a public HTTPS address, **without the token**, and check the hash as always. Such an address should end within minutes.
+
 A server **must** send files from the API as `application/octet-stream` with `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`. A page opened from here would otherwise run as the server's own.
 
 ### 4.6 `POST /spaces/{space}/missing`
 
-`{ "sha256": ["9f2c…", "41ab…"] }` returns those that have to be sent, in the same form. A server **must** call a file missing unless this person has sent it or can already read it. Otherwise, anyone could find out which files other people have.
+`{ "sha256": ["9f2c…", "41ab…"] }` returns those that have to be sent, in the same form. It accepts as many as `limits.files`. A server **may** add `"uploads": { "9f2c…": "https://…" }`, and those are then sent there with `PUT` and without the token. A server **must** call a file missing unless this person has sent it or can already read it. Otherwise, anyone could find out which files other people have.
 
 ### 4.7 `PUT /spaces/{space}/files/{sha256}`
 
@@ -185,7 +190,14 @@ An `html` artifact is a stranger's code, also if it comes from a server that the
 
 If the client can't make sure of this, it asks first, or shows the text and preview.
 
-## 6. Copies
+## 6. Growing
+
+- **Large collections:** all lists have pages. Manifests and files never change under their ID, so they can be cached for as long as the person has access. `GET /artifacts/{id}` has an `ETag`, and `If-None-Match` answers `304`.
+- **New features** get a name in `features`. One that isn't part of this document has a domain in reverse, such as `com.acme.reviews`. A client ignores what it doesn't know.
+- **New versions** of the protocol only come for changes that break something. `versions` lists all that a server speaks, and `api` has the version in its path. Fields can be added at any time.
+- **Proof:** a public test suite checks any server or client. Whoever passes it can say so.
+
+## 7. Copies
 
 - A copy remembers its home, artifact and version. Nothing is kept in step by itself.
 - After a `conflict`, the person chooses: get the newer version, or push as a new artifact.

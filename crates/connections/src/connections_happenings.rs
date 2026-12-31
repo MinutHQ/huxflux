@@ -166,7 +166,10 @@ fn of_artifact(
     let Some(found) = if_there(artifact(tx.connection(), Caller::User, id))? else { return Ok(()) };
     let Some(maker) = found.artifact.agent else { return Ok(()) };
     let Some((owner, request)) = owner(tx.connection(), maker)? else { return Ok(()) };
-    if if_there(artifact(tx.connection(), Caller::Outside(owner), id))?.is_none() {
+    let seen = if_there(artifact(tx.connection(), Caller::Outside(owner), id))?;
+    // One that came from another home isn't theirs to know.
+    let is_about = |number| event.data.get("version").and_then(Value::as_u64) == Some(u64::from(number));
+    if !seen.is_some_and(|seen| seen.versions.iter().any(|version| is_about(version.number))) {
         return Ok(());
     }
     tell(tx, owner, kind, json!({ "request": request, "artifact": id, name: value }))

@@ -1,6 +1,9 @@
 use crate::support::{User, World, connect, rights, tool, work};
 use huxflux_agents::{NewMessage, send_message};
-use huxflux_artifacts::{NewComment, NewVersion, ReceivedFile, comment_artifact, publish_artifact};
+use huxflux_artifacts::{
+    Copied, NewComment, NewVersion, ReceivedFile, comment_artifact, keep_copy, manifest, publish_artifact,
+};
+use huxflux_commonartifacts::{By, Rights};
 use huxflux_connections::{Kind, NewRequest};
 use huxflux_files::{Who, save_file};
 use huxflux_kernel::{AgentId, ArtifactId, PullId};
@@ -172,6 +175,28 @@ async fn versions_and_comments_of_artifacts_are_told_without_their_words() {
     );
     world.me = connect(&world.hub, rights(world.machine)).await.0;
     assert_eq!(kinds(&world).await, [""; 0]);
+}
+
+#[tokio::test]
+async fn a_version_from_another_home_is_not_told() {
+    let mut world = World::new().await;
+    world.catch_up().await;
+    let (id, _) = world.working("Go").await;
+    let artifact = publish(&world, world.load(id).await.request.agent, None).await;
+    let store = world.hub.files.clone();
+    let from_there = move |tx: &mut Tx<'_>| {
+        let hash = save_file(tx, &store, b"# Theirs", Who::User, "upload")?;
+        let mut theirs: Value = serde_json::from_str(&manifest(tx.connection(), artifact, 1)?.1.json)?;
+        theirs["files"][0]["sha256"] = hash.hash.to_string().into();
+        theirs["files"][0]["size"] = 8.into();
+        let (manifest, artifact) = (theirs.to_string(), Some(artifact));
+        keep_copy(tx, Copied { artifact, manifest, by: By::default(), agents: Rights::default() })
+    };
+    assert_eq!(world.run(from_there).await.unwrap().version, 2);
+    let comment = NewComment { version: 2, place: None, text: "Theirs".into() };
+    world.run(move |tx| comment_artifact(tx, User, artifact, comment)).await.unwrap();
+    let first = json!({ "request": id, "artifact": artifact, "version": 1 });
+    assert_eq!(heard(&world).await, [("artifact.published".into(), first)]);
 }
 
 #[tokio::test]

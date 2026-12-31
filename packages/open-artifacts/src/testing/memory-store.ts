@@ -1,12 +1,12 @@
 import { ArtifactError } from "../errors.ts"
 import type { FileRef, StoredFile } from "../server/files.ts"
-import type { Action, Author, Caller, Viewer } from "../server/people.ts"
+import type { Action, Caller, Viewer } from "../server/people.ts"
 import type {
-  AccessibleArtifact, AddResult, AddVersion, ArtifactStore, CreateArtifact, CreateResult, DeletedArtifact,
-  DeleteVersionResult, FinishResult, FoundArtifact, KeepFiles, NewUpload, NewVersion, Page, PageRequest, Space, VersionRow,
+  AccessibleArtifact, AddResult, AddVersion, ArtifactStore, CreateArtifact, CreateResult, DeleteArtifact, DeletedArtifact,
+  DeleteResult, DeleteVersion, DeleteVersionResult, FinishResult, FoundArtifact, KeepFiles, NewUpload, NewVersion, Page, PageRequest, Space, VersionRow,
 } from "../server/store.ts"
 import {
-  accessOf, currentOf, mayRead, toSpace, type Entry, type MemorySpace, type VersionContent,
+  accessOf, currentOf, mayRead, refusalOf, toSpace, type Entry, type MemorySpace, type VersionContent,
 } from "./memory-access.ts"
 import { FileIndex } from "./memory-uploads.ts"
 
@@ -131,6 +131,8 @@ export class MemoryStore implements ArtifactStore {
 
   async addVersion(caller: Caller, { artifactId, basedOn, version }: AddVersion): Promise<AddResult> {
     const entry = this.#artifacts.get(artifactId)
+    const refused = entry && refusalOf(caller, accessOf(entry, caller))
+    if (refused) return refused
     if (!entry || entry.contents.get(version.id) === null) return { result: "gone" }
     const { current } = entry.row
     if (current === version.id) return { result: "unchanged", artifact: entry.row }
@@ -141,8 +143,11 @@ export class MemoryStore implements ArtifactStore {
     return { result: "added", artifact: entry.row }
   }
 
-  async deleteVersion(artifactId: string, versionId: string): Promise<DeleteVersionResult> {
+  async deleteVersion(caller: Caller, { artifactId, versionId }: DeleteVersion): Promise<DeleteVersionResult> {
     const entry = this.#artifacts.get(artifactId)
+    const access = entry && accessOf(entry, caller)
+    const refused = access && refusalOf(caller, access, access.mayDelete.versions)
+    if (refused) return refused
     const content = entry?.contents.get(versionId)
     if (!entry || content === undefined) return { result: "not_found" }
     if (content === null) return { result: "deleted", unused: [] }
@@ -152,13 +157,16 @@ export class MemoryStore implements ArtifactStore {
     return { result: "deleted", unused: this.#files.release(content.files.map((file) => file.key)) }
   }
 
-  async deleteArtifact(artifactId: string, by: Author, at: Date): Promise<{ unused: FileRef[] }> {
+  async deleteArtifact(caller: Caller, { artifactId, by, at }: DeleteArtifact): Promise<DeleteResult> {
     const entry = this.#artifacts.get(artifactId)
-    if (!entry) return { unused: [] }
+    if (!entry) return { result: this.#deleted.has(artifactId) ? "deleted" : "not_found", unused: [] }
+    const access = accessOf(entry, caller)
+    const refused = refusalOf(caller, access, access.mayDelete.artifact)
+    if (refused) return refused
     this.#artifacts.delete(artifactId)
     this.#deleted.set(artifactId, { createdBy: entry.createdBy, deletedBy: by, at })
     const files = [...entry.contents.values()].flatMap((content) => content?.files ?? [])
-    return { unused: this.#files.release(files.map((file) => file.key)) }
+    return { result: "deleted", unused: this.#files.release(files.map((file) => file.key)) }
   }
 
   async keepFiles({ caller, scope, sha256, at }: KeepFiles): Promise<StoredFile[]> {

@@ -44,6 +44,8 @@ async function create(id: string, files: StoredFile[], caller: Caller = ada, key
 
 const add = (artifactId: string, basedOn: string, next: NewVersion) =>
   store.addVersion(ada, { artifactId, basedOn, version: next })
+const remove = (artifactId: string, versionId: string, caller: Caller = ada) =>
+  store.deleteVersion(caller, { artifactId, versionId, by: { person: caller.person }, at: start })
 const isMissing = async (sha256: string, caller: Caller = ada, at = start) =>
   (await store.keepFiles({ caller, scope: "acme", sha256: [sha256], at })).length === 0
 
@@ -58,7 +60,7 @@ describe("publishing", () => {
   it("checks what can't change before what can, and asks for files last", async () => {
     const { id } = await create("v1", [])
     await add(id, "v1", version("v2", []))
-    await store.deleteVersion(id, "v1")
+    await remove(id, "v1")
     const lacking = (name: string) => ({ ...version(name, []), missing: ["page"] })
     expect(await add(id, "other", lacking("v1"))).toEqual({ result: "gone" })
     expect((await add(id, "other", lacking("v2"))).result).toBe("unchanged")
@@ -81,7 +83,7 @@ describe("publishing", () => {
     expect((await create("v1", [], ada, "key")).id).toBe(id)
     expect((await create("v1", [], kim, "key")).id).not.toBe(id)
     await expect(create("v2", [], ada, "key")).rejects.toThrow("key_reused")
-    await store.deleteArtifact(id, { person: ada.person }, start)
+    await store.deleteArtifact(ada, { artifactId: id, by: { person: ada.person }, at: start })
     await expect(create("v1", [], ada, "key")).rejects.toThrow("gone")
     await store.forgetDeletedArtifacts(after(1))
     expect((await create("v1", [], ada, "key")).id).not.toBe(id)
@@ -91,9 +93,9 @@ describe("publishing", () => {
 describe("deleting", () => {
   it("keeps the current version, and never takes a deleted one back", async () => {
     const { id } = await create("v1", [])
-    expect((await store.deleteVersion(id, "v1")).result).toBe("is_current")
+    expect((await remove(id, "v1")).result).toBe("is_current")
     await add(id, "v1", version("v2", []))
-    expect((await store.deleteVersion(id, "v1")).result).toBe("deleted")
+    expect((await remove(id, "v1")).result).toBe("deleted")
     expect(await store.getManifest(id, "v1")).toBe("deleted")
     expect((await add(id, "v2", version("v1", []))).result).toBe("gone")
     const { items } = await store.listVersions(id, { limit: 9 })
@@ -105,7 +107,7 @@ describe("deleting", () => {
     const { id } = await create("v1", [secret, shared, sent])
     await add(id, "v1", version("v2", [shared]))
     await upload("sent", kim)
-    const deleted = await store.deleteVersion(id, "v1")
+    const deleted = await remove(id, "v1")
     expect(deleted).toEqual({ result: "deleted", unused: [{ scope: "acme", key: secret.key }] })
     expect(await isMissing("secret")).toBe(true)
     expect(await isMissing("shared")).toBe(false)
@@ -132,7 +134,9 @@ describe("files", () => {
     expect(await store.markUnusedFiles({ before: after(1), limit: 9 })).toEqual([])
     const { id } = await create("v1", [file])
     expect(await isMissing("page", ada, after(2))).toBe(false)
-    expect((await store.deleteArtifact(id, {}, after(2))).unused).toEqual([])
+    expect(await store.deleteArtifact(ada, { artifactId: id, by: { person: ada.person }, at: after(2) })).toEqual({
+      result: "deleted", unused: [],
+    })
     expect(await store.markUnusedFiles({ before: after(3), limit: 9 })).toHaveLength(1)
     expect(await isMissing("page", ada, after(3))).toBe(true)
   })
@@ -160,6 +164,23 @@ describe("files", () => {
 })
 
 describe("access", () => {
+  it("is checked again in the same step as each change", async () => {
+    const { id } = await create("v1", [])
+    await add(id, "v1", version("v2", []))
+    const changes = (caller: Caller) => Promise.all([
+      store.addVersion(caller, { artifactId: id, basedOn: "v2", version: version("v3", []) }),
+      remove(id, "v1", caller),
+      store.deleteArtifact(caller, { artifactId: id, by: { person: caller.person }, at: start }),
+    ])
+    const refused = (result: string) => [{ result }, { result }, { result }]
+    expect(await changes(kim)).toEqual(refused("not_found"))
+    store.share(id, "kim", ["read", "use", "comment"], ["read"])
+    expect(await changes(kim)).toEqual(refused("not_allowed"))
+    store.share(id, "kim", ["read", "write"], ["read"])
+    expect(await changes(agentOf(kim))).toEqual(refused("not_allowed"))
+    expect((await changes(kim)).map(({ result }) => result)).toEqual(["added", "not_allowed", "not_allowed"])
+  })
+
   it("is closed to agents of other systems, except of the one that pushed it", async () => {
     const pushed = await create("v1", [], agentOf(ada))
     const list = async (caller: Caller) =>

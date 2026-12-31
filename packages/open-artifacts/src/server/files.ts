@@ -28,7 +28,8 @@ export interface FileStore {
    * Saves the whole stream. If the stream fails, such as for a wrong hash, this must fail too. What is left of the
    * file doesn't matter, because nobody reads it and `delete` follows.
    *
-   * `size` is missing if the sender didn't say it. Otherwise the stream has exactly this many bytes, or fails.
+   * `size` is missing if the sender didn't say it. Otherwise the stream has exactly this many bytes, or fails. A
+   * storage that has to know the size first, such as S3, then needs up to `limits.fileBytes` of memory to collect it.
    */
   put(file: FileRef, body: ReadableStream<Uint8Array>, size?: number): Promise<void>
   /** `null` if there is no such file. The range is always inside the file. */

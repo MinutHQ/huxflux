@@ -2,7 +2,7 @@
 export type Action = "read" | "use" | "comment" | "write"
 
 export interface Person {
-  /** Your own ID, which never changes. Others only get one that is made from it for a single artifact. */
+  /** Your own ID, which never changes. Other systems get one that is made from it for a single artifact. */
   id: string
   name: string
   /** A full address. */
@@ -25,20 +25,25 @@ export interface System {
   name: string
 }
 
-interface CallerBase {
+interface CallerBase<Context> {
   /** With an agent, the person who asked for the work. */
   person: Person
   /** The system that the request came from. Missing if your own code calls a function. */
   system?: System
+  /**
+   * Yours, such as the customer or the conversation that the request belongs to. The SDK passes it on to every
+   * function of the store that gets a caller. It never reads it, writes it to a log, or sends it anywhere.
+   */
+  context?: Context
 }
 
 /** Who asks. An agent never gets more than the person it works for. */
-export type Caller =
-  | (CallerBase & { actingAs: "person" })
-  | (CallerBase & { actingAs: "agent"; agent: Agent })
+export type Caller<Context = unknown> =
+  | (CallerBase<Context> & { actingAs: "person" })
+  | (CallerBase<Context> & { actingAs: "agent"; agent: Agent })
 
 /** `null` is someone who hasn't signed in, which only happens if you offer `public`. */
-export type Viewer = Caller | null
+export type Viewer<Context = unknown> = Caller<Context> | null
 
 /** Who did something. At least one of the two is there. */
 export interface Author {

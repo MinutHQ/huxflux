@@ -2,7 +2,10 @@ import type { FileRef, StoredFile } from "./files.ts"
 import type { Access, Author, Caller, Person, Viewer } from "./people.ts"
 
 export interface PageRequest {
-  /** From your own last page, but sent by the client: check it, and throw `invalid` if it isn't one. */
+  /**
+   * From your own last page, but sent by the client: check it, and throw `invalid` if it isn't one. Others can read it,
+   * so it must not have IDs of people in it.
+   */
   cursor?: string
   /** Return at most this many. */
   limit: number
@@ -93,7 +96,17 @@ export interface CreateArtifact {
   }
 }
 
+/**
+ * Your own check in the same step as the save, because access can change after the SDK has asked for it. You don't have
+ * to repeat the check of the SDK.
+ */
+export type Refused =
+  /** The caller may not see it anymore. */
+  | { result: "not_found" }
+  | { result: "not_allowed" }
+
 export type CreateResult =
+  | Refused
   | ({ result: "created" } & AccessibleArtifact)
   /** The key was used for the same request before. */
   | ({ result: "repeated" } & AccessibleArtifact)
@@ -112,6 +125,7 @@ export interface AddVersion {
 
 /** In the order in which they are checked. Only `added` changes anything. */
 export type AddResult =
+  | Refused
   /** The artifact was deleted, or this version of it. */
   | { result: "gone" }
   /** It is the current version already, whatever `basedOn` is. */
@@ -122,21 +136,33 @@ export type AddResult =
   | { result: "missing_files"; sha256: string[] }
   | { result: "added"; artifact: ArtifactRow }
 
-export type DeleteVersionResult =
-  | { result: "deleted"; unused: FileRef[] }
-  | { result: "is_current" }
-  | { result: "not_found" }
+export interface DeleteArtifact {
+  artifactId: string
+  /** Save who did it. It's made from the caller. */
+  by: Author
+  at: Date
+}
 
-export interface KeepFiles {
-  caller: Caller
+export interface DeleteVersion extends DeleteArtifact {
+  versionId: string
+}
+
+/** Files that nothing uses anymore, and that nobody can use from now on. */
+export type DeleteResult = Refused | { result: "deleted"; unused: FileRef[] }
+
+/** `not_found` also if there is no such version. */
+export type DeleteVersionResult = DeleteResult | { result: "is_current" }
+
+export interface KeepFiles<Context = unknown> {
+  caller: Caller<Context>
   scope: string
   sha256: string[]
   at: Date
 }
 
-export interface NewUpload {
+export interface NewUpload<Context = unknown> {
   /** Save whether an agent sent it. What a person sent themselves isn't there for their agents. */
-  caller: Caller
+  caller: Caller<Context>
   file: FileRef
   sha256: string
   at: Date
@@ -154,22 +180,25 @@ export type FinishResult =
  * The database. **Each function is all or nothing,** also when two run at once. IDs that come from a client can be any
  * text. See the README for what the database needs.
  */
-export interface ArtifactStore {
+export interface ArtifactStore<Context = unknown> {
   /** Those that the caller may see, in any order that stays the same. */
-  listSpaces(caller: Caller, page: PageRequest): Promise<Page<Space>>
-  /** `null` if the caller may not see it. */
-  getSpace(caller: Caller, spaceId: string): Promise<Space | null>
+  listSpaces(caller: Caller<Context>, page: PageRequest): Promise<Page<Space>>
+  /**
+   * `null` if the caller may not see it. Also return it to someone who can only change an artifact in it, with `canPush`
+   * as `false`. Otherwise they can't send files for a new version from another system.
+   */
+  getSpace(caller: Caller<Context>, spaceId: string): Promise<Space | null>
 
   /**
    * Those that the caller may read, the most recently changed first. If an agent asks, those that agents of this person
    * may read. Filter in the database, so that pages are full.
    */
-  listArtifacts(caller: Caller, page: PageRequest & { space?: string }): Promise<Page<AccessibleArtifact>>
+  listArtifacts(caller: Caller<Context>, page: PageRequest & { space?: string }): Promise<Page<AccessibleArtifact>>
   /**
    * Asked on every call, so a change of access counts at once. `null` if it doesn't exist or the viewer may not see it.
    * Return a deleted one for everyone: the SDK checks who may know.
    */
-  getArtifact(viewer: Viewer, artifactId: string): Promise<FoundArtifact | null>
+  getArtifact(viewer: Viewer<Context>, artifactId: string): Promise<FoundArtifact | null>
 
   /** The newest first. */
   listVersions(artifactId: string, page: PageRequest): Promise<Page<VersionRow>>
@@ -181,21 +210,22 @@ export interface ArtifactStore {
    * Saves the artifact, its first version, the use of its files and the key. You choose the ID, the owner and who has
    * access. Return the access of the caller, also if it's empty by now for a key that was used before.
    *
-   * Looks at the key first, so the order is `gone`, `key_reused`, `repeated`, `missing_files`, `created`.
+   * Looks at the key first, so the order is `gone`, `key_reused`, `repeated`, your own check, `missing_files`,
+   * `created`.
    */
-  createArtifact(caller: Caller, input: CreateArtifact): Promise<CreateResult>
+  createArtifact(caller: Caller<Context>, input: CreateArtifact): Promise<CreateResult>
   /**
-   * Checks in this order: `gone`, `unchanged`, `conflict`, `missing_files`, `added`. All checks are in the same step as
-   * the save, so of two editors at once only one can succeed.
+   * Checks in this order: your own check, `gone`, `unchanged`, `conflict`, `missing_files`, `added`. All checks are in
+   * the same step as the save, so of two editors at once only one can succeed.
    */
-  addVersion(caller: Caller, input: AddVersion): Promise<AddResult>
+  addVersion(caller: Caller<Context>, input: AddVersion): Promise<AddResult>
+  /** Erases the manifest and marks every entry with this ID as deleted. Deleting it again is a success. */
+  deleteVersion(caller: Caller<Context>, input: DeleteVersion): Promise<DeleteVersionResult>
   /**
-   * Erases the manifest and marks every entry with this ID as deleted. Deleting it again is a success. Returns files
-   * that nothing uses anymore, which nobody can use from now on.
+   * Erases everything that belongs to it, except what `DeletedArtifact` and its key need. Deleting it again is a success
+   * that changes nothing.
    */
-  deleteVersion(artifactId: string, versionId: string): Promise<DeleteVersionResult>
-  /** Erases everything that belongs to it, except what `DeletedArtifact` and its key need. */
-  deleteArtifact(artifactId: string, by: Author, at: Date): Promise<{ unused: FileRef[] }>
+  deleteArtifact(caller: Caller<Context>, input: DeleteArtifact): Promise<DeleteResult>
 
   /**
    * Returns those files of this scope that the caller can use, and notes in the same step that they are about to. That
@@ -204,9 +234,9 @@ export interface ArtifactStore {
    * The caller can use what this person sent or noted, and what is in artifacts that the caller may read. **Never return
    * others.** Someone could find out what files other people have.
    */
-  keepFiles(request: KeepFiles): Promise<StoredFile[]>
+  keepFiles(request: KeepFiles<Context>): Promise<StoredFile[]>
   /** Comes before the content, so that an interrupted upload is cleaned up as well. */
-  startUpload(upload: NewUpload): Promise<void>
+  startUpload(upload: NewUpload<Context>): Promise<void>
   /** The content is complete, and its hash is right. */
   finishUpload(file: FileRef, size: number): Promise<FinishResult>
 

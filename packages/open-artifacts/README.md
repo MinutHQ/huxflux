@@ -2,6 +2,8 @@
 
 Libraries for [Open Artifacts](../../crates/openartifacts/SPEC.md), a protocol for exchanging artifacts between systems. No dependencies, MIT licence. Not published yet.
 
+Its tests use the [same examples](../../crates/openartifacts/examples) as the library for Rust.
+
 | Import | For | State |
 |---|---|---|
 | `open-artifacts/format` | Making and reading manifests, and checking files | Done |
@@ -114,7 +116,7 @@ You give the SDK an `ArtifactHost`. It has your people, access, database and fil
 | Type | What it is |
 |---|---|
 | [`ArtifactHost`](./src/server/host.ts) | Everything together. `HttpHost` adds what other systems need, such as checking a token. |
-| [`Caller`](./src/server/people.ts) | Who asks: a person, or an agent for a person. `system` is there if the request came from another system. |
+| [`Caller`](./src/server/people.ts) | Who asks: a person, or an agent for a person. `system` is there if the request came from another system. `context` is yours. |
 | [`Access`](./src/server/people.ts) | What the person may do, what their agents may do, and whether this caller may delete |
 | [`ArtifactStore`](./src/server/store.ts) | Your database |
 | [`FileStore`](./src/server/files.ts) | Your file storage. It only saves, returns and deletes bytes. |
@@ -129,17 +131,24 @@ You give the SDK an `ArtifactHost`. It has your people, access, database and fil
 - `mayDelete` is separate from `write`, so that an editor can't erase what others made.
 - With `caller` `null`, return only what is public. This happens only if you offer `public`.
 
+**`context` is yours.** Use it if access depends on more than the person, such as on the customer or the conversation that a request belongs to. The SDK passes it unchanged to every function of the store that gets a caller, and never reads, logs or sends it. Over HTTP it comes from `authenticate`. Give your type to have it checked: `ArtifactHost<MyContext>`. If it's missing where you need it, refuse. The functions for versions and files come right after `getArtifact` for the same caller, so they don't get one.
+
+**IDs of people and agents:** the functions return yours. Only the HTTP handler replaces them, with other ones for each artifact, so that nobody can be followed from one to the next. Two things reach others as you give them: names, and texts of an `ArtifactError`.
+
 ### Publishing
 
 `addVersion` checks in this order, in the same step as the save. Two editors who start from the same version can't both succeed.
 
 | | Answer | When |
 |---|---|---|
-| 1 | `gone` | The artifact or this version was deleted |
-| 2 | `unchanged` | It is the current version already |
-| 3 | `conflict` | `basedOn` isn't the current version |
-| 4 | `missing_files` | Some files aren't there |
-| 5 | `added` | Otherwise |
+| 1 | `not_found`, `not_allowed` | Optional: your own check says that the access has changed |
+| 2 | `gone` | The artifact or this version was deleted |
+| 3 | `unchanged` | It is the current version already |
+| 4 | `conflict` | `basedOn` isn't the current version |
+| 5 | `missing_files` | Some files aren't there |
+| 6 | `added` | Otherwise |
+
+The SDK has asked for the access just before. Checking it again here closes the short time in between. `deleteVersion` and `deleteArtifact` can refuse in the same way, and get who did it and when.
 
 `createArtifact` looks at the key first. A key belongs to one person, and is saved together with the artifact.
 
@@ -148,8 +157,9 @@ You give the SDK an `ArtifactHost`. It has your people, access, database and fil
 | 1 | `gone` | The artifact of this key was deleted |
 | 2 | `key_reused` | The key was used for another manifest or space. The client gets `invalid`. |
 | 3 | `repeated` | The key was used for the same. Returns the first artifact as it is now. |
-| 4 | `missing_files` | Some files aren't there |
-| 5 | `created` | Otherwise |
+| 4 | `not_found`, `not_allowed` | Optional: your own check |
+| 5 | `missing_files` | Some files aren't there |
+| 6 | `created` | Otherwise |
 
 ### Files
 
@@ -165,6 +175,7 @@ startUpload ─▶ FileStore.put ─▶ finishUpload ─▶ createArtifact or ad
 - **`keepFiles` finds and renews in one step.** `missing` uses it, and so does each publish. So nothing disappears between the question and the push.
 - **Saving a version removes the notes** that this person is about to use its files. Otherwise deleting the version would leave them there for a day.
 - **Cleaning up has three steps:** `markUnusedFiles`, then `FileStore.delete`, then `forgetFiles`. If it stops in between, the next run goes on. A marked file never comes back: the same content gets a new key.
+- **`put` without a `size`:** a storage that has to know the size first, such as S3, needs up to `limits.fileBytes` of memory for it.
 - **Choose `fileScope` by who must stay apart,** such as one for each customer. An artifact can't move to a space with another scope without copying its files.
 
 You will call one function for cleaning up on your own schedule.
@@ -175,7 +186,7 @@ Any database with transactions works. These tables are a suggestion:
 
 | Table | Columns | Unique |
 |---|---|---|
-| `artifacts` | `id`, `space`, `owner`, `current`, `title`, `kind`, `updated_at`, `updated_by…`, `created_by…`, `created_system`, `visible_to`, `deleted_at`, `deleted_by…` | `id` |
+| `artifacts` | `id`, `space`, `owner`, `current`, `title`, `kind`, `changed` from a counter, `updated_at`, `updated_by…`, `created_by…`, `created_system`, `visible_to`, `deleted_at`, `deleted_by…` | `id` |
 | `versions` | `artifact`, `version`, `manifest` as bytes, `deleted` | `artifact`, `version` |
 | `history` | `position`, `artifact`, `version`, `based_on`, `by…`, `created_at` | `position` |
 | `files` | `key`, `scope`, `sha256`, `size`, `state`: `unfinished`, `ready` or `unused` | `key`, and `scope`, `sha256` where `state` is `ready` |
@@ -191,14 +202,17 @@ Any database with transactions works. These tables are a suggestion:
 - **The same version can be in the history twice,** so `version` alone is no key there.
 - **Lock the artifact's row first** in `addVersion`, `deleteVersion` and `deleteArtifact`, such as with `SELECT … FOR UPDATE`, and check after that.
 - **Cleaning up can overtake a push.** In PostgreSQL, one statement that marks files "where no version uses them" can miss a version that is being saved. Lock the rows in `files` first, and look for uses in a second statement. Saving a version, `keepFiles` and deleting have to lock the same rows. Always lock in the order of `key`, or two of them can block each other.
+- **Files in use must not fill the `limit` of `markUnusedFiles`.** Leave them out when you choose the rows, and check again after locking. Otherwise the same old files come up each time, and nothing gets cleaned up.
+- **A foreign key from `version_files` to `files`** is a good second lock. It refuses to forget a file that a version still uses.
 - **Two uploads of the same content can finish at once.** The unique index on `files` decides: the second one is a `duplicate`.
 - **Two requests with the same key can arrive at once.** The unique index on `creation_keys` decides: the second one then reads what the first has saved.
-- **Cursors need the full precision of your database.** A JavaScript `Date` has only milliseconds, so rows with almost the same time would be skipped. Put the `id` in as well.
+- **For the order of a list, a counter in the database is better than `updated_at`.** It also makes the cursor simple. A JavaScript `Date` has only milliseconds, so rows with almost the same time would be skipped.
+- **Others can read a cursor,** so it must not have IDs of people in it.
 - **`deleteArtifact` keeps** the ID, `created_by`, `deleted_by` and the key, for at least 30 days. Title, manifests and everything else are erased. Comments and saved data will be in the same transaction, so keep them in the same database.
 
 ### Refusing something yourself
 
-Throw an `ArtifactError` in any function, such as `new ArtifactError("too_large", "Your team has no space left.")`. The caller gets this code and text. Other errors are passed to `onError`, and the caller only gets `internal`.
+Throw an `ArtifactError` in any function, such as `new ArtifactError("too_large", "Your team has no space left.")`. The caller gets this code and text. Over HTTP, other errors are passed to `onError`, and the client only gets `internal`.
 
 ## Later, without changing this
 

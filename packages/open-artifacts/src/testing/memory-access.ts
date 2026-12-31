@@ -1,5 +1,5 @@
-import type { Access, Action, Author, Person, Viewer } from "../server/people.ts"
-import type { ArtifactRow, NewVersion, Space, VersionRow } from "../server/store.ts"
+import type { Access, Action, Author, Caller, Person, Viewer } from "../server/people.ts"
+import type { ArtifactRow, NewVersion, Refused, Space, VersionRow } from "../server/store.ts"
 import type { StoredFile } from "../server/files.ts"
 
 export interface MemorySpace {
@@ -44,6 +44,13 @@ export const currentOf = ({ id, title, kind, by, createdAt }: NewVersion) =>
 
 export const mayRead = (viewer: Viewer, access: Access): boolean =>
   access.can.includes("read") && (viewer?.actingAs !== "agent" || access.agents.includes("read"))
+
+/** Changing needs `write`, and deleting something in addition. */
+export function refusalOf(caller: Caller, access: Access, mayAlso = true): Refused | undefined {
+  if (!mayRead(caller, access)) return { result: "not_found" }
+  const mayWrite = access.can.includes("write") && (caller.actingAs !== "agent" || access.agents.includes("write"))
+  return mayWrite && mayAlso ? undefined : { result: "not_allowed" }
+}
 
 export function accessOf(entry: Entry, viewer: Viewer): Access {
   const isOwner = viewer?.person.id === entry.owner.id

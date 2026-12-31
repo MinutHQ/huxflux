@@ -47,8 +47,8 @@ async fn a_hub_without_a_screen_shows_a_qr_code_for_apps() {
     assert_eq!(client.get("/v1/remote").await.1["state"], "off");
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_relay_that_asks_who_somebody_is_gets_an_answer_from_a_browser() {
+/// A relay for `alice@example.com`, with its address. It needs the others for as long as it is asked.
+pub(crate) async fn relay_with_sign_in() -> ((IdentityProvider, tempfile::TempDir), String) {
     let (provider, folder) = (IdentityProvider::start().await, tempfile::TempDir::new().unwrap());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());
@@ -63,6 +63,12 @@ async fn a_relay_that_asks_who_somebody_is_gets_an_answer_from_a_browser() {
     };
     let relay = Relay::with_sign_in(Limits::default(), SignIn::open(settings).await.unwrap());
     tokio::spawn(async move { axum::serve(listener, routes(relay)).await });
+    ((provider, folder), url)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_relay_that_asks_who_somebody_is_gets_an_answer_from_a_browser() {
+    let (_kept, url) = relay_with_sign_in().await;
     let computer = Computer::new().await;
     let _hub = computer.start(&["hub"]).await;
     computer.client().await;

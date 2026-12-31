@@ -3,6 +3,7 @@
 
 mod server;
 mod whole;
+mod work;
 
 use std::{os::unix::fs::PermissionsExt, path::Path, process::Stdio, time::Duration};
 

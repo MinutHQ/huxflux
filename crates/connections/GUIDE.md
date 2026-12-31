@@ -49,7 +49,7 @@ Connect to `/mcp` with the key as a bearer token. `get_options` says which repos
 | `answer`, `stop_request` | Answer a question, or stop |
 | `read_artifact`, `get_options` | Read a result, or see what you can choose |
 
-Send the same `key` again after a lost answer, and nothing starts twice. Clients that know the Tasks extension get a task. The events are in beta.
+Send the same `key` again after a lost answer, and nothing starts twice. Clients that know the Tasks extension get a task.
 
 ## A2A
 
@@ -68,6 +68,42 @@ Choose with `metadata`: `huxflux/kind` (`worker`, `task` or `project`), `huxflux
 - The first artifact is the answer in plain words. Pull requests and files follow.
 
 **To be called back,** add a `taskPushNotificationConfig`. Its address has to be below one of the connection's `callbacks`. You get the newest state of the task, sometimes twice. Check the `Authorization` header that you asked for.
+
+## How you hear that something happened
+
+| | MCP | A2A | Choose it if |
+|---|---|---|---|
+| **Webhook:** the hub calls you | `events/subscribe` | `taskPushNotificationConfig` | you have a server with an HTTPS address. Nothing has to stay open. |
+| **Open connection** | `subscriptions/listen` for tasks, `events/stream` for events | `SubscribeToTask` | your program runs all the time, but nobody can call it |
+| **Asking** | `tasks/get`, `events/poll`, or `get_request` with `wait_seconds` | `GetTask` | your client knows nothing else |
+
+**How a question gets answered:**
+
+1. An agent asks something. Your system gets `request.needs_input` over MCP, or the task with `TASK_STATE_INPUT_REQUIRED` over A2A.
+2. An MCP event has only the ID of the request. Read the question with `tasks/get` or `get_request`. With A2A, the task has it already.
+3. Your agent or your user decides. Send the answer with `tasks/update` or the tool `answer`, or as an A2A message with the `taskId`.
+4. The agent goes on. You hear `request.finished`, or the next question.
+
+If a question is only for the user of the hub, you hear nothing to answer. The request then says what it waits for.
+
+**Events of MCP,** which are in beta. All have `request`, and never the text of a chat:
+
+| Event | Also has |
+|---|---|
+| `request.needs_input`, `request.finished`, `project.completed`, `project.blocked` | `state` |
+| `message.sent`: an agent has finished saying something. Read it as `last_message` or `result` of the request. | |
+| `pull_request.opened`, `.merged`, `.closed`, `.checks_passed`, `.checks_failed` | `url` |
+| `artifact.published`: a new artifact or version | `artifact`, `version` |
+| `artifact.commented` | `artifact`, `comment` |
+
+**For a webhook over MCP:**
+
+- The address has to be below one of the connection's `callbacks`, with HTTPS and a public address.
+- Check `webhook-signature` with the secret that you sent, as [Standard Webhooks](https://www.standardwebhooks.com) describes it. The official client does it for you. To change the secret, subscribe again with the new one: for an hour, calls are signed with both.
+- Save the news, then answer with `2xx` within 10 seconds. The same news can come twice, so skip a `webhook-id` that you know.
+- A subscription ends after an hour unless you choose up to 24 hours with `ttlMs`. Subscribe again before `refreshBefore`.
+- If you can't be reached, the hub tries five more times within three hours, then pauses. Subscribing again goes on where it stopped, and `deliveryStatus` says what was wrong.
+- `{"type": "gap"}` means that you missed some: read how your requests stand. `{"type": "terminated"}` means that the user has taken back the key.
 
 ## If your agents pass work on
 

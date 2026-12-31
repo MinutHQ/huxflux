@@ -1,9 +1,10 @@
-use std::io;
+use std::{io, sync::Arc};
 
 use axum::body::Body;
 use futures_util::{future::join_all, stream};
 use huxflux_files::{Who, receive_file};
 use huxflux_kernel::FileHash;
+use tokio::sync::Barrier;
 
 use crate::support::{Hub, hub};
 
@@ -35,11 +36,20 @@ async fn the_same_file_can_arrive_many_times_at_once() {
     let hash = FileHash::of(&content);
     // One of them is wrong, and must not spoil the others.
     let wrong = vec![8; 2_500_000];
-    let all = (0..12).map(|at| if at == 5 { &wrong } else { &content });
-    let done = join_all(all.map(|content| receive(&hub, content, hash, 2_500_000, usize::MAX))).await;
+    // Nobody sends anything before all have begun. Otherwise the file can be here before the last one asks.
+    let begun = Arc::new(Barrier::new(12));
+    let all = (0..12).map(|at| {
+        let (begun, content) = (Arc::clone(&begun), if at == 5 { wrong.clone() } else { content.clone() });
+        let body = Body::from_stream(stream::once(async move {
+            begun.wait().await;
+            Ok::<_, io::Error>(content)
+        }));
+        receive_file(&hub.inner.store, &hub.files, Who::User, hash, 2_500_000, body)
+    });
+    let done = join_all(all).await;
     let refused: Vec<_> =
-        done.into_iter().enumerate().filter_map(|(at, one)| Some((at, one.err()?))).collect();
-    assert_eq!(refused, [(5, "wrong_hash".to_owned())]);
+        done.into_iter().enumerate().filter_map(|(at, one)| Some((at, one.err()?.code()))).collect();
+    assert_eq!(refused, [(5, "wrong_hash")]);
     assert_eq!(hub.get(&hub.user, hash).await, (200, content));
 }
 

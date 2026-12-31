@@ -15,6 +15,7 @@ use huxflux_machines::{Live, Timing, disconnect_all};
 use huxflux_notifications::{NotificationsService, Ways};
 use huxflux_placement::PlacementService;
 use huxflux_plugins::{NoLimits, Plugins, PluginsService};
+use huxflux_previews::{OnMachines, Previews, PreviewsService};
 use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
 use huxflux_remote::{Admitted, Remote};
@@ -85,6 +86,7 @@ impl Hub {
         let folder = settings.home.join("plugins");
         let timing = huxflux_plugins::Timing::default();
         let plugins = Plugins::new(store.clone(), folder, Arc::new(NoLimits), timing);
+        let live = Live::default();
         let parts = Parts {
             hosts: CodeHosts::default(),
             ways: Ways::default(),
@@ -93,7 +95,8 @@ impl Hub {
             plugins,
             remote,
             attempts,
-            live: Live::default(),
+            previews: Previews::new(Arc::new(OnMachines(live.clone()))),
+            live,
             views: Views::default(),
             copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
         };
@@ -193,6 +196,7 @@ impl Hub {
             parts: self.parts.clone(),
         };
         let projects = ProjectsService { store: self.store.clone() };
+        let previews = PreviewsService { store: self.store.clone(), previews: self.parts.previews.clone() };
         let usage = UsageService { store: self.store.clone() };
         let importer = ImporterService {
             store: self.store.clone(),
@@ -219,6 +223,7 @@ impl Hub {
             .with(callbacks)
             .with(notifications)
             .with(usage)
+            .with(previews)
             .with(importer)
             .with(sandboxes)
             .with(PluginsService(self.parts.plugins))

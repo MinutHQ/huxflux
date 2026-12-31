@@ -11,6 +11,7 @@ What runs on this computer because of Huxflux, and where it listens. The system 
 | `Reader::read` | Everything that was started here and still runs, with memory and ports |
 | `Reader::describe` | A name and command to show, with what looks like a secret replaced by `•••` |
 | `Reader::below`, `Reader::identity` | A process with all below it, and what tells it from a later one with the same number |
+| `Reader::server` | Where to connect to a port, if nothing but the given processes can answer there |
 | `stop` | Asks a process and all below it to end, then ends them by force |
 | `Root` | A process that the runner started itself, and what of it isn't worth showing |
 | `MARK` | The variable that everything started here inherits |

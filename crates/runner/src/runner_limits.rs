@@ -187,7 +187,7 @@ impl Tools {
         })?;
         let harness = adapter(&self.setup, harness).await?;
         let hosts = needs.hosts.clone();
-        let mut extra = Extra { hosts, back: limits.browser, ..Extra::default() };
+        let mut extra = Extra { hosts, back: true, ..Extra::default() };
         let mut environment = harness.environment.clone();
         for program in
             [Some(&harness.program), harness.uses.as_ref().and_then(|uses| environment.get(&uses.variable))]
@@ -288,7 +288,7 @@ impl Tools {
     ) -> Result<Option<Ready>> {
         let mut command = self.script(script.unwrap_or(ANY_SHELL))?;
         command.environment.extend(SURROUNDINGS.map(|(name, value)| (name.into(), value.into())));
-        self.restrict(limits, place, command, Extra { terminal: true, ..Extra::default() }).await
+        self.restrict(limits, place, command, Extra { terminal: true, back: true, ..Extra::default() }).await
     }
 
     fn script(&self, script: &str) -> Result<Command> {

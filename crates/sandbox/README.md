@@ -47,7 +47,7 @@ On Linux, [bubblewrap](https://github.com/containers/bubblewrap) starts [`hux`](
 
 A browser protects the computer from pages with a sandbox of its own, which needs namespaces. `Restricted::makes_sandboxes` leaves them open. This gives a program more of the kernel to attack, so only the process that runs a [browser for an agent](../pages) has it, never one with an agent in it.
 
-- **`localhost`** is another one in each restricted process. `Restricted::back` lets the runner connect to programs in there: `hux` inside connects out to a socket and waits for the number of a port. So the runner never opens a socket that the agent could have replaced. `Rules::localhost` says where the proxy of the browser leads to.
+- **`localhost`** is another one in each restricted process. `Restricted::back` lets the runner connect to programs in there, for the agent's browser and for a [preview](../previews) that the user opened: `hux` inside connects out to a socket and waits for the number of a port. So the runner never opens a socket that the agent could have replaced. `Rules::localhost` says where the proxy of the browser leads to.
 - **Ubuntu 24.04 and later** has a rule for bubblewrap that forbids this. The rule below allows it, for everything that uses bubblewrap. Put it in place of `/etc/apparmor.d/bwrap-userns-restrict`, and load it with `sudo apparmor_parser --replace`. Agents still can't make namespaces, because Huxflux closes them itself.
 
 ```

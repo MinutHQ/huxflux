@@ -34,7 +34,7 @@ use crate::{
 
 /// The proxy inside. Unusual ones, so that they don't get in the way of what an agent starts.
 pub const PROXY_PORT: u16 = 47128;
-pub(crate) const TOOLS_PORT: u16 = 47129;
+pub const TOOLS_PORT: u16 = 47129;
 
 /// Variables in which programs look for the certificates to trust. There is no name that all of them know.
 const TRUSTED: &str = include_str!("trusted.json");

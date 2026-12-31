@@ -38,6 +38,7 @@ huxflux-notifications.workspace = true
 huxflux-placement.workspace = true
 huxflux-policy.workspace = true
 huxflux-profiles.workspace = true
+huxflux-previews.workspace = true
 huxflux-projects.workspace = true
 huxflux-protocol.workspace = true
 huxflux-pulls.workspace = true

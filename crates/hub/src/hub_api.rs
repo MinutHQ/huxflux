@@ -10,6 +10,7 @@ use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Live, Timing};
 use huxflux_notifications::Ways;
 use huxflux_plugins::Plugins;
+use huxflux_previews::Previews;
 use huxflux_pulls::CodeHosts;
 use huxflux_remote::Remote;
 use huxflux_sandboxes::Kinds;
@@ -61,6 +62,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_agents::routes())
         .merge(huxflux_usage::routes())
         .merge(huxflux_workbench::routes())
+        .merge(huxflux_previews::routes())
         .merge(huxflux_artifacts::routes())
         .merge(huxflux_pulls::routes())
         .merge(huxflux_tasks::routes(huxflux_projects::may_start))
@@ -118,6 +120,8 @@ pub(crate) struct Parts {
     pub(crate) attempts: Arc<Attempts>,
     /// The machines that are connected.
     pub(crate) live: Live,
+    /// Servers in workspaces that are open in a browser.
+    pub(crate) previews: Previews,
     /// Artifacts that are open in a browser.
     pub(crate) views: Views,
     /// For what an import from the earlier version reads.
@@ -157,6 +161,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.remote))
         .layer(Extension(parts.attempts))
         .layer(Extension(parts.views))
+        .layer(Extension(parts.previews))
         .layer(Extension(parts.copies))
         .layer(Extension(Viewers::default()))
         .layer(Extension(parts.live))

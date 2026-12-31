@@ -2,11 +2,12 @@
 
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
-    CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CollectFiles, CommitWork, CommittedWork, FIND_FILES,
-    FindFiles, LEAVE_SCREEN, LIST_FOLDER, LIST_PROCESSES, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals,
-    LiveAnswer, LiveQuestion, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_TERMINAL,
-    RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, SAVE_WORK, STOP_PROCESS, StillRunning, TAKE_SCREEN,
-    TerminalPlace, USE_SCREEN, WATCH_SCREEN, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
+    CLOSE_STREAM, CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CONNECT_SERVER, CollectFiles, CommitWork,
+    CommittedWork, FIND_FILES, FIND_SERVER, FindFiles, LEAVE_SCREEN, LIST_FOLDER, LIST_PROCESSES,
+    LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer, LiveQuestion, OPEN_TERMINAL, PUSH_WORK,
+    PushedWork, READ_FILE, READ_STREAM, READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal,
+    SAVE_WORK, STOP_PROCESS, ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, USE_SCREEN,
+    WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -94,8 +95,6 @@ impl Runner {
                 let any = self.tools.remains.still_run(&terminals.waiting_shells().await).await?;
                 answer(StillRunning { any })
             }
-            LIST_PROCESSES => answer(self.tools.processes.list(content(kind, data)?).await?),
-            STOP_PROCESS => answer(self.tools.processes.stop(content(kind, data)?).await?),
             WATCH_SCREEN => answer(self.tools.screens.watch(content(kind, data)?).await?),
             TAKE_SCREEN => answer(self.tools.screens.take(content(kind, data)?)?),
             LEAVE_SCREEN => {
@@ -103,6 +102,30 @@ impl Runner {
                 Ok(Value::Null)
             }
             USE_SCREEN => answer(self.tools.screens.send(content(kind, data)?).await?),
+            _ => self.look_at_processes(kind, data).await,
+        }
+    }
+
+    async fn look_at_processes(&self, kind: &str, data: Value) -> Result<Value> {
+        let (processes, streams) = (&self.tools.processes, &self.tools.streams);
+        match kind {
+            LIST_PROCESSES => answer(processes.list(content(kind, data)?).await?),
+            STOP_PROCESS => answer(processes.stop(content(kind, data)?).await?),
+            FIND_SERVER => answer(processes.find_server(content(kind, data)?).await?),
+            CONNECT_SERVER => {
+                let server = processes.connect(content(kind, data)?).await?;
+                answer(streams.add(server)?)
+            }
+            READ_STREAM => {
+                let ServerStream { stream } = content(kind, data)?;
+                answer(streams.read(stream).await?)
+            }
+            WRITE_STREAM => answer(streams.write(content(kind, data)?).await?),
+            CLOSE_STREAM => {
+                let ServerStream { stream } = content(kind, data)?;
+                streams.close(stream);
+                Ok(Value::Null)
+            }
             _ => {
                 let text = format!("This runner is too old for \"{kind}\". Update it.");
                 Err(Error::invalid("unknown_question", text))

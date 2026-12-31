@@ -16,9 +16,9 @@ pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
 pub(crate) const SANDBOX_WAKING: &str = "sandbox_waking";
 
 /// A workspace that can be used now.
-pub(crate) struct Place {
+pub struct Place {
     pub(crate) id: WorkspaceId,
-    machine: MachineId,
+    pub machine: MachineId,
     /// What its agent can reach. Nothing if it has no agent.
     pub(crate) limits: Limits,
     live: Live,
@@ -27,7 +27,7 @@ pub(crate) struct Place {
 }
 
 impl Place {
-    pub(crate) async fn find(web: &Web, live: Live, caller: Caller, id: WorkspaceId) -> Result<Self> {
+    pub async fn find(web: &Web, live: Live, caller: Caller, id: WorkspaceId) -> Result<Self> {
         caller.require_user()?;
         let read = web.store.read(move |connection| {
             let found = workspace(connection, id)?
@@ -45,7 +45,7 @@ impl Place {
     }
 
     /// The user does something there, so it isn't paused. If it was, it starts, and this fails until it is ready.
-    pub(crate) async fn wake(&self, web: &Web) -> Result<()> {
+    pub async fn wake(&self, web: &Web) -> Result<()> {
         // First, because a pause that comes in between looks at this.
         self.note_use(web);
         if self.is_planned {

@@ -62,6 +62,7 @@ crates/
   agents/            Agents, conversations, turns
   usage/             Tokens, cost and usage limits, as far as harnesses report them
   workbench/         Files, terminals and the agent's browser, for the user
+  previews/          Servers in workspaces, shown in the user's browser
   artifacts/         Things agents make for people, stored or live. See 005.
   pulls/             Pull requests, reviews and checks, for any code host
   github/            GitHub, following the code host standard. Only the hub knows it.
@@ -90,7 +91,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-openartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← workbench ← artifacts ← pulls ← tasks ← projects ← connections ← importer ← github ← hub
+openartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← workbench ← previews ← artifacts ← pulls ← tasks ← projects ← connections ← importer ← github ← hub
 ```
 
 `runner`, `harness`, `vcs`, `git`, `watcher` and `live` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
@@ -489,22 +490,24 @@ Projects need nothing from the other two tracks. They meet when a project publis
 - **A setup script belongs to the repository and is written by the user.** It has the agent's limits. The user chooses whether the first message waits for it. A failed setup is shown and doesn't stop the agent, which can often repair it.
 - **The user commits, pushes and opens pull requests with buttons.** Agents get no tool for it and use their own programs. A commit takes everything that isn't ignored. It uses the user's name and sign-in for Git, but no hooks: an agent can have written those, and they would run outside of its limits. A push never replaces the work of others.
 - **What runs is read from the system,** not from what programs print. See [processes](../crates/processes/README.md).
-- **App preview is a proposal, not built yet.** See [below](#app-preview).
+- **App preview works on the user's computer and network.** The relay comes later. See [below](#app-preview).
 - **A terminal belongs to the user but has the agent's limits.** An agent can leave a script that does more when it runs outside of them. The user can choose a terminal without limits each time.
 
 **Not carried over:** Headroom, Wrapped, server icon generation and feedback. Voice belongs in the apps.
 
 ### App preview
 
-A proposal. A page that an agent wrote runs in the user's browser, so it is treated like a stranger's page.
+A page that an agent wrote runs in the user's browser, so it is treated like a stranger's page. The details and what apps must do are in [previews](../crates/previews/README.md).
 
-- **Its own origin, always.** Each preview gets its own address, never a path under the app's. Otherwise the page could read the app's storage and call the hub as the user. On the user's computer that is another port. Through the relay it is another domain with a random name for each preview.
-- **Nothing of the hub reaches it.** Opening a preview gives a link that works once and sets a cookie for only that address. The cookie, the hub's tokens and headers about them are removed before a request reaches the program.
-- **A way into the closed network.** A program with limits has no network, so nothing outside can reach its port. `hux` already runs in there and has a socket to the runner. It would also accept connections from the runner to one port that the user chose, and to nothing else.
-- **The user opens a port.** Huxflux can suggest those that programs listen on, but opens none by itself. It closes with the workspace.
-- **Live reload needs WebSockets,** which don't work through the relay today. So the first version is for the same computer or network, and the relay comes after that.
+- **Its own origin, always.** Each preview has a listener of its own, never a path under the app's. Otherwise the page could read the app's storage and call the hub as the user. On the hub's computer it also has a random name under `.localhost`, because browsers share cookies between ports.
+- **Nothing of the hub reaches it.** Opening a preview gives a link that works once and sets a cookie for only that address. The cookie, the hub's tokens and headers about the way are removed before a request reaches the program.
+- **Through the runner, always.** The hub asks for a connection as one of its live questions, and reads and writes it in parts. So it is the same for another machine, Docker and a cloud sandbox, and nothing new listens there. A part waits for everything else that the runner has to say.
+- **A way into the closed network.** A program with limits has no network of its own computer. `hux` already runs in there and connects to the port that the user chose, as it does for the agent's browser.
+- **A port is not enough.** Another program could take it. The machine checks for every connection that whoever listens was started by the same agent or terminal.
+- **The user opens a port.** Apps can offer those that programs listen on, but none opens by itself. It closes with the workspace, and when the hub restarts.
+- **Another device in the network** can use it only if the user opens it for the network. Then it listens at one private address, without encryption.
 
-Order: the way into the closed network with tests for what stays closed, then the separate address, then the relay.
+Next is the relay: a domain with a random name for each preview, and WebSockets through the relay.
 
 ### Token efficiency without a compression proxy
 

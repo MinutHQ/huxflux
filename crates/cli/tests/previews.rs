@@ -1,0 +1,217 @@
+//! A server in a workspace, as a browser sees it: a real hub, runner and server, and only HTTP in between.
+#![cfg(target_os = "linux")]
+
+use std::time::{Duration, Instant};
+
+use huxflux_testkit::Client;
+use reqwest::{Method, Response, header};
+use serde_json::{Value, json};
+use tokio::{
+    fs,
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpStream,
+    time::{sleep, timeout},
+};
+
+use crate::{
+    support::until,
+    workbench::{Bench, bench, running},
+};
+
+const SOON: Duration = Duration::from_secs(10);
+
+/// Says who asks, sends what is in a file, or lets the browser take over the connection.
+const SERVER: &str = r#"
+import http.server, sys
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.headers["Upgrade"]:
+            self.connection.sendall(b"HTTP/1.1 101 x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+            while data := self.connection.recv(1000):
+                self.connection.sendall(data)
+            self.close_connection = True
+            return
+        body = open("big", "rb").read() if self.path == "/big" else str(self.headers).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+"#;
+const BIG: usize = 32 * 1024 * 1024;
+
+pub(crate) struct Shown {
+    http: reqwest::Client,
+    preview: Value,
+    cookie: String,
+}
+
+impl Shown {
+    /// Browsers find these names by themselves. This looks at the same address.
+    fn at(preview: &Value) -> (String, String) {
+        let host = preview["origin"].as_str().unwrap().strip_prefix("http://").unwrap().to_owned();
+        (format!("http://127.0.0.1:{}", host.rsplit_once(':').unwrap().1), host)
+    }
+
+    pub(crate) async fn enter(opened: &Value) -> Self {
+        let (preview, http) =
+            (opened["preview"].clone(), reqwest::Client::builder().no_proxy().build().unwrap());
+        let (at, host) = Self::at(&preview);
+        let url = opened["link"]["url"].as_str().unwrap().replace(&format!("http://{host}"), &at);
+        let answer = http.get(url).header("host", host).send().await.unwrap();
+        assert_eq!(answer.status().as_u16(), 200);
+        let cookie = answer.headers()[header::SET_COOKIE].to_str().unwrap();
+        let cookie = cookie.split(';').next().unwrap().to_owned();
+        Self { http, preview, cookie }
+    }
+
+    async fn try_get(&self, path: &str) -> reqwest::Result<Response> {
+        let (at, host) = Self::at(&self.preview);
+        let request =
+            self.http.get(format!("{at}{path}")).header("host", host).header("cookie", &self.cookie);
+        request.header("sec-fetch-site", "same-origin").header("accept-encoding", "identity").send().await
+    }
+
+    pub(crate) async fn get(&self, path: &str) -> Response {
+        self.try_get(path).await.unwrap()
+    }
+
+    /// `false` once nothing listens there.
+    async fn is_open(&self) -> bool {
+        self.try_get("/").await.is_ok()
+    }
+
+    async fn until_closed(&self) {
+        let waiting = async {
+            while self.is_open().await {
+                sleep(Duration::from_millis(20)).await;
+            }
+        };
+        timeout(SOON, waiting).await.expect("it should close");
+    }
+}
+
+/// Starts the server in a terminal, as a user does, and says what to open.
+async fn serve(bench: &Bench) -> Value {
+    fs::write(bench.folder.join("server.py"), SERVER).await.unwrap();
+    fs::write(bench.folder.join("big"), vec![7; BIG]).await.unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let new = json!({ "size": { "columns": 80, "rows": 24 } });
+    let terminals = format!("{}/terminals", bench.path);
+    let id = bench.client.post(&terminals, &new).await["id"].as_str().unwrap().to_owned();
+    let text = format!("python3 server.py {port}\r");
+    bench.client.post(&format!("{terminals}/{id}/input"), &json!({ "text": text })).await;
+    let list = running(&bench.client, "", |list| list["processes"][0]["ports"][0]["port"] == port).await;
+    let shown = &list["processes"][0];
+    json!({ "workspace": shown["workspace"], "process": shown["id"], "port": port })
+}
+
+async fn open(client: &Client, wanted: &Value) -> Value {
+    client.post("/v1/previews", wanted).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_is_shown_until_its_workspace_goes_away() {
+    let bench = bench().await;
+    let wanted = serve(&bench).await;
+    let mut events = bench.client.follow("?topics=preview").await;
+    let opened = open(&bench.client, &wanted).await;
+    let shown = Shown::enter(&opened).await;
+    assert_eq!(bench.client.send(Method::GET, "/v1/previews", &Value::Null).await.1, json!([shown.preview]));
+    let port = &wanted["port"];
+    let seen = shown.get("/").await.text().await.unwrap();
+    assert!(seen.contains(&format!("host: localhost:{port}")), "{seen}");
+    assert!(!seen.to_lowercase().contains("huxflux"), "nothing of the hub: {seen}");
+    assert_eq!(shown.get("/big").await.bytes().await.unwrap().len(), BIG);
+
+    let (at, host) = Shown::at(&shown.preview);
+    let mut socket = TcpStream::connect(at.strip_prefix("http://").unwrap()).await.unwrap();
+    let ask = format!(
+        "GET / HTTP/1.1\r\nhost: {host}\r\norigin: http://{host}\r\ncookie: {}\r\nconnection: upgrade\r\nupgrade: websocket\r\n\r\n",
+        shown.cookie
+    );
+    socket.write_all(ask.as_bytes()).await.unwrap();
+    let mut heard = Vec::new();
+    while !heard.ends_with(b"\r\n\r\n") {
+        heard.push(timeout(SOON, socket.read_u8()).await.unwrap().unwrap());
+    }
+    assert!(heard.starts_with(b"HTTP/1.1 101"));
+    socket.write_all(b"reload").await.unwrap();
+    let mut echo = [0; 6];
+    timeout(SOON, socket.read_exact(&mut echo)).await.unwrap().unwrap();
+    assert_eq!(&echo, b"reload");
+
+    let discard = json!({ "discard_changes": true });
+    bench.client.post(&format!("{}/remove", bench.path), &discard).await;
+    shown.until_closed().await;
+    assert_eq!(
+        timeout(SOON, socket.read(&mut echo)).await.unwrap().unwrap_or(0),
+        0,
+        "open connections end too"
+    );
+    assert_eq!(bench.client.send(Method::GET, "/v1/previews", &Value::Null).await.1, json!([]));
+    for kind in ["preview.opened", "preview.closed"] {
+        let event = timeout(SOON, events.next()).await.unwrap().unwrap();
+        assert_eq!(event.kind, kind);
+        assert!(!event.data.to_string().contains("key="), "links are for the one who asked");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_an_app_opened_ends_with_the_access_of_the_app() {
+    let bench = bench().await;
+    let wanted = serve(&bench).await;
+    let code = bench.client.post("/v1/pairing-codes", &json!({ "device": "client" })).await["code"].take();
+    let nobody = Client::new(bench.client.url(), None);
+    let phone = nobody.post("/v1/clients/pair", &json!({ "code": code, "name": "phone" })).await;
+    let app = Client::new(bench.client.url(), Some(phone["token"].as_str().unwrap().into()));
+    let (theirs, own) = (open(&app, &wanted).await, open(&bench.client, &wanted).await);
+    assert_eq!(theirs["preview"], own["preview"]);
+    let (theirs, own) = (Shown::enter(&theirs).await, Shown::enter(&own).await);
+    assert_eq!(theirs.get("/").await.status().as_u16(), 200);
+
+    let path = format!("/v1/clients/{}", phone["id"].as_str().unwrap());
+    bench.client.send(Method::DELETE, &path, &Value::Null).await;
+    let waiting = async {
+        // Its open connections are cut, also in the middle of an answer.
+        while !theirs.try_get("/").await.is_ok_and(|answer| answer.status().as_u16() == 403) {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(SOON, waiting).await.unwrap();
+    assert_eq!(own.get("/").await.status().as_u16(), 200);
+
+    let id = own.preview["id"].as_str().unwrap();
+    let close =
+        async || bench.client.send(Method::DELETE, &format!("/v1/previews/{id}"), &Value::Null).await.0;
+    assert_eq!(close().await.as_u16(), 204);
+    assert_eq!(close().await.as_u16(), 404);
+    own.until_closed().await;
+    let refused = bench.client.refused(Method::POST, &format!("/v1/previews/{id}/links"), &json!({})).await;
+    assert_eq!(refused, (404, "preview_not_found".into()));
+    let mut wrong = wanted;
+    wrong["port"] = json!(9);
+    let refused = bench.client.refused(Method::POST, "/v1/previews", &wrong).await;
+    assert_eq!(refused, (404, "server_not_found".into()));
+    until(&bench.client, "/v1/agents", |agents| agents[0].is_object()).await;
+}
+
+/// `cargo nextest run --release -p huxflux-cli --run-ignored=only previews::cost`
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "only measures"]
+async fn cost() {
+    let bench = bench().await;
+    let wanted = serve(&bench).await;
+    let shown = Shown::enter(&open(&bench.client, &wanted).await).await;
+    let mut times = Vec::new();
+    for _ in 0..200 {
+        let start = Instant::now();
+        shown.get("/").await.bytes().await.unwrap();
+        times.push(start.elapsed());
+    }
+    times.sort();
+    let start = Instant::now();
+    shown.get("/big").await.bytes().await.unwrap();
+    let whole = start.elapsed();
+    panic!("a small file takes {:?} ({:?} at worst), {BIG} bytes take {whole:?}", times[100], times[199]);
+}

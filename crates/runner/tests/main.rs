@@ -27,6 +27,7 @@ mod processes;
 mod published;
 mod remains;
 mod rescue;
+mod servers;
 mod setup;
 mod support;
 mod terminals;

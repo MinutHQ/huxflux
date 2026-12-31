@@ -5,17 +5,32 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use huxflux_harness::Harnesses;
+use huxflux_harness::{Harness, Harnesses};
 use huxflux_kernel::{Error, Result};
 use serde_json::Value;
 
-use crate::runner_commands::{Setup, lock};
+use crate::runner_commands::{Setup, Tools, lock};
 
 pub(crate) struct AddedHarnesses {
     own: Harnesses,
     /// Added ones are kept here, so that they can be used without the hub.
     file: PathBuf,
     all: Mutex<Arc<Harnesses>>,
+}
+
+impl Tools {
+    /// Looked up each time, so an agent installed a moment ago can be used.
+    pub(crate) async fn harness(&self, name: &str) -> Result<Harness> {
+        let harnesses = self.harnesses.all();
+        let harness = harnesses.named(name)?;
+        let mut ready = harness.installed(&self.setup.path).await?.ok_or_else(|| {
+            let how = harness.install.as_ref().map(|command| format!(" Run `{command}` there."));
+            let text = format!("Install {} on its machine first.{}", harness.title, how.unwrap_or_default());
+            Error::not_found("harness_missing", text)
+        })?;
+        ready.environment.extend(self.setup.share_logins([harness].into_iter()).await?);
+        Ok(ready)
+    }
 }
 
 impl AddedHarnesses {

@@ -1,8 +1,9 @@
 //! The list of listening sockets, as Linux writes it.
 
 use std::{
+    collections::HashSet,
     io::{self, BufRead},
-    net::{IpAddr, Ipv4Addr, Ipv6Addr},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -10,6 +11,33 @@ pub(crate) struct Socket {
     pub(crate) address: IpAddr,
     pub(crate) port: u16,
     pub(crate) inode: u64,
+}
+
+/// Where to connect, and which socket answers there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Way {
+    pub address: SocketAddr,
+    pub socket: u64,
+}
+
+/// A way to one of `ours` at this port. None if something else could answer there instead.
+pub(crate) fn way_to(sockets: &[Socket], port: u16, ours: &HashSet<u64>) -> Option<Way> {
+    let at_port = || sockets.iter().filter(|socket| socket.port == port);
+    at_port().filter(|socket| ours.contains(&socket.inode)).find_map(|own| {
+        let address = match own.address {
+            IpAddr::V4(any) if any.is_unspecified() => Ipv4Addr::LOCALHOST.into(),
+            IpAddr::V6(any) if any.is_unspecified() => Ipv6Addr::LOCALHOST.into(),
+            exact => exact,
+        };
+        let can_answer = |socket: &&Socket| match socket.address {
+            IpAddr::V4(any) if any.is_unspecified() => address.is_ipv4(),
+            // It can take connections of both kinds.
+            IpAddr::V6(any) if any.is_unspecified() => true,
+            exact => exact == address,
+        };
+        let is_ours = at_port().filter(can_answer).all(|socket| ours.contains(&socket.inode));
+        is_ours.then(|| Way { address: SocketAddr::new(address, port), socket: own.inode })
+    })
 }
 
 const LISTENING: &str = "0A";
@@ -48,6 +76,32 @@ mod tests {
 
     const HEAD: &str =
         "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";
+
+    #[test]
+    fn only_a_port_where_nothing_else_can_answer_is_a_way() {
+        let way = |all: &[(&str, u64)], ours: &[u64]| {
+            let sockets: Vec<_> = all
+                .iter()
+                .map(|(address, inode)| Socket { address: address.parse().unwrap(), port: 80, inode: *inode })
+                .collect();
+            let found = way_to(&sockets, 80, &ours.iter().copied().collect());
+            assert_eq!(way_to(&sockets, 81, &ours.iter().copied().collect()), None);
+            found.map(|way| (way.address.to_string(), way.socket))
+        };
+        assert_eq!(way(&[("0.0.0.0", 1)], &[1]), Some(("127.0.0.1:80".into(), 1)));
+        assert_eq!(way(&[("::", 1)], &[1]), Some(("[::1]:80".into(), 1)));
+        assert_eq!(way(&[("10.0.0.1", 1)], &[1]), Some(("10.0.0.1:80".into(), 1)));
+        assert_eq!(way(&[("127.0.0.1", 9), ("::1", 1)], &[1]), Some(("[::1]:80".into(), 1)));
+        assert_eq!(way(&[("0.0.0.0", 1), ("0.0.0.0", 2)], &[1, 2]), Some(("127.0.0.1:80".into(), 1)));
+        for taken in [
+            &[("127.0.0.1", 9)][..],
+            &[("0.0.0.0", 1), ("127.0.0.1", 9)],
+            &[("127.0.0.1", 1), ("::", 9)],
+            &[("0.0.0.0", 1), ("0.0.0.0", 9)],
+        ] {
+            assert_eq!(way(taken, &[1]), None, "{taken:?}");
+        }
+    }
 
     #[test]
     fn sockets_that_listen_are_read_and_connections_are_not() {

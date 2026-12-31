@@ -8,16 +8,16 @@ use reqwest::Method;
 use serde_json::{Value, json};
 use tokio::process::Child;
 
-struct Bench {
+pub(crate) struct Bench {
     _computer: Computer,
     _hub: Child,
     runner: Child,
-    client: Client,
-    path: String,
-    folder: std::path::PathBuf,
+    pub(crate) client: Client,
+    pub(crate) path: String,
+    pub(crate) folder: std::path::PathBuf,
 }
 
-async fn bench() -> Bench {
+pub(crate) async fn bench() -> Bench {
     let computer = Computer::new().await;
     let hub = computer.start(&["hub"]).await;
     let runner = computer.start(&["runner"]).await;
@@ -192,7 +192,7 @@ async fn the_user_commits_and_pushes_the_work() {
 }
 
 /// Not a part of what events describe, so an app can only ask again.
-async fn running(client: &Client, which: &str, wanted: impl Fn(&Value) -> bool) -> Value {
+pub(crate) async fn running(client: &Client, which: &str, wanted: impl Fn(&Value) -> bool) -> Value {
     for _ in 0..1000 {
         let (_, list) = client.send(Method::GET, &format!("/v1/processes{which}"), &Value::Null).await;
         if wanted(&list) {

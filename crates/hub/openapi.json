@@ -3512,6 +3512,150 @@
         }
       }
     },
+    "/v1/previews": {
+      "get": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "List the previews that are open. `preview.opened` and `preview.closed` say when that changes.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Preview"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "Open a port of a running process for a browser. It gets an address of its own, and the link lets one browser in.",
+        "description": "Stays open while the server restarts. Opening the same port again gives another link to the same preview.",
+        "operationId": "open",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPreview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/previews/{id}": {
+      "delete": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "Close a preview for everybody. The server goes on.",
+        "operationId": "close",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PreviewId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/previews/{id}/links": {
+      "post": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "Get another link to a preview, for one more browser.",
+        "operationId": "link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PreviewId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewLink"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/processes": {
       "get": {
         "tags": [
@@ -10975,6 +11119,40 @@
           }
         }
       },
+      "NewPreview": {
+        "type": "object",
+        "required": [
+          "workspace",
+          "process",
+          "port"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `network`: the hub's address in a private network, if it has several. Such as the one the app itself uses.",
+            "example": "192.168.1.20"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "description": "One where it listens.",
+            "minimum": 0
+          },
+          "process": {
+            "type": "string",
+            "description": "The `id` of a running process, from the list of processes."
+          },
+          "reach": {
+            "$ref": "#/components/schemas/PreviewReach"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          }
+        }
+      },
       "NewProject": {
         "type": "object",
         "required": [
@@ -11483,6 +11661,21 @@
           },
           "version": {
             "$ref": "#/components/schemas/VersionId"
+          }
+        }
+      },
+      "OpenedPreview": {
+        "type": "object",
+        "required": [
+          "preview",
+          "link"
+        ],
+        "properties": {
+          "link": {
+            "$ref": "#/components/schemas/PreviewLink"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/Preview"
           }
         }
       },
@@ -12234,61 +12427,79 @@
       },
       "Preview": {
         "type": "object",
-        "description": "What an import would do now. Nothing has changed yet.",
+        "description": "Closed when the user closes it, when its workspace goes away, and when the hub restarts.",
         "required": [
-          "new",
-          "already",
-          "messages",
-          "stay",
-          "move_out",
-          "left_out",
-          "again",
-          "odd"
+          "id",
+          "workspace",
+          "machine",
+          "name",
+          "port",
+          "reach",
+          "origin",
+          "opened_at_ms"
         ],
         "properties": {
-          "again": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "What the user has to enter again. Never has a value."
+          "id": {
+            "$ref": "#/components/schemas/PreviewId"
           },
-          "already": {
-            "$ref": "#/components/schemas/Counts",
-            "description": "What an earlier import made. It is left as it is now."
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
           },
-          "left_out": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeftOut"
-            }
+          "name": {
+            "type": "string",
+            "description": "Of the server that was opened."
           },
-          "messages": {
+          "opened_at_ms": {
             "type": "integer",
-            "format": "int64",
-            "description": "In all conversations that are new.",
+            "format": "int64"
+          },
+          "origin": {
+            "type": "string",
+            "description": "Where it is. It shows nothing without a link.",
+            "example": "http://p3f8a1c22b.localhost:49213"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
             "minimum": 0
           },
-          "move_out": {
-            "type": "integer",
-            "description": "So many get a folder of their own with their first message. They start with the work that was saved on their\nbranch.",
-            "minimum": 0
+          "reach": {
+            "$ref": "#/components/schemas/PreviewReach"
           },
-          "new": {
-            "$ref": "#/components/schemas/Counts"
-          },
-          "odd": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Odd"
-            }
-          },
-          "stay": {
-            "type": "integer",
-            "description": "So many new conversations go on in the folder that they have.",
-            "minimum": 0
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId"
           }
         }
+      },
+      "PreviewId": {
+        "type": "string",
+        "pattern": "^prv_[0-9a-f]{32}$"
+      },
+      "PreviewLink": {
+        "type": "object",
+        "description": "Lets one browser in.",
+        "required": [
+          "url",
+          "expires_at_ms"
+        ],
+        "properties": {
+          "expires_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "url": {
+            "type": "string",
+            "description": "Works once. Whoever opens it can use the preview until it closes."
+          }
+        }
+      },
+      "PreviewReach": {
+        "type": "string",
+        "description": "Who can use a preview, besides having a link to it.",
+        "enum": [
+          "this_computer",
+          "network"
+        ]
       },
       "Problem": {
         "type": "object",

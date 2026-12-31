@@ -2,8 +2,8 @@ use std::{collections::VecDeque, time::Duration};
 
 use huxflux_kernel::Result;
 use huxflux_protocol::{
-    Failure, Hello, HubMessage, LiveAnswer, LiveQuestion, PROTOCOL_VERSION, RunnerEvent, RunnerMessage,
-    WATCH_SCREEN,
+    Failure, Hello, HubMessage, LiveAnswer, LiveQuestion, PROTOCOL_VERSION, READ_STREAM, RunnerEvent,
+    RunnerMessage, WATCH_SCREEN,
 };
 use tokio::{
     sync::mpsc,
@@ -50,7 +50,7 @@ struct Outbox {
     must_pong: bool,
     answers: VecDeque<LiveAnswer>,
     events: VecDeque<RunnerEvent>,
-    /// Large, and out of date soon. The work of agents never waits for them.
+    /// Also parts of what a preview shows. Large, and the work of agents never waits for them.
     pictures: VecDeque<LiveAnswer>,
     /// The newest event that was sent on this connection.
     sent: u64,
@@ -93,7 +93,8 @@ struct Answered {
 impl Questions {
     fn ask(&mut self, runner: &Runner, question: LiveQuestion, outbox: &mut Outbox) {
         if self.0.len() + outbox.waiting_answers() < QUESTIONS_AT_ONCE {
-            let (runner, is_picture) = (runner.clone(), question.kind == WATCH_SCREEN);
+            let (runner, is_picture) =
+                (runner.clone(), [WATCH_SCREEN, READ_STREAM].contains(&question.kind.as_str()));
             self.0.spawn(async move { Answered { answer: runner.answer(question).await, is_picture } });
             return;
         }
@@ -129,6 +130,8 @@ impl Runner {
         self.buffer().add(Write::Running).await?;
         self.report_abilities().await?;
 
+        // Nobody can ask for them on another connection.
+        let _streams = self.tools.streams.until_disconnected();
         let mut questions = Questions::default();
         let mut last_heard = Instant::now();
         loop {

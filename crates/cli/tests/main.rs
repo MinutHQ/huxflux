@@ -21,6 +21,7 @@ mod limits;
 mod modal;
 mod plugins;
 mod plugins_add;
+mod previews;
 mod projects;
 mod remote;
 mod restarts;

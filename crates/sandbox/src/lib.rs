@@ -19,6 +19,6 @@ pub use sandbox_credentials::Credential;
 pub use sandbox_door::Stream;
 pub use sandbox_exit::Exit;
 pub use sandbox_places::{Instead, Locked, Places, Protected, chosen_folder};
-pub use sandbox_process::{PROXY_PORT, Ready, Restricted, Tool};
+pub use sandbox_process::{PROXY_PORT, Ready, Restricted, TOOLS_PORT, Tool};
 pub use sandbox_rules::Rules;
 pub use sandbox_tools::ToolsAddress;

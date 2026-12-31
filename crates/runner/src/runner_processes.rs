@@ -15,6 +15,7 @@ use huxflux_processes::{Described, Hidden, Identity, MARK, Program, Reach, Reade
 use huxflux_protocol::{
     ListProcesses, OpenPort, PortReach, RunningProcess, StartedBy, StopProcess, WORKSPACE_PROCESSES,
 };
+use huxflux_sandbox::Back;
 use tokio::{
     sync::Notify,
     task::spawn_blocking,
@@ -36,18 +37,18 @@ const RESTLESS: Duration = Duration::from_secs(10);
 /// How long an idle agent waits at least and at most before it asks again whether its server still listens.
 pub(crate) const LOOK_AGAIN: (Duration, Duration) = (Duration::from_secs(1), Duration::from_mins(1));
 /// To end by itself.
-const PATIENCE: Duration = Duration::from_secs(5);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
 /// What `sandbox` puts around a program with limits.
 const AROUND_LIMITED: usize = 3;
 
 const NOT_SUPPORTED: &str = "not_supported";
 
 pub(crate) struct Processes {
-    inner: Arc<Inner>,
+    pub(crate) inner: Arc<Inner>,
     _end: DropGuard,
 }
 
-struct Inner {
+pub(crate) struct Inner {
     /// Marks begin with it, because another Huxflux can run on this computer.
     prefix: String,
     /// The machine is a sandbox, so nothing outside can connect.
@@ -73,6 +74,8 @@ struct Place {
     hidden: Hidden,
     is_busy: bool,
     has_ended: bool,
+    /// The way to its ports, if it has limits.
+    back: Option<Back>,
 }
 
 /// Something that was started. It counts as open until this is dropped.
@@ -85,10 +88,10 @@ pub(crate) struct Started {
     pub(crate) process: Arc<AtomicU32>,
 }
 
-struct Found {
-    starter: Starter,
-    program: Program,
-    described: Option<Described>,
+pub(crate) struct Found {
+    pub(crate) starter: Starter,
+    pub(crate) program: Program,
+    pub(crate) described: Option<Described>,
 }
 
 impl Processes {
@@ -122,6 +125,7 @@ impl Processes {
             hidden,
             is_busy: false,
             has_ended: false,
+            back: None,
         };
         let mut places = lock(&self.inner.places);
         places.newest += 1;
@@ -222,6 +226,11 @@ impl Started {
         self.inner.news.notify_one();
     }
 
+    /// Its limits close its ports to everything else.
+    pub(crate) fn reached_by(&self, back: Option<Back>) {
+        self.change(|place| place.back = back);
+    }
+
     pub(crate) fn rests(&self) {
         self.change(|place| place.is_busy = false);
         self.inner.news.notify_one();
@@ -241,7 +250,7 @@ impl Drop for Started {
 }
 
 impl Inner {
-    async fn read(self: &Arc<Self>, describe: bool) -> Result<Vec<Found>> {
+    pub(crate) async fn read(self: &Arc<Self>, describe: bool) -> Result<Vec<Found>> {
         // One at a time, because it remembers what it has read.
         let mut reader = Arc::clone(&self.reader).lock_owned().await;
         let inner = Arc::clone(self);
@@ -261,6 +270,15 @@ impl Inner {
             }
             _ => error.into(),
         })
+    }
+
+    /// To what this starter runs with limits. Newest first.
+    pub(crate) fn ways_back(&self, starter: Starter) -> Vec<Back> {
+        let places = lock(&self.places);
+        let is_open = |(_, place): &(&u64, &Place)| place.starter == starter && !place.has_ended;
+        let mut open: Vec<_> = places.all.iter().filter(is_open).collect();
+        open.sort_by_key(|(number, _)| std::cmp::Reverse(**number));
+        open.into_iter().filter_map(|(_, place)| place.back.clone()).collect()
     }
 
     fn roots(&self) -> Vec<Root> {
@@ -352,6 +370,6 @@ async fn watch(inner: Arc<Inner>, buffer: Buffer) {
     }
 }
 
-fn name_of(process: Identity) -> String {
+pub(crate) fn name_of(process: Identity) -> String {
     format!("{:x}-{:x}", process.started, process.pid)
 }

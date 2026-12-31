@@ -12,6 +12,8 @@ mod workbench_terminals;
 use huxflux_web::Web;
 use utoipa_axum::router::OpenApiRouter;
 
+pub use workbench_place::Place;
+
 /// These need an `Extension` with the hub's `Live`.
 pub fn routes() -> OpenApiRouter<Web> {
     workbench_browser::routes()

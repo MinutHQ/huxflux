@@ -82,6 +82,7 @@ impl Program {
         harness.environment.extend([started.mark.clone()].map(|(name, value)| (name.into(), value)));
         let (mut launch, mut connections) = (None, None);
         if let Some(limited) = tools.limit_harness(&harness, &start.limits, place, server.clone()).await? {
+            started.reached_by(limited.keep.back.clone());
             if let (Some(pages), Some(back)) = (&pages, &limited.keep.back) {
                 pages.lead_to(back.clone());
             }

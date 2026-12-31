@@ -8,6 +8,7 @@ mod processes_words;
 
 pub use processes_model::{Hidden, Identity, Port, Program, Reach, Root};
 pub use processes_reader::{Described, Reader};
+pub use processes_sockets::Way;
 pub use processes_stop::stop;
 
 /// Every program inherits it, so one that was cut loose from who started it is still found. It gives no rights.

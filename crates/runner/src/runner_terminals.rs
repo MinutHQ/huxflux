@@ -116,6 +116,7 @@ impl Terminals {
         let who = if is_setup { Who::Setup(id) } else { Who::Terminal(id) };
         let started = self.tools.processes.starting(Starter { workspace, who }, is_limited);
         command.env(started.mark.0, &started.mark.1);
+        started.reached_by(limited.as_ref().and_then(|ready| ready.back.clone()));
         let session = Session::start(command, size, limited, started)?;
         let name = shell.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let open = Open {

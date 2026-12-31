@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::Context;
-use huxflux_harness::{Harness, Harnesses};
+use huxflux_harness::Harnesses;
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES,
@@ -32,6 +32,7 @@ use crate::{
     runner_processes::Processes,
     runner_remains::Remains,
     runner_shots::Shots,
+    runner_streams::Streams,
     runner_systems::built_in,
     runner_terminals::Terminals,
     runner_work::Work,
@@ -132,6 +133,7 @@ pub(crate) struct Tools {
     pub(crate) shots: Shots,
     pub(crate) processes: Processes,
     pub(crate) remains: Remains,
+    pub(crate) streams: Streams,
     /// Commands whose result is not saved yet.
     working_on: Mutex<HashSet<CommandId>>,
 }
@@ -156,19 +158,6 @@ impl Tools {
         self.buffer.ask(|_| Ok(())).await?;
         lock(&self.working_on).remove(&command);
         Ok(())
-    }
-
-    /// Looked up each time, so an agent installed a moment ago can be used.
-    pub(crate) async fn harness(&self, name: &str) -> Result<Harness> {
-        let harnesses = self.harnesses.all();
-        let harness = harnesses.named(name)?;
-        let mut ready = harness.installed(&self.setup.path).await?.ok_or_else(|| {
-            let how = harness.install.as_ref().map(|command| format!(" Run `{command}` there."));
-            let text = format!("Install {} on its machine first.{}", harness.title, how.unwrap_or_default());
-            Error::not_found("harness_missing", text)
-        })?;
-        ready.environment.extend(self.setup.share_logins([harness].into_iter()).await?);
-        Ok(ready)
     }
 }
 
@@ -209,6 +198,7 @@ impl Runner {
             screens: huxflux_live::Screens::default(),
             shots: Shots::default(),
             remains,
+            streams: Streams::default(),
             working_on: Mutex::default(),
         });
         let runner = Self {

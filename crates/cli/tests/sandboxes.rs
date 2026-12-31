@@ -7,7 +7,11 @@ use std::{
     process::Stdio,
 };
 
-use crate::support::{Computer, say, transcript, until, write_settings};
+use crate::{
+    previews::Shown,
+    support::{Computer, say, transcript, until, write_settings},
+    workbench::running,
+};
 use huxflux_testkit::{
     Client,
     fake_agent::{ARGUMENTS, SWITCH},
@@ -254,4 +258,20 @@ async fn a_server_in_a_container_is_found_and_stopped() {
     let one = format!("/v1/workspaces/{workspace}/processes/{id}");
     assert_eq!(boxed.client.send(Method::DELETE, &one, &Value::Null).await.0.as_u16(), 204);
     assert_eq!(look().await, json!({ "processes": [], "missing": [] }));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs Docker"]
+async fn a_server_in_a_container_can_be_looked_at() {
+    let boxed = Boxed::new(1).await;
+    // The image has Perl, but no program that serves files.
+    let server = "use IO::Socket::INET; $s=IO::Socket::INET->new(Listen=>5,LocalAddr=>\"127.0.0.1:3000\"); \
+                  while($c=$s->accept){while(<$c>){last if length($_)<3} \
+                  print $c \"HTTP/1.0 200 OK\\r\\n\\r\\nfrom the box\"; close $c}";
+    boxed.run(&format!("shell perl -e '{server}' >/dev/null 2>&1 &")).await;
+    let list = running(&boxed.client, "", |list| list["processes"][0]["ports"][0]["port"] == 3000).await;
+    let one = &list["processes"][0];
+    let wanted = json!({ "workspace": one["workspace"], "process": one["id"], "port": 3000 });
+    let shown = Shown::enter(&boxed.client.post("/v1/previews", &wanted).await).await;
+    assert_eq!(shown.get("/").await.text().await.unwrap(), "from the box");
 }

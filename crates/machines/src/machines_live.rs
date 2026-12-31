@@ -19,12 +19,14 @@ use tokio::{
 const QUEUE: usize = 64;
 
 /// What machines answer with, so that clients get the same codes from every version of the runner.
-const FAILURES: [(ErrorKind, &str); 35] = [
+const FAILURES: [(ErrorKind, &str); 38] = [
     (ErrorKind::NotFound, "file_missing"),
     (ErrorKind::NotFound, "no_workspace"),
     (ErrorKind::NotFound, "workspace_missing"),
     (ErrorKind::NotFound, "terminal_not_found"),
     (ErrorKind::NotFound, "process_not_found"),
+    (ErrorKind::NotFound, "server_not_found"),
+    (ErrorKind::NotFound, "stream_closed"),
     (ErrorKind::Denied, "outside_workspace"),
     (ErrorKind::Denied, "hidden_file"),
     (ErrorKind::Denied, "linked_file"),
@@ -55,6 +57,7 @@ const FAILURES: [(ErrorKind, &str); 35] = [
     (ErrorKind::Limited, "too_many_viewers"),
     (ErrorKind::Limited, "too_many_terminals"),
     (ErrorKind::Limited, "too_many_questions"),
+    (ErrorKind::Limited, "too_many_streams"),
 ];
 
 /// The machines that are connected now. Copies are the same list.

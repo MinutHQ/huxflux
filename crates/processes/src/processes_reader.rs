@@ -41,6 +41,10 @@ impl Reader {
         Err(io::ErrorKind::Unsupported.into())
     }
 
+    pub fn server(_: u16, _: &[Identity]) -> io::Result<Option<crate::Way>> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
     pub fn identity(_: u32) -> Option<Identity> {
         None
     }
@@ -65,7 +69,7 @@ mod linux {
     use crate::{
         MARK,
         processes_model::{Owner, Port, Process, Processes, Reach, owners, programs, reach},
-        processes_sockets::{Socket, listening},
+        processes_sockets::{Socket, Way, listening, way_to},
         processes_words::{described, is_only_a_shell},
     };
 
@@ -162,6 +166,19 @@ mod linux {
             let mut members = HashSet::from([top]);
             family(&mut members)?;
             Ok(members)
+        }
+
+        /// How to reach one of these processes at a port of this computer. None if it isn't surely one of them.
+        pub fn server(port: u16, members: &[Identity]) -> io::Result<Option<Way>> {
+            let table = |file: &str| Some(listening(BufReader::new(fs::File::open(file).ok()?)));
+            let mut sockets = table("/proc/self/net/tcp").ok_or(io::ErrorKind::Unsupported)??;
+            sockets.extend(table("/proc/self/net/tcp6").transpose()?.unwrap_or_default());
+            let held = |id: &Identity| {
+                // Looked at before the check, because a later process could have the same number.
+                let sockets = open_sockets(id.pid);
+                is_alive(*id).then_some(sockets)
+            };
+            Ok(way_to(&sockets, port, &members.iter().filter_map(held).flatten().collect()))
         }
 
         /// `None` if there is no such process.

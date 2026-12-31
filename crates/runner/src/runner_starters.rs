@@ -30,11 +30,17 @@ pub(crate) enum Who {
 
 impl fmt::Display for Starter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let workspace = self.workspace;
-        match self.who {
-            Who::Agent(id) => write!(formatter, "{workspace}/agent/{id}"),
-            Who::Terminal(id) => write!(formatter, "{workspace}/terminal/{id}"),
-            Who::Setup(id) => write!(formatter, "{workspace}/setup/{id}"),
+        write!(formatter, "{}/{}", self.workspace, self.who)
+    }
+}
+
+/// Without the workspace, which everybody who may use it knows.
+impl fmt::Display for Who {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Agent(id) => write!(formatter, "agent/{id}"),
+            Self::Terminal(id) => write!(formatter, "terminal/{id}"),
+            Self::Setup(id) => write!(formatter, "setup/{id}"),
         }
     }
 }

@@ -19,31 +19,31 @@ use crate::{
 };
 
 /// Nothing in these tests may depend on a port that is taken here.
-fn free_port() -> u16 {
+pub(crate) fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
-fn server(port: u16) -> String {
+pub(crate) fn server(port: u16) -> String {
     format!("python3 -u -m http.server {port} --bind 127.0.0.1")
 }
 
-fn in_background(command: &str) -> String {
+pub(crate) fn in_background(command: &str) -> String {
     format!("shell {command} >/dev/null 2>&1 &")
 }
 
-struct Place {
-    machine: Machine,
+pub(crate) struct Place {
+    pub(crate) machine: Machine,
 }
 
 impl Place {
     /// Its agents have the limits of a restricted process, or none.
-    async fn new(isolation: Isolation, change: impl FnOnce(&mut Setup)) -> Self {
+    pub(crate) async fn new(isolation: Isolation, change: impl FnOnce(&mut Setup)) -> Self {
         let machine = limited(change).await;
         limit(&machine.hub, isolation).await;
         Self { machine }
     }
 
-    async fn ask<T: serde::de::DeserializeOwned>(
+    pub(crate) async fn ask<T: serde::de::DeserializeOwned>(
         &self,
         kind: &'static str,
         content: &(impl serde::Serialize + Sync),
@@ -51,16 +51,20 @@ impl Place {
         self.machine.hub.live.ask(self.machine.id, kind, content, SOON).await
     }
 
-    async fn all(&self) -> Vec<RunningProcess> {
+    pub(crate) async fn all(&self) -> Vec<RunningProcess> {
         self.ask(LIST_PROCESSES, &ListProcesses::default()).await.unwrap()
     }
 
-    async fn of(&self, agent: AgentId) -> Vec<RunningProcess> {
+    pub(crate) async fn of(&self, agent: AgentId) -> Vec<RunningProcess> {
         let workspace = Some(self.workspace(agent).await);
         self.ask(LIST_PROCESSES, &ListProcesses { workspace }).await.unwrap()
     }
 
-    async fn until(&self, agent: AgentId, wanted: impl Fn(&[RunningProcess]) -> bool) -> Vec<RunningProcess> {
+    pub(crate) async fn until(
+        &self,
+        agent: AgentId,
+        wanted: impl Fn(&[RunningProcess]) -> bool,
+    ) -> Vec<RunningProcess> {
         let mut last = Vec::new();
         let waiting = async {
             loop {
@@ -76,21 +80,21 @@ impl Place {
         last
     }
 
-    async fn until_serving(&self, agent: AgentId, port: u16) -> RunningProcess {
+    pub(crate) async fn until_serving(&self, agent: AgentId, port: u16) -> RunningProcess {
         let is_there = |found: &[RunningProcess]| found.iter().any(|one| serves(one, port));
         let found = self.until(agent, is_there).await;
         found.into_iter().find(|one| serves(one, port)).unwrap()
     }
 
-    async fn stop(&self, workspace: WorkspaceId, process: &RunningProcess) -> Result<()> {
+    pub(crate) async fn stop(&self, workspace: WorkspaceId, process: &RunningProcess) -> Result<()> {
         self.ask(STOP_PROCESS, &StopProcess { workspace, process: process.id.clone() }).await
     }
 
-    async fn workspace(&self, agent: AgentId) -> WorkspaceId {
+    pub(crate) async fn workspace(&self, agent: AgentId) -> WorkspaceId {
         workspace_of(&self.machine, agent).await.id
     }
 
-    async fn terminal(&self, agent: AgentId, limits: Limits, text: &str) -> TerminalPlace {
+    pub(crate) async fn terminal(&self, agent: AgentId, limits: Limits, text: &str) -> TerminalPlace {
         let workspace = wait_while(&self.machine, agent, WorkspaceState::Preparing).await.id;
         let id = TerminalId::generate();
         let size = TerminalSize { columns: 80, rows: 24 };

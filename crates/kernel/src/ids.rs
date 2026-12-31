@@ -92,6 +92,8 @@ ids! {
     GrantId = "grt";
     /// A named set of limits for agents.
     ProfileId = "prf";
+    /// A server in a workspace that the user looks at in a browser.
+    PreviewId = "prv";
     /// The user's access to a service, which agents use without seeing it.
     CredentialId = "crd";
     MachineId = "mch";

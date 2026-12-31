@@ -46,7 +46,7 @@ export class MemoryStore implements ArtifactStore {
     )
   }
 
-  /** What an app does in its own sharing dialog. `agents` is for those of other systems. */
+  /** What an app does in its own sharing dialog. `agents` is for those of other systems, also of the owner. */
   share(artifactId: string, personId: string, can: Action[], agents: Action[] = []): void {
     this.#artifacts.get(artifactId)?.shares.set(personId, { can, agents })
   }

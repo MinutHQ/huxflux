@@ -12,7 +12,7 @@ const SAFE = {
   "referrer-policy": "no-referrer",
 }
 
-const STATUS: Record<ErrorCode, number> = {
+export const STATUS: Record<ErrorCode, number> = {
   invalid: 400,
   not_signed_in: 401,
   not_allowed: 403,
@@ -21,6 +21,7 @@ const STATUS: Record<ErrorCode, number> = {
   missing_files: 409,
   gone: 410,
   too_large: 413,
+  invalid_range: 416,
   rate_limited: 429,
   internal: 500,
 }
@@ -83,8 +84,11 @@ export async function fileAnswer(request: Request, file: OpenFile): Promise<Resp
   const range = condition === null || condition === tag ? request.headers.get("range") : null
   const part = partOf(range, file.size)
   if (part === "outside") {
-    headers.set("content-range", `bytes */${file.size}`)
-    return new Response(null, { status: 416, headers })
+    const refusal = { status: STATUS.invalid_range, code: "invalid_range", detail: `The file has ${file.size} bytes.` }
+    return json(refusal, refusal.status, {
+      "content-type": "application/problem+json",
+      "content-range": `bytes */${file.size}`,
+    })
   }
   headers.set("content-length", String(part ? part.length : file.size))
   if (part) headers.set("content-range", `bytes ${part.offset}-${part.offset + part.length - 1}/${file.size}`)

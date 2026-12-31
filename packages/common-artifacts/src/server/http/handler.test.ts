@@ -79,7 +79,7 @@ describe("a push from another system", () => {
     const made = await create()
     expect(made).toEqual({
       id: made.id, space: "team", title: "1", kind: "file", current: sha256(new TextEncoder().encode(manifestOf("1"))),
-      updatedAt: "2027-01-04T09:30:00.000Z", access: { can: all, agents: all, visibleTo: "private" },
+      updatedAt: "2027-01-04T09:30:00.000Z", access: { can: all, agents: ["read", "write"], visibleTo: "private" },
       updatedBy: { person: { id: made.me, name: "Ada" } }, owner: { id: made.me, name: "Ada" }, me: made.me,
       url: `https://memory.example/a/${made.id}`,
     })
@@ -250,7 +250,7 @@ describe("answers", () => {
     expect(await part({ range: "bytes=1-2" })).toEqual([206, "bytes 1-2/5", "el"])
     expect(await part({ range: "bytes=1-2", "if-range": etag })).toEqual([206, "bytes 1-2/5", "el"])
     expect(await part({ range: "bytes=1-2", "if-range": '"old"' })).toEqual([200, null, "hello"])
-    expect(await part({ range: "bytes=9-" })).toEqual([416, "bytes */5", ""])
+    expect(await part({ range: "bytes=9-" })).toEqual([416, "bytes */5", expect.stringContaining('"code":"invalid_range"')])
     const head = await send("HEAD", path)
     expect([head.status, head.headers.get("content-length"), await head.text()]).toEqual([200, "5", ""])
   })

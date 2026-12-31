@@ -183,10 +183,7 @@ export type FinishResult =
 export interface ArtifactStore<Context = unknown> {
   /** Those that the caller may see, in any order that stays the same. */
   listSpaces(caller: Caller<Context>, page: PageRequest): Promise<Page<Space>>
-  /**
-   * `null` if the caller may not see it. Also return it to someone who can only change an artifact in it, with `canPush`
-   * as `false`. Otherwise they can't send files for a new version from another system.
-   */
+  /** `null` if the caller may not see it, also if they can see an artifact in it. */
   getSpace(caller: Caller<Context>, spaceId: string): Promise<Space | null>
 
   /**

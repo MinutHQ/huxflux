@@ -1,4 +1,5 @@
 import type { Access, Action, Author, Caller, Person, Viewer } from "../server/people.ts"
+import { agentsAtFirst } from "../server/rights.ts"
 import type { ArtifactRow, NewVersion, Refused, Space, VersionRow } from "../server/store.ts"
 import type { StoredFile } from "../server/files.ts"
 
@@ -57,11 +58,10 @@ export function accessOf(entry: Entry, viewer: Viewer): Access {
   const share = viewer ? entry.shares.get(viewer.person.id) : undefined
   const forEveryone: Action[] = entry.isPublic ? ["read"] : []
   const can = isOwner ? ALL : (share?.can ?? forEveryone)
-  // An artifact starts closed to agents of other systems, except of the one that pushed it.
-  const isOpenToAgents = viewer?.system === undefined || (isOwner && viewer.system.id === entry.pushedFrom)
+  const isTheirs = isOwner && viewer?.system?.id === entry.pushedFrom
   return {
     can: [...can],
-    agents: isOpenToAgents ? [...can] : (share?.agents ?? []),
+    agents: viewer?.system === undefined ? [...can] : (share?.agents ?? agentsAtFirst(can, isTheirs)),
     visibleTo: entry.isPublic ? "public" : entry.shares.size > 0 ? "shared" : "private",
     mayDelete: { artifact: isOwner, versions: isOwner },
   }

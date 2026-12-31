@@ -113,7 +113,7 @@ describe("publishing", () => {
     for (const id of ["a\u0000", "\ud800", ""]) {
       expect(await refusal(artifacts.get(ada, id))).toBe("not_found")
       expect(await refusal(artifacts.missing(ada, { space: id }, []))).toBe("not_found")
-      expect(await artifacts.list(ada, { space: id })).toEqual({ items: [] })
+      expect(await refusal(artifacts.list(ada, { space: id }))).toBe("not_found")
     }
     expect(await refusal(artifacts.list(ada, { cursor: "a\u0000" }))).toBe("invalid")
   })

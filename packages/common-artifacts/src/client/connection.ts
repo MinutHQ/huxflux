@@ -41,11 +41,11 @@ export interface Sent {
 }
 
 const CODES: ErrorCode[] = [
-  "invalid", "not_signed_in", "not_allowed", "not_found", "gone", "conflict", "missing_files", "too_large",
+  "invalid", "not_signed_in", "not_allowed", "not_found", "gone", "conflict", "missing_files", "too_large", "invalid_range",
   "rate_limited", "internal",
 ]
 const BY_STATUS: Record<number, ErrorCode> = {
-  400: "invalid", 401: "not_signed_in", 403: "not_allowed", 404: "not_found", 410: "gone", 413: "too_large", 429: "rate_limited",
+  400: "invalid", 401: "not_signed_in", 403: "not_allowed", 404: "not_found", 410: "gone", 413: "too_large", 416: "invalid_range", 429: "rate_limited",
 }
 const MOST_JSON = 16 << 20
 const TIMEOUT = 30_000

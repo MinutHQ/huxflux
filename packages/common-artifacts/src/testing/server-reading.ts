@@ -36,7 +36,7 @@ export const connecting: Rules = {
     async run(kit) {
       const sent = [{ who: null }, { who: { token: fresh(), space: "" } }]
       for (const sending of sent) {
-        for (const path of ["me", "spaces", "artifacts", pathOf(fresh())]) {
+        for (const path of ["me", "spaces", "artifacts", pathOf(fresh()), fresh(), "artifacts/%ff"]) {
           refused(await kit.get(path, sending), "not_signed_in", `GET ${path}`)
         }
       }
@@ -68,6 +68,17 @@ export const connecting: Rules = {
       refused(await kit.send("PATCH", "me"), "not_found", "PATCH me")
     },
   },
+
+  "errors always have the same form": {
+    async run(kit) {
+      const letters = await kit.get("artifacts/%ff")
+      refused(letters, letters.status === 400 ? "invalid" : "not_found", "an address with a letter that isn't one")
+      const space = encodeURIComponent(kit.me.space)
+      const twice = await kit.get(`artifacts?space=${space}&space=${space}`)
+      if (twice.status !== 200) refused(twice, "invalid", "a parameter that is there twice")
+      refused(await kit.get("me", { headers: { "common-artifacts-for": "people" } }), "invalid", "Common-Artifacts-For")
+    },
+  },
 }
 
 export const reading: Rules = {
@@ -79,6 +90,12 @@ export const reading: Rules = {
       if (kit.description.features.includes("push")) {
         same(spaces.find(({ id }) => id === kit.me.space)?.canPush, true, "canPush in the space for the tests")
       }
+    },
+  },
+
+  "a space that isn't there is not found": {
+    async run(kit) {
+      refused(await kit.get(`artifacts?space=${fresh()}`), "not_found", "the artifacts of an unknown space")
     },
   },
 
@@ -115,6 +132,7 @@ export const reading: Rules = {
       const unknown = hashOf(fresh())
       refused(await kit.get(`${pathOf(id)}/versions/${unknown}`), "not_found", "an unknown version")
       refused(await kit.get(`${pathOf(id)}/files/${unknown}`), "not_found", "an unknown file")
+      refused(await kit.get(`${pathOf(id)}/files/x`), "invalid", "a file with a name that isn't a hash")
     },
   },
 
@@ -157,6 +175,9 @@ export const reading: Rules = {
       answer.is(206, "a range")
       same(answer.text, "2345", "the part")
       same(answer.headers.get("content-range"), `bytes 2-5/${content.length}`, "content-range")
+      const outside = await kit.file(`${pathOf(id)}/files/${hashOf(content)}`, { headers: { range: "bytes=9999-" } })
+      same(outside.headers.get("content-range"), `bytes */${content.length}`, "content-range of a part that isn't there")
+      refused(outside, "invalid_range", "a part that isn't there")
     },
   },
 

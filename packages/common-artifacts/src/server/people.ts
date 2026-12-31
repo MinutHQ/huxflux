@@ -56,8 +56,8 @@ export interface Access {
   /** What the person may do, also if an agent asks. */
   can: Action[]
   /**
-   * What agents of this person may do. If the caller has a `system`, answer for agents of that system. Otherwise,
-   * answer for your own. Whatever isn't in `can` is ignored.
+   * What agents of this person may do. If the caller has a `system`, answer for agents of that system, which starts
+   * as `agentsAtFirst`. Otherwise, answer for your own. Whatever isn't in `can` is ignored.
    */
   agents: Action[]
   visibleTo: "private" | "shared" | "public"

@@ -15,6 +15,12 @@ export function agreed(access: Access, scopes: Action[] = [...ACTIONS]): Access 
   return { ...access, can, agents: both(can, access.agents) }
 }
 
+/**
+ * What `access.agents` is until someone changes it, for agents of a system that asks. `isTheirs` is whether this system
+ * pushed the artifact for this person.
+ */
+export const agentsAtFirst = (can: Action[], isTheirs: boolean): Action[] => (isTheirs ? both(can, ["read", "write"]) : [])
+
 /** What this viewer may do themselves. */
 export function rightsOf(viewer: Viewer, access: Access): Action[] {
   const { can, agents, visibleTo } = agreed(access)

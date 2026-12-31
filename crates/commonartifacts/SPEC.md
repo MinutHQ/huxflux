@@ -77,6 +77,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 - **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. A client that the server has never seen identifies itself with a [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so nobody has to register it by hand. The scopes are `artifacts:read`, `artifacts:use`, `artifacts:comment` and `artifacts:write`.
 - **`token`:** the person makes a token in the server's own settings and pastes it into the client. Like a sign-in, it stands for this one person and never for a whole system.
 - A server **must** check with each request that the person still has access to the system. Tokens **should** expire.
+- **Without a valid token, the answer is `not_signed_in` for every address below `api`,** also for one that doesn't exist. The only exception is a request without any token for something public, as below.
 - `GET /me` returns whom the client acts for: `{ "id", "name", "avatar" }`. The client shows this, so nobody connects the wrong account unnoticed. This `id` is only for that, and matches no ID in an artifact.
 - `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect, except for files as in 4.5. `api` can also be only a path. If the API has another host than the app, the person enters the API's address, or the app's host passes these requests on.
 
@@ -101,13 +102,13 @@ A client **must** ask again before it shows a copy that it keeps, if it can reac
 
 | | The person | Their agents |
 |---|---|---|
-| **Pushed by this client** | Starts with reading and changing it | The same, if the client lets them |
+| **Pushed by this client for this person** | Starts with `read` and `write` | Start with `read` and `write`, if the client lets them |
 | **Made elsewhere** | What the home gives them, which may be nothing | Nothing, until someone gives it to them |
 
-- **Reading is the default for agents.** Commenting and changing are given separately, for each artifact, worker or project.
+- **Reading is the default when someone gives agents something.** Commenting and changing are given separately, for each artifact, worker or project.
 - **Two sides have to agree for an agent.** The home says whether agents of this person may have it, in `access.agents`. The client says which of its agents get it. Either can say no.
-- **`access.agents` is about agents of the system that asks.** For an artifact that this system pushed for this person, it can start with more. Otherwise it **must** start as `[]`. A public artifact can be read without signing in, whatever `agents` says.
-- Whoever manages an artifact at its home can change what agents may do.
+- **`access.agents` is about agents of the system that asks.** For an artifact that this system pushed for this person, it **must** start with `read` and `write`, whether the person or an agent pushed it, but never with more than the person has. So an agent can go on with what it has made. For everything else it **must** start as `[]`. A public artifact can be read without signing in, whatever `agents` says.
+- Whoever manages an artifact at its home can change what agents may do, and can take all of it away.
 - **Whoever pushed an artifact keeps their own copy** of what they pushed. At the home, their access follows its roles like that of everyone else.
 - A client **must not** give an agent something that it got with a request for the person, also not as a copy, a preview or a comment.
 - **What this can't do:** a home can't check whether a request is honestly marked, or what an agent does with what it has read. It trusts the client that the person connected, as it trusts the person not to copy the text to an agent.
@@ -124,7 +125,7 @@ Where this person can keep artifacts, such as a team or a project: `{ "id", "nam
 
 ### 4.2 `GET /artifacts?space=…`
 
-The most recently changed first. Without `space`, all that the person may see.
+The most recently changed first. Without `space`, all that the person may see. A space that doesn't exist is `not_found`, and so is one that the person can't see.
 
 ### 4.3 `GET /artifacts/{id}`
 
@@ -157,7 +158,7 @@ The list has `{ "id", "basedOn", "by", "createdAt" }`, the newest first. One ver
 
 ### 4.5 `GET /artifacts/{id}/files/{sha256}`
 
-The content of a file that is in any version of this artifact. `Range` **should** work, for videos.
+The content of a file that is in any version of this artifact. `Range` **should** work, for videos. If it starts behind the end of the file, the answer is `invalid_range`, with `Content-Range: bytes */{size}`. If `{sha256}` isn't 64 lowercase hexadecimal digits, the answer is `invalid`.
 
 A server **may** answer with `307` to its file storage, so that large files don't pass through it. The client then **must** follow it only once and only to a public HTTPS address, **without the token**, and check the hash as always. Such an address should end within minutes. A home whose storage is only reachable inside a private network sends the files itself.
 
@@ -167,7 +168,7 @@ A server **must** send files from the API as `application/octet-stream` with `X-
 
 The first is for a new artifact, and needs `canPush` in the space. The second is for a new version, and needs `write`. So someone who may edit a single artifact doesn't have to see its space.
 
-`{ "sha256": ["9f2c…", "41ab…"] }` returns those that have to be sent, in the same form. It accepts as many as `limits.files`. A server **may** add `"uploads": { "9f2c…": { "url": "https://…", "headers": { … } } }`. Those are then sent there with `PUT`, with these headers and without the token, so that the storage can check the hash. The same rules as for the addresses in 4.5 apply. A server **must** call a file missing unless this person has sent it or can already read it. Otherwise, anyone could find out which files other people have.
+`{ "sha256": ["9f2c…", "41ab…"] }` returns those that have to be sent, in the same form. It accepts as many as `limits.files`. A server **may** add `"uploads": { "9f2c…": { "url": "https://…", "headers": { … } } }`. Those are then sent there with `PUT`, with these headers and without the token, so that the storage can check the hash. The same rules as for the addresses in 4.5 apply. A server **must** call a file missing unless this person has sent it or can already read it. Otherwise, anyone could find out which files other people have. For an agent, a file is missing unless an agent has sent it for the same person, or it is in something that this agent may read. What only the person has sent stays unknown to their agents.
 
 ### 4.7 `PUT /spaces/{space}/files/{sha256}` and `/artifacts/{id}/files/{sha256}`
 
@@ -235,12 +236,13 @@ There is no request for a new title: it is part of the manifest, so it comes wit
 | Status | `code` |
 |---|---|
 | 400 | `invalid` |
-| 401 | `not_signed_in` |
+| 401 | `not_signed_in`, before anything else |
 | 403 | `not_allowed`, only for something that this person may see |
 | 404 | `not_found`, also for something that this person or agent may not see, and for an address or method that doesn't exist |
 | 410 | `gone`, for a deleted version, and for a deleted artifact to whoever created or deleted it. An agent only counts if one did that for the same person |
 | 409 | `conflict`, `missing_files` |
 | 413 | `too_large` |
+| 416 | `invalid_range`, with `Content-Range` |
 | 429 | `rate_limited`, with `Retry-After` |
 | 500 | `internal`. Trying again later can help. |
 

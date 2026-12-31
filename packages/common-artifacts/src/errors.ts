@@ -10,6 +10,8 @@ export type ErrorCode =
   | "conflict"
   | "missing_files"
   | "too_large"
+  /** Only over HTTP, for a part behind the end of a file. */
+  | "invalid_range"
   | "rate_limited"
   | "internal"
 

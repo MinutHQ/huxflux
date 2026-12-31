@@ -29,4 +29,4 @@ The Common Artifacts protocol: how an artifact is packed, what is sent over its 
 
 ## Examples
 
-`examples` has manifests with their IDs, kinds, paths, addresses and rules for records, right and wrong ones. Libraries in other languages test against the same files.
+`examples` has manifests with their IDs, kinds, paths, addresses and rules for records, right and wrong ones. It also has the error codes, and what agents may do at first. Libraries in other languages test against the same files.

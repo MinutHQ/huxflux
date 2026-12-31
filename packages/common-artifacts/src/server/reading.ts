@@ -1,6 +1,6 @@
 import { ArtifactError } from "../errors.ts"
 import { readManifest, type SealedManifest } from "../format/manifest.ts"
-import { checkedPage, isHash, isId, notFound } from "./checks.ts"
+import { checkedHashes, checkedPage, isHash, isId, notFound } from "./checks.ts"
 import type { ByteRange, StoredFile } from "./files.ts"
 import type { Artifact, Gate } from "./gate.ts"
 import type { ArtifactHost } from "./host.ts"
@@ -31,7 +31,7 @@ export class Reading<Context> {
 
   async list(caller: Caller<Context>, page: Partial<PageRequest> & { space?: string } = {}): Promise<Page<Artifact>> {
     const { space } = page
-    if (space !== undefined && !isId(space)) return { items: [] }
+    if (space !== undefined && !(isId(space) && await this.#host.store.getSpace(caller, space))) throw notFound("space")
     const request = { ...checkedPage(page), ...(space !== undefined && { space }) }
     const { items, next } = await this.#host.store.listArtifacts(caller, request)
     const readable = items.filter(({ access }) => rightsOf(caller, access).length > 0)
@@ -65,7 +65,8 @@ export class Reading<Context> {
 
   async openFile(viewer: Viewer<Context>, artifactId: string, sha256: string): Promise<OpenFile> {
     await this.#gate.open(viewer, artifactId)
-    const file = isHash(sha256) ? await this.#host.store.getFile(artifactId, sha256) : null
+    checkedHashes([sha256], this.#host.limits)
+    const file = await this.#host.store.getFile(artifactId, sha256)
     if (!file) throw notFound("file")
     return { sha256, size: file.size, read: (range) => this.#content(file, range) }
   }

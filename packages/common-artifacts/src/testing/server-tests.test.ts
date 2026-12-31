@@ -101,6 +101,20 @@ const broken: Record<string, [test: string, server: (right: Handler, host: Host)
     }
     return right
   }],
+  "that takes a new artifact away from the agent": ["agents can go on", withJson((body) =>
+    ("access" in body ? { ...body, access: { ...body.access as object, agents: [] } } : body))],
+  "that tells agents what their person sent": ["agents don't hear", asking((request) =>
+    request.url.endsWith("/missing") ? withHeader(request, "common-artifacts-for", "person") : request)],
+  "that tells anyone which addresses exist": ["without a token", answering((answer, request) =>
+    answer.status === 401 && request.url.includes("%ff") ? Response.json({ code: "not_found" }, { status: 404 }) : answer)],
+  "with an error as plain text": ["errors always have", answering((answer, request) =>
+    request.url.includes("%ff") ? new Response("Invalid URL", { status: 400 }) : answer)],
+  "that lists nothing for an unknown space": ["a space that isn't there", answering((answer, request) =>
+    request.url.includes("?space=") ? Response.json({ items: [] }) : answer)],
+  "that says 404 for a wrong hash": ["a version comes back", answering((answer, request) =>
+    request.url.endsWith("/files/x") ? Response.json({ code: "not_found" }, { status: 404 }) : answer)],
+  "that says nothing about a wrong range": ["a part of a file", answering((answer) =>
+    answer.status === 416 ? new Response(null, { status: 416, headers: answer.headers }) : answer)],
   "that shows private artifacts to anyone": ["without signing in, only what is public", asking((request) =>
     request.headers.has("authorization") ? request : withHeader(request, "authorization", "Bearer ada"))],
 }

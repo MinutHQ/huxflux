@@ -129,6 +129,34 @@ export const people: Rules = {
 }
 
 export const agents: Rules = {
+  "agents can go on with what their system pushed for this person": {
+    needs: ["push"],
+    async run(kit) {
+      for (const as of ["person", "agent"] as const) {
+        const row = await kit.create(fresh(), { as })
+        same((await kit.artifact(row.id)).access.agents, ["read", "write"], `access.agents of what the ${as} pushed`)
+        const next = await kit.next(await kit.artifact(row.id, { as: "agent" }), fresh(), { as: "agent" })
+        same((await kit.artifact(row.id)).current, next.current, "the version of the agent")
+      }
+    },
+  },
+
+  "agents don't hear which files their person has sent": {
+    needs: ["push"],
+    async run(kit) {
+      const [content, own] = [fresh(), fresh()]
+      const file = await kit.upload("a.txt", content)
+      const agent = { as: "agent" } as const
+      same(await kit.missing(kit.spaceOf(), [file.sha256], agent), [file.sha256], "a file that only the person sent")
+      const problem = refused(await kit.tryCreate(manifestOf(fresh(), [file]), fresh(), agent), "missing_files", "using it")
+      same(problem.sha256, [file.sha256], "sha256")
+      await kit.upload("a.txt", own, agent)
+      same(await kit.missing(kit.spaceOf(), [hashOf(own)], agent), [], "a file that an agent sent")
+      await kit.create(content)
+      same(await kit.missing(kit.spaceOf(), [file.sha256], agent), [], "a file of an artifact that agents may read")
+    },
+  },
+
   "agents start with nothing, and a request that doesn't say for whom it is counts as theirs": {
     needs: [...PEOPLE, "share"],
     async run(kit) {

@@ -175,7 +175,7 @@ export class ServerKit {
 
   /** Adds a version with a file, and returns the artifact after it. */
   async next(row: Row, content: string = fresh(), sending?: Sending): Promise<Row> {
-    const file = await this.upload("a.txt", content)
+    const file = await this.upload("a.txt", content, sending)
     return (await this.add(row, row.current, manifestOf(fresh(), [file]), sending)).is(201, "a new version").json<Row>()
   }
 

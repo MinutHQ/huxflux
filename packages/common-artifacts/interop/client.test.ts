@@ -81,6 +81,8 @@ describe("the client and this server", () => {
     const { artifact } = await publishNew(agent, "<p>1")
     const { person: { name } = { name: "" }, agent: by } = artifact.updatedBy ?? {}
     expect([by?.name, nameOf(artifact.updatedBy ?? {})]).toEqual(["R\u00e9port agent", `R\u00e9port agent, on behalf of ${name}`])
+    const next = await agent.publish({ artifact: artifact.id, basedOn: artifact.current, ...page("<p>2", "Next") })
+    expect((await agent.get(artifact.id)).current).toBe(next.artifact.current)
   })
 
   it("agree on refusals", async () => {
@@ -94,6 +96,7 @@ describe("the client and this server", () => {
     await person.deleteVersion(artifact.id, artifact.current)
     expect(await codeOf(person.readVersion(artifact.id, artifact.current))).toBe("gone")
     expect(await codeOf(person.get("never-made"))).toBe("not_found")
+    expect(await codeOf(person.list({ space: "never-made" }))).toBe("not_found")
     expect(await codeOf(person.list({ cursor: "never made" }))).toBe("invalid")
     await person.deleteArtifact(artifact.id)
     await person.deleteArtifact(artifact.id)

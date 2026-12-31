@@ -52,7 +52,7 @@ export interface Problem {
 
 const STATUS = {
   invalid: 400, not_signed_in: 401, not_allowed: 403, not_found: 404, gone: 410,
-  conflict: 409, missing_files: 409, too_large: 413, rate_limited: 429, internal: 500,
+  conflict: 409, missing_files: 409, too_large: 413, invalid_range: 416, rate_limited: 429, internal: 500,
 }
 export type Code = keyof typeof STATUS
 

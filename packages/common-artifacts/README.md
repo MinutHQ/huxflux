@@ -177,8 +177,9 @@ Limiting how often someone can ask is up to you. Throw `rate_limited` in `authen
 
 - `getArtifact` and `listArtifacts` return each artifact together with the caller's access. So you need one query, and a list never asks once for each row. Both must give the same answer.
 - `can` is always about the person, and `agents` about their agents, whoever asks. The SDK uses the right one.
-- **`agents` depends on where the agent comes from.** If `caller.system` is missing, it's your own agent, and your own rules count. If it's there, start with nothing. The exception is the system that pushed the artifact, for the person who pushed it: save `caller.system.id` with a new artifact.
+- **`agents` depends on where the agent comes from.** If `caller.system` is missing, it's your own agent, and your own rules count. If it's there, start with `agentsAtFirst(can, isTheirs)`: `read` and `write` for the system that pushed the artifact, for the person who pushed it, and nothing for all others. So save `caller.system.id` with a new artifact. Whoever manages it can change that, also to nothing.
 - `mayDelete` is separate from `write`, so that an editor can't erase what others made.
+- `getSpace` returns `null` for a space that the caller can't see, also if they can see an artifact in it. Asking for the artifacts of such a space is `not_found`.
 - With `caller` `null`, return only what is public. This happens only if you offer `public`.
 
 **`context` is yours.** Use it if access depends on more than the person, such as on the customer or the conversation that a request belongs to. The SDK passes it unchanged to every function of the store that gets a caller, and never reads, logs or sends it. Over HTTP it comes from `authenticate`. Give your type to have it checked: `ArtifactHost<MyContext>`. If it's missing where you need it, refuse. The functions for versions and files come right after `getArtifact` for the same caller, so they don't get one.

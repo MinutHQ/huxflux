@@ -22,12 +22,19 @@ fn find(tx: &Tx<'_>, id: PullId) -> Result<PullRecord> {
 }
 
 /// Before the host is asked, so that a lost answer is not a lost merge, and two at once are not two merges.
-pub(crate) fn start(tx: &mut Tx<'_>, id: PullId, asked: &UserMerge) -> Result<()> {
+/// False if it was merged since the host was asked how it is.
+pub(crate) fn start(tx: &mut Tx<'_>, id: PullId, asked: &UserMerge) -> Result<bool> {
     let now_ms = tx.now().as_millisecond();
-    if merge(tx.connection(), id)?.is_some_and(|(_, busy_until_ms)| busy_until_ms > now_ms) {
-        return Err(Error::conflict("already_merging", "It is being merged. Wait for the result."));
+    if let Some((before, busy_until_ms)) = merge(tx.connection(), id)? {
+        if busy_until_ms > now_ms {
+            return Err(Error::conflict("already_merging", "It is being merged. Wait for the result."));
+        }
+        if before.progress == MergeProgress::Merged && before.commit == asked.commit {
+            return Ok(false);
+        }
     }
-    save_merge(tx.connection(), id, asked, busy_until_ms(now_ms))
+    save_merge(tx.connection(), id, asked, busy_until_ms(now_ms))?;
+    Ok(true)
 }
 
 /// The host refused, so nothing happened. What is shown may be too old, so it is read again.

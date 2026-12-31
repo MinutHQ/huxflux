@@ -157,7 +157,9 @@ async fn merge(
     let (id, now_ms) = (place.id, store.clock.now().as_millisecond());
     let (commit, by) = (order.commit.clone(), caller.name());
     let asked = UserMerge { progress: MergeProgress::Asked, commit, method, skipped, by, at_ms: now_ms };
-    store.write(move |tx| start(tx, id, &asked)).await?;
+    if !store.write(move |tx| start(tx, id, &asked)).await? {
+        return Ok(MergeProgress::Merged);
+    }
 
     let host = &place.host;
     let mut answer =

@@ -63,13 +63,20 @@ impl Host {
         }
     }
 
-    /// The next list is made at once, but arrives only after `release`.
+    /// The next list, or state of a merge, is made at once, but arrives only after `release`.
     pub(crate) fn hold(&self) {
         self.held.store(true, Ordering::SeqCst);
     }
 
     pub(crate) async fn until_held(&self) {
         self.arrived.notified().await;
+    }
+
+    async fn wait_if_held(&self) {
+        if self.held.swap(false, Ordering::SeqCst) {
+            self.arrived.notify_one();
+            self.released.notified().await;
+        }
     }
 
     pub(crate) fn release(&self) {
@@ -280,10 +287,7 @@ impl CodeHost for Host {
             let cost = u32::from(newest > since);
             (Changes { pulls: new, cursor: newest.to_string(), is_complete: true }, cost)
         });
-        if self.held.swap(false, Ordering::SeqCst) {
-            self.arrived.notify_one();
-            self.released.notified().await;
-        }
+        self.wait_if_held().await;
         answer
     }
 
@@ -296,7 +300,9 @@ impl CodeHost for Host {
     }
 
     async fn merge_state(&self, _: &str, number: u64) -> Answer<MergeState> {
-        self.state_of_merge(number)
+        let answer = self.state_of_merge(number);
+        self.wait_if_held().await;
+        answer
     }
 
     async fn merge(&self, _: &str, number: u64, order: &MergeOrder) -> Answer<Merging> {

@@ -166,6 +166,21 @@ async fn two_at_once_are_one() {
 }
 
 #[tokio::test]
+async fn one_that_looked_before_the_other_was_done_does_not_merge_again() {
+    let (world, _, id) = ready().await;
+    world.host.hold();
+    let late = async {
+        world.host.until_held().await;
+        let first = merge(&world, id, order("c1")).await;
+        world.host.release();
+        first
+    };
+    let (second, first) = tokio::join!(merge(&world, id, order("c1")), late);
+    assert_eq!((first, second), (Ok(MERGED), Ok(MERGED)));
+    assert_eq!(merges(&world), ["merge 1 c1 Squash"]);
+}
+
+#[tokio::test]
 async fn a_host_that_refuses_leaves_everything_as_it_was() {
     let (world, _, id) = ready().await;
     // The first one is about what stands in the way.

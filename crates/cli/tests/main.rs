@@ -18,6 +18,7 @@ mod files;
 mod import;
 mod isolation;
 mod limits;
+mod modal;
 mod plugins;
 mod plugins_add;
 mod projects;

@@ -1,0 +1,24 @@
+id = "huxflux.modal"
+name = "Modal"
+description = "Runs agents on machines in your own Modal account. Modal charges you for the time they run."
+version = "1.0.0"
+protocol = 1
+
+[server]
+command = ["node", "main.ts"]
+
+[permissions]
+# Modal's functions for files and commands need hosts that are known only later, so this plugin does without them.
+network = ["api.modal.com"]
+secrets = ["MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"]
+
+[about_secrets]
+MODAL_TOKEN_ID = "Starts with ak-. Create a token in the settings of your Modal workspace. It can do everything there, so a workspace only for this is safest."
+MODAL_TOKEN_SECRET = "Starts with as-. Modal shows it once, together with the ID."
+
+[sandboxes]
+name = "Modal"
+# Files are gone when one ends, and single ports can't be chosen.
+can = ["chosen_hosts", "hidden_credentials"]
+# Modal ends one after 24 hours. This leaves time to save unfinished work.
+longest_minutes = 1435

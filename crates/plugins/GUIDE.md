@@ -6,6 +6,9 @@ A plugin is a folder with a `plugin.toml` and a program in any language. The hub
 - [`examples/ntfy`](./examples/ntfy): a way to send notifications, in Python.
 - [`examples/gitlab`](./examples/gitlab): a whole code host, in TypeScript without a build step or any dependency.
 - [`examples/vercel`](./examples/vercel): sandboxes at a cloud service, the same way.
+- [`examples/modal`](./examples/modal): the same with the service's own package, locked and installed next to it.
+
+**Packages that you need belong into your folder**, with versions that are locked. The hub copies them with the rest and never installs anything, so ship them, or tell the user the one command that gets them without running their scripts. All of it together can have 50,000 files with 500 MB.
 
 Check it as often as you like. Your plugin runs with the same limits as later, and gets test values for its secrets:
 
@@ -74,7 +77,7 @@ Only this. On Linux the operating system holds it to that. On macOS it should to
 
 - **Its own files,** which it can't change. It runs in that folder.
 - **One folder to write in,** given as `data` when it starts. It stays when the plugin is updated.
-- **The folders and hosts in its permissions.** The network goes through a proxy, which `HTTPS_PROXY` names. Most HTTP libraries use it by themselves. Node does from version 22.21, because `NODE_USE_ENV_PROXY=1` is set.
+- **The folders and hosts in its permissions.** The network goes through a proxy, which `HTTPS_PROXY` names. Most HTTP libraries use it by themselves. Node does from version 22.21, because `NODE_USE_ENV_PROXY=1` is set. A package that finds the proxy by itself, such as gRPC's, then asks the proxy for the proxy. [`examples/modal/main.ts`](./examples/modal/main.ts) shows the way out.
 - **Its code host,** also if the user gives another address.
 - **Its secrets,** as environment variables. They are deleted when the address of its code host changes, so a key never goes to another one.
 

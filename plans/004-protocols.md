@@ -516,17 +516,17 @@ Docker on the user's computer follows the same standard ([sandboxes](../crates/s
 - The cloud account's key stays with the hub and the plugin. It never enters a sandbox.
 - **Git access** is a credential of the profile, which the service adds outside of the sandbox. The hub can't make short-lived ones itself yet. Until then, use a token that ends soon and reaches only the needed repositories.
 
-**Modal fits on paper too,** read from the `api.proto` in its published client. It isn't built, because of two choices for the user:
+**[Modal](../crates/plugins/examples/modal/README.md) is built with its own package,** and never ran against the real service. The package belongs to the plugin and not to Huxflux. Its versions are locked, the user installs it with one command that runs nothing of it, and the hub copies it with the plugin.
 
-- **How to talk to it.** Modal offers packages for some languages, and no plain HTTP interface that we found. Below them is gRPC without a promise that it stays the same. So the plugin either contains Modal's package and what that needs, or its own copy of about ten calls that can break with any change at Modal.
-- **How the hub's programs get there.** Modal takes large files through a storage service whose address isn't known before. So the plugin has to be allowed to reach more hosts, or the programs have to be in the image.
+- **The programs come with the image.** The package has functions for files and commands, but they go to hosts whose names come only with each sandbox, and the plugin would have to be allowed to reach them all.
+- **So nothing can be run in a sandbox later.** The script and the code go in as variables when it is made. They leave the environment before anything else starts.
 
 | Standard | There |
 |---|---|
-| `start` | `SandboxCreateV2` with the hub's ID as its name, `timeout_secs` for the end, and tags with the hub's mark. The code goes in as a secret that Modal doesn't store |
+| `start` | `SandboxCreateV2` with the hub's ID as its name, `timeout_secs` for the end, and tags with the hub's mark. The code goes in as a variable that Modal promises not to store |
 | `stop`, `remove` | Both are `SandboxTerminateV2`. The files are gone, so a new start needs a new code |
 | `list` | `SandboxListPage` by tag |
-| Limits | An outbound policy with names and ports. It adds headers outside of the sandbox, like Vercel. It can change while the sandbox runs |
+| Limits | An outbound policy with names. It adds headers outside of the sandbox, like Vercel. It can change while the sandbox runs |
 | Shared logins | A volume. That several sandboxes can write to it at once is from memory |
 
 Its files are gone after a stop, so the hub saves unfinished work before, as for every kind.

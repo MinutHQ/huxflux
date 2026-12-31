@@ -1,0 +1,10 @@
+{
+  "name": "huxflux-plugin-modal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.21" },
+  "dependencies": {
+    "modal": "0.12.1"
+  }
+}

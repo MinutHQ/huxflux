@@ -171,6 +171,12 @@ jobs:
           docker pull --quiet ubuntu:24.04
           cargo nextest run --workspace --locked --run-ignored only -E 'package(huxflux-cli) and test(/^sandboxes::/)'
 
+      # Its packages aren't part of Huxflux, so only this step gets them. Nothing here reaches the real service.
+      - name: Test the plugin for Modal
+        run: |
+          npm ci --ignore-scripts --omit=optional --prefix crates/plugins/examples/modal
+          cargo nextest run --workspace --locked --run-ignored only -E 'package(huxflux-cli) and test(/^modal::/)'
+
       # A browser makes a sandbox inside of ours. Ubuntu's rule forbids that, so this uses the one from
       # crates/sandbox/README.md. Before this step, everything was tested with Ubuntu's.
       - name: Setup a browser for agents

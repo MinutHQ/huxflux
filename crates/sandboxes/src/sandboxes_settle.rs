@@ -1,6 +1,9 @@
 //! One look at all sandboxes of a kind, and what follows from it.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 use huxflux_kernel::{Result, SandboxId, Token};
 use huxflux_machines::{Machine, create_machine_code, machines, renew_token, waits_for_runner};
@@ -33,6 +36,8 @@ pub(crate) struct Settling {
     safe: BTreeMap<SandboxId, Option<i64>>,
     applied: BTreeMap<SandboxId, Applied>,
     failed: Failed,
+    /// Those whose last stop failed. The service can still be busy with their files after they have ended.
+    unstopped: BTreeSet<SandboxId>,
 }
 
 /// What is known about one of them.
@@ -49,7 +54,17 @@ impl Settling {
         let work = Work { store: store.clone(), around: Arc::clone(&around) };
         let rest = Rest { store: store.clone(), kind: Arc::clone(&kind), around: Arc::clone(&around) };
         let (safe, applied) = (BTreeMap::new(), BTreeMap::new());
-        Self { store, kind, around, work, rest, safe, applied, failed: Failed::default() }
+        Self {
+            store,
+            kind,
+            around,
+            work,
+            rest,
+            safe,
+            applied,
+            failed: Failed::default(),
+            unstopped: BTreeSet::new(),
+        }
     }
 
     /// Because the user changed something.
@@ -81,7 +96,8 @@ impl Settling {
         settle_unknown(&self.store, self.kind.as_ref(), unknown).await?;
         for known in mine {
             let there = found.iter().find(|found| found.id == known.one.id);
-            let step = steps.get(&known.one.id).copied();
+            let again = self.unstopped.contains(&known.one.id).then_some(Step::Stop);
+            let step = steps.get(&known.one.id).copied().or(again);
             if known.one.stage == Stage::Removed {
                 self.remove(known.one, there.is_some()).await?;
                 continue;
@@ -206,7 +222,7 @@ impl Settling {
             }
             // The runner in it gets no more work, so it needs a new one.
             (Some(Step::Restart), Ok(blueprint)) => {
-                let stopped = self.stop(one.clone(), None).await;
+                let stopped = self.stop(one.clone(), None, true).await;
                 if stopped.is_running {
                     return Ok(stopped);
                 }
@@ -215,7 +231,7 @@ impl Settling {
             (Some(Step::Stop), blueprint) => {
                 self.applied.remove(&one.id);
                 let why = blueprint.err().filter(|_| one.is_wanted).map(|error| error.message().to_owned());
-                self.stop(one, why).await
+                self.stop(one, why, is_running).await
             }
             (_, Err(error)) if one.is_wanted => Seen::new(is_running, Some(error.message().to_owned())),
             _ if is_lost => {
@@ -248,7 +264,7 @@ impl Settling {
         (blueprint.token, blueprint.home, blueprint.ends_at_ms) =
             (allowed.token, allowed.home, allowed.ends_at_ms);
         let id = blueprint.id;
-        match self.kind.start(&blueprint).await {
+        match self.work.unless_lost(id, self.kind.start(&blueprint).await).await {
             Ok(()) => {
                 self.failed.clear(id);
                 let run = Run { limits: blueprint.limits, ends_at_ms: allowed.ends_at_ms };
@@ -264,9 +280,9 @@ impl Settling {
         }
     }
 
-    async fn stop(&self, one: Sandbox, why: Option<String>) -> Seen {
-        let is_ready = if matches!(one.stage, Stage::Paused | Stage::Waking) {
-            // That was done before.
+    async fn stop(&mut self, one: Sandbox, why: Option<String>, is_running: bool) -> Seen {
+        let is_ready = if !is_running || matches!(one.stage, Stage::Paused | Stage::Waking) {
+            // It is too late for that, or it was done before.
             Ok(())
         } else if self.kind.abilities().can(Ability::KeptFiles) {
             self.work.look(&one).await
@@ -288,7 +304,12 @@ impl Settling {
             }
             self.work.lose(&one, &error).await.ok();
         }
-        let stopped = self.kind.stop(one.id).await;
+        let stopped = self.work.unless_lost(one.id, self.kind.stop(one.id).await).await;
+        if stopped.is_err() {
+            self.unstopped.insert(one.id);
+        } else {
+            self.unstopped.remove(&one.id);
+        }
         Seen::new(stopped.is_err(), stopped.err().map(|error| error.message().to_owned()).or(why))
     }
 }

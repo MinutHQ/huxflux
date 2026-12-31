@@ -10,6 +10,9 @@ use tokio::{sync::watch, time::timeout};
 /// How long to wait for the kinds that are added after the start.
 const PATIENCE: Duration = Duration::from_secs(10);
 
+/// The code of an error that says: everything else was done, but the files from the last run are gone.
+pub const FILES_LOST: &str = "files_lost";
+
 /// What a sandbox is to be.
 #[derive(Clone, Debug)]
 pub struct Blueprint {
@@ -93,10 +96,10 @@ pub trait SandboxKind: Send + Sync {
     async fn check(&self) -> std::result::Result<(), String>;
 
     /// Makes it run with exactly these limits. One that already runs keeps running, but gets the new limits and the new
-    /// end. If this fails, nothing can be reached from inside.
+    /// end. If this fails, nothing can be reached from inside. `FILES_LOST` is the only error after which it runs.
     async fn start(&self, blueprint: &Blueprint) -> Result<()>;
 
-    /// Its files stay if the kind keeps them.
+    /// Its files stay if the kind keeps them. `FILES_LOST` if it stopped and they didn't.
     async fn stop(&self, id: SandboxId) -> Result<()>;
 
     /// Also its files. Succeeds if there is none.

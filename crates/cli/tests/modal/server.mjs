@@ -1,6 +1,6 @@
 // A Modal on this computer, which starts real processes. It has only what Modal's published protocol says.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, rmSync } from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import net from "node:net";
@@ -41,14 +41,18 @@ message Decryption { bool allowed = 1; }
 message Policy { Decryption tls_decryption = 1; repeated Route routes = 2; }
 message Definition {
   repeated string entrypoint_args = 1; string image_id = 3; uint32 timeout_secs = 7; optional string name = 30;
-  Contents environment_variables = 40; optional Policy outbound_policy = 44;
+  Contents environment_variables = 40; map<string, string> experimental_options_v2 = 41; optional Policy outbound_policy = 44;
 }
 message Create {
   string app_id = 1; Definition definition = 2; repeated Tag tags = 4; repeated Source secret_sources = 6;
   map<string, Contents> outbound_policy_ephemeral_secrets = 7;
 }
 message Created { string sandbox_id = 1; string task_id = 3; Access command_router_access = 5; }
-message Named { string name = 1; string app_name = 2; }
+message Named { string name = 1; string app_name = 2; bool include_terminated = 4; }
+message Publish { string image_id = 1; string tag = 2; }
+message OneImage { string image_id = 1; }
+message Unhappy { int32 error_code = 1; string message = 2; }
+message Left { oneof outcome { OneImage success = 1; Empty pending = 2; Unhappy error = 3; } }
 message NamedBefore { string sandbox_name = 1; string app_name = 3; }
 message Info { string id = 1; string app_id = 5; }
 message Entry { Info sandbox = 1; }
@@ -64,35 +68,82 @@ message Status { int32 state = 1; string state_str = 2; optional int32 exit_code
 message Said { Status status = 1; }`);
 
 const TOKEN = { id: "ak-mine", secret: "as-secret" };
-const { NOT_FOUND, ALREADY_EXISTS, UNAUTHENTICATED, UNAVAILABLE } = grpc.status;
+const { NOT_FOUND, ALREADY_EXISTS, INVALID_ARGUMENT, UNAUTHENTICATED, UNAVAILABLE } = grpc.status;
 const [READY, TERMINATED] = [4, 6];
 const [SUCCESS, FAILURE, KILLED] = [1, 2, 3];
 
 const state = { sandboxes: [], requests: [], faults: [], router: 0, slowEnd: 0, filters: true };
+// `left` maps images of what sandboxes left to whether they are still there. `loses` makes the next ones fail.
+Object.assign(state, { left: {}, names: {}, slowFiles: 0, loses: 0 });
+const folderOf = (image) => join(homes, `left-${image}`);
 const refuse = (code, details) => Object.assign(new Error(details), { code, details });
 const one = (id) => state.sandboxes.find((sandbox) => sandbox.id === id) ?? fail(NOT_FOUND, "There is no such sandbox.");
 const fail = (code, details) => {
   throw refuse(code, details);
 };
-const byName = (name) =>
-  state.sandboxes.find((sandbox) => sandbox.name === name && sandbox.code === null) ?? fail(NOT_FOUND, "No such name.");
+const byName = ({ name, includeTerminated }) => {
+  const all = state.sandboxes.filter((sandbox) => sandbox.name === name);
+  const running = all.find(({ code }) => code === null);
+  return running ?? (includeTerminated ? all.at(-1) : undefined) ?? fail(NOT_FOUND, "No such name.");
+};
 const plain = (contents) => Object.fromEntries(Object.entries(contents).map(([name, { contents: of }]) => [name, of]));
 
 function create({ definition, tags, secretSources, outboundPolicyEphemeralSecrets: secrets }) {
   const { name, imageId, entrypointArgs, timeoutSecs, outboundPolicy } = definition;
   if (state.sandboxes.some((other) => other.name === name && other.code === null)) fail(ALREADY_EXISTS, "It is taken.");
-  const home = mkdtempSync(join(homes, "home-"));
+  const from = Object.hasOwn(state.left, imageId) ? state.left[imageId] : { image: imageId, isThere: true };
+  if (!from.isThere) fail(NOT_FOUND, "There is no such image.");
+  // Always the same place for one name, as inside of a real one.
+  const home = join(homes, `home-${name.slice(-12)}`);
+  rmSync(home, { recursive: true, force: true });
+  if (from.image === imageId) mkdirSync(home);
+  else cpSync(folderOf(imageId), home, { recursive: true, verbatimSymlinks: true });
   const environment = Object.assign({}, ...secretSources.map(({ env }) => env.contents));
   const made = { id: `sb-v2-${state.sandboxes.length}`, name, tags, home, environment, timeoutSecs, code: null };
-  Object.assign(made, { image: imageId, policy: outboundPolicy, secrets: plain(secrets), ending: 0 });
-  const env = { PATH: `${join(images, imageId)}:/usr/bin:/bin`, HOME: home, ...environment };
+  Object.assign(made, { image: imageId, keeps: definition.experimentalOptionsV2.enable_exit_snapshot === "true", policy: outboundPolicy, secrets: plain(secrets), ending: 0 });
+  const env = { PATH: `${join(images, from.image)}:/usr/bin:/bin`, HOME: home, ...environment };
   // In a group, so that all of it ends together.
   const options = { cwd: home, env, stdio: "ignore", detached: true };
   const process = spawn(entrypointArgs[0], entrypointArgs.slice(1), options);
   Object.defineProperty(made, "process", { value: process });
-  process.on("exit", (code) => (made.code ??= code ?? 137));
+  process.on("exit", (code) => {
+    made.code ??= code ?? 137;
+    if (made.keeps) leave(made, from.image);
+  });
   state.sandboxes.push(made);
   return { sandboxId: made.id, taskId: "ta-1", commandRouterAccess: { jwt: "a.b.c", url: router } };
+}
+
+/** What Modal calls an exit snapshot. */
+function leave(sandbox, image) {
+  // Whatever else it started ends a moment later.
+  end(sandbox);
+  if (state.loses > 0) return void ((state.loses -= 1), (sandbox.left = "lost"));
+  sandbox.left = `im-${Object.keys(state.left).length}`;
+  const filter = (path) => !lstatSync(path).isSocket();
+  cpSync(sandbox.home, folderOf(sandbox.left), { recursive: true, verbatimSymlinks: true, filter });
+  state.left[sandbox.left] = { image, isThere: true };
+}
+
+function files({ sandboxId }) {
+  const { keeps, left } = one(sandboxId);
+  if (!keeps) fail(INVALID_ARGUMENT, "Exit snapshots were not enabled.");
+  if (!left || state.slowFiles-- > 0) return { pending: {} };
+  return left === "lost" ? { error: { errorCode: 3, message: "It was killed." } } : { success: { imageId: left } };
+}
+
+function drop({ imageId }) {
+  if (!state.left[imageId]?.isThere) fail(NOT_FOUND, "There is no such image.");
+  state.left[imageId].isThere = false;
+  rmSync(folderOf(imageId), { recursive: true });
+  return {};
+}
+
+/** Whether the name of a deleted image is still found isn't known, so this is the harder case. */
+function named({ tag }) {
+  const folder = tag.replaceAll(/[/:]/g, "_");
+  if (state.names[tag]) return { imageId: state.names[tag] };
+  return existsSync(join(images, folder)) ? { imageId: folder } : fail(NOT_FOUND, "There is no such name.");
 }
 
 function end(sandbox) {
@@ -140,9 +191,12 @@ const calls = {
     () => ({ environmentId: "en-1", metadata: { name: "main", settings: { imageBuilderVersion: "2025.06" } } }),
   ],
   ImageGetOrCreate: ["Build", "Built", build],
-  ImageGetByTag: ["Tagged", "Built", ({ tag }) => ({ imageId: tag.replaceAll(/[/:]/g, "_") })],
+  ImageGetByTag: ["Tagged", "Built", named],
+  ImagePublish: ["Publish", "Empty", ({ imageId, tag }) => ((state.names[tag] = imageId), {})],
+  ImageDelete: ["OneImage", "Empty", drop],
+  SandboxGetExitSnapshotV2: ["Wait", "Left", files],
   SandboxCreateV2: ["Create", "Created", create],
-  SandboxGetByName: ["Named", "Entry", ({ name }) => ({ sandbox: { sandbox: { id: byName(name).id } } }), "Holder"],
+  SandboxGetByName: ["Named", "Entry", (asked) => ({ sandbox: { sandbox: { id: byName(asked).id } } }), "Holder"],
   SandboxGetFromName: ["NamedBefore", "Created", () => fail(NOT_FOUND, "No such name.")],
   SandboxListPage: ["Page", "Pages", list],
   SandboxTagsGetV2: ["One", "Tags", ({ sandboxId }) => ({ tags: one(sandboxId).tags })],
@@ -208,8 +262,9 @@ const control = http.createServer(async (request, answer) => {
   let body = "";
   for await (const part of request) body += part;
   // Whatever the test gives is changed, and all that is known comes back.
-  const { marks = {}, ...change } = body ? JSON.parse(body) : {};
+  const { marks = {}, ends = [], ...change } = body ? JSON.parse(body) : {};
   Object.assign(state, change);
+  ends.forEach((at) => end(state.sandboxes[at]));
   for (const [at, mark] of Object.entries(marks)) {
     state.sandboxes[at].tags = [{ tagName: "mark", tagValue: mark }, { tagName: "id", tagValue: "theirs" }];
   }

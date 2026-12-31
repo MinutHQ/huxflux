@@ -2,6 +2,7 @@
 //! Its packages come with `npm ci --ignore-scripts --omit=optional` in its folder.
 #![cfg(target_os = "linux")]
 
+mod files;
 mod whole;
 
 use std::{path::Path, process::Stdio, time::Duration};
@@ -136,7 +137,10 @@ impl Plugin {
         let mut answer = line(&mut self.output).await;
         assert_eq!(answer["id"], self.count);
         match answer["error"]["message"].as_str() {
-            Some(message) => Err(message.to_owned()),
+            Some(message) => Err(match answer["error"]["data"]["kind"].as_str() {
+                Some(kind) => format!("{kind}: {message}"),
+                None => message.to_owned(),
+            }),
             None => Ok(answer["result"].take()),
         }
     }

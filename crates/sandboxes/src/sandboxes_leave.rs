@@ -7,7 +7,7 @@ use huxflux_store::Store;
 
 use crate::{
     commands::remove_sandbox::let_go,
-    sandboxes_kind::Surroundings,
+    sandboxes_kind::{FILES_LOST, Surroundings},
     sandboxes_model::{Sandbox, Stage},
     sandboxes_queries::save,
     sandboxes_store,
@@ -61,6 +61,16 @@ impl Work {
     pub(crate) async fn lose(&self, one: &Sandbox, why: &Error) -> Result<()> {
         let text = format!("It had to stop, and not all of its work could be saved. {}", why.message());
         self.note(one.id, |one| Sandbox { at_risk: Some(text), ..one }).await
+    }
+
+    /// The kind did what it should, but could not keep the files.
+    pub(crate) async fn unless_lost(&self, id: SandboxId, done: Result<()>) -> Result<()> {
+        let Err(error) = done else { return Ok(()) };
+        if error.code() != FILES_LOST {
+            return Err(error);
+        }
+        let text = format!("Work since its last stop is lost. {}", error.message());
+        self.note(id, |one| Sandbox { at_risk: Some(text), ..one }).await
     }
 
     async fn note(

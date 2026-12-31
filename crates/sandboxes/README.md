@@ -47,6 +47,7 @@ Only for a cloud service that keeps files (`can_pause` in the list of kinds). Ot
 - **`paused` isn't the end, a failure or the user's own stop.** So "Needs you" says nothing about it, and what the user stopped never wakes by itself.
 - **Any work for it wakes it:** a message, whoever sent it, a new agent, or the user who opens a terminal, a file or the browser. Nobody has to know that it was paused. An app that was left open doesn't wake it, and neither does what nobody waits for, such as a new name.
 - **The work waits in the queue for the new runner,** and comes once. The old runner gets nothing from the moment of the pause, even if it can't be stopped or the hub restarts in between. Both checks happen in one transaction with the pause, so a message that comes just before prevents it.
+- **If the service could not keep the files,** `at_risk` says so and "Needs you" too, and it goes on with those that it has. A stop that failed is asked for again until it works, also when the sandbox has ended, because the service can still be saving its files.
 - **While it starts, its stage is `waking`.** If that fails, `problem` says why, it is tried again less and less often, and the work stays in the queue.
 - **Paused time costs none of its time.** If the user wakes it, it gets its full time again. If anything else does, it gets what it had left. So agents alone can't keep it awake for ever, and the user's limit on the cost holds.
 

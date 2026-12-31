@@ -11,7 +11,7 @@ for name in huxflux hux; do
   found="$(command -v "$name")" || exit ${NO_PROGRAMS}
   ln -sf "$found" "$name"
 done
-[ "$(./huxflux --version)" = "huxflux $HUXFLUX_VERSION" ] || exit ${OTHER_PROGRAMS}
+[ -z "$HUXFLUX_VERSION" ] || [ "$(./huxflux --version)" = "huxflux $HUXFLUX_VERSION" ] || exit ${OTHER_PROGRAMS}
 printf %s "$HUXFLUX_CODE" > code
 printf %s "$HUXFLUX_SCRIPT" > run.sh
 unset HUXFLUX_CODE HUXFLUX_SCRIPT HUXFLUX_VERSION

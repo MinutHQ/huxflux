@@ -1,6 +1,14 @@
 // Says what went wrong, and what the user can do about it.
 
-export class Problem extends Error {}
+export class Problem extends Error {
+  /** What the hub should do about it, if that isn't to try again. */
+  readonly kind: string | undefined;
+
+  constructor(message: string, kind?: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
 
 /** As gRPC numbers them. */
 const DENIED = 7;

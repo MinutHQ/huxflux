@@ -248,7 +248,9 @@ fn sandbox_ends(connection: &Connection) -> Result<Vec<Need>> {
         let (key, text, answer) = match (one.stage, one.at_risk) {
             (Stage::Ending, None) => ("sandbox-ends", ends.to_owned(), "/start"),
             (Stage::Ending, Some(risk)) => ("sandbox-loses", format!("{ends} {risk}"), "/start"),
-            (Stage::Usual | Stage::Over, Some(risk)) => ("sandbox-risk", risk, ""),
+            (Stage::Usual | Stage::Over | Stage::Paused | Stage::Waking, Some(risk)) => {
+                ("sandbox-risk", risk, "")
+            }
             _ => return None,
         };
         let key = format!("{key}:{}:{}", one.id, one.ends_at_ms.unwrap_or_default());

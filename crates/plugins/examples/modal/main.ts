@@ -6,7 +6,7 @@ import { ModalClient } from "modal";
 
 import type { Order } from "./huxflux.ts";
 import { Problem, explain } from "./problems.ts";
-import { check, list, start, stop, type Place } from "./sandboxes.ts";
+import { check, list, remove, start, stop, type Place } from "./sandboxes.ts";
 
 type Params = Record<string, unknown>;
 
@@ -48,8 +48,7 @@ const orders: Record<string, (params: Params, signal: AbortSignal) => Promise<ob
   "sandboxes/list": async (params, signal) => list(place({ ...params, id: "all" }, signal)),
   "sandboxes/start": async (params, signal) => inTurn(place(params, signal), (at) => start(at, params as unknown as Order)),
   "sandboxes/stop": async (params, signal) => inTurn(place(params, signal), stop),
-  // Modal keeps nothing of one that ended.
-  "sandboxes/remove": async (params, signal) => inTurn(place(params, signal), stop),
+  "sandboxes/remove": async (params, signal) => inTurn(place(params, signal), remove),
 };
 
 const turns = new Map<string, Promise<unknown>>();
@@ -78,7 +77,8 @@ async function obey(id: number, method: string, params: Params): Promise<object>
   try {
     return { result: await Promise.race([order(params, signal), cancelled]) };
   } catch (error) {
-    return { error: { code: 1, message: explain(error) } };
+    const data = error instanceof Problem && error.kind ? { kind: error.kind } : undefined;
+    return { error: { code: 1, message: explain(error), data } };
   } finally {
     running.delete(id);
   }

@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { AlreadyExistsError, NotFoundError, type App, type Image, type ModalClient, type Sandbox } from "modal";
 
 import { BOOT, NO_PROGRAMS, OTHER_PROGRAMS } from "./boot.ts";
+import { files, forget, isLost, keep, newest } from "./files.ts";
 import type { Found, Order } from "./huxflux.ts";
 import { policy } from "./policy.ts";
 import { Problem } from "./problems.ts";
@@ -24,7 +25,11 @@ const APP = "huxflux";
 const GRACE_MS = 5 * 60_000;
 const LONGEST_MS = 24 * 3_600_000;
 const LOOK_EVERY_MS = 250;
-const TO_END_MS = 45_000;
+const TO_END_MS = 40_000;
+/** The hub waits for a minute, and then asks again. */
+const TO_STOP_MS = 50_000;
+/** Before a start, which may take longer. */
+const TO_KEEP_MS = 80_000;
 const TO_BEGIN_MS = 120_000;
 /** One whose image doesn't fit ends within this time. */
 const TO_SETTLE_MS = 2000;
@@ -53,8 +58,16 @@ export async function list({ modal, mark }: Place): Promise<{ sandboxes: Found[]
 }
 
 export async function stop(at: Place): Promise<object> {
-  const sandbox = await find(at);
-  if (sandbox) await end(at, sandbox);
+  const until = Date.now() + TO_STOP_MS;
+  const ended = await stopped(at);
+  if (ended && !(await isBroken(ended))) await keep(filesOf(at), ended, until - Date.now());
+  return {};
+}
+
+export async function remove(at: Place): Promise<object> {
+  const until = Date.now() + TO_STOP_MS;
+  const ended = await stopped(at);
+  await forget(filesOf(at), ended, until - Date.now());
   return {};
 }
 
@@ -80,19 +93,45 @@ export async function start(at: Place, order: Order): Promise<object> {
     }
     return {};
   }
-  // Its runner never came, or it belongs to an earlier start.
-  if (sandbox) await end(at, sandbox);
   if (order.code === null) throw new Problem("The sandbox has ended. It is made again.");
+  // One can still run: its runner never came, or it belongs to an earlier start.
+  const ended = await stopped(at);
+  let lost: unknown;
+  if (ended && !(await isBroken(ended))) {
+    await keep(filesOf(at), ended, TO_KEEP_MS).catch((error: unknown) => {
+      if (!isLost(error)) throw error;
+      lost = error;
+    });
+  }
+  const kept = await newest(filesOf(at));
   const attempt = marked(at, order.code);
   const tags = { mark: at.mark, id: at.id, limits, attempt, ends: `${order.ends_at_ms}`, since: `${Date.now()}` };
-  const image = await pick(at.modal, order.image);
-  await settled(at, await create(at, order, image, { outboundPolicy, tags }));
+  const image = kept ?? (await pick(at.modal, order.image));
+  // What was kept has the programs of its first start. Those of an older hub still work, or else this one refuses them.
+  const version = kept ? "" : order.version;
+  await settled(at, await create(at, { ...order, version }, image, { outboundPolicy, tags }));
+  if (lost) throw lost;
   return {};
 }
 
-async function find({ modal, ...at }: Place): Promise<Sandbox | undefined> {
+const filesOf = (at: Place) => files(at.modal, at.id);
+
+/** The last one that ran, once it doesn't any more. */
+async function stopped(at: Place): Promise<Sandbox | undefined> {
+  const sandbox = await find(at);
+  if (sandbox) await end(at, sandbox);
+  return sandbox ?? (await find(at, true));
+}
+
+/** It ended because of its image. With its files, no other would ever start. */
+async function isBroken(ended: Sandbox): Promise<boolean> {
+  const { exitCode } = await ended.status();
+  return exitCode === NO_PROGRAMS || exitCode === OTHER_PROGRAMS;
+}
+
+async function find({ modal, ...at }: Place, includeTerminated = false): Promise<Sandbox | undefined> {
   try {
-    return await modal.sandboxes.fromName(APP, name({ modal, ...at }));
+    return await modal.sandboxes.fromName(APP, name({ modal, ...at }), { includeTerminated });
   } catch (error) {
     if (error instanceof NotFoundError) return undefined;
     throw error;
@@ -130,6 +169,7 @@ async function create(
       name: name(at),
       timeoutMs: Math.min(Math.ceil(left / 1000) * 1000, LONGEST_MS),
       command: ["sh", "-c", BOOT],
+      experimentalOptions: { enable_exit_snapshot: true },
       env: {
         ...order.environment,
         HUXFLUX_VERSION: order.version,

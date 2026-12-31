@@ -59,6 +59,8 @@ struct State {
     still_runs: Option<bool>,
     /// It goes on after it was told to stop.
     never_stops: bool,
+    /// It does what it was asked, but then answers with this error.
+    after: Option<&'static str>,
     /// Work that comes between the last look at it and its pause.
     surprise: Option<Store>,
 }
@@ -77,6 +79,10 @@ impl Pretend {
 
     pub(crate) fn never_stop(&self, yes: bool) {
         self.0.lock().unwrap().never_stops = yes;
+    }
+
+    pub(crate) fn fail_after(&self, code: Option<&'static str>) {
+        self.0.lock().unwrap().after = code;
     }
 
     pub(crate) fn surprise(&self, store: Store) {
@@ -161,6 +167,7 @@ impl SandboxKind for Pretend {
             return Err(Error::conflict("pretend", problem.clone()));
         }
         state.made.insert(blueprint.id, true);
+        state.after.map_or(Ok(()), |code| Err(Error::conflict(code, "Gone.")))?;
         if state.loses_answers { Err(Error::conflict("pretend", "No answer.")) } else { Ok(()) }
     }
 
@@ -171,7 +178,7 @@ impl SandboxKind for Pretend {
             return Err(Error::conflict("pretend", "It goes on."));
         }
         state.made.insert(id, false);
-        Ok(())
+        state.after.map_or(Ok(()), |code| Err(Error::conflict(code, "Gone.")))
     }
 
     async fn remove(&self, id: SandboxId) -> Result<()> {

@@ -49,13 +49,15 @@ async fn a_worker_connects_from_an_image_with_its_programs_and_nothing_is_left_a
     let made =
         client.post("/v1/sandboxes", &json!({ "name": "Far", "kind": PLUGIN, "image": "mine:1" })).await;
     until(&client, "/v1/machines", |all| all[0]["connected"] == true).await;
+    let work = std::path::PathBuf::from(server.sandboxes().await[0]["home"].as_str().unwrap()).join("work");
+    std::fs::write(&work, "unfinished").unwrap();
     let path = format!("/v1/sandboxes/{}", made["id"].as_str().unwrap());
     client.post(&format!("{path}/stop"), &json!({})).await;
     until(&client, "/v1/machines", |all| all[0]["connected"] == false).await;
     until(&client, "/v1/sandboxes", |all| all["sandboxes"][0]["is_running"] == false).await;
-    // Its files are gone, so the second one is new and gets a code of its own.
     client.post(&format!("{path}/start"), &json!({})).await;
     until(&client, "/v1/machines", |all| all[0]["connected"] == true).await;
+    assert_eq!(std::fs::read_to_string(&work).unwrap(), "unfinished");
     let all = server.sandboxes().await;
     assert_eq!(all.len(), 2);
     assert!(all[0]["code"].is_i64() && all[1]["code"].is_null());
@@ -65,4 +67,6 @@ async fn a_worker_connects_from_an_image_with_its_programs_and_nothing_is_left_a
     assert!(request.send().await.unwrap().status().is_success());
     until(&client, "/v1/sandboxes", |all| all["sandboxes"] == json!([])).await;
     assert!(server.sandboxes().await.iter().all(|one| one["code"].is_i64()), "nothing costs money any more");
+    let left = server.state().await["left"].clone();
+    assert!(left.as_object().unwrap().values().all(|image| image["isThere"] == false), "{left}");
 }

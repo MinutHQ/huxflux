@@ -18,7 +18,7 @@ MODAL_TOKEN_SECRET = "Starts with as-. Modal shows it once, together with the ID
 
 [sandboxes]
 name = "Modal"
-# Files are gone when one ends, and single ports can't be chosen.
-can = ["chosen_hosts", "hidden_credentials"]
-# Modal ends one after 24 hours. This leaves time to save unfinished work.
+# Single ports can't be chosen.
+can = ["chosen_hosts", "hidden_credentials", "kept_files"]
+# Modal ends one after 24 hours, and five minutes before that the hub does.
 longest_minutes = 1435

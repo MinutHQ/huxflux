@@ -525,12 +525,13 @@ Docker on the user's computer follows the same standard ([sandboxes](../crates/s
 | Standard | There |
 |---|---|
 | `start` | `SandboxCreateV2` with the hub's ID as its name, `timeout_secs` for the end, and tags with the hub's mark. The code goes in as a variable that Modal promises not to store |
-| `stop`, `remove` | Both are `SandboxTerminateV2`. The files are gone, so a new start needs a new code |
+| `stop` | `SandboxTerminateV2`. Then Modal makes an image of the files, which gets a name and is what the next `start` uses |
+| `remove` | The same, and deletes the images |
 | `list` | `SandboxListPage` by tag |
 | Limits | An outbound policy with names. It adds headers outside of the sandbox, like Vercel. It can change while the sandbox runs |
 | Shared logins | A volume. That several sandboxes can write to it at once is from memory |
 
-Its files are gone after a stop, so the hub saves unfinished work before, as for every kind.
+Modal's usual way to take such an image, while the sandbox still runs, goes to those same unknown hosts. So the plugin uses the experimental one that Modal takes at the end. Whether it worked is known only when the sandbox is gone.
 
 **Kubernetes with Agent Sandbox fits on paper,** read from its `v1beta1` types:
 

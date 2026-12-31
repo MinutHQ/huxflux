@@ -5,7 +5,7 @@ use std::{path::PathBuf, time::Duration};
 use huxflux_kernel::{Error, MachineId, Result, SandboxId};
 use huxflux_plugins::{Fault, Manifest, PluginId, Plugins, SandboxesEntry};
 use huxflux_protocol::{Host, Isolation, NO_SECRET, Network};
-use huxflux_sandboxes::{Abilities, Blueprint, Found, SandboxKind, Surroundings, WayHome};
+use huxflux_sandboxes::{Abilities, Blueprint, FILES_LOST, Found, SandboxKind, Surroundings, WayHome};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -63,7 +63,7 @@ impl PluginSandbox {
         }
         let method = format!("sandboxes/{method}");
         let answer = self.given.plugins.request(&self.id, &method, params, patience).await;
-        answer.map_err(|fault: Fault| Error::conflict("sandbox_failed", fault.text()))
+        answer.map_err(|fault| Error::conflict(code_of(&fault), fault.text()))
     }
 
     fn order(&self, blueprint: &Blueprint, home: &WayHome) -> Value {
@@ -151,6 +151,13 @@ impl SandboxKind for PluginSandbox {
     }
 }
 
+fn code_of(fault: &Fault) -> &'static str {
+    match fault {
+        Fault::Refused { data, .. } if data["kind"] == FILES_LOST => FILES_LOST,
+        _ => "sandbox_failed",
+    }
+}
+
 /// The only places to open, or `null` for all. Its runner and its agents could not work without the hub and `harnesses`.
 fn network(wanted: &Network, hub: &Host, harnesses: &[Host]) -> Value {
     let hosts = match wanted {
@@ -174,7 +181,8 @@ fn script(hub: &str, name: &str) -> String {
     format!(
         r#"#!/bin/sh
 cd "$(dirname "$0")" || exit 1
-if [ -f pid ] && grep -q run.sh "/proc/$(cat pid)/cmdline" 2>/dev/null; then
+# After a start with kept files, this process can have the number of the one before.
+if [ -f pid ] && [ "$(cat pid)" != $$ ] && grep -q run.sh "/proc/$(cat pid)/cmdline" 2>/dev/null; then
   kill "$(cat pid)"
 fi
 echo $$ > pid
@@ -202,6 +210,20 @@ mod tests {
     fn a_name_can_not_become_a_command() {
         let text = script("https://hub.example", "it's; rm -rf ~ $(id) \"x\"");
         assert!(text.contains(r#"--name 'it'\''s; rm -rf ~ $(id) "x"' --code-file"#), "{text}");
+    }
+
+    /// Such as in a container that starts from the files of the one before, where every number is the same again.
+    #[tokio::test]
+    async fn it_does_not_take_itself_for_the_one_before() {
+        let folder = tempfile::tempdir().unwrap();
+        let program = "#!/bin/sh\ntouch ran\nkill $PPID\n";
+        for (name, text) in [("run.sh", script("https://hub.example", "Box")), ("huxflux", program.into())] {
+            tokio::fs::write(folder.path().join(name), text).await.unwrap();
+        }
+        let start = "chmod +x huxflux && echo $$ > pid && exec sh run.sh";
+        let mut command = tokio::process::Command::new("/bin/sh");
+        command.args(["-c", start]).current_dir(folder.path()).status().await.unwrap();
+        assert!(folder.path().join("ran").exists());
     }
 
     #[test]

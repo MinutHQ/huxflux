@@ -30,17 +30,20 @@ Push it to a registry that everyone can read, or publish it in your Modal worksp
 
 Modal's package can copy files into a sandbox, but does that through hosts that are known only while it runs. This plugin would need the right to reach them all, so the programs come with the image instead.
 
-## Files don't stay
+## Files stay in an image
 
-When a sandbox ends, its files are gone. Before the hub ends one, it saves unfinished work to a branch, or to your computer. If neither works, it asks you. Sign in to the coding agents again in each new sandbox.
+When a sandbox ends, Modal makes an image of its files, and the next start uses it. So a sandbox can be paused while nothing happens in it.
 
+- **Your sign-ins to the coding agents are in that image too,** like everything else in the sandbox. It stays in your Modal workspace, and this plugin uses it only for the same sandbox, never for another. Anyone with a token of the workspace can use it, so keep the workspace to yourself.
+- **Only the newest is kept.** The one before is deleted once the new one is there, and the last one together with the sandbox. Modal's package can't delete the two names, so those stay, without anything behind them.
+- **Making it is an experimental part of Modal,** and is only possible after the end. If it fails, what changed since the last stop is gone, and the hub tells you. The next start uses the image before that.
+- **Its programs are the ones from the first start,** also after an update of the hub. If the hub no longer works with them, make a new sandbox.
 - **The end can't be moved** while one runs. Stop it, and start it again.
-- **If Modal refuses new limits,** the sandbox is ended at once, with everything in it. Work that wasn't pushed is lost then.
-- Modal can end one early, for example when a machine fails. Let agents push often.
+- **If Modal refuses new limits,** the sandbox is ended at once. Its files stay.
 
 ## What it costs
 
-Modal charges for the time that a sandbox runs. Its package doesn't name prices, so look at your plan, and set a budget there. A sandbox ends after four hours, or after the `minutes` you choose. Modal ends it itself five minutes later if the hub is away.
+Modal charges for the time that a sandbox runs, and may for keeping images. Its package doesn't name prices, so look at your plan, and set a budget there. A sandbox ends after four hours, or after the `minutes` you choose. Modal ends it itself five minutes later if the hub is away.
 
 ## What Modal holds, and what it doesn't
 
@@ -55,6 +58,7 @@ Modal charges for the time that a sandbox runs. Its package doesn't name prices,
 |---|---|
 | `main.ts` | Reads the hub's questions and answers them |
 | `sandboxes.ts` | Makes, changes, ends and lists them |
+| `files.ts` | Keeps the newest files of each, and deletes older ones |
 | `policy.ts` | Turns the profile into Modal's rules for the network |
 | `boot.ts` | The first thing that runs in a sandbox |
 | `problems.ts` | Says what the user can do |
@@ -64,4 +68,4 @@ To update Modal's package, change its version in `package.json`, run `npm instal
 
 ## Not from the package
 
-These parts are guesses: that one can run for 24 hours, that a sandbox counts as ready once its first program runs, how long a name stays taken after an end, and that programs in there trust the certificate with which Modal adds credentials.
+These parts are guesses: that an image of the files is also made when a sandbox reaches its end or its machine fails, how long Modal keeps it, that it still works after the one before is deleted, that one can run for 24 hours, that a sandbox counts as ready once its first program runs, how long a name stays taken after an end, and that programs in there trust the certificate with which Modal adds credentials.

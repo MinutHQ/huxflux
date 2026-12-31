@@ -104,8 +104,8 @@ pub(crate) async fn app_page(
     });
     Ok(Json(AppPage {
         version,
-        html: outer_page(&manifest.entry),
-        headers: plain(&outer_headers(&folder)?)?,
+        html: outer_page(&manifest),
+        headers: plain(&outer_headers(&folder, &manifest)?)?,
         files: files.collect(),
         file_headers: plain(&page_headers(&folder)?)?,
         address,

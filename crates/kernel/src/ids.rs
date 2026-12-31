@@ -104,6 +104,8 @@ ids! {
     TaskId = "tsk";
     /// Something that an agent made for people to look at.
     ArtifactId = "art";
+    /// Something that a person entered in a page.
+    RecordId = "rec";
     /// A remark on a task or an artifact.
     CommentId = "cmt";
     /// A change to a task, which can be undone.

@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use huxflux_artifacts::forget_removed_records;
 use huxflux_files::Files;
 use huxflux_kernel::{Result, Service};
 use huxflux_store::Store;
@@ -48,6 +49,7 @@ impl Upkeep {
         self.store.prune_events(now_ms - KEEP_EVENTS_MS).await?;
         self.store.write(move |tx| forget_replies(tx, now_ms - KEEP_REPLIES_MS)).await?;
         self.store.write(move |tx| forget_old_work(tx, now_ms)).await?;
+        self.store.write(move |tx| forget_removed_records(tx, now_ms - KEEP_EVENTS_MS)).await?;
         self.files.remove_unused(&self.store, now_ms).await
     }
 }
@@ -65,7 +67,13 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let (store, service) = Store::open(
             &folder.path().join("hub.db"),
-            &[huxflux_web::MIGRATIONS, huxflux_files::MIGRATIONS, huxflux_workspaces::MIGRATIONS].concat(),
+            &[
+                huxflux_web::MIGRATIONS,
+                huxflux_files::MIGRATIONS,
+                huxflux_workspaces::MIGRATIONS,
+                huxflux_artifacts::MIGRATIONS,
+            ]
+            .concat(),
         )
         .unwrap();
         let files = Files::open(&folder.path().join("files"), Limits::default()).unwrap();

@@ -2,7 +2,7 @@
 
 Something that an agent makes for people to look at, use or review: a document, a web page, a picture or a file. The plan is in [005](../../plans/005-artifacts.md). The data model of a version is that of [Common Artifacts](../commonartifacts).
 
-**Owns:** artifacts, their versions, comments and kinds, the addresses under which a page can be opened, and the user's settings for them. Tables start with `artifacts`. The content of files belongs to [`files`](../files).
+**Owns:** artifacts, their versions, comments and kinds, what pages save, who may do what with them, the addresses under which a page can be opened, and the user's settings for them. Tables start with `artifacts`. The content of files belongs to [`files`](../files).
 
 **Public surface**
 
@@ -12,12 +12,19 @@ Something that an agent makes for people to look at, use or review: a document, 
 | `remove_artifact` | Deletes it with everything |
 | `comment_artifact`, `remove_comment`, `send_comments` | The user's comments, which go to the agent together |
 | `set_artifact_settings`, `settings` | Whether agents get the tools, how large a version can be, and which hidden files can be in it |
+| `give_artifact`, `allow_agents` | Lets one worker or project of this hub use an artifact, or the user's agents in other systems |
+| `receive_version`, `delete_version` | A version from another system, and one that nobody should get again |
+| `keep_copy`, `drop_copy`, `set_home_rights`, `copy_artifact` | A copy of what has its home elsewhere, and one that is on its own |
+| `Visitor` | Who asks from another system: the user, or an agent for them |
+| `add_record`, `change_record`, `remove_record`, `records`, `record_changes` | What a page saves, by the rules of its manifest |
+| `comment_from_elsewhere`, `change_comment`, `delete_comment`, `shared_comments` | Comments over the protocol |
+| `shared_artifacts`, `shared_artifact`, `shared_versions`, `shared_manifest`, `limits` | Reads in the form of the protocol |
 | `artifacts`, `artifact`, `artifact_with_number`, `manifest`, `made_since` | Reads |
 | `kinds`, `kind_named` | What an artifact can be, and how each kind is shown |
 | `tools`, `TOOL_NAMES` | `publish_artifact` and `read_artifact`, for agents |
 | `routes`, `view_routes`, `Views` | The API for clients, and pages in a browser or in an app |
 
-Events have the topic `artifact:{id}`: `artifact.created`, `versioned`, `commented`, `comment_removed`, `comments_sent` and `removed`.
+Events have the topic `artifact:{id}`: `artifact.created`, `versioned`, `commented`, `comment_removed`, `comments_sent`, `access_changed`, `data_changed` and `removed`. `data_changed` only names the collection, because not everyone may see each record.
 
 ## Rules
 
@@ -25,7 +32,10 @@ Events have the topic `artifact:{id}`: `artifact.created`, `versioned`, `comment
 - **A new version names the one it is based on.** It is refused if someone published in between, and nothing is lost. The same content again changes nothing, so an agent can repeat a call whose answer was lost.
 - **An agent names files and never sends their content.** Its machine copies them to the hub before the transaction that saves the version. A hub that stops in between leaves unused files, which go after a day, and never a version without a file.
 - **A hidden file such as `.env` is refused,** with a message that says why, unless the user allows its name in the settings. An agent can still copy its content into another file, so this stops mistakes and not intent. Only limits keep an agent from reading something.
-- **An agent sees what it made and what was made in its project.** Anything else looks as if it doesn't exist.
+- **An agent sees what it made, what was made in its project, and what the user gave it.** Anything else looks as if it doesn't exist. What was made elsewhere also needs its home to allow agents, and can only be read unless the user gives more.
+- **An agent sees no version that its home keeps from agents,** also if it made an earlier one.
+- **The user's agents in other systems see nothing** until the user allows it for one artifact.
+- **A deleted version doesn't come back,** also if someone sends the same one again.
 - **Only files that the agent's own machine sent can be in its artifact.** A hash alone gives nobody a file.
 - **The content decides what is a picture,** not the name.
 - **Comments don't count as the user's permission,** because they can quote the artifact. The agent gets them as news from the hub.
@@ -83,6 +93,10 @@ A frame can't use the encrypted connection of the [relay](../relay), so an app s
 
 Built-in kinds are declared in the way that plugins will declare theirs. Add one to `artifacts_kinds.rs`. A live kind will be another `Form`, with sessions instead of versions.
 
+## What a page saves
+
+The manifest names collections and their rules, and the protocol's library decides by them. A record that only its person could see stays that way if a new version changes the rules. Removed records are remembered for a week, so that a page that was away hears of it. Agents of this hub read records with `read_artifact`, but can't add any.
+
 ## Not here yet
 
-Live sessions, models, videos, PDFs and tables, kinds from plugins, a picture of the page for its agent, hosts that a page may reach, export, and other servers.
+Live sessions, models, videos, PDFs and tables, kinds from plugins, a picture of the page for its agent, hosts that a page may reach, and export.

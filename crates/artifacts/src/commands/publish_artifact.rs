@@ -1,5 +1,5 @@
 use huxflux_agents::agent;
-use huxflux_commonartifacts::{FORMAT, Maker, Manifest};
+use huxflux_commonartifacts::{By, Collection, FORMAT, Maker, Manifest, Rights, Sealed, Sees};
 use huxflux_files::{StoredFile, Who, stop_using, use_file};
 use huxflux_kernel::{AgentId, ArtifactId, Error, Result};
 use huxflux_policy::{Caller, Subject};
@@ -10,12 +10,13 @@ use serde_json::Map;
 use crate::{
     artifacts_kinds::{guess, kind_named},
     artifacts_model::{
-        Artifact, MAX_FILES, MAX_PER_AGENT, MAX_VERSIONS, NewVersion, Published, Version, check_text,
-        check_title, invalid,
+        Artifact, MAX_FILES, MAX_PER_AGENT, MAX_VERSIONS, NewVersion, Origin, Published, Version, check_text,
+        check_title, clean_title, invalid,
     },
     artifacts_pack::{names, pack, same_name},
-    artifacts_queries::{find, manifest, settings},
-    artifacts_store,
+    artifacts_queries::{find, manifest, reach, settings},
+    artifacts_records_store::{keep_own, start_again},
+    artifacts_store::{self, Key},
 };
 
 /// Under which name `files` knows that this version needs a file.
@@ -34,7 +35,7 @@ pub fn publish_artifact(tx: &mut Tx<'_>, caller: Caller, new: &NewVersion) -> Re
         None => None,
     };
     let id = before.as_ref().map_or_else(ArtifactId::generate, |artifact| artifact.id);
-    let number = before.as_ref().map_or(0, |artifact| artifact.version) + 1;
+    let number = artifacts_store::next_number(tx.connection(), id)?;
     let files = keep(tx, maker.agent, new, &user_of(id, number))?;
     let manifest = describe(tx.connection(), maker.agent, new, earlier.as_ref().map(|(old, _)| old), &files)?;
     let sealed = manifest.seal().map_err(|problem| invalid(problem.to_string()))?;
@@ -54,35 +55,104 @@ pub fn publish_artifact(tx: &mut Tx<'_>, caller: Caller, new: &NewVersion) -> Re
         return Err(outdated(artifact));
     }
 
-    let now = tx.now().as_millisecond();
-    let is_first = before.is_none();
-    let mut artifact = Artifact {
+    if artifacts_store::is_deleted(tx.connection(), id, &sealed.id)? {
+        return Err(Error::conflict(
+            "version_deleted",
+            "The user deleted this version. Don't publish it again.",
+        ));
+    }
+    let artifact = before.unwrap_or_else(|| Artifact {
         id,
         number: 0,
         kind: manifest.kind.clone(),
-        title: manifest.title.clone(),
-        agent: maker.agent,
+        title: String::new(),
+        agent: Some(maker.agent),
         project: maker.project,
-        version: number,
-        created_at_ms: now,
+        origin: Origin::Here,
+        agents: Rights::default(),
+        home_agents: None,
+        version: 0,
+        created_at_ms: 0,
+        updated_at_ms: 0,
+    });
+    let new = Fresh { manifest, sealed, author: Author::Agent(maker.agent) };
+    let Artifact { id, number, version, .. } = save(tx, artifact, new, None)?;
+    Ok(Published { id, number, version, is_new: true })
+}
+
+pub(crate) enum Author {
+    /// One of this hub.
+    Agent(AgentId),
+    Elsewhere(By),
+    /// This is only a copy of what its home has.
+    Home(By),
+}
+
+/// A version that has passed all checks.
+pub(crate) struct Fresh {
+    pub(crate) manifest: Manifest,
+    pub(crate) sealed: Sealed,
+    pub(crate) author: Author,
+}
+
+/// Adds it as the newest version, of a new artifact if this one has no number yet. Its files are in use already.
+pub(crate) fn save(tx: &mut Tx<'_>, artifact: Artifact, new: Fresh, key: Option<&Key>) -> Result<Artifact> {
+    let now = tx.now().as_millisecond();
+    let Fresh { manifest: new, sealed, author } = new;
+    let (is_first, last) = (artifact.number == 0, artifact.version);
+    let mut artifact = Artifact {
+        version: artifacts_store::next_number(tx.connection(), artifact.id)?,
+        title: clean_title(&new.title),
         updated_at_ms: now,
+        ..artifact
     };
-    if let Some(Artifact { number, agent, project, created_at_ms, .. }) = before {
-        artifact = Artifact { number, agent, project, created_at_ms, ..artifact };
-        artifacts_store::set_newest(tx.connection(), &artifact)?;
+    if is_first {
+        artifact.created_at_ms = now;
+        artifact.number = artifacts_store::add(tx.connection(), &artifact, key)?;
     } else {
-        artifact.number = artifacts_store::add(tx.connection(), &artifact)?;
+        let (old, _) = manifest(tx.connection(), artifact.id, last)?;
+        keep_promises(tx, artifact.id, &old, &new)?;
+        artifacts_store::set_newest(tx.connection(), &artifact)?;
     }
-    let version =
-        Version { number, hash: sealed.id, size: manifest.size(), made_by: maker.agent, created_at_ms: now };
-    artifacts_store::add_version(tx.connection(), id, &version, &sealed.json)?;
+    let actor = match &author {
+        Author::Agent(agent) => Some(agent.to_string()),
+        Author::Elsewhere(_) | Author::Home(_) => None,
+    };
+    let copied = matches!(author, Author::Home(_));
+    let (made_by, by) = match author {
+        Author::Agent(agent) => (Some(agent), None),
+        Author::Elsewhere(by) | Author::Home(by) => (None, Some(by)),
+    };
+    let version = Version {
+        number: artifact.version,
+        hash: sealed.id,
+        size: new.size(),
+        made_by,
+        by,
+        copied,
+        deleted: false,
+        created_at_ms: now,
+    };
+    artifacts_store::add_version(tx.connection(), artifact.id, &version, &sealed.json)?;
     tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
+        topic: format!("artifact:{}", artifact.id),
         kind: if is_first { "artifact.created" } else { "artifact.versioned" },
-        actor: Some(caller.name()),
+        actor,
         data: serde_json::to_value(&artifact)?,
     })?;
-    Ok(Published { id, number: artifact.number, version: number, is_new: true })
+    Ok(artifact)
+}
+
+/// Records that only their person could see stay so. Whoever follows them starts again under the new rules.
+fn keep_promises(tx: &Tx<'_>, id: ArtifactId, old: &Manifest, new: &Manifest) -> Result<()> {
+    if old.data == new.data {
+        return Ok(());
+    }
+    let is_own = |(_, rules): &(&String, &Collection)| rules.see == Sees::Own;
+    for (name, _) in new.data.iter().flatten().filter(is_own) {
+        keep_own(tx.connection(), id, name)?;
+    }
+    start_again(tx.connection(), id)
 }
 
 /// Which artifact it is for, if there can be one more version. Also asked before any file is sent.
@@ -103,6 +173,15 @@ pub(crate) fn place(connection: &Connection, maker: Subject, new: &NewVersion) -
         return Ok(None);
     };
     let artifact = find(connection, Caller::Agent(maker), id)?;
+    if !reach(connection, maker, &artifact)?.write {
+        let text = "You can only read this artifact. Publish a new one, or ask the user.";
+        return Err(Error::denied("read_only", text));
+    }
+    let newest = artifacts_store::artifact(connection, id)?.map(|artifact| artifact.version);
+    if newest != Some(artifact.version) {
+        let text = "The user has a newer version from another system, which you can't see. Ask the user.";
+        return Err(Error::conflict("newer_elsewhere", text));
+    }
     let base = new.base.ok_or_else(|| {
         let text = format!("Say which version you changed as `base`. The newest is {}.", artifact.version);
         Error::invalid("base_missing", text)
@@ -179,7 +258,10 @@ fn describe(
         preview: None,
         network: Vec::new(),
         made_by: Some(Maker { name: agent(connection, maker)?.name }),
-        data: old.and_then(|old| old.data.clone()),
+        data: match &new.data {
+            Some(data) => (!data.is_empty()).then(|| data.clone()),
+            None => old.and_then(|old| old.data.clone()),
+        },
         more: Map::new(),
     })
 }

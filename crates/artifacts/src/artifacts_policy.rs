@@ -2,7 +2,7 @@
 //! without storage. An outer page of ours decides where its frame may go.
 
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
-use huxflux_commonartifacts::PackedFile;
+use huxflux_commonartifacts::{Manifest, PackedFile};
 use huxflux_kernel::{Error, Result};
 
 /// What the page never gets, whatever the browser would otherwise ask the user.
@@ -11,19 +11,33 @@ const NO_DEVICES: &str = "accelerometer=(), bluetooth=(), camera=(), clipboard-r
                           magnetometer=(), microphone=(), midi=(), payment=(), \
                           publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=()";
 
+/// Lets a page that saves records talk to the app around both frames, and to nobody else. The app decides.
+const RELAY: &str = "addEventListener('message',e=>{let p=document.querySelector('iframe').contentWindow,m=e.data;\
+                     if(parent===window||!m||m.jsonrpc!=='2.0')return;\
+                     if(e.source===p){if(String(m.method).startsWith('artifacts/'))parent.postMessage(m,'*')}\
+                     else if(e.source===parent)p.postMessage(m,'*')})";
+
+const RELAY_HASH: &str = "36HFkgyDwjWv4abP/NvgaCG3opnVrfhgxpSASg7eUaQ=";
+
 /// `own` is the folder with the files of this version, as policies write it.
-pub(crate) fn outer_headers(own: &str) -> Result<HeaderMap> {
+pub(crate) fn outer_headers(own: &str, manifest: &Manifest) -> Result<HeaderMap> {
+    // Exactly this script, and only for pages that need it.
+    let script = match manifest.data {
+        Some(_) => format!("script-src 'sha256-{RELAY_HASH}'; "),
+        None => String::new(),
+    };
     headers(&format!(
-        "default-src 'none'; style-src 'unsafe-inline'; frame-src {own}; base-uri 'none'; form-action 'none'; \
-         sandbox allow-scripts"
+        "default-src 'none'; {script}style-src 'unsafe-inline'; frame-src {own}; base-uri 'none'; \
+         form-action 'none'; sandbox allow-scripts"
     ))
 }
 
-pub(crate) fn outer_page(entry: &str) -> String {
+pub(crate) fn outer_page(manifest: &Manifest) -> String {
+    let script = manifest.data.as_ref().map(|_| format!("<script>{RELAY}</script>")).unwrap_or_default();
     format!(
         "<!doctype html><title>Artifact</title><style>html,body,iframe{{margin:0;border:0;padding:0;width:100%;\
-         height:100%;display:block}}</style><iframe sandbox=\"allow-scripts\" src=\"c/{}\"></iframe>",
-        encoded(entry)
+         height:100%;display:block}}</style><iframe sandbox=\"allow-scripts\" src=\"c/{}\"></iframe>{script}",
+        encoded(&manifest.entry)
     )
 }
 
@@ -61,6 +75,10 @@ fn headers(policy: &str) -> Result<HeaderMap> {
 pub(crate) fn typed(file: &PackedFile) -> String {
     let is_text = file.media_type.starts_with("text/")
         || matches!(file.media_type.as_str(), "image/svg+xml" | "application/json" | "application/xml");
+    // It can come from another system. A browser doesn't guess, because of `nosniff`.
+    if HeaderValue::from_str(&file.media_type).is_err() {
+        return "application/octet-stream".into();
+    }
     if is_text { format!("{}; charset=utf-8", file.media_type) } else { file.media_type.clone() }
 }
 
@@ -76,7 +94,44 @@ fn encoded(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use huxflux_kernel::FileHash;
+
     use super::*;
+
+    #[test]
+    fn only_a_page_that_saves_something_gets_our_script() {
+        let hash = STANDARD.decode(RELAY_HASH).unwrap();
+        let hex = hash.iter().fold(String::new(), |hex, byte| format!("{hex}{byte:02x}"));
+        assert_eq!(hex, FileHash::of(RELAY.as_bytes()).to_string());
+        let with = |data: &str| {
+            let json = format!(
+                r#"{{"format":1,"kind":"html","title":"a","entry":"a","text":"a"{data},
+                "files":[{{"path":"a","type":"text/html","size":1,"sha256":"{}"}}]}}"#,
+                "a".repeat(64)
+            );
+            let (manifest, _) = Manifest::receive(&json).unwrap();
+            let policy = outer_headers("h/c/", &manifest).unwrap();
+            let policy = policy[header::CONTENT_SECURITY_POLICY].to_str().unwrap().to_owned();
+            (outer_page(&manifest).contains("<script"), policy.contains("script-src"))
+        };
+        assert_eq!(with(""), (false, false));
+        assert_eq!(with(r#","data":{"votes":{}}"#), (true, true));
+    }
+
+    #[test]
+    fn a_strange_type_does_not_break_the_answer() {
+        let typed = |media_type: &str| {
+            typed(&PackedFile {
+                path: "a".into(),
+                media_type: media_type.into(),
+                size: 1,
+                sha256: String::new(),
+            })
+        };
+        assert_eq!(typed("text/html"), "text/html; charset=utf-8");
+        assert_eq!(typed("text/html\r\nx: y"), "application/octet-stream");
+    }
 
     #[test]
     fn a_name_can_not_leave_its_attribute() {

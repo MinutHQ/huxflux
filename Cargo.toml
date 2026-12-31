@@ -14,6 +14,7 @@ license-file = "README.md"
 huxflux-access = { path = "crates/access" }
 huxflux-commonartifacts = { path = "crates/commonartifacts" }
 huxflux-connections = { path = "crates/connections" }
+huxflux-exchange = { path = "crates/exchange" }
 huxflux-agents = { path = "crates/agents" }
 huxflux-artifacts = { path = "crates/artifacts" }
 huxflux-attention = { path = "crates/attention" }
@@ -74,6 +75,7 @@ hyper = { version = "1", default-features = false, features = ["http1", "server"
 hyper-util = { version = "0.1", default-features = false, features = ["service", "tokio"] }
 jiff = { version = "0.2", features = ["serde"] }
 notify = "9"
+percent-encoding = "2"
 pty-process = { version = "0.5", features = ["async"] }
 qrcode = { version = "0.14", default-features = false }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }

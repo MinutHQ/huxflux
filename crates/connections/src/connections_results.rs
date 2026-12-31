@@ -1,6 +1,6 @@
 //! What came out of a request: artifacts and pull requests.
 
-use huxflux_artifacts::{Filter, artifact, artifacts, made_since, manifest};
+use huxflux_artifacts::{Filter, artifact, artifacts, made_since, manifest_for};
 use huxflux_files::Files;
 use huxflux_kernel::{ArtifactId, ConnectionId, Error, Result};
 use huxflux_policy::Caller;
@@ -63,7 +63,7 @@ pub(crate) fn described(
 ) -> Result<Made> {
     let known = artifact(connection, caller, id)?.artifact;
     let version = version.unwrap_or(known.version);
-    let (manifest, _) = manifest(connection, id, version)?;
+    let (manifest, _) = manifest_for(connection, caller, id, version)?;
     let file = |file: huxflux_commonartifacts::PackedFile| MadeFile {
         path: file.path,
         media_type: file.media_type,

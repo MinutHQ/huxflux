@@ -1,0 +1,43 @@
+use std::io;
+
+use axum::body::Body;
+use futures_util::stream;
+use huxflux_files::{Who, receive_file};
+use huxflux_kernel::FileHash;
+use huxflux_web::Web;
+
+use crate::support::{Hub, hub};
+
+/// In pieces of this size, and cut off after `sent` bytes if that is less than all.
+async fn receive(hub: &Hub, content: &[u8], hash: FileHash, size: u64, sent: usize) -> Result<(), String> {
+    let pieces = content[..sent.min(content.len())].chunks(100_000).map(|piece| Ok(piece.to_vec()));
+    let end = (sent < content.len()).then(|| Err(io::Error::other("cut off")));
+    let body = Body::from_stream(stream::iter(pieces.chain(end).collect::<Vec<_>>()));
+    let web = Web::new(hub.inner.store.clone());
+    let received = receive_file(&web, &hub.files, Who::User, hash, size, body).await;
+    received.map_err(|error| error.code().into())
+}
+
+#[tokio::test]
+async fn a_large_file_continues_after_it_was_cut_off() {
+    let hub = hub().await;
+    let content: Vec<u8> = (0..3_000_000_u32).map(|at| u8::try_from(at % 251).unwrap()).collect();
+    let (hash, size) = (FileHash::of(&content), content.len() as u64);
+    assert_eq!(receive(&hub, &content, hash, size, 2_500_000).await, Err("cut_off".into()));
+    assert_eq!(hub.get(&hub.user, hash).await.0, 404);
+    receive(&hub, &content, hash, size, usize::MAX).await.unwrap();
+    assert_eq!(hub.get(&hub.user, hash).await, (200, content.clone()));
+    receive(&hub, &content, hash, size, usize::MAX).await.unwrap();
+}
+
+#[tokio::test]
+async fn only_what_was_announced_is_accepted() {
+    let hub = hub().await;
+    let hash = FileHash::of(b"hello");
+    assert_eq!(receive(&hub, b"jello", hash, 5, 5).await, Err("wrong_hash".into()));
+    assert_eq!(receive(&hub, b"hello!", hash, 5, 6).await, Err("wrong_size".into()));
+    assert_eq!(receive(&hub, b"hell", hash, 5, 4).await, Err("cut_off".into()));
+    assert_eq!(receive(&hub, b"", hash, u64::MAX, 0).await, Err("file_too_large".into()));
+    receive(&hub, b"hello", hash, 5, 5).await.unwrap();
+    receive(&hub, b"", FileHash::of(b""), 0, 0).await.unwrap();
+}

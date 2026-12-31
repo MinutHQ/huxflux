@@ -4,7 +4,7 @@ use axum::{
     http::header::CONTENT_TYPE,
     response::{IntoResponse, Response},
 };
-use huxflux_commonartifacts::Manifest;
+use huxflux_commonartifacts::{Manifest, Rights};
 use huxflux_kernel::{AgentId, ArtifactId, CommentId, EntryId, Error, ProjectId, Result};
 use huxflux_policy::Caller;
 use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Sender, Snapshot, Web};
@@ -17,11 +17,17 @@ use crate::{
     artifacts_app_http::{__path_app_page, app_page},
     artifacts_kinds::{Kind, kinds},
     artifacts_model::{Artifact, ArtifactDetails, ArtifactSettings, NewComment, version_not_found},
-    artifacts_queries::{self, Filter, find, manifest, page},
+    artifacts_queries::{self, Filter, manifest_for, page},
     artifacts_view::{LASTS_MS, View, Views},
     commands::{
-        comment_artifact::comment_artifact, remove_artifact::remove_artifact, remove_comment::remove_comment,
-        send_comments::send_comments, set_artifact_settings::set_artifact_settings,
+        allow_agents::allow_agents,
+        comment_artifact::comment_artifact,
+        copy_artifact::copy_artifact,
+        give_artifact::{GivenTo, give_artifact},
+        remove_artifact::remove_artifact,
+        remove_comment::remove_comment,
+        send_comments::send_comments,
+        set_artifact_settings::set_artifact_settings,
     },
 };
 
@@ -36,6 +42,9 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(view))
         .routes(routes!(app_page))
         .routes(routes!(comment))
+        .routes(routes!(allow))
+        .routes(routes!(give))
+        .routes(routes!(copy))
         .routes(routes!(send))
         .routes(routes!(uncomment))
         .routes(routes!(list_kinds))
@@ -103,10 +112,7 @@ async fn get_version(
 ) -> Result<Response, Failed> {
     let id: ArtifactId = id.parse().map_err(|error| Error::invalid("invalid_id", format!("{error}")))?;
     let number = number.parse().map_err(|_| version_not_found())?;
-    let read = web.store.read(move |connection| {
-        find(connection, caller, id)?;
-        manifest(connection, id, number)
-    });
+    let read = web.store.read(move |connection| manifest_for(connection, caller, id, number));
     let (_, sealed) = read.await?;
     Ok(([(CONTENT_TYPE, "application/json")], sealed.json).into_response())
 }
@@ -158,6 +164,52 @@ async fn comment(
     Body(new, command): Body<NewComment>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| Ok(Created { id: comment_artifact(tx, caller, id, new)? })).await
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct Allowed {
+    /// Nothing without `read`.
+    agents: Rights,
+}
+
+/// Choose what the user's agents in other systems may do with an artifact of this hub. At first, nothing.
+///
+/// If another system pushed it here, this also counts for the agents of this hub that got it.
+#[utoipa::path(put, path = "/v1/artifacts/{id}/agents", tag = "artifacts", params(("id" = ArtifactId, Path)),
+    request_body = Allowed, responses((status = 204)))]
+async fn allow(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<ArtifactId>,
+    Body(Allowed { agents }, command): Body<Allowed>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| allow_agents(tx, caller, id, &agents)).await
+}
+
+/// Make an artifact of its own from the newest version. Comments and what a page saved stay behind.
+#[utoipa::path(post, path = "/v1/artifacts/{id}/copies", tag = "artifacts", params(("id" = ArtifactId, Path)),
+    responses((status = 200, body = Created<ArtifactId>)))]
+async fn copy(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<ArtifactId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| Ok(Created { id: copy_artifact(tx, caller, id)?.id })).await
+}
+
+/// Give an artifact to an agent or a project, or take it back.
+///
+/// What came from another system stays out of reach for them, unless its home allows agents too.
+#[utoipa::path(post, path = "/v1/artifacts/{id}/given", tag = "artifacts", params(("id" = ArtifactId, Path)),
+    request_body = GivenTo, responses((status = 204)))]
+async fn give(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<ArtifactId>,
+    Body(given, command): Body<GivenTo>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| give_artifact(tx, caller, id, given)).await
 }
 
 /// Send all new comments to the agent that made the artifact, as one message.

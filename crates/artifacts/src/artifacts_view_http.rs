@@ -45,8 +45,8 @@ async fn show(
 ) -> Result<Response, Failed> {
     let manifest = opened(&web, &views, &secret).await?;
     let own = own_place(&headers, &secret)?;
-    let mut response = Html(outer_page(&manifest.entry)).into_response();
-    response.headers_mut().extend(outer_headers(&own)?);
+    let mut response = Html(outer_page(&manifest)).into_response();
+    response.headers_mut().extend(outer_headers(&own, &manifest)?);
     Ok(response)
 }
 

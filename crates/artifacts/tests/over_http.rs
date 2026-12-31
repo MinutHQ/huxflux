@@ -49,6 +49,6 @@ async fn a_client_finds_comments_and_deletes_artifacts() {
     client.post("/v1/artifact-settings", &json!({ "tools": false, "max_mb": 9 })).await;
     assert_eq!(
         client.get("/v1/artifact-settings").await.1,
-        json!({ "tools": false, "max_mb": 9, "hidden": [] })
+        json!({ "tools": false, "max_mb": 9, "hidden": [], "name": "" })
     );
 }

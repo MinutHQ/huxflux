@@ -1,6 +1,11 @@
+use std::collections::BTreeMap;
+
+use huxflux_commonartifacts::{By, Collection, Rights};
 use huxflux_kernel::{AgentId, ArtifactId, CommentId, Error, FileHash, ProjectId, Result};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+
+use crate::commands::give_artifact::GivenTo;
 
 pub(crate) const MAX_FILES: usize = 500;
 pub(crate) const MAX_VERSIONS: u32 = 200;
@@ -12,6 +17,19 @@ const MAX_COMMENT: usize = 4_000;
 const MAX_QUOTE: usize = 1_000;
 const MAX_HIDDEN: usize = 50;
 const MAX_MB: u32 = 1024;
+const MAX_NAME: usize = 100;
+
+/// Which server an artifact belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    /// An agent of this hub made it.
+    Here,
+    /// Another system pushed it to this hub.
+    Received,
+    /// It is a copy, and its home is another server. Comments and records are there.
+    Elsewhere,
+}
 
 /// Something that an agent made for people to look at.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -22,9 +40,15 @@ pub struct Artifact {
     /// Such as `html`. See `/v1/kinds`.
     pub kind: String,
     pub title: String,
-    /// Who made it first, and gets the comments.
-    pub agent: AgentId,
+    /// Who made it first, and gets the comments. Missing if it came from elsewhere.
+    pub agent: Option<AgentId>,
     pub project: Option<ProjectId>,
+    pub origin: Origin,
+    /// If this hub is its home: what the user allows their agents in other systems. If another system pushed it,
+    /// this also counts for the agents of this hub.
+    pub agents: Rights,
+    /// What another home allows agents to do with the versions that came from it. Missing if none did.
+    pub home_agents: Option<Rights>,
     /// The number of the newest version.
     pub version: u32,
     pub created_at_ms: i64,
@@ -39,8 +63,21 @@ pub struct Version {
     pub hash: String,
     /// Of all files, in bytes.
     pub size: u64,
-    pub made_by: AgentId,
+    /// Missing if no agent of this hub made it.
+    pub made_by: Option<AgentId>,
+    /// Who published it elsewhere. Always show both the agent and the person, if both are there.
+    pub by: Option<By>,
+    /// Only its place in the history is left.
+    pub deleted: bool,
+    /// Only a copy of what its home has. It goes when the user loses access there.
+    pub copied: bool,
     pub created_at_ms: i64,
+}
+
+impl Version {
+    pub(crate) fn is_foreign(&self) -> bool {
+        self.made_by.is_none()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
@@ -51,6 +88,8 @@ pub struct ArtifactDetails {
     pub versions: Vec<Version>,
     /// The oldest first.
     pub comments: Vec<Comment>,
+    /// Which agents and projects the user gave it to. They still need `home_agents`, or `agents` if it was pushed here.
+    pub given: Vec<GivenTo>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
@@ -59,7 +98,11 @@ pub struct Comment {
     pub version: u32,
     pub place: Option<Place>,
     pub text: String,
+    /// Missing if the user wrote it in an app of this hub.
+    pub by: Option<By>,
+    pub resolved: bool,
     pub created_at_ms: i64,
+    pub edited_at_ms: Option<i64>,
     /// Missing until it is sent to the agent.
     pub sent_at_ms: Option<i64>,
 }
@@ -90,6 +133,9 @@ pub struct ArtifactSettings {
     /// Names of hidden files and folders that agents may publish, such as `.well-known`. All others are refused.
     #[serde(default)]
     pub hidden: Vec<String>,
+    /// How other systems see the user.
+    #[serde(default)]
+    pub name: String,
 }
 
 /// The most that one version can have, unless the user chooses something else.
@@ -103,7 +149,7 @@ pub struct ReceivedFile {
     pub hash: FileHash,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct NewVersion {
     /// Missing for a new artifact.
     pub artifact: Option<ArtifactId>,
@@ -115,6 +161,8 @@ pub struct NewVersion {
     pub text: Option<String>,
     pub kind: Option<String>,
     pub files: Vec<ReceivedFile>,
+    /// What a page saves. Missing keeps what the artifact has.
+    pub data: Option<BTreeMap<String, Collection>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -152,6 +200,16 @@ pub(crate) fn check_title(title: &str) -> Result<String> {
     if title.chars().any(char::is_control) { Err(invalid("A title is one line.")) } else { Ok(title) }
 }
 
+/// Another system may allow more, and a title is shown on one line.
+pub(crate) fn clean_title(title: &str) -> String {
+    let title: String = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    title.chars().filter(|letter| !letter.is_control()).take(MAX_TITLE).collect()
+}
+
+pub(crate) fn check_comment(text: &str) -> Result<String> {
+    within(text, MAX_COMMENT, "a comment")
+}
+
 pub(crate) fn check_text(text: &str) -> Result<String> {
     within(text, MAX_TEXT, "a `text` that says what it shows,")
 }
@@ -170,7 +228,7 @@ impl NewComment {
             }
             None => None,
         };
-        Ok(Self { version: self.version, place, text: within(&self.text, MAX_COMMENT, "a comment")? })
+        Ok(Self { version: self.version, place, text: check_comment(&self.text)? })
     }
 }
 
@@ -179,6 +237,9 @@ impl ArtifactSettings {
         let refused = |text| Err(Error::invalid("invalid_settings", text));
         if !(1..=MAX_MB).contains(&self.max_mb) {
             return refused(format!("Choose from 1 to {MAX_MB} MB."));
+        }
+        if self.name.chars().count() > MAX_NAME || self.name.chars().any(char::is_control) {
+            return refused(format!("A name is one line of at most {MAX_NAME} characters."));
         }
         let is_name = |name: &String| {
             let rest = name.trim_start_matches('.');
@@ -221,19 +282,23 @@ mod tests {
             assert!(check_title(wrong).is_err(), "{wrong:?}");
         }
         assert!(check_title(&"é".repeat(MAX_TITLE)).is_ok());
+        assert_eq!(clean_title(" Sales\n\u{1b}[31m  2 "), "Sales [31m 2");
+        assert_eq!(clean_title(&"é".repeat(MAX_TITLE + 1)).chars().count(), MAX_TITLE);
     }
 
     #[test]
     fn a_version_can_not_be_without_a_limit() {
         for (max_mb, fits) in [(0, false), (1, true), (1024, true), (1025, false)] {
-            let settings = ArtifactSettings { tools: true, max_mb, hidden: vec![] };
+            let settings = ArtifactSettings { tools: true, max_mb, hidden: vec![], name: String::new() };
             assert_eq!(settings.check().is_ok(), fits, "{max_mb}");
         }
     }
 
     #[test]
     fn only_hidden_names_can_be_allowed() {
-        let fits = |hidden: Vec<String>| ArtifactSettings { tools: true, max_mb: 1, hidden }.check().is_ok();
+        let fits = |hidden: Vec<String>| {
+            ArtifactSettings { tools: true, max_mb: 1, hidden, name: String::new() }.check().is_ok()
+        };
         assert!(fits(vec![".well-known".into(), ".env".into()]));
         for wrong in ["", ".", "..", "env", "a/.env", ".a/b"] {
             assert!(!fits(vec![wrong.into()]), "{wrong:?}");

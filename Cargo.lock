@@ -821,6 +821,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "huxflux-access",
  "huxflux-agents",
  "huxflux-commonartifacts",
@@ -1032,11 +1033,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-exchange"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-artifacts",
+ "huxflux-commonartifacts",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-profiles",
+ "huxflux-projects",
+ "huxflux-sandboxes",
+ "huxflux-store",
+ "huxflux-tasks",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "percent-encoding",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "huxflux-files"
 version = "0.0.0"
 dependencies = [
  "anyhow",
  "axum",
+ "futures-util",
  "huxflux-access",
  "huxflux-kernel",
  "huxflux-machines",
@@ -1145,6 +1178,7 @@ dependencies = [
  "huxflux-attention",
  "huxflux-connections",
  "huxflux-decisions",
+ "huxflux-exchange",
  "huxflux-files",
  "huxflux-github",
  "huxflux-hostkit",

@@ -19,12 +19,17 @@ pub fn send_comments(tx: &mut Tx<'_>, caller: Caller, id: ArtifactId) -> Result<
     caller.require_user()?;
     let artifact = find(tx.connection(), caller, id)?;
     let mut comments = artifacts_store::comments(tx.connection(), id)?;
-    comments.retain(|comment| comment.sent_at_ms.is_none());
+    // What agents elsewhere wrote doesn't come from the user.
+    let is_by_agent = |comment: &Comment| comment.by.as_ref().is_some_and(|by| by.agent.is_some());
+    comments.retain(|comment| comment.sent_at_ms.is_none() && !is_by_agent(comment));
     if comments.is_empty() {
         return Err(Error::conflict("no_comments", "There are no new comments to send."));
     }
+    let maker = artifact.agent.ok_or_else(|| {
+        Error::conflict("no_agent", "No agent of this hub made this. Give the comments to one yourself.")
+    })?;
     let topic = format!("artifact:{id}");
-    let sent = tell_agent(tx, artifact.agent, topic.clone(), message(&artifact, &comments))?;
+    let sent = tell_agent(tx, maker, topic.clone(), message(&artifact, &comments))?;
     let sent = sent.ok_or_else(|| {
         Error::conflict(
             "agent_ended",
@@ -32,7 +37,7 @@ pub fn send_comments(tx: &mut Tx<'_>, caller: Caller, id: ArtifactId) -> Result<
         )
     })?;
     let now = tx.now().as_millisecond();
-    artifacts_store::mark_sent(tx.connection(), id, now)?;
+    artifacts_store::mark_sent(tx.connection(), &comments, now)?;
     tx.publish(NewEvent {
         topic,
         kind: "artifact.comments_sent",
@@ -73,9 +78,11 @@ fn message(artifact: &Artifact, comments: &[Comment]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use huxflux_commonartifacts::Rights;
     use huxflux_kernel::{AgentId, CommentId};
 
     use super::*;
+    use crate::artifacts_model::Origin;
 
     #[test]
     fn a_quote_is_always_marked_as_one() {
@@ -84,8 +91,11 @@ mod tests {
             number: 3,
             kind: "html".into(),
             title: "Sales".into(),
-            agent: AgentId::generate(),
+            agent: Some(AgentId::generate()),
             project: None,
+            origin: Origin::Here,
+            agents: Rights::default(),
+            home_agents: None,
             version: 2,
             created_at_ms: 0,
             updated_at_ms: 0,
@@ -95,6 +105,9 @@ mod tests {
             version,
             place,
             text: text.into(),
+            by: None,
+            resolved: false,
+            edited_at_ms: None,
             created_at_ms: 0,
             sent_at_ms: None,
         };

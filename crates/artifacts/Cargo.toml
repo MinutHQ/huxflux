@@ -37,6 +37,7 @@ utoipa.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 huxflux-profiles.workspace = true
 huxflux-sandboxes.workspace = true
 huxflux-testkit.workspace = true

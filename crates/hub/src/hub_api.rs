@@ -150,6 +150,7 @@ pub(crate) fn routes(
         .merge(huxflux_agents::machine_routes())
         .merge(huxflux_tools::routes(tools))
         .merge(huxflux_connections::routes(&web, &files))
+        .merge(huxflux_exchange::home_routes())
         .merge(huxflux_artifacts::view_routes())
         .fallback(not_found)
         .method_not_allowed_fallback(wrong_method)

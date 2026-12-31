@@ -4,6 +4,8 @@
 
 mod add_part;
 mod download;
+mod find_missing;
+mod receive_file;
 mod remove_unused;
 mod save_file;
 mod start_upload;

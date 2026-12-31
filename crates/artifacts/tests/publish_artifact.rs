@@ -34,7 +34,7 @@ async fn a_new_version_continues_the_one_it_names() {
 
     let details = load(&hub, first.id).await;
     assert_eq!((details.artifact.version, details.artifact.kind.as_str()), (2, "html"));
-    assert_eq!((details.artifact.agent, details.artifact.title.as_str()), (maker.agent, "Sales"));
+    assert_eq!((details.artifact.agent, details.artifact.title.as_str()), (Some(maker.agent), "Sales"));
     assert_eq!(details.versions.iter().map(|version| version.number).collect::<Vec<_>>(), [1, 2]);
     let id = first.id;
     let (old, sealed) = hub.read(move |connection| manifest(connection, id, 1)).await;
@@ -80,8 +80,8 @@ async fn of_two_changes_to_one_version_only_the_first_is_saved() {
     assert!([first.err(), second.err()].contains(&Some("artifact_changed")));
     let details = load(&hub, page.id).await;
     let winner = if results[0] { one.agent } else { two.agent };
-    assert_eq!((details.artifact.version, details.versions[1].made_by), (2, winner));
-    assert_eq!(details.artifact.agent, one.agent, "it still belongs to who made it");
+    assert_eq!((details.artifact.version, details.versions[1].made_by), (2, Some(winner)));
+    assert_eq!(details.artifact.agent, Some(one.agent), "it still belongs to who made it");
     let lost = if results[0] { "two" } else { "one" };
     assert_eq!(uses(&hub, FileHash::of(lost.as_bytes())).await, 0);
 }
@@ -169,7 +169,7 @@ async fn what_is_wrong_is_refused_and_leaves_nothing_behind() {
 async fn the_user_decides_how_large_a_version_can_be() {
     let hub = hub();
     let maker = maker(&hub).await;
-    let small = ArtifactSettings { tools: true, max_mb: 1, hidden: vec![] };
+    let small = ArtifactSettings { tools: true, max_mb: 1, hidden: vec![], name: String::new() };
     run(&hub, move |tx| set_artifact_settings(tx, User, &small)).await.unwrap();
     let half = vec![b'a'; 512 * 1024];
     let mut other = half.clone();

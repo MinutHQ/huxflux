@@ -16,7 +16,8 @@ The Common Artifacts protocol: how an artifact is packed, what is sent over its 
 | `Code`, `Refusal` | Why something was refused |
 | `entered`, `api_address`, `elsewhere`, `is_public` | Which addresses a client may use |
 | `person_here` | The ID of a person in one artifact |
-| `check_path`, `media_type`, `sha256` | Whether a path is allowed, the type of a file by its name, and a hash |
+| `check_path`, `is_kind`, `sha256` | Whether a path or a kind is allowed, and a hash |
+| `media_type`, `kind_of` | The type of a file by its name, and the kind that opens such a file |
 
 ## Rules
 
@@ -28,4 +29,4 @@ The Common Artifacts protocol: how an artifact is packed, what is sent over its 
 
 ## Examples
 
-`examples` has manifests with their IDs, paths, addresses and rules for records, right and wrong ones. Libraries in other languages test against the same files.
+`examples` has manifests with their IDs, kinds, paths, addresses and rules for records, right and wrong ones. Libraries in other languages test against the same files.

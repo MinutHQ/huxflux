@@ -1,0 +1,45 @@
+[package]
+name = "huxflux-exchange"
+description = "Artifacts that this hub exchanges with other systems over an open protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+axum.workspace = true
+huxflux-access.workspace = true
+huxflux-artifacts.workspace = true
+huxflux-commonartifacts.workspace = true
+huxflux-files.workspace = true
+huxflux-kernel.workspace = true
+huxflux-projects.workspace = true
+huxflux-store.workspace = true
+huxflux-web.workspace = true
+percent-encoding.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+huxflux-agents.workspace = true
+huxflux-machines.workspace = true
+huxflux-policy.workspace = true
+huxflux-profiles.workspace = true
+huxflux-sandboxes.workspace = true
+huxflux-tasks.workspace = true
+huxflux-testkit.workspace = true
+huxflux-tools.workspace = true
+huxflux-workspaces.workspace = true
+reqwest.workspace = true

@@ -165,7 +165,7 @@ async fn a_failure_of_the_machine_saves_nothing() {
     let token = one.token.reveal().to_owned();
     one.has(&hub, &[("a.md", b"a")]).await;
     let prepared = prepare_call(&hub.store, &one.tools, &token, "publish_artifact", new).await.unwrap();
-    let off = ArtifactSettings { tools: false, max_mb: 50, hidden: vec![] };
+    let off = ArtifactSettings { tools: false, max_mb: 50, hidden: vec![], name: String::new() };
     run(&hub, move |tx| set_artifact_settings(tx, User, &off)).await.unwrap();
     let tools = one.tools.clone();
     let late = run(&hub, move |tx| call_tool(tx, &tools, &token, "publish_artifact", prepared)).await;
@@ -181,7 +181,7 @@ async fn the_owner_can_continue_from_what_another_agent_made() {
     two.has(&hub, &[("index.html", b"2")]).await;
     two.publish(&hub, json!({ "files": ["index.html"], "artifact": 1, "base": 1 })).await.unwrap();
     let versions = load(&hub, id).await.versions;
-    assert_eq!((versions[0].made_by, versions[1].made_by), (one.maker.agent, two.maker.agent));
+    assert_eq!((versions[0].made_by, versions[1].made_by), (Some(one.maker.agent), Some(two.maker.agent)));
 }
 
 #[tokio::test]
@@ -192,7 +192,7 @@ async fn the_machine_hears_which_hidden_files_the_user_allows() {
     let new = json!({ "files": ["out"], "title": "a", "text": "a" });
     player.publish(&hub, new.clone()).await.unwrap();
     let hidden = vec![".well-known".to_owned()];
-    let allow = ArtifactSettings { tools: true, max_mb: 50, hidden: hidden.clone() };
+    let allow = ArtifactSettings { tools: true, max_mb: 50, hidden: hidden.clone(), name: String::new() };
     run(&hub, move |tx| set_artifact_settings(tx, User, &allow)).await.unwrap();
     player.publish(&hub, new).await.unwrap();
     let asked = player.asked.lock().unwrap();

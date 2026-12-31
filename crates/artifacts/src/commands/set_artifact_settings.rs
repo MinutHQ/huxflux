@@ -3,12 +3,17 @@ use huxflux_policy::Caller;
 use huxflux_store::Tx;
 use huxflux_tools::turn_tools;
 
-use crate::{artifacts_model::ArtifactSettings, artifacts_store, artifacts_tools::TOOL_NAMES};
+use crate::{
+    artifacts_model::ArtifactSettings,
+    artifacts_sharing_store::{SavedSettings, save_settings},
+    artifacts_tools::TOOL_NAMES,
+};
 
 /// What is already there stays, also if it is larger than the new limit.
 pub fn set_artifact_settings(tx: &mut Tx<'_>, caller: Caller, new: &ArtifactSettings) -> Result<()> {
     caller.require_user()?;
     new.check()?;
     turn_tools(tx, &TOOL_NAMES, new.tools)?;
-    artifacts_store::save_settings(tx.connection(), new.max_mb, &new.hidden)
+    let ArtifactSettings { max_mb, hidden, name, .. } = new.clone();
+    save_settings(tx.connection(), &SavedSettings { max_mb, hidden, name: name.trim().into() })
 }

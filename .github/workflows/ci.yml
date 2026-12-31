@@ -270,6 +270,11 @@ jobs:
       - name: Test
         run: pnpm --filter @huxflux/relay-client test:browser
 
+      # Until the hub follows the whole protocol. Then remove `continue-on-error`.
+      - name: Test the hub as a home for artifacts
+        run: node scripts/check-artifacts-home.mjs
+        continue-on-error: true
+
       # Uses the browser from above.
       - name: Test that pages of agents reach nothing
         env:

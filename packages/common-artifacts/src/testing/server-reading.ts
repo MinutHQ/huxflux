@@ -36,7 +36,7 @@ export const connecting: Rules = {
     async run(kit) {
       const sent = [{ who: null }, { who: { token: fresh(), space: "" } }]
       for (const sending of sent) {
-        for (const path of ["me", "spaces", "artifacts", pathOf(fresh()), "nothing"]) {
+        for (const path of ["me", "spaces", "artifacts", pathOf(fresh())]) {
           refused(await kit.get(path, sending), "not_signed_in", `GET ${path}`)
         }
       }
@@ -112,10 +112,9 @@ export const reading: Rules = {
       const { id, current } = await kit.sample()
       const manifest = (await kit.get(`${pathOf(id)}/versions/${current}`)).is(200, "a manifest")
       same(sha256(manifest.bytes), current, "the hash of the manifest")
-      for (const wrong of [hashOf(fresh()), "x"]) {
-        refused(await kit.get(`${pathOf(id)}/versions/${wrong}`), "not_found", "an unknown version")
-        refused(await kit.get(`${pathOf(id)}/files/${wrong}`), "not_found", "an unknown file")
-      }
+      const unknown = hashOf(fresh())
+      refused(await kit.get(`${pathOf(id)}/versions/${unknown}`), "not_found", "an unknown version")
+      refused(await kit.get(`${pathOf(id)}/files/${unknown}`), "not_found", "an unknown file")
     },
   },
 

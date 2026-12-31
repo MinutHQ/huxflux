@@ -297,7 +297,7 @@ Throw an `ArtifactError` in any function, such as `new ArtifactError("too_large"
 
 `client` only reaches the network through the `fetch` that you give it.
 
-**Use it on your server, or in an app.** It has no code that only works in Node, but a web page can only read answers of other servers that allow it, which the protocol doesn't ask for. It also couldn't open files of homes that redirect to their storage, because browsers don't tell a page where a redirect leads.
+**Use it on your server, or in an app.** It has no code that only works in Node, but a web page can only read answers of other servers that allow it, which no home has to do. It also couldn't open files of homes that redirect to their storage, because browsers don't tell a page where a redirect leads.
 
 ```ts
 import { createClient, discover, nameOf } from "@common-artifacts/sdk/client"
@@ -399,4 +399,4 @@ Optional additions to `ArtifactHost` and `FileStore`: comments, saved data of pa
 
 ## Development
 
-`pnpm --filter @common-artifacts/sdk test`, `test:browser`, `typecheck` and `build`. Inside this repository, the sources are used without a build. A package made with `pnpm pack` has JavaScript and types.
+`pnpm --filter @common-artifacts/sdk test`, `test:browser`, `typecheck` and `build`. `test:server` runs `serverTests` and the client against a server that you have started, with `ARTIFACTS_ADDRESS`, `ARTIFACTS_TOKEN` and `ARTIFACTS_SPACE`. Inside this repository, the sources are used without a build. A package made with `pnpm pack` has JavaScript and types.

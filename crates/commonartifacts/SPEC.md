@@ -80,6 +80,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 - `GET /me` returns whom the client acts for: `{ "id", "name", "avatar" }`. The client shows this, so nobody connects the wrong account unnoticed. This `id` is only for that, and matches no ID in an artifact.
 - `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect, except for files as in 4.5. `api` can also be only a path. If the API has another host than the app, the person enters the API's address, or the app's host passes these requests on.
 
+- **Version 1 is for servers and apps.** A home **may** allow requests from web pages of others, but **must never** accept cookies with them.
 - **Without signing in:** whether this is possible is up to each home. One with the feature `public` answers 4.3 to 4.5 without a token for artifacts that are `public`. For anything else it says `not_signed_in`, whether or not the artifact exists. A client **must** be able to handle homes with and without it.
 
 ## 3. Access

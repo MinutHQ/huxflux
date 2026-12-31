@@ -56,7 +56,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts",
-    "test:browser": "vitest run --config e2e/vitest.config.ts"
+    "test:browser": "vitest run --config e2e/vitest.config.ts",
+    "test:server": "vitest run --config interop/vitest.config.ts"
   },
   "devDependencies": {
     "@types/node": "^24.12.0",

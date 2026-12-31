@@ -77,7 +77,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 - **`token`:** the person makes a token in the server's own settings and pastes it into the client. Like a sign-in, it stands for this one person and never for a whole system.
 - A server **must** check with each request that the person still has access to the system. Tokens **should** expire.
 - `GET /me` returns whom the client acts for: `{ "id", "name", "avatar" }`. The client shows this, so nobody connects the wrong account unnoticed.
-- `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect, except for files as in 4.5. If the API has another host than the app, the person enters the API's address, or the app's host passes these requests on.
+- `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect, except for files as in 4.5. `api` can also be only a path. If the API has another host than the app, the person enters the API's address, or the app's host passes these requests on.
 
 - **Without signing in:** whether this is possible is up to each home. One with the feature `public` answers 4.3 to 4.5 without a token for artifacts that are `public`. For anything else it says `not_signed_in`, whether or not the artifact exists. A client **must** be able to handle homes with and without it.
 
@@ -140,7 +140,7 @@ The most recently changed first. Without `space`, all that the person may see.
 }
 ```
 
-`can` is what this person may do, and `agents` what their agents may do, which is never more. `use` means working with a page: voting, filling in a form, adding an entry. It never allows changing the artifact itself, which is `write`. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. `me` is the ID that this person has in this artifact (4.11), and is missing without signing in. `updatedBy` is who published the current version, in the form of `by`. `owner` can be missing if the home has no such thing, and doesn't have to be someone in `by` or `updatedBy`: with several editors, others often publish. Handing an artifact to someone else happens at its home, not over this API. The items of 4.2 look the same.
+`can` is what this person may do, and `agents` what their agents may do, which is never more. `use` means working with a page: voting, filling in a form, adding an entry. It never allows changing the artifact itself, which is `write`. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. `me` is the ID that this person has in this artifact (4.11), and is missing without signing in. `updatedBy` is who published the current version, in the form of `by`. `owner` and `url` can be missing if the home has no such thing. An `owner` doesn't have to be someone in `by` or `updatedBy`: with several editors, others often publish. Handing an artifact to someone else happens at its home, not over this API. The items of 4.2 look the same.
 
 ### 4.4 `GET /artifacts/{id}/versions` and `/versions/{version}`
 
@@ -165,7 +165,7 @@ A server **must** send files from the API as `application/octet-stream` with `X-
 
 ### 4.7 `PUT /spaces/{space}/files/{sha256}`
 
-The whole content. The server **must** refuse it if the hash is another one. Sending it twice is fine. Files that no version uses can be deleted after a day. The day starts again each time 4.6 says that the file is there, so it can't disappear during a push.
+The whole content, with its `Content-Length`, so that a server can refuse a large file before it arrives. The server **must** refuse it if the hash is another one. Sending it twice is fine. Files that no version uses can be deleted after a day. The day starts again each time 4.6 says that the file is there, so it can't disappear during a push.
 
 ### 4.8 `POST /artifacts` and `POST /artifacts/{id}/versions`
 
@@ -184,7 +184,7 @@ The whole content. The server **must** refuse it if the hash is another one. Sen
 
 ### 4.9 `GET` and `POST /artifacts/{id}/comments`
 
-`{ "id", "version", "text", "place", "by", "createdAt" }`. `version` is the one that was open. `place` is optional: a quote from the text, or a point in the picture of the page. `POST` has an `Idempotency-Key`, which is remembered as long as the comment.
+`{ "id", "version", "text", "place", "by", "createdAt" }`. `version` is the one that was open. `place` is optional: `{ "type": "quote", "text" }` for words in it, or `{ "type": "area", "x", "y", "width", "height" }`, each as a share of the page from 0 to 1. A client shows a comment without its place if it doesn't know the type. `POST` has an `Idempotency-Key`, which is remembered as long as the comment.
 
 | Request | Who can do it |
 |---|---|
@@ -259,7 +259,9 @@ The manifest says what the page keeps:
 | `add` | Who can add a record: whoever can `use` it (default) or `write` |
 | `see` | `all`: whoever can open the page (default). `own`: only one's own records, and those with `write` see all. |
 | `change` | Who can change a record: `own`, whoever added it (default), or `all`, whoever can add one. Not `all` together with `see: own`. |
-| `onePerPerson` | A second record by the same person is refused. Default: `false` |
+| `onePerPerson` | A second record by the same person is refused with `conflict`. Default: `false` |
+
+The name of a collection has 1 to 64 characters: letters from `a` to `z` or `A` to `Z`, digits, `-` and `_`. A page has at most 50 collections.
 
 - The home **must** enforce this itself. A page or client can't be trusted to do it.
 - A person can always change and remove their own records. Whoever has `write` can remove any. Changing those of others needs `change: all`, and `by` still names who added it. `changedBy` names who changed it last.
@@ -279,15 +281,15 @@ The manifest says what the page keeps:
 }
 ```
 
-- `value` is any JSON, up to `limits.recordBytes`. The home doesn't interpret it.
+- `value` is any JSON, up to `limits.recordBytes`. The home doesn't interpret it. An artifact has at most `limits.records` of them. Beyond either, the answer is `too_large`.
 - `by` and `changedBy` have the form of 4.11. A page gets no `avatar`.
 
 ### 5.3 Requests
 
 | Request | Does |
 |---|---|
-| `GET /artifacts/{id}/data/{collection}` | Lists records, the oldest first |
-| `GET …/{collection}/changes?after=…` | What was added, changed or removed since, with the next `after`. With `wait=30` it answers as soon as there is something, or after so many seconds. |
+| `GET /artifacts/{id}/data/{collection}` | Lists records, the oldest first. The first page also has `after`, to go on with `changes`. |
+| `GET …/{collection}/changes?after=…` | What was added, changed or removed since, with the next `after`. With `wait=30` it answers as soon as there is something, or after so many seconds. The answer is `{ "changed": [records], "removed": [IDs], "after" }`. |
 | `POST …/{collection}` | Adds one. Needs an `Idempotency-Key`, which is remembered as long as the record. |
 | `PUT …/{collection}/{record}` | Changes it. `If-Match` **must** have its `rev`, otherwise the answer is `conflict`. |
 | `DELETE …/{collection}/{record}` | Removes it |
@@ -352,7 +354,7 @@ If the client can't make sure of this, it asks first, or shows the text and prev
 - **Large collections:** all lists have pages. Manifests and files never change under their ID, so they can be cached for as long as the person has access. `GET /artifacts/{id}` has an `ETag`, and `If-None-Match` answers `304`. The `ETag` **must** also change when `access` does.
 - **New features** get a name in `features`. One that isn't part of this document has a domain in reverse, such as `com.acme.reviews`. A client ignores what it doesn't know.
 - **New versions** of the protocol only come for changes that break something. `versions` lists all that a server speaks, and `api` has the version in its path. Fields can be added at any time.
-- **Proof:** a public test suite checks any server or client. Whoever passes it can say so. Its examples of manifests, hashes and wrong input are plain JSON files beside this document, and the libraries in all languages use the same ones.
+- **Proof:** a public test suite checks any server or client. Whoever passes it can say so. Its examples of manifests, hashes and wrong input are plain JSON files in `examples` beside this document, and the libraries in all languages use the same ones.
 
 ## 8. Copies
 

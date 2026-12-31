@@ -1,9 +1,30 @@
-//! The package of the Open Artifacts protocol: the files and description of one version of an artifact.
+//! The Open Artifacts protocol: what an artifact consists of, what is sent over its API, and the rules that a server
+//! or client has to follow. It sends nothing itself.
 
+mod address;
+mod api;
+mod collection;
 mod manifest;
 mod media_type;
 mod path;
+mod person;
+mod problem;
+mod push;
+mod rights;
+#[cfg(test)]
+mod shared_examples;
 
-pub use manifest::{FORMAT, Maker, Manifest, PackedFile, Problem, Sealed};
+pub use address::{BadAddress, api_address, elsewhere, entered, is_local, is_public};
+pub use api::{
+    Agent, ArtifactInfo, By, CommentChange, CommentInfo, Description, Limits, Me, Missing, NewArtifact,
+    NewComment, NewRecord, NewVersion, Page, Person, Place, Record, RecordChanges, Space, Upload, VERSION,
+    VersionInfo, WELL_KNOWN,
+};
+pub use collection::{Actor, Adds, Changes, Collection, Kept, Sees, is_collection_name};
+pub use manifest::{FORMAT, Maker, Manifest, PackedFile, Problem, Sealed, sha256};
 pub use media_type::media_type;
 pub use path::check_path;
+pub use person::person_here;
+pub use problem::{Code, Refusal};
+pub use push::{Obstacle, Push, check_files, next_version};
+pub use rights::{AGENT_HEADER, Access, Audience, Right, Rights, VisibleTo};

@@ -1,11 +1,11 @@
 [package]
 name = "huxflux-openartifacts"
-description = "The package of the Open Artifacts protocol: the files and description of one version of an artifact"
+description = "The Open Artifacts protocol: packages, what is sent over the API, and the rules for servers and clients"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-license-file.workspace = true
+license = "MIT"
 
 [lints]
 workspace = true
@@ -14,4 +14,5 @@ workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+url.workspace = true
 utoipa.workspace = true

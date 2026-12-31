@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fmt::{self, Write as _},
 };
 
@@ -8,7 +8,10 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
 
-use crate::check_path;
+use crate::{
+    check_path,
+    collection::{Collection, MOST_COLLECTIONS, is_collection_name},
+};
 
 pub const FORMAT: u32 = 1;
 
@@ -34,6 +37,9 @@ pub struct Manifest {
     /// A claim, which nobody has checked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made_by: Option<Maker>,
+    /// What the page saves at the artifact's home, by name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<BTreeMap<String, Collection>>,
     /// From a newer version of the protocol.
     #[serde(flatten)]
     #[schema(ignore)]
@@ -73,6 +79,7 @@ pub enum Problem {
     Missing(String),
     Hash(String),
     Empty(&'static str),
+    Collection(String),
 }
 
 impl fmt::Display for Problem {
@@ -86,6 +93,7 @@ impl fmt::Display for Problem {
             Self::Missing(path) => write!(f, "{path} isn't among the files."),
             Self::Hash(path) => write!(f, "The hash of {path} isn't a SHA-256."),
             Self::Empty(what) => write!(f, "The {what} is missing."),
+            Self::Collection(name) => write!(f, "`data` can't have {name:?} like this."),
         }
     }
 }
@@ -99,6 +107,11 @@ impl Manifest {
 
     pub fn size(&self) -> u64 {
         self.files.iter().fold(0, |sum, file| sum.saturating_add(file.size))
+    }
+
+    /// `None` if this version doesn't use the name, whatever earlier ones did.
+    pub fn collection(&self, name: &str) -> Option<&Collection> {
+        self.data.as_ref()?.get(name)
     }
 
     fn check(&self) -> Result<(), Problem> {
@@ -126,28 +139,39 @@ impl Manifest {
                 return Err(Problem::Missing(path.clone()));
             }
         }
+        for (at, (name, collection)) in self.data.iter().flatten().enumerate() {
+            if at >= MOST_COLLECTIONS || !is_collection_name(name) || !collection.is_possible() {
+                return Err(Problem::Collection(name.chars().take(100).collect()));
+            }
+        }
         Ok(())
     }
 
     pub fn seal(&self) -> Result<Sealed, Problem> {
         self.check()?;
         let json = serde_json::to_string(self).map_err(|error| Problem::Unreadable(error.to_string()))?;
-        Ok(Sealed { id: id_of(&json), json })
+        Ok(Sealed { id: sha256(json.as_bytes()), json })
     }
 
     pub fn open(id: &str, json: &str) -> Result<Self, Problem> {
-        if id_of(json) != id {
+        if sha256(json.as_bytes()) != id {
             return Err(Problem::WrongId);
         }
+        Self::receive(json).map(|(manifest, _)| manifest)
+    }
+
+    /// Reads one that someone sends, and keeps its exact bytes.
+    pub fn receive(json: &str) -> Result<(Self, Sealed), Problem> {
         let manifest: Self =
             serde_json::from_str(json).map_err(|error| Problem::Unreadable(error.to_string()))?;
         manifest.check()?;
-        Ok(manifest)
+        Ok((manifest, Sealed { id: sha256(json.as_bytes()), json: json.into() }))
     }
 }
 
-fn id_of(json: &str) -> String {
-    Sha256::digest(json).iter().fold(String::new(), |mut text, byte| {
+/// As lowercase hexadecimal digits, which is how the protocol writes every hash.
+pub fn sha256(content: &[u8]) -> String {
+    Sha256::digest(content).iter().fold(String::new(), |mut text, byte| {
         write!(text, "{byte:02x}").ok();
         text
     })
@@ -172,6 +196,7 @@ mod tests {
             preview: None,
             network: Vec::new(),
             made_by: Some(Maker { name: "Report agent".into() }),
+            data: None,
             more: Map::new(),
         }
     }
@@ -193,7 +218,7 @@ mod tests {
     #[test]
     fn what_a_newer_version_adds_is_kept() {
         let json = manifest().seal().unwrap().json.replacen('{', r#"{"later":[1],"#, 1);
-        let opened = Manifest::open(&id_of(&json), &json).unwrap();
+        let opened = Manifest::open(&sha256(json.as_bytes()), &json).unwrap();
         assert_eq!(opened.more["later"], serde_json::json!([1]));
         assert!(opened.seal().unwrap().json.contains(r#""later":[1]"#));
     }
@@ -204,7 +229,7 @@ mod tests {
             let mut wrong = manifest();
             change(&mut wrong);
             let json = serde_json::to_string(&wrong).unwrap();
-            let opened = Manifest::open(&id_of(&json), &json).unwrap_err();
+            let opened = Manifest::open(&sha256(json.as_bytes()), &json).unwrap_err();
             assert_eq!(wrong.seal().unwrap_err(), opened);
             opened
         };
@@ -216,6 +241,28 @@ mod tests {
         assert_eq!(with(|wrong| wrong.files.push(file("../x"))), Problem::Path("../x".into()));
         assert_eq!(with(|wrong| wrong.files[0].sha256 = "A".repeat(64)), Problem::Hash("index.html".into()));
         assert_eq!(with(|wrong| wrong.files.clear()), Problem::Missing("index.html".into()));
-        assert!(matches!(Manifest::open(&id_of("{"), "{"), Err(Problem::Unreadable(_))));
+        assert!(matches!(Manifest::open(&sha256(b"{"), "{"), Err(Problem::Unreadable(_))));
+    }
+
+    #[test]
+    fn a_page_says_what_it_saves() {
+        let with = |data: Value| {
+            let mut json: Value = serde_json::from_str(&manifest().seal().unwrap().json).unwrap();
+            json["data"] = data;
+            Manifest::receive(&json.to_string()).map(|(manifest, _)| manifest)
+        };
+        let read = with(serde_json::json!({ "votes": { "onePerPerson": true, "later": 1 } })).unwrap();
+        let votes = read.collection("votes").unwrap();
+        assert!(votes.one_per_person && votes.more["later"] == 1 && read.collection("answers").is_none());
+        for wrong in [
+            serde_json::json!({ "a/b": {} }),
+            serde_json::json!({ "": {} }),
+            serde_json::json!({ "tasks": { "see": "own", "change": "all" } }),
+        ] {
+            assert!(matches!(with(wrong.clone()), Err(Problem::Collection(_))), "{wrong}");
+        }
+        let many: Map<_, _> = (0..51).map(|at| (format!("c{at}"), serde_json::json!({}))).collect();
+        assert!(with(many.into()).is_err());
+        assert!(with(serde_json::json!({ "votes": { "see": "some" } })).is_err());
     }
 }

@@ -179,6 +179,7 @@ fn describe(
         preview: None,
         network: Vec::new(),
         made_by: Some(Maker { name: agent(connection, maker)?.name }),
+        data: old.and_then(|old| old.data.clone()),
         more: Map::new(),
     })
 }

@@ -1,0 +1,458 @@
+{
+  "about": "Who may do what in a collection. `asks` is who asks: for which `person`, whether as their agent, and what they may do with the artifact. `record` is who added the record, and whether its collection was `see: own` at that moment.",
+  "cases": [
+    {
+      "about": "one's own record",
+      "collection": {},
+      "asks": {
+        "person": "kim",
+        "agent": false,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "ok",
+      "remove": "ok"
+    },
+    {
+      "about": "one's own record, without the right to add another",
+      "collection": {},
+      "asks": {
+        "person": "kim",
+        "agent": false,
+        "can": [
+          "read"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "not_allowed",
+      "see": true,
+      "change": "ok",
+      "remove": "ok"
+    },
+    {
+      "about": "someone else's record",
+      "collection": {},
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "not_allowed",
+      "remove": "not_allowed"
+    },
+    {
+      "about": "whoever manages the page removes others, but does not change them",
+      "collection": {},
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": [
+          "read",
+          "use",
+          "comment",
+          "write"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "not_allowed",
+      "remove": "ok"
+    },
+    {
+      "about": "without any right",
+      "collection": {},
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": []
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "not_allowed",
+      "see": false,
+      "change": "not_found",
+      "remove": "not_found"
+    },
+    {
+      "about": "everyone changes everything",
+      "collection": {
+        "change": "all"
+      },
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "ok",
+      "remove": "not_allowed"
+    },
+    {
+      "about": "everyone who can add",
+      "collection": {
+        "change": "all"
+      },
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": [
+          "read"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "not_allowed",
+      "see": true,
+      "change": "not_allowed",
+      "remove": "not_allowed"
+    },
+    {
+      "about": "only the makers add, and all of them change",
+      "collection": {
+        "add": "write",
+        "change": "all"
+      },
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "not_allowed",
+      "see": true,
+      "change": "not_allowed",
+      "remove": "not_allowed"
+    },
+    {
+      "about": "a maker",
+      "collection": {
+        "add": "write",
+        "change": "all"
+      },
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": [
+          "read",
+          "use",
+          "comment",
+          "write"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "ok",
+      "remove": "ok"
+    },
+    {
+      "about": "only one's own, and it is someone else's",
+      "collection": {
+        "see": "own"
+      },
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": false,
+      "change": "not_found",
+      "remove": "not_found"
+    },
+    {
+      "about": "only one's own, for whoever manages the page",
+      "collection": {
+        "see": "own"
+      },
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": [
+          "read",
+          "use",
+          "comment",
+          "write"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "not_allowed",
+      "remove": "ok"
+    },
+    {
+      "about": "only one's own, for the agent of its person",
+      "collection": {
+        "see": "own"
+      },
+      "asks": {
+        "person": "kim",
+        "agent": true,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": false,
+      "change": "not_found",
+      "remove": "not_found"
+    },
+    {
+      "about": "only one's own, added by an agent of this person",
+      "collection": {
+        "see": "own"
+      },
+      "asks": {
+        "person": "kim",
+        "agent": true,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": true,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "ok",
+      "remove": "ok"
+    },
+    {
+      "about": "only one's own, for an agent that can write",
+      "collection": {
+        "see": "own"
+      },
+      "asks": {
+        "person": "kim",
+        "agent": true,
+        "can": [
+          "read",
+          "use",
+          "comment",
+          "write"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": false,
+      "change": "not_found",
+      "remove": "not_found"
+    },
+    {
+      "about": "only one's own, added by one's agent",
+      "collection": {
+        "see": "own"
+      },
+      "asks": {
+        "person": "kim",
+        "agent": false,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": true,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "ok",
+      "remove": "ok"
+    },
+    {
+      "about": "the agent of someone else",
+      "collection": {
+        "see": "own"
+      },
+      "asks": {
+        "person": "ann",
+        "agent": true,
+        "can": [
+          "read",
+          "use",
+          "comment",
+          "write"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": true,
+        "own": false
+      },
+      "add": "ok",
+      "see": false,
+      "change": "not_found",
+      "remove": "not_found"
+    },
+    {
+      "about": "an agent does not change what its person entered",
+      "collection": {},
+      "asks": {
+        "person": "kim",
+        "agent": true,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "not_allowed",
+      "remove": "not_allowed"
+    },
+    {
+      "about": "a person changes what their agent added",
+      "collection": {},
+      "asks": {
+        "person": "kim",
+        "agent": false,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": true,
+        "own": false
+      },
+      "add": "ok",
+      "see": true,
+      "change": "ok",
+      "remove": "ok"
+    },
+    {
+      "about": "it was only one's own when it was added",
+      "collection": {
+        "see": "all"
+      },
+      "asks": {
+        "person": "ann",
+        "agent": false,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": true
+      },
+      "add": "ok",
+      "see": false,
+      "change": "not_found",
+      "remove": "not_found"
+    },
+    {
+      "about": "the same, for its person",
+      "collection": {
+        "see": "all"
+      },
+      "asks": {
+        "person": "kim",
+        "agent": false,
+        "can": [
+          "read",
+          "use"
+        ]
+      },
+      "record": {
+        "person": "kim",
+        "agent": false,
+        "own": true
+      },
+      "add": "ok",
+      "see": true,
+      "change": "ok",
+      "remove": "ok"
+    }
+  ]
+}

@@ -49,6 +49,8 @@ async fn one_can_not_answer_for_another() {
 async fn answers_that_are_wrong_or_too_long_are_dealt_with() {
     let running = Running::start();
     running.install("a", &about("a", "", &["a_long", "a_wrong", "a_refuse"], "")).await;
+    // It can answer before the hub has saved that it runs.
+    running.until("acme.a", |plugin| plugin.is_running).await;
     let long = running.call("acme.a", "a_long", nothing()).await.unwrap();
     assert!(long.chars().count() < 41_000 && long.ends_with("[The rest was left out.]"));
     assert!(running.call("acme.a", "a_wrong", nothing()).await.unwrap_err().contains("no text"));

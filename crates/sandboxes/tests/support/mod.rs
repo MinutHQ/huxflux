@@ -17,7 +17,7 @@ use huxflux_store::{Clock, NewEvent, Store, Tx};
 use huxflux_testkit::{Hub, hub_with_clock};
 use rusqlite::Connection;
 use tokio::{
-    sync::watch,
+    sync::{Notify, watch},
     task::JoinHandle,
     time::{sleep, timeout},
 };
@@ -63,11 +63,24 @@ struct State {
     after: Option<&'static str>,
     /// Work that comes between the last look at it and its pause.
     surprise: Option<Store>,
+    /// The next time it is asked what there is, it waits here.
+    slow: Option<Slow>,
     /// For each answer of the service, whether copies of the work were needed.
     settled: Vec<bool>,
 }
 
+/// A service that takes its time to answer.
+#[derive(Clone, Default)]
+pub(crate) struct Slow {
+    pub(crate) was_asked: Arc<Notify>,
+    pub(crate) may_answer: Arc<Notify>,
+}
+
 impl Pretend {
+    pub(crate) fn be_slow(&self) -> Slow {
+        self.0.lock().unwrap().slow.insert(Slow::default()).clone()
+    }
+
     fn try_to(&self, what: &str) -> Result<()> {
         let mut state = self.0.lock().unwrap();
         state.asked.push(what.into());
@@ -198,6 +211,11 @@ impl SandboxKind for Pretend {
     }
 
     async fn list(&self) -> Result<Vec<Found>> {
+        let slow = self.0.lock().unwrap().slow.take();
+        if let Some(slow) = slow {
+            slow.was_asked.notify_one();
+            slow.may_answer.notified().await;
+        }
         let state = self.0.lock().unwrap();
         if state.is_blind {
             return Err(Error::conflict("pretend", "Out of order."));
@@ -369,13 +387,14 @@ impl World {
     }
 
     pub(crate) async fn until_asked(&self, expected: &[&str]) {
+        let mut asked = Vec::new();
         let waiting = async {
-            let mut asked = Vec::new();
             while asked != expected {
                 asked.extend(self.kind.asked());
                 sleep(Duration::from_millis(5)).await;
             }
         };
-        timeout(Duration::from_secs(20), waiting).await.unwrap();
+        let done = timeout(Duration::from_secs(20), waiting).await;
+        assert!(done.is_ok(), "asked for {asked:?} and not for {expected:?}: {:?}", self.all().await);
     }
 }

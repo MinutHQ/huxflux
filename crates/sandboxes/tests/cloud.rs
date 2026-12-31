@@ -91,6 +91,29 @@ async fn an_unknown_state_is_never_taken_for_an_empty_one() {
 }
 
 #[tokio::test]
+async fn a_runner_that_comes_during_a_slow_look_is_not_replaced() {
+    let world = World::cloud();
+    world.serve();
+    world.create(None).await;
+    world.until(|all| all[0].is_running).await;
+    let look = world.kind.be_slow();
+    world.look().await;
+    look.was_asked.notified().await;
+    world.come().await;
+    world.clock.advance(MINUTE * 50);
+    // Whatever this look and the one after it wrongly do has happened once a later one asks.
+    let next = world.kind.be_slow();
+    look.may_answer.notify_one();
+    world.look().await;
+    next.was_asked.notified().await;
+    let last = world.kind.be_slow();
+    next.may_answer.notify_one();
+    world.look().await;
+    last.was_asked.notified().await;
+    assert_eq!(world.kind.asked(), ["start new"], "another one would end what its agents do");
+}
+
+#[tokio::test]
 async fn it_warns_saves_the_work_and_ends_with_its_time() {
     let world = World::cloud();
     world.serve();

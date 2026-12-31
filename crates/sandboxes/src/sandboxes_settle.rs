@@ -55,15 +55,14 @@ impl Settling {
     pub(crate) fn new(store: Store, kind: Arc<dyn SandboxKind>, around: Arc<dyn Surroundings>) -> Self {
         let work = Work { store: store.clone(), around: Arc::clone(&around) };
         let rest = Rest { store: store.clone(), kind: Arc::clone(&kind), around: Arc::clone(&around) };
-        let (safe, applied) = (BTreeMap::new(), BTreeMap::new());
         Self {
             store,
             kind,
             around,
             work,
             rest,
-            safe,
-            applied,
+            safe: BTreeMap::new(),
+            applied: BTreeMap::new(),
             failed: Failed::default(),
             busy: Failed::default(),
             unstopped: BTreeSet::new(),
@@ -263,7 +262,6 @@ impl Settling {
         is_new: bool,
         is_running: bool,
     ) -> Result<Seen> {
-        self.applied.remove(&one.id);
         let is_away = self.kind.abilities().is_away();
         let door = if is_away { Some(self.around.door(one.machine).await) } else { None };
         let door = match door.transpose() {
@@ -274,6 +272,10 @@ impl Settling {
         let starts_empty = !is_running && !self.kind.abilities().can(Ability::KeptFiles);
         let around = Arc::clone(&self.around);
         let start = move |tx: &mut Tx<'_>| {
+            // Its runner can have come during this look. Another one would end what its agents do.
+            if is_new && is_running && !waits_for_runner(tx.connection(), one.machine)? {
+                return Ok(None);
+            }
             let allowed = allow(tx, &one, is_new, door, now)?;
             if allowed.is_some() && starts_empty {
                 leave_old(tx, around.as_ref(), one.machine, now)?;
@@ -281,8 +283,8 @@ impl Settling {
             Ok(allowed)
         };
         let allowed = self.store.write(start).await?;
-        // The user changed it in the meantime.
         let Some(allowed) = allowed else { return Ok(Seen::same(is_running)) };
+        self.applied.remove(&seen.id);
         (blueprint.token, blueprint.home, blueprint.ends_at_ms) =
             (allowed.token, allowed.home, allowed.ends_at_ms);
         let id = blueprint.id;

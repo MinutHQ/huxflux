@@ -10,6 +10,7 @@ use huxflux_protocol::{
     WRITE_TERMINAL, WriteTerminal,
 };
 use huxflux_runner::Setup;
+use huxflux_testkit::Port;
 use huxflux_workspaces::WorkspaceState;
 use tokio::time::{sleep, timeout};
 
@@ -17,11 +18,6 @@ use crate::{
     limits::{limited, said},
     support::{Machine, SOON, limit, remove, wait_while, workspace_of},
 };
-
-/// Nothing in these tests may depend on a port that is taken here.
-pub(crate) fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
-}
 
 pub(crate) fn server(port: u16) -> String {
     format!("python3 -u -m http.server {port} --bind 127.0.0.1")
@@ -129,7 +125,8 @@ async fn program_of(place: &Place, agent: AgentId, server: &RunningProcess) -> S
 async fn stays_while_its_server_listens(isolation: Isolation) {
     let place = Place::new(isolation, |setup| setup.idle = Duration::from_millis(300)).await;
     let agent = place.machine.agent().await;
-    let port = free_port();
+    let held = Port::hold();
+    let port = held.address.port();
     said(&place.machine, agent, &in_background(&server(port))).await;
     let server = place.until_serving(agent, port).await;
     let program = program_of(&place, agent, &server).await;
@@ -169,7 +166,8 @@ async fn a_server_is_listed_with_its_agent_and_clients_hear_of_it() {
         let events = place.machine.hub.events_about(&topic).await;
         events.iter().filter(|kind| *kind == "workspace.processes_changed").count()
     };
-    let port = free_port();
+    let held = Port::hold();
+    let port = held.address.port();
     said(&place.machine, agent, &in_background(&server(port))).await;
     let shown = place.until_serving(agent, port).await;
     assert_eq!(place.all().await, std::slice::from_ref(&shown));
@@ -196,7 +194,8 @@ async fn a_server_is_listed_with_its_agent_and_clients_hear_of_it() {
 async fn a_server_in_a_terminal_leads_back_to_the_terminal() {
     let place = Place::new(Isolation::AsYou, |_| {}).await;
     let agent = place.machine.agent().await;
-    let port = free_port();
+    let held = Port::hold();
+    let port = held.address.port();
     for limits in [Limits::as_you(), Limits { isolation: Isolation::Restricted, ..Limits::default() }] {
         let is_limited = limits.isolation == Isolation::Restricted;
         let terminal = place.terminal(agent, limits, "true").await;
@@ -217,7 +216,8 @@ async fn a_server_in_a_terminal_leads_back_to_the_terminal() {
 async fn what_outlives_its_terminal_can_still_be_found() {
     let place = Place::new(Isolation::AsYou, |_| {}).await;
     let agent = place.machine.agent().await;
-    let port = free_port();
+    let held = Port::hold();
+    let port = held.address.port();
     let text = format!("setsid {} & sleep 0.2; exit", server(port));
     place.terminal(agent, Limits::as_you(), &text).await;
     place.until(agent, |found| found.iter().any(|one| serves(one, port) && one.terminal.is_none())).await;
@@ -246,7 +246,8 @@ async fn agents_with_limits_have_the_same_port_and_can_not_name_another() {
 async fn what_runs_ends_with_its_workspace() {
     let place = Place::new(Isolation::AsYou, |_| {}).await;
     let (agent, other) = (place.machine.agent().await, place.machine.agent().await);
-    let ports = [free_port(), free_port()];
+    let held = [Port::hold(), Port::hold()];
+    let ports = held.each_ref().map(|held| held.address.port());
     for (agent, port) in [agent, other].into_iter().zip(ports) {
         said(&place.machine, agent, &in_background(&format!("setsid {}", server(port)))).await;
         place.until_serving(agent, port).await;

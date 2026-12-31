@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use huxflux_testkit::Client;
+use huxflux_testkit::{Client, Port};
 use reqwest::{Method, Response, header};
 use serde_json::{Value, json};
 use tokio::{
@@ -95,7 +95,8 @@ impl Shown {
 async fn serve(bench: &Bench) -> Value {
     fs::write(bench.folder.join("server.py"), SERVER).await.unwrap();
     fs::write(bench.folder.join("big"), vec![7; BIG]).await.unwrap();
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let held = Port::hold();
+    let port = held.address.port();
     let new = json!({ "size": { "columns": 80, "rows": 24 } });
     let terminals = format!("{}/terminals", bench.path);
     let id = bench.client.post(&terminals, &new).await["id"].as_str().unwrap().to_owned();

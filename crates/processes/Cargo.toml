@@ -22,5 +22,6 @@ tokio = { workspace = true, features = ["time"] }
 rustix.workspace = true
 
 [dev-dependencies]
+huxflux-testkit.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["process"] }

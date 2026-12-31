@@ -100,8 +100,3 @@ pub(crate) async fn until_ended(process: Identity) {
     };
     timeout(SOON, waiting).await.unwrap();
 }
-
-/// A number that nothing listens at now.
-pub(crate) fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
-}

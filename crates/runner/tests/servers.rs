@@ -7,11 +7,12 @@ use huxflux_protocol::{
     CLOSE_STREAM, CONNECT_SERVER, ConnectServer, FIND_SERVER, FindServer, FoundServer, Isolation,
     READ_STREAM, ServerStream, StreamPart, WRITE_STREAM, WriteStream,
 };
+use huxflux_testkit::Port;
 use tokio::time::{Duration, sleep, timeout};
 
 use crate::{
     limits::said,
-    processes::{Place, free_port, in_background, server},
+    processes::{Place, in_background, server},
     support::SOON,
 };
 
@@ -86,7 +87,8 @@ async fn each_agent_with_limits_has_its_own_server_at_the_same_port() {
 async fn without_limits_a_port_is_followed_only_to_the_same_agent() {
     let place = Place::new(Isolation::AsYou, |_| {}).await;
     let (one, two) = (place.machine.agent().await, place.machine.agent().await);
-    let port = free_port();
+    let held = Port::hold();
+    let port = held.address.port();
     let first = serve(&place, one, "one", &server(port), port).await;
     assert_eq!(word(&place, &first).await.unwrap(), "one");
 
@@ -131,7 +133,8 @@ async fn a_program_that_nobody_here_started_is_never_reached() {
 async fn streams_end_with_the_connection_of_the_machine() {
     let mut place = Place::new(Isolation::AsYou, |_| {}).await;
     let agent = place.machine.agent().await;
-    let port = free_port();
+    let held = Port::hold();
+    let port = held.address.port();
     let wanted = serve(&place, agent, "one", &server(port), port).await;
     let open: ServerStream = place.ask(CONNECT_SERVER, &wanted).await.unwrap();
     place.machine.cut().await;

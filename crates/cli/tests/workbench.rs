@@ -3,7 +3,7 @@
 
 use crate::support::{Computer, agent, git, machine, repository, signal, until};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use huxflux_testkit::{Client, Events};
+use huxflux_testkit::{Client, Events, Port};
 use reqwest::Method;
 use serde_json::{Value, json};
 use tokio::process::Child;
@@ -211,7 +211,8 @@ async fn an_app_finds_what_runs_and_stops_it() {
     let terminals = format!("{}/terminals", bench.path);
     let new = json!({ "size": { "columns": 80, "rows": 24 } });
     let id = bench.client.post(&terminals, &new).await["id"].as_str().unwrap().to_owned();
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let held = Port::hold();
+    let port = held.address.port();
     let text = format!("API_TOKEN=abc python3 -m http.server {port} --bind 127.0.0.1\r");
     bench.client.post(&format!("{terminals}/{id}/input"), &json!({ "text": text })).await;
 

@@ -28,10 +28,12 @@ use huxflux_web::Web;
 use huxflux_workspaces::Viewers;
 use tokio::{net::TcpListener, sync::watch, time::sleep};
 use tokio_util::sync::CancellationToken;
+use url::Url;
 
 use crate::{
     hub_api::{self, Parts},
     hub_home,
+    hub_plugin_sandbox::{Given, Supplies},
     hub_plugins::Added,
     hub_surroundings::Around,
     hub_upkeep::Upkeep,
@@ -61,6 +63,8 @@ pub struct Hub {
     files: Files,
     tools: Vec<Box<dyn Tool>>,
     parts: Parts,
+    supplies: Supplies,
+    reached_at: Option<Url>,
     _lock: File,
 }
 
@@ -126,6 +130,8 @@ impl Hub {
             tools: own_tools(&parts.live, &files),
             files,
             parts,
+            supplies: Supplies::default(),
+            reached_at: None,
             _lock: lock,
         })
     }
@@ -186,11 +192,25 @@ impl Hub {
         self
     }
 
+    /// For sandboxes at a cloud service. `address` is where they reach this hub, if that works without a relay.
+    #[must_use]
+    pub fn with_supplies(mut self, supplies: Supplies, address: Option<Url>) -> Self {
+        (self.supplies, self.reached_at) = (supplies, address);
+        self
+    }
+
     pub async fn run(mut self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
         let ((ways, more_ways), (hosts, more_hosts)) = (watch::channel(vec![]), watch::channel(vec![]));
         self.parts.ways = self.parts.ways.with_added(more_ways);
         self.parts.hosts = self.parts.hosts.with_added(more_hosts);
-        let added = Added { store: self.store.clone(), plugins: self.parts.plugins.clone(), ways, hosts };
+        let (sandboxes, more_kinds) = watch::channel(vec![]);
+        self.parts.kinds = self.parts.kinds.with_added(more_kinds);
+        let (store, remote) = (self.store.clone(), self.parts.remote.clone());
+        let (mark, around) = (remote.mark(), Around { store, remote, address: self.reached_at });
+        let plugins = self.parts.plugins.clone();
+        let given = Given { plugins, supplies: self.supplies, mark, around: around.clone() };
+        let (store, plugins) = (self.store.clone(), given.plugins.clone());
+        let added = Added { store, plugins, ways, hosts, sandboxes, given };
         let api = Api {
             web: Web::new(self.store.clone()),
             home: self.settings.home,
@@ -212,7 +232,7 @@ impl Hub {
         let notifications = NotificationsService { store: self.store.clone(), ways: self.parts.ways };
         let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
         let sandboxes =
-            SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(Around) };
+            SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(around) };
         let trackers = TrackersService(huxflux_trackers::Queue {
             store: self.store.clone(),
             trackers: self.parts.trackers,

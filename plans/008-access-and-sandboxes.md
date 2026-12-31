@@ -42,7 +42,7 @@ A named set of limits, chosen per worker or project and used for every choice ex
 |---|---|
 | Restricted process | Nothing. It uses the login on the machine. |
 | Local sandboxes | Signs in once, through the harness's own sign-in, in any of them. They share the login and nothing else. Pi and Antigravity can't do that safely, so there it is once per sandbox. |
-| Cloud sandboxes | The same, once per cloud account, where the service has a shared disk. Otherwise the user saves a token as a secret with that service. |
+| Cloud sandboxes | The same, once per cloud account, where the service has a shared disk. Vercel Sandbox has none that several can use at once, so there it is once per sandbox, through a terminal in it. |
 
 - Huxflux connects the folder and never reads it. Copies would get out of step when a login is renewed.
 - The agent can read its own login, so the list of hosts matters.
@@ -56,7 +56,7 @@ A named set of limits, chosen per worker or project and used for every choice ex
 2. The proxy with credentials. **Built.**
 3. Local sandbox with Docker. **Built,** for a hub on Linux. The user names the image; there is [an example](../crates/docker/README.md#an-example-image).
 4. Local sandbox with [microsandbox](https://github.com/superradcompany/microsandbox). It becomes the preferred one if it holds up.
-5. Cloud sandboxes: Vercel Sandbox, then Modal, then Kubernetes with [Agent Sandbox](https://github.com/kubernetes-sigs/agent-sandbox). The user will say more about the last one. The standard must fit all three before it is stable.
+5. Cloud sandboxes. The standard and [Vercel Sandbox](../crates/plugins/examples/vercel/README.md) are **built,** but never ran against the real service. Then Modal, then Kubernetes with [Agent Sandbox](https://github.com/kubernetes-sigs/agent-sandbox). The user will say more about the last one. The standard must fit all three before it is stable.
 
 ## What the restricted process costs
 

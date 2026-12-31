@@ -5,6 +5,7 @@ A plugin is a folder with a `plugin.toml` and a program in any language. The hub
 - [`examples/notes`](./examples/notes): two tools for agents, in TypeScript without a build step.
 - [`examples/ntfy`](./examples/ntfy): a way to send notifications, in Python.
 - [`examples/gitlab`](./examples/gitlab): a whole code host, in TypeScript without a build step or any dependency.
+- [`examples/vercel`](./examples/vercel): sandboxes at a cloud service, the same way.
 
 Check it as often as you like. Your plugin runs with the same limits as later, and gets test values for its secrets:
 
@@ -58,6 +59,11 @@ pull_path = "/{repository}/-/merge_requests/{number}"
 can_open = true
 has_drafts = true
 details_at_once = 4          # up to 20. Fewer if each pull request takes requests of its own
+
+[sandboxes]
+name = "Acme Cloud"
+can = ["chosen_hosts", "hidden_credentials"]   # see below. What is missing is told to the user
+longest_minutes = 1440       # the most that the service lets one run
 ```
 
 A plugin that only adds coding agents needs no `[server]`.
@@ -88,11 +94,35 @@ Several requests can arrive before you have answered the first. Answer in any or
 | `code_host/repository` | `repository` | `name`, `parent`, `main_line` |
 | `code_host/changes` | `repository`, `cursor` | `pulls`, `cursor`, `is_complete` |
 | `code_host/details` | `repository`, `numbers` | a list, without those that don't exist |
+| `sandboxes/check` | | `{}`, or an error that says what the user can do |
+| `sandboxes/list` | | `sandboxes`, each with `id`, `is_running` and `since_ms` or `null` |
+| `sandboxes/start` | see below | `{}` within 5 minutes |
+| `sandboxes/stop`, `sandboxes/remove` | `id` | `{}` within a minute, also if there is none |
 | `code_host/open` | `repository`, `pull` | the pull request, also if there was one already |
 
 **Tools.** Check the arguments yourself, because an agent wrote them. An error's message goes to the agent, so say what to do instead. The user's rules decide before you are called.
 
 **Notifications.** `content.action` is `show`, with a `title` and `text`, or `take_back`. The same `id` can arrive twice. In an error, `data.kind` says what to do next: `later` to try again, with `after_ms` if you know when, `gone` if the address no longer exists, or `refused`.
+
+**Sandboxes.** Every request also has `mark`, which tells this hub from others on the same account. Put it into the name or a label of everything you make, and list only what has it. Every request can come twice, also while an earlier try is only half done.
+
+`sandboxes/start` gets:
+
+| Field | What to do with it |
+|---|---|
+| `id`, `name` | Name the machine after the `id`, so that there is never a second one. `name` is for people |
+| `image` | What it starts from |
+| `ends_at_ms` | Have the service end it soon after this. The hub may be away by then |
+| `network` | The only hosts that it may reach, or `null` for all. The service has to hold this, never a program inside |
+| `credentials` | `hosts`, `header` and `value`. The service adds them to requests, outside of the sandbox. Never put one inside, or into a label |
+| `environment` | Variables for the script |
+| `programs`, `version` | A folder with `huxflux` and `hux`, which you may read. Put both on the machine, but not again if it has this `version` |
+| `code` | Goes into the file `code` next to them, which only its user can read. If it is `null`, the runner there still has its token |
+| `script` | Goes into the file `run.sh` next to them. Run it in the background, also after a `null` code if nothing runs yet. It ends the one before |
+
+If one runs already, change its limits and its end without ending it. If the limits can't be changed, end it.
+
+`can` says what your service holds: `chosen_hosts`, `chosen_ports`, `hidden_credentials`, `kept_files` if files are still there after a stop, and `shared_logins`. Never claim more: the hub believes it, and users rely on it. **If any part of the list can't be read, answer with an error.** The hub takes what is missing for gone.
 
 **Code hosts.** Put the answer in `result`, and next to it `used` with `cost`, `size`, `remaining` and `resets_at_ms`, if the host tells you about its limit. The exact fields are in [`pulls_host.rs`](../pulls/src/pulls_host.rs). In an error, `data.kind` is `not_found`, `not_signed_in`, `not_allowed`, `rate_limited` with `until_ms`, `unsupported`, `conflict` or `unavailable`. Links must start with `https://` or `http://`. Only translate: the hub decides what is news and when to ask.
 

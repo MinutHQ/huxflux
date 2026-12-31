@@ -42,6 +42,7 @@ pub async fn check_plugin(from: String, place: &Path, limits: Arc<dyn Limits>) -
         permissions: manifest.permissions.clone(),
         code_host: manifest.code_host.as_ref().map(|entry| entry.address.clone()),
         named: None,
+        makes_sandboxes: manifest.sandboxes.is_some(),
         environment: secrets.map(|name| (name.clone(), "only-a-test".into())).collect(),
     };
     let started = Process::start(limits.as_ref(), start, Timing::default()).await;
@@ -64,6 +65,9 @@ pub async fn check_plugin(from: String, place: &Path, limits: Arc<dyn Limits>) -
     }
     if manifest.code_host.is_some() {
         checks.push(no_repository(connection).await);
+    }
+    if manifest.sandboxes.is_some() {
+        checks.push(unnamed_sandbox(connection).await);
     }
     let still = ask(connection, "huxflux/still-there", json!({})).await;
     checks.push(Check {
@@ -126,6 +130,12 @@ async fn missing_arguments(connection: &Connection, manifest: &Manifest) -> Chec
         }
     }
     Check { name: "its tools refuse a call without what they need", problem }
+}
+
+/// Without an ID, so that the plugin can refuse it without asking the service.
+async fn unnamed_sandbox(connection: &Connection) -> Check {
+    let answer = ask(connection, "sandboxes/remove", json!({ "mark": "", "id": "" })).await;
+    Check { name: "it refuses a sandbox without an ID", problem: accepted(&answer) }
 }
 
 /// Without a name, so that the plugin can refuse it without asking the host.

@@ -32,7 +32,7 @@ pub use plugins_code_host::{CodeHostEntry, HostAddress};
 pub use plugins_connection::Fault;
 pub use plugins_http::routes;
 pub use plugins_id::PluginId;
-pub use plugins_manifest::{Manifest, Notifications, PROTOCOL, Permissions, Server};
+pub use plugins_manifest::{Manifest, Notifications, PROTOCOL, Permissions, SandboxesEntry, Server};
 pub use plugins_model::{AddPlugin, Approval, Plugin, PluginAbout, PluginChange, PluginCopy, PluginTool};
 pub use plugins_process::{Limited, Limits, NoLimits, Start, Timing};
 pub use plugins_queries::{plugin, plugins, plugins_on, turned_off};

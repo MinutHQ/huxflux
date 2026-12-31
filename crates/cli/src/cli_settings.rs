@@ -10,7 +10,7 @@ use anyhow::Context;
 use clap::{Parser, Subcommand, ValueEnum};
 use huxflux_docker::Login;
 use huxflux_harness::Harnesses;
-use huxflux_hub::Limits;
+use huxflux_hub::{Limits, Supplies};
 use huxflux_kernel::Token;
 use huxflux_pages::{Driver, Programs};
 use huxflux_protocol::{Host, Isolation};
@@ -131,6 +131,10 @@ pub(crate) enum Device {
 struct SettingsFile {
     listen: Option<SocketAddr>,
     hub: Option<Url>,
+    /// Where sandboxes elsewhere reach this hub, such as `https://hub.example.com`. Otherwise they use its relay.
+    address: Option<Url>,
+    /// Has `huxflux` and `hux` for Linux, if this computer runs something else.
+    linux_programs: Option<PathBuf>,
     /// More coding agents, or other ways to start the known ones.
     harnesses: Vec<serde_json::Value>,
     /// Where an agent is, by name, if it isn't in `PATH`.
@@ -168,6 +172,8 @@ pub(crate) struct Settings {
     pub(crate) hub: Url,
     /// Where the hub is on this computer, if a relay is between them.
     pub(crate) reached_at: Option<Url>,
+    pub(crate) address: Option<Url>,
+    linux_programs: Option<PathBuf>,
     path: Vec<PathBuf>,
     harnesses: Harnesses,
     programs: BTreeMap<String, PathBuf>,
@@ -202,6 +208,8 @@ impl Settings {
             listen,
             hub,
             reached_at: None,
+            address: file.address,
+            linux_programs: file.linux_programs,
             path,
             harnesses,
             programs: file.programs,
@@ -217,6 +225,8 @@ impl Settings {
             listen: DEFAULT_ADDRESS,
             hub: hub.parse().unwrap(),
             reached_at: None,
+            address: None,
+            linux_programs: None,
             path: Vec::new(),
             harnesses: Harnesses::built_in().unwrap(),
             programs: BTreeMap::new(),
@@ -263,14 +273,22 @@ impl Settings {
         Ok(setup)
     }
 
+    pub(crate) fn supplies(&self) -> anyhow::Result<Supplies> {
+        let own = || Ok::<_, std::io::Error>(current_exe()?.canonicalize()?.with_file_name(""));
+        let programs = self.linux_programs.clone().map_or_else(own, Ok)?;
+        Ok(Supplies { programs, harnesses: self.harness_hosts() })
+    }
+
     pub(crate) fn plugin_limits(&self) -> anyhow::Result<PluginLimits> {
         let helper = current_exe()?.with_file_name(format!("hux{EXE_SUFFIX}"));
+        let supplies = self.supplies()?;
         Ok(PluginLimits {
             tool: helper.is_file().then(|| self.restricted(helper)),
             path: self.path.clone(),
             user_home: home_dir().context("there is no home folder")?,
             private: self.home.clone(),
             scratch: self.home.join("restricted-plugins"),
+            programs: ["huxflux", "hux"].map(|name| supplies.programs.join(name)).to_vec(),
             hub: (self.listen.ip().to_string(), self.listen.port()),
         })
     }

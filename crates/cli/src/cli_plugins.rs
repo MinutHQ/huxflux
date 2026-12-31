@@ -26,6 +26,8 @@ pub(crate) struct PluginLimits {
     pub(crate) scratch: PathBuf,
     /// The hub's own address, which no plugin may reach.
     pub(crate) hub: (String, u16),
+    /// What runs in every sandbox.
+    pub(crate) programs: Vec<PathBuf>,
 }
 
 #[async_trait::async_trait]
@@ -35,7 +37,17 @@ impl Limits for PluginLimits {
             |why: &str| Error::conflict("limits_unavailable", format!("It runs only with limits. {why}"));
         let tool = self.tool.as_ref().ok_or_else(|| refused("This computer has no way to limit it."))?;
         tool.check().await.map_err(|why| refused(&why))?;
-        let Start { folder, data, command, permissions, code_host, named, mut environment, .. } = start;
+        let Start {
+            folder,
+            data,
+            command,
+            permissions,
+            code_host,
+            named,
+            makes_sandboxes,
+            mut environment,
+            ..
+        } = start;
         let mut network = permissions.network;
         network.extend(code_host.map(|address| address.host().clone()));
         let names = ["localhost", "127.0.0.1", "::1"];
@@ -48,6 +60,9 @@ impl Limits for PluginLimits {
                 let chosen = chosen_folder(text, &self.user_home, &private, change).await?;
                 if change { &mut places.change } else { &mut places.read }.push(chosen);
             }
+        }
+        if makes_sandboxes {
+            places.read.extend(self.programs.iter().filter(|program| program.is_file()).cloned());
         }
         let mut command = command.into_iter();
         let name = command.next().unwrap_or_default();

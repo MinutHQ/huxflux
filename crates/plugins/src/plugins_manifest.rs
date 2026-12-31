@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use huxflux_kernel::{Error, Result, check_name};
-use huxflux_protocol::Host;
+use huxflux_protocol::{Ability, Host};
 use huxflux_tools::AddedTool;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -65,6 +65,20 @@ pub struct Manifest {
     pub harnesses: Vec<Map<String, Value>>,
     #[serde(default)]
     pub code_host: Option<CodeHostEntry>,
+    #[serde(default)]
+    pub sandboxes: Option<SandboxesEntry>,
+}
+
+/// It makes sandboxes at a cloud service, with the user's own account.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SandboxesEntry {
+    /// Of the service.
+    pub name: String,
+    /// Only what the service holds by itself. The user hears about the rest.
+    pub can: Vec<Ability>,
+    /// The service ends each one after this long at the latest.
+    pub longest_minutes: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -117,8 +131,10 @@ impl Manifest {
         if self.version.is_empty() || self.version.len() > MAX_VERSION {
             return Err(invalid("The plugin needs a version, such as 1.0.0."));
         }
-        let needs_program =
-            !self.tools.is_empty() || self.notifications.is_some() || self.code_host.is_some();
+        let needs_program = !self.tools.is_empty()
+            || self.notifications.is_some()
+            || self.code_host.is_some()
+            || self.sandboxes.is_some();
         match &self.server {
             Some(server) => server.check()?,
             None if needs_program => return Err(invalid("What this plugin adds needs a [server] command.")),
@@ -138,6 +154,9 @@ impl Manifest {
         self.check_harnesses()?;
         if self.notifications.as_ref().is_some_and(|entry| entry.fields.is_empty()) {
             return Err(invalid("[notifications] needs a field that says where to send them."));
+        }
+        if self.sandboxes.as_ref().is_some_and(|entry| entry.name.is_empty() || entry.longest_minutes == 0) {
+            return Err(invalid("[sandboxes] needs a name and the most minutes that one can run."));
         }
         self.code_host.as_ref().map_or(Ok(()), CodeHostEntry::check)
     }
@@ -199,6 +218,13 @@ impl Manifest {
             || has_more(&self.harnesses, &approved.harnesses)
             || (self.server.is_some() && approved.server.is_none())
             || (self.code_host.is_some() && self.code_host != approved.code_host)
+            || self.sandboxes.as_ref().is_some_and(|new| {
+                // Fewer abilities also matter, because the user chose limits by them.
+                approved
+                    .sandboxes
+                    .as_ref()
+                    .is_none_or(|old| old.name != new.name || has_more(&old.can, &new.can))
+            })
     }
 
     /// As it is with the user's own code host. Without one, or if the plugin doesn't let the user choose, as it was.
@@ -359,6 +385,7 @@ mod tests {
             ("[permissions]", "[permissions]\nread = [\"~/a\"]"),
             ("[permissions]", "[permissions]\nchange = [\"~/a\"]"),
             ("[[tools]]", "[[harnesses]]\nname=\"acme-my-notes\"\ntitle=\"A\"\nprogram=\"a\"\n[[tools]]"),
+            ("[[tools]]", "[sandboxes]\nname=\"A\"\ncan=[]\nlongest_minutes=5\n[[tools]]"),
             (
                 "[[tools]]",
                 "[code_host]\naddress=\"https://a.b\"\nname=\"A\"\npull=\"p\"\npull_path=\"/{repository}/{number}\"\n[[tools]]",

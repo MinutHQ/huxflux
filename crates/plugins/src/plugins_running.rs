@@ -200,7 +200,7 @@ impl Plugins {
         let data = folder.join("data").join(plugin.id.as_str());
         let made = tokio::fs::create_dir_all(&data).await;
         made.map_err(|error| format!("Its folder can't be made: {error}."))?;
-        let Manifest { server, permissions, code_host, .. } = plugin.copy.manifest.clone();
+        let Manifest { server, permissions, code_host, sandboxes, .. } = plugin.copy.manifest.clone();
         let start = Start {
             id: plugin.id.clone(),
             folder: folder.join("copies").join(&plugin.copy.copy),
@@ -209,6 +209,7 @@ impl Plugins {
             permissions,
             code_host: code_host.map(|entry| entry.address),
             named: plugin.named.clone(),
+            makes_sandboxes: sandboxes.is_some(),
             environment: plugin.secrets.clone(),
         };
         Process::start(limits.as_ref(), start, *timing).await

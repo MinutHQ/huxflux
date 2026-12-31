@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use huxflux_kernel::{ApiKey, Error, Result};
+use huxflux_protocol::Ability;
 use huxflux_tools::Audience;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -117,6 +118,16 @@ pub struct PluginAbout {
     /// Coding agents. These run where agents run and with the same limits as others, not with those of the plugin.
     pub harnesses: Vec<Value>,
     pub code_host: Option<PluginCodeHost>,
+    pub sandboxes: Option<PluginSandboxes>,
+}
+
+/// A cloud service at which it makes sandboxes. Say that the user pays for them there, and that the plugin and the
+/// service get the credentials of a profile, to add them outside of the sandbox.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct PluginSandboxes {
+    pub name: String,
+    pub can: Vec<Ability>,
+    pub longest_minutes: u32,
 }
 
 /// The code host that a plugin adds.
@@ -165,6 +176,11 @@ impl PluginAbout {
             notifications: manifest.notifications.map(|entry| entry.fields),
             harnesses: manifest.harnesses.into_iter().map(Value::Object).collect(),
             code_host: manifest.code_host.map(code_host),
+            sandboxes: manifest.sandboxes.map(|entry| PluginSandboxes {
+                name: entry.name,
+                can: entry.can,
+                longest_minutes: entry.longest_minutes,
+            }),
         }
     }
 }

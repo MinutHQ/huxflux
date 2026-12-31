@@ -36,6 +36,8 @@ pub struct Start {
     pub code_host: Option<HostAddress>,
     /// A place that the user named, so it can be in their own network.
     pub named: Option<Host>,
+    /// It puts the runner's own programs into sandboxes, so it can read those.
+    pub makes_sandboxes: bool,
     pub environment: BTreeMap<String, String>,
 }
 

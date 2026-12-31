@@ -488,17 +488,36 @@ Issue trackers such as Jira and Linear follow the same pattern later, with a mod
 ### Sandbox plugins
 
 ```
-create(spec, tag)  → machine
-connect(machine)   → an address the hub can reach, or "runner calls hub"
-stop(machine) / resume(machine)
-destroy(machine)
-list(tag)          → every machine we created
+check()                 → or why it doesn't work, and what the user can do
+start(everything)       → makes it run with these limits and this end, however far an earlier try came
+stop(id)
+remove(id)              → also its files. Succeeds if there is none
+list()                  → every machine that this hub made
 ```
 
-- The plugin only provides a machine. The hub installs the runner with a single-use code, so a new provider is little work.
-- **No forgotten machines on the user's bill.** The hub regularly compares `list` with its own records, and removes machines nothing uses. Every sandbox also has a maximum lifetime.
+Docker on the user's computer follows the same standard ([sandboxes](../crates/sandboxes/README.md)). The [guide](../crates/plugins/GUIDE.md) has the exact messages for plugins, and [Vercel Sandbox](../crates/plugins/examples/vercel/README.md) is the first.
+
+- **There is no separate create.** The hub chooses the ID and saves it first. It repeats `start` until it gets an answer, so a crash or a lost answer never makes a second machine.
+- **The runner always calls the hub,** so nothing at the service has to be open. A hub at home is reached through its relay.
+- The plugin only provides a machine and puts the hub's files on it. The runner connects with a code that works once, so a new provider is little work.
+- **No forgotten machines on the user's bill.** The hub regularly compares `list` with its own records, and removes machines nothing uses. Every sandbox also has a maximum lifetime, which the service itself holds.
+- **A plugin says what its service can't hold.** The hub shows that before a sandbox is made, and refuses a profile that asks for it.
 - The cloud account's key stays with the hub and the plugin. It never enters a sandbox.
-- A sandbox gets short-lived Git access, limited to the project's repositories where the Git host supports that.
+- **Git access** is a credential of the profile, which the service adds outside of the sandbox. The hub can't make short-lived ones itself yet. Until then, use a token that ends soon and reaches only the needed repositories.
+
+**Kubernetes with Agent Sandbox fits on paper,** read from its `v1beta1` types:
+
+| Standard | There |
+|---|---|
+| `start` | A `Sandbox` with the hub's ID in its name. `operatingMode: Running` |
+| The end | `shutdownTime`, which the cluster holds |
+| `stop`, `remove` | `operatingMode: Suspended`, and deleting it. Files stay in a volume from `volumeClaimTemplates` |
+| `list` | A label with the hub's mark |
+| Shared logins | A volume that several can use, if the cluster has one |
+| Files and commands | Not part of the API. The hub's files come from an image, or through `exec` in the pod |
+| Limits | A `NetworkPolicy`, which knows addresses and ports but no names |
+
+The last row is open. Either the cluster has a network plugin that knows names, or a proxy of ours runs next to the sandbox and also adds credentials. Otherwise the plugin has to say that it can't choose hosts or hide credentials, and then only profiles that allow everything work.
 
 ## Notifications
 

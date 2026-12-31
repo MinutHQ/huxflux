@@ -11683,6 +11683,16 @@
             },
             "description": "Folders it can read."
           },
+          "sandboxes": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginSandboxes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "secrets": {
             "type": "array",
             "items": {
@@ -11761,6 +11771,31 @@
           "self_hosted": {
             "type": "boolean",
             "description": "The user can say where their own one is."
+          }
+        }
+      },
+      "PluginSandboxes": {
+        "type": "object",
+        "description": "A cloud service at which it makes sandboxes. Say that the user pays for them there, and that the plugin and the\nservice get the credentials of a profile, to add them outside of the sandbox.",
+        "required": [
+          "name",
+          "can",
+          "longest_minutes"
+        ],
+        "properties": {
+          "can": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SandboxAbility"
+            }
+          },
+          "longest_minutes": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -13513,6 +13548,17 @@
             "$ref": "#/components/schemas/SandboxStage"
           }
         }
+      },
+      "SandboxAbility": {
+        "type": "string",
+        "description": "What a way to make sandboxes can do.",
+        "enum": [
+          "chosen_hosts",
+          "chosen_ports",
+          "hidden_credentials",
+          "kept_files",
+          "shared_logins"
+        ]
       },
       "SandboxId": {
         "type": "string",

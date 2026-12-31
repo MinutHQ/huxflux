@@ -1,0 +1,24 @@
+id = "huxflux.vercel"
+name = "Vercel Sandbox"
+description = "Runs agents on machines in your own Vercel account. Vercel charges you for the time they run."
+version = "1.0.0"
+protocol = 1
+
+[server]
+command = ["node", "main.ts"]
+
+[permissions]
+network = ["api.vercel.com"]
+secrets = ["VERCEL_TOKEN", "VERCEL_TEAM_ID", "VERCEL_PROJECT_ID"]
+
+[about_secrets]
+VERCEL_TOKEN = "Create one at https://vercel.com/account/settings/tokens. Limit it to one team, and let it expire. It can do everything you can in that team, so a team only for this is safest."
+VERCEL_TEAM_ID = "Starts with team_. It is in the settings of the team."
+VERCEL_PROJECT_ID = "Starts with prj_. It is in the settings of the project. Make an empty project only for this."
+
+[sandboxes]
+name = "Vercel Sandbox"
+# Vercel can't limit ports. A drive can be used by only one sandbox at a time, so each one needs its own sign-in.
+can = ["chosen_hosts", "hidden_credentials", "kept_files"]
+# With a paid plan. The Hobby plan allows 45 minutes.
+longest_minutes = 1435

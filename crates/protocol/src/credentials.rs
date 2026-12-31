@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::Host;
 
+/// What a program finds in place of a password that is added outside.
+pub const NO_SECRET: &str = "set-outside";
+
 /// One that an agent may use. Machines keep this on disk, so it doesn't have the secret.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UsedCredential {

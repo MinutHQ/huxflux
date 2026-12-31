@@ -4,11 +4,12 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use huxflux_kernel::{Result, SandboxId, Token};
 use huxflux_machines::{Machine, create_machine_code, machines, renew_token, waits_for_runner};
+use huxflux_protocol::Ability;
 use huxflux_store::{NewEvent, Store, Tx};
 use rusqlite::Connection;
 
 use crate::{
-    sandboxes_kind::{Ability, Blueprint, Door, SandboxKind, Surroundings, WayHome},
+    sandboxes_kind::{Blueprint, Door, SandboxKind, Surroundings, WayHome},
     sandboxes_model::{MINUTE, Sandbox, Stage},
     sandboxes_queries::{blueprint, sandboxes, save},
     sandboxes_steps::{Applied, Failed, Run, Step, Wanted, steps},

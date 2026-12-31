@@ -8,9 +8,9 @@ use huxflux_kernel::{Error, MachineId, ProfileId, Result, SandboxId, Supervisor}
 use huxflux_machines::{Listener, pair_machine};
 use huxflux_policy::Caller;
 use huxflux_profiles::{ProfileContent, create_profile};
-use huxflux_protocol::{Isolation, Network, RunnerEvent};
+use huxflux_protocol::{Ability, Isolation, Network, RunnerEvent};
 use huxflux_sandboxes::{
-    Abilities, Ability, Blueprint, Door, Found, Kinds, NewSandbox, Sandbox, SandboxKind, SandboxesService,
+    Abilities, Blueprint, Door, Found, Kinds, NewSandbox, Sandbox, SandboxKind, SandboxesService,
     Surroundings, create_sandbox, sandboxes,
 };
 use huxflux_store::{Clock, NewEvent, Tx};

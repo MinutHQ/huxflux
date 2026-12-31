@@ -18,9 +18,7 @@ pub use commands::{
     create_sandbox::create_sandbox, remove_sandbox::remove_sandbox, run_sandbox::run_sandbox,
 };
 pub use sandboxes_http::routes;
-pub use sandboxes_kind::{
-    Abilities, Ability, Blueprint, Door, Found, Kinds, SandboxKind, Surroundings, WayHome,
-};
+pub use sandboxes_kind::{Abilities, Blueprint, Door, Found, Kinds, SandboxKind, Surroundings, WayHome};
 pub use sandboxes_model::{KindInfo, NewSandbox, Overview, Sandbox, Stage};
 pub use sandboxes_queries::{check_fits, is_sandbox, sandboxes};
 pub use sandboxes_service::SandboxesService;

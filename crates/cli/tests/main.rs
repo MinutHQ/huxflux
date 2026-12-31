@@ -28,6 +28,7 @@ mod support;
 mod tasks;
 mod tools;
 mod usage;
+mod vercel;
 mod workbench;
 
 huxflux_testkit::fake_agent!();

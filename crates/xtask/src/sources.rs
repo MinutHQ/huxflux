@@ -8,7 +8,7 @@ const MAX_LINES: usize = 400;
 const MAX_COMMENT_LINES: usize = 3;
 const VAGUE_NAMES: &[&str] = &["utils", "util", "helpers", "common", "misc", "types", "shutdown", "manager"];
 /// The rest asks what a system can do, not which one it is.
-const PRODUCTS: &[&str] = &["git", "github", "gitlab", "jujutsu", "jev", "kev", "linear", "jira"];
+const PRODUCTS: &[&str] = &["git", "github", "gitlab", "jujutsu", "jev", "kev", "linear", "jira", "vercel"];
 const MAY_NAME_PRODUCTS: &[&str] = &[
     "crates/git/",
     "crates/github/",

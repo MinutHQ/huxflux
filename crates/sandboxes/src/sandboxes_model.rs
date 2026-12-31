@@ -1,9 +1,9 @@
 use huxflux_kernel::{Error, MachineId, ProfileId, Result, SandboxId, check_name};
-use huxflux_protocol::{Isolation, Limits, Network};
+use huxflux_protocol::{Ability, Isolation, Limits, Network};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::sandboxes_kind::{Abilities, Ability};
+use crate::sandboxes_kind::Abilities;
 
 const LONGEST_IMAGE: usize = 500;
 pub(crate) const MINUTE: i64 = 60_000;

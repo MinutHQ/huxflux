@@ -58,6 +58,7 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
             let hub = hub.with_ways(built_in_ways(&settings.hub().home).await?);
             let hub = hub.with_deciders(built_in_deciders()?).with_trackers(built_in_trackers()?);
             let kinds = cli_sandboxes::kinds(&settings, hub.address()).await?;
+            let hub = hub.with_supplies(settings.supplies()?, settings.address.clone());
             let hub = hub.with_sandboxes(kinds).with_plugins(Arc::new(settings.plugin_limits()?));
             println!("{}", cli_settings::url(hub.address()));
             hub.run(stop_requested(has_parent)).await

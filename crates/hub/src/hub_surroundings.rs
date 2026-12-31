@@ -1,14 +1,38 @@
 //! What sandboxes elsewhere need from this hub: a way to reach it, and somewhere for their work.
 
-use huxflux_kernel::{Error, MachineId, Result};
+use huxflux_kernel::{Error, MachineId, Result, is_protected};
+use huxflux_remote::{Remote, way_to_hub};
 use huxflux_sandboxes::{Door, Surroundings};
+use huxflux_store::Store;
+use url::Url;
 
-pub(crate) struct Around;
+#[derive(Clone)]
+pub(crate) struct Around {
+    pub(crate) store: Store,
+    pub(crate) remote: Remote,
+    /// Without a relay.
+    pub(crate) address: Option<Url>,
+}
+
+fn door(address: String, place: &Url) -> Result<Door> {
+    let name = place.host_str().unwrap_or_default();
+    let host = place.port().map_or(name.to_owned(), |port| format!("{name}:{port}")).parse()?;
+    Ok(Door { address, host })
+}
 
 #[async_trait::async_trait]
 impl Surroundings for Around {
     async fn door(&self) -> std::result::Result<Door, String> {
-        Err("A sandbox elsewhere can't reach this hub yet.".into())
+        let found = match &self.address {
+            Some(address) if is_protected(address) => door(address.to_string(), address),
+            Some(_) => Err(Error::invalid("invalid_address", "The hub's address has to start with https.")),
+            None => {
+                let remote = self.remote.clone();
+                let way = self.store.read(move |connection| way_to_hub(connection, &remote)).await;
+                way.and_then(|way| door(way.to_string(), &way.relay))
+            }
+        };
+        found.map_err(|error| error.message().to_owned())
     }
 
     async fn save_work(&self, _: MachineId) -> Result<()> {

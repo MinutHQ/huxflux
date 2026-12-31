@@ -66,7 +66,7 @@ async fn check(folder: &Path) -> (bool, String) {
 
 #[tokio::test]
 async fn the_examples_follow_the_protocol() {
-    for (name, checks) in [("notes", 8), ("ntfy", 7), ("gitlab", 7)] {
+    for (name, checks) in [("notes", 8), ("ntfy", 7), ("gitlab", 7), ("vercel", 7)] {
         let (is_right, text) = check(&example(name)).await;
         assert!(is_right, "{name}: {text}");
         assert_eq!(text.lines().filter(|line| line.starts_with("ok ")).count(), checks, "{text}");

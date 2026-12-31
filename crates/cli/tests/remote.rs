@@ -86,7 +86,7 @@ async fn a_relay_that_asks_who_somebody_is_gets_an_answer_from_a_browser() {
 }
 
 /// The program that a host runs, with its address.
-async fn relay() -> (Child, String) {
+pub(crate) async fn relay() -> (Child, String) {
     let program = Path::new(env!("CARGO_BIN_EXE_huxflux")).with_file_name("huxflux-relay");
     assert!(program.exists(), "build it first with `cargo build -p huxflux-relay`");
     let mut command = Command::new(program);

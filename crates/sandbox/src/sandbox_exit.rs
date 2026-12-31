@@ -6,10 +6,12 @@ use huxflux_hux::{INSIDE, Inside};
 use huxflux_kernel::Result;
 use tokio::{fs, io::copy_bidirectional, net::TcpStream};
 
+use huxflux_protocol::NO_SECRET;
+
 use crate::{
     sandbox_credentials::Opener,
     sandbox_door::{Answers, Door, Stream},
-    sandbox_process::{NO_SECRET, PROXY_PORT, TOOLS_PORT, surroundings, trusted_in},
+    sandbox_process::{PROXY_PORT, TOOLS_PORT, surroundings, trusted_in},
     sandbox_proxy::Proxy,
     sandbox_rules::Rules,
 };

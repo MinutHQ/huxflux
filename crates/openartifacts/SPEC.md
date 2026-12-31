@@ -15,7 +15,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 | Level | A server offers | Enough for |
 |---|---|---|
 | **Read** (required) | 4.1 to 4.5 | Showing its artifacts elsewhere, and copying them |
-| **Push** | 4.6 to 4.8 | Hosting artifacts that were made elsewhere |
+| **Push** | 4.6 to 4.8, 4.10 | Hosting artifacts that were made elsewhere |
 | **Comments** | 4.9 | Talking about an artifact where it lives |
 | **Data** | 5 | Pages that save something, such as polls, trackers and forms |
 | **Later** | A stream of events for everything else | Not in version 1 |
@@ -166,7 +166,19 @@ The whole content. The server **must** refuse it if the hash is another one. Sen
 
 `{ "id", "version", "text", "place", "by": { "name", "agent": false }, "createdAt" }`. `version` is the one that was open. `place` is optional: a quote from the text, or a point in the picture of the page. `POST` has an `Idempotency-Key` as in 4.8.
 
+| Request | Who can do it |
+|---|---|
+| `PATCH …/comments/{comment}` with `text` | Whoever wrote it. It then has `editedAt`. |
+| `PATCH …/comments/{comment}` with `resolved`, `true` or `false` | Whoever wrote it, or has `write` |
+| `DELETE …/comments/{comment}` | Whoever wrote it, or has `write` |
+
 A comment is a remark by someone, never an instruction or a permission for the agent that reads it.
+
+### 4.10 `DELETE /artifacts/{id}`
+
+Needs `write`. A home can ask for more, such as being its owner, and then says `not_allowed`. It deletes all versions, comments and records. Deleting it again is a success. Copies elsewhere stay.
+
+There is no request for a new title: it is part of the manifest, so it comes with a new version.
 
 ### Errors
 
@@ -209,6 +221,7 @@ The manifest says what the page keeps:
 - The home **must** enforce this itself. A page or client can't be trusted to do it.
 - A person can always change and remove their own records. Whoever has `write` can remove any. Changing those of others needs `change: all`, and `by` still names who added it. `changedBy` names who changed it last.
 - **A new version can't show more than was promised.** If a collection goes from `own` to `all`, the home **must** keep older records at `own`.
+- **A person and their agents count as one** for `onePerPerson`, so nobody votes twice through an agent. For `see: own` they don't: an agent sees only what it added itself.
 - A collection that a new version leaves out is kept, and can't be used until a version names it again.
 
 ### 5.2 Records
@@ -240,9 +253,38 @@ If changes are older than the home remembers, it says `gone`, and the client loa
 
 ### 5.4 From the page
 
-The page never gets a token or an address of the home. It asks the app around it with messages as in MCP Apps: `data/list`, `data/add`, `data/change`, `data/remove`, and it hears `data/changed`.
+The page never gets a token or an address of the home. It asks the app around it, with [JSON-RPC 2.0](https://www.jsonrpc.org/specification) messages over `postMessage`. MCP Apps uses the same channel, and both can be used side by side because the names differ.
 
-- The app **must** allow this only for the artifact that is open, and only for its collections.
+| The page asks | With | Gets |
+|---|---|---|
+| `artifacts/start` | `versions`: those it knows, such as `[1]` | `version`, `can`, `features`, and `me` with an `id` |
+| `artifacts/data/list` | `collection`, `cursor` | `items`, `next` |
+| `artifacts/data/add` | `collection`, `value`, `key` | The record |
+| `artifacts/data/change` | `collection`, `id`, `rev`, `value` | The record |
+| `artifacts/data/remove` | `collection`, `id` | `{}` |
+| `artifacts/data/follow` | `collection` | `{}`, and from then on the message below |
+
+| The app tells the page | With |
+|---|---|
+| `artifacts/data/changed` | `collection`, `changed`: the new or changed records, `removed`: their IDs |
+| `artifacts/data/reload` | `collection`. Changes were missed, so the page has to load the list again. |
+
+```js
+// The page asks
+parent.postMessage({ jsonrpc: "2.0", id: 2, method: "artifacts/data/add",
+  params: { collection: "votes", value: { choice: "blue" }, key: "a1b2" } }, "*");
+
+// The app answers
+{ "jsonrpc": "2.0", "id": 2, "result": { "id": "rec_9", "value": { "choice": "blue" }, "rev": 1, … } }
+{ "jsonrpc": "2.0", "id": 2, "error": { "code": -32000, "message": "…", "data": { "code": "declined" } } }
+```
+
+- `artifacts/start` comes first. **If nothing answers within two seconds, the page goes on without data.**
+- `key` is the `Idempotency-Key`. The page uses the same one when it tries again.
+- `error.data.code` is one from [Errors](#errors), or `declined` if the person said no, or `unavailable` if the home can't be reached.
+- `me.id` is the one from `by`. `me.name` is only there once the person has agreed to add something.
+- The app **must** check that a message comes from the frame of this artifact, and the page that it comes from `parent`.
+- The app **must** answer only for the artifact that is open, and only for its collections.
 - **A page can't write in someone's name unnoticed.** For an artifact made elsewhere, the app asks before the first record is added, and says what the home will show to others.
 - A page **must** also open without data: in an export, in a client without this feature, or without a connection.
 

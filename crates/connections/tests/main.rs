@@ -16,6 +16,7 @@ mod callbacks;
 mod happenings;
 mod mcp;
 mod mcp_events;
+mod mcp_listen;
 mod mcp_tasks;
 mod refresh;
 mod remove_callback;

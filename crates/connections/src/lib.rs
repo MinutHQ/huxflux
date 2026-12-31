@@ -30,6 +30,7 @@ mod connections_http;
 mod connections_mcp_events;
 mod connections_mcp_events_stream;
 mod connections_mcp_http;
+mod connections_mcp_listen;
 mod connections_mcp_resources;
 mod connections_mcp_tasks;
 mod connections_mcp_tools;

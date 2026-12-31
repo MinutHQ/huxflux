@@ -70,6 +70,11 @@ pub(crate) fn get(connection: &Connection, me: ConnectionId, id: OutsideRequestI
     Ok(task)
 }
 
+/// After this, a task never changes.
+pub(crate) fn has_ended(task: &Value) -> bool {
+    matches!(task["status"].as_str(), Some("completed" | "cancelled" | "failed"))
+}
+
 /// Answers to questions that aren't open any more are ignored, as the extension wants it.
 pub(crate) fn update(tx: &mut Tx<'_>, me: ConnectionId, id: OutsideRequestId, answers: &Value) -> Result<()> {
     let wrong = || Error::invalid("invalid_arguments", "`inputResponses` needs an answer for each question.");

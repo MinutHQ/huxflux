@@ -55,8 +55,32 @@ for (const subscription of [pushed, polled]) {
 }
 
 const stopped = await start("wait");
+// The client has nothing for this yet, so it is asked by hand.
+const about2026 = {
+  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+  "io.modelcontextprotocol/clientCapabilities": { extensions: { "io.modelcontextprotocol/tasks": {} } },
+};
+const listening = await fetch(address, {
+  method: "POST",
+  headers: {
+    authorization: `Bearer ${HUXFLUX_KEY}`,
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    "mcp-protocol-version": "2026-07-28",
+    "mcp-method": "subscriptions/listen",
+  },
+  body: JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "subscriptions/listen",
+    params: { _meta: about2026, notifications: { taskIds: [stopped] } },
+  }),
+});
 await tasks.cancel(stopped);
 assert.equal((await tasks.waitFor(stopped, { pollIntervalMs: 50 })).status, "cancelled");
+// It ends by itself, because this was its only task.
+const heard = await listening.text();
+assert.match(heard, /subscriptions\/acknowledged.*"working".*"cancelled".*"complete"/s);
 await assert.rejects(tasks.get("orq_00000000000000000000000000000000"), { code: -32602 });
 
 const { tools } = await client.listTools();

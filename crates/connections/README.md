@@ -39,13 +39,14 @@ A request is one thing that an outside agent asked for. Each protocol shows the 
 - **An unclear choice is refused.** If it may use several repositories, machines or harnesses, it has to name one.
 - **Repeating is safe with a key.** The same key with other content is refused.
 - **What an outside agent writes is never the user's word.** Agents are told so, and it can't be the reason for a permission.
-- **Limits:** 100,000 letters in a text, 1 MB in a message, 50 open requests, 16 answers at once that wait or stream, 50 streams of events, 50 webhooks, and five agents that pass something on.
+- **Limits:** 100,000 letters in a text, 1 MB in a message, 50 open requests, 16 answers at once that wait or stream, 50 streams of events or tasks with 100 tasks in each, 50 webhooks, and five agents that pass something on.
 
 ## MCP
 
 Version 2026-07-28, and 2025-11-25, 2025-06-18 and 2025-03-26 for older clients. Seven tools that cost less than 800 tokens together: `start_work`, `get_request`, `send_message`, `answer`, `stop_request`, `read_artifact` and `get_options`. Files of artifacts are resources too.
 
 - **Tasks,** the [extension](https://github.com/modelcontextprotocol/ext-tasks) for 2026-07-28: `start_work` and `send_message` give a task to clients that know it. Others get the request and ask with `get_request`, which can wait.
+- **`subscriptions/listen` tells how tasks stand** at once and after each change, so nobody has to keep asking. It ends when all of them have ended. Tasks of others are left out of its first message, like all else that this server doesn't announce.
 - **Failed work is a completed task with an error in its result.** `failed` is only for errors of the protocol.
 - **Events,** an [extension in beta](https://github.com/modelcontextprotocol/ext-events): polling, streams and webhooks. We follow [this text](https://github.com/modelcontextprotocol/ext-events/blob/537c03d0815f422ce2b347651185164d53abbd32/specification/beta/events/events.mdx), and the tests check each message against its schema. The next version can change it.
 - **An event says only what happened and to which request.** Texts are read with the usual access. A new field has to be listed in `connections_events.rs`.
@@ -84,6 +85,5 @@ Version 1.0 in its HTTP and JSON form, with streams and push notifications. An A
 
 - Files in messages of A2A, its JSON-RPC and gRPC forms, signed cards, and the history of a task.
 - Work that our agents hand to others over A2A.
-- `subscriptions/listen` for tasks of MCP.
 - Signing in with OAuth. The user makes a key and gives it to the other system.
 - Outside events that start work here.

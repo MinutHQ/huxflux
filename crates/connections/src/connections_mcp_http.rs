@@ -15,6 +15,7 @@ use crate::{
     commands::stop_request::stop_request,
     connections_follow::Desk,
     connections_mcp_events::{self as events, EVENTS},
+    connections_mcp_listen::listen,
     connections_mcp_resources as resources,
     connections_mcp_tasks::{self as tasks, TASKS},
     connections_mcp_tools::{self as tools, Given},
@@ -105,6 +106,7 @@ async fn answer(desk: &Desk, me: &OutsideAgent, request: &McpRequest) -> Result<
             needs(request, TASKS)?;
             task(desk, me, request).await?
         }
+        "subscriptions/listen" => return listen(desk, me.id, request).await,
         method if method.starts_with("events/") => return events::serve(desk, me, request).await,
         _ => return Err(request.unknown_method()),
     };

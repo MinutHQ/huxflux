@@ -74,6 +74,20 @@ async fn a_port_belongs_to_who_has_it_now() {
 }
 
 #[tokio::test]
+async fn a_program_that_was_seen_before_it_had_its_mark_is_found() {
+    let mut place = Place::new();
+    let mut shell = tokio::process::Command::new("sh");
+    let code = format!("read go; {}='{}' exec sleep 300", huxflux_processes::MARK, place.mark("a"));
+    let mut child =
+        shell.args(["-c", &code]).stdin(std::process::Stdio::piped()).kill_on_drop(true).spawn().unwrap();
+    assert_eq!(place.read(&[]), []);
+    // The same process becomes another program, like everything that is started.
+    drop(child.stdin.take());
+    let found = place.until(&[], |found| !found.is_empty()).await;
+    assert_eq!((found[0].top.pid, &*found[0].mark), (id(&child), place.mark("a").as_str()));
+}
+
+#[tokio::test]
 async fn what_was_cut_loose_is_found_by_its_mark() {
     let mut place = Place::new();
     let port = free_port();

@@ -96,10 +96,13 @@ mod linux {
         looks: u8,
     }
 
-    /// What doesn't change while a process lives.
+    /// What doesn't change while a process lives, once it is there.
     #[derive(Debug, Default)]
     struct Known {
         mark: Option<Arc<str>>,
+        /// Where its variables were when the mark was looked for. A process that starts has none for a moment, or still
+        /// those of its parent.
+        environment: Option<(u64, u64)>,
         /// Only for those that belong to someone.
         network: Option<String>,
         sockets: HashSet<u64>,
@@ -116,11 +119,12 @@ mod linux {
                 // It can end at any moment, and then it isn't there.
                 let Some(stat) = Stat::of(pid) else { continue };
                 let id = Identity { pid, started: stat.started };
-                let known = self.system.known.entry(id).or_insert_with(|| {
+                let known = self.system.known.entry(id).or_default();
+                if known.mark.is_none() && known.environment != Some(stat.environment) {
+                    known.environment = Some(stat.environment);
                     let is_here = fs::read_link(at(pid, "ns/pid")).is_ok_and(|view| view == own_view);
-                    let mark = is_here.then(|| mark(pid, &self.marks)).flatten();
-                    Known { mark, ..Known::default() }
-                });
+                    known.mark = is_here.then(|| mark(pid, &self.marks)).flatten();
+                }
                 let memory = stat.memory;
                 let process =
                     Process { started: id.started, parent: stat.parent, mark: known.mark.clone(), memory };
@@ -300,6 +304,8 @@ mod linux {
         parent: u32,
         started: u64,
         memory: u64,
+        /// Where its variables begin and end. Each program that it becomes puts them elsewhere.
+        environment: (u64, u64),
     }
 
     impl Stat {
@@ -314,7 +320,9 @@ mod linux {
             }
             let parent = fields.next()?.parse().ok()?;
             let started = fields.nth(17)?.parse().ok()?;
-            Some(Self { parent, started, memory: 0 })
+            let mut addresses = fields.skip(27).map(|field| field.parse().unwrap_or_default());
+            let environment = (addresses.next().unwrap_or_default(), addresses.next().unwrap_or_default());
+            Some(Self { parent, started, memory: 0, environment })
         }
     }
 

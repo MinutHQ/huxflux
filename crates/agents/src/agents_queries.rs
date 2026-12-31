@@ -1,15 +1,16 @@
 use std::collections::BTreeMap;
 
-use huxflux_kernel::{AgentId, CommandId, Error, MachineId, Result, TurnId, WorkspaceId};
+use huxflux_kernel::{AgentId, CommandId, Error, MachineId, ProjectId, Result, TurnId, WorkspaceId};
 use huxflux_protocol::Handover;
-use huxflux_tools::{Role, role};
+use huxflux_tools::{Role, role, roles};
 use huxflux_workspaces::{WorkspaceState, workspace};
 use rusqlite::Connection;
 
 use crate::{
     agents_entry_store, agents_files_store,
     agents_handover::{self, MAX_HANDOVER},
-    agents_harness_store, agents_limits_store,
+    agents_harness_store,
+    agents_list_store::{self, Listed},
     agents_model::{
         Agent, AgentFile, AgentRecord, Entry, LastTurn, Message, Question, Settings, Turn, TurnResult,
         activity, agent_not_found,
@@ -17,6 +18,7 @@ use crate::{
     agents_names::line_name,
     agents_naming::Naming,
     agents_naming_store,
+    agents_reading_flow::asked,
     agents_sessions::{Context, SwitchCost, TurnPlace},
     agents_store,
     agents_turn::TurnState,
@@ -26,8 +28,9 @@ use crate::{
 };
 
 pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
-    let record = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
-    describe(connection, record, &connected_machines(connection)?)
+    let listed = agents_list_store::listed_one(connection, id)?.ok_or_else(agent_not_found)?;
+    let asked = asked(connection)?.get(&id).copied();
+    Ok(describe(listed, &connected_machines(connection)?, role(connection, id)?, asked))
 }
 
 pub fn agent_in(connection: &Connection, workspace: WorkspaceId) -> Result<Option<AgentId>> {
@@ -46,10 +49,16 @@ pub(crate) fn has_workspace(connection: &Connection, agent: &AgentRecord) -> Res
     Ok(matches!(state, Some(WorkspaceState::Planned | WorkspaceState::Preparing | WorkspaceState::Ready)))
 }
 
+/// There can be thousands, so nothing here may take a query for each.
 pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {
-    let connected = connected_machines(connection)?;
-    let records = agents_store::agents(connection)?;
-    records.into_iter().map(|record| describe(connection, record, &connected)).collect()
+    let (connected, roles) = (connected_machines(connection)?, roles(connection)?);
+    let asked = asked(connection)?;
+    let agent = |listed: Listed| {
+        let id = listed.record.id;
+        let role = roles.get(&id).copied().unwrap_or((Role::Worker, None));
+        describe(listed, &connected, role, asked.get(&id).copied())
+    };
+    Ok(agents_list_store::listed(connection)?.into_iter().map(agent).collect())
 }
 
 /// How full its memory was after the last turn. Missing if the harness it uses now didn't say.
@@ -197,7 +206,13 @@ pub fn had_turn(connection: &Connection, agent: AgentId, from_ms: i64, to_ms: i6
 pub fn last_turns(connection: &Connection) -> Result<Vec<LastTurn>> {
     let turns = agents_store::last_turns(connection)?.into_iter();
     Ok(turns
-        .map(|Turn { id, agent, state, failure, .. }| LastTurn { agent, turn: id, state, failure })
+        .map(|Turn { id, agent, state, failure, dismissed, .. }| LastTurn {
+            agent,
+            turn: id,
+            state,
+            failure,
+            dismissed,
+        })
         .collect())
 }
 
@@ -227,32 +242,31 @@ fn connected_machines(connection: &Connection) -> Result<Vec<MachineId>> {
     Ok(machines.into_iter().filter(|machine| machine.connected).map(|machine| machine.id).collect())
 }
 
-fn describe(connection: &Connection, record: AgentRecord, connected: &[MachineId]) -> Result<Agent> {
-    let turn = agents_store::active_turn(connection, record.id)?;
-    let waiting = agents_store::waiting_messages(connection, record.id)?.len();
-    let (role, project) = role(connection, record.id)?;
-    let usage_limit = agents_usage_store::limit(connection, record.id)?;
-    Ok(Agent {
-        activity: activity(
-            turn.map(|turn| turn.state),
-            usage_limit.as_ref(),
-            agents_versions_store::is_moving(connection, record.id)?,
-            connected.contains(&record.machine),
-        ),
+fn describe(
+    listed: Listed,
+    connected: &[MachineId],
+    (role, project): (Role, Option<ProjectId>),
+    asked: Option<u64>,
+) -> Agent {
+    let Listed { record, turn, usage_limit, is_moving, waiting_messages, tokens, naming, marks } = listed;
+    let connected = connected.contains(&record.machine);
+    Agent {
+        activity: activity(turn, usage_limit.as_ref(), is_moving, connected),
         usage_limit,
-        waiting_messages: u32::try_from(waiting).unwrap_or(u32::MAX),
+        waiting_messages,
         project,
         leads: role == Role::Leader,
-        tokens: agents_limits_store::tokens_of_agent(connection, record.id)?,
+        tokens,
+        reading: marks.with(asked).reading((role, project)),
         id: record.id,
         name: record.name,
         name_source: record.name_source,
-        naming: agents_naming_store::used(connection, record.id)?,
+        naming,
         harness: record.harness,
         machine: record.machine,
         workspace: record.workspace,
         started_by: record.started_by,
         connection: record.connection,
         chosen_because: record.chosen_because,
-    })
+    }
 }

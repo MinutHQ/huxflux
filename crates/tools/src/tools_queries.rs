@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use huxflux_access::hash_token;
 use huxflux_kernel::{AgentId, Error, ErrorKind, ProjectId, Result};
 use huxflux_policy::Subject;
@@ -12,6 +14,11 @@ use crate::{
 /// What the agent is, and in which project.
 pub fn role(connection: &Connection, agent: AgentId) -> Result<(Role, Option<ProjectId>)> {
     Ok(tools_store::membership(connection, agent)?.unwrap_or((Role::Worker, None)))
+}
+
+/// Of everyone who has one. The others are workers without a project.
+pub fn roles(connection: &Connection) -> Result<BTreeMap<AgentId, (Role, Option<ProjectId>)>> {
+    tools_store::memberships(connection)
 }
 
 /// Everyone in the project, also those that have ended.

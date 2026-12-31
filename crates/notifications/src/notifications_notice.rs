@@ -48,6 +48,16 @@ impl Topic {
         all.find(|topic| topic.as_str() == text)
     }
 
+    /// Whether the user has seen it once the chat with the agent is read. The rest is about something else, such as a
+    /// task or a pull request.
+    pub(crate) const fn is_in_chat(self) -> bool {
+        matches!(
+            self,
+            Self::Need(Kind::Approval | Kind::Question | Kind::UsageLimit | Kind::Failed)
+                | Self::News(News::Finished)
+        )
+    }
+
     /// Unless the user chose something else.
     pub(crate) const fn is_wanted(self) -> bool {
         !matches!(self, Self::News(News::CheckFailed))
@@ -73,7 +83,7 @@ pub struct Notice {
 
 impl From<Need> for Notice {
     fn from(need: Need) -> Self {
-        let Need { key, kind, title, text, agent, task, project, pull, asked_by, answer_at } = need;
+        let Need { key, kind, title, text, agent, task, project, pull, asked_by, answer_at, .. } = need;
         Self { key, kind: Topic::Need(kind), title, text, agent, task, project, pull, asked_by, answer_at }
     }
 }

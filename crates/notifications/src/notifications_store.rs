@@ -198,8 +198,10 @@ pub(crate) fn add_about(connection: &Connection, message: NotificationId, key: &
     Ok(())
 }
 
-pub(crate) fn is_announced(connection: &Connection, key: &str) -> Result<bool> {
-    Ok(connection.prepare_cached("SELECT 1 FROM notifications_about WHERE key = ?1")?.exists([key])?)
+/// What any device was told about, or will be.
+pub(crate) fn announced(connection: &Connection) -> Result<BTreeSet<String>> {
+    let mut statement = connection.prepare_cached("SELECT key FROM notifications_about")?;
+    Ok(statement.query_map([], |row| row.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn remove_about(connection: &Connection, key: &str) -> Result<()> {

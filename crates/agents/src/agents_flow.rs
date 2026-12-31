@@ -8,7 +8,7 @@ use huxflux_protocol::{
     Failure, Input, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn, TurnEntry,
 };
 use huxflux_sandboxes::check_fits;
-use huxflux_store::{NewEvent, Tx};
+use huxflux_store::{NewEvent, Tx, current_seq};
 use huxflux_tools::tool_names;
 use huxflux_workspaces::{
     Workspace, WorkspaceState, begin_setup, begin_workspace, waits_for_setup, workspace,
@@ -20,6 +20,7 @@ use crate::{
     agents_limits::is_held,
     agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
     agents_naming_flow::{first_message, name_line, turn_ended},
+    agents_reading_store,
     agents_sessions::{HarnessSession, TurnResult},
     agents_store,
     agents_turn::{Change, TurnState, next},
@@ -121,6 +122,7 @@ pub(crate) fn start_turn(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message
         harness: String::new(),
         handover: false,
         failure: None,
+        dismissed: false,
     };
     save_and_publish(tx, &turn)?;
     agents_store::send_into(tx.connection(), message.id, turn.id, None)?;
@@ -283,6 +285,10 @@ fn apply(tx: &mut Tx<'_>, turn: &Turn, change: Change, failure: Option<Failure>)
     agents_store::save_turn(tx.connection(), &turn, tx.now().as_millisecond())?;
     if changed {
         publish(tx, &turn)?;
+    }
+    // The user knows about a turn that they stopped.
+    if changed && matches!(state, TurnState::Finished | TurnState::Failed) {
+        agents_reading_store::save_news(tx.connection(), turn.agent, current_seq(tx.connection())?)?;
     }
     if state.has_ended() {
         remember(tx, &turn)?;

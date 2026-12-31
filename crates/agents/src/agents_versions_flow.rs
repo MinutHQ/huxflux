@@ -13,6 +13,7 @@ use crate::{
     agents_flow::start_next,
     agents_harness_store,
     agents_model::agent_not_found,
+    agents_reading_flow::read_up_to,
     agents_store, agents_usage_flow, agents_usage_store,
     agents_versions::{SavedVersion, Sessions, Target, switch},
     agents_versions_store::{self, Move},
@@ -138,6 +139,8 @@ fn arrive(
         agents_harness_store::save_session(tx.connection(), agent, harness, session)?;
     }
     agents_versions_store::show_only(tx.connection(), agent, &next)?;
+    // The user chose this moment, and what was new may no longer be in the conversation.
+    read_up_to(tx, agent, u64::MAX)?;
     publish(tx, agent, "agent.version_changed", by, json!({ "left": left, "files": saved }))?;
     // What it interrupted is no longer part of the conversation.
     agents_usage_flow::close(tx, agent)?;

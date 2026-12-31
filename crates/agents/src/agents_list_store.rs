@@ -1,0 +1,85 @@
+//! Everything that a list of agents shows, in one query for all of them.
+
+use huxflux_kernel::{AgentId, Result};
+use rusqlite::{Connection, Row};
+
+use crate::{
+    agents_limits::Tokens,
+    agents_model::AgentRecord,
+    agents_naming::NamingUse,
+    agents_reading::Marks,
+    agents_reading_store::{MARKS, marks_row},
+    agents_rows::{agent_row, id, parsed, state_of},
+    agents_store::{many, one},
+    agents_turn::TurnState,
+    agents_usage::UsageLimit,
+};
+
+pub(crate) struct Listed {
+    pub(crate) record: AgentRecord,
+    pub(crate) turn: Option<TurnState>,
+    pub(crate) usage_limit: Option<UsageLimit>,
+    pub(crate) is_moving: bool,
+    pub(crate) waiting_messages: u32,
+    pub(crate) tokens: Tokens,
+    pub(crate) naming: NamingUse,
+    /// Without requests for permission, which the policy has.
+    pub(crate) marks: Marks,
+}
+
+fn select() -> String {
+    format!(
+        "SELECT a.*, h.settings, {MARKS},
+         (SELECT state FROM agents_turns WHERE agent = a.id AND ended = 0) AS state,
+         EXISTS (SELECT 1 FROM agents_moves WHERE agent = a.id) AS is_moving,
+         (SELECT count(*) FROM agents_messages WHERE agent = a.id AND state = 'waiting') AS waiting_messages,
+         (SELECT coalesce(sum(new), 0) FROM agents_tokens WHERE agent = a.id) AS new,
+         (SELECT coalesce(sum(cached), 0) FROM agents_tokens WHERE agent = a.id) AS cached,
+         (SELECT count(*) FROM agents_name_requests WHERE agent = a.id) AS requests,
+         (SELECT coalesce(sum(tokens), 0) FROM agents_name_requests WHERE agent = a.id) AS naming_tokens,
+         (SELECT failure FROM agents_name_requests WHERE agent = a.id ORDER BY position DESC LIMIT 1) AS failure,
+         l.turn, l.resets_at_ms, l.waiting, (SELECT harness FROM agents_turns WHERE id = l.turn) AS limited
+         FROM agents a JOIN agents_harnesses h ON h.agent = a.id AND h.harness = a.harness
+         LEFT JOIN agents_usage_limits l ON l.agent = a.id"
+    )
+}
+
+fn row(row: &Row<'_>) -> rusqlite::Result<Listed> {
+    let has = |column: &str| Ok::<_, rusqlite::Error>(row.get::<_, Option<String>>(column)?.is_some());
+    let usage_limit = if has("turn")? {
+        Some(UsageLimit {
+            turn: id(row, "turn")?,
+            harness: row.get("limited")?,
+            resets_at_ms: row.get("resets_at_ms")?,
+            waiting: row.get("waiting")?,
+        })
+    } else {
+        None
+    };
+    Ok(Listed {
+        record: agent_row(row)?,
+        turn: if has("state")? {
+            Some(state_of(row, "state", &TurnState::ALL, TurnState::as_str)?)
+        } else {
+            None
+        },
+        usage_limit,
+        is_moving: row.get("is_moving")?,
+        waiting_messages: row.get("waiting_messages")?,
+        tokens: Tokens { new: row.get("new")?, cached: row.get("cached")? },
+        naming: NamingUse {
+            requests: row.get("requests")?,
+            tokens: row.get("naming_tokens")?,
+            failure: parsed(row, "failure")?,
+        },
+        marks: marks_row(row)?,
+    })
+}
+
+pub(crate) fn listed(connection: &Connection) -> Result<Vec<Listed>> {
+    many(connection, &format!("{} ORDER BY a.id", select()), [], row)
+}
+
+pub(crate) fn listed_one(connection: &Connection, agent: AgentId) -> Result<Option<Listed>> {
+    one(connection, &format!("{} WHERE a.id = ?1", select()), [agent.to_string()], row)
+}

@@ -27,7 +27,7 @@ pub use tools_added::{AddedCall, AddedTool, Audience, Outside};
 pub use tools_envelope::{McpHeaders, McpRefusal, McpRequest};
 pub use tools_http::routes;
 pub use tools_model::{Definition, Role};
-pub use tools_queries::{is_on, members, role, tool_names};
+pub use tools_queries::{is_on, members, role, roles, tool_names};
 pub use tools_registry::{IsActive, Tool, Tools};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[

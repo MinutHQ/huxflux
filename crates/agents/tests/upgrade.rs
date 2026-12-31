@@ -1,12 +1,12 @@
 use std::{path::Path, time::Duration};
 
-use huxflux_agents::{Message, waiting_messages};
+use huxflux_agents::{Message, Reading, mark_read, mark_unread, reading, waiting_messages};
 use huxflux_kernel::{AgentId, Supervisor};
+use huxflux_policy::Caller;
 use huxflux_store::{Migration, Store};
 use tokio::sync::oneshot;
 
-/// Opens the database with these migrations, and returns the columns of a table after running `sql`.
-async fn open(path: &Path, own: &[Migration], sql: String, agent: AgentId) -> (String, Option<Message>) {
+fn migrations(own: &[Migration]) -> Vec<Migration> {
     let before = [
         huxflux_policy::MIGRATIONS,
         huxflux_profiles::MIGRATIONS,
@@ -18,7 +18,12 @@ async fn open(path: &Path, own: &[Migration], sql: String, agent: AgentId) -> (S
         huxflux_tools::MIGRATIONS,
         own,
     ];
-    let (store, service) = Store::open(path, &before.concat()).unwrap();
+    before.concat()
+}
+
+/// Opens the database with these migrations, and returns the columns of a table after running `sql`.
+async fn open(path: &Path, own: &[Migration], sql: String, agent: AgentId) -> (String, Option<Message>) {
+    let (store, service) = Store::open(path, &migrations(own)).unwrap();
     let (stop, stopped) = oneshot::channel::<()>();
     let running = Supervisor::new(Duration::from_secs(5)).with(service).run(async {
         stopped.await.ok();
@@ -77,4 +82,53 @@ async fn a_conversation_continues_after_the_upgrade() {
             AND seen = 7 AND settings = '{\"model\":1}' AND offered_settings = '[2]';
         INSERT INTO found SELECT count(*) FROM agents_turns WHERE harness = 'h' AND handover = 0;";
     open(&path, all, check.into(), agent).await;
+}
+
+#[tokio::test]
+async fn what_was_there_before_counts_as_read_and_what_was_read_stays_so() {
+    let all = huxflux_agents::MIGRATIONS;
+    let agent = AgentId::generate();
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("hub.db");
+    let turn = huxflux_kernel::TurnId::generate();
+    let sql = format!(
+        "INSERT INTO agents (id, name, harness, machine, workspace) VALUES ('{agent}', 'a', 'h', 'm', 'w');
+         INSERT INTO agents_harnesses (agent, harness) VALUES ('{agent}', 'h');
+         INSERT INTO agents_entries (id, agent, turn, kind, content) VALUES ('e', '{agent}', '{turn}', 'text', '{{}}');
+         INSERT INTO agents_turns (id, agent, message, state) VALUES ('{turn}', '{agent}', 'm', 'waiting_for_user');
+         INSERT INTO agents_questions (id, turn, content) VALUES ('q', '{turn}', '{{}}');"
+    );
+    open(&path, &all[..16], sql, agent).await;
+    assert_eq!(chat(&path, agent, Chat::Look).await, Reading::default());
+    assert!(chat(&path, agent, Chat::Mark).await.unread);
+    let marked = chat(&path, agent, Chat::Look).await;
+    assert!(marked.unread, "the hub was started again");
+    let read = chat(&path, agent, Chat::Read).await;
+    assert!(!read.unread && read.read_to > 0);
+    assert_eq!(chat(&path, agent, Chat::Look).await, read);
+}
+
+enum Chat {
+    Look,
+    Mark,
+    Read,
+}
+
+/// Starts the hub's database anew, does this, and says how far the chat was read.
+async fn chat(path: &Path, agent: AgentId, what: Chat) -> Reading {
+    let (store, service) = Store::open(path, &migrations(huxflux_agents::MIGRATIONS)).unwrap();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let running = tokio::spawn(Supervisor::new(Duration::from_secs(5)).with(service).run(async {
+        stopped.await.ok();
+    }));
+    let work = move |tx: &mut huxflux_store::Tx<'_>| match what {
+        Chat::Look => Ok(()),
+        Chat::Mark => mark_unread(tx, Caller::User, agent),
+        Chat::Read => mark_read(tx, Caller::User, agent, u64::MAX),
+    };
+    store.write(work).await.unwrap();
+    let found = store.read(move |connection| reading(connection, agent)).await.unwrap();
+    stop.send(()).unwrap();
+    running.await.unwrap().unwrap();
+    found
 }

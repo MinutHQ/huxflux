@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use crate::support::{User, World, one, said};
 use huxflux_agents::{
-    LimitChoice, agent, answer_limit, answer_question, create_agent, send_message, stop_agent,
+    LimitChoice, agent, answer_limit, answer_question, create_agent, dismiss_failure, mark_read,
+    send_message, stop_agent,
 };
 use huxflux_attention::Kind;
 use huxflux_kernel::{AgentId, ProjectId};
@@ -10,7 +11,7 @@ use huxflux_plugins::{
     Approval, Manifest, PluginChange, PluginCopy, PluginId, add_plugin, approve_plugin, change_plugin,
 };
 use huxflux_policy::{Action, Attempted, Caller, Level, Scope, Subject, set_level};
-use huxflux_protocol::{Failure, GatesDone, Outcome, RUN_GATES, RunGates};
+use huxflux_protocol::{ANSWER, Failure, GatesDone, Outcome, RUN_GATES, RunGates};
 use huxflux_pulls::{Queue, Step, link_pull};
 use huxflux_tasks::{
     Assignee, NewTask, Review, assign_task, block_task, check_task, close_task, continue_task, create_task,
@@ -18,7 +19,7 @@ use huxflux_tasks::{
 };
 use huxflux_tools::{Role, set_role};
 use huxflux_workspaces::remove_workspace;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn failed(message: &str) -> Outcome {
     Outcome::Failed(Failure { code: "x".into(), message: message.into() })
@@ -299,4 +300,46 @@ async fn a_sandbox_that_the_hub_does_not_know_waits_for_the_user() {
     assert_eq!(found("kept", "").await, []);
     assert_eq!(found("deleted", "").await, []);
     assert!(found("deleted", "Deleting it failed.").await[0].text.starts_with("Deleting it failed."));
+}
+
+#[tokio::test]
+async fn a_dismissed_failure_is_gone_until_the_agent_fails_again() {
+    let mut world = World::new().await;
+    let ann = world.worker("ann").await;
+    task(&world, "Paint", ann).await;
+    let first = world.started().await;
+    let question = world.ask(first, "Which color?").await;
+    let need = world.needs().await.remove(0);
+    assert_eq!(need.dismiss_at, None, "a question needs an answer");
+    world.run(move |tx| answer_question(tx, User, question, json!("a"))).await;
+    world.runner.expect::<Value>(ANSWER).await;
+    world.end(first, failed("Out of paint")).await;
+    let need = world.needs().await.remove(0);
+    assert_eq!(need.dismiss_at, Some(format!("/v1/turns/{first}/dismiss")));
+    world.run(move |tx| dismiss_failure(tx, User, first)).await;
+    assert_eq!(world.needs().await, [], "the task doesn't take its place");
+
+    let second = world.start(ann).await;
+    world.end(second, failed("Still no paint")).await;
+    assert_eq!(world.listed().await, one(Kind::Failed, "ann", "Still no paint"));
+    world.run(move |tx| dismiss_failure(tx, User, second)).await;
+    let workspace = world.hub.read(move |connection| agent(connection, ann)).await.workspace;
+    world.run(move |tx| remove_workspace(tx, User, workspace, true)).await;
+    assert_eq!(world.listed().await, one(Kind::Stuck, "#1 Paint", "Its worker was removed."), "this is new");
+}
+
+#[tokio::test]
+async fn reading_a_chat_answers_nothing() {
+    let mut world = World::new().await;
+    let (ann, bob) = (world.worker("ann").await, world.worker("bob").await);
+    let turn = world.start(ann).await;
+    world.ask(turn, "Which one?").await;
+    let turn = world.start(bob).await;
+    world.end(turn, failed("no")).await;
+    for id in [ann, bob] {
+        world.run(move |tx| mark_read(tx, User, id, u64::MAX)).await;
+        assert!(!world.hub.read(move |connection| agent(connection, id)).await.reading.unread);
+    }
+    let kinds: Vec<_> = world.needs().await.into_iter().map(|need| need.kind).collect();
+    assert_eq!(kinds, [Kind::Question, Kind::Failed]);
 }

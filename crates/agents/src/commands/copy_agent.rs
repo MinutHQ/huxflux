@@ -12,6 +12,7 @@ use crate::{
     agents_limits::check_room,
     agents_model::{AgentRecord, agent_not_found},
     agents_naming::NameSource,
+    agents_reading_flow::read_up_to,
     agents_store,
     agents_versions::PastTurn,
     agents_versions_flow::{check_not_moving, no_files},
@@ -66,6 +67,7 @@ pub fn copy_agent(tx: &mut Tx<'_>, caller: Caller, id: AgentId, new: NewCopy) ->
     let access = access_of(tx.connection(), Subject { agent: copied, project })?;
     check_isolation(tx.connection(), from.machine, access.isolation)?;
     copy_conversation(tx, &from, &to, &turns, (place.folder.as_deref(), new.files))?;
+    read_up_to(tx, copied, u64::MAX)?;
     Ok(copied)
 }
 

@@ -2,7 +2,7 @@
 
 use huxflux_access::connections;
 use huxflux_agents::{
-    TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions, tokens_of_connection,
+    LastTurn, TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions, tokens_of_connection,
 };
 use huxflux_kernel::Result;
 use huxflux_plugins::turned_off;
@@ -84,22 +84,30 @@ fn usage_limits(connection: &Connection) -> Result<Vec<Need>> {
     Ok(needs)
 }
 
-fn failures(connection: &Connection) -> Result<Vec<Need>> {
-    let mut needs = Vec::new();
-    for last in last_turns(connection)? {
-        let is_led = matches!(role(connection, last.agent)?, (Role::Worker | Role::WorkerWithTask, Some(_)));
-        // In a project, the leader takes care of its workers.
-        if last.state != TurnState::Failed || is_led {
-            continue;
-        }
+/// The user takes care of these agents, and their last turn failed. Also those that the user dismissed.
+pub(crate) fn failed(connection: &Connection) -> Result<Vec<LastTurn>> {
+    let mut failed = Vec::new();
+    for last in last_turns(connection)?.into_iter().filter(|last| last.state == TurnState::Failed) {
         // The user was asked about it, and has chosen.
         if last.failure.as_ref().is_some_and(|failure| failure.code == USAGE_LIMIT) {
             continue;
         }
+        // In a project, the leader takes care of its workers.
+        if !matches!(role(connection, last.agent)?, (Role::Worker | Role::WorkerWithTask, Some(_))) {
+            failed.push(last);
+        }
+    }
+    Ok(failed)
+}
+
+fn failures(connection: &Connection) -> Result<Vec<Need>> {
+    let mut needs = Vec::new();
+    for last in failed(connection)?.into_iter().filter(|last| !last.dismissed) {
         let text = last.failure.map_or_else(|| "Its turn failed.".into(), |failure| failure.message);
         needs.push(Need {
             agent: Some(last.agent),
             answer_at: Some(format!("/v1/agents/{}/messages", last.agent)),
+            dismiss_at: Some(format!("/v1/turns/{}/dismiss", last.turn)),
             ..Need::new(Kind::Failed, last.turn.to_string(), "", text)
         });
     }

@@ -8,6 +8,7 @@
 
 mod add_device;
 mod choose;
+mod reading;
 mod remove_device;
 mod sending;
 mod service;

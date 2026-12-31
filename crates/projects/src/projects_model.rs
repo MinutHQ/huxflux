@@ -69,6 +69,8 @@ pub struct Project {
     /// When all tasks were done. Missing while there is work to do.
     pub reached_at_ms: Option<i64>,
     pub leader: AgentId,
+    /// Whether the chat with its leader is unread. Its workers don't count.
+    pub unread: bool,
     /// Everyone in it, also those that have ended.
     pub agents: Vec<AgentId>,
     /// Those that count towards the limit now.

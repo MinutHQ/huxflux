@@ -33,6 +33,9 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `answer_limit` | At a usage limit: wait, stop waiting or try now |
 | `copy_agent` | Starts another worker that goes on from some moment of this one's conversation |
 | `import_agent` | Adds an agent with a conversation from an earlier version |
+| `mark_read`, `mark_unread` | How far the user has read a chat, the same on every device |
+| `dismiss_failure` | The user has seen that a turn failed, and leaves it like that |
+| `reading`, `readings` | Whether a chat is unread, for one or for all of them |
 | `go_back` | Returns to just before an earlier message, with the files if the user wants that |
 | `open_version` | Returns to a version that the user left, such as to undo `go_back` |
 | `UsageService` | Continues agents when their limit resets |
@@ -40,7 +43,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `reach`, `access` | What its programs can reach, for the machine and for people. The choice is in [`profiles`](../profiles). |
 | `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `points`, `versions`, `files`, `settings`, `naming`, `is_active`, `quiet_since` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 
@@ -57,6 +60,19 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - Images that an agent shows are moved to the [file storage](../files). The transcript has their hash.
 - Agents can write to the agents they started and to the one that started them. They can stop only those they started. A leader reaches everyone in its project.
 - Only leaders and outside agents start agents. One that a leader starts is a worker in the same project, and gets the leader's own rules.
+
+## Unread chats
+
+- A chat becomes unread when a turn finishes or fails, and when the agent asks a question or for permission. Not for each line, not for the user's own messages, and not for a turn that the user stopped.
+- **A worker in a project isn't unread by itself,** because its leader reads it. Only the user's own mark makes it so. `has_news` still says that something happened.
+- **How far it was read is the number of an event,** as in `seq` of every read, live event and entry. So the end of a turn counts too, although it isn't an entry. If a turn ends just after an app said what it had shown, the chat stays unread.
+- **Marking as read never goes back,** so it can come twice, late or from two devices in any order. A number that is too large counts as the end of the chat.
+- **Marking as unread** doesn't change how far it was read. A device that had opened the chat before can't undo it by a late message.
+- What was asked and is answered or withdrawn no longer makes a chat unread. Reading a chat answers nothing, so a question stays in "Needs you".
+- Chats from before this existed, imported ones and copies start as read. Going back to another moment also marks the chat as read.
+- **An app** marks a chat as read when the user opens it, and when something arrives while it is on the screen. It doesn't do so only because a chat with `marked_unread` is still shown. The first entry with a larger `seq` than `read_to` is where the new part begins.
+- A dismissed failure is dismissed for that turn only, so the next one is listed again. A usage limit can't be dismissed, because it needs a choice.
+- `agents` and `readings` take as many queries for thousands of chats as for one. `tests/many_agents.rs` counts them.
 
 ## Outside agents
 

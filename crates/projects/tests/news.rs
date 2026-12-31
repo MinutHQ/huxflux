@@ -1,7 +1,7 @@
 use crate::support::{Team, User, caller, merged, react, run, say};
-use huxflux_agents::{USAGE_LIMIT, cancel_message, waiting_messages};
+use huxflux_agents::{USAGE_LIMIT, cancel_message, mark_read, mark_unread, reading, waiting_messages};
 use huxflux_kernel::{CommandId, RequestId, Service};
-use huxflux_projects::{Attention, ProjectChange, ProjectsService, change_project};
+use huxflux_projects::{Attention, ProjectChange, ProjectsService, change_project, projects};
 use huxflux_protocol::{
     Failure, GatesDone, Outcome, TURN_ASKED, TURN_TOKENS, TokenUse, TurnAsked, TurnTokens,
 };
@@ -283,4 +283,25 @@ async fn a_change_by_the_user_does_not_tell_the_leader_too_early() {
     run(&team.hub, move |tx| change_project(tx, User, id, &change)).await.unwrap();
     react(&team.hub).await;
     hears_of_both_after_the_last_merge(team).await;
+}
+
+#[tokio::test]
+async fn a_project_is_unread_when_its_leader_is_and_not_for_its_workers() {
+    let mut team = Team::new(Some(2)).await;
+    let leader = team.leader;
+    let read = move |tx: &mut huxflux_store::Tx<'_>| mark_read(tx, User, leader, u64::MAX);
+    assert!(team.load().await.unread, "its first turn has ended");
+    run(&team.hub, read).await.unwrap();
+    assert!(!team.load().await.unread);
+
+    team.planned("Paint").await;
+    let (worker, start) = team.hire(1).await;
+    team.end(&start, Outcome::Finished).await;
+    let of_worker = team.hub.read(move |connection| reading(connection, worker)).await;
+    assert!(of_worker.has_news && !of_worker.unread);
+    assert!(!team.load().await.unread);
+    assert!(!team.hub.read(projects).await[0].unread);
+
+    run(&team.hub, move |tx| mark_unread(tx, User, leader)).await.unwrap();
+    assert!(team.load().await.unread && team.hub.read(projects).await[0].unread);
 }

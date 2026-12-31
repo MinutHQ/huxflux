@@ -568,7 +568,7 @@ The hub decides about notifications, so every app behaves the same.
 
 - **What the hub does:** it knows the user's devices, what each wants to hear about, and what waits in "Needs you". It decides whether to notify, whom, and when to take a notification back.
 - **When:** a question, an approval, a failed check, finished work, or a usage limit. The user chooses which, for everything or per worker and project, with quiet hours.
-- **Not twice:** nothing is sent about what the user is looking at. Several things close together become one notification. Once answered on one device, it disappears from the others.
+- **Not twice:** nothing is sent about what the user is looking at. Several things close together become one notification. Once answered on one device, or once the chat was read there, it disappears from the others. An iPhone can't guarantee that, so its app also cleans up when it starts.
 - **Ways to send are replaceable:** Apple and Google for phones, Web Push for browsers, a plain webhook, and more through plugins. Open desktop apps use the event stream.
 - **Phones need a push service.** Apple and Google accept messages only with a key that belongs to the app's publisher, and that key can't be in an open source hub. The hub sends to the publisher's push service, which passes it on. It is a [program of its own](../crates/phones/README.md), apart from the relay, so each can be hosted and restarted without the other.
 - **Someone who publishes their own app** hosts the same push service with their own keys. The app tells the hub its address, so the hub needs no setting.

@@ -17,7 +17,7 @@ use crate::{
     agents_access::{access, credential_on},
     agents_choices_http,
     agents_model::{Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings},
-    agents_moving_http, agents_naming_http, agents_queries,
+    agents_moving_http, agents_naming_http, agents_queries, agents_reading_http,
     agents_sessions::SwitchCost,
     agents_usage::LimitChoice,
     agents_versions_http,
@@ -36,6 +36,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .merge(agents_choices_http::routes())
         .merge(agents_versions_http::routes())
         .merge(agents_moving_http::routes())
+        .merge(agents_reading_http::routes())
         .routes(routes!(list, create))
         .routes(routes!(get))
         .routes(routes!(send))

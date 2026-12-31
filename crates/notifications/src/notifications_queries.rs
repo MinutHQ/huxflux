@@ -1,10 +1,9 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use huxflux_agents::{TurnState, agent, is_active, last_turns, waiting_messages};
+use huxflux_agents::{Agent, TurnState, agents, is_active, last_turns};
 use huxflux_attention::needs;
 use huxflux_kernel::{AgentId, Result};
 use huxflux_tasks::{CheckState, Filter, Task, TaskState, tasks};
-use huxflux_tools::role;
 use huxflux_workspaces::shown_workspaces;
 use rusqlite::Connection;
 
@@ -31,44 +30,56 @@ pub(crate) struct Current {
     pub(crate) notice: Notice,
     /// An app shows this agent now, so the user knows.
     pub(crate) is_watched: bool,
+    /// The user has seen it, so no device has to show it any more. It can still be in "Needs you".
+    pub(crate) is_read: bool,
 }
 
 /// Worked out from what is saved, so nothing is missed while the hub is off.
 pub(crate) fn current(connection: &Connection) -> Result<Vec<Current>> {
     let tasks = tasks(connection, &Filter::default())?;
     let mut notices: Vec<Notice> = needs(connection)?.into_iter().map(Notice::from).collect();
-    notices.extend(finished(connection, &tasks)?);
+    let agents: BTreeMap<AgentId, Agent> =
+        agents(connection)?.into_iter().map(|agent| (agent.id, agent)).collect();
+    notices.extend(finished(connection, &tasks, &agents)?);
     notices.extend(tasks.into_iter().filter_map(failed_check));
     let shown = shown_workspaces(connection)?;
-    let watched = |id: AgentId| agent(connection, id).map(|agent| shown.contains(&agent.workspace));
     let current = notices.into_iter().map(|notice| {
-        let is_watched = notice.agent.map_or(Ok(false), watched)?;
-        Ok(Current { notice, is_watched })
+        let agent = notice.agent.and_then(|id| agents.get(&id));
+        let is_watched = agent.is_some_and(|agent| shown.contains(&agent.workspace));
+        // While the user looks at something, news about it is over. What waits for an answer isn't.
+        let is_seen = is_watched && matches!(notice.kind, Topic::News(_));
+        let is_chat_read = notice.kind.is_in_chat() && agent.is_some_and(|agent| !agent.reading.has_news);
+        Current { notice, is_watched, is_read: is_seen || is_chat_read }
     });
-    current.collect()
+    Ok(current.collect())
 }
 
 /// Agents that work for the user directly. Others report to their leader, their starter, an outside agent or on
 /// their task.
-fn finished(connection: &Connection, tasks: &[Task]) -> Result<Vec<Notice>> {
+fn finished(
+    connection: &Connection,
+    tasks: &[Task],
+    agents: &BTreeMap<AgentId, Agent>,
+) -> Result<Vec<Notice>> {
     let busy: BTreeSet<AgentId> = tasks.iter().filter_map(|task| Some(task.worker.as_ref()?.agent)).collect();
     let mut notices = Vec::new();
     for last in last_turns(connection)?.into_iter().filter(|last| last.state == TurnState::Finished) {
-        let agent = agent(connection, last.agent)?;
+        let Some(agent) = agents.get(&last.agent) else { continue };
         let reports_elsewhere = busy.contains(&agent.id)
             || agent.started_by.is_some()
             || agent.connection.is_some()
-            || role(connection, agent.id)?.1.is_some();
-        if reports_elsewhere
-            || !waiting_messages(connection, agent.id)?.is_empty()
-            || !is_active(connection, agent.id)?
-        {
+            || agent.project.is_some();
+        if reports_elsewhere || agent.waiting_messages > 0 {
+            continue;
+        }
+        // Nobody is told about a chat that was read, so don't look at each of possibly thousands.
+        if agent.reading.has_news && !is_active(connection, agent.id)? {
             continue;
         }
         notices.push(Notice {
             key: last.turn.to_string(),
             kind: Topic::News(News::Finished),
-            title: agent.name,
+            title: agent.name.clone(),
             text: "It has finished.".into(),
             agent: Some(agent.id),
             task: None,

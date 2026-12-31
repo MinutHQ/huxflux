@@ -1,5 +1,5 @@
 use huxflux_kernel::{RequestId, Result};
-use huxflux_store::{NewEvent, Tx};
+use huxflux_store::{NewEvent, Tx, next_seq};
 
 use crate::{
     policy_levels::Action,
@@ -75,6 +75,7 @@ fn ask(tx: &mut Tx<'_>, subject: Subject, attempt: Attempt) -> Result<RequestId>
         summary,
         state: RequestState::Waiting,
         created_at_ms: tx.now().as_millisecond(),
+        seq: next_seq(tx.connection())?,
     };
     policy_store::insert_request(tx.connection(), &request)?;
     tx.publish(NewEvent {

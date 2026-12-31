@@ -40,6 +40,12 @@ pub fn current_seq(connection: &Connection) -> Result<u64> {
     Ok(seq.unwrap_or(0))
 }
 
+/// The number that the next event of this transaction gets. Save it with what that event is about, and a client that
+/// has seen everything up to some number has seen this if it isn't larger.
+pub fn next_seq(connection: &Connection) -> Result<u64> {
+    Ok(current_seq(connection)? + 1)
+}
+
 /// In one transaction with a change, it tells whether that change is based on everything so far.
 pub fn events_after(connection: &Connection, seen: u64, limit: u32) -> Result<Replay> {
     let newest = current_seq(connection)?;

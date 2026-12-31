@@ -60,7 +60,7 @@ pub(crate) fn agent_row(row: &Row<'_>) -> rusqlite::Result<AgentRecord> {
     })
 }
 
-fn state_of<T: Copy>(
+pub(crate) fn state_of<T: Copy>(
     row: &Row<'_>,
     column: &str,
     all: &[T],
@@ -84,6 +84,7 @@ pub(crate) fn turn_row(row: &Row<'_>) -> rusqlite::Result<Turn> {
         confirmed: row.get("confirmed")?,
         harness: row.get("harness")?,
         handover: row.get("handover")?,
+        dismissed: row.get("dismissed")?,
         failure: code.zip(message).map(|(code, message)| Failure { code, message }),
     })
 }
@@ -116,6 +117,7 @@ pub(crate) fn question_row(row: &Row<'_>) -> rusqlite::Result<Question> {
 pub(crate) fn entry_row(row: &Row<'_>) -> rusqlite::Result<Entry> {
     Ok(Entry {
         position: row.get("position")?,
+        seq: row.get("seq")?,
         id: id(row, "id")?,
         turn: id(row, "turn")?,
         kind: row.get("kind")?,

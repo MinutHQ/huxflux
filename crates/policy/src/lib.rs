@@ -27,8 +27,15 @@ pub use policy_model::{
 };
 pub use policy_queries::{active_grants, level_for, levels_for, waiting_requests};
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "policy",
-    version: 1,
-    sql: include_str!("../migrations/0001_policy.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "policy",
+        version: 1,
+        sql: include_str!("../migrations/0001_policy.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "policy",
+        version: 2,
+        sql: include_str!("../migrations/0002_request_seq.sql"),
+    },
+];

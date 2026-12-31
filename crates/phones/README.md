@@ -92,7 +92,7 @@ One process behind something that provides HTTPS. A second one would forget what
 4. **Give the hub** the `endpoint` with the public key and the 16 bytes, as a browser's push subscription. Do 3 and 4 at each start. Nothing changes if nothing is new.
 5. **Decrypt** what is in `huxflux` (Base64 without padding, for addresses) as [RFC 8291](https://www.rfc-editor.org/rfc/rfc8291) says. After the text comes a 2 and then zeros. Then follow [what an app must do](../notifications/README.md#what-an-app-must-do).
 6. **If it can't be decrypted,** show "Something needs you" from the app itself and never a text from the message.
-7. **At each start and when a notification is opened,** ask the hub for "Needs you" and remove the notifications about everything else.
+7. **At each start and when a notification is opened,** ask the hub for "Needs you" and remove the notifications about everything else. Also remove those about chats that were read on another device: `reading.has_news` of their agent is false.
 8. **When the user removes a hub,** call `DELETE` on the address.
 
 **iOS** also needs the push capability, the background mode for remote notifications, and a notification service extension. The extension decrypts and puts in the title and text, within 30 seconds. It sets the message's `id` as `threadIdentifier` and in `userInfo`, so that the app finds it for taking back. Silent messages arrive in the app itself, not in the extension.

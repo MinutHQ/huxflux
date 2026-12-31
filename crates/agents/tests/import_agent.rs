@@ -67,6 +67,8 @@ async fn in_the_same_folder_the_harness_goes_on_with_its_own_session() {
     let known = load(&hub, agent).await;
     assert_eq!((known.name.as_str(), known.name_source), ("Fix login", NameSource::User));
     assert_eq!(said(&hub, agent).await, ["Look around", "Hm", "Hurry", "One file", "From a friend"]);
+    let newest = hub.read(move |connection| transcript(connection, agent, None, 1)).await.remove(0);
+    assert!(!known.reading.unread && known.reading.read_to >= newest.seq && newest.seq > 0);
 
     let mut runner = hub.connect(machine).await;
     let (command, prepare) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;

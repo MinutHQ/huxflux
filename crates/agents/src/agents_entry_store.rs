@@ -1,6 +1,7 @@
 //! The transcript.
 
 use huxflux_kernel::{AgentId, EntryId, Result, TurnId};
+use huxflux_store::next_seq;
 use rusqlite::{Connection, params};
 use serde_json::Value;
 
@@ -38,7 +39,7 @@ pub(crate) fn add_text(connection: &Connection, turn: TurnId, id: EntryId, text:
     Ok(added > 0)
 }
 
-/// False if the ID was used before.
+/// False if the ID was used before. Call it before the event that announces the entry.
 pub(crate) fn add_entry(
     connection: &Connection,
     agent: AgentId,
@@ -47,7 +48,8 @@ pub(crate) fn add_entry(
     kind: &str,
     content: Option<&Value>,
 ) -> Result<bool> {
-    let sql = "INSERT INTO agents_entries (id, agent, turn, kind, content) VALUES (?1, ?2, ?3, ?4, ?5)
+    let sql =
+        "INSERT INTO agents_entries (id, agent, turn, kind, content, seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
                ON CONFLICT DO NOTHING";
     let content = content.map(Value::to_string);
     let added = connection.prepare_cached(sql)?.execute(params![
@@ -55,13 +57,14 @@ pub(crate) fn add_entry(
         agent.to_string(),
         turn.to_string(),
         kind,
-        content
+        content,
+        next_seq(connection)?
     ])?;
     Ok(added > 0)
 }
 
 /// Text that came in pieces is joined, and a message has what was sent.
-const ENTRY: &str = "SELECT e.position, e.id, e.turn, e.kind,
+const ENTRY: &str = "SELECT e.position, e.seq, e.id, e.turn, e.kind,
     coalesce(
         (SELECT json_set(e.content, '$.text',
             json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))

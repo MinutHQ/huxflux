@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use huxflux_kernel::{AgentId, ProjectId, Result};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
@@ -24,6 +26,15 @@ pub(crate) fn membership(
 ) -> Result<Option<(Role, Option<ProjectId>)>> {
     let sql = "SELECT role, project FROM tools_agents WHERE agent = ?1";
     Ok(connection.query_row(sql, [agent.to_string()], membership_row).optional()?)
+}
+
+pub(crate) fn memberships(connection: &Connection) -> Result<BTreeMap<AgentId, (Role, Option<ProjectId>)>> {
+    let read = |row: &Row<'_>| {
+        let agent: String = row.get("agent")?;
+        Ok((agent.parse().map_err(broken)?, membership_row(row)?))
+    };
+    let mut query = connection.prepare_cached("SELECT agent, role, project FROM tools_agents")?;
+    Ok(query.query_map([], read)?.collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn members(connection: &Connection, project: ProjectId) -> Result<Vec<(AgentId, Role)>> {

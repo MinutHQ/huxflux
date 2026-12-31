@@ -9,6 +9,6 @@ mod writer;
 
 pub use clock::Clock;
 pub use database::{Store, StoreService, forget_secrets};
-pub use events::{NewEvent, Replay, current_seq, events_after};
+pub use events::{NewEvent, Replay, current_seq, events_after, next_seq};
 pub use migrations::Migration;
 pub use writer::Tx;

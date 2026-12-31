@@ -761,6 +761,49 @@
         }
       }
     },
+    "/v1/agents/{id}/read": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Mark a chat as read up to some point, on all devices.",
+        "description": "Do this when the user opens it or something arrives while it is shown. It never goes back.",
+        "operationId": "read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadTo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/repository": {
       "post": {
         "tags": [
@@ -965,6 +1008,38 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/unread": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Mark a chat as unread again, until it is opened the next time.",
+        "operationId": "unread",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -5776,6 +5851,38 @@
         }
       }
     },
+    "/v1/turns/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Leave a failed turn as it is. It goes from \"Needs you\" on all devices, and a new failure is listed again.",
+        "operationId": "dismiss",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TurnId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/uploads": {
       "post": {
         "tags": [
@@ -7381,7 +7488,8 @@
           "activity",
           "waiting_messages",
           "leads",
-          "tokens"
+          "tokens",
+          "reading"
         ],
         "properties": {
           "activity": {
@@ -7436,6 +7544,9 @@
                 "type": "null"
               }
             ]
+          },
+          "reading": {
+            "$ref": "#/components/schemas/Reading"
           },
           "started_by": {
             "oneOf": [
@@ -9051,6 +9162,7 @@
         "description": "One item in the transcript.",
         "required": [
           "position",
+          "seq",
           "id",
           "turn",
           "kind",
@@ -9069,6 +9181,12 @@
             "type": "integer",
             "format": "int64",
             "description": "Load older entries with this.",
+            "minimum": 0
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "It is new to the user if this is larger than `read_to` of the agent.",
             "minimum": 0
           },
           "turn": {
@@ -10669,6 +10787,13 @@
               "null"
             ],
             "description": "The name of the outside agent whose work this is."
+          },
+          "dismiss_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send an empty request to this address to leave it as it is. Only a failure has one."
           },
           "key": {
             "type": "string",
@@ -12687,6 +12812,7 @@
           "goal",
           "state",
           "leader",
+          "unread",
           "agents",
           "busy_workers",
           "used",
@@ -12825,6 +12951,10 @@
             "format": "int64",
             "description": "The most that the project may use. Missing means no limit.",
             "minimum": 0
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Whether the chat with its leader is unread. Its workers don't count."
           },
           "used": {
             "$ref": "#/components/schemas/Tokens"
@@ -13724,6 +13854,20 @@
           "everything"
         ]
       },
+      "ReadTo": {
+        "type": "object",
+        "required": [
+          "to"
+        ],
+        "properties": {
+          "to": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The `seq` of the newest thing that the user has seen: of an entry, of the transcript as it was loaded, or of an\nevent about this agent since then.",
+            "minimum": 0
+          }
+        }
+      },
       "Reading": {
         "type": "object",
         "description": "How far the list can be trusted.",
@@ -14080,7 +14224,8 @@
           "target",
           "summary",
           "state",
-          "created_at_ms"
+          "created_at_ms",
+          "seq"
         ],
         "properties": {
           "action": {
@@ -14105,6 +14250,12 @@
                 "type": "null"
               }
             ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the event that announced it.",
+            "minimum": 0
           },
           "state": {
             "$ref": "#/components/schemas/RequestState"
@@ -15373,7 +15524,8 @@
               "activity",
               "waiting_messages",
               "leads",
-              "tokens"
+              "tokens",
+              "reading"
             ],
             "properties": {
               "activity": {
@@ -15428,6 +15580,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "reading": {
+                "$ref": "#/components/schemas/Reading"
               },
               "started_by": {
                 "oneOf": [
@@ -16098,6 +16253,7 @@
               "goal",
               "state",
               "leader",
+              "unread",
               "agents",
               "busy_workers",
               "used",
@@ -16236,6 +16392,10 @@
                 "format": "int64",
                 "description": "The most that the project may use. Missing means no limit.",
                 "minimum": 0
+              },
+              "unread": {
+                "type": "boolean",
+                "description": "Whether the chat with its leader is unread. Its workers don't count."
               },
               "used": {
                 "$ref": "#/components/schemas/Tokens"
@@ -16684,7 +16844,8 @@
                 "activity",
                 "waiting_messages",
                 "leads",
-                "tokens"
+                "tokens",
+                "reading"
               ],
               "properties": {
                 "activity": {
@@ -16739,6 +16900,9 @@
                       "type": "null"
                     }
                   ]
+                },
+                "reading": {
+                  "$ref": "#/components/schemas/Reading"
                 },
                 "started_by": {
                   "oneOf": [
@@ -17085,6 +17249,7 @@
               "description": "One item in the transcript.",
               "required": [
                 "position",
+                "seq",
                 "id",
                 "turn",
                 "kind",
@@ -17103,6 +17268,12 @@
                   "type": "integer",
                   "format": "int64",
                   "description": "Load older entries with this.",
+                  "minimum": 0
+                },
+                "seq": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "It is new to the user if this is larger than `read_to` of the agent.",
                   "minimum": 0
                 },
                 "turn": {
@@ -17496,6 +17667,13 @@
                   ],
                   "description": "The name of the outside agent whose work this is."
                 },
+                "dismiss_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Send an empty request to this address to leave it as it is. Only a failure has one."
+                },
                 "key": {
                   "type": "string",
                   "description": "Stays the same for as long as it waits."
@@ -17785,6 +17963,7 @@
                 "goal",
                 "state",
                 "leader",
+                "unread",
                 "agents",
                 "busy_workers",
                 "used",
@@ -17923,6 +18102,10 @@
                   "format": "int64",
                   "description": "The most that the project may use. Missing means no limit.",
                   "minimum": 0
+                },
+                "unread": {
+                  "type": "boolean",
+                  "description": "Whether the chat with its leader is unread. Its workers don't count."
                 },
                 "used": {
                   "$ref": "#/components/schemas/Tokens"
@@ -18144,7 +18327,8 @@
                 "target",
                 "summary",
                 "state",
-                "created_at_ms"
+                "created_at_ms",
+                "seq"
               ],
               "properties": {
                 "action": {
@@ -18169,6 +18353,12 @@
                       "type": "null"
                     }
                   ]
+                },
+                "seq": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "The number of the event that announced it.",
+                  "minimum": 0
                 },
                 "state": {
                   "$ref": "#/components/schemas/RequestState"

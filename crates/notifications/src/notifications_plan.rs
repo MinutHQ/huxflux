@@ -12,7 +12,7 @@ use crate::{
     notifications_model::{
         Device, MAX_ATTEMPTS, Message, MessageState, TOGETHER_MS, is_wanted, next_attempt,
     },
-    notifications_notice::{Content, Notice, Topic},
+    notifications_notice::{Content, Notice},
     notifications_queries::Current,
     notifications_store,
     notifications_way::Failure,
@@ -38,18 +38,12 @@ pub(crate) fn is_outdated(connection: &Connection, current: &[Current], now_ms: 
     if known.len() != keys.len() || known.iter().any(|key| !keys.contains(key.as_str())) {
         return Ok(true);
     }
-    for one in current.iter().filter(|one| is_read(one)) {
-        if notifications_store::is_announced(connection, &one.notice.key)? {
-            return Ok(true);
-        }
+    let announced = notifications_store::announced(connection)?;
+    if current.iter().any(|one| one.is_read && announced.contains(&one.notice.key)) {
+        return Ok(true);
     }
     let is_due = notifications_store::next_due(connection)?.is_some_and(|due| due <= now_ms);
     Ok(is_due || !without_app(connection)?.is_empty())
-}
-
-/// News is over once the user looks at it. A need lasts until it is answered.
-fn is_read(one: &Current) -> bool {
-    one.is_watched && matches!(one.notice.kind, Topic::News(_))
 }
 
 /// Devices whose app may no longer use the hub.
@@ -65,18 +59,19 @@ pub(crate) fn compare(tx: &mut Tx<'_>, current: &[Current]) -> Result<()> {
         remove(tx, id)?;
     }
     let mut known = notifications_store::known(tx.connection())?;
+    let announced = notifications_store::announced(tx.connection())?;
     let choices = notifications_store::choices(tx.connection())?;
     let devices = notifications_store::devices(tx.connection())?;
     for one in current {
         let key = &one.notice.key;
         if known.remove(key) {
-            if is_read(one) {
+            if one.is_read && announced.contains(key) {
                 notifications_store::remove_about(tx.connection(), key)?;
             }
             continue;
         }
         notifications_store::know(tx.connection(), key)?;
-        if !one.is_watched && is_wanted(&choices, &one.notice) {
+        if !one.is_watched && !one.is_read && is_wanted(&choices, &one.notice) {
             devices.iter().try_for_each(|device| plan(tx, device.id, key))?;
         }
     }

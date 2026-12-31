@@ -1,6 +1,7 @@
 use huxflux_kernel::{
     AgentId, CommandId, ConnectionId, EntryId, MachineId, RequestId, Result, TurnId, WorkspaceId,
 };
+use huxflux_store::next_seq;
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 use serde_json::Value;
 
@@ -323,11 +324,16 @@ pub(crate) fn undelivered_in(connection: &Connection, turn: TurnId) -> Result<Ve
     many(connection, sql, [turn.to_string()], message_row)
 }
 
-/// False if the ID was used before.
+/// False if the ID was used before. Call it before the event that announces the question.
 pub(crate) fn add_question(connection: &Connection, question: &Question) -> Result<bool> {
     let added = connection.execute(
-        "INSERT INTO agents_questions (id, turn, content) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
-        [question.id.to_string(), question.turn.to_string(), question.content.to_string()],
+        "INSERT INTO agents_questions (id, turn, content, seq) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING",
+        params![
+            question.id.to_string(),
+            question.turn.to_string(),
+            question.content.to_string(),
+            next_seq(connection)?,
+        ],
     )?;
     Ok(added > 0)
 }

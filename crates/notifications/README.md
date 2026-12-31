@@ -24,6 +24,8 @@ Decides what the user's devices are told, and when. How a message gets there is 
 - **What the user is looking at is never announced**, also not later. An app says which workspaces it shows when it follows events.
 - **What happens within five seconds is one notification.** If it is answered in that time, nothing is sent.
 - **Once everything in a notification is answered, it is taken back** from every device, wherever the answer came from. Some browsers don't allow messages that show nothing. An app says so with `can_take_back`.
+- **Reading a chat takes its notifications back,** on every device: finished work, failures, usage limits, questions and requests for permission. If it is read before anything was sent, nothing is. What still waits for an answer stays in "Needs you". Tasks, projects and pull requests aren't part of a chat, so theirs stay.
+- **A failure that the user dismissed** is taken back like something that was answered.
 - **Quiet hours postpone.** At their end, what still waits is one notification. Taking back makes no sound and is never postponed.
 - **A message that fails is sent again** with the same ID, eight times at most and with longer and longer waits.
 - **After a crash, a message that was on its way counts as sent.** It may be lost, but never arrives twice. What it is about is still in "Needs you".
@@ -41,7 +43,8 @@ The hub does the deciding, so an app has only these tasks:
 1. **Add itself** with `POST /v1/notifications/devices`, at every start, because an address can change. A browser gives its push subscription, made with the `public_key` of `web_push`.
 2. **Say what it shows** with `show=` when it follows events, and stop following in the background.
 3. **Show what arrives.** Decrypt the message and read its `action`. For `show`, show it under its `id`, in place of an earlier one with this ID. For `take_back`, remove the one with this ID.
-4. **Open or answer.** `notices` say which agent, task or pull request it is about. `answer_at` is where the answer goes, with the app's own token.
+4. **Clean up at every start.** Taking back can fail, above all [on an iPhone](../phones/README.md#what-phones-get). Remove the notifications about everything that isn't in "Needs you", and about chats that were read.
+5. **Open or answer.** `notices` say which agent, task or pull request it is about. `answer_at` is where the answer goes, with the app's own token.
 
 **Phones** use Web Push as well. The phone makes a P-256 key pair and a secret, and keeps both in its key store. As `endpoint` it gives an address of the [push service](../phones/README.md) that the app's publisher runs. That service passes the encrypted message on to Apple or Google, whose keys only the publisher has. It can see when a phone gets a message and its size, but not what it says. On iOS, a notification service extension decrypts it before it is shown. The service answers 404 or 410 for a phone that no longer has the app.
 

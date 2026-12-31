@@ -100,6 +100,8 @@ pub struct Need {
     pub asked_by: Option<String>,
     /// Send the answer to this address. Without one, it can't be answered in the hub.
     pub answer_at: Option<String>,
+    /// Send an empty request to this address to leave it as it is. Only a failure has one.
+    pub dismiss_at: Option<String>,
 }
 
 impl Need {
@@ -116,6 +118,7 @@ impl Need {
             pull: None,
             asked_by: None,
             answer_at: None,
+            dismiss_at: None,
         }
     }
 }

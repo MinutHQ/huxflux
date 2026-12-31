@@ -10,6 +10,7 @@ use crate::{
     agents_entry_store, agents_harness_store,
     agents_model::AgentRecord,
     agents_naming::NameSource,
+    agents_reading_flow::read_up_to,
     agents_sessions::HarnessSession,
     commands::create_agent::{add, own_line},
 };
@@ -55,5 +56,6 @@ pub fn import_agent(tx: &mut Tx<'_>, caller: Caller, earlier: EarlierAgent) -> R
         };
         agents_harness_store::save_session(tx.connection(), id, &agent.harness, &known)?;
     }
+    read_up_to(tx, id, u64::MAX)?;
     Ok(id)
 }

@@ -177,13 +177,14 @@ fn read_request(row: &Row<'_>) -> rusqlite::Result<Request> {
         summary: row.get("summary")?,
         state: named(row, "state", RequestState::ALL, RequestState::as_str)?,
         created_at_ms: row.get("created_at_ms")?,
+        seq: row.get("seq")?,
     })
 }
 
 pub(crate) fn insert_request(connection: &Connection, request: &Request) -> Result<()> {
     connection.execute(
-        "INSERT INTO policy_requests (id, agent, project, action, target, summary, state, created_at_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO policy_requests (id, agent, project, action, target, summary, state, created_at_ms, seq)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             request.id.to_string(),
             request.agent.to_string(),
@@ -193,6 +194,7 @@ pub(crate) fn insert_request(connection: &Connection, request: &Request) -> Resu
             request.summary,
             request.state.as_str(),
             request.created_at_ms,
+            request.seq,
         ],
     )?;
     Ok(())

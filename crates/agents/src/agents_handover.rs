@@ -173,6 +173,7 @@ mod tests {
     fn entries(all: &[(&str, Value)]) -> Vec<Entry> {
         let entry = |(position, (kind, content)): (usize, &(&str, Value))| Entry {
             position: position as u64,
+            seq: 0,
             id: EntryId::generate(),
             turn: TurnId::generate(),
             kind: (*kind).into(),

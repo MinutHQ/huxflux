@@ -11,7 +11,7 @@ What agents can do in Huxflux, as tools they call. The hub is a server for them 
 | `Tool`, `Definition`, `Role` | A tool, and who sees it |
 | `Tools`, `offer_tools` | All tools of this hub, saved each time it starts |
 | `tool_names` | The tools an agent has now |
-| `role`, `members` | What an agent is and in which project, and everyone in a project |
+| `role`, `roles`, `members` | What an agent is and in which project, the same for all agents at once, and everyone in a project |
 | `save_token` | An agent's new token. It replaces the earlier one. |
 | `set_role` | For the feature that decides about projects |
 | `prepare_call`, `call_tool` | Runs a tool as the agent of a token |

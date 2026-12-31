@@ -46,4 +46,5 @@ utoipa-axum.workspace = true
 fastrand.workspace = true
 huxflux-testkit.workspace = true
 reqwest.workspace = true
+rusqlite = { workspace = true, features = ["trace"] }
 tempfile.workspace = true

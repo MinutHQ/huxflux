@@ -277,7 +277,9 @@ The reverse needs no check: when the user says "stop merging" or "ask me first",
 
 With "Ask", or "If told" without a grant, the hub saves a question for the user and the agent waits. The answer counts once, for exactly what was asked: approving the merge of one commit doesn't approve the next one.
 
-Everything that waits for the user is in **one list, "Needs you"**, across all projects and separate workers: proposals, questions, approvals, blocked tasks and agents that need signing in. Each can be answered there. It is a view of what the hub has already saved, so it can't disagree with the project or the conversation.
+Everything that waits for the user is in **one list, "Needs you"**, across all projects and separate workers: proposals, questions, approvals, blocked tasks and agents that need signing in. Each can be answered there. It is a view of what the hub has already saved, so it can't disagree with the project or the conversation. The user can dismiss a failure, and nothing else.
+
+Beside it, **every chat can be unread**, the same on all devices: after a turn that finished or failed, a question or a request for permission. In a project, only the chat with the leader counts, and the project shows it. Reading answers nothing.
 
 ### Limits the hub always enforces
 

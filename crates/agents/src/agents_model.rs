@@ -13,6 +13,7 @@ use utoipa::ToSchema;
 use crate::{
     agents_limits::Tokens,
     agents_naming::{NameSource, NamingUse},
+    agents_reading::Reading,
     agents_turn::TurnState,
     agents_usage::UsageLimit,
 };
@@ -97,6 +98,7 @@ pub struct Agent {
     pub leads: bool,
     /// What it used so far, as far as the harness says.
     pub tokens: Tokens,
+    pub reading: Reading,
 }
 
 #[derive(Clone, Debug, Deserialize, ToSchema)]
@@ -226,6 +228,8 @@ pub struct LastTurn {
     pub turn: TurnId,
     pub state: TurnState,
     pub failure: Option<Failure>,
+    /// The user has seen the failure, and leaves it as it is.
+    pub dismissed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
@@ -241,6 +245,8 @@ pub struct Question {
 pub struct Entry {
     /// Load older entries with this.
     pub position: u64,
+    /// It is new to the user if this is larger than `read_to` of the agent.
+    pub seq: u64,
     pub id: EntryId,
     pub turn: TurnId,
     /// `message` for a message to the agent, or `copied` where the conversation of another agent ends, or one from
@@ -276,6 +282,7 @@ pub(crate) struct Turn {
     /// It starts with what the harness hasn't seen yet.
     pub(crate) handover: bool,
     pub(crate) failure: Option<Failure>,
+    pub(crate) dismissed: bool,
 }
 
 pub(crate) fn agent_not_found() -> Error {

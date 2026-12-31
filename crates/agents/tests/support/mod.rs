@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use huxflux_agents::{
-    Activity, Agent, AgentsListener, Delivery, NewAgent, NewMessage, agent, create_agent, send_message,
-    transcript,
+    Activity, Agent, AgentsListener, Delivery, NewAgent, NewMessage, Reading, agent, create_agent, mark_read,
+    send_message, transcript,
 };
 use huxflux_files::{Who, save_file, use_file};
 use huxflux_kernel::{AgentId, CommandId, EntryId, FileHash, MachineId, Result, TurnId};
@@ -11,7 +11,7 @@ use huxflux_protocol::{
     Outcome, PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, TURN_CURSOR, TURN_ENDED, TURN_ENTRY,
     TURN_SAVED, TurnCursor, TurnEnded, TurnEntry, TurnSaved, TurnStarted, WorkspacePrepared,
 };
-use huxflux_store::{Clock, Migration};
+use huxflux_store::{Clock, Migration, current_seq};
 use huxflux_testkit::{Hub, Runner};
 use huxflux_tools::{Role, set_role};
 
@@ -137,6 +137,21 @@ pub(crate) async fn can_read(hub: &Hub, who: Who, hash: FileHash) -> bool {
 
 pub(crate) async fn load(hub: &Hub, id: AgentId) -> Agent {
     hub.read(move |connection| agent(connection, id)).await
+}
+
+pub(crate) async fn reading(hub: &Hub, id: AgentId) -> Reading {
+    load(hub, id).await.reading
+}
+
+/// What a device has seen that shows everything so far.
+pub(crate) async fn seen(hub: &Hub) -> u64 {
+    hub.read(current_seq).await
+}
+
+/// The user looks at the chat on some device.
+pub(crate) async fn open(hub: &Hub, id: AgentId) {
+    let to = seen(hub).await;
+    hub.write(move |tx| mark_read(tx, Caller::User, id, to)).await.unwrap();
 }
 
 pub(crate) async fn activity(hub: &Hub, id: AgentId) -> Activity {

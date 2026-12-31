@@ -51,8 +51,3 @@ pub(crate) fn tokens_of_connection(connection: &Connection, id: ConnectionId) ->
     let sql = format!("{SUM} WHERE agent IN (SELECT id FROM agents WHERE connection = ?1)");
     Ok(connection.prepare_cached(&sql)?.query_row([id.to_string()], sum)?)
 }
-
-pub(crate) fn tokens_of_agent(connection: &Connection, agent: AgentId) -> Result<Tokens> {
-    let sql = format!("{SUM} WHERE agent = ?1");
-    Ok(connection.prepare_cached(&sql)?.query_row([agent.to_string()], sum)?)
-}

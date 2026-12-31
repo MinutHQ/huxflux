@@ -174,6 +174,8 @@ pub struct Request {
     pub summary: String,
     pub state: RequestState,
     pub created_at_ms: i64,
+    /// The number of the event that announced it.
+    pub seq: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

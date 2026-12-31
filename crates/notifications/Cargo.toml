@@ -28,7 +28,6 @@ huxflux-policy.workspace = true
 huxflux-profiles.workspace = true
 huxflux-store.workspace = true
 huxflux-tasks.workspace = true
-huxflux-tools.workspace = true
 huxflux-web.workspace = true
 huxflux-workspaces.workspace = true
 jiff.workspace = true
@@ -42,6 +41,7 @@ utoipa.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
+huxflux-tools.workspace = true
 huxflux-artifacts.workspace = true
 huxflux-plugins.workspace = true
 huxflux-files.workspace = true

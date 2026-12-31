@@ -18,6 +18,7 @@ mod notifications;
 mod outside;
 mod policy;
 mod projects;
+mod reading;
 mod remote;
 mod remote_sign_in;
 mod sealed;

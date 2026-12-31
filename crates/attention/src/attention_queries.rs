@@ -9,7 +9,7 @@ use rusqlite::Connection;
 
 use crate::{
     attention_model::{Kind, Need, in_order},
-    attention_sources::SOURCES,
+    attention_sources::{SOURCES, failed},
 };
 
 /// Everything that waits for the user, the most urgent first.
@@ -19,8 +19,7 @@ pub fn needs(connection: &Connection) -> Result<Vec<Need>> {
         found.extend(source(connection)?);
     }
     let working_on = working_on(connection)?;
-    let failed: BTreeSet<AgentId> =
-        found.iter().filter(|need| need.kind == Kind::Failed).filter_map(|need| need.agent).collect();
+    let failed: BTreeSet<AgentId> = failed(connection)?.into_iter().map(|last| last.agent).collect();
     let mut needs = Vec::new();
     for mut need in found {
         let Some(worker) = need.agent else {
@@ -35,8 +34,8 @@ pub fn needs(connection: &Connection) -> Result<Vec<Need>> {
             need.title = agent(connection, worker)?.name;
             need.task = working_on.get(&worker).copied();
             need.project = need.project.or(role(connection, worker)?.1);
-        } else if need.kind == Kind::Stuck && failed.contains(&worker) {
-            // The failure of its worker says more.
+        } else if need.kind == Kind::Stuck && failed.contains(&worker) && is_active(connection, worker)? {
+            // The failure of its worker says more. If the user dismissed that, this may not take its place.
             continue;
         }
         need.asked_by = asked_by(connection, worker)?;

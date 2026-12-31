@@ -25,6 +25,7 @@ A goal with a leader, limits and workers, and how their finished work comes toge
 - **`settle` starts the merges that are possible now.** It can run at any time and as often as needed, because doing it again changes nothing.
 - **Only `ProjectsService` tells leaders and notices a reached goal,** in one transaction with a check that no event is left to react to. Between the end of a task and the reaction to it, its merge doesn't exist yet, so it would look as if nothing was left. It also makes one message of what happened together.
 - **An event and its effects are saved together,** with the number of the event. So after a restart, nothing is lost or done twice.
+- **A project is `unread` when the chat with its leader is.** What its workers do doesn't count, only what they need from the user is in "Needs you". It changes with the events about the leader's agent.
 - **The leader is woken only if something needs it.** Its own actions, ordinary progress, failed gates and conflicts don't. A finished task waits while others are worked on and nothing can start. As long as news waits, every event is looked at, so none is forgotten. News also waits while it works, and then comes as one message.
 - **News counts as told once the leader has received it.** If a message fails, its news goes along with the next one, and never causes another by itself.
 - **One merge per repository at a time,** of exactly the version that was checked. Conflicts go back to the worker once the project has room for it.

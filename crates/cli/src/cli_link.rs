@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::time::Duration;
 
 use anyhow::{Context, ensure};
 use futures_util::{SinkExt, StreamExt};
@@ -25,7 +25,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     cli_api::{HubApi, explain},
-    cli_pairing::Pairing,
+    cli_pairing::{Pairing, RunnerArguments},
     cli_settings::Settings,
 };
 
@@ -55,15 +55,13 @@ enum Opened {
 impl Link {
     pub(crate) async fn prepare(
         settings: &Settings,
-        code: Option<String>,
-        name: Option<String>,
-        token_file: Option<PathBuf>,
+        RunnerArguments { code, name, token_file, code_file }: RunnerArguments,
     ) -> anyhow::Result<Self> {
         let pairing = match token_file {
             Some(file) => Pairing::given(settings, file).await?,
-            None => Pairing::prepare(settings, code, name).await?,
+            None => Pairing::prepare(settings, code, code_file, name).await?,
         };
-        Ok(Self { api: HubApi::new(settings.hub.clone())?, pairing })
+        Ok(Self { api: HubApi::new(settings.hub_address().clone())?, pairing })
     }
 
     /// This machine's token, also after it was paired again.

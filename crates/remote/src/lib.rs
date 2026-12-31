@@ -10,6 +10,7 @@ mod commands {
 mod remote_connection;
 mod remote_ended;
 mod remote_http;
+mod remote_machines;
 mod remote_model;
 mod remote_queries;
 mod remote_service;
@@ -21,7 +22,7 @@ pub use commands::{
 };
 pub use remote_http::routes;
 pub use remote_model::{Overview, Relay, Remote, State};
-pub use remote_queries::{client_of, relay, signed_out};
+pub use remote_queries::{client_of, relay, signed_out, way_to_hub};
 pub use remote_service::serve;
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[

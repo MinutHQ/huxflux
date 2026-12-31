@@ -158,3 +158,68 @@ async fn an_app_from_home_can_go_out_and_nobody_can_pretend_to_be_the_hub() {
     let refused = Phone::new(&link, own).await.app.connect().await;
     assert_eq!(refused.err().unwrap().code(), "not_secure");
 }
+
+/// What a runner does: a code, then its token, and nothing else.
+#[tokio::test]
+async fn a_machine_far_away_uses_only_what_a_runner_needs() {
+    let (home, (url, _relay)) = (hub().await, relay("127.0.0.1:0").await);
+    use_relay(&home, &url).await;
+    let mut far = Phone::new(&link(&home).await, identity()).await;
+    let code = home.client.post("/v1/pairing-codes", &json!({ "device": "machine" })).await;
+    let content = json!({ "code": code["code"], "name": "box" });
+    let paired = far.client().post("/v1/machines/pair", &content).await;
+    let (id, token) = (text(&paired, "id"), text(&paired, "token"));
+    far.token = Some(token);
+    assert_eq!(far.client().post("/v1/uploads", &json!({ "files": [] })).await["files"], json!([]));
+    for (method, path) in
+        [(Method::GET, "/v1/tasks"), (Method::GET, "/v1/machines"), (Method::GET, "/v1/events")]
+    {
+        let refused = far.client().refused(method, path, &Value::Null).await;
+        assert_eq!(refused, (403, "not_paired".into()), "{path}");
+    }
+
+    let socket = async |url: &str, token: &str| {
+        let key = "dGhlIHNhbXBsZSBub25jZQ==";
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let request = http.get(format!("{url}/v1/runner")).bearer_auth(token).header("connection", "upgrade");
+        let request = request.header("upgrade", "websocket").header("sec-websocket-version", "13");
+        request.header("sec-websocket-key", key).send().await.unwrap()
+    };
+    assert_eq!(socket(&far.url, "wrong").await.status(), 401);
+    let token = far.token.clone().unwrap();
+    let mut open = socket(&far.url, &token).await.upgrade().await.unwrap();
+    let removed = home.client.request(Method::DELETE, &format!("/v1/machines/{id}")).send().await.unwrap();
+    assert!(removed.status().is_success());
+    let mut rest = Vec::new();
+    let ended = tokio::io::AsyncReadExt::read_to_end(&mut open, &mut rest);
+    timeout(SOON, ended).await.expect("it is cut off at once").ok();
+    assert_eq!(socket(&far.url, &token).await.status(), 401);
+}
+
+#[tokio::test]
+async fn a_machines_connection_ends_with_the_relay_and_an_apps_token_opens_nothing() {
+    let (home, (url, _relay)) = (hub().await, relay("127.0.0.1:0").await);
+    use_relay(&home, &url).await;
+    let mut far = Phone::new(&link(&home).await, identity()).await;
+    let code = home.client.post("/v1/pairing-codes", &json!({ "device": "client" })).await;
+    let content = json!({ "code": code["code"], "name": "laptop" });
+    far.token = Some(text(&home.client.post("/v1/clients/pair", &content).await, "token"));
+    let files = json!({ "files": [] });
+    let stolen = far.client().refused(Method::POST, "/v1/uploads", &files).await;
+    assert_eq!(stolen, (403, "not_paired".into()), "it needs a key too");
+    far.token = None;
+
+    let code = home.client.post("/v1/pairing-codes", &json!({ "device": "machine" })).await;
+    let content = json!({ "code": code["code"], "name": "box" });
+    let token = text(&far.client().post("/v1/machines/pair", &content).await, "token");
+    let http = reqwest::Client::builder().no_proxy().build().unwrap();
+    let request = http.get(format!("{}/v1/runner", far.url)).bearer_auth(token);
+    let request = request.header("connection", "upgrade").header("upgrade", "websocket");
+    let request =
+        request.header("sec-websocket-version", "13").header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==");
+    let mut open = request.send().await.unwrap().upgrade().await.unwrap();
+    home.client.request(Method::POST, "/v1/remote").json(&json!({})).send().await.unwrap();
+    let mut rest = Vec::new();
+    let ended = tokio::io::AsyncReadExt::read_to_end(&mut open, &mut rest);
+    timeout(SOON, ended).await.expect("no machine is left behind").ok();
+}

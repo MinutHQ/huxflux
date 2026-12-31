@@ -9,6 +9,9 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 use utoipa::ToSchema;
 
+/// Enough that no two hubs have the same.
+const MARK: usize = 16;
+
 /// The relay that the user chose.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Relay {
@@ -91,6 +94,11 @@ impl Remote {
             signing_in: Arc::default(),
             sign_in_ended: Arc::default(),
         }
+    }
+
+    /// Tells this hub from others, for as long as it has its key. Not a secret.
+    pub fn mark(&self) -> String {
+        hash_secret(&self.identity.public().to_string()).chars().take(MARK).collect()
     }
 
     /// `hub` is its address at the relay that is chosen now. The connection may not know about it yet.

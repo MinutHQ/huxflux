@@ -19,12 +19,61 @@ pub struct Link {
 }
 
 const START: &str = "huxflux://pair";
+const WAY: &str = "huxflux://hub";
+
+/// How a machine finds its hub through a relay. Not a secret: the machine still needs a code or a token.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WayToHub {
+    pub relay: Url,
+    pub hub: String,
+    pub key: PublicKey,
+}
+
+impl fmt::Display for WayToHub {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{WAY}?{}", fields(&self.relay, &self.hub, self.key).finish())
+    }
+}
+
+impl FromStr for WayToHub {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self> {
+        let field = read(text, WAY)?;
+        Ok(Self { relay: relay(&field("relay")?)?, hub: field("hub")?, key: field("key")?.parse()? })
+    }
+}
+
+fn fields(relay: &Url, hub: &str, key: PublicKey) -> url::form_urlencoded::Serializer<'static, String> {
+    let mut fields = url::form_urlencoded::Serializer::new(String::new());
+    fields.append_pair("relay", relay.as_str()).append_pair("hub", hub).append_pair("key", &key.to_string());
+    fields
+}
+
+fn invalid() -> Error {
+    Error::invalid("invalid_link", "This is not a pairing link.")
+}
+
+/// Finds the fields of a link that begins with `start`.
+fn read<'a>(text: &'a str, start: &str) -> Result<impl Fn(&str) -> Result<String> + use<'a>> {
+    let rest = text.trim().strip_prefix(start).and_then(|rest| rest.strip_prefix('?'));
+    let fields = rest.ok_or_else(invalid)?.as_bytes();
+    Ok(move |name: &str| {
+        let mut found = url::form_urlencoded::parse(fields).filter(|(key, _)| key == name);
+        // Two of the same could be read differently by someone else.
+        let one = found.next().filter(|_| found.next().is_none());
+        one.map(|(_, value)| value.into_owned()).ok_or_else(invalid)
+    })
+}
+
+fn relay(text: &str) -> Result<Url> {
+    Url::parse(text).ok().filter(is_protected).ok_or_else(invalid)
+}
 
 impl fmt::Display for Link {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut fields = url::form_urlencoded::Serializer::new(String::new());
-        fields.append_pair("relay", self.relay.as_str()).append_pair("hub", &self.hub);
-        fields.append_pair("key", &self.key.to_string()).append_pair("code", &self.code);
+        let mut fields = fields(&self.relay, &self.hub, self.key);
+        fields.append_pair("code", &self.code);
         write!(f, "{START}?{}", fields.finish())
     }
 }
@@ -40,17 +89,9 @@ impl FromStr for Link {
     type Err = Error;
 
     fn from_str(text: &str) -> Result<Self> {
-        let invalid = || Error::invalid("invalid_link", "This is not a pairing link.");
-        let fields = text.trim().strip_prefix(START).and_then(|rest| rest.strip_prefix('?'));
-        let fields = fields.ok_or_else(invalid)?.as_bytes();
-        let field = |name: &str| {
-            let mut found = url::form_urlencoded::parse(fields).filter(|(key, _)| key == name);
-            // Two of the same could be read differently by someone else.
-            found.next().filter(|_| found.next().is_none()).map(|(_, value)| value.into_owned())
-        };
-        let field = |name: &str| field(name).ok_or_else(invalid);
-        let relay = Url::parse(&field("relay")?).ok().filter(is_protected).ok_or_else(invalid)?;
-        Ok(Self { relay, hub: field("hub")?, key: field("key")?.parse()?, code: field("code")? })
+        let field = read(text, START)?;
+        let (relay, key) = (relay(&field("relay")?)?, field("key")?.parse()?);
+        Ok(Self { relay, hub: field("hub")?, key, code: field("code")? })
     }
 }
 
@@ -70,6 +111,16 @@ mod tests {
         let link = link();
         assert_eq!(link.to_string().parse::<Link>().unwrap(), link);
         assert!(!format!("{link:?}").contains("ABCD"));
+    }
+
+    #[test]
+    fn the_way_to_a_hub_has_no_code_and_is_no_pairing_link() {
+        let Link { relay, hub, key, .. } = link();
+        let way = WayToHub { relay, hub, key };
+        assert_eq!(way.to_string().parse::<WayToHub>().unwrap(), way);
+        assert!(way.to_string().parse::<Link>().is_err());
+        assert!(way.to_string().parse::<Url>().is_ok(), "it can be used as an address");
+        assert!(way.to_string().replace("https%3A", "http%3A").parse::<WayToHub>().is_err());
     }
 
     #[test]

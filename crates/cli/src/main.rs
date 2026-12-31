@@ -6,6 +6,7 @@ mod cli_link;
 mod cli_pairing;
 mod cli_plugins;
 mod cli_processes;
+mod cli_relay;
 mod cli_remote;
 mod cli_sandboxes;
 mod cli_settings;
@@ -17,13 +18,14 @@ use clap::Parser;
 use huxflux_hub::{Hub, built_in_code_hosts, built_in_deciders, built_in_trackers, built_in_ways};
 use huxflux_kernel::{Supervisor, is_protected};
 use huxflux_runner::Runner;
-use tokio::{io::AsyncReadExt, runtime};
+use tokio::{io::AsyncReadExt, runtime, task::JoinSet};
 use tracing_subscriber::EnvFilter;
 
 use crate::{
     cli_api::HubApi,
     cli_link::Link,
     cli_processes::{GRACE, start},
+    cli_relay::forward,
     cli_remote::use_relay,
     cli_settings::{Arguments, Command, PluginCommand, Settings},
 };
@@ -60,8 +62,13 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
             println!("{}", cli_settings::url(hub.address()));
             hub.run(stop_requested(has_parent)).await
         }
-        Command::Runner { code, name, token_file } => {
-            let link = Link::prepare(&settings, code, name, token_file).await?;
+        Command::Runner(given) => {
+            let mut settings = settings;
+            let mut forwarding = JoinSet::new();
+            if let Ok(way) = settings.hub.as_str().parse() {
+                settings.reached_at = Some(forward(way, &mut forwarding).await?);
+            }
+            let link = Link::prepare(&settings, given).await?;
             let (runner, buffer) = Runner::open(settings.runner(link.token())?)?;
             println!("ready");
             let link = link.with(runner);

@@ -14,6 +14,7 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | `pair_app`, `add_key` | Connects an app's key with its access |
 | `client_of`, `relay`, `signed_out` | Reads |
 | `Remote` | The hub's key and whether it is connected |
+| `way_to_hub` | What a runner far away needs to find this hub |
 | `serve` | Stays connected to the relay and serves the API to paired apps |
 | `routes` | Everything under `/v1/remote` |
 
@@ -35,6 +36,8 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 
 **A short code to type works only at home.** Through a relay it isn't enough, because the relay could pretend to be the hub. Copy the whole link where there is no camera.
 
+**A runner on another machine** can come through the relay too, such as one in a [cloud sandbox](../sandboxes/README.md). `huxflux runner --hub "huxflux://hub?…" --code-file …` needs no key of its own: it knows the hub's key, and shows a code that works once and then its token. It reaches only what a runner needs, which `remote_machines.rs` lists. A relay with a sign-in doesn't let runners through yet.
+
 **After a lost connection** an app follows `/v1/events` from its last event, as at home.
 
 ## Threat model
@@ -50,7 +53,8 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | reads the relay's file | use the relay as anyone in it, until the file is replaced | read traffic, reach anything but pairing on a hub, use the refresh tokens |
 | runs or takes over the [push service](../phones/README.md) of a phone | see when the phone gets something from which hub, and whether it is long. Hold it back. Show notifications of their own | read or make up what the hub says |
 | listens on the network | see less than the relay, because HTTPS is around it | the same |
-| knows only the hub's address | open connections and see the hub's public key. Use up its room for connections | reach anything but pairing |
+| knows only the hub's address | open connections and see the hub's public key. Use up its room for connections | reach anything but pairing and the paths for runners, each of which asks for a token. Without one, the connection ends after a minute |
+| steals a runner's token and knows the hub's address | be this machine from anywhere: get its agents' prompts and files, and answer for them | reach another machine's work or anything of the API for apps |
 | sees the QR code within ten minutes | add an app before the user does. The user then sees an unknown app in the list, and their own app fails | use it a second time |
 | steals an app's token | nothing from elsewhere without a key that is paired as well. At home, use the hub as that app | |
 | steals a phone | use the hub until the user removes the phone | |
@@ -76,7 +80,7 @@ The relay can read as little as with any other app. But a web page is loaded aga
 Nothing here has been reviewed by a security expert yet. Do that before the official relay is offered to users. Ours, and so most likely to be wrong:
 
 1. `tunnel_secure.rs`: the two checks of keys and signatures that replace certificates, and the TLS settings.
-2. `remote_connection.rs`: what an unknown app can reach, and how a removed one is cut off.
+2. `remote_connection.rs` and `remote_machines.rs`: what someone unknown can reach, whether each of these paths really asks for a token, and how a removed one is cut off.
 3. `pair_app` and `add_key`: when a key belongs to an app.
 4. `relay_hubs.rs`: who gets which half of a connection, and the limits.
 5. `browser_page.rs`, `browser_wire.rs` and `packages/relay-client`: whether a page can get past the checks of `tunnel`.
@@ -99,4 +103,4 @@ Nothing here has been reviewed by a security expert yet. Do that before the offi
 
 ## Not here yet
 
-Runners on other machines through the relay, more than one relay at a time, and an official relay. Nothing is deployed.
+Runners through a relay with a sign-in, more than one relay at a time, and an official relay. Nothing is deployed.

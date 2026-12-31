@@ -22,6 +22,7 @@ use url::Url;
 
 use crate::{
     cli_api::http_client,
+    cli_pairing::RunnerArguments,
     cli_plugins::PluginLimits,
     cli_sandboxes::{IN_SANDBOX, SHARED_LOGINS},
 };
@@ -58,17 +59,7 @@ pub(crate) enum Command {
     /// Start only the hub
     Hub,
     /// Start only the runner, which runs agents on this computer
-    Runner {
-        /// A pairing code from the hub, the first time that this computer connects to it
-        #[arg(long)]
-        code: Option<String>,
-        /// The name to show for this computer [default: its host name]
-        #[arg(long)]
-        name: Option<String>,
-        /// Has the token of a machine that the hub made
-        #[arg(long, hide = true, conflicts_with = "code")]
-        token_file: Option<PathBuf>,
-    },
+    Runner(RunnerArguments),
     /// Create a code that adds a machine or a client to the hub on this computer
     Pair { device: Device },
     /// Make the hub on this computer reachable from anywhere, or show a QR code that adds an app
@@ -175,6 +166,8 @@ pub(crate) struct Settings {
     pub(crate) home: PathBuf,
     pub(crate) listen: SocketAddr,
     pub(crate) hub: Url,
+    /// Where the hub is on this computer, if a relay is between them.
+    pub(crate) reached_at: Option<Url>,
     path: Vec<PathBuf>,
     harnesses: Harnesses,
     programs: BTreeMap<String, PathBuf>,
@@ -208,6 +201,7 @@ impl Settings {
             home,
             listen,
             hub,
+            reached_at: None,
             path,
             harnesses,
             programs: file.programs,
@@ -222,12 +216,18 @@ impl Settings {
             home: home.into(),
             listen: DEFAULT_ADDRESS,
             hub: hub.parse().unwrap(),
+            reached_at: None,
             path: Vec::new(),
             harnesses: Harnesses::built_in().unwrap(),
             programs: BTreeMap::new(),
             files: Limits::default(),
             browser: Default::default(),
         }
+    }
+
+    /// Where requests to the hub go.
+    pub(crate) fn hub_address(&self) -> &Url {
+        self.reached_at.as_ref().unwrap_or(&self.hub)
     }
 
     pub(crate) fn hub(&self) -> huxflux_hub::Settings {
@@ -239,7 +239,8 @@ impl Settings {
             huxflux_runner::Setup::new(self.runner_home(), self.path.clone(), self.harnesses.clone());
         setup.programs.clone_from(&self.programs);
         (setup.browser, setup.driver) = self.browser.clone();
-        let (http, hub) = (http_client(&self.hub)?, self.hub.as_str().trim_end_matches('/').to_owned());
+        let http = http_client(self.hub_address())?;
+        let hub = self.hub_address().as_str().trim_end_matches('/').to_owned();
         setup.tools_url = Some(format!("{hub}/v1/mcp"));
         setup.files = Some(FileServer { http: http.clone(), hub, token });
         let program = current_exe()?.with_file_name(format!("hux{EXE_SUFFIX}"));

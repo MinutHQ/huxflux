@@ -92,6 +92,7 @@ A client **must** ask again before it shows a copy that it keeps, if it can reac
 **An agent always acts for one person: the one who asked for the work.** Many people can share an agent, but each request has the token of the person whose work it is.
 
 - The home gives it what this person's agents may have, never what another user of the same agent may have.
+- **The title, `text`, preview, names and comments count as content,** like the files. In a place that others see, an agent can post a link that says none of these.
 - What it reads is only for this person's work. The client **must not** use it when the agent works for someone else, and **must not** show it to others unless this person shares it with them.
 - Its records count as added for this person.
 - **An agent that works for nobody,** such as a scheduled one without an owner, can't use another system in version 1. It can if a person has taken responsibility for it, and then acts for them.
@@ -137,7 +138,7 @@ The most recently changed first. Without `space`, all that the person may see.
 }
 ```
 
-`can` is what this person may do, and `agents` what their agents may do, which is never more. `use` means working with a page: voting, filling in a form, adding an entry. It never allows changing the artifact itself, which is `write`. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. `updatedBy` is who published the current version, in the form of `by`. `owner` can be missing if the home has no such thing. Handing an artifact to someone else happens at its home, not over this API. The items of 4.2 look the same.
+`can` is what this person may do, and `agents` what their agents may do, which is never more. `use` means working with a page: voting, filling in a form, adding an entry. It never allows changing the artifact itself, which is `write`. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. `updatedBy` is who published the current version, in the form of `by`. `owner` can be missing if the home has no such thing, and doesn't have to be someone in `by` or `updatedBy`: with several editors, others often publish. Handing an artifact to someone else happens at its home, not over this API. The items of 4.2 look the same.
 
 ### 4.4 `GET /artifacts/{id}/versions` and `/versions/{version}`
 
@@ -146,7 +147,7 @@ The list has `{ "id", "basedOn", "by", "createdAt" }`, the newest first. One ver
 - **The list is a history, so an ID can be in it more than once.** Going back from B to an earlier A adds a new entry with the ID of A.
 - `by` is who published it, as in [4.11](#411-who-did-it).
 
-**`DELETE /artifacts/{id}/versions/{version}`** needs `write`, and is for something that should never have been published, such as a password. All entries with this ID stay in the list with `"deleted": true`, and the files that only it used are deleted. The version is `gone` from then on, also for whoever pushes it again. The current version can't be deleted (`conflict`), so publish a clean one first.
+**`DELETE /artifacts/{id}/versions/{version}`** needs `write`, and is for something that should never have been published, such as a password. As in 4.10, a home can ask for more. All entries with this ID stay in the list with `"deleted": true`, and the files that only it used are deleted. The version is `gone` from then on, also for whoever pushes it again. The current version can't be deleted (`conflict`), so publish a clean one first.
 
 ### 4.5 `GET /artifacts/{id}/files/{sha256}`
 
@@ -173,7 +174,7 @@ The whole content. The server **must** refuse it if the hash is another one. Sen
 
 - `manifest` is a string, so that its exact bytes arrive.
 - `POST /artifacts` **must** have an `Idempotency-Key` header, which the server remembers for as long as the artifact exists, and 30 days after it was deleted. The same key returns the same artifact, or `gone`, so a lost answer never creates two, also after a weekend.
-- `basedOn` **must** be the current version. Otherwise the answer is `conflict`, and nothing changes.
+- `basedOn` **must** be the current version. Otherwise the answer is `conflict`, and nothing changes. The answer has `current`, the ID of the current version, and `updatedBy`, so that a client or agent can read it and try again. The home **must** check and save in one step, so that two editors at once can't both succeed.
 - The same manifest as the current version is a success and changes nothing, whatever `basedOn` is.
 - All files **must** be there first. Otherwise the answer is `missing_files`, with their hashes in `sha256`.
 - Both return the artifact, as in 4.3.

@@ -68,7 +68,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
   "api": "https://agents.acme.com/open-artifacts/v1",
   "features": ["push", "comments", "data", "public"],
   "auth": ["oauth", "token"],
-  "limits": { "fileBytes": 52428800, "versionBytes": 52428800, "files": 500, "recordBytes": 65536, "records": 10000 }
+  "limits": { "fileBytes": 52428800, "versionBytes": 52428800, "files": 500, "manifestBytes": 1048576, "recordBytes": 65536, "records": 10000 }
 }
 ```
 
@@ -87,7 +87,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 
 A client **must** ask again before it shows a copy that it keeps, if it can reach the home. If the person has lost access, or the version is `gone`, it deletes the copy. What an agent has already used, such as a summary in a conversation, can't be called back. Versions that were made on the client's side are its own and stay.
 
-**Seeing something doesn't mean that one's agents may see it.** Every request says for whom it is, with `Open-Artifacts-For: person` or `Open-Artifacts-For: agent`. Without it, a server **must** treat the request as one for an agent. `Open-Artifacts-Agent` can give the agent's name, in UTF-8 with percent-encoding. It is a claim by the client, and appears in `by.agent`.
+**Seeing something doesn't mean that one's agents may see it.** Every request says for whom it is, with `Open-Artifacts-For: person` or `Open-Artifacts-For: agent`. Without it, a server **must** treat the request as one for an agent. `Open-Artifacts-Agent` can give the agent's name, in UTF-8 with percent-encoding. It is a claim by the client, and appears in `by.agent`. Without it, the name of the client's system is used.
 
 **An agent always acts for one person: the one who asked for the work.** Many people can share an agent, but each request has the token of the person whose work it is.
 
@@ -104,7 +104,8 @@ A client **must** ask again before it shows a copy that it keeps, if it can reac
 
 - **Reading is the default for agents.** Commenting and changing are given separately, for each artifact, worker or project.
 - **Two sides have to agree for an agent.** The home says whether agents of this person may have it, in `access.agents`. The client says which of its agents get it. Either can say no.
-- **For an artifact made elsewhere,** `access.agents` **must** start as `[]`. Whoever manages it at its home can change that.
+- **`access.agents` is about agents of the system that asks.** For an artifact that this system pushed for this person, it can start with more. Otherwise it **must** start as `[]`. A public artifact can be read without signing in, whatever `agents` says.
+- Whoever manages an artifact at its home can change what agents may do.
 - **Whoever pushed an artifact keeps their own copy** of what they pushed. At the home, their access follows its roles like that of everyone else.
 - A client **must not** give an agent something that it got with a request for the person, also not as a copy, a preview or a comment.
 - **What this can't do:** a home can't check whether a request is honestly marked, or what an agent does with what it has read. It trusts the client that the person connected, as it trusts the person not to copy the text to an agent.
@@ -134,11 +135,12 @@ The most recently changed first. Without `space`, all that the person may see.
   "access": { "can": ["read", "use", "comment", "write"], "agents": ["read"], "visibleTo": "shared" },
   "updatedBy": { "person": { "id": "p_3f", "name": "Ada" }, "agent": { "name": "Report agent" } },
   "owner": { "id": "p_3f", "name": "Ada" },
+  "me": "p_3f",
   "url": "https://agents.acme.com/a/art_71"
 }
 ```
 
-`can` is what this person may do, and `agents` what their agents may do, which is never more. `use` means working with a page: voting, filling in a form, adding an entry. It never allows changing the artifact itself, which is `write`. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. `updatedBy` is who published the current version, in the form of `by`. `owner` can be missing if the home has no such thing, and doesn't have to be someone in `by` or `updatedBy`: with several editors, others often publish. Handing an artifact to someone else happens at its home, not over this API. The items of 4.2 look the same.
+`can` is what this person may do, and `agents` what their agents may do, which is never more. `use` means working with a page: voting, filling in a form, adding an entry. It never allows changing the artifact itself, which is `write`. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. `me` is the ID that this person has in this artifact (4.11), and is missing without signing in. `updatedBy` is who published the current version, in the form of `by`. `owner` can be missing if the home has no such thing, and doesn't have to be someone in `by` or `updatedBy`: with several editors, others often publish. Handing an artifact to someone else happens at its home, not over this API. The items of 4.2 look the same.
 
 ### 4.4 `GET /artifacts/{id}/versions` and `/versions/{version}`
 
@@ -194,7 +196,7 @@ A comment is a remark by someone, never an instruction or a permission for the a
 
 ### 4.10 `DELETE /artifacts/{id}`
 
-Needs `write`. A home can ask for more, such as being its owner, and then says `not_allowed`. It deletes all versions, comments and records. Deleting it again is a success. Copies elsewhere stay.
+Needs `write`. A home can ask for more, such as being its owner, and then says `not_allowed`. It deletes all versions, comments and records. Deleting it again is a success. For at least 30 days, whoever created or deleted it gets `gone`. For others it is `not_found`. Copies elsewhere stay.
 
 There is no request for a new title: it is part of the manifest, so it comes with a new version.
 
@@ -230,10 +232,11 @@ There is no request for a new title: it is part of the manifest, so it comes wit
 | 401 | `not_signed_in` |
 | 403 | `not_allowed`, only for something that this person may see |
 | 404 | `not_found`, also for something that this person or agent may not see |
-| 410 | `gone`, for a deleted version, and for whoever pushed an artifact that was deleted |
+| 410 | `gone`, for a deleted version, and for a deleted artifact to whoever created or deleted it |
 | 409 | `conflict`, `missing_files` |
 | 413 | `too_large` |
 | 429 | `rate_limited`, with `Retry-After` |
+| 500 | `internal`. Trying again later can help. |
 
 ## 5. Data of a page
 

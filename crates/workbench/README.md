@@ -23,7 +23,7 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 | `GET browser?after=` | The agent's browser: state, address, last action, who has control, and the newest picture |
 | `POST browser/control`, `DELETE browser/control` | Take control, or hand it back |
 | `POST browser/input` | What the user did: mouse, touch, keys or text |
-| `GET /v1/processes?machine=&project=&agent=&workspace=` | What runs on all machines, or only what fits: name, command, who started it, since when, memory and ports |
+| `GET /v1/processes?machine=&project=&agent=&workspace=` | What runs on all machines, or only what fits: name, command, who started it, since when, memory, ports, and whether it was left running |
 | `DELETE processes/{process}` | Stops it and what it started |
 | `POST commit` | Commits everything that isn't ignored, with a `message` |
 | `POST push` | Sends the line to where the repository came from. Then [`POST /v1/pulls`](../pulls/README.md) opens a pull request. |
@@ -40,6 +40,7 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 
 - **Ask once, then on events.** `workspace.processes_changed` has the number of processes and the open ports, for a badge. Ask again for the names if they are shown, and when a machine connects.
 - **`missing` lists machines that couldn't answer:** not connected, too slow, or `not_supported`, as on macOS. Say so, instead of showing nothing.
+- **What was left running gets a quiet notice in the list.** `left_running` is true once a program has run for an hour while its agent was idle, and `agent_idle_since_ms` says since when. `workspace.processes_changed` comes at that moment, with a count as `left_running`. Nothing is stopped, and it is no push notification and not in "Needs you". The program of the agent stays as long, which can take 250 MB. The user can stop it as any other.
 - **`terminal` is there only while that terminal is open,** so it can be a link.
 - **`reach` says who can connect to a port:** `closed` (inside the limits or the sandbox), `this_computer` or `network`. A firewall can still stop others.
 - **Names and commands can be private.** What looks like a secret is hidden, but no rule finds them all. They are never saved. Agents can't ask: each can already see and stop its own with `ps` and `kill`, so a tool would only cost tokens.

@@ -42,6 +42,7 @@ mod runner_terminals;
 mod runner_told;
 mod runner_tools;
 mod runner_usage;
+mod runner_watch;
 mod runner_work;
 mod runner_workspaces;
 

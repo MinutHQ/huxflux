@@ -230,6 +230,8 @@ impl Agent {
                 Self::say(&fake_tools::call(self.server(), name, arguments));
             }
             "shell" => Self::say(&fake_tools::shell(rest)),
+            "helper" => fake_tools::talk_to(rest),
+            "leave" => fake_tools::leave(rest),
             // For a test that looks for it where it should not be.
             "keep-token" => {
                 std::fs::write(rest, fake_tools::token(self.server())).unwrap();

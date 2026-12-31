@@ -69,7 +69,8 @@ struct Owner {
 type Owners = HashMap<WorkspaceId, Owner>;
 
 /// List what agents, terminals and setup scripts started and still runs, with the ports where it listens. The machines
-/// are asked now. `workspace.processes_changed` and `machine.connected` say when it is worth asking again.
+/// are asked now. `workspace.processes_changed` and `machine.connected` say when it is worth asking again. The first one
+/// has a count of what is `left_running`.
 #[utoipa::path(get, path = "/v1/processes", tag = "workbench", params(Wanted),
     responses((status = 200, body = ProcessList)))]
 async fn list(
@@ -193,6 +194,8 @@ mod tests {
             memory: 0,
             processes: 1,
             ports: Vec::new(),
+            agent_idle_since_ms: None,
+            left_running: false,
         };
         let own = WorkspaceId::generate();
         let owners = Owners::from([(own, Owner { agent: None, project: None })]);

@@ -12,36 +12,25 @@ use std::{
 
 use huxflux_kernel::{AgentId, Error, Result, WorkspaceId};
 use huxflux_processes::{Described, Hidden, Identity, MARK, Program, Reach, Reader, Root, stop};
-use huxflux_protocol::{
-    ListProcesses, OpenPort, PortReach, RunningProcess, StartedBy, StopProcess, WORKSPACE_PROCESSES,
-};
+use huxflux_protocol::{ListProcesses, OpenPort, PortReach, RunningProcess, StartedBy, StopProcess};
 use huxflux_sandbox::Back;
-use tokio::{
-    sync::Notify,
-    task::spawn_blocking,
-    time::{Instant, sleep, sleep_until},
-};
+use tokio::{sync::Notify, task::spawn_blocking, time::Instant};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::{
-    runner_buffer::{Buffer, Write},
+    runner_buffer::Buffer,
     runner_commands::lock,
-    runner_starters::{News, Seen, Starter, Who},
+    runner_setup::Setup,
+    runner_starters::{News, Starter, Who},
+    runner_watch::watch,
 };
 
-/// While something can start.
-const OFTEN: Duration = Duration::from_secs(1);
-/// While nobody works or types, and nothing has changed.
-const SELDOM: Duration = Duration::from_millis(1900);
-const RESTLESS: Duration = Duration::from_secs(10);
-/// How long an idle agent waits at least and at most before it asks again whether its server still listens.
-pub(crate) const LOOK_AGAIN: (Duration, Duration) = (Duration::from_secs(1), Duration::from_mins(1));
 /// To end by itself.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
 /// What `sandbox` puts around a program with limits.
 const AROUND_LIMITED: usize = 3;
 
-const NOT_SUPPORTED: &str = "not_supported";
+pub(crate) const NOT_SUPPORTED: &str = "not_supported";
 
 pub(crate) struct Processes {
     pub(crate) inner: Arc<Inner>,
@@ -53,26 +42,38 @@ pub(crate) struct Inner {
     prefix: String,
     /// The machine is a sandbox, so nothing outside can connect.
     in_sandbox: bool,
-    places: Mutex<Places>,
+    pub(crate) places: Mutex<Places>,
+    /// What the last look at everything found.
+    pub(crate) seen: Mutex<News>,
     reader: Arc<tokio::sync::Mutex<Reader>>,
-    news: Notify,
+    pub(crate) news: Notify,
 }
 
 #[derive(Default)]
-struct Places {
-    all: HashMap<u64, Place>,
+pub(crate) struct Places {
+    pub(crate) all: HashMap<u64, Place>,
     newest: u64,
     /// The user typed something, so a program can start.
-    typed: Option<Instant>,
+    pub(crate) typed: Option<Instant>,
 }
 
-struct Place {
-    starter: Starter,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Busy {
+    No,
+    /// Not any more, but it was since the last look at everything.
+    UntilNow,
+    Yes,
+}
+
+pub(crate) struct Place {
+    pub(crate) starter: Starter,
     process: Arc<AtomicU32>,
     known: Option<Identity>,
     limited: bool,
     hidden: Hidden,
-    is_busy: bool,
+    pub(crate) busy: Busy,
+    /// When something that it started was last seen.
+    pub(crate) last_work: Option<Instant>,
     has_ended: bool,
     /// The way to its ports, if it has limits.
     back: Option<Back>,
@@ -95,12 +96,13 @@ pub(crate) struct Found {
 }
 
 impl Processes {
-    pub(crate) fn new(buffer: Buffer, in_sandbox: bool) -> Self {
+    pub(crate) fn new(buffer: Buffer, setup: &Setup) -> Self {
         let prefix = format!("{}/", buffer.id());
         let inner = Arc::new(Inner {
             reader: Arc::new(tokio::sync::Mutex::new(Reader::new(prefix.clone()))),
             prefix,
-            in_sandbox,
+            in_sandbox: setup.sandbox.is_some(),
+            seen: Mutex::new(News::new(setup.notice)),
             places: Mutex::default(),
             news: Notify::new(),
         });
@@ -123,7 +125,8 @@ impl Processes {
             known: None,
             limited,
             hidden,
-            is_busy: false,
+            busy: Busy::No,
+            last_work: None,
             has_ended: false,
             back: None,
         };
@@ -151,6 +154,7 @@ impl Processes {
             .filter(|place| !place.has_ended)
             .map(|place| place.starter.who)
             .collect();
+        let now = std::time::Instant::now();
         let is_wanted = |one: &Found| wanted.workspace.is_none_or(|id| id == one.starter.workspace);
         let shown =
             found.into_iter().filter(is_wanted).filter_map(|Found { starter, program, described }| {
@@ -161,6 +165,7 @@ impl Processes {
                     Who::Terminal(id) => (StartedBy::Terminal, Some(id)),
                     Who::Setup(id) => (StartedBy::Setup, Some(id)),
                 };
+                let idle_since = lock(&self.inner.seen).idle_since(program.top, now);
                 Some(RunningProcess {
                     id: name_of(program.top),
                     workspace: starter.workspace,
@@ -172,6 +177,8 @@ impl Processes {
                     memory: program.memory,
                     processes: program.members.len(),
                     ports: self.inner.ports(&program),
+                    agent_idle_since_ms: idle_since.map(|(since, _)| since),
+                    left_running: idle_since.is_some_and(|(_, is_long)| is_long),
                 })
             });
         Ok(shown.collect())
@@ -199,12 +206,11 @@ impl Processes {
         self.inner.news.notify_one();
     }
 
-    /// Whether a server that this agent started still listens. Never where the system can't say it.
-    pub(crate) async fn serves(&self, agent: AgentId) -> bool {
-        let is_server = |one: &Found| one.starter.who == Who::Agent(agent) && !one.program.ports.is_empty();
+    /// Whether something that this agent started still runs. Never where the system can't say it.
+    pub(crate) async fn work_for(&self, agent: AgentId) -> bool {
         match self.inner.read(false).await {
-            Ok(found) => found.iter().any(is_server),
-            // Look again later instead of ending a server by mistake.
+            Ok(found) => found.iter().any(|one| one.starter.who == Who::Agent(agent)),
+            // Look again later instead of ending something by mistake.
             Err(error) => error.code() != NOT_SUPPORTED,
         }
     }
@@ -214,7 +220,7 @@ impl Started {
     /// The agent begins a turn. What it had until its first one is part of it, and what comes later is its work.
     pub(crate) async fn works(&self) {
         let is_new = self.change(|place| {
-            place.is_busy = true;
+            place.busy = Busy::Yes;
             matches!(place.hidden, Hidden::Everything)
         });
         if is_new == Some(true) {
@@ -231,8 +237,13 @@ impl Started {
         self.change(|place| place.back = back);
     }
 
+    /// When something that the agent started was last seen. It is up to two seconds old, and leaves out short commands.
+    pub(crate) fn last_work(&self) -> Option<Instant> {
+        self.change(|place| place.last_work).flatten()
+    }
+
     pub(crate) fn rests(&self) {
-        self.change(|place| place.is_busy = false);
+        self.change(|place| place.busy = Busy::UntilNow);
         self.inner.news.notify_one();
     }
 
@@ -302,7 +313,7 @@ impl Inner {
         places.all.values().filter_map(root).collect()
     }
 
-    fn ports(&self, program: &Program) -> Vec<OpenPort> {
+    pub(crate) fn ports(&self, program: &Program) -> Vec<OpenPort> {
         let ports = program.ports.iter().map(|port| OpenPort {
             port: port.number,
             reach: match port.reach {
@@ -313,60 +324,6 @@ impl Inner {
             },
         });
         ports.collect()
-    }
-
-    fn is_restless(&self, now: Instant) -> bool {
-        let places = lock(&self.places);
-        let is_recent = |at: Instant| now.duration_since(at) < RESTLESS;
-        places.typed.is_some_and(is_recent) || places.all.values().any(|place| place.is_busy)
-    }
-
-    fn is_empty(&self) -> bool {
-        lock(&self.places).all.is_empty()
-    }
-}
-
-/// Tells the hub when something changed. Does nothing at all while nothing runs.
-async fn watch(inner: Arc<Inner>, buffer: Buffer) {
-    let mut news = News::default();
-    let mut last_change = Instant::now();
-    loop {
-        let began = Instant::now();
-        let found = match inner.read(false).await {
-            Ok(found) => found,
-            Err(error) if error.code() == NOT_SUPPORTED => return,
-            Err(error) => {
-                tracing::warn!(%error, "can't read what runs on this machine");
-                sleep(RESTLESS).await;
-                continue;
-            }
-        };
-        let seen = found.iter().map(|one| Seen {
-            workspace: one.starter.workspace,
-            process: one.program.top,
-            ports: inner.ports(&one.program),
-        });
-        let told = news.read(seen.collect(), began.into_std());
-        if !told.is_empty() {
-            last_change = began;
-        }
-        for one in told {
-            let Ok(data) = serde_json::to_value(one) else { continue };
-            // Fails only when the runner is stopping.
-            if buffer.add(Write::Event { kind: WORKSPACE_PROCESSES, data }).await.is_err() {
-                return;
-            }
-        }
-        if found.is_empty() && inner.is_empty() {
-            inner.news.notified().await;
-        } else {
-            let is_restless = inner.is_restless(began) || began.duration_since(last_change) < RESTLESS;
-            let pause = if is_restless { OFTEN } else { SELDOM };
-            tokio::select! {
-                () = sleep_until(began + pause) => {}
-                () = inner.news.notified() => sleep_until(began + OFTEN).await,
-            }
-        }
     }
 }
 

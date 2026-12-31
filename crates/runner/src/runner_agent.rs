@@ -26,12 +26,14 @@ use crate::{
     runner_buffer::Write,
     runner_commands::{Tools, failure, lock},
     runner_files::{receive, receive_first},
-    runner_processes::LOOK_AGAIN,
     runner_program::Program,
     runner_saves::save,
     runner_told::{Told, tell_notice, tell_title},
     runner_usage::{Usage, is_usage},
 };
+
+/// So that a very short time in the settings never keeps the machine busy.
+const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 pub(crate) struct Agent {
     id: AgentId,
@@ -100,9 +102,8 @@ impl Agent {
                 None => return Ok(false),
             },
             () = sleep_until(deadline.unwrap_or_else(Instant::now)), if deadline.is_some() => {
-                if self.turn.is_none() && self.tools.processes.serves(self.id).await {
-                    // With limits, the server would end together with the program.
-                    self.close_at = Instant::now() + self.tools.setup.idle.clamp(LOOK_AGAIN.0, LOOK_AGAIN.1);
+                if self.turn.is_none() && let Some(later) = self.stays_until().await {
+                    self.close_at = later;
                     return Ok(true);
                 }
                 self.close().await?;
@@ -110,6 +111,18 @@ impl Agent {
             }
         }
         Ok(true)
+    }
+
+    /// `None` if its program can end now. With limits, all that the agent started would end with it.
+    async fn stays_until(&mut self) -> Option<Instant> {
+        let (idle, open) = (self.tools.setup.idle, self.open.as_ref()?);
+        let later = open.started.last_work().map(|at| at + idle);
+        if later.is_some_and(|later| later > Instant::now()) {
+            return later;
+        }
+        // Asked again now, because something can have started since the last look at everything.
+        let still_works = self.tools.processes.work_for(self.id).await;
+        still_works.then(|| Instant::now() + idle.max(LOOK_AGAIN))
     }
 
     fn deadline(&self) -> Option<Instant> {

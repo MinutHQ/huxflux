@@ -36,7 +36,8 @@ pub enum Hidden {
     Everything,
     /// The program itself, such as a shell that waits for the user.
     Program,
-    /// An agent with its helpers, which ran before it got anything to do.
+    /// An agent with its helpers, which ran before it got anything to do. Those that it starts later are found by
+    /// how it talks with them.
     These(HashSet<Identity>),
 }
 
@@ -131,26 +132,52 @@ fn parent(all: &Processes, process: &Process) -> Option<u32> {
     all.get(&process.parent).filter(|parent| parent.started <= process.started).map(|_| process.parent)
 }
 
+/// Whether the first one keeps the second one, its child, to talk with.
+type TalksWith = fn(u32, Identity) -> bool;
+
 /// The processes that aren't shown.
-fn hidden(all: &Processes, owners: &HashMap<u32, Owner>, roots: &[Root]) -> HashSet<u32> {
-    let mut hidden = HashSet::new();
+fn hidden(
+    all: &Processes,
+    owners: &HashMap<u32, Owner>,
+    roots: &[Root],
+    talks_with: TalksWith,
+) -> HashSet<u32> {
+    let (mut hidden, mut agents) = (HashSet::new(), Vec::new());
     for root in roots {
         if matches!(root.hidden, Hidden::Everything) {
             let is_in_it = |owner: &Owner| owner.root == Some(root.process);
             hidden.extend(owners.iter().filter(|(_, owner)| is_in_it(owner)).map(|(pid, _)| *pid));
         }
         let steps = root.around + usize::from(matches!(root.hidden, Hidden::Program));
-        let mut next = Some(root.process.pid);
+        let (mut next, mut around) = (Some(root.process.pid), HashSet::new());
         for _ in 0..steps {
             let Some(pid) = next else { break };
-            hidden.insert(pid);
+            around.insert(pid);
             // The others were cut loose and moved there. The first one stays until all of it ends.
             let below = all.iter().filter(|(_, process)| process.parent == pid);
             next = below.min_by_key(|(pid, process)| (process.started, **pid)).map(|(pid, _)| *pid);
         }
         if let Hidden::These(these) = &root.hidden {
             let is_there = |one: &&Identity| all.get(&one.pid).is_some_and(|now| now.started == one.started);
-            hidden.extend(these.iter().filter(is_there).map(|one| one.pid));
+            let these: Vec<_> = these.iter().filter(is_there).map(|one| one.pid).collect();
+            // Not those around it, because what was cut loose is moved there.
+            agents.extend(these.iter().copied().filter(|pid| !around.contains(pid)));
+            hidden.extend(these);
+        }
+        hidden.extend(around);
+    }
+    let mut below: HashMap<u32, Vec<Identity>> = HashMap::new();
+    for (pid, process) in all.iter().filter(|_| !agents.is_empty()) {
+        if let Some(parent) = parent(all, process) {
+            below.entry(parent).or_default().push(Identity { pid: *pid, started: process.started });
+        }
+    }
+    while let Some(agent) = agents.pop() {
+        for child in below.remove(&agent).unwrap_or_default() {
+            if !hidden.contains(&child.pid) && talks_with(agent, child) {
+                hidden.insert(child.pid);
+                agents.push(child.pid);
+            }
         }
     }
     hidden
@@ -162,8 +189,9 @@ pub(crate) fn programs(
     owners: &HashMap<u32, Owner>,
     roots: &[Root],
     ports: &HashMap<u32, Vec<Port>>,
+    talks_with: TalksWith,
 ) -> Vec<Program> {
-    let hidden = hidden(all, owners, roots);
+    let hidden = hidden(all, owners, roots, talks_with);
     let is_shown = |pid: &u32| owners.contains_key(pid) && !hidden.contains(pid);
     let mut tops: HashMap<u32, Vec<u32>> = HashMap::new();
     for pid in all.keys().filter(|pid| is_shown(pid)) {
@@ -234,7 +262,8 @@ mod tests {
     }
 
     fn seen(all: &Processes, roots: &[Root]) -> Vec<(u32, String, usize)> {
-        let found = programs(all, &owners(all, roots), roots, &HashMap::new());
+        let found =
+            programs(all, &owners(all, roots), roots, &HashMap::new(), |_, child| child.pid % 10 == 4);
         found.into_iter().map(|one| (one.top.pid, one.mark.to_string(), one.members.len())).collect()
     }
 
@@ -287,6 +316,27 @@ mod tests {
         assert_eq!(seen(&all, &[root(10, AGENT, Hidden::Everything)]), []);
     }
 
+    /// Here, a process whose number ends in 4 talks with its parent.
+    #[test]
+    fn helpers_that_come_later_are_hidden_and_what_they_run_is_not() {
+        let all = all(&[
+            (10, 1, None),
+            (11, 10, None),
+            (12, 11, None),
+            (14, 12, None),
+            (24, 14, None),
+            (25, 24, None),
+            (34, 11, None),
+            (35, 12, None),
+            (44, 35, None),
+        ]);
+        let ready = Hidden::These([id(10), id(11), id(12)].into());
+        let limited = Root { around: 2, limited: true, ..root(10, AGENT, ready) };
+        let found = seen(&all, &[limited]);
+        let expected = [(25, 1), (34, 1), (35, 2)].map(|(pid, members)| (pid, AGENT.into(), members));
+        assert_eq!(found, expected, "what a helper runs, what was cut loose, and a command with its helper");
+    }
+
     #[test]
     fn a_number_that_was_used_again_makes_nobody_related() {
         let mut all = all(&[(10, 1, None), (20, 1, None), (21, 20, None)]);
@@ -316,7 +366,7 @@ mod tests {
             (11, vec![port(3000, Reach::ThisComputer), port(80, Reach::Network)]),
             (12, vec![port(3000, Reach::Network), port(3000, Reach::ThisComputer)]),
         ]);
-        let found = programs(&all, &owners(&all, &[]), &[], &ports);
+        let found = programs(&all, &owners(&all, &[]), &[], &ports, |_, _| false);
         assert_eq!(found[0].ports, [port(80, Reach::Network), port(3000, Reach::Network)]);
         assert_eq!(found[0].memory, 3);
     }

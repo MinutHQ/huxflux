@@ -1,7 +1,7 @@
 //! Who started a program, and which changes are worth telling. Pure.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     fmt,
     str::FromStr,
     time::{Duration, Instant},
@@ -20,7 +20,7 @@ pub(crate) struct Starter {
     pub(crate) who: Who,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Who {
     Agent(AgentId),
     Terminal(TerminalId),
@@ -69,29 +69,64 @@ pub(crate) struct Seen {
     pub(crate) workspace: WorkspaceId,
     pub(crate) process: Identity,
     pub(crate) ports: Vec<OpenPort>,
+    /// Its agent has done nothing since the last look. False for what nobody but the user started.
+    pub(crate) is_agent_idle: bool,
+}
+
+struct Known {
+    since: Instant,
+    /// Since when its agent is idle, also in milliseconds for people.
+    idle: Option<(Instant, i64)>,
+    is_settled: bool,
 }
 
 /// What was told, so that only changes are.
-#[derive(Default)]
 pub(crate) struct News {
-    since: HashMap<Identity, Instant>,
+    /// How long something runs for an idle agent before the user should hear of it.
+    patience: Duration,
+    known: HashMap<Identity, Known>,
     told: HashMap<WorkspaceId, WorkspaceProcesses>,
 }
 
 impl News {
-    pub(crate) fn read(&mut self, seen: Vec<Seen>, now: Instant) -> Vec<WorkspaceProcesses> {
-        self.since.retain(|process, _| seen.iter().any(|one| one.process == *process));
-        let nothing =
-            |workspace: WorkspaceId| WorkspaceProcesses { workspace, running: 0, ports: Vec::new() };
+    pub(crate) fn new(patience: Duration) -> Self {
+        Self { patience, known: HashMap::new(), told: HashMap::new() }
+    }
+
+    /// Whether it is more than one of many short commands.
+    pub(crate) fn is_settled(&self, process: Identity) -> bool {
+        self.known.get(&process).is_some_and(|known| known.is_settled)
+    }
+
+    /// Since when it runs for an idle agent, and whether that is long.
+    pub(crate) fn idle_since(&self, process: Identity, now: Instant) -> Option<(i64, bool)> {
+        let (since, since_ms) = self.known.get(&process)?.idle?;
+        Some((since_ms, now.duration_since(since) >= self.patience))
+    }
+
+    pub(crate) fn read(&mut self, seen: Vec<Seen>, now: Instant, now_ms: i64) -> Vec<WorkspaceProcesses> {
+        let running: HashSet<_> = seen.iter().map(|one| one.process).collect();
+        self.known.retain(|process, _| running.contains(process));
+        let nothing = |workspace: WorkspaceId| WorkspaceProcesses {
+            workspace,
+            running: 0,
+            ports: Vec::new(),
+            left_running: 0,
+        };
         let mut all: BTreeMap<_, _> = self.told.keys().map(|id| (*id, nothing(*id))).collect();
-        for Seen { workspace, process, ports } in seen {
-            let since = *self.since.entry(process).or_insert(now);
+        for Seen { workspace, process, ports, is_agent_idle } in seen {
+            let known =
+                self.known.entry(process).or_insert(Known { since: now, idle: None, is_settled: false });
+            known.idle = is_agent_idle.then(|| known.idle.unwrap_or((now, now_ms)));
             // A server counts at once.
-            if ports.is_empty() && now.duration_since(since) < SETTLED {
+            known.is_settled = !ports.is_empty() || now.duration_since(known.since) >= SETTLED;
+            if !known.is_settled {
                 continue;
             }
+            let is_long = known.idle.is_some_and(|(since, _)| now.duration_since(since) >= self.patience);
             let of_it = all.entry(workspace).or_insert_with(|| nothing(workspace));
             of_it.running += 1;
+            of_it.left_running += usize::from(is_long);
             of_it.ports.extend(ports);
         }
         let mut news = Vec::new();
@@ -143,15 +178,17 @@ mod tests {
 
     #[test]
     fn a_server_is_told_at_once_and_a_short_command_never() {
-        let (mut news, start, workspace) = (News::default(), Instant::now(), WorkspaceId::generate());
+        let (mut news, start) = (News::new(Duration::MAX), Instant::now());
+        let workspace = WorkspaceId::generate();
         let port = |port| OpenPort { port, reach: PortReach::ThisComputer };
         let one = |pid: u32, ports: &[u16]| Seen {
             workspace,
             process: Identity { started: 1, pid },
             ports: ports.iter().map(|number| port(*number)).collect(),
+            is_agent_idle: true,
         };
         let mut told = |seen: &[Seen], seconds: u64| {
-            let all = news.read(seen.to_vec(), start + Duration::from_secs(seconds));
+            let all = news.read(seen.to_vec(), start + Duration::from_secs(seconds), 0);
             all.into_iter().map(|one| (one.running, one.ports.len())).collect::<Vec<_>>()
         };
         assert_eq!(told(&[one(1, &[])], 0), []);
@@ -163,5 +200,30 @@ mod tests {
         assert_eq!(told(&[one(2, &[81, 80]), one(3, &[80])], 10), [(2, 2)]);
         assert_eq!(told(&[], 11), [(0, 0)]);
         assert_eq!(told(&[], 12), []);
+    }
+
+    #[test]
+    fn what_runs_for_an_hour_after_its_agent_became_idle_is_told_once() {
+        const HOUR: u64 = 3600;
+        let (mut news, start) = (News::new(Duration::from_secs(HOUR)), Instant::now());
+        let (workspace, process) = (WorkspaceId::generate(), Identity { started: 1, pid: 1 });
+        let mut look = |is_agent_idle: bool, seconds: u64| {
+            let now = start + Duration::from_secs(seconds);
+            let seen = Seen { workspace, process, ports: Vec::new(), is_agent_idle };
+            let told = news.read(vec![seen], now, i64::try_from(seconds).unwrap() * 1000);
+            let told: Vec<_> = told.into_iter().map(|one| (one.running, one.left_running)).collect();
+            (told, news.idle_since(process, now))
+        };
+        assert_eq!(look(false, 0), (vec![], None));
+        assert_eq!(look(false, 2 * HOUR), (vec![(1, 0)], None), "its agent works, however long");
+        let since = 2 * HOUR + 10;
+        let since_ms = i64::try_from(since).unwrap() * 1000;
+        assert_eq!(look(true, since), (vec![], Some((since_ms, false))));
+        assert_eq!(look(true, since + HOUR - 1), (vec![], Some((since_ms, false))));
+        assert_eq!(look(true, since + HOUR), (vec![(1, 1)], Some((since_ms, true))));
+        assert_eq!(look(true, since + 9 * HOUR), (vec![], Some((since_ms, true))), "only once");
+        assert_eq!(look(false, since + 10 * HOUR), (vec![(1, 0)], None), "the agent works again");
+        assert_eq!(look(true, since + 11 * HOUR).0, [], "and the hour starts again");
+        assert_eq!(look(true, since + 12 * HOUR).0, [(1, 1)]);
     }
 }

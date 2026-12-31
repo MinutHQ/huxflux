@@ -105,7 +105,7 @@ fn serves(one: &RunningProcess, port: u16) -> bool {
     one.ports.iter().any(|open| open.port == port)
 }
 
-fn runs(pid: &str) -> bool {
+pub(crate) fn runs(pid: &str) -> bool {
     #[expect(clippy::disallowed_methods, reason = "the system makes this file up in memory")]
     let state = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
     state.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with('Z'))
@@ -170,7 +170,8 @@ async fn a_server_is_listed_with_its_agent_and_clients_hear_of_it() {
     let port = held.address.port();
     said(&place.machine, agent, &in_background(&server(port))).await;
     let shown = place.until_serving(agent, port).await;
-    assert_eq!(place.all().await, std::slice::from_ref(&shown));
+    let all: Vec<_> = place.all().await.into_iter().map(|one| one.id).collect();
+    assert_eq!(all, std::slice::from_ref(&shown.id));
     assert_eq!((shown.started_by, shown.terminal), (StartedBy::Agent, None));
     assert_eq!(shown.name, format!("http.server {port}"));
     assert_eq!(shown.ports, [OpenPort { port, reach: PortReach::ThisComputer }]);

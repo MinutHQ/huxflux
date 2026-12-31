@@ -68,6 +68,7 @@ mod linux {
     use super::{Identity, Program, Reader, Root, Words};
     use crate::{
         MARK,
+        processes_helpers::talks_with,
         processes_model::{Owner, Port, Process, Processes, Reach, owners, programs, reach},
         processes_sockets::{Socket, Way, listening, way_to},
         processes_words::{described, is_only_a_shell},
@@ -137,7 +138,7 @@ mod linux {
             }
             let ports = self.system.ports(&all, &owners)?;
             self.system.parents = all.iter().map(|(pid, process)| (*pid, process.parent)).collect();
-            Ok(programs(&all, &owners, roots, &ports))
+            Ok(programs(&all, &owners, roots, &ports, talks_with))
         }
 
         /// What to call a program of the last `read`. Reads its command now, because that can change.

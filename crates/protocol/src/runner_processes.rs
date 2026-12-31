@@ -18,6 +18,9 @@ pub struct WorkspaceProcesses {
     pub running: usize,
     /// Every port where one of them listens, by number.
     pub ports: Vec<OpenPort>,
+    /// How many have run for an hour while their agent was idle.
+    #[serde(default)]
+    pub left_running: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
@@ -65,6 +68,12 @@ pub struct RunningProcess {
     pub processes: usize,
     /// Where it listens, by number.
     pub ports: Vec<OpenPort>,
+    /// Since when it runs while its agent is idle. Only for what an agent started.
+    #[serde(default)]
+    pub agent_idle_since_ms: Option<i64>,
+    /// It has run for an hour or more while its agent was idle, which is worth a quiet notice. Nothing is stopped.
+    #[serde(default)]
+    pub left_running: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]

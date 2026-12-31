@@ -1,5 +1,7 @@
 //! Says which programs run, who started them and where they listen. The operating system is the only source.
 
+#[cfg(target_os = "linux")]
+mod processes_helpers;
 mod processes_model;
 mod processes_reader;
 mod processes_sockets;

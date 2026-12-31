@@ -4883,7 +4883,7 @@
         "tags": [
           "workbench"
         ],
-        "summary": "List what agents, terminals and setup scripts started and still runs, with the ports where it listens. The machines\nare asked now. `workspace.processes_changed` and `machine.connected` say when it is worth asking again.",
+        "summary": "List what agents, terminals and setup scripts started and still runs, with the ports where it listens. The machines\nare asked now. `workspace.processes_changed` and `machine.connected` say when it is worth asking again. The first one\nhas a count of what is `left_running`.",
         "operationId": "list",
         "parameters": [
           {
@@ -17195,6 +17195,14 @@
           "ports"
         ],
         "properties": {
+          "agent_idle_since_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Since when it runs while its agent is idle. Only for what an agent started."
+          },
           "command": {
             "type": "string",
             "description": "What looks like a password or key is replaced by `•••`."
@@ -17202,6 +17210,10 @@
           "id": {
             "type": "string",
             "description": "Stays the same while it runs, and is never used again."
+          },
+          "left_running": {
+            "type": "boolean",
+            "description": "It has run for an hour or more while its agent was idle, which is worth a quiet notice. Nothing is stopped."
           },
           "memory": {
             "type": "integer",

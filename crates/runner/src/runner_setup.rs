@@ -41,8 +41,10 @@ pub struct Setup {
     pub switches: Switches,
     /// Where an agent is, by harness name, if it isn't in `path`.
     pub programs: BTreeMap<String, PathBuf>,
-    /// An agent's program is ended after this long without work. Its conversation continues later.
+    /// An agent's program is ended after this long, once nothing that it started runs. Its conversation continues later.
     pub idle: Duration,
+    /// The user is told of what runs this long for an idle agent.
+    pub notice: Duration,
     /// How long an agent gets to stop before its program is ended.
     pub grace: Duration,
     /// Files are read again after this long when reading failed, or when this machine can't watch them.
@@ -73,6 +75,7 @@ impl Setup {
             switches: Switches::default(),
             programs: BTreeMap::new(),
             idle: Duration::from_mins(10),
+            notice: Duration::from_hours(1),
             grace: Duration::from_secs(10),
             read_again: Duration::from_secs(5),
             max_buffer: 256 * 1024 * 1024,

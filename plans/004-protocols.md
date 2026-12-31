@@ -340,7 +340,7 @@ A harness is a small entry of data. Only the name, title and program are require
 - **What a harness can do** is read from its answers. Nothing checks its name.
 - **Models, effort and permission modes** are settings that the harness lists itself. Huxflux keeps no list of models. The user chooses them per agent, and every turn starts with what was chosen or fails. A leader can choose the model and effort of its workers, within what the user allows, but no agent can choose a permission mode. See [003](./003-projects-and-terminology.md#what-workers-run-on).
 - **One addition to ACP:** a message for the running turn uses `_session/steering`, which the adapters for Claude, Codex and Pi already share. Without it, the message waits for the next turn.
-- **Idle programs are ended** and the conversation is resumed when the next message arrives. An idle Claude session takes about 250 MB and Pi about 140 MB, so 200 of them would not fit on most machines.
+- **Idle programs are ended** and the conversation is resumed when the next message arrives. Not while something that the agent started still runs. An idle Claude session takes about 250 MB and Pi about 140 MB, so 200 of them would not fit on most machines.
 - **ACP v2** is in [preview](https://agentclientprotocol.com/announcements/acp-v2-preview) and is adopted once stable. The adapters for Claude and Codex already speak both.
 - **ACP is not used between hub and runner:** its [only defined transport is stdio](https://agentclientprotocol.com/protocol/v2/transports), and it has no concept of machines, leases or replay.
 

@@ -181,3 +181,49 @@ async fn a_server_with_limits_that_begins_to_listen_late_is_noticed() {
     place.until(&roots, |found| found.len() == 1 && found[0].ports.is_empty()).await;
     place.until(&roots, |found| found.len() == 1 && numbers(&found[0]) == [3000]).await;
 }
+
+/// Node gives a program sockets, and most others give it pipes.
+#[tokio::test]
+async fn helpers_that_an_agent_starts_later_are_told_apart_from_its_commands() {
+    let code = "
+import subprocess
+null, pipe = subprocess.DEVNULL, subprocess.PIPE
+kept, far = socket.socketpair()
+def run(seconds, stdin, stdout): kept_too.append(subprocess.Popen(['sleep', str(seconds)], stdin=stdin, stdout=stdout))
+kept_too = []
+time.sleep(0.5)
+run(3001, far, far)
+run(3002, pipe, pipe)
+run(3003, null, pipe)
+run(3004, pipe, null)
+kept_too.append(subprocess.Popen(['sh', '-c', 'cat | sleep 3005; true'], stdin=null, stdout=pipe))
+kept_too.append(subprocess.Popen(['sh', '-c', 'sleep 3006; true'], stdin=pipe, stdout=pipe))
+kept_too.append(subprocess.Popen(['sh', '-c', 'sleep 3007 | sleep 3008; true'], stdin=pipe, stdout=pipe))
+";
+    let mut place = Place::new();
+    let agent = place.serve("a", "", code);
+    let root = place.root("a", &agent);
+    let ready = Hidden::These([root.process].into());
+    let roots = [Root { hidden: ready, ..root }];
+    let names = |place: &mut Place, found: &[huxflux_processes::Program]| {
+        let mut names: Vec<_> =
+            found.iter().filter_map(|one| Some(place.reader.describe(one)?.command)).collect();
+        names.sort();
+        names
+    };
+    // The last two are like shells that are kept open. A pipe between two commands doesn't lead to the agent.
+    let expected = ["sleep 3003", "sleep 3004", "sleep 3005", "sleep 3007", "sleep 3008"];
+    let end = std::time::Instant::now() + crate::support::SOON;
+    loop {
+        let found = place.read(&roots);
+        let names = names(&mut place, &found);
+        if names == expected {
+            break;
+        }
+        assert!(std::time::Instant::now() < end, "{names:?}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    for id in huxflux_processes::Reader::below(roots[0].process).unwrap() {
+        huxflux_processes::stop(id, Duration::ZERO).await.unwrap();
+    }
+}

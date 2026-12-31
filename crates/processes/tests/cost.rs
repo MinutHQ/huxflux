@@ -1,14 +1,17 @@
 //! Not a rule but a number: `cargo nextest run --release -p huxflux-processes --run-ignored only --no-capture`
 
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashSet,
+    time::{Duration, Instant},
+};
 
-use huxflux_processes::{Hidden, Root};
+use huxflux_processes::{Hidden, Identity, Reader, Root};
 
 use crate::support::{Place, SERVER};
 
 const AGENTS: usize = 200;
 
-/// Each has a shell, four helpers and a server, in a network of its own if it has limits.
+/// Each has four commands in the background and a server, in a network of its own if it has limits.
 #[tokio::test]
 #[ignore = "measures how long it takes, on a computer that does nothing else"]
 async fn two_hundred_agents() {
@@ -19,6 +22,11 @@ async fn two_hundred_agents() {
 #[ignore = "measures how long it takes, on a computer that does nothing else"]
 async fn two_hundred_agents_with_limits() {
     look_at_them(true).await;
+}
+
+fn is_shell(id: Identity) -> bool {
+    #[expect(clippy::disallowed_methods, reason = "the system makes this file up in memory")]
+    std::fs::read_to_string(format!("/proc/{}/comm", id.pid)).is_ok_and(|name| name.trim() == "sh")
 }
 
 async fn look_at_them(limited: bool) {
@@ -44,6 +52,14 @@ async fn look_at_them(limited: bool) {
         assert!(began.elapsed() < Duration::from_secs(20), "{} of {}", servers(&now), now.len());
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
+    // As with agents, whose children are looked at for how they talk with them.
+    let agents: Vec<HashSet<_>> = roots
+        .iter()
+        .map(|root| Reader::below(root.process).unwrap().into_iter().filter(|id| is_shell(*id)).collect())
+        .collect();
+    for (root, agent) in roots.iter_mut().zip(agents) {
+        root.hidden = Hidden::These(agent);
+    }
     for _ in 0..3 {
         place.read(&roots);
     }
@@ -57,6 +73,10 @@ async fn look_at_them(limited: bool) {
         eprintln!("limited: {limited}, one look: {each:?}");
     }
     assert!(each < Duration::from_millis(200));
+    // Each as one program, which ends sooner.
+    for root in &mut roots {
+        root.hidden = Hidden::Program;
+    }
     let stops = place
         .read(&roots)
         .into_iter()

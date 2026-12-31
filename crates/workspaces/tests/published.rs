@@ -4,6 +4,7 @@ use huxflux_protocol::{
     Published, WORKSPACE_BROWSER, WORKSPACE_LINE, WORKSPACE_PROCESSES, WORKSPACE_PUBLISHED, WorkspaceBrowser,
     WorkspaceLine, WorkspaceProcesses, WorkspacePublished,
 };
+use huxflux_store::Replay;
 use huxflux_testkit::{Hub, Runner};
 use huxflux_workspaces::{Work, work_in};
 
@@ -131,9 +132,12 @@ async fn clients_hear_when_processes_change_but_only_from_their_own_machine() {
     let mut place = Place::new().await;
     let topic = format!("workspace:{}", place.id);
     let before = place.hub.events_about(&topic).await.len();
-    let content = WorkspaceProcesses { workspace: place.id, running: 1, ports: Vec::new() };
+    let content = WorkspaceProcesses { workspace: place.id, running: 1, ports: Vec::new(), left_running: 1 };
     place.runner.say(WORKSPACE_PROCESSES, &content).await;
     let other = place.hub.pair().await;
     place.hub.connect(other).await.say(WORKSPACE_PROCESSES, &content).await;
     assert_eq!(place.hub.events_about(&topic).await[before..], ["workspace.processes_changed"]);
+    let Replay::Events(all) = place.hub.store.events_after(0, 10_000).await.unwrap() else { panic!() };
+    let told = &all.iter().rfind(|event| event.kind == "workspace.processes_changed").unwrap().data;
+    assert_eq!((&told["running"], &told["left_running"]), (&1.into(), &1.into()));
 }

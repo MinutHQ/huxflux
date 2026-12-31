@@ -46,6 +46,31 @@ pub(crate) fn shell(command: &str) -> String {
     format!("{}[{}]", String::from_utf8(printed).unwrap(), done.status.code().unwrap())
 }
 
+/// Like a server for tools or for a language: it runs as long as the agent keeps its input and output open.
+#[expect(clippy::disallowed_methods, reason = "a small program of its own, not part of a server")]
+pub(crate) fn talk_to(command: &str) {
+    let shell =
+        Command::new("/bin/sh").args(["-c", command]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn();
+    std::mem::forget(shell.unwrap());
+}
+
+/// A command in the background that nobody waits for, so it stays a zombie after its end.
+#[expect(
+    clippy::disallowed_methods,
+    clippy::zombie_processes,
+    reason = "a small program of its own, not part of a server"
+)]
+pub(crate) fn leave(command: &str) {
+    let quiet = || Stdio::null();
+    Command::new("/bin/sh")
+        .args(["-c", command])
+        .stdin(quiet())
+        .stdout(quiet())
+        .stderr(quiet())
+        .spawn()
+        .unwrap();
+}
+
 /// The explanation comes a moment after the end, as it can with real programs.
 #[expect(clippy::disallowed_methods, reason = "a small program of its own, not part of a server")]
 pub(crate) fn crash(explanation: &str) -> ! {

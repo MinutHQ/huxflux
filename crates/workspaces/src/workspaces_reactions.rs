@@ -97,13 +97,13 @@ fn browser_reported(tx: &mut Tx<'_>, machine: MachineId, reported: WorkspaceBrow
 
 /// Like the browser, only a sign to look. Names and commands can be private, so they are in no event.
 fn processes_reported(tx: &mut Tx<'_>, machine: MachineId, reported: WorkspaceProcesses) -> Result<()> {
-    let WorkspaceProcesses { workspace, running, ports } = reported;
+    let WorkspaceProcesses { workspace, running, ports, left_running } = reported;
     let id = on_machine(tx, machine, workspace)?.id;
     tx.publish(NewEvent {
         topic: format!("workspace:{id}"),
         kind: "workspace.processes_changed",
         actor: None,
-        data: serde_json::json!({ "id": id, "running": running, "ports": ports }),
+        data: serde_json::json!({ "id": id, "running": running, "ports": ports, "left_running": left_running }),
     })
 }
 

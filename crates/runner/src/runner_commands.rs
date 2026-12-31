@@ -111,7 +111,7 @@ impl Runner {
         let harnesses = AddedHarnesses::open(&setup);
         let remains = Remains { runner: buffer.id(), workspaces: setup.home.join("workspaces") };
         let tools = Arc::new(Tools {
-            processes: Processes::new(buffer.clone(), setup.sandbox.is_some()),
+            processes: Processes::new(buffer.clone(), &setup),
             buffer,
             setup,
             work: Work::default(),

@@ -25,10 +25,24 @@ The mark is no secret and gives no rights. A program without limits can remove i
 
 A process is known by its number together with the moment it began. So a number that is used again is another process, and `stop` checks it once more after it holds the process, before it sends anything.
 
+## What an agent keeps for itself
+
+Its adapter, servers for tools and languages, and a shell that it keeps open aren't its work. They aren't listed, and don't keep the program of an idle agent.
+
+1. **What ran before the first message.** The agent had nothing to do until then.
+2. **What it talks with:** a child whose input and output both lead to the agent, or to such a helper. It must be at least a second old, because a new process still has those of its parent.
+
+Everything else counts as work, also in doubt. So what is wrongly counted stays in the list, where the user can stop it, and nothing is ended by mistake. What can't be told apart:
+
+- A helper that the agent talks with in another way, such as over a port, and what a helper starts for itself, such as the browser of a tool. If they start after the first message, they count as work.
+- A helper that goes on after its agent has ended counts as work too, because nobody talks with it any more.
+- A command whose input and output the agent both keeps open counts as a helper. So does one that runs in the foreground of a shell that is kept open, if it uses the input and output of that shell. Claude Code gives commands a file as their output. For the others, nobody has looked with a real one.
+
+A process that has ended but that nobody asked about (a zombie) doesn't run.
+
 ## What is missed
 
 - **Without limits:** programs that something else starts for the agent, such as a container of Docker, `systemd-run` or `cron`, and those that cut themselves loose and remove the mark.
-- Helpers that a coding agent starts for itself after its first message look like its work.
 - Only TCP. No UDP and no Unix sockets.
 - Programs of another user on this computer, whose files the system doesn't show.
 - **Only Linux.** On macOS and Windows `read` is `Unsupported`, because nobody has built and tried it there.

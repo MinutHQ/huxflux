@@ -61,6 +61,8 @@ A named set of limits, chosen per worker or project and used for every choice ex
 
 A secret that a program has to read, such as a database password, is a choice of its own. The app says that the agent can read it.
 
+The list of credentials says where each one is used and when an agent last started work with it. Deleting one counts at once, also for programs that are running, unless they could read it.
+
 Huxflux doesn't type a website's login into the agent's browser. The agent could read it there. The user can take over the browser and sign in.
 
 ## Order

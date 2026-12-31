@@ -1,7 +1,7 @@
 //! The user's access to services, set up once. Pure.
 
 use base64::{Engine, prelude::BASE64_STANDARD};
-use huxflux_kernel::{CredentialId, Error, Result, check_name};
+use huxflux_kernel::{CredentialId, Error, ProfileId, Result, check_name};
 use huxflux_protocol::{CredentialHeader, Host, ReadableSecret, UsedCredential};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -20,6 +20,18 @@ pub struct Credential {
     pub content: CredentialContent,
     /// Its secret was lost with the key of the hub, so nobody can use it until the user gives it again.
     pub needs_secret: bool,
+}
+
+/// With where it is used.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct CredentialUse {
+    #[serde(flatten)]
+    pub credential: Credential,
+    pub profiles: Vec<ProfileId>,
+    /// Who got it besides those: `default` for everyone, a project, an agent, or the machine of a sandbox.
+    pub given_to: Vec<String>,
+    /// When an agent last started a turn that it could use it in. Single requests aren't recorded.
+    pub last_turn_at_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

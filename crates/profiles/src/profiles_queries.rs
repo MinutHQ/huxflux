@@ -1,10 +1,11 @@
 use huxflux_kernel::{CredentialId, Error, MachineId, ProfileId, Result};
 use huxflux_policy::{Scope, Subject};
 use huxflux_protocol::{CredentialHeader, Isolation, Limits, UsedCredential};
+use huxflux_store::Tx;
 use rusqlite::Connection;
 
 use crate::{
-    profiles_credentials::{Credential, Used},
+    profiles_credentials::{Credential, CredentialUse, Used},
     profiles_credentials_store,
     profiles_given::GivenTo,
     profiles_model::{Access, AccessInfo, Profile, ProfileContent, add, is_within},
@@ -90,6 +91,31 @@ pub fn given_on(connection: &Connection, machine: MachineId) -> Result<Vec<UsedC
     let to = [GivenTo::Everyone, GivenTo::Machine(machine)];
     let limits = Limits { isolation: Isolation::LocalSandbox, ..Limits::default() };
     Ok(with_given(connection, limits, &to)?.credentials)
+}
+
+pub fn credential_uses(connection: &Connection) -> Result<Vec<CredentialUse>> {
+    let profiles = profiles_store::profiles(connection)?;
+    let all = profiles_credentials_store::credentials(connection)?.into_iter();
+    all.map(|credential| {
+        let id = credential.id;
+        let has_it = |(_, profile): &&(ProfileId, ProfileContent)| profile.credentials.contains(&id);
+        Ok(CredentialUse {
+            profiles: profiles.iter().filter(has_it).map(|(id, _)| *id).collect(),
+            given_to: profiles_credentials_store::given_to(connection, id)?,
+            last_turn_at_ms: profiles_credentials_store::last_turn(connection, id)?,
+            credential,
+        })
+    })
+    .collect()
+}
+
+/// An agent starts a turn with these limits.
+pub fn note_turn(tx: &Tx<'_>, limits: &Limits) -> Result<()> {
+    let hidden = limits.credentials.iter().map(|used| used.id);
+    for id in hidden.chain(limits.readable.iter().map(|secret| secret.id)) {
+        profiles_credentials_store::note_turn(tx.connection(), id, tx.now().as_millisecond())?;
+    }
+    Ok(())
 }
 
 pub fn credential(connection: &Connection, id: CredentialId) -> Result<Credential> {

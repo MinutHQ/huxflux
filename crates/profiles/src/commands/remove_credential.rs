@@ -1,19 +1,22 @@
-use huxflux_kernel::{CredentialId, Error, Result};
+use huxflux_kernel::{CredentialId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
-use crate::{profiles_credentials_store::remove, profiles_store::profiles};
+use crate::{commands::create_profile::save, profiles_credentials_store::remove, profiles_store::profiles};
 
-pub fn remove_credential(tx: &mut Tx<'_>, caller: Caller, id: CredentialId) -> Result<()> {
+/// Also takes it out of every profile, because whoever deletes it is in a hurry. Says whether there was one.
+pub fn remove_credential(tx: &mut Tx<'_>, caller: Caller, id: CredentialId) -> Result<bool> {
     caller.require_user()?;
-    let all = profiles(tx.connection())?;
-    if let Some((_, profile)) = all.iter().find(|(_, profile)| profile.credentials.contains(&id)) {
-        let text = format!("The profile \"{}\" still uses it. Take it out there first.", profile.name);
-        return Err(Error::conflict("credential_in_use", text));
+    for (profile, mut content) in profiles(tx.connection())? {
+        if content.credentials.contains(&id) {
+            content.credentials.retain(|one| *one != id);
+            save(tx, caller, profile, content, "profile.changed")?;
+        }
     }
     if !remove(tx.connection(), id)? {
-        return Ok(());
+        return Ok(false);
     }
     let (topic, data) = ("profiles".into(), serde_json::json!({ "id": id }));
-    tx.publish(NewEvent { topic, kind: "credential.removed", actor: Some(caller.name()), data })
+    tx.publish(NewEvent { topic, kind: "credential.removed", actor: Some(caller.name()), data })?;
+    Ok(true)
 }

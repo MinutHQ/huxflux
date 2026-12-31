@@ -9,11 +9,11 @@ use anyhow::Context;
 use huxflux_harness::Harnesses;
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
-    ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, Failure, FetchFile, GiveAnswer, HARNESSES,
-    ISOLATION, Isolation, KnownHarness, KnownHarnesses, KnownIsolation, MERGE, PREPARE_WORKSPACE,
-    READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES, RUN_SETUP, RemoveWorkspace,
-    RestoreFiles, RunnerCommand, SEND_INPUT, SET_HARNESSES, START_TURN, STOP_TURN, SendInput, SetHarnesses,
-    StopTurn,
+    ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, FORGET_CREDENTIAL, Failure, FetchFile,
+    ForgetCredential, GiveAnswer, HARNESSES, ISOLATION, Isolation, KnownHarness, KnownHarnesses,
+    KnownIsolation, MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES,
+    RUN_GATES, RUN_SETUP, RemoveWorkspace, RestoreFiles, RunnerCommand, SEND_INPUT, SET_HARNESSES,
+    START_TURN, STOP_TURN, SendInput, SetHarnesses, StopTurn,
 };
 use huxflux_sandbox::Tool;
 use huxflux_vcs::Systems;
@@ -26,6 +26,7 @@ use crate::{
     runner_agents::{Agents, Job},
     runner_ask::Asking,
     runner_buffer::{Buffer, BufferService, Write},
+    runner_credentials::Switches,
     runner_files::{FileServer, share},
     runner_harnesses::AddedHarnesses,
     runner_hux::{Hux, prepare},
@@ -68,6 +69,8 @@ pub struct Setup {
     pub hux: Option<Hux>,
     /// For files that are sent to agents or that the user gets from them.
     pub files: Option<FileServer>,
+    /// What takes credentials away from programs that are running.
+    pub switches: Switches,
     /// Where an agent is, by harness name, if it isn't in `path`.
     pub programs: BTreeMap<String, PathBuf>,
     /// An agent's program is ended after this long without work. Its conversation continues later.
@@ -97,6 +100,7 @@ impl Setup {
             tools_url: None,
             hux: None,
             files: None,
+            switches: Switches::default(),
             programs: BTreeMap::new(),
             idle: Duration::from_mins(10),
             grace: Duration::from_secs(10),
@@ -307,6 +311,11 @@ impl Runner {
             SET_HARNESSES => {
                 let done = self.set_harnesses(content(&kind, data)?).await;
                 self.tools.reply(id, done).await?;
+            }
+            FORGET_CREDENTIAL => {
+                let ForgetCredential { id: credential } = content(&kind, data)?;
+                self.tools.setup.switches.turn_off(credential);
+                self.tools.reply(id, Ok(())).await?;
             }
             START_TURN => self.agents.start(id, content(&kind, data)?)?,
             SEND_INPUT => {

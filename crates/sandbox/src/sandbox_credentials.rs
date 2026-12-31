@@ -4,7 +4,10 @@
 use std::{
     io::{self, Cursor},
     path::PathBuf,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
@@ -43,6 +46,20 @@ const FOR_ONE_CONNECTION: [HeaderName; 6] = [
     header::UPGRADE,
 ];
 
+/// Takes a credential away from programs that are running, also in connections that are open.
+#[derive(Clone, Debug, Default)]
+pub struct Switch(Arc<AtomicBool>);
+
+impl Switch {
+    pub fn turn_off(&self) {
+        self.0.store(true, Ordering::Release);
+    }
+
+    fn is_off(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+}
+
 /// What a service wants to see, and where. Its value never appears in a log.
 #[derive(Clone, Debug)]
 pub struct Credential {
@@ -51,6 +68,7 @@ pub struct Credential {
     pub(crate) variables: Vec<String>,
     header: HeaderName,
     value: HeaderValue,
+    switch: Switch,
 }
 
 impl Credential {
@@ -59,7 +77,12 @@ impl Credential {
         let header = header.parse().map_err(|_| wrong())?;
         let mut value = HeaderValue::from_str(value).map_err(|_| wrong())?;
         value.set_sensitive(true);
-        Ok(Self { hosts, variables, header, value })
+        Ok(Self { hosts, variables, header, value, switch: Switch::default() })
+    }
+
+    #[must_use]
+    pub fn until(self, switch: Switch) -> Self {
+        Self { switch, ..self }
     }
 }
 
@@ -189,7 +212,7 @@ fn with_credentials<T>(
         headers.remove(name);
     }
     headers.insert(header::HOST, HeaderValue::from_str(authority).ok()?);
-    for credential in credentials {
+    for credential in credentials.iter().filter(|credential| !credential.switch.is_off()) {
         headers.insert(credential.header.clone(), credential.value.clone());
     }
     Some(request)
@@ -235,6 +258,20 @@ mod tests {
         assert_eq!(headers, [("host", "a.dev"), ("authorization", "Bearer secret"), ("accept", "*/*")]);
         let trace = Request::builder().method("TRACE").body(()).unwrap();
         assert!(with_credentials(trace, "a.dev", &[&credential]).is_none());
+    }
+
+    #[test]
+    fn one_that_was_deleted_is_not_sent_anymore() {
+        let switch = Switch::default();
+        let credential = bearer("secret").until(switch.clone());
+        let sent = || {
+            let sent =
+                with_credentials(Request::get("/").body(()).unwrap(), "a.dev", &[&credential]).unwrap();
+            sent.headers().contains_key(header::AUTHORIZATION)
+        };
+        assert!(sent());
+        switch.turn_off();
+        assert!(!sent());
     }
 
     #[test]

@@ -4,6 +4,7 @@ use huxflux_access::connection_name;
 use huxflux_files::stop_using;
 use huxflux_kernel::{AgentId, EntryId, Error, Result, TurnId};
 use huxflux_machines::send_command;
+use huxflux_profiles::note_turn;
 use huxflux_protocol::{
     Failure, Input, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn, TurnEntry,
 };
@@ -237,6 +238,7 @@ fn send_start(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn, folder: String)
         message: input(tx, message)?,
         limits: reach(tx.connection(), agent.id)?,
     };
+    note_turn(tx, &start.limits)?;
     let command = send_command(tx, agent.machine, START_TURN, serde_json::to_value(start)?)?;
     agents_store::set_start(tx.connection(), turn.id, command, &agent.harness, handover)?;
     Ok(Turn { harness: agent.harness.clone(), handover, ..turn.clone() })

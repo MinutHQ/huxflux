@@ -15,7 +15,7 @@ mod sandbox_rules;
 mod sandbox_tools;
 
 pub use sandbox_back::{Back, Localhost};
-pub use sandbox_credentials::Credential;
+pub use sandbox_credentials::{Credential, Switch};
 pub use sandbox_door::Stream;
 pub use sandbox_exit::Exit;
 pub use sandbox_places::{Instead, Locked, Places, Protected, chosen_folder};

@@ -21,7 +21,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     runner_commands::{Tools, lock},
-    runner_files::readable,
+    runner_credentials::readable,
     runner_limits::{Spot, replaced},
     runner_lines::Followed,
 };

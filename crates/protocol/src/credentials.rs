@@ -22,6 +22,14 @@ pub struct UsedCredential {
     pub variables: Vec<String>,
 }
 
+/// Programs that are running can't use it anymore, from this moment on.
+pub const FORGET_CREDENTIAL: &str = "forget_credential";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ForgetCredential {
+    pub id: CredentialId,
+}
+
 /// A secret that an agent's programs get in a variable. The machine asks for it like for a header.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadableSecret {

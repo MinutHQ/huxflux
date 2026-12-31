@@ -1,18 +1,21 @@
 use axum::{Extension, Json, extract::State};
-use huxflux_kernel::RequestId;
+use huxflux_kernel::{CredentialId, RequestId};
 use huxflux_policy::Caller;
 use huxflux_sandboxes::Kinds;
-use huxflux_web::{Failed, Id, Private, Reply, Snapshot, Web};
+use huxflux_web::{Command, Failed, Id, Private, Reply, Snapshot, Web};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     agents_secrets::SecretAnswer,
     agents_secrets_queries::{OpenSecretRequest, open_requests},
-    commands::answer_secret::answer_secret,
+    commands::{answer_secret::answer_secret, delete_credential::delete_credential},
 };
 
 pub(crate) fn routes() -> OpenApiRouter<Web> {
-    OpenApiRouter::new().routes(routes!(list_secret_requests)).routes(routes!(answer_secret_request))
+    OpenApiRouter::new()
+        .routes(routes!(list_secret_requests))
+        .routes(routes!(answer_secret_request))
+        .routes(routes!(remove))
 }
 
 /// List the passwords and keys that agents ask for.
@@ -36,4 +39,18 @@ async fn answer_secret_request(
     Private(answer, command): Private<SecretAnswer>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| answer_secret(tx, caller, &kinds, id, answer)).await
+}
+
+/// Delete a credential, also from every profile. Nobody can use it from this moment on.
+///
+/// If agents' programs could read it, change it at the service too.
+#[utoipa::path(delete, path = "/v1/credentials/{id}", tag = "access", params(("id" = CredentialId, Path)),
+    responses((status = 204)))]
+async fn remove(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<CredentialId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| delete_credential(tx, caller, id)).await
 }

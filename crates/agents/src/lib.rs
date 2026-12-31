@@ -69,6 +69,7 @@ mod commands {
     pub(crate) mod continue_elsewhere;
     pub(crate) mod copy_agent;
     pub(crate) mod create_agent;
+    pub(crate) mod delete_credential;
     pub(crate) mod dismiss_failure;
     pub(crate) mod fetch_file;
     pub(crate) mod go_back;
@@ -123,10 +124,11 @@ pub use commands::{
     answer_secret::answer_secret, cancel_message::cancel_message, change_harness::change_harness,
     change_repository::change_repository, choose_for_worker::choose_for_worker,
     continue_elsewhere::continue_elsewhere, copy_agent::copy_agent, create_agent::create_agent,
-    dismiss_failure::dismiss_failure, fetch_file::fetch_file, go_back::go_back, import_agent::import_agent,
-    mark_read::mark_read, mark_unread::mark_unread, open_version::open_version, rename_agent::rename_agent,
-    send_message::send_message, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
-    set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
+    delete_credential::delete_credential, dismiss_failure::dismiss_failure, fetch_file::fetch_file,
+    go_back::go_back, import_agent::import_agent, mark_read::mark_read, mark_unread::mark_unread,
+    open_version::open_version, rename_agent::rename_agent, send_message::send_message,
+    set_choices::set_choices, set_limits::set_limits, set_naming::set_naming, set_settings::set_settings,
+    stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[

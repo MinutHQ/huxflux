@@ -14,6 +14,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `stop_agent` | Ends the current turn, or gives up what a usage limit interrupted |
 | `answer_question` | The user's answer to a question from the agent |
 | `answer_secret`, `waiting_secrets`, `waits_for_secret` | The user's answer to an agent that asks for a password or key, and who waits for one |
+| `delete_credential` | Deletes a credential, and tells all machines, so that programs that are running can't use it anymore |
 | `answer_approval` | Allows or refuses what an agent asked permission for, and tells the agent |
 | `fetch_file` | Gets a file from the agent's machine for the user, without asking the agent |
 | `tell_agent` | Passes on news from the hub itself, such as a failed check |
@@ -111,6 +112,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - **The request is only a suggestion.** Hosts, header and who gets it are what the user sends. The agent's words are cleaned of marks that hide something, and an app has to show them as the agent's. Using a saved credential never changes its hosts.
 - **Nothing is promised that isn't true.** Without limits, or in a sandbox that can't add it from outside, only a secret that programs read can be given, and the answer says why. In a sandbox, it is for all who work there, because they can't be kept apart.
 - The turn after the answer has it. The runner replaces the program for that and goes on with the same conversation, because what a program trusts is set when it starts. A running sandbox has it within seconds.
+- **Deleting counts at once:** the machine stops adding it to requests, also in open connections. If the machine is away, that waits until it is back. What programs could read can't be taken back, so the user has to change it at the service.
 - Asking again for the same changes nothing, and after a no it is refused. Five can wait at once.
 - **A website's login isn't typed for the agent.** It controls the same browser, so it could read the password from the page. The user can take over the browser and sign in.
 

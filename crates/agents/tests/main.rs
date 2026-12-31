@@ -17,6 +17,7 @@ mod commands;
 mod continue_elsewhere;
 mod copy_agent;
 mod create_agent;
+mod delete_credential;
 mod dismiss_failure;
 mod fetch_file;
 mod follow_work;

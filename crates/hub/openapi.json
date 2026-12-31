@@ -2412,14 +2412,14 @@
         "tags": [
           "access"
         ],
-        "summary": "List your credentials for services, without their secrets.",
+        "summary": "List your credentials for services and where they are used, without their secrets.",
         "operationId": "list_credentials",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Snapshot_Vec_Credential"
+                  "$ref": "#/components/schemas/Snapshot_Vec_CredentialUse"
                 }
               }
             }
@@ -2520,8 +2520,9 @@
         "tags": [
           "access"
         ],
-        "summary": "Delete a credential that no profile has.",
-        "operationId": "delete_credential",
+        "summary": "Delete a credential, also from every profile. Nobody can use it from this moment on.",
+        "description": "If agents' programs could read it, change it at the service too.",
+        "operationId": "remove",
         "parameters": [
           {
             "name": "id",
@@ -2532,6 +2533,48 @@
             }
           }
         ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/credentials/{id}/take-back": {
+      "post": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Take a credential back from those who got it apart from their profile.",
+        "operationId": "take_back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CredentialId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeBack"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {},
           "default": {
@@ -9604,6 +9647,44 @@
       "CredentialId": {
         "type": "string",
         "pattern": "^crd_[0-9a-f]{32}$"
+      },
+      "CredentialUse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Credential"
+          },
+          {
+            "type": "object",
+            "required": [
+              "profiles",
+              "given_to"
+            ],
+            "properties": {
+              "given_to": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Who got it besides those: `default` for everyone, a project, an agent, or the machine of a sandbox."
+              },
+              "last_turn_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "When an agent last started a turn that it could use it in. Single requests aren't recorded."
+              },
+              "profiles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProfileId"
+                }
+              }
+            }
+          }
+        ],
+        "description": "With where it is used."
       },
       "Day": {
         "type": "object",
@@ -18209,7 +18290,7 @@
           }
         }
       },
-      "Snapshot_Vec_Credential": {
+      "Snapshot_Vec_CredentialUse": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
         "required": [
@@ -18222,26 +18303,40 @@
             "items": {
               "allOf": [
                 {
-                  "$ref": "#/components/schemas/CredentialContent"
+                  "$ref": "#/components/schemas/Credential"
                 },
                 {
                   "type": "object",
                   "required": [
-                    "id",
-                    "needs_secret"
+                    "profiles",
+                    "given_to"
                   ],
                   "properties": {
-                    "id": {
-                      "$ref": "#/components/schemas/CredentialId"
+                    "given_to": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Who got it besides those: `default` for everyone, a project, an agent, or the machine of a sandbox."
                     },
-                    "needs_secret": {
-                      "type": "boolean",
-                      "description": "Its secret was lost with the key of the hub, so nobody can use it until the user gives it again."
+                    "last_turn_at_ms": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int64",
+                      "description": "When an agent last started a turn that it could use it in. Single requests aren't recorded."
+                    },
+                    "profiles": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProfileId"
+                      }
                     }
                   }
                 }
               ],
-              "description": "Its secret is never shown again."
+              "description": "With where it is used."
             }
           },
           "seq": {
@@ -20100,6 +20195,18 @@
             "propertyNames": {
               "type": "string"
             }
+          }
+        }
+      },
+      "TakeBack": {
+        "type": "object",
+        "required": [
+          "from"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "One of `given_to`."
           }
         }
       },

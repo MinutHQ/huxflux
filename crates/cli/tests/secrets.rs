@@ -7,7 +7,7 @@ use huxflux_testkit::{Client, Service};
 use serde_json::{Value, json};
 use tokio::process::Command;
 
-use crate::support::{Computer, agent, ended, machine, say, signal, transcript, until};
+use crate::support::{Computer, SOON, agent, ended, machine, say, signal, transcript, until};
 
 async fn until_said(client: &Client, agent: &str, text: &str) {
     let path = format!("/v1/agents/{agent}/transcript?limit=200");
@@ -26,6 +26,15 @@ async fn limit(client: &Client) {
     let ways = machines[0]["isolation"].as_array().unwrap();
     let way = ways.iter().find(|way| way["isolation"] == "restricted").unwrap();
     assert_eq!(way["problem"], json!(null), "the limits can't be tested here, which is not a pass");
+}
+
+async fn until_heard(service: &Service, wanted: impl Fn(&[String]) -> bool) {
+    let waiting = async {
+        while !wanted(&service.heard()) {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(SOON, waiting).await.expect("the service should be asked");
 }
 
 /// Everything an app can read, for one that looks for something that must not be there.
@@ -90,6 +99,21 @@ async fn an_agent_gets_what_it_asks_for_and_never_sees_it() {
     .await;
     until_said(&client, &agent, "reached\\n[0]").await;
     assert!(service.heard()[0].contains(planted));
+
+    // It is gone while the same program goes on, also in what it started.
+    let known = client.get("/v1/credentials").await.1;
+    assert_eq!(known[0]["given_to"], json!([agent]));
+    assert!(known[0]["last_turn_at_ms"].is_i64(), "{known}");
+    let again =
+        format!("shell while true; do curl --silent --noproxy '' https://{host}/again; sleep 0.05; done");
+    say(&client, &agent, &again).await;
+    until_heard(&service, |heard| heard.len() > 2).await;
+    assert!(service.heard().iter().all(|request| request.contains(planted)));
+    let path = format!("/v1/credentials/{}", known[0]["id"].as_str().unwrap());
+    let (status, _) = client.send(reqwest::Method::DELETE, &path, &Value::Null).await;
+    assert_eq!(status, 204);
+    until_heard(&service, |heard| !heard.last().unwrap().contains(planted)).await;
+    client.post(&format!("/v1/agents/{agent}/stop"), &json!({})).await;
 
     let mut follower = client.follow("?after=0").await;
     let mut events = String::new();

@@ -22,7 +22,9 @@ mod runner_usage;
 mod runner_work;
 
 pub use ability::Ability;
-pub use credentials::{CredentialHeader, NO_SECRET, ReadableSecret, UsedCredential};
+pub use credentials::{
+    CredentialHeader, FORGET_CREDENTIAL, ForgetCredential, NO_SECRET, ReadableSecret, UsedCredential,
+};
 pub use event::Event;
 pub use host::{Host, plain_name};
 pub use limits::{ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network};

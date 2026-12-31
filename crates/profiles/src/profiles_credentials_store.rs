@@ -44,6 +44,30 @@ pub(crate) fn given(connection: &Connection, to: GivenTo) -> Result<Vec<Credenti
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// Says whether it was given to them.
+pub(crate) fn take_back(connection: &Connection, id: CredentialId, from: GivenTo) -> Result<bool> {
+    let sql = "DELETE FROM profiles_given WHERE credential = ?1 AND given_to = ?2";
+    Ok(connection.execute(sql, [id.to_string(), from.to_string()])? > 0)
+}
+
+pub(crate) fn given_to(connection: &Connection, id: CredentialId) -> Result<Vec<String>> {
+    let sql = "SELECT given_to FROM profiles_given WHERE credential = ?1 ORDER BY given_to";
+    let mut statement = connection.prepare_cached(sql)?;
+    let rows = statement.query_map([id.to_string()], |row| row.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn note_turn(connection: &Connection, id: CredentialId, at_ms: i64) -> Result<()> {
+    let sql = "UPDATE profiles_credentials SET last_turn_at_ms = ?2 WHERE id = ?1";
+    connection.execute(sql, params![id.to_string(), at_ms])?;
+    Ok(())
+}
+
+pub(crate) fn last_turn(connection: &Connection, id: CredentialId) -> Result<Option<i64>> {
+    let sql = "SELECT last_turn_at_ms FROM profiles_credentials WHERE id = ?1";
+    Ok(connection.query_row(sql, [id.to_string()], |row| row.get(0))?)
+}
+
 /// `None` if its secret was lost. The agent then works without it.
 pub(crate) fn used(connection: &Connection, id: CredentialId) -> Result<Option<Used>> {
     let sql =

@@ -2,8 +2,8 @@ use huxflux_kernel::MachineId;
 use huxflux_kernel::{CredentialId, ProjectId};
 use huxflux_policy::{Caller, Scope};
 use huxflux_profiles::{
-    CredentialContent, GivenTo, NewCredential, SentAs, create_credential, give_credential, given_on,
-    limits_of, limits_on,
+    CredentialContent, GivenTo, NewCredential, SentAs, create_credential, credential_uses, give_credential,
+    given_on, limits_of, limits_on, note_turn, take_back_credential,
 };
 use huxflux_protocol::Limits;
 
@@ -82,4 +82,28 @@ async fn without_limits_only_what_programs_read_is_given() {
         assert_eq!((limits.credentials.len(), limits.readable.len()), (hidden, 1));
         assert_eq!(limits.readable[0].variable, "DB_PASSWORD");
     }
+}
+
+#[tokio::test]
+async fn the_user_sees_who_has_it_and_can_take_it_back() {
+    let hub = hub();
+    let agent = someone(None);
+    let id = save(&hub, credential("A", Some("x"))).await;
+    give(&hub, id, GivenTo::Everyone).await;
+    give(&hub, id, GivenTo::Agent(agent.agent)).await;
+    let known = hub.read(credential_uses).await.remove(0);
+    let mut expected = vec!["default".to_owned(), agent.agent.to_string()];
+    expected.sort();
+    assert_eq!((known.given_to, known.last_turn_at_ms), (expected, None));
+    hub.write(move |tx| note_turn(tx, &limits_of(tx.connection(), agent)?)).await.unwrap();
+    assert!(hub.read(credential_uses).await[0].last_turn_at_ms.is_some());
+
+    for from in [GivenTo::Everyone, GivenTo::Agent(agent.agent)] {
+        assert_eq!(names(&hub.read(move |c| limits_of(c, agent)).await), ["A"]);
+        let by_agent = Caller::Agent(agent);
+        let refused = hub.write(move |tx| take_back_credential(tx, by_agent, id, from)).await;
+        assert_eq!(refused.unwrap_err().code(), "user_only");
+        hub.write(move |tx| take_back_credential(tx, Caller::User, id, from)).await.unwrap();
+    }
+    assert_eq!(names(&hub.read(move |c| limits_of(c, agent)).await), [""; 0]);
 }

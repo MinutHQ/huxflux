@@ -19,7 +19,7 @@ use url::Url;
 use crate::{
     runner_adapters::{adapter, program_folder},
     runner_commands::{Setup, Tools},
-    runner_files::credentials,
+    runner_credentials::credentials,
     runner_systems::built_in,
     runner_terminals::SURROUNDINGS,
 };

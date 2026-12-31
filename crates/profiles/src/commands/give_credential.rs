@@ -3,7 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
-    profiles_credentials_store::{credential, give},
+    profiles_credentials_store::{credential, give, take_back},
     profiles_given::GivenTo,
 };
 
@@ -14,7 +14,20 @@ pub fn give_credential(tx: &mut Tx<'_>, caller: Caller, id: CredentialId, to: Gi
     if !give(tx.connection(), id, to)? {
         return Ok(());
     }
-    let data = serde_json::json!({ "id": id, "to": to.to_string() });
-    let (topic, kind) = ("profiles".into(), "credential.given");
-    tx.publish(NewEvent { topic, kind, actor: Some(caller.name()), data })
+    tell(tx, caller, "credential.given", id, to)
+}
+
+/// They can't use it from their next turn on, or at once in a sandbox. Those whose profile has it still can.
+pub fn take_back_credential(tx: &mut Tx<'_>, caller: Caller, id: CredentialId, from: GivenTo) -> Result<()> {
+    caller.require_user()?;
+    if take_back(tx.connection(), id, from)? {
+        tell(tx, caller, "credential.taken_back", id, from)
+    } else {
+        Ok(())
+    }
+}
+
+fn tell(tx: &mut Tx<'_>, caller: Caller, kind: &'static str, id: CredentialId, who: GivenTo) -> Result<()> {
+    let data = serde_json::json!({ "id": id, "who": who.to_string() });
+    tx.publish(NewEvent { topic: "profiles".into(), kind, actor: Some(caller.name()), data })
 }

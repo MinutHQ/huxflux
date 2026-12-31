@@ -1,7 +1,6 @@
 //! Moves files between this machine and the hub. Large ones continue where they were when a connection breaks.
 
 use std::{
-    collections::BTreeMap,
     io::{self, SeekFrom},
     path::{Path, PathBuf},
     time::Duration,
@@ -9,10 +8,7 @@ use std::{
 
 use huxflux_harness::{AttachedFile, Message};
 use huxflux_kernel::{CredentialId, Error, FileHash, FileHasher, Result, Token, TurnId, WorkspaceId};
-use huxflux_protocol::{
-    Attachment, CredentialHeader, FetchFile, Handover, Input, Limits, StartTurn, UsedCredential,
-};
-use huxflux_sandbox::Credential;
+use huxflux_protocol::{Attachment, CredentialHeader, FetchFile, Handover, Input, StartTurn};
 use reqwest::{
     Client, Method, RequestBuilder, Response, StatusCode,
     header::{CONTENT_RANGE, RANGE},
@@ -123,26 +119,6 @@ pub(crate) async fn share(setup: &Setup, folder: &Path, wanted: &FetchFile) -> R
     let (hash, size) = server(setup)?.upload(&mut File::open(&path).await?).await?;
     // The hub finds out the type itself.
     Ok(Attachment { hash, name, size, media_type: None })
-}
-
-/// The user's credentials that an agent uses. They are never saved here.
-pub(crate) async fn credentials(setup: &Setup, used: &[UsedCredential]) -> Result<Vec<Credential>> {
-    let mut credentials = Vec::new();
-    for UsedCredential { id, hosts, variables, .. } in used {
-        let CredentialHeader { name, value } = server(setup)?.credential(*id).await?;
-        credentials.push(Credential::new(hosts.clone(), variables.clone(), &name, &value)?);
-    }
-    Ok(credentials)
-}
-
-/// The secrets that an agent's programs read, by the name of their variable. They are never saved here.
-pub(crate) async fn readable(setup: &Setup, limits: &Limits) -> Result<BTreeMap<String, String>> {
-    let mut variables = BTreeMap::new();
-    for secret in &limits.readable {
-        let CredentialHeader { name, value } = server(setup)?.credential(secret.id).await?;
-        variables.insert(name, value);
-    }
-    Ok(variables)
 }
 
 pub(crate) fn server(setup: &Setup) -> Result<&FileServer> {
@@ -283,7 +259,7 @@ impl FileServer {
         Ok(answer.json().await?)
     }
 
-    async fn credential(&self, id: CredentialId) -> Result<CredentialHeader> {
+    pub(crate) async fn credential(&self, id: CredentialId) -> Result<CredentialHeader> {
         let mut attempts = Attempts::default();
         loop {
             match self.try_credential(id).await {

@@ -1,6 +1,7 @@
 //! Tasks, against a real database. The test plays the machines and agents.
 #![expect(clippy::unwrap_used, clippy::panic, reason = "a failed test should stop here")]
 
+mod accept_merged;
 mod assign_task;
 mod block_task;
 mod change_task;

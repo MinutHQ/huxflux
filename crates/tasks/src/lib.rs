@@ -1,6 +1,7 @@
 //! Tasks, their gates and the board.
 
 mod commands {
+    pub(crate) mod accept_merged;
     pub(crate) mod assign_task;
     pub(crate) mod block_task;
     pub(crate) mod change_task;
@@ -34,6 +35,7 @@ mod tasks_store;
 mod tasks_tools;
 
 pub use commands::{
+    accept_merged::accept_merged,
     assign_task::{MayStart, assign_task},
     block_task::block_task,
     change_task::change_task,

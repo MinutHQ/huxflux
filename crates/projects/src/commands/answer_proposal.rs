@@ -22,7 +22,7 @@ pub fn answer_proposal(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, answer: P
                 name: Some(name),
                 goal: Some(goal.clone()),
                 workers: Some(workers),
-                ..change.clone()
+                ..(*change).clone()
             };
             // Without a limit in the proposal there is none, also if there was one before.
             let approved = ProjectRecord { tokens, ..project.changed(&proposed) }.changed(&change);

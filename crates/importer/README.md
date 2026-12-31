@@ -30,7 +30,7 @@ Everything not listed as imported stays where it is.
 | `agents.pr` | Yes | As a pull request that the user linked. The hub then reads its state itself. |
 | `messages` | Yes | The whole history with thinking, times and senders. Tokens and durations are left out, except how full the session was. Files that were shown are named, and stay in `shared-files`. |
 | `tool_calls` | Yes | With input and output. Steps of helpers inside a conversation are left out, as their result is there. |
-| `tasks`, `task_dependencies`, `task_comments`, `task_agents` | Yes | Title, text, repository, order of work and comments. Done ones are done. Issue key, parent, status, priority, sprint, assignee and who worked on it go into the text. A task from Jira is a copy, so it isn't linked: connect Jira here for that. |
+| `tasks`, `task_dependencies`, `task_comments`, `task_agents` | Yes | Title, text, repository, order of work and comments. Done ones are done. Issue key, parent, status, priority, sprint, assignee and who worked on it go into the text. A task from Jira gets a link to its issue, if the earlier version knew the address. |
 | `file_changes` | No | Read again from the folder |
 | `terminal_lines`, `terminal_tabs` | No | Only for looking at |
 | `agent_ports` | No | Of programs that ended |
@@ -45,7 +45,7 @@ Everything not listed as imported stays where it is.
 
 | File | Imported | How, or why not |
 |---|---|---|
-| `settings.json` | In part | The default coding agent, if none is chosen here. The Jira token is a secret, so the preview says that it has to be entered again. Everything else has other choices here. |
+| `settings.json` | In part | The default coding agent, if none is chosen here. The address of Jira is used for the links of tasks. Its token stays behind, because agents use Jira's own tools here. Everything else has other choices here. |
 | `config.json`, `connection.json`, `proxy-auth.json` | No | Access of apps and of the relay. The preview says to pair and sign in again. |
 | `env` | No | Can hold keys. The preview says that it is there. |
 | `server.pid`, `server.port`, `*.log`, `huxflux.db.bak*`, `huxflux-server.sh` and the service of the system | No | Belong to the earlier program |

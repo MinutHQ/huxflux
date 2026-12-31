@@ -493,7 +493,7 @@ It moves when all of these are true:
 
 So the next host has to show whether it fits as it is.
 
-Issue trackers such as Jira and Linear follow the same pattern later, with a model of their own.
+Issue trackers have no model here. Agents use the trackers' own tools, see [tickets](./003-projects-and-terminology.md#tickets).
 
 ### Sandbox plugins
 

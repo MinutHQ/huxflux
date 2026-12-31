@@ -1,9 +1,12 @@
 use crate::support::{Team, User, hub, load, new_project, run, worker};
 use huxflux_agents::{reach, transcript};
-use huxflux_kernel::{ProjectId, Result};
+use huxflux_kernel::{LinkKind, ProjectId, Result};
 use huxflux_policy::{Action, Caller, Level, Preset, Scope, Subject, level_for};
 use huxflux_profiles::{Access, set_access};
-use huxflux_projects::{Attention, NewProject, ProjectLeader, ProjectState, create_project, projects};
+use huxflux_projects::{
+    Attention, NewProject, ProjectChange, ProjectLeader, ProjectState, change_project, create_project,
+    projects,
+};
 use huxflux_protocol::Isolation;
 use huxflux_testkit::Hub;
 use huxflux_tools::{Role, members, role};
@@ -88,4 +91,22 @@ async fn a_leader_hears_little_more_than_the_goal() {
         let heard = entries.last().unwrap().content["text"].as_str().unwrap();
         assert!(heard.contains(goal) && heard.len() - goal.len() < 600, "{} letters: {heard}", heard.len());
     }
+}
+
+#[tokio::test]
+async fn a_project_knows_the_ticket_that_it_is_about() {
+    let ticket = "https://linear.app/acme/issue/WEB-1/dark-mode";
+    let team = Team::with(|new| NewProject { goal: format!("Finish {ticket}"), ..new }).await;
+    let link = async || team.load().await.link.map(|link| (link.kind, link.id));
+    assert_eq!(link().await, Some((LinkKind::Linear, Some("WEB-1".into()))));
+    let id = team.id;
+    let change = async |link: &str| {
+        let change = ProjectChange { link: Some(link.into()), ..ProjectChange::default() };
+        run(&team.hub, move |tx| change_project(tx, User, id, &change)).await
+    };
+    change("https://example.com/").await.unwrap();
+    assert_eq!(link().await, Some((LinkKind::Other, None)));
+    change("").await.unwrap();
+    assert_eq!(link().await, None);
+    assert_eq!(change("file:///etc").await, Err("invalid_link"));
 }

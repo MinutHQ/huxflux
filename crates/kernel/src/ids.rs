@@ -100,8 +100,6 @@ ids! {
     RepositoryId = "rep";
     WorkspaceId = "wsp";
     TaskId = "tsk";
-    /// A connection to an issue tracker.
-    TrackerId = "trk";
     /// Something that an agent made for people to look at.
     ArtifactId = "art";
     /// A remark on a task or an artifact.

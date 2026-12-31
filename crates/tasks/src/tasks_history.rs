@@ -9,7 +9,7 @@ use crate::tasks_model::Fields;
 const CHOICE: &str = "choice";
 
 /// The user can undo changes to these. For the others there are commands, such as reopening.
-const CONTENT: [&str; 6] = ["title", "text", "repository", CHOICE, "depends_on", "gates"];
+const CONTENT: [&str; 7] = ["title", "text", "link", "repository", CHOICE, "depends_on", "gates"];
 
 /// Only what differs, as it was and as it is.
 pub(crate) fn difference(
@@ -54,6 +54,7 @@ mod tests {
         Fields {
             title: title.into(),
             text: text.into(),
+            link: None,
             repository: None,
             choice: None,
             depends_on: BTreeSet::new(),

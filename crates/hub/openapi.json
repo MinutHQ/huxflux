@@ -2652,46 +2652,6 @@
         }
       }
     },
-    "/v1/issues": {
-      "post": {
-        "tags": [
-          "trackers"
-        ],
-        "summary": "Make a task from an issue, or link it to one. Returns the task. Its `issue` says how reading it went.",
-        "operationId": "add",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewIssue"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Created_TaskId"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/kinds": {
       "get": {
         "tags": [
@@ -5009,7 +4969,7 @@
         "tags": [
           "tasks"
         ],
-        "summary": "Undo a change to the title, text, repository, dependencies or gates of a task.",
+        "summary": "Undo a change to the title, text, link, repository, dependencies or gates of a task.",
         "operationId": "undo",
         "parameters": [
           {
@@ -5366,70 +5326,6 @@
         }
       }
     },
-    "/v1/tasks/{id}/go-on": {
-      "post": {
-        "tags": [
-          "tasks"
-        ],
-        "summary": "Let the worker go on, although the issue of its task is done, closed or deleted.",
-        "operationId": "go_on",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/TaskId"
-            }
-          }
-        ],
-        "responses": {
-          "204": {},
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/tasks/{id}/issue": {
-      "delete": {
-        "tags": [
-          "trackers"
-        ],
-        "summary": "Separate a task from its issue. Both stay as they are.",
-        "operationId": "unlink",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/TaskId"
-            }
-          }
-        ],
-        "responses": {
-          "204": {},
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/tasks/{id}/order": {
       "post": {
         "tags": [
@@ -5541,178 +5437,6 @@
           },
           "required": true
         },
-        "responses": {
-          "204": {},
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/trackers": {
-      "get": {
-        "tags": [
-          "trackers"
-        ],
-        "summary": "Get the issue trackers that can be connected, and those that are.",
-        "operationId": "overview",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Snapshot_TrackerOverview"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "trackers"
-        ],
-        "summary": "Connect an issue tracker. Issues that match a filter become tasks, and both stay in step.",
-        "operationId": "connect",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewTracker"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Created_TrackerId"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/trackers/{id}": {
-      "post": {
-        "tags": [
-          "trackers"
-        ],
-        "summary": "Change the key, the filters or what is sent.",
-        "operationId": "change",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/TrackerId"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrackerChange"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {},
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "trackers"
-        ],
-        "summary": "Forget an issue tracker and its key. Tasks and issues stay as they are.",
-        "operationId": "disconnect",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/TrackerId"
-            }
-          }
-        ],
-        "responses": {
-          "204": {},
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/trackers/{id}/refresh": {
-      "post": {
-        "tags": [
-          "trackers"
-        ],
-        "summary": "Ask an issue tracker for news now, and try again what failed.",
-        "operationId": "refresh",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/TrackerId"
-            }
-          }
-        ],
         "responses": {
           "204": {},
           "default": {
@@ -7838,8 +7562,7 @@
           "worker_stopped",
           "worker_gone",
           "never_ready",
-          "repository",
-          "issue_over"
+          "repository"
         ]
       },
       "Blocked": {
@@ -8721,19 +8444,6 @@
           }
         }
       },
-      "Created_TrackerId": {
-        "type": "object",
-        "description": "The ID of what a command made.",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^trk_[0-9a-f]{32}$"
-          }
-        }
-      },
       "Credential": {
         "allOf": [
           {
@@ -9576,77 +9286,6 @@
           }
         }
       },
-      "IssueFilter": {
-        "type": "object",
-        "description": "Which issues become tasks. All that is given has to match.",
-        "properties": {
-          "assigned_to_me": {
-            "type": "boolean",
-            "description": "Only those assigned to the person that the key belongs to."
-          },
-          "into": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ProjectId",
-                "description": "The project in Huxflux that gets the tasks."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "project": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The name or key of a project or team in the issue tracker."
-          },
-          "repository": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RepositoryId",
-                "description": "Where the work on these belongs. Without one, the hub looks for the right one."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        }
-      },
-      "IssueSends": {
-        "type": "object",
-        "description": "What the hub writes to the issue tracker. Reading always goes on.",
-        "properties": {
-          "agent_comments": {
-            "type": "boolean",
-            "description": "What agents write about it.",
-            "default": false
-          },
-          "comments": {
-            "type": "boolean",
-            "description": "What the user writes about the task.",
-            "default": true
-          },
-          "result": {
-            "type": "boolean",
-            "description": "A comment with the pull requests when the task is done.",
-            "default": true
-          },
-          "state": {
-            "type": "boolean",
-            "description": "Move the issue when the task moves.",
-            "default": true
-          }
-        }
-      },
       "Key": {
         "type": "object",
         "required": [
@@ -9849,6 +9488,38 @@
             "minimum": 0
           }
         }
+      },
+      "Link": {
+        "type": "object",
+        "required": [
+          "url",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Of the ticket, such as `ABC-123` or `#45`. Missing if it doesn't look like a link to one."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LinkKind"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "LinkKind": {
+        "type": "string",
+        "description": "Where it leads, so that apps can choose an icon.",
+        "enum": [
+          "linear",
+          "jira",
+          "github",
+          "other"
+        ]
       },
       "ListedProcess": {
         "allOf": [
@@ -10939,62 +10610,6 @@
           }
         }
       },
-      "NewIssue": {
-        "type": "object",
-        "required": [
-          "issue"
-        ],
-        "properties": {
-          "issue": {
-            "type": "string",
-            "description": "The address of the issue, or its key, such as `WEB-12`."
-          },
-          "project": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ProjectId",
-                "description": "For a new task."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "repository": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RepositoryId",
-                "description": "For a new task. Without one, the hub looks for the right one."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "task": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/TaskId",
-                "description": "Links this task and keeps its title and text. Without one, a task is created from the issue."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "tracker": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/TrackerId",
-                "description": "Needed for a key if several trackers are connected."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        }
-      },
       "NewLeader": {
         "type": "object",
         "required": [
@@ -11159,6 +10774,13 @@
           "leader": {
             "$ref": "#/components/schemas/ProjectLeader"
           },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as its ticket. Without one, the first link to a ticket in the goal counts. Empty for none."
+          },
           "name": {
             "type": "string"
           },
@@ -11284,6 +10906,13 @@
             },
             "description": "Only the user can choose these, because they run outside the agent's reach.\nWithout any, those of the project count. Without those too, the user reviews the work."
           },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as its ticket. Without one, the first link to a ticket in the title or text counts. Empty for none."
+          },
           "project": {
             "oneOf": [
               {
@@ -11325,63 +10954,6 @@
           },
           "size": {
             "$ref": "#/components/schemas/TerminalSize"
-          }
-        }
-      },
-      "NewTracker": {
-        "type": "object",
-        "required": [
-          "tracker",
-          "key"
-        ],
-        "properties": {
-          "account": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Only if the tracker needs one, such as an email address."
-          },
-          "address": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Only if the tracker needs one, such as `https://acme.example.com`."
-          },
-          "filters": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/IssueFilter"
-            }
-          },
-          "key": {
-            "$ref": "#/components/schemas/ApiKey",
-            "description": "Never returned."
-          },
-          "sends": {
-            "$ref": "#/components/schemas/IssueSends"
-          },
-          "states": {
-            "type": "object",
-            "description": "The name of the state to use for each, such as `{\"done\": \"In review\"}`. Others are found by their kind.",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "propertyNames": {
-              "type": "string",
-              "description": "What a task and its issue both have, whatever the tracker calls it.",
-              "enum": [
-                "open",
-                "started",
-                "done",
-                "closed"
-              ]
-            }
-          },
-          "tracker": {
-            "type": "string",
-            "description": "The `id` of one of the trackers that the hub knows."
           }
         }
       },
@@ -12541,16 +12113,6 @@
         "type": "string",
         "pattern": "^prf_[0-9a-f]{32}$"
       },
-      "Progress": {
-        "type": "string",
-        "description": "What a task and its issue both have, whatever the tracker calls it.",
-        "enum": [
-          "open",
-          "started",
-          "done",
-          "closed"
-        ]
-      },
       "Project": {
         "type": "object",
         "description": "Why the user should look at a project.",
@@ -12619,6 +12181,17 @@
               "$ref": "#/components/schemas/ProjectLine"
             },
             "description": "Where finished work comes together, one per repository."
+          },
+          "link": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Link",
+                "description": "Its ticket or another page that it is about."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "merges": {
             "type": "array",
@@ -12741,6 +12314,13 @@
               "string",
               "null"
             ]
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Empty to remove it."
           },
           "name": {
             "type": [
@@ -15964,6 +15544,17 @@
                 },
                 "description": "Where finished work comes together, one per repository."
               },
+              "link": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Link",
+                    "description": "Its ticket or another page that it is about."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "merges": {
                 "type": "array",
                 "items": {
@@ -16373,44 +15964,6 @@
                 }
               }
             ]
-          },
-          "seq": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The number of the newest event that `data` includes.",
-            "minimum": 0
-          }
-        }
-      },
-      "Snapshot_TrackerOverview": {
-        "type": "object",
-        "description": "Follow the events after `seq` to keep `data` up to date.",
-        "required": [
-          "seq",
-          "data"
-        ],
-        "properties": {
-          "data": {
-            "type": "object",
-            "required": [
-              "trackers",
-              "connections"
-            ],
-            "properties": {
-              "connections": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/TrackerConnection"
-                }
-              },
-              "trackers": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/TrackerInfo"
-                },
-                "description": "Those that can be connected."
-              }
-            }
           },
           "seq": {
             "type": "integer",
@@ -17663,6 +17216,17 @@
                   },
                   "description": "Where finished work comes together, one per repository."
                 },
+                "link": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Link",
+                      "description": "Its ticket or another page that it is about."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "merges": {
                   "type": "array",
                   "items": {
@@ -18113,11 +17677,11 @@
                 "id": {
                   "$ref": "#/components/schemas/TaskId"
                 },
-                "issue": {
+                "link": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/TaskIssue",
-                      "description": "The issue it belongs to in an issue tracker."
+                      "$ref": "#/components/schemas/Link",
+                      "description": "Its ticket or another page that it is about."
                     },
                     {
                       "type": "null"
@@ -18701,11 +18265,11 @@
           "id": {
             "$ref": "#/components/schemas/TaskId"
           },
-          "issue": {
+          "link": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/TaskIssue",
-                "description": "The issue it belongs to in an issue tracker."
+                "$ref": "#/components/schemas/Link",
+                "description": "Its ticket or another page that it is about."
               },
               {
                 "type": "null"
@@ -18810,6 +18374,13 @@
             },
             "description": "Replaces the whole list. A check that is running goes on with the old one."
           },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Empty to remove it."
+          },
           "repository": {
             "oneOf": [
               {
@@ -18906,82 +18477,6 @@
       "TaskId": {
         "type": "string",
         "pattern": "^tsk_[0-9a-f]{32}$"
-      },
-      "TaskIssue": {
-        "type": "object",
-        "required": [
-          "key",
-          "labels",
-          "is_linked",
-          "wrote_text",
-          "is_gone",
-          "goes_on"
-        ],
-        "properties": {
-          "goes_on": {
-            "type": "boolean",
-            "description": "The user wants the work to go on, although the issue is over."
-          },
-          "is_gone": {
-            "type": "boolean",
-            "description": "It was deleted, or can't be seen any more."
-          },
-          "is_linked": {
-            "type": "boolean",
-            "description": "Changes go both ways. Otherwise this is how it was when the link was removed."
-          },
-          "key": {
-            "type": "string",
-            "description": "Such as `WEB-12`."
-          },
-          "labels": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "priority": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "problem": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Why the last change couldn't be exchanged."
-          },
-          "progress": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Progress"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "state": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "What the tracker calls its state."
-          },
-          "url": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Missing until the tracker was asked."
-          },
-          "wrote_text": {
-            "type": "boolean",
-            "description": "The task's title and text are from the tracker, so anyone who can write there may have written them."
-          }
-        }
       },
       "TaskState": {
         "type": "string",
@@ -19236,221 +18731,6 @@
           "end",
           "cancel"
         ]
-      },
-      "TrackerChange": {
-        "type": "object",
-        "description": "What is missing stays as it is.",
-        "properties": {
-          "filters": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/IssueFilter"
-            },
-            "description": "Replaces the whole list."
-          },
-          "key": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ApiKey"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "sends": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/IssueSends"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "states": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "Replaces all of them.",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "propertyNames": {
-              "type": "string",
-              "description": "What a task and its issue both have, whatever the tracker calls it.",
-              "enum": [
-                "open",
-                "started",
-                "done",
-                "closed"
-              ]
-            }
-          }
-        }
-      },
-      "TrackerConnection": {
-        "type": "object",
-        "description": "An issue tracker that the user connected. Never has the key.",
-        "required": [
-          "id",
-          "tracker",
-          "filters",
-          "sends",
-          "states"
-        ],
-        "properties": {
-          "account": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "address": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "filter_problem": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/TrackerTrouble",
-                "description": "Why issues that match the filters can't be found."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "filters": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/IssueFilter"
-            }
-          },
-          "id": {
-            "$ref": "#/components/schemas/TrackerId"
-          },
-          "person": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Who the key belongs to. Missing until the tracker was asked."
-          },
-          "problem": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/TrackerTrouble"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "sends": {
-            "$ref": "#/components/schemas/IssueSends"
-          },
-          "states": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "propertyNames": {
-              "type": "string",
-              "description": "What a task and its issue both have, whatever the tracker calls it.",
-              "enum": [
-                "open",
-                "started",
-                "done",
-                "closed"
-              ]
-            }
-          },
-          "tracker": {
-            "type": "string"
-          },
-          "waits_until_ms": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "description": "Nothing is asked before this."
-          }
-        }
-      },
-      "TrackerId": {
-        "type": "string",
-        "pattern": "^trk_[0-9a-f]{32}$"
-      },
-      "TrackerInfo": {
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "needs_address",
-          "needs_account"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "needs_account": {
-            "type": "boolean",
-            "description": "The key works only together with the name of its account, such as an email address."
-          },
-          "needs_address": {
-            "type": "boolean",
-            "description": "Every customer has an address of its own."
-          }
-        }
-      },
-      "TrackerOverview": {
-        "type": "object",
-        "required": [
-          "trackers",
-          "connections"
-        ],
-        "properties": {
-          "connections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrackerConnection"
-            }
-          },
-          "trackers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrackerInfo"
-            },
-            "description": "Those that can be connected."
-          }
-        }
-      },
-      "TrackerTrouble": {
-        "type": "object",
-        "description": "Something that keeps the hub from asking a tracker.",
-        "required": [
-          "code",
-          "message"
-        ],
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
       },
       "TurnId": {
         "type": "string",

@@ -1,5 +1,5 @@
 use huxflux_agents::{busy_workers, choices, is_active, tokens_of_project};
-use huxflux_kernel::{ProjectId, Result};
+use huxflux_kernel::{Link, ProjectId, Result};
 use huxflux_tasks::project_gates;
 use huxflux_tools::members;
 use huxflux_workspaces::project_lines;
@@ -54,6 +54,7 @@ fn describe(connection: &Connection, record: ProjectRecord) -> Result<Project> {
         id: record.id,
         name: record.name,
         goal: record.goal,
+        link: record.link.map(Link::to),
         state: record.state,
         leader: record.leader,
         workers: record.workers,

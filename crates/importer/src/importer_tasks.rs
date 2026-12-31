@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use huxflux_kernel::Link;
+
 use crate::{importer_model::Odd, importer_plan::name_of};
 
 /// In bytes, as in the rule for tasks.
@@ -35,6 +37,7 @@ pub(crate) struct PlannedTask {
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) text: String,
+    pub(crate) link: Option<String>,
     pub(crate) repository: Option<String>,
     pub(crate) is_done: bool,
     /// Only those that come before it.
@@ -44,7 +47,12 @@ pub(crate) struct PlannedTask {
 }
 
 /// Each one comes after those that it depends on.
-pub(crate) fn planned_tasks(tasks: &[EarlierTask], odd: &mut Vec<Odd>) -> Vec<PlannedTask> {
+/// `tickets` is the address of the site that their keys belong to.
+pub(crate) fn planned_tasks(
+    tasks: &[EarlierTask],
+    tickets: Option<&str>,
+    odd: &mut Vec<Odd>,
+) -> Vec<PlannedTask> {
     let titles: BTreeMap<_, _> = tasks.iter().map(|task| (task.id.as_str(), task.title.as_str())).collect();
     let mut done: BTreeSet<&str> = BTreeSet::new();
     let mut planned = Vec::new();
@@ -61,12 +69,23 @@ pub(crate) fn planned_tasks(tasks: &[EarlierTask], odd: &mut Vec<Odd>) -> Vec<Pl
             odd.extend(now.iter().map(|task| Odd::new(name_of(&task.title), problem)));
         }
         for task in now {
-            planned.push(planned_task(task, &titles, &done));
+            let link = ticket(task).zip(tickets).and_then(|(key, site)| ticket_link(site, key));
+            planned.push(PlannedTask { link, ..planned_task(task, &titles, &done) });
             done.insert(&task.id);
         }
         left = later;
     }
     planned
+}
+
+fn ticket(task: &EarlierTask) -> Option<&str> {
+    task.details.get("jira_key").and_then(Option::as_deref)
+}
+
+/// Nothing if it can't be opened. The key is in the text as well.
+fn ticket_link(site: &str, key: &str) -> Option<String> {
+    let link = Link::check(&format!("{}/browse/{key}", site.trim().trim_end_matches('/'))).ok()?;
+    (link.id.as_deref() == Some(key)).then_some(link.url)
 }
 
 fn planned_task(task: &EarlierTask, titles: &BTreeMap<&str, &str>, done: &BTreeSet<&str>) -> PlannedTask {
@@ -79,7 +98,7 @@ fn planned_task(task: &EarlierTask, titles: &BTreeMap<&str, &str>, done: &BTreeS
     let workers = (!task.workers.is_empty()).then(|| task.workers.join(", "));
     let lines = [
         shown("Title", Some(task.title.trim()).filter(|title| title.chars().count() > name.chars().count())),
-        shown("Issue", detail("jira_key")),
+        shown("Issue", ticket(task)),
         shown("Part of", parent.copied()),
         shown("Status", Some(status).filter(|status| !matches!(*status, "backlog" | "done"))),
         shown("Priority", detail("priority")),
@@ -102,6 +121,7 @@ fn planned_task(task: &EarlierTask, titles: &BTreeMap<&str, &str>, done: &BTreeS
         id: task.id.clone(),
         name,
         text: shortened(text.trim(), LONGEST_TEXT).to_owned(),
+        link: None,
         repository: task.repository.clone(),
         is_done,
         depends_on: others.cloned().collect(),
@@ -126,7 +146,7 @@ mod tests {
     fn tasks_come_after_what_they_depend_on() {
         let mut odd = Vec::new();
         let tasks = [task("a", &["b", "gone"]), task("b", &["c"]), task("c", &[])];
-        let planned = planned_tasks(&tasks, &mut odd);
+        let planned = planned_tasks(&tasks, None, &mut odd);
         let order: Vec<_> = planned.iter().map(|one| (one.id.as_str(), one.depends_on.join(","))).collect();
         assert_eq!(order, [("c", String::new()), ("b", "c".into()), ("a", "b".into())]);
         assert_eq!(odd, []);
@@ -135,7 +155,8 @@ mod tests {
     #[test]
     fn a_circle_is_opened_and_told() {
         let mut odd = Vec::new();
-        let planned = planned_tasks(&[task("a", &["b"]), task("b", &["a"]), task("s", &["s"])], &mut odd);
+        let planned =
+            planned_tasks(&[task("a", &["b"]), task("b", &["a"]), task("s", &["s"])], None, &mut odd);
         assert_eq!(planned.len(), 3);
         let dependent: Vec<_> = planned.iter().filter(|one| !one.depends_on.is_empty()).collect();
         assert_eq!((dependent.len(), dependent[0].id.as_str()), (1, "b"));
@@ -156,12 +177,21 @@ mod tests {
             ],
             ..task("b", &[])
         };
-        let planned = planned_tasks(&[task("a", &[]), child], &mut Vec::new());
+        let planned = planned_tasks(&[task("a", &[]), child], Some("https://acme.example/"), &mut Vec::new());
         let expected = "Do it.\n\nFrom before:\n- Issue: APP-1\n- Part of: A\n- Status: in-review\n\
                         - Priority: High\n- Worked on by: Fix login";
         assert_eq!(planned[1].text, expected);
-        assert_eq!(planned[0].text, "");
+        assert_eq!(planned[1].link.as_deref(), Some("https://acme.example/browse/APP-1"));
+        assert_eq!((planned[0].text.as_str(), &planned[0].link), ("", &None));
         assert_eq!(planned[1].notes, [(None, "2025-01-02: ok".into()), (Some("Bot".into()), "hi".into())]);
+    }
+
+    #[test]
+    fn a_ticket_becomes_a_link_only_if_it_can_be_opened() {
+        assert_eq!(ticket_link("https://a.example//", "AB-1").unwrap(), "https://a.example/browse/AB-1");
+        for (site, key) in [("", "AB-1"), ("javascript:x", "AB-1"), ("https://a.example", "AB 1?x=")] {
+            assert_eq!(ticket_link(site, key), None, "{site} {key}");
+        }
     }
 
     #[test]
@@ -169,7 +199,7 @@ mod tests {
         let details = BTreeMap::from([("status", Some("done".into()))]);
         let text = "å".repeat(LONGEST_TEXT);
         let done = EarlierTask { details, text, title: "x".repeat(200), ..task("b", &["a"]) };
-        let planned = planned_tasks(&[task("a", &[]), done], &mut Vec::new());
+        let planned = planned_tasks(&[task("a", &[]), done], None, &mut Vec::new());
         assert!(planned[1].is_done && planned[1].depends_on.is_empty());
         assert!(planned[1].text.len() <= LONGEST_TEXT && planned[1].text.contains("- Title: xxx"));
     }

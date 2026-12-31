@@ -15,12 +15,11 @@ const MAY_NAME_PRODUCTS: &[&str] = &[
     "crates/github/",
     "crates/hub/src/hub_code_hosts.rs",
     "crates/hub/src/hub_deciders.rs",
-    "crates/hub/src/hub_trackers.rs",
     // The earlier version knew nothing else.
     "crates/importer/",
     "crates/jev/",
-    "crates/jira/",
-    "crates/linear/",
+    // Apps choose an icon by it.
+    "crates/kernel/src/link.rs",
     // Addresses of repositories can end in the name of a system.
     "crates/placement/src/placement_facts.rs",
     "crates/runner/src/runner_systems.rs",

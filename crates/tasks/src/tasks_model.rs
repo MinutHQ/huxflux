@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use huxflux_agents::Activity;
 use huxflux_artifacts::kind_named;
 use huxflux_kernel::{
-    AgentId, ChangeId, CommentId, Error, MachineId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId,
-    check_name,
+    AgentId, ChangeId, CommentId, Error, Link, MachineId, ProjectId, RepositoryId, Result, TaskId,
+    WorkspaceId, check_name,
 };
 use huxflux_profiles::Access;
 use huxflux_protocol::CommandGate;
@@ -16,7 +16,6 @@ use crate::{
     tasks_attention::Attention,
     tasks_checks::Check,
     tasks_choice::RepositoryChoice,
-    tasks_issue::TaskIssue,
     tasks_state::{Stage, TaskState},
 };
 
@@ -90,6 +89,8 @@ pub struct Blocked {
 pub(crate) struct Fields {
     pub(crate) title: String,
     pub(crate) text: String,
+    #[serde(default)]
+    pub(crate) link: Option<String>,
     pub(crate) repository: Option<RepositoryId>,
     #[serde(default)]
     pub(crate) choice: Option<RepositoryChoice>,
@@ -107,7 +108,6 @@ pub(crate) struct TaskRecord {
     pub(crate) project: Option<ProjectId>,
     pub(crate) created_by: String,
     pub(crate) created_at_ms: i64,
-    pub(crate) issue: Option<TaskIssue>,
     pub(crate) fields: Fields,
 }
 
@@ -117,6 +117,8 @@ pub struct NewTask {
     /// Everything the worker needs to know. It gets the title and this as its first message.
     #[serde(default)]
     pub text: String,
+    /// Such as its ticket. Without one, the first link to a ticket in the title or text counts. Empty for none.
+    pub link: Option<String>,
     pub project: Option<ProjectId>,
     /// Where a new worker for this task works. Without one, it gets an empty folder.
     pub repository: Option<RepositoryId>,
@@ -137,6 +139,8 @@ pub struct NewTask {
 pub struct TaskChange {
     pub title: Option<String>,
     pub text: Option<String>,
+    /// Empty to remove it.
+    pub link: Option<String>,
     /// While a worker is on it, only the user can change it, and only before there are changes.
     pub repository: Option<RepositoryId>,
     /// Replaces the whole list.
@@ -192,8 +196,8 @@ pub struct Task {
     pub repository: Option<RepositoryId>,
     /// How it was chosen, or why it wasn't yet.
     pub repository_choice: Option<RepositoryChoice>,
-    /// The issue it belongs to in an issue tracker.
-    pub issue: Option<TaskIssue>,
+    /// Its ticket or another page that it is about.
+    pub link: Option<Link>,
     pub state: TaskState,
     pub blocked: Option<Blocked>,
     pub needs_attention: Option<Attention>,
@@ -212,8 +216,8 @@ pub struct Task {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Comment {
     pub id: CommentId,
-    /// `user`, `hub`, an agent, or `issue:` and the name of someone who wrote in the issue tracker.
-    /// After `earlier:`, it is a name in the earlier version.
+    /// `user`, `hub` or an agent. After `earlier:`, it is a name in the earlier version, and after `issue:`,
+    /// someone wrote it in an issue tracker.
     pub author: String,
     pub text: String,
     pub created_at_ms: i64,

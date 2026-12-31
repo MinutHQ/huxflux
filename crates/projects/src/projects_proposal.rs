@@ -35,7 +35,7 @@ pub struct PlannedUse {
 #[serde(tag = "answer", rename_all = "snake_case")]
 pub enum ProposalAnswer {
     /// As proposed, except for what is given here.
-    Approve(ProjectChange),
+    Approve(Box<ProjectChange>),
     /// Everything stays as it is. The leader gets the comment.
     Decline { comment: Option<String> },
 }

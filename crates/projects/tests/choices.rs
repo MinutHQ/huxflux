@@ -198,7 +198,9 @@ async fn a_proposal_shows_what_workers_are_meant_to_run_on() {
     let id = proposed.id;
     let limits = Choices { allowed: Some(vec![allowed("codex", None)]), ..Choices::default() };
     let change = ProjectChange { choices: Some(limits.clone()), ..ProjectChange::default() };
-    run(&team.hub, move |tx| answer_proposal(tx, User, id, ProposalAnswer::Approve(change))).await.unwrap();
+    run(&team.hub, move |tx| answer_proposal(tx, User, id, ProposalAnswer::Approve(change.into())))
+        .await
+        .unwrap();
     assert_eq!(load(&team.hub, id).await.choices, limits);
     let small = json!({ "message": "Hi" });
     assert_eq!(call(&team.hub, helper, "start_worker", small).await, "harness_not_allowed");

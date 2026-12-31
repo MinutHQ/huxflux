@@ -78,6 +78,7 @@ fn project_row(row: &Row<'_>) -> rusqlite::Result<ProjectRecord> {
         id: id(row, "id")?,
         name: row.get("name")?,
         goal: row.get("goal")?,
+        link: row.get("link")?,
         state: one_of(&row.get::<_, String>("state")?, &ProjectState::ALL, ProjectState::as_str)?,
         leader: id(row, "leader")?,
         workers: row.get("workers")?,
@@ -115,11 +116,11 @@ pub(crate) fn save_project(connection: &Connection, project: &ProjectRecord) -> 
     connection
         .prepare_cached(
             "INSERT INTO projects (id, name, goal, state, leader, workers, tokens, preset, proposal, warned,
-                 created_by, created_at_ms, proposed_at_ms, reached_at_ms, reached_seen)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+                 created_by, created_at_ms, proposed_at_ms, reached_at_ms, reached_seen, link)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
              ON CONFLICT (id) DO UPDATE SET name = ?2, goal = ?3, state = ?4, leader = ?5, workers = ?6,
                  tokens = ?7, preset = ?8, proposal = ?9, warned = ?10, proposed_at_ms = ?13,
-                 reached_at_ms = ?14, reached_seen = ?15",
+                 reached_at_ms = ?14, reached_seen = ?15, link = ?16",
         )?
         .execute(params![
             project.id.to_string(),
@@ -137,6 +138,7 @@ pub(crate) fn save_project(connection: &Connection, project: &ProjectRecord) -> 
             project.proposed_at_ms,
             project.reached.map(|reached| reached.at_ms),
             project.reached.is_some_and(|reached| reached.is_seen),
+            project.link,
         ])?;
     Ok(())
 }

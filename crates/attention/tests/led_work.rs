@@ -3,8 +3,8 @@ use huxflux_agents::Choices;
 use huxflux_attention::Kind;
 use huxflux_policy::{Attempted, Caller, Subject};
 use huxflux_projects::{
-    NewProject, ProjectChange, ProjectLeader, ProjectState, Proposal, ProposalAnswer, answer_proposal,
-    create_project, move_project, start_project,
+    NewProject, ProjectLeader, ProjectState, Proposal, ProposalAnswer, answer_proposal, create_project,
+    move_project, start_project,
 };
 use huxflux_protocol::{TURN_TOKENS, TokenUse, TurnTokens};
 use huxflux_workspaces::remove_workspace;
@@ -28,7 +28,7 @@ async fn a_project_is_listed_while_it_needs_the_user() {
     assert_eq!(world.listed().await, one(Kind::Proposal, "Dark mode", "Its leader waits for your answer."));
     let need = world.needs().await.remove(0);
     assert_eq!((need.project, need.answer_at), (Some(id), Some(format!("/v1/projects/{id}/proposal"))));
-    let approve = ProposalAnswer::Approve(ProjectChange::default());
+    let approve = ProposalAnswer::Approve(Box::default());
     world.run(move |tx| answer_proposal(tx, User, id, approve)).await;
     assert_eq!(world.needs().await, []);
 
@@ -48,6 +48,7 @@ async fn a_project_that_is_done_waits_for_the_user_to_look() {
     let new = NewProject {
         name: "Dark mode".into(),
         goal: "Everywhere".into(),
+        link: None,
         leader: ProjectLeader::Agent { agent: ann },
         workers: Some(1),
         tokens: None,

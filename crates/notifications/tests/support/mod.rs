@@ -50,7 +50,6 @@ impl World {
             huxflux_pulls::MIGRATIONS,
             huxflux_artifacts::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
-            huxflux_trackers::MIGRATIONS,
             huxflux_projects::MIGRATIONS,
             huxflux_notifications::MIGRATIONS,
         ];

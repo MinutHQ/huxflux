@@ -871,7 +871,6 @@ dependencies = [
  "huxflux-tasks",
  "huxflux-testkit",
  "huxflux-tools",
- "huxflux-trackers",
  "huxflux-web",
  "huxflux-workspaces",
  "rusqlite",
@@ -1138,9 +1137,7 @@ dependencies = [
  "huxflux-hostkit",
  "huxflux-importer",
  "huxflux-jev",
- "huxflux-jira",
  "huxflux-kernel",
- "huxflux-linear",
  "huxflux-machines",
  "huxflux-notifications",
  "huxflux-placement",
@@ -1158,8 +1155,6 @@ dependencies = [
  "huxflux-tasks",
  "huxflux-testkit",
  "huxflux-tools",
- "huxflux-trackerkit",
- "huxflux-trackers",
  "huxflux-tunnel",
  "huxflux-usage",
  "huxflux-web",
@@ -1246,24 +1241,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "huxflux-jira"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "huxflux-kernel",
- "huxflux-store",
- "huxflux-tasks",
- "huxflux-trackerkit",
- "huxflux-trackers",
- "jiff",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "url",
-]
-
-[[package]]
 name = "huxflux-kernel"
 version = "0.0.0"
 dependencies = [
@@ -1279,24 +1256,6 @@ dependencies = [
  "url",
  "utoipa",
  "uuid",
-]
-
-[[package]]
-name = "huxflux-linear"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "huxflux-kernel",
- "huxflux-store",
- "huxflux-tasks",
- "huxflux-trackerkit",
- "huxflux-trackers",
- "jiff",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "url",
 ]
 
 [[package]]
@@ -1361,7 +1320,6 @@ dependencies = [
  "huxflux-tasks",
  "huxflux-testkit",
  "huxflux-tools",
- "huxflux-trackers",
  "huxflux-web",
  "huxflux-workspaces",
  "jiff",
@@ -1836,6 +1794,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "utoipa",
  "utoipa-axum",
@@ -1895,56 +1854,6 @@ dependencies = [
  "tokio",
  "tracing",
  "utoipa",
-]
-
-[[package]]
-name = "huxflux-trackerkit"
-version = "0.0.0"
-dependencies = [
- "axum",
- "huxflux-store",
- "huxflux-tasks",
- "huxflux-trackers",
- "serde_json",
- "tokio",
- "url",
-]
-
-[[package]]
-name = "huxflux-trackers"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "axum",
- "huxflux-access",
- "huxflux-agents",
- "huxflux-artifacts",
- "huxflux-files",
- "huxflux-kernel",
- "huxflux-machines",
- "huxflux-policy",
- "huxflux-profiles",
- "huxflux-protocol",
- "huxflux-pulls",
- "huxflux-sandboxes",
- "huxflux-store",
- "huxflux-tasks",
- "huxflux-testkit",
- "huxflux-tools",
- "huxflux-web",
- "huxflux-workspaces",
- "jiff",
- "reqwest",
- "rusqlite",
- "serde",
- "serde_json",
- "tokio",
- "tokio-util",
- "tracing",
- "url",
- "utoipa",
- "utoipa-axum",
 ]
 
 [[package]]

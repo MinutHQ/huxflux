@@ -27,7 +27,6 @@ use crate::{
     },
     tasks_choice::{RepositoryChoice, RepositoryOption},
     tasks_flow::{find, who},
-    tasks_issue::{FROM_ISSUE, content, quoted},
     tasks_model::{Assignee, NewTask, NewWorker, Task, TaskChange, task_not_found},
     tasks_queries::{asking, describe, task},
     tasks_store,
@@ -71,6 +70,7 @@ struct Saved {
     task: Option<u32>,
     title: Option<String>,
     text: Option<String>,
+    link: Option<String>,
     after: Option<Vec<u32>>,
     before: Option<u32>,
     state: Option<Move>,
@@ -179,8 +179,8 @@ fn line(connection: &Connection, task: &Task, own: bool) -> Result<String> {
     if let Some(blocked) = &task.blocked {
         notes.push(blocked.reason.clone());
     }
-    if let Some(issue) = &task.issue {
-        notes.push(format!("issue {}", issue.key));
+    if let Some(id) = task.link.as_ref().and_then(|link| link.id.as_ref()) {
+        notes.push(format!("ticket {id}"));
     }
     let notes = if notes.is_empty() { String::new() } else { format!(" ({})", notes.join("; ")) };
     Ok(format!("#{} {}: {}{notes}", task.number, task.state.as_str(), task.title))
@@ -192,9 +192,10 @@ fn in_full(connection: &Connection, id: TaskId) -> Result<String> {
     if let Some(worker) = &details.task.worker {
         write!(text, "\nWorker: {}", worker.agent).ok();
     }
-    if let Some(issue) = details.task.issue.as_ref().filter(|issue| issue.wrote_text) {
-        write!(text, "\n\n{}", content(Some(issue), &details.task.title, &details.text)).ok();
-    } else if !details.text.is_empty() {
+    if let Some(link) = &details.task.link {
+        write!(text, "\nLink: {}", link.url).ok();
+    }
+    if !details.text.is_empty() {
         write!(text, "\n\n{}", details.text).ok();
     }
     if let Some(check) = &details.task.check {
@@ -206,12 +207,7 @@ fn in_full(connection: &Connection, id: TaskId) -> Result<String> {
         write!(text, "\n\n({hidden} older comments)").ok();
     }
     for comment in details.comments.iter().skip(hidden) {
-        match comment.author.strip_prefix(FROM_ISSUE) {
-            Some(name) => {
-                write!(text, "\n\n{name} wrote in the issue tracker:\n{}", quoted(&comment.text)).ok()
-            }
-            None => write!(text, "\n\n{} wrote: {}", comment.author, comment.text).ok(),
-        };
+        write!(text, "\n\n{} wrote: {}", comment.author, comment.text).ok();
     }
     Ok(text)
 }
@@ -234,6 +230,7 @@ impl Tool for SaveTask {
                 "task": { "type": "integer", "description": "Its number" },
                 "title": { "type": "string" },
                 "text": text("Everything the worker needs to know"),
+                "link": text("Such as its ticket"),
                 "after": {
                     "type": "array", "items": { "type": "integer" },
                     "description": "Tasks that must be done first",
@@ -271,13 +268,21 @@ impl Tool for SaveTask {
                 create_task(
                     tx,
                     caller,
-                    NewTask { title, text, repository, depends_on, ..NewTask::default() },
+                    NewTask {
+                        title,
+                        text,
+                        link: saved.link.take(),
+                        repository,
+                        depends_on,
+                        ..NewTask::default()
+                    },
                 )?
             }
             (number, title) => {
                 let id = target(tx.connection(), caller, number)?;
                 let text = saved.text.take();
-                let change = TaskChange { title, text, repository, depends_on: after, gates: None };
+                let link = saved.link.take();
+                let change = TaskChange { title, text, link, repository, depends_on: after, gates: None };
                 if change != TaskChange::default() {
                     change_task(tx, caller, id, change)?;
                 }
@@ -324,8 +329,16 @@ fn target(connection: &Connection, caller: Caller, number: Option<u32>) -> Resul
 
 /// Alone, because it can need the user's approval. The agent then repeats the call, which must not repeat the rest.
 fn assign(tx: &mut Tx<'_>, caller: Caller, saved: &Saved, may_start: MayStart) -> Result<Attempted<String>> {
-    let Saved { task: Some(number), title: None, text: None, after: None, before: None, state: None, .. } =
-        saved
+    let Saved {
+        task: Some(number),
+        title: None,
+        text: None,
+        link: None,
+        after: None,
+        before: None,
+        state: None,
+        ..
+    } = saved
     else {
         return Err(Error::invalid("assign_alone", "To assign, give only `task` and `assign`."));
     };

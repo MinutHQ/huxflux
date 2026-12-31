@@ -95,10 +95,10 @@ mod tests {
             project,
             created_by: "user".into(),
             created_at_ms: 0,
-            issue: None,
             fields: Fields {
                 title: "x".into(),
                 text: String::new(),
+                link: None,
                 repository,
                 choice: None,
                 depends_on: BTreeSet::new(),

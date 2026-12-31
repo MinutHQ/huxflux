@@ -30,8 +30,6 @@ pub enum Attention {
     NeverReady,
     /// The hub couldn't tell in which repository it belongs.
     Repository,
-    /// Its issue is done, closed or deleted, but its worker goes on. Close the task, or say that it goes on.
-    IssueOver,
 }
 
 /// What the agent does now, if it can still do anything.

@@ -27,9 +27,7 @@ huxflux-hostkit = { path = "crates/hostkit" }
 huxflux-hub = { path = "crates/hub" }
 huxflux-hux = { path = "crates/hux" }
 huxflux-jev = { path = "crates/jev" }
-huxflux-jira = { path = "crates/jira" }
 huxflux-kernel = { path = "crates/kernel" }
-huxflux-linear = { path = "crates/linear" }
 huxflux-live = { path = "crates/live" }
 huxflux-machines = { path = "crates/machines" }
 huxflux-notifications = { path = "crates/notifications" }
@@ -53,8 +51,6 @@ huxflux-store = { path = "crates/store" }
 huxflux-tasks = { path = "crates/tasks" }
 huxflux-testkit = { path = "crates/testkit" }
 huxflux-tools = { path = "crates/tools" }
-huxflux-trackerkit = { path = "crates/trackerkit" }
-huxflux-trackers = { path = "crates/trackers" }
 huxflux-tunnel = { path = "crates/tunnel" }
 huxflux-usage = { path = "crates/usage" }
 huxflux-vcs = { path = "crates/vcs" }

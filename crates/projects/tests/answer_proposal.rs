@@ -21,8 +21,8 @@ async fn approving_starts_the_project_with_what_the_user_changed() {
     let change =
         ProjectChange { workers: Some(2), preset: Some(Preset::Collaborative), ..ProjectChange::default() };
     let leader = caller(&team.hub, team.leader).await;
-    assert_eq!(answer(&team, leader, ProposalAnswer::Approve(change.clone())).await, Err("user_only"));
-    answer(&team, User, ProposalAnswer::Approve(change.clone())).await.unwrap();
+    assert_eq!(answer(&team, leader, ProposalAnswer::Approve(change.clone().into())).await, Err("user_only"));
+    answer(&team, User, ProposalAnswer::Approve(change.clone().into())).await.unwrap();
 
     let project = team.load().await;
     assert_eq!((project.state, project.needs_attention), (ProjectState::Active, None));
@@ -39,7 +39,7 @@ async fn approving_starts_the_project_with_what_the_user_changed() {
         "The user approved your proposal. Limits: 2 workers at once, 9 tokens.\n\n\
          Nothing else is planned or running."
     );
-    assert_eq!(answer(&team, User, ProposalAnswer::Approve(change)).await, Err("no_proposal"));
+    assert_eq!(answer(&team, User, ProposalAnswer::Approve(change.into())).await, Err("no_proposal"));
 }
 
 #[tokio::test]

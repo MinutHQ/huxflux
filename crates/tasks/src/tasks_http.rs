@@ -18,7 +18,6 @@ use crate::{
         continue_task::continue_task,
         create_task::create_task,
         finish_task::finish_task,
-        go_on_with_task::go_on_with_task,
         order_task::order_task,
         reopen_task::reopen_task,
         review_task::review_task,
@@ -41,7 +40,6 @@ pub fn routes(may_start: MayStart) -> OpenApiRouter<Web> {
         .routes(routes!(order))
         .routes(routes!(comment))
         .routes(routes!(undo))
-        .routes(routes!(go_on))
         .layer(Extension(may_start))
 }
 
@@ -223,7 +221,7 @@ async fn comment(
     web.run(command, move |tx| Ok(Created { id: comment_task(tx, caller, id, &new.text)? })).await
 }
 
-/// Undo a change to the title, text, repository, dependencies or gates of a task.
+/// Undo a change to the title, text, link, repository, dependencies or gates of a task.
 #[utoipa::path(post, path = "/v1/task-changes/{id}/undo", tag = "tasks", params(("id" = ChangeId, Path)),
     responses((status = 204)))]
 async fn undo(
@@ -233,16 +231,4 @@ async fn undo(
     command: Command,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| undo_change(tx, caller, id)).await
-}
-
-/// Let the worker go on, although the issue of its task is done, closed or deleted.
-#[utoipa::path(post, path = "/v1/tasks/{id}/go-on", tag = "tasks", params(("id" = TaskId, Path)),
-    responses((status = 204)))]
-async fn go_on(
-    State(web): State<Web>,
-    Extension(caller): Extension<Caller>,
-    Id(id): Id<TaskId>,
-    command: Command,
-) -> Result<Reply, Failed> {
-    web.run(command, move |tx| go_on_with_task(tx, caller, id)).await
 }

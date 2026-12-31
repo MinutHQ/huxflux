@@ -6,7 +6,7 @@ use crate::{
     commands::change_task::save, tasks_access::Who, tasks_flow::find, tasks_history::undone, tasks_store,
 };
 
-/// Puts back the title, text, repository, dependencies or gates that one change replaced. This is a change too.
+/// Puts back the title, text, link, repository, dependencies or gates that one change replaced. This is a change too.
 pub fn undo_change(tx: &mut Tx<'_>, caller: Caller, id: ChangeId) -> Result<()> {
     caller.require_user()?;
     let (task, edit) = tasks_store::change(tx.connection(), id)?

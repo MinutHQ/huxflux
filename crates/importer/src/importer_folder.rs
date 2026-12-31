@@ -14,6 +14,8 @@ pub(crate) struct Found {
     /// What the user has to enter again, or can.
     pub(crate) again: Vec<String>,
     pub(crate) default_harness: Option<String>,
+    /// Where the tickets of its tasks are.
+    pub(crate) tickets: Option<String>,
 }
 
 pub(crate) fn check_folder(folder: &str) -> Result<&Path> {
@@ -34,7 +36,11 @@ pub(crate) async fn look(folder: &Path) -> Found {
     let mut again =
         vec!["Your devices: pair each app with this hub. Earlier access isn't taken over.".to_owned()];
     if has(&settings, "jiraApiToken") {
-        again.push("Jira: connect it to this hub, with your address and an API token.".into());
+        again.push(
+            "Jira: this hub doesn't read tickets itself. Your tasks keep their links, and agents use Atlassian's \
+             own command line or MCP server, once you have set it up for them."
+                .into(),
+        );
     }
     if is_there("proxy-auth.json").await || has(&config, "proxyUrl") {
         again.push("Remote access: sign in to the relay again.".into());
@@ -47,7 +53,8 @@ pub(crate) async fn look(folder: &Path) -> Found {
         );
     }
     let default_harness = settings.get("defaultProvider").and_then(Value::as_str).map(ToOwned::to_owned);
-    Found { again, default_harness }
+    let tickets = settings.get("jiraBaseUrl").and_then(Value::as_str).map(ToOwned::to_owned);
+    Found { again, default_harness, tickets }
 }
 
 /// Null if it is missing or damaged. Nothing in these files is needed.

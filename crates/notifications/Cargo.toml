@@ -52,5 +52,4 @@ huxflux-pulls.workspace = true
 huxflux-remote.workspace = true
 huxflux-sandboxes.workspace = true
 huxflux-testkit.workspace = true
-huxflux-trackers.workspace = true
 tokio.workspace = true

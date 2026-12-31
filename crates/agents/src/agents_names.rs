@@ -1,5 +1,7 @@
 //! What to call an agent. Every name says what is being done, and is known at once.
 
+use huxflux_kernel::{address_in, is_ticket_key, ticket_id};
+
 use crate::agents_naming::NameSource;
 
 /// Shorter than a name may be, so that it fits in a list.
@@ -113,39 +115,17 @@ fn cut(line: &str) -> String {
 fn read(word: &str) -> Word<'_> {
     let Some((before, rest)) = word.split_once("://") else {
         let key = bare(word);
-        return if is_key(key) { Word::Ticket(key.to_owned()) } else { Word::Plain(word) };
+        return if is_ticket_key(key) { Word::Ticket(key.to_owned()) } else { Word::Plain(word) };
     };
     // Such as `[Fix login](https://…)`, whose words are better than the address.
     if let Some((label, _)) = before.split_once("](") {
         return Word::Plain(label);
     }
-    let address =
-        rest.split(['>', ')', ']', '"', '\'', '`']).next().unwrap_or(rest).trim_end_matches(['.', ',']);
-    let mut parts = address.split(['/', '?', '&', '=', '#']);
-    let site = parts.next().unwrap_or_default();
-    let mut last = "";
-    for part in parts {
-        let is_number = !part.is_empty() && part.chars().all(|c| c.is_ascii_digit());
-        if is_number && ["issues", "pull", "pulls", "merge_requests", "pull-requests"].contains(&last) {
-            return Word::Ticket(format!("#{part}"));
-        }
-        if is_key(part) {
-            return Word::Ticket(part.to_owned());
-        }
-        last = part;
+    if let Some(ticket) = ticket_id(address_in(word).unwrap_or(word)) {
+        return Word::Ticket(ticket);
     }
-    Word::Site(site.trim_start_matches("www."))
-}
-
-/// As issue trackers write it, such as `ABC-123`.
-fn is_key(word: &str) -> bool {
-    word.split_once('-').is_some_and(|(team, number)| {
-        (2..=10).contains(&team.len())
-            && team.starts_with(|c: char| c.is_ascii_uppercase())
-            && team.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-            && (1..=6).contains(&number.len())
-            && number.chars().all(|c| c.is_ascii_digit())
-    })
+    let site = rest.split(|c: char| !c.is_alphanumeric() && !matches!(c, '.' | '-' | ':')).next();
+    Word::Site(site.unwrap_or_default().trim_end_matches('.').trim_start_matches("www."))
 }
 
 fn bare(word: &str) -> &str {

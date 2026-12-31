@@ -1,6 +1,6 @@
 use huxflux_access::rights;
 use huxflux_agents::change_repository;
-use huxflux_kernel::{Error, RepositoryId, Result, TaskId};
+use huxflux_kernel::{Error, Link, RepositoryId, Result, TaskId};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
@@ -8,7 +8,6 @@ use crate::{
     tasks_access::Who,
     tasks_choice::RepositoryChoice,
     tasks_flow::{change, check_dependencies, find, tell, who},
-    tasks_issue::TaskIssue,
     tasks_model::{Fields, TaskChange, TaskRecord, check_content},
     tasks_state::Stage,
 };
@@ -25,6 +24,10 @@ pub fn change_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, new: TaskChange)
         rights(tx.connection(), id)?.check_repository(new.repository)?;
     }
     let now = task.fields.clone();
+    let link = match new.link {
+        Some(link) => Link::given_or_in(Some(&link), "")?.map(|link| link.url),
+        None => now.link,
+    };
     let choice = match (new.repository, who) {
         (None, _) => now.choice,
         (Some(_), Who::User) => Some(RepositoryChoice::ByUser),
@@ -33,6 +36,7 @@ pub fn change_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, new: TaskChange)
     let fields = Fields {
         title: new.title.unwrap_or(now.title),
         text: new.text.unwrap_or(now.text),
+        link,
         repository: new.repository.or(now.repository),
         choice,
         depends_on: new.depends_on.unwrap_or(now.depends_on),
@@ -58,11 +62,7 @@ pub(crate) fn save(
         check_dependencies(tx.connection(), who, task.id, &fields.depends_on)?;
     }
     let is_new_text = (&fields.title, &fields.text) != (&was.title, &was.text);
-    if is_new_text && task.issue.as_ref().is_some_and(TaskIssue::decides_text) {
-        let text = "The title and the text come from the issue. Change them in the issue tracker.";
-        return Err(Error::conflict("issue_decides", text));
-    }
-    if is_new_text
+    if (is_new_text || fields.link != was.link)
         && was.stage == Stage::Open
         && fields.choice.as_ref().is_some_and(RepositoryChoice::is_from_text)
     {

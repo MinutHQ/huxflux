@@ -154,3 +154,23 @@ async fn an_edited_migration_is_refused() {
     let error = Store::open(&path, &[edited]).err().unwrap();
     assert_eq!(format!("{error:#}"), "migration notes 1: was changed after it had been applied");
 }
+
+#[tokio::test]
+async fn what_was_deleted_is_gone_from_the_files() {
+    let directory = TempDir::new().unwrap();
+    let running = start(directory.path());
+    let planted = "planted-0123456789".repeat(400);
+    let secret = planted.clone();
+    let sql = "INSERT INTO notes (text) VALUES (?1)";
+    running.store.write(move |tx| Ok(tx.connection().execute(sql, [secret])?)).await.unwrap();
+    let sql = "DELETE FROM notes";
+    running.store.write(move |tx| Ok(tx.connection().execute(sql, [])?)).await.unwrap();
+    let Running { stop, supervisor, .. } = running;
+    stop.send(()).unwrap();
+    supervisor.await.unwrap().unwrap();
+    let mut files = tokio::fs::read_dir(directory.path()).await.unwrap();
+    while let Some(file) = files.next_entry().await.unwrap() {
+        let bytes = tokio::fs::read(file.path()).await.unwrap();
+        assert!(!bytes.windows(18).any(|part| part == b"planted-0123456789"));
+    }
+}

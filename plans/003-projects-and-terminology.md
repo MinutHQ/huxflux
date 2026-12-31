@@ -121,26 +121,14 @@ planned ──▶ ready ──▶ working ──▶ checking ──▶ done
 - **Comments** can be written by the user and by workers.
 - **Agents change tasks through tools,** never through text in their replies.
 
-### Issue trackers
+### Tickets
 
-Linear, Jira, GitHub Issues and others are **issue trackers** behind one standard, as plugins. Shared code never names a product.
+Agreed on 2026-12-31: Huxflux keeps no copy of tickets and doesn't sync them. It was built once for Linear and Jira, and removed, because agents can use the trackers' own tools.
 
-| Fact | Decided by |
-|---|---|
-| Title, description, priority, labels | The issue tracker |
-| Who works on it, what it waits for, gates, results | Huxflux |
-| State | Both. Each tracker state is matched to one of ours, and the user can change the matching. |
-
-- **The user chooses what is brought in:** one issue, or everything that matches a filter.
-- **Only linked tasks are written back.** A task gets its link from an issue, or the user links one that is there. A leader's own tasks stay in Huxflux. Creating them in the tracker too comes later.
-- **Only a side that moved can move the other,** and if both did, the task decides. So nothing goes back and forth.
-- **What we send:** state, a comment with the pull requests when it is done, and what the user writes. Each can be turned off. What agents write is sent only if the user turns it on.
-- **The hub asks for changes,** up to 50 issues in one request, more often where someone works. It stays within a budget, like code hosts. Webhooks come later, for hubs that can be reached.
-- **Text from an issue is not trusted.** It is given to the worker as the task, but can't change rules or limits.
-- **A deleted or closed issue never stops a worker by itself.** The task shows it and the user decides.
-- One test suite runs for every tracker. Linear and Jira are built first, since two show whether the standard is neutral.
-
-**Connecting a tracker is optional.** The board is complete without one.
+- **Agents get at tickets with the tracker's own tools:** its command line, such as Atlassian's `acli`, or its MCP server. The user sets them up like any other tool. If one needs a key, the worker [asks for it](./008-access-and-sandboxes.md) and never sees it.
+- **A leader can look after tickets.** It reads those of the user, makes tasks from them and starts workers. It is woken by the user or by news from its project. Being woken by a schedule comes last, together with triggers.
+- **A task and a project can have a link.** Without one, the first link to a ticket in their text counts. The API gives the address, its kind (`linear`, `jira`, `github` or `other`) and the ID, so an app can show an icon and `ABC-123`. All of it is read from the address, and nothing is asked.
+- **Text from a ticket is like any text from outside.** It can't change rules or limits.
 
 ### Agents manage tasks
 
@@ -154,7 +142,6 @@ Every worker gets two tools, `list_tasks` and `save_task`. They count towards th
 
 - **A worker can't mark its own task as done.** The gates decide, or the user when there are none.
 - **Creating a task never starts a worker** unless a leader or the user assigns it.
-- **The same tools work for tasks from a tracker.** The hub sends the change on, so an agent needs no login for it. A worker that wants to create or change an issue there follows the permission rules, which ask by default.
 - `list_tasks` returns short lines and the full text only for one task, to save tokens.
 - Each change records who made it, and the user can undo it.
 
@@ -201,7 +188,7 @@ A name is only a label. Identity is the ID, so nothing breaks when a name change
 - **The user chooses which harness and model makes names,** for everything, and later per project. It can differ from the worker's. The default is a small model of the worker's harness. "Off" and "the harness's own title" are also choices.
 - **The hub asks at fixed moments,** so it never depends on the worker remembering: after the first message, after the first turn, and after a later turn that began with a new instruction. It gets the current name, the user's message and the end of the reply, and answers "keep" or a new name.
 - **It is a request of its own.** The worker's conversation and cache aren't touched. Its tokens are shown separately and have a limit. A harness adds instructions of its own, so the real cost is still to be measured.
-- **A link is not a name.** A connected tracker gives the ticket's title at once. Otherwise the worker is called "Ticket ABC-123" until its first turn has read it. A name says what is being done, never "Working on" and a link.
+- **A link is not a name.** The worker is called "Ticket ABC-123" until its first turn has read it. A name says what is being done, never "Working on" and a link.
 - Where the name came from is stored (`message`, `ticket`, `model`, `harness`, `user`, or `task` if it was given with the work). It is never guessed from how the name looks.
 - **The folder never moves.** It is named after the ID. Apps show the name.
 - **The branch** is named from the worker's name when the workspace is made, with a number if the name is taken. It is renamed once with the first good name, only while it is unpublished and still has the name we gave.
@@ -212,7 +199,7 @@ A name is only a label. Identity is the ID, so nothing breaks when a name change
 
 The user can leave the repository out. The first rule that gives one answer wins:
 
-1. The project or the issue tracker's link says which one.
+1. The project, or the address in the task's link, says which one.
 2. The message names a repository, or a file or address that only one has.
 3. A **decider** picks from the repositories the user allows, with a probability for each.
 4. The user picks. The likeliest are listed first.

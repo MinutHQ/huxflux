@@ -1,6 +1,6 @@
 use huxflux_access::{Rights, rights};
 use huxflux_agents::{Choices, NewAgent, create_agent, tokens_of_connection};
-use huxflux_kernel::{Error, ProjectId, Result};
+use huxflux_kernel::{Error, Link, ProjectId, Result};
 use huxflux_policy::{Attempted, Caller, Scope};
 use huxflux_profiles::set_access;
 use huxflux_store::Tx;
@@ -82,10 +82,12 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, mut new: NewProject) -> R
             }
         }
     };
+    let link = Link::given_or_in(new.link.as_deref(), &new.goal)?;
     let project = check_content(ProjectRecord {
         id,
         name: new.name,
         goal: new.goal,
+        link: link.map(|link| link.url),
         state: if new.workers.is_some() { ProjectState::Active } else { ProjectState::Draft },
         leader,
         workers: new.workers,

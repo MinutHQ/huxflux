@@ -455,7 +455,7 @@ Then three tracks at the same time, so that projects come as early as possible:
 
 | Track | In this order |
 |---|---|
-| **Projects** | Changed files and merging, tasks and the board, a leader and workers, repository choice, issue trackers (Linear and Jira) |
+| **Projects** | Changed files and merging, tasks and the board, a leader and workers, repository choice, links to tickets |
 | **Conversations** | `hux`, files in messages, names, control of a conversation: change harness, copy a chat, go back to an earlier point |
 | **Pull requests** | Every line and pull request of a worker, with checks and reviews. GitHub first, with polling that stays within its limit. |
 

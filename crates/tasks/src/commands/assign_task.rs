@@ -9,7 +9,6 @@ use rusqlite::Connection;
 use crate::{
     tasks_choice::{RepositoryChoice, check_settled},
     tasks_flow::{change, find, stepped, tell, who},
-    tasks_issue::{TaskIssue, content},
     tasks_model::{Assignee, Fields, NewWorker, Task, TaskRecord},
     tasks_queries,
     tasks_state::Step,
@@ -30,9 +29,6 @@ pub fn assign_task(
     let task = find(tx.connection(), id)?;
     who(tx.connection(), caller)?.must_manage(&task)?;
     let fields = stepped(&task, Step::Assign)?;
-    if task.issue.as_ref().is_some_and(TaskIssue::is_unread) {
-        return Err(Error::conflict("issue_not_read", "The issue of this task wasn't read yet."));
-    }
     if !tasks_store::waits_for(tx.connection(), id)?.is_empty() {
         return Err(Error::conflict("task_not_ready", "The task waits for others that aren't done yet."));
     }
@@ -56,11 +52,16 @@ pub fn assign_task(
         set_role(tx, worker, Role::WorkerWithTask, task.project.or(project))?;
     }
     let task = change(tx, &caller.name(), &task, Fields { worker: Some(worker), ..fields })?;
-    let Fields { title, text, .. } = &task.fields;
     let hint = "This is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`.";
-    let content = content(task.issue.as_ref(), title, text);
-    tell(tx, &task, Some(caller), format!("{content}\n\n{hint}"))?;
+    tell(tx, &task, Some(caller), format!("{}\n\n{hint}", content(&task.fields)))?;
     Ok(Attempted::Done(worker))
+}
+
+/// The link comes last, unless the text has it already.
+fn content(Fields { title, text, link, .. }: &Fields) -> String {
+    let link = link.as_deref().filter(|link| !title.contains(link) && !text.contains(link));
+    let parts = [title.trim(), text.trim(), link.unwrap_or_default()];
+    parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join("\n\n")
 }
 
 /// Where it will be worked on, and how that was chosen.

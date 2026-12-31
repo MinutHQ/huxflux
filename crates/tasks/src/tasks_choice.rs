@@ -33,10 +33,7 @@ pub struct Undecided {
     pub project: Option<ProjectId>,
     pub title: String,
     pub text: String,
-    /// The key of its issue, such as `WEB-12`.
-    pub issue: Option<String>,
-    /// People wrote it in an issue tracker, so what it says is no more than a hint.
-    pub is_from_outside: bool,
+    pub link: Option<String>,
 }
 
 /// What the user chose for an earlier task.
@@ -44,7 +41,7 @@ pub struct Undecided {
 pub struct Confirmed {
     pub title: String,
     pub text: String,
-    pub issue: Option<String>,
+    pub link: Option<String>,
     pub repository: RepositoryId,
 }
 

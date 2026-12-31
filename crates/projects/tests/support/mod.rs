@@ -123,6 +123,7 @@ pub(crate) fn new_project(leader: ProjectLeader, workers: Option<u32>) -> NewPro
     NewProject {
         name: "Dark mode".into(),
         goal: "Everywhere".into(),
+        link: None,
         leader,
         workers,
         tokens: None,

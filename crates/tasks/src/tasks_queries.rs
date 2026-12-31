@@ -1,18 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use huxflux_agents::{agent, is_active};
-use huxflux_kernel::{AgentId, CommentId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId};
+use huxflux_kernel::{AgentId, Link, ProjectId, RepositoryId, Result, TaskId, WorkspaceId};
 use huxflux_policy::waiting_requests;
 use huxflux_workspaces::workspace;
 use rusqlite::Connection;
 
 use crate::{
-    tasks_attention::{Attention, WorkerNow, needs_attention},
+    tasks_attention::{WorkerNow, needs_attention},
     tasks_choice::{Confirmed, RepositoryChoice, Undecided},
     tasks_choice_store,
     tasks_flow::find,
-    tasks_issue::{Progress, TaskIssue},
-    tasks_model::{Comment, Gate, Task, TaskDetails, TaskRecord, Worker, task_not_found},
+    tasks_model::{Gate, Task, TaskDetails, TaskRecord, Worker, task_not_found},
     tasks_state::{TaskState, state},
     tasks_store,
 };
@@ -99,39 +98,6 @@ pub fn passed_gates(connection: &Connection, workspace: WorkspaceId, revision: &
     Ok(results.into_iter().filter(|(_, passed)| *passed).map(|(name, _)| name).collect())
 }
 
-/// What an issue tracker has to know about a task.
-#[derive(Clone, Debug)]
-pub struct TaskNow {
-    pub progress: Progress,
-    pub worker: Option<AgentId>,
-    pub issue: TaskIssue,
-}
-
-pub fn task_now(connection: &Connection, id: TaskId) -> Result<TaskNow> {
-    let record = find(connection, id)?;
-    Ok(TaskNow {
-        progress: Progress::of(record.fields.stage),
-        worker: record.fields.worker,
-        issue: record.issue.unwrap_or_default(),
-    })
-}
-
-/// The newest task for the issue at this address, also if they aren't linked any more.
-pub fn task_with_issue(connection: &Connection, url: &str) -> Result<Option<TaskId>> {
-    Ok(tasks_store::task_with_issue(connection, url)?.map(|task| task.id))
-}
-
-/// Oldest first.
-pub fn comments_after(
-    connection: &Connection,
-    task: TaskId,
-    after: Option<CommentId>,
-) -> Result<Vec<Comment>> {
-    let mut comments = tasks_store::comments(connection, task)?;
-    comments.retain(|comment| after.is_none_or(|after| comment.id > after));
-    Ok(comments)
-}
-
 /// Agents that wait for the user's permission.
 pub(crate) fn asking(connection: &Connection) -> Result<BTreeSet<AgentId>> {
     Ok(waiting_requests(connection)?.into_iter().map(|request| request.agent).collect())
@@ -153,7 +119,6 @@ pub(crate) fn describe(
     });
     // In a project, its leader chooses.
     let asks = record.project.is_none() && matches!(record.fields.choice, Some(RepositoryChoice::Ask { .. }));
-    let is_over = record.fields.stage.is_active() && record.issue.as_ref().is_some_and(TaskIssue::is_over);
     let blocked = record.fields.blocked;
     let checked = check.as_ref().map(|check| check.state);
     Ok(Task {
@@ -163,12 +128,9 @@ pub(crate) fn describe(
         project: record.project,
         repository: record.fields.repository,
         repository_choice: record.fields.choice,
-        issue: record.issue,
+        link: record.fields.link.map(Link::to),
         state,
-        // First, because it decides whether anything else still matters.
-        needs_attention: is_over
-            .then_some(Attention::IssueOver)
-            .or_else(|| needs_attention(state, blocked.as_ref(), checked, now, never_ready, asks)),
+        needs_attention: needs_attention(state, blocked.as_ref(), checked, now, never_ready, asks),
         blocked,
         worker,
         depends_on: record.fields.depends_on,

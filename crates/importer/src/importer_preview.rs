@@ -56,7 +56,7 @@ pub(crate) async fn prepare(
     let default = harness(default, "claude").0;
     let usable = usable(folders(&earlier, &agents)).await;
     let mut plan = plan(&earlier, &agents, &usable, &default);
-    let tasks = planned_tasks(&tasks, &mut plan.odd);
+    let tasks = planned_tasks(&tasks, found.tickets.as_deref(), &mut plan.odd);
     plan.odd.extend(missing_harnesses(&plan.agents, &machine_harnesses));
     for agent in &plan.agents {
         if agent.pull.as_ref().is_some_and(|pull| hosts.find(pull).is_err()) {

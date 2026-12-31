@@ -31,5 +31,5 @@ async fn choose(
     Body(Looking { text, project }, _): Body<Looking>,
 ) -> Result<Json<Placed>, Failed> {
     caller.require_user()?;
-    Ok(Json(place(&web.store, &deciders, Asked { text, project, is_from_outside: false }, true).await?))
+    Ok(Json(place(&web.store, &deciders, Asked { text, project }, true).await?))
 }

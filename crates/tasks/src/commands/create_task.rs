@@ -1,5 +1,5 @@
 use huxflux_access::rights;
-use huxflux_kernel::{Error, Result, TaskId};
+use huxflux_kernel::{Error, Link, Result, TaskId};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
@@ -34,7 +34,9 @@ pub fn create_task(tx: &mut Tx<'_>, caller: Caller, new: NewTask) -> Result<Task
     if !new.gates.is_empty() && who != Who::User {
         return Err(Error::denied("user_only", "Only the user can choose the gates of a task."));
     }
+    let link = Link::given_or_in(new.link.as_deref(), &format!("{}\n{}", new.title, new.text))?;
     let fields = check_content(Fields {
+        link: link.map(|link| link.url),
         title: new.title,
         text: new.text,
         repository,
@@ -48,8 +50,7 @@ pub fn create_task(tx: &mut Tx<'_>, caller: Caller, new: NewTask) -> Result<Task
     let id = TaskId::generate();
     check_dependencies(tx.connection(), who, id, &fields.depends_on)?;
     let created_at_ms = tx.now().as_millisecond();
-    let mut task =
-        TaskRecord { id, number: 0, project, created_by: caller.name(), created_at_ms, issue: None, fields };
+    let mut task = TaskRecord { id, number: 0, project, created_by: caller.name(), created_at_ms, fields };
     task.number = tasks_store::add_task(tx.connection(), &task)?;
     created(tx, &task)?;
     Ok(id)

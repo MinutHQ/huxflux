@@ -146,6 +146,7 @@ fn title_of(new: &NewRequest) -> String {
 
 fn start_task(tx: &mut Tx<'_>, caller: Caller, new: &NewRequest, place: Place) -> Result<Started> {
     let task = NewTask {
+        link: None,
         title: title_of(new),
         text: new.text.clone(),
         project: None,
@@ -176,6 +177,7 @@ fn start_project(tx: &mut Tx<'_>, caller: Caller, new: &NewRequest, place: Place
         settings: BTreeMap::new(),
     };
     let wanted = NewProject {
+        link: None,
         name: title_of(new),
         goal: new.text.clone(),
         leader: ProjectLeader::New(leader),

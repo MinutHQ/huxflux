@@ -1,4 +1,4 @@
-//! IDs, errors, lifecycles, secrets, and the form of agents' settings. Depends on no other Huxflux crate.
+//! IDs, errors, lifecycles, secrets, links, and the form of agents' settings. Depends on no other Huxflux crate.
 
 mod address;
 mod budget;
@@ -6,6 +6,7 @@ mod clock;
 mod error;
 mod file_hash;
 mod ids;
+mod link;
 mod name;
 mod retry;
 mod secret;
@@ -20,9 +21,10 @@ pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{
     AgentId, ArtifactId, ChangeId, ClientId, CommandId, CommentId, ConnectionId, CredentialId, DeviceId,
     EntryId, FetchId, GrantId, MachineId, MergeId, NotificationId, OutsideRequestId, ParseIdError, ProfileId,
-    ProjectId, PullId, RepositoryId, RequestId, SandboxId, SpoolId, TaskId, TerminalId, TrackerId, TurnId,
-    VersionId, WorkspaceId,
+    ProjectId, PullId, RepositoryId, RequestId, SandboxId, SpoolId, TaskId, TerminalId, TurnId, VersionId,
+    WorkspaceId,
 };
+pub use link::{Link, LinkKind, address_in, is_ticket_key, ticket_id};
 pub use name::check_name;
 pub use retry::Retry;
 pub use secret::{ApiKey, Token, hash_secret, random};

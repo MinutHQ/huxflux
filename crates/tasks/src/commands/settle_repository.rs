@@ -16,7 +16,8 @@ pub fn settle_repository(
     choice: Option<RepositoryChoice>,
 ) -> Result<()> {
     let task = find(tx.connection(), asked.task)?;
-    let is_same = (&task.fields.title, &task.fields.text) == (&asked.title, &asked.text);
+    let Fields { title, text, link, .. } = &task.fields;
+    let is_same = (title, text, link) == (&asked.title, &asked.text, &asked.link);
     if !is_same || task.fields.choice != Some(RepositoryChoice::Waiting) {
         return Ok(());
     }

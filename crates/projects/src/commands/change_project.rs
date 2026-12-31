@@ -1,4 +1,4 @@
-use huxflux_kernel::{ProjectId, Result};
+use huxflux_kernel::{Link, ProjectId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
@@ -13,6 +13,9 @@ pub fn change_project(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, change: &P
     caller.require_user()?;
     let before = find(tx.connection(), id)?;
     let mut project = check_content(before.clone().changed(change))?;
+    if let Some(link) = &change.link {
+        project.link = Link::given_or_in(Some(link), "")?.map(|link| link.url);
+    }
     if project == before && change.preset.is_none() && change.gates.is_none() && change.choices.is_none() {
         return Ok(());
     }

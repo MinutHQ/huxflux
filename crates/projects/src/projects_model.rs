@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use huxflux_agents::{Choices, Tokens};
 use huxflux_kernel::{
-    AgentId, Error, MachineId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId, check_name,
+    AgentId, Error, Link, MachineId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId, check_name,
 };
 use huxflux_policy::Preset;
 use huxflux_profiles::Access;
@@ -62,6 +62,8 @@ pub struct Project {
     pub id: ProjectId,
     pub name: String,
     pub goal: String,
+    /// Its ticket or another page that it is about.
+    pub link: Option<Link>,
     pub state: ProjectState,
     pub needs_attention: Option<Attention>,
     /// When all tasks were done. Missing while there is work to do.
@@ -137,6 +139,8 @@ pub struct ProjectMerge {
 pub struct NewProject {
     pub name: String,
     pub goal: String,
+    /// Such as its ticket. Without one, the first link to a ticket in the goal counts. Empty for none.
+    pub link: Option<String>,
     pub leader: ProjectLeader,
     /// With this, it starts at once. Without it, the leader proposes the limits first.
     pub workers: Option<u32>,
@@ -181,6 +185,8 @@ pub struct NewLeader {
 pub struct ProjectChange {
     pub name: Option<String>,
     pub goal: Option<String>,
+    /// Empty to remove it.
+    pub link: Option<String>,
     pub workers: Option<u32>,
     pub tokens: Option<u64>,
     /// Replaces all rules of the project.
@@ -196,6 +202,7 @@ pub(crate) struct ProjectRecord {
     pub(crate) id: ProjectId,
     pub(crate) name: String,
     pub(crate) goal: String,
+    pub(crate) link: Option<String>,
     pub(crate) state: ProjectState,
     pub(crate) leader: AgentId,
     pub(crate) workers: Option<u32>,
@@ -283,6 +290,7 @@ pub(crate) mod tests {
             id: ProjectId::generate(),
             name: "Dark mode".into(),
             goal: "Everywhere".into(),
+            link: None,
             state: ProjectState::Active,
             leader: AgentId::generate(),
             workers: Some(2),

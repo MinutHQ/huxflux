@@ -102,6 +102,7 @@ pub(crate) fn task(tx: &mut Tx<'_>, new: &PlannedTask) -> Result<()> {
     let created = NewTask {
         title: new.name.clone(),
         text: new.text.clone(),
+        link: new.link.clone(),
         repository: ours(tx, Kind::Repository, new.repository.as_ref())?,
         depends_on,
         ..NewTask::default()

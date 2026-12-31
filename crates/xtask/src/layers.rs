@@ -31,7 +31,6 @@ const HUB_SIDE: &[&str] = &[
     "artifacts",
     "pulls",
     "tasks",
-    "trackers",
     "projects",
     "placement",
     "attention",
@@ -43,9 +42,6 @@ const HUB_SIDE: &[&str] = &[
     "github",
     // Behind the standard for deciders, for the same reason.
     "jev",
-    // Behind the standard for issue trackers, for the same reason.
-    "linear",
-    "jira",
     // Behind the notification standard, for the same reason.
     "push",
     // Behind the standard for sandboxes. The program gives it to the hub.
@@ -71,7 +67,6 @@ pub(crate) const FEATURES: &[&str] = &[
     "artifacts",
     "pulls",
     "tasks",
-    "trackers",
     "projects",
     "placement",
     "attention",
@@ -117,7 +112,7 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ),
 ];
 
-const UNRESTRICTED: &[&str] = &["cli", "e2e", "hostkit", "testkit", "trackerkit", "xtask"];
+const UNRESTRICTED: &[&str] = &["cli", "e2e", "hostkit", "testkit", "xtask"];
 
 /// Crate name to the Huxflux crates it uses at runtime, without the `huxflux-` prefix.
 pub(crate) type Workspace = BTreeMap<String, Vec<String>>;

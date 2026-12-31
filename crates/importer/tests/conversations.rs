@@ -6,7 +6,7 @@ use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
 use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, WorkspacePrepared};
 use huxflux_pulls::pulls_of;
-use huxflux_tasks::{Filter, TaskState, comments_after, task, tasks};
+use huxflux_tasks::{Filter, TaskState, task, tasks};
 use huxflux_workspaces::{WorkspaceState, repositories, setup_script, workspace};
 use serde_json::json;
 
@@ -116,14 +116,21 @@ async fn tasks_keep_their_order_of_work_and_comments() {
         "created_at": "2025-03-02T10:00:00Z",
     });
     earlier.insert("task_comments", &comment);
+    let site = r#"{"jiraBaseUrl":"https://acme.example/"}"#;
+    tokio::fs::write(earlier.data().join("settings.json"), site).await.unwrap();
     world.import(&earlier).await;
     let ship = world.hub.read(|connection| tasks(connection, &Filter::default())).await.remove(0);
     let build = world.hub.read(move |connection| task(connection, *ship.depends_on.first().unwrap())).await;
     assert_eq!((build.task.title.as_str(), build.task.state), ("build", TaskState::Done));
     let details = world.hub.read(move |connection| task(connection, ship.id)).await;
     assert_eq!(details.text, "All of it\n\nFrom before:\n- Issue: APP-7\n- Worked on by: worker");
+    let link = ship.link.unwrap();
+    assert_eq!(
+        (link.url.as_str(), link.id.unwrap().as_str()),
+        ("https://acme.example/browse/APP-7", "APP-7")
+    );
     assert!(ship.repository.is_some());
-    let comments = world.hub.read(move |connection| comments_after(connection, ship.id, None)).await;
+    let comments = details.comments;
     assert_eq!(
         (comments[0].author.as_str(), comments[0].text.as_str()),
         ("earlier:Reviewer", "2025-03-02: Looks good")

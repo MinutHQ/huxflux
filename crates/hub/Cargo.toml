@@ -18,9 +18,6 @@ workspace = true
 
 [dependencies]
 huxflux-plugins.workspace = true
-huxflux-jira.workspace = true
-huxflux-linear.workspace = true
-huxflux-trackers.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
 axum.workspace = true
@@ -71,7 +68,7 @@ utoipa-axum.workspace = true
 huxflux-hostkit.workspace = true
 huxflux-relay.workspace = true
 huxflux-testkit.workspace = true
-huxflux-trackerkit.workspace = true
 reqwest.workspace = true
+rusqlite.workspace = true
 tempfile.workspace = true
 tokio.workspace = true

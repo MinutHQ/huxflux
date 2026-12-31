@@ -1,5 +1,5 @@
 use huxflux_agents::check_planned;
-use huxflux_kernel::{Error, ProjectId, Result};
+use huxflux_kernel::{Error, Link, ProjectId, Result};
 use huxflux_policy::{Action, Attempted, Caller, Decision, Level, level_for};
 use huxflux_store::Tx;
 use huxflux_tools::role;
@@ -45,6 +45,7 @@ pub fn start_project(
         id: ProjectId::generate(),
         name: proposal.name.clone(),
         goal: proposal.goal.clone(),
+        link: Link::given_or_in(None, &proposal.goal)?.map(|link| link.url),
         state: if at_once { ProjectState::Active } else { ProjectState::Draft },
         leader: subject.agent,
         workers: at_once.then_some(proposal.workers),

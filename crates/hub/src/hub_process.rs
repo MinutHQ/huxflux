@@ -22,7 +22,6 @@ use huxflux_sandboxes::{Kinds, SandboxesService};
 use huxflux_store::{Store, StoreService};
 use huxflux_tasks::TasksListener;
 use huxflux_tools::{Tool, Tools, offer_tools};
-use huxflux_trackers::{Trackers, TrackersService};
 use huxflux_tunnel::Identity;
 use huxflux_usage::UsageListener;
 use huxflux_web::Web;
@@ -90,12 +89,12 @@ impl Hub {
             huxflux_artifacts::MIGRATIONS,
             huxflux_pulls::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
-            huxflux_trackers::MIGRATIONS,
             huxflux_projects::MIGRATIONS,
             huxflux_notifications::MIGRATIONS,
             huxflux_remote::MIGRATIONS,
             huxflux_connections::MIGRATIONS,
             huxflux_importer::MIGRATIONS,
+            crate::MIGRATIONS,
         ];
         let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
         let files = Files::open(&settings.home.join("files"), settings.files)?;
@@ -115,7 +114,6 @@ impl Hub {
             ways: Ways::default(),
             deciders: Deciders::default(),
             kinds: Kinds::default(),
-            trackers: Trackers::default(),
             plugins,
             remote,
             attempts,
@@ -161,13 +159,6 @@ impl Hub {
     #[must_use]
     pub fn with_ways(mut self, ways: Ways) -> Self {
         self.parts.ways = ways;
-        self
-    }
-
-    /// Where issues can come from, once the user has connected one.
-    #[must_use]
-    pub fn with_trackers(mut self, trackers: Trackers) -> Self {
-        self.parts.trackers = trackers;
         self
     }
 
@@ -237,10 +228,6 @@ impl Hub {
         let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
         let sandboxes =
             SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(around) };
-        let trackers = TrackersService(huxflux_trackers::Queue {
-            store: self.store.clone(),
-            trackers: self.parts.trackers,
-        });
         let connections = ConnectionsService { store: self.store.clone() };
         let callbacks = CallbacksService::new(self.store.clone(), self.files.clone());
         let callbacks = callbacks.map_err(|error| anyhow::anyhow!("{error}"))?;
@@ -251,7 +238,6 @@ impl Hub {
             .with(pulls)
             .with(projects)
             .with(placement)
-            .with(trackers)
             .with(attention)
             .with(connections)
             .with(callbacks)

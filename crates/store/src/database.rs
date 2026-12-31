@@ -64,8 +64,12 @@ impl Store {
         // Survives a crash of the machine, not only of the hub. Batching pays for it.
         connection.pragma_update(None, "synchronous", "FULL")?;
         connection.pragma_update(None, "foreign_keys", true)?;
+        // Otherwise what was deleted, such as a key, stays readable in the file.
+        connection.pragma_update(None, "secure_delete", true)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         migrations::run(&mut connection, migrations)?;
+        // For the same reason. The log keeps earlier versions of its pages.
+        connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
 
         let (sender, queue) = mpsc::channel(WRITE_QUEUE);
         let (published, _) = broadcast::channel(LIVE_EVENTS);

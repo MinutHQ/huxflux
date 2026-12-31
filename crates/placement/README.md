@@ -19,9 +19,8 @@ The first one that gives a single answer wins:
 | Rule | Result |
 |---|---|
 | The project works in only one repository | `known` |
-| The text has the address or `owner/name` of one | `known` |
+| The text or its link has the address or `owner/name` of one | `known` |
 | The text has the name of one | `likely` |
-| It has an address, but people wrote it in an issue tracker | `likely` |
 | The user always chose the same one for tickets of this kind, such as `WEB-…` | `likely` |
 | The decider is sure enough | `likely` |
 | Otherwise | `ask`, with the likeliest first |

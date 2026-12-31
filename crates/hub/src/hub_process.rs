@@ -6,7 +6,7 @@ use huxflux_access::Attempts;
 use huxflux_agents::{AgentsListener, UsageService, is_active};
 use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
-use huxflux_connections::ConnectionsService;
+use huxflux_connections::{CallbacksService, ConnectionsService};
 use huxflux_decisions::Deciders;
 use huxflux_files::{Files, Limits};
 use huxflux_importer::{Copies, ImporterService, Ports};
@@ -242,6 +242,8 @@ impl Hub {
             trackers: self.parts.trackers,
         });
         let connections = ConnectionsService { store: self.store.clone() };
+        let callbacks = CallbacksService::new(self.store.clone(), self.files.clone());
+        let callbacks = callbacks.map_err(|error| anyhow::anyhow!("{error}"))?;
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
@@ -252,6 +254,7 @@ impl Hub {
             .with(trackers)
             .with(attention)
             .with(connections)
+            .with(callbacks)
             .with(notifications)
             .with(usage)
             .with(importer)

@@ -1,15 +1,16 @@
 # connections
 
-Work that agent systems outside Huxflux ask for, over standard protocols. Such a system can be a server with agents for many people. The plan is in [004](../../plans/004-protocols.md). Who may do what is in [access](../access).
+Work that agent systems outside Huxflux ask for, over standard protocols. Such a system can be a server with agents for many people. The plan is in [004](../../plans/004-protocols.md), and the [guide](./GUIDE.md) is for whoever connects one. Who may do what is in [access](../access).
 
-**Owns:** requests, the keys that make repeating one safe, and what outside agents were told about them. Tables start with `connections`.
+**Owns:** requests, the keys that make repeating one safe, what outside agents were told about them, and the addresses to call back. Tables start with `connections`.
 
 **Public surface**
 
 | Item | What it does |
 |---|---|
-| `routes` | `/mcp`, which accepts only keys of connections |
-| `ask`, `add_words`, `answer`, `stop_request` | What an outside agent can do |
+| `routes` | `/mcp` and `/a2a`, which accept only keys of connections, and the public agent card |
+| `ask`, `add_words`, `answer`, `reply`, `stop_request` | What an outside agent can do. `reply` answers or adds, whichever fits. |
+| `add_callback`, `remove_callback`, `CallbacksService` | Calls an address when a request changes |
 | `progress` | How a request stands |
 | `refresh`, `ConnectionsService` | Notices what changed, tells who asked, and stops the work of removed connections |
 
@@ -46,9 +47,24 @@ Version 2026-07-28, and 2025-11-25, 2025-06-18 and 2025-03-26 for older clients.
 - **Failed work is a completed task with an error in its result.** `failed` is only for errors of the protocol.
 - **Events,** an [extension in beta](https://github.com/modelcontextprotocol/ext-events): polling and streams. Everything about it is in `connections_mcp_events.rs`. The next version can change it.
 
+## A2A
+
+Version 1.0 in its HTTP and JSON form, with streams and push notifications. An A2A task is a request, and its context is the agent that works on it.
+
+| State | Request |
+|---|---|
+| `WORKING`, `INPUT_REQUIRED`, `COMPLETED`, `FAILED`, `CANCELED` | The same |
+| `AUTH_REQUIRED` | Works, but only the user can let it go on |
+
+- **The public card says nothing about the user.** What a key can use is in the extended card.
+- **Artifacts:** the last words, then pull requests, then files. A file over 512 KB, or beyond 2 MB in one task, is only named.
+- **Only approved addresses are called,** checked when they are added and again before each call. No redirect is followed. Addresses and their secrets are deleted with the end of the task or the connection.
+- **A call tells the newest state,** not each one in between. After a failure, the hub tries five more times within three hours.
+
 ## Not here yet
 
-- A2A.
+- Files in messages of A2A, its JSON-RPC and gRPC forms, signed cards, and the history of a task.
+- Work that our agents hand to others over A2A.
 - Webhooks for events of MCP, and `subscriptions/listen` for tasks.
 - Signing in with OAuth. The user makes a key and gives it to the other system.
 - Outside events that start work here.

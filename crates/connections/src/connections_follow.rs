@@ -15,10 +15,7 @@ use tokio::{
     time::timeout,
 };
 
-use crate::{
-    connections_model::{Progress, State},
-    connections_queries::progress,
-};
+use crate::{connections_model::Progress, connections_queries::progress};
 
 /// Answers that one connection can have open at once. Each holds a place in memory until it ends.
 const MOST_OPEN_ANSWERS: usize = 16;
@@ -79,18 +76,19 @@ impl Desk {
         read.await
     }
 
-    /// How a request stands once it has ended or asks something, or after this time.
+    /// How a request stands once it is settled, or after this time. Get `news` before the change that this
+    /// waits for, so that nothing falls in between.
     pub(crate) async fn settled(
         &self,
+        mut news: NewsOf,
         me: ConnectionId,
         id: OutsideRequestId,
         patience: Duration,
+        is_settled: impl Fn(&Progress) -> bool,
     ) -> Result<Progress> {
-        // Before reading, so that nothing falls in between.
-        let mut news = NewsOf::new(self, me)?;
         let mut last = self.read(me, move |connection| progress(connection, me, id)).await?;
         let settle = async {
-            while last.state == State::Working && news.wait().await {
+            while !is_settled(&last) && news.wait().await {
                 last = self.read(me, move |connection| progress(connection, me, id)).await?;
             }
             Ok::<_, Error>(())

@@ -3,6 +3,7 @@ use huxflux_store::{NewEvent, Tx};
 use serde_json::json;
 
 use crate::{
+    connections_callbacks_store,
     connections_model::{Kind, Progress, Request, State},
     connections_queries::now,
     connections_store,
@@ -23,6 +24,7 @@ pub fn refresh(tx: &mut Tx<'_>) -> Result<()> {
         let changed_at_ms = tx.now().as_millisecond();
         let request = Request { state, told, changed_at_ms, ..request };
         connections_store::save(tx.connection(), &request)?;
+        connections_callbacks_store::changed(tx.connection(), request.id, changed_at_ms)?;
         for kind in [Some(REQUEST_CHANGED), news].into_iter().flatten() {
             tx.publish(NewEvent {
                 topic: format!("connection:{}", request.connection),

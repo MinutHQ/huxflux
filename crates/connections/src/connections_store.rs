@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::connections_model::{Request, State};
 
-fn broken(error: impl std::error::Error + Send + Sync + 'static) -> rusqlite::Error {
+pub(crate) fn broken(error: impl std::error::Error + Send + Sync + 'static) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
 }
 
@@ -18,7 +18,7 @@ fn written(word: &impl Serialize) -> Result<String> {
     Ok(serde_json::to_value(word)?.as_str().unwrap_or_default().to_owned())
 }
 
-fn id<T: std::str::FromStr<Err: std::error::Error + Send + Sync + 'static>>(
+pub(crate) fn id<T: std::str::FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
     column: &str,
 ) -> rusqlite::Result<T> {
@@ -95,7 +95,8 @@ pub(crate) fn open(connection: &Connection, owner: Option<ConnectionId>) -> Resu
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Page {
     pub(crate) agent: Option<String>,
-    pub(crate) state: Option<State>,
+    /// And whether it needs the user.
+    pub(crate) state: Option<(State, bool)>,
     pub(crate) since_ms: Option<i64>,
     /// The last one of the page before.
     pub(crate) after: Option<(i64, OutsideRequestId)>,
@@ -103,18 +104,28 @@ pub(crate) struct Page {
 }
 
 const MATCHES: &str = "connection = ?1 AND (?2 IS NULL OR agent = ?2) AND (?3 IS NULL OR state = ?3)
-                       AND (?4 IS NULL OR changed_at_ms >= ?4)";
+                       AND (?4 IS NULL OR changed_at_ms >= ?4)
+                       AND (?5 IS NULL OR json_extract(told, '$.needs_user') = ?5)";
 
 pub(crate) fn page(connection: &Connection, owner: ConnectionId, page: &Page) -> Result<Vec<Request>> {
     let sql = format!(
         "SELECT * FROM connections_requests WHERE {MATCHES}
-         AND (?5 IS NULL OR (changed_at_ms, id) < (?5, ?6)) ORDER BY changed_at_ms DESC, id DESC LIMIT ?7"
+         AND (?6 IS NULL OR (changed_at_ms, id) < (?6, ?7)) ORDER BY changed_at_ms DESC, id DESC LIMIT ?8"
     );
-    let state = page.state.map(|state| written(&state)).transpose()?;
+    let (state, needs_user) = page.state.unzip();
+    let state = state.map(|state| written(&state)).transpose()?;
     let (at_ms, id) = page.after.map(|(at_ms, id)| (at_ms, id.to_string())).unzip();
     let limit = i64::try_from(page.limit).unwrap_or(i64::MAX);
-    let values = params![owner.to_string(), page.agent, state, page.since_ms, at_ms, id, limit];
+    let values = params![owner.to_string(), page.agent, state, page.since_ms, needs_user, at_ms, id, limit];
     Ok(connection.prepare_cached(&sql)?.query_map(values, request)?.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn count(connection: &Connection, owner: ConnectionId, page: &Page) -> Result<i64> {
+    let sql = format!("SELECT count(*) FROM connections_requests WHERE {MATCHES}");
+    let (state, needs_user) = page.state.unzip();
+    let state = state.map(|state| written(&state)).transpose()?;
+    let values = params![owner.to_string(), page.agent, state, page.since_ms, needs_user];
+    Ok(connection.prepare_cached(&sql)?.query_row(values, |row| row.get(0))?)
 }
 
 /// Whether this agent has worked on a request of this connection.

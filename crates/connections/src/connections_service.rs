@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     commands::{refresh::refresh, stop_request::stop},
-    connections_store,
+    connections_callbacks_store, connections_store,
 };
 
 /// Events read from the database at once.
@@ -166,6 +166,7 @@ fn stop_removed(tx: &mut Tx<'_>) -> Result<()> {
         if !owner.is_err_and(|error| error.kind() == ErrorKind::Denied) {
             continue;
         }
+        connections_callbacks_store::remove_all_of(tx.connection(), request.connection)?;
         let id = request.id;
         if let Err(error) = stop(tx, Caller::User, &request) {
             tracing::error!("the request {id} of a removed connection was not stopped: {error}");

@@ -1,6 +1,6 @@
 //! The official clients against a hub, with a machine that this test plays. First run `npm ci` in `examples`.
 
-use std::{path::Path, process::Stdio};
+use std::{collections::BTreeSet, path::Path, process::Stdio};
 
 use crate::support::{World, form};
 use huxflux_access::Rights;
@@ -9,7 +9,7 @@ use huxflux_protocol::{
     StartTurn, StopTurn, TurnStarted, WorkspacePrepared,
 };
 use serde::de::DeserializeOwned;
-use tokio::process::Command;
+use tokio::{net::TcpListener, process::Command};
 
 fn read<T: DeserializeOwned>(command: RunnerCommand) -> T {
     serde_json::from_value(command.data).unwrap()
@@ -52,12 +52,17 @@ async fn play(mut world: World) {
 
 async fn run(program: &str) {
     let world = World::new().await;
-    world.allow(Rights { workers: 10, tokens: 1_000_000, ..crate::support::rights(world.machine) }).await;
+    let port = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+    let callback = format!("http://127.0.0.1:{port}/told");
+    let callbacks = BTreeSet::from([callback.parse().unwrap()]);
+    let usual = crate::support::rights(world.machine);
+    world.allow(Rights { workers: 10, tokens: 1_000_000, callbacks, ..usual }).await;
     world.follow_along();
     let (url, key) = (world.address().await, world.key.clone());
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
     let mut node = Command::new("node");
     node.arg(program).current_dir(folder).env("HUXFLUX_URL", url).env("HUXFLUX_KEY", key);
+    node.env("HUXFLUX_CALLBACK", callback);
     let node = node.env("NO_PROXY", "127.0.0.1").stdin(Stdio::null()).kill_on_drop(true).output();
     let output = tokio::select! {
         output = node => output.unwrap(),
@@ -77,4 +82,16 @@ async fn the_official_clients_of_mcp_work() {
 #[ignore = "needs the clients from npm"]
 async fn the_example_for_mcp_works() {
     run("mcp.ts").await;
+}
+
+#[tokio::test]
+#[ignore = "needs the clients from npm"]
+async fn the_official_client_of_a2a_works() {
+    run("a2a.check.ts").await;
+}
+
+#[tokio::test]
+#[ignore = "needs the clients from npm"]
+async fn the_example_for_a2a_works() {
+    run("a2a.ts").await;
 }

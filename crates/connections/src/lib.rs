@@ -1,12 +1,25 @@
 //! Work that agent systems outside Huxflux ask for, over standard protocols.
 
 mod commands {
+    pub(crate) mod add_callback;
     pub(crate) mod add_words;
     pub(crate) mod answer;
     pub(crate) mod ask;
     pub(crate) mod refresh;
+    pub(crate) mod remove_callback;
+    pub(crate) mod reply;
     pub(crate) mod stop_request;
 }
+mod connections_a2a_callbacks;
+mod connections_a2a_card;
+mod connections_a2a_error;
+mod connections_a2a_http;
+mod connections_a2a_model;
+mod connections_a2a_results;
+mod connections_a2a_stream;
+mod connections_callbacks_model;
+mod connections_callbacks_service;
+mod connections_callbacks_store;
 mod connections_follow;
 mod connections_http;
 mod connections_mcp_events;
@@ -22,19 +35,31 @@ mod connections_service;
 mod connections_store;
 
 pub use commands::{
+    add_callback::add_callback,
     add_words::add_words,
     answer::answer,
     ask::ask,
     refresh::{REQUEST_CHANGED, refresh},
+    remove_callback::remove_callback,
+    reply::{Said, reply},
     stop_request::stop_request,
 };
+pub use connections_callbacks_model::{Callback, NewCallback, Proof};
+pub use connections_callbacks_service::CallbacksService;
 pub use connections_http::routes;
 pub use connections_model::{Kind, NewRequest, Progress, Question, Request, State, Told};
 pub use connections_queries::progress;
 pub use connections_service::ConnectionsService;
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "connections",
-    version: 1,
-    sql: include_str!("../migrations/0001_requests.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "connections",
+        version: 1,
+        sql: include_str!("../migrations/0001_requests.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "connections",
+        version: 2,
+        sql: include_str!("../migrations/0002_callbacks.sql"),
+    },
+];

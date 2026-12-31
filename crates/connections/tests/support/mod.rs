@@ -1,10 +1,12 @@
+pub(crate) mod receiver;
+
 use std::{collections::BTreeSet, sync::atomic::AtomicU32};
 
 pub(crate) use Caller::User;
 use huxflux_access::{Rights, add_connection, change_connection, remove_connection};
 use huxflux_agents::{AgentsListener, NamedBy, Naming, set_naming};
 use huxflux_connections::{
-    ConnectionsService, Kind, NewRequest, Progress, State, ask, progress, refresh, routes,
+    CallbacksService, ConnectionsService, Kind, NewRequest, Progress, State, ask, progress, refresh, routes,
 };
 use huxflux_kernel::{ConnectionId, MachineId, OutsideRequestId, RequestId, Result, Service, TurnId};
 use huxflux_policy::Caller;
@@ -13,10 +15,12 @@ use huxflux_protocol::{
     Outcome, PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, TURN_ASKED, TURN_ENDED, TURN_ENTRY,
     TurnAsked, TurnEnded, TurnEntry, TurnStarted, WorkspacePrepared,
 };
-use huxflux_store::{Replay, Tx};
+use huxflux_store::{Clock, Replay, Tx};
 use huxflux_tasks::TasksListener;
-use huxflux_testkit::{Client, Hub, Runner, hub_with_files};
+use huxflux_testkit::{Client, Hub, Runner, hub_with_clock};
 use huxflux_web::Web;
+use jiff::Timestamp;
+pub(crate) use receiver::Receiver;
 use reqwest::Method;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -69,7 +73,11 @@ impl World {
             huxflux_projects::MIGRATIONS,
             huxflux_connections::MIGRATIONS,
         ];
-        let hub = hub_with_files(&migrations, |files| TasksListener(AgentsListener::new(files.clone())));
+        let hub = hub_with_clock(
+            &migrations,
+            |files| TasksListener(AgentsListener::new(files.clone())),
+            Clock::stopped_at(Timestamp::now()),
+        );
         // Looking for names would add commands that no test here is about.
         let off = Naming { by: NamedBy::Off, ..Naming::default() };
         hub.write(move |tx| set_naming(tx, User, off)).await.unwrap();
@@ -165,6 +173,20 @@ impl World {
     pub(crate) fn follow_along(&self) {
         let service = Box::new(ConnectionsService { store: self.hub.store.clone() });
         tokio::spawn(service.run(CancellationToken::new()));
+        let callbacks = CallbacksService::new(self.hub.store.clone(), self.hub.files.clone()).unwrap();
+        tokio::spawn(Box::new(callbacks).run(CancellationToken::new()));
+    }
+
+    /// Calls every address that is due.
+    pub(crate) async fn call(&self) {
+        let service = CallbacksService::new(self.hub.store.clone(), self.hub.files.clone()).unwrap();
+        service.step().await.unwrap();
+    }
+
+    /// How many addresses are known.
+    pub(crate) async fn callbacks(&self) -> i64 {
+        let sql = "SELECT count(*) FROM connections_callbacks";
+        self.hub.read(move |connection| Ok(connection.query_row(sql, [], |row| row.get(0))?)).await
     }
 
     /// The news about this connection, without its own changes.

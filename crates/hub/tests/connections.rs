@@ -41,7 +41,16 @@ async fn a_key_opens_what_is_for_outside_agents_and_nothing_else() {
     let agents = outside.send(Method::POST, "/v1/mcp", &json!({})).await;
     assert_eq!(agents.0, 401);
 
+    let stranger = Client::new(&home.hub.url, None);
+    let (_, card) = stranger.send(Method::GET, "/.well-known/agent-card.json", &Value::Null).await;
+    assert_eq!(card["name"], json!("Huxflux"));
+    let tasks =
+        async |client: &Client| client.send(Method::GET, "/a2a/tasks?A2A-Version=1.0", &json!({})).await;
+    assert_eq!(tasks(&outside).await.0, 200);
+    assert_eq!(tasks(&home.client).await.0, 401);
+
     let path = format!("/v1/connections/{}", made["id"].as_str().unwrap());
     home.client.send(Method::DELETE, &path, &Value::Null).await;
     assert_eq!(mcp(&outside, "initialize", opened()).await.0, 401);
+    assert_eq!(tasks(&outside).await.0, 401);
 }

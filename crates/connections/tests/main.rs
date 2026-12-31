@@ -7,13 +7,18 @@
     reason = "a failed test should stop here"
 )]
 
+mod a2a;
+mod add_callback;
 mod add_words;
 mod answer;
 mod ask;
+mod callbacks;
 mod mcp;
 mod mcp_events;
 mod mcp_tasks;
 mod refresh;
+mod remove_callback;
+mod reply;
 mod sdk;
 mod stop_request;
 mod support;

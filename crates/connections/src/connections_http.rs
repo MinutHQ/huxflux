@@ -3,6 +3,7 @@ use huxflux_files::Files;
 use huxflux_web::Web;
 
 use crate::{
+    connections_a2a_http as a2a,
     connections_follow::{Desk, Waiting},
     connections_mcp_http as mcp,
 };
@@ -17,6 +18,7 @@ pub fn routes(web: &Web, files: &Files) -> Router<Web> {
     let none = async || StatusCode::METHOD_NOT_ALLOWED;
     Router::new()
         .route("/mcp", post(mcp::serve).fallback(none))
+        .merge(a2a::routes())
         .layer(DefaultBodyLimit::max(MOST_BYTES))
         .with_state(desk)
 }

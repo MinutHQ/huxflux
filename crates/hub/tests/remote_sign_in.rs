@@ -1,7 +1,19 @@
 //! A hub at a relay that people sign in to, with an identity provider on this computer.
 
-use std::time::Duration;
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
+    },
+    time::Duration,
+};
 
+use axum::{
+    extract::Request,
+    http::StatusCode,
+    middleware::{Next, from_fn},
+    response::IntoResponse,
+};
 use huxflux_relay::{Clock, Limits, Relay, SignIn, SignInSettings, routes};
 use huxflux_testkit::{Browser, Client, IdentityProvider, RELAY_ID, RELAY_SECRET};
 use huxflux_tunnel::{App, Identity, Link, Session, sign_in};
@@ -13,13 +25,20 @@ use tokio::{
     time::{sleep, timeout},
 };
 
-use crate::support::{SOON, hub};
+use crate::support::{SOON, hub, local_client, start};
 
 struct World {
     provider: IdentityProvider,
     relay: Relay,
     url: String,
     folder: TempDir,
+    sign_outs: Arc<SignOuts>,
+}
+
+#[derive(Default)]
+struct SignOuts {
+    refused: AtomicBool,
+    done: AtomicUsize,
 }
 
 async fn world() -> World {
@@ -36,9 +55,22 @@ async fn world() -> World {
         clock: Clock::default(),
     };
     let relay = Relay::with_sign_in(Limits::default(), SignIn::open(settings).await.unwrap());
-    let app = routes(relay.clone());
+    let sign_outs = Arc::new(SignOuts::default());
+    let seen = Arc::clone(&sign_outs);
+    let app = routes(relay.clone()).layer(from_fn(move |request: Request, next: Next| {
+        let seen = Arc::clone(&seen);
+        async move {
+            let sign_out = request.uri().path().ends_with("/revoke");
+            if sign_out && seen.refused.load(SeqCst) {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
+            let answer = next.run(request).await;
+            seen.done.fetch_add(usize::from(sign_out), SeqCst);
+            answer
+        }
+    }));
     tokio::spawn(async move { axum::serve(listener, app).await });
-    World { provider, relay, url, folder }
+    World { provider, relay, url, folder, sign_outs }
 }
 
 async fn until(client: &Client, path: &str, wanted: impl Fn(&Value) -> bool) -> Value {
@@ -137,8 +169,35 @@ async fn when_the_sign_in_ends_the_user_hears_about_it_and_can_sign_in_again() {
 
     client.post("/v1/remote", &json!({})).await;
     until(client, "/v1/remote", |remote| remote["state"] == "off").await;
-    // It signs itself out after it has let go of the relay, and stops only when that is done.
+    // It signs itself out before it stops, even if it has only just heard of the choice.
     home.hub.end().await;
     let file = world.folder.path().join("relay.db");
     assert_eq!(SignIn::sign_out(&file, "alice.new@example.com").await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn a_sign_in_that_the_relay_could_not_end_ends_after_the_next_start() {
+    let (world, home) = (world().await, hub().await);
+    home.client.post("/v1/remote", &json!({ "relay": world.url })).await;
+    until(&home.client, "/v1/remote", |remote| remote["state"] == "signed_out").await;
+    sign_hub_in(&home.client).await;
+    world.sign_outs.refused.store(true, SeqCst);
+    home.client.post("/v1/remote", &json!({})).await;
+    home.hub.end().await;
+    assert_eq!(world.sign_outs.done.load(SeqCst), 0);
+
+    world.sign_outs.refused.store(false, SeqCst);
+    let hub = start(home.folder.path().into()).await;
+    let client = local_client(&hub, &home.folder).await;
+    assert_eq!(client.get("/v1/remote").await.1["state"], "off");
+    let ended = async {
+        while world.sign_outs.done.load(SeqCst) == 0 {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    timeout(SOON, ended).await.expect("the hub should still end its sign-in");
+    hub.end().await;
+    assert_eq!(world.sign_outs.done.load(SeqCst), 1, "and then forget it");
+    let file = world.folder.path().join("relay.db");
+    assert_eq!(SignIn::sign_out(&file, "alice@example.com").await.unwrap(), 0);
 }

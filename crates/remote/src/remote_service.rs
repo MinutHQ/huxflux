@@ -25,6 +25,7 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::{
     commands::use_relay::RELAY_SET,
     remote_connection::serve_app,
+    remote_ended::{end_all, keep_ending},
     remote_model::{Relay, Remote, State},
     remote_sign_in::own_name,
     remote_store,
@@ -34,6 +35,8 @@ use crate::{
 const SILENCE: Duration = Duration::from_secs(60);
 /// The relay has a limit too, but is not trusted to keep it.
 const CONNECTIONS: usize = 200;
+/// The hub has to stop soon, even if the relay doesn't answer.
+const AT_STOP: Duration = Duration::from_secs(2);
 
 struct Host {
     web: Web,
@@ -45,21 +48,29 @@ struct Host {
 
 /// Serves `api` to paired apps through the relay that the user chose, until the hub stops.
 pub async fn serve(web: Web, remote: Remote, api: Router) {
-    let stop = web.stop.clone();
+    if let Err(error) = serve_until_stopped(web, remote, api).await {
+        tracing::error!("access from anywhere ended: {error}");
+    }
+}
+
+async fn serve_until_stopped(web: Web, remote: Remote, api: Router) -> Result<()> {
+    let (stop, store, http) = (web.stop.clone(), web.store.clone(), http()?);
+    let more = Arc::clone(&remote.sign_in_ended);
+    let host = Host { web, remote, api, http: http.clone(), room: Arc::new(Semaphore::new(CONNECTIONS)) };
     select! {
         () = stop.cancelled() => {}
-        result = follow_choice(web, remote, api) => if let Err(error) = result {
-            tracing::error!("access from anywhere ended: {error}");
-        },
+        never = follow_choice(host) => match never? {},
+        never = keep_ending(&store, &http, &more) => match never? {},
     }
+    // The user may have chosen something else just now. What doesn't end here does after the next start.
+    timeout(AT_STOP, end_all(&store, &http)).await.map_or(Ok(()), |left| left.map(drop))
 }
 
 pub(crate) fn http() -> Result<Client> {
     Client::builder().redirect(Policy::none()).build().map_err(Error::internal)
 }
 
-async fn follow_choice(web: Web, remote: Remote, api: Router) -> Result<()> {
-    let host = Host { web, remote, api, http: http()?, room: Arc::new(Semaphore::new(CONNECTIONS)) };
+async fn follow_choice(host: Host) -> Result<Infallible> {
     let mut events = host.web.store.subscribe();
     let mut relay = host.web.store.read(remote_store::relay).await?;
     loop {
@@ -68,10 +79,7 @@ async fn follow_choice(web: Web, remote: Remote, api: Router) -> Result<()> {
             other = another_choice(&host.web.store, &mut events, relay.as_ref()) => other?,
             never = host.keep_connected(relay.as_ref()) => match never {},
         };
-        if let Some(session) = relay.as_ref().and_then(|relay| host.session(relay)) {
-            // Nobody needs it any more. If the relay can't be reached, it forgets it by itself later.
-            host.web.tasks.spawn(async move { session.end().await.ok() });
-        }
+        host.remote.sign_in_ended.notify_one();
         relay = next;
     }
 }

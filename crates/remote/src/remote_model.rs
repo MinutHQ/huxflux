@@ -4,6 +4,7 @@ use huxflux_access::Attempts;
 use huxflux_kernel::{Error, Result, hash_secret, is_protected};
 use huxflux_tunnel::{Identity, PublicKey, SignedIn};
 use serde::Serialize;
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use url::Url;
 use utoipa::ToSchema;
@@ -76,12 +77,20 @@ pub struct Remote {
     /// With the hub's address at the relay that it is about.
     state: Arc<Mutex<(Option<String>, State)>>,
     signing_in: Arc<Mutex<CancellationToken>>,
+    /// There may be one more to end at the relay.
+    pub(crate) sign_in_ended: Arc<Notify>,
 }
 
 impl Remote {
     /// `attempts` limits wrong pairing codes, together with those that come directly.
     pub fn new(identity: Identity, attempts: Arc<Attempts>) -> Self {
-        Self { identity, attempts, state: Arc::default(), signing_in: Arc::default() }
+        Self {
+            identity,
+            attempts,
+            state: Arc::default(),
+            signing_in: Arc::default(),
+            sign_in_ended: Arc::default(),
+        }
     }
 
     /// `hub` is its address at the relay that is chosen now. The connection may not know about it yet.

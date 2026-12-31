@@ -8,6 +8,7 @@ mod commands {
     pub(crate) mod use_relay;
 }
 mod remote_connection;
+mod remote_ended;
 mod remote_http;
 mod remote_model;
 mod remote_queries;
@@ -33,5 +34,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "remote",
         version: 2,
         sql: include_str!("../migrations/0002_sign_in.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "remote",
+        version: 3,
+        sql: include_str!("../migrations/0003_ended.sql"),
     },
 ];

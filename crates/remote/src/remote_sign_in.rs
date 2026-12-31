@@ -26,6 +26,7 @@ pub(crate) async fn start(web: Web, remote: &Remote, caller: Caller) -> Result<S
     let expires_at_ms = web.store.clock.now().as_millisecond() + i64::try_from(left.as_millis())?;
     let (address, code) = (started.address.clone(), started.code.clone());
     let replaced = remote.next_sign_in();
+    let remote = remote.clone();
     let (tasks, stop) = (web.tasks.clone(), web.stop.clone());
     tasks.spawn(async move {
         let signed_in = select! {
@@ -34,11 +35,13 @@ pub(crate) async fn start(web: Web, remote: &Remote, caller: Caller) -> Result<S
             signed_in = started.wait() => signed_in,
         };
         let saved = match signed_in {
-            Ok(signed_in) => web.store.write(move |tx| sign_in(tx, caller, &relay.hub(), signed_in)).await,
+            Ok(signed_in) => web.store.write(move |tx| sign_in(tx, caller, &relay, signed_in)).await,
             Err(error) => Err(error),
         };
-        if let Err(error) = saved {
-            tracing::warn!("the hub is not signed in to its relay: {error}");
+        match saved {
+            Ok(true) => {}
+            Ok(false) => remote.sign_in_ended.notify_one(),
+            Err(error) => tracing::warn!("the hub is not signed in to its relay: {error}"),
         }
     });
     Ok(Started { address, code, expires_at_ms })

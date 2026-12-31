@@ -9,7 +9,7 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | Item | What it does |
 |---|---|
 | `use_relay` | Chooses a relay, or none |
-| `sign_in` | Saves that the hub is signed in to its relay |
+| `sign_in` | Saves that the hub is signed in to its relay, or ends a sign-in that came too late |
 | `create_link` | A link for a QR code that adds one app |
 | `pair_app`, `add_key` | Connects an app's key with its access |
 | `client_of`, `relay`, `signed_out` | Reads |
@@ -28,6 +28,8 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 **Pairing:** the QR code has the relay's address, the hub's address there, the hub's public key and a pairing code. The code works once, for ten minutes. An app that was paired at home sends its key to `/v1/remote/key` instead.
 
 **Sign-in:** a [relay](../relay/README.md) can ask who the user is. `huxflux remote <address>` then shows an address to open in any browser, and apps do the same with `POST /v1/remote/sign-in`. The hub renews its sign-in by itself. When it ends, "Needs you" says so, and only access from elsewhere stops.
+
+**A sign-in that the hub no longer needs ends at the relay too:** after another relay, none, or a new sign-in. The hub keeps it in `remote_ended` until the relay has confirmed. So it also ends if the hub stops or the relay can't be reached at that moment: the hub tries again every ten minutes and at each start. After 90 days it gives up, because the relay has forgotten it by then.
 
 **Signing in never gives access to a hub.** Each device is paired once with the link or QR code. After that, the user picks the hub by its name. Otherwise, whoever runs the relay or the identity provider could pretend to be the user, or pretend to be the hub.
 

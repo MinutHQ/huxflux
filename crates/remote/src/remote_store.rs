@@ -1,5 +1,6 @@
 use huxflux_kernel::{ClientId, Error, Result};
 use huxflux_tunnel::{PublicKey, SignedIn};
+use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use url::Url;
 
@@ -27,6 +28,27 @@ pub(crate) fn save_relay(connection: &Connection, relay: Option<&Relay>) -> Resu
         let account = signed_in.as_ref().map(|signed_in| &signed_in.account);
         connection.execute(sql, params![url.as_str(), token, refresh, account])?;
     }
+    Ok(())
+}
+
+/// The hub no longer needs this sign-in. `Remote::sign_in_ended` says so once this is saved.
+pub(crate) fn end_sign_in(connection: &Connection, url: &Url, refresh: &str, now: Timestamp) -> Result<()> {
+    let sql = "INSERT OR IGNORE INTO remote_ended (refresh, url, since_ms) VALUES (?1, ?2, ?3)";
+    connection.execute(sql, params![refresh, url.as_str(), now.as_millisecond()])?;
+    Ok(())
+}
+
+/// Forgets those from before `oldest_ms`.
+pub(crate) fn ended(connection: &Connection, oldest_ms: i64) -> Result<Vec<(Url, String)>> {
+    connection.execute("DELETE FROM remote_ended WHERE since_ms < ?1", [oldest_ms])?;
+    let mut select = connection.prepare_cached("SELECT url, refresh FROM remote_ended")?;
+    let rows = select.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))?;
+    rows.map(|row| row.map_err(Error::from).and_then(|(url, refresh)| Ok((check_url(&url)?, refresh))))
+        .collect()
+}
+
+pub(crate) fn forget_ended(connection: &Connection, refresh: &str) -> Result<()> {
+    connection.execute("DELETE FROM remote_ended WHERE refresh = ?1", [refresh])?;
     Ok(())
 }
 

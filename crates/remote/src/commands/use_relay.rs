@@ -18,6 +18,9 @@ pub fn use_relay(tx: &mut Tx<'_>, caller: Caller, url: Option<&str>) -> Result<(
     if before.as_ref().map(|relay| &relay.url) == url.as_ref() {
         return Ok(());
     }
+    if let Some(Relay { url, signed_in: Some(signed_in), .. }) = &before {
+        remote_store::end_sign_in(tx.connection(), url, &signed_in.refresh, tx.now())?;
+    }
     let relay = match url {
         Some(url) => Some(Relay { url, token: Token::generate("hub")?.reveal().to_owned(), signed_in: None }),
         None => None,

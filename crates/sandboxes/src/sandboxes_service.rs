@@ -14,20 +14,25 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     sandboxes_kind::{Kinds, SandboxKind, Surroundings},
-    sandboxes_settle::{Settling, report_unknown},
+    sandboxes_report::report_unknown,
+    sandboxes_rest::look_at_sleepers,
+    sandboxes_settle::Settling,
 };
 
 /// Nobody tells the hub when a sandbox ends by itself.
 const LOOK_AGAIN: Duration = Duration::from_secs(30);
+/// After these, one can have to wake or be awake.
+const STIRS: [&str; 2] = ["machine.command_queued", "machine.connected"];
 /// While there should be none at a cloud service.
 const LOOK_SELDOM: Duration = Duration::from_mins(10);
 /// Events after which something else may be wanted. Its own, such as `sandbox.checked`, aren't.
-const NUDGES: [&str; 9] = [
+const NUDGES: [&str; 10] = [
     "sandbox.created",
     "sandbox.changed",
     "sandbox.leaving",
     "sandbox.removing",
     "sandbox.unwanted",
+    "sandbox.waking",
     "profile.changed",
     "credential.changed",
     "machine.removed",
@@ -63,12 +68,23 @@ impl Service for SandboxesService {
                 tokio::select! { () = looking => {}, () = kinds.changed() => {} }
             }
         };
-        tokio::select! { () = work => {}, () = stop.cancelled() => {} }
+        tokio::select! { () = work => {}, () = self.wake() => {}, () = stop.cancelled() => {} }
         Ok(())
     }
 }
 
 impl SandboxesService {
+    /// By itself, so that nothing that takes long at a service holds it up.
+    async fn wake(&self) {
+        let mut events = self.store.subscribe();
+        loop {
+            if let Err(error) = look_at_sleepers(&self.store).await {
+                tracing::error!("looking for sandboxes to wake failed: {error}");
+            }
+            tokio::select! { () = one_of(&mut events, &STIRS) => {}, () = sleep(LOOK_AGAIN) => {} }
+        }
+    }
+
     async fn look_after(&self, kind: Arc<dyn SandboxKind>) {
         let mut events = self.store.subscribe();
         let is_away = kind.abilities().is_away();
@@ -82,15 +98,15 @@ impl SandboxesService {
                 }
             };
             let wait = if is_away && !has_any { LOOK_SELDOM } else { LOOK_AGAIN };
-            tokio::select! { () = nudge(&mut events) => settling.try_at_once(), () = sleep(wait) => {} }
+            tokio::select! { () = one_of(&mut events, &NUDGES) => settling.try_at_once(), () = sleep(wait) => {} }
         }
     }
 }
 
-async fn nudge(events: &mut Receiver<Arc<Event>>) {
+async fn one_of(events: &mut Receiver<Arc<Event>>, wanted: &[&str]) {
     loop {
         match events.recv().await {
-            Ok(event) if !NUDGES.contains(&event.kind.as_str()) => {}
+            Ok(event) if !wanted.contains(&event.kind.as_str()) => {}
             Ok(_) | Err(RecvError::Lagged(_)) => return,
             Err(RecvError::Closed) => return std::future::pending().await,
         }

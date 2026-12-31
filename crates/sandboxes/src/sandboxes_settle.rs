@@ -13,6 +13,8 @@ use crate::{
     sandboxes_leave::Work,
     sandboxes_model::{MINUTE, Sandbox, Stage},
     sandboxes_queries::{blueprint, sandboxes, save},
+    sandboxes_report::{MAY_COST, Seen, report},
+    sandboxes_rest::Rest,
     sandboxes_steps::{Applied, Failed, Run, Step, Wanted, steps},
     sandboxes_store,
     sandboxes_unknown::{remember_deleted, settle_unknown},
@@ -20,13 +22,13 @@ use crate::{
 
 /// How long a runner can be away before the user hears about it.
 const SILENCE: i64 = 5 * MINUTE;
-const MAY_COST: &str = "It may still run and cost money.";
 
 pub(crate) struct Settling {
     store: Store,
     kind: Arc<dyn SandboxKind>,
     around: Arc<dyn Surroundings>,
     work: Work,
+    rest: Rest,
     /// Those whose work can be saved at this end.
     safe: BTreeMap<SandboxId, Option<i64>>,
     applied: BTreeMap<SandboxId, Applied>,
@@ -42,45 +44,12 @@ struct Known {
     never_connected: bool,
 }
 
-/// What a look found out.
-struct Seen {
-    is_running: bool,
-    problem: Problem,
-}
-
-enum Problem {
-    /// The one that is already known, if any.
-    Same,
-    Now(Option<String>),
-}
-
-impl Seen {
-    fn new(is_running: bool, problem: Option<String>) -> Self {
-        Self { is_running, problem: Problem::Now(problem) }
-    }
-
-    fn same(is_running: bool) -> Self {
-        Self { is_running, problem: Problem::Same }
-    }
-}
-
-/// Tells the user about sandboxes whose kind this hub doesn't have now, because nobody looks after those.
-pub(crate) async fn report_unknown(store: &Store, kinds: &[Arc<dyn SandboxKind>]) -> Result<()> {
-    let known: Vec<String> = kinds.iter().map(|kind| kind.name().to_owned()).collect();
-    let all = store.read(sandboxes).await?;
-    for one in all.into_iter().filter(|one| !known.contains(&one.kind)) {
-        let why = format!("The plugin that made this sandbox isn't there or is off. {MAY_COST} Turn it on.");
-        let seen = Seen::new(one.is_running, Some(why));
-        report(store, one, seen, None).await?;
-    }
-    Ok(())
-}
-
 impl Settling {
     pub(crate) fn new(store: Store, kind: Arc<dyn SandboxKind>, around: Arc<dyn Surroundings>) -> Self {
         let work = Work { store: store.clone(), around: Arc::clone(&around) };
+        let rest = Rest { store: store.clone(), kind: Arc::clone(&kind), around: Arc::clone(&around) };
         let (safe, applied) = (BTreeMap::new(), BTreeMap::new());
-        Self { store, kind, around, work, safe, applied, failed: Failed::default() }
+        Self { store, kind, around, work, rest, safe, applied, failed: Failed::default() }
     }
 
     /// Because the user changed something.
@@ -90,7 +59,7 @@ impl Settling {
 
     /// Whether there is any that it has to look after.
     pub(crate) async fn settle(&mut self) -> Result<bool> {
-        self.pass_time().await?;
+        self.rest.pass_time().await?;
         let mine = self.known().await?;
         let has_any = !mine.is_empty();
         if !has_any && self.kind.check().await.is_err() {
@@ -104,7 +73,8 @@ impl Settling {
                 return Ok(has_any);
             }
         };
-        let mine = if self.look_at_work(&mine, &found).await? { self.known().await? } else { mine };
+        let has_changed = self.look_at_work(&mine, &found).await? | self.pause(&mine, &found).await?;
+        let mine = if has_changed { self.known().await? } else { mine };
         let wanted: BTreeMap<_, _> = mine.iter().map(|known| (known.one.id, known.wanted())).collect();
         let steps = steps(&wanted, &found, &self.applied, self.now());
         let unknown = found.iter().filter(|found| !wanted.contains_key(&found.id)).copied().collect();
@@ -141,36 +111,22 @@ impl Settling {
         Ok(has_changed)
     }
 
-    fn now(&self) -> i64 {
-        self.store.clock.now().as_millisecond()
-    }
-
-    /// Ends those whose time is over, and warns before.
-    async fn pass_time(&self) -> Result<()> {
-        let (now, name) = (self.now(), self.kind.name().to_owned());
-        let mine = move |connection: &Connection| {
-            Ok(sandboxes(connection)?.into_iter().filter(|one| one.kind == name).collect::<Vec<_>>())
-        };
-        for one in self.store.read(mine).await? {
-            let then = one.clone().at(now);
-            if then == one {
-                continue;
-            }
-            let kind = if then.stage == Stage::Over { "sandbox.ended" } else { "sandbox.ending" };
-            let changed = self.store.write(move |tx| {
-                let current = sandboxes_store::find(tx.connection(), one.id)?;
-                // The user may have given it more time since.
-                if current.as_ref() == Some(&one) {
-                    save(tx, kind, None, &then).map(|()| true)
-                } else {
-                    Ok(false)
-                }
-            });
-            if changed.await? && kind == "sandbox.ending" {
-                tracing::info!("the time of a sandbox is almost over");
+    /// Those in which nothing happens. Returns whether one was.
+    async fn pause(&self, mine: &[Known], found: &[Found]) -> Result<bool> {
+        let mut has_changed = false;
+        for Known { one, .. } in mine {
+            if found.iter().any(|found| found.id == one.id && found.is_running)
+                && self.rest.is_due(one).await?
+            {
+                self.work.look(one).await?;
+                has_changed |= self.rest.pause(one).await?;
             }
         }
-        Ok(())
+        Ok(has_changed)
+    }
+
+    fn now(&self) -> i64 {
+        self.store.clock.now().as_millisecond()
     }
 
     async fn known(&self) -> Result<Vec<Known>> {
@@ -248,6 +204,14 @@ impl Settling {
                 }
                 self.start(one, blueprint, is_new, is_running).await?
             }
+            // The runner in it gets no more work, so it needs a new one.
+            (Some(Step::Restart), Ok(blueprint)) => {
+                let stopped = self.stop(one.clone(), None).await;
+                if stopped.is_running {
+                    return Ok(stopped);
+                }
+                self.start(one, blueprint, true, false).await?
+            }
             (Some(Step::Stop), blueprint) => {
                 self.applied.remove(&one.id);
                 let why = blueprint.err().filter(|_| one.is_wanted).map(|error| error.message().to_owned());
@@ -301,7 +265,10 @@ impl Settling {
     }
 
     async fn stop(&self, one: Sandbox, why: Option<String>) -> Seen {
-        let is_ready = if self.kind.abilities().can(Ability::KeptFiles) {
+        let is_ready = if matches!(one.stage, Stage::Paused | Stage::Waking) {
+            // That was done before.
+            Ok(())
+        } else if self.kind.abilities().can(Ability::KeptFiles) {
             self.work.look(&one).await
         } else {
             self.work.save(&one).await
@@ -363,7 +330,8 @@ impl Known {
         // Without its limits, one may not run at all.
         let blueprint = self.blueprint.as_ref().ok().filter(|_| one.is_wanted);
         let run = blueprint.map(|known| Run { limits: known.limits.clone(), ends_at_ms: known.ends_at_ms });
-        Wanted { run, never_connected: self.never_connected }
+        let asleep = self.machine.as_ref().is_some_and(|machine| machine.asleep);
+        Wanted { run, never_connected: self.never_connected, asleep }
     }
 
     fn is_silent(&self, now: i64) -> bool {
@@ -372,24 +340,4 @@ impl Known {
                 && machine.last_seen_at_ms.or(self.one.since_ms).is_some_and(|at| now - at > SILENCE)
         })
     }
-}
-
-/// The user may have changed or removed it since.
-async fn report(store: &Store, before: Sandbox, seen: Seen, since_ms: Option<i64>) -> Result<()> {
-    let id = before.id;
-    let work = move |tx: &mut Tx<'_>| {
-        let Some(now) = sandboxes_store::find(tx.connection(), id)? else { return Ok(()) };
-        let since = now.since_ms.filter(|_| now.is_running).or(Some(tx.now().as_millisecond()));
-        let changed = Sandbox {
-            is_running: seen.is_running,
-            problem: match seen.problem {
-                Problem::Same => now.problem.clone(),
-                Problem::Now(problem) => problem,
-            },
-            since_ms: since_ms.or(since).filter(|_| seen.is_running),
-            ..now.clone()
-        };
-        if changed == now { Ok(()) } else { save(tx, "sandbox.checked", None, &changed) }
-    };
-    store.write(work).await
 }

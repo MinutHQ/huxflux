@@ -1,11 +1,18 @@
 //! What sandboxes elsewhere need from this hub: a way to reach it, and somewhere for their work.
 
+use std::time::Duration;
+
+use huxflux_agents::quiet_since;
 use huxflux_kernel::{Error, MachineId, Result, is_protected};
+use huxflux_protocol::{LOOK_FOR_PROCESSES, StillRunning};
 use huxflux_remote::{Remote, way_to_hub};
 use huxflux_sandboxes::{Door, Surroundings};
 use huxflux_store::Store;
 use huxflux_workspaces::Rescue;
+use rusqlite::Connection;
 use url::Url;
+
+const PATIENCE: Duration = Duration::from_secs(20);
 
 #[derive(Clone)]
 pub(crate) struct Around {
@@ -39,6 +46,18 @@ impl Surroundings for Around {
 
     async fn has_unsaved(&self, machine: MachineId) -> Result<bool> {
         self.rescue.has_unsaved(machine).await
+    }
+
+    fn quiet_since(&self, connection: &Connection, machine: MachineId) -> Result<Option<i64>> {
+        let Some(used) = self.rescue.live.used_at(machine) else { return Ok(None) };
+        Ok(quiet_since(connection, machine)?.map(|since| since.max(used)))
+    }
+
+    async fn still_runs(&self, machine: MachineId) -> Result<bool> {
+        let nothing = serde_json::json!({});
+        let answer: StillRunning =
+            self.rescue.live.ask(machine, LOOK_FOR_PROCESSES, &nothing, PATIENCE).await?;
+        Ok(answer.any)
     }
 
     async fn can_save(&self, machine: MachineId) -> Result<()> {

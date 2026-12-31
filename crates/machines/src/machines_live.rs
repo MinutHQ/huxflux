@@ -57,7 +57,14 @@ const FAILURES: [(ErrorKind, &str); 33] = [
 
 /// The machines that are connected now. Copies are the same list.
 #[derive(Clone, Debug, Default)]
-pub struct Live(Arc<Mutex<HashMap<MachineId, Line>>>);
+pub struct Live(Arc<Lines>);
+
+#[derive(Debug, Default)]
+struct Lines {
+    open: Mutex<HashMap<MachineId, Line>>,
+    /// When the user last did something there by hand, or when it first connected to this hub.
+    used: Mutex<HashMap<MachineId, i64>>,
+}
 
 #[derive(Clone, Debug)]
 struct Line {
@@ -108,14 +115,26 @@ impl Live {
         }
     }
 
-    pub(crate) fn connected(&self, machine: MachineId, connection: u64) -> Calls {
+    pub fn note_use(&self, machine: MachineId, now_ms: i64) {
+        self.0.used.lock().unwrap_or_else(PoisonError::into_inner).insert(machine, now_ms);
+    }
+
+    /// Missing if it isn't connected.
+    pub fn used_at(&self, machine: MachineId) -> Option<i64> {
+        let is_connected = self.lines().contains_key(&machine);
+        let used = self.0.used.lock().unwrap_or_else(PoisonError::into_inner);
+        used.get(&machine).copied().filter(|_| is_connected)
+    }
+
+    pub(crate) fn connected(&self, machine: MachineId, connection: u64, now_ms: i64) -> Calls {
+        self.0.used.lock().unwrap_or_else(PoisonError::into_inner).entry(machine).or_insert(now_ms);
         let (calls, incoming) = mpsc::channel(QUEUE);
         self.lines().insert(machine, Line { connection, calls });
         Calls { live: self.clone(), machine, connection, incoming, open: HashMap::new(), newest: 0 }
     }
 
     fn lines(&self) -> std::sync::MutexGuard<'_, HashMap<MachineId, Line>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

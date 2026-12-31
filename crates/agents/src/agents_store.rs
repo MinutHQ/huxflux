@@ -129,6 +129,13 @@ pub(crate) fn active_turns_on(connection: &Connection, machine: MachineId) -> Re
     many(connection, &sql, [machine.to_string()], turn_row)
 }
 
+/// When the last turn there ended.
+pub(crate) fn last_end_on(connection: &Connection, machine: MachineId) -> Result<Option<i64>> {
+    let sql = "SELECT max(t.ended_at_ms) FROM agents_turns t JOIN agents a ON a.id = t.agent
+               WHERE a.machine = ?1 AND t.copied = 0";
+    Ok(connection.prepare_cached(sql)?.query_row([machine.to_string()], |row| row.get(0))?)
+}
+
 pub(crate) fn turn_started_by(
     connection: &Connection,
     machine: MachineId,

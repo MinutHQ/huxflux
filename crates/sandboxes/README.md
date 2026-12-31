@@ -10,14 +10,15 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 |---|---|
 | `SandboxKind`, `Kinds`, `Blueprint`, `Found` | The standard for every way to make one, on this computer or at a cloud service. [`docker`](../docker) is the first. |
 | `Abilities` | What a kind can hold and what it can't |
-| `Surroundings`, `Door`, `WayHome` | What sandboxes elsewhere need from the hub: a way to reach it, and somewhere for unsaved work |
-| `create_sandbox`, `run_sandbox`, `remove_sandbox`, `keep_unknown` | What the user wants. Agents can't do any of it. |
+| `Surroundings`, `Door`, `WayHome` | What sandboxes elsewhere need from the hub: a way to reach it, somewhere for unsaved work, and whether anything still happens in one |
+| `create_sandbox`, `run_sandbox`, `remove_sandbox`, `keep_unknown`, `set_pause`, `wake_sandbox` | What the user wants. Agents can't do any of it. |
+| `note_user` | The user sent work to this machine, so a paused one gets its full time when it wakes |
 | `SandboxesService` | Makes it so |
 | `check_fits` | Whether an agent may work on this machine |
 | `sandboxes`, `is_sandbox`, `unknown_sandboxes` | Reads |
 | `admitted_machines` | Whose runners the hub lets through its relay |
 
-**API:** `/v1/sandboxes`, for clients only. **Events:** `sandbox.created`, `sandbox.changed`, `sandbox.checked`, `sandbox.ending`, `sandbox.ended`, `sandbox.leaving`, `sandbox.removing`, `sandbox.removed`, `sandbox.unknown`, `sandbox.unwanted`.
+**API:** `/v1/sandboxes`, for clients only. **Events:** `sandbox.created`, `sandbox.changed`, `sandbox.checked`, `sandbox.ending`, `sandbox.ended`, `sandbox.paused`, `sandbox.waking`, `sandbox.awake`, `sandbox.leaving`, `sandbox.removing`, `sandbox.removed`, `sandbox.unknown`, `sandbox.unwanted`.
 
 ## How it works
 
@@ -35,6 +36,19 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 - **A changed profile applies at once,** without ending what runs. Only names of new credentials appear at the next start.
 - **When limits can't be applied, nothing can be reached.** Without its profile, a sandbox is stopped. It never gets another one instead.
 - **Credentials never get in.** The hub's proxy adds them. The runner inside is refused if it asks for one.
+
+## Paused while nothing happens
+
+Only for a cloud service that keeps files (`can_pause` in the list of kinds). Others go on until their end.
+
+- **After ten quiet minutes, the hub stops it and its files stay.** The user can choose another time for each sandbox with `PUT /v1/sandboxes/{id}/pause`, or `null` for never. Less than ten isn't possible, because the runner keeps the program of an idle agent that long.
+- **Quiet means:** no turn that has started, no command that waits for its runner, no use of its files, terminals or browser by the user, and no program that still runs. The runner asks the operating system for the last one. If anything isn't known, it isn't paused.
+- **An agent that waits for the user's answer keeps it awake,** until it is answered or the time is over. The question lives in the agent's program and would be lost with it.
+- **`paused` isn't the end, a failure or the user's own stop.** So "Needs you" says nothing about it, and what the user stopped never wakes by itself.
+- **Any work for it wakes it:** a message, whoever sent it, a new agent, or the user who opens a terminal, a file or the browser. Nobody has to know that it was paused. An app that was left open doesn't wake it, and neither does what nobody waits for, such as a new name.
+- **The work waits in the queue for the new runner,** and comes once. The old runner gets nothing from the moment of the pause, even if it can't be stopped or the hub restarts in between. Both checks happen in one transaction with the pause, so a message that comes just before prevents it.
+- **While it starts, its stage is `waking`.** If that fails, `problem` says why, it is tried again less and less often, and the work stays in the queue.
+- **Paused time costs none of its time.** If the user wakes it, it gets its full time again. If anything else does, it gets what it had left. So agents alone can't keep it awake for ever, and the user's limit on the cost holds.
 
 ## Adding a kind
 

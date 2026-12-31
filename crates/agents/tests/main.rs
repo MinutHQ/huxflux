@@ -20,6 +20,7 @@ mod import_agent;
 mod lost_session;
 mod open_version;
 mod outside_agents;
+mod quiet;
 mod reactions;
 mod rename_agent;
 mod send_message;

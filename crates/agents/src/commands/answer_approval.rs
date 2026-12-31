@@ -1,5 +1,6 @@
 use huxflux_kernel::{EntryId, RequestId, Result};
 use huxflux_policy::{Answer, Caller, answer_request};
+use huxflux_sandboxes::note_user;
 use huxflux_store::Tx;
 
 use crate::{
@@ -33,5 +34,6 @@ pub fn answer_approval(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: A
         sent_at_ms: tx.now().as_millisecond(),
         turn: None,
     };
-    add_message(tx, &agent, &message, None, Delivery::ThisTurn, None)
+    add_message(tx, &agent, &message, None, Delivery::ThisTurn, None)?;
+    note_user(tx, agent.machine)
 }

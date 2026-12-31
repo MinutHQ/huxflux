@@ -18,7 +18,9 @@ use crate::{
     agents_naming::Naming,
     agents_naming_store,
     agents_sessions::{Context, SwitchCost, TurnPlace},
-    agents_store, agents_usage_store,
+    agents_store,
+    agents_turn::TurnState,
+    agents_usage_store,
     agents_versions::{Point, SavedVersion, Version},
     agents_versions_store,
 };
@@ -197,6 +199,17 @@ pub fn last_turns(connection: &Connection) -> Result<Vec<LastTurn>> {
     Ok(turns
         .map(|Turn { id, agent, state, failure, .. }| LastTurn { agent, turn: id, state, failure })
         .collect())
+}
+
+/// Since when no agent works on this machine, in Unix milliseconds. `None` while one works or waits for an answer.
+///
+/// A turn that hasn't been sent waits for something else, such as a paused project.
+pub fn quiet_since(connection: &Connection, machine: MachineId) -> Result<Option<i64>> {
+    let active = agents_store::active_turns_on(connection, machine)?;
+    if active.iter().any(|turn| turn.state != TurnState::Queued) {
+        return Ok(None);
+    }
+    Ok(Some(agents_store::last_end_on(connection, machine)?.unwrap_or_default()))
 }
 
 /// Newest first. Pass the last `position` as `before` to load older entries.

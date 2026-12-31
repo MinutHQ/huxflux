@@ -84,7 +84,7 @@ fn files_of(
         return Ok(CopyFiles { workspace: place.id, saved: Some(saved) });
     }
     let known = machines(tx.connection())?;
-    if !known.iter().any(|machine| machine.id == from.machine && machine.connected) {
+    if !known.iter().any(|machine| machine.id == from.machine && (machine.connected || machine.asleep)) {
         let text = "The files as they are now can only be copied while the worker's machine is connected.";
         return Err(Error::conflict("machine_offline", text));
     }

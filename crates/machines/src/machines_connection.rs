@@ -106,7 +106,7 @@ pub async fn serve_runner(
     let connection = opened.connection;
     let mut session =
         Session { store: store.clone(), listener, machine, connection, outgoing, timing, last_command: 0 };
-    let calls = live.connected(machine, connection);
+    let calls = live.connected(machine, connection, store.clock.now().as_millisecond());
     let ended = session.run(incoming, calls, events, opened.last_event, stop).await;
     store.write(move |tx| disconnect(tx, machine, connection)).await?;
     ended

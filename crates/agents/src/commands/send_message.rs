@@ -1,6 +1,7 @@
 use huxflux_files::Who;
 use huxflux_kernel::{AgentId, EntryId, Error, Result};
 use huxflux_policy::Caller;
+use huxflux_sandboxes::note_user;
 use huxflux_store::Tx;
 use huxflux_tools::role;
 
@@ -72,5 +73,8 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         turn: None,
     };
     add_message(tx, &agent, &message, Some(caller.name()), new.delivery, new.key.as_deref())?;
+    if caller == Caller::User {
+        note_user(tx, agent.machine)?;
+    }
     Ok(message.id)
 }

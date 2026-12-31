@@ -20,7 +20,7 @@ use tokio::time::sleep;
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::workbench_place::{PATIENCE, Place, id};
+use crate::workbench_place::{PATIENCE, Place, SANDBOX_WAKING, id};
 
 /// How long to wait for something new. Control depends on hearing from the client this often.
 const WAIT: Duration = Duration::from_secs(5);
@@ -80,6 +80,16 @@ async fn watch(
     Query(Known { after }): Query<Known>,
 ) -> Result<Json<Screen>, Failed> {
     let wait_ms = u64::try_from(WAIT.as_millis()).unwrap_or(0);
+    // Only when it is opened, because a client that was left open asks all the time.
+    if after.is_none()
+        && let Err(error) = place.wake(&web).await
+    {
+        return if error.code() == SANDBOX_WAKING {
+            Ok(Json(unreachable(&error)))
+        } else {
+            Err(error.into())
+        };
+    }
     let content = WatchScreen { place: at, after, wait_ms };
     let asking = async {
         match place.ask(WATCH_SCREEN, &content, TOO_LONG).await {
@@ -121,7 +131,8 @@ fn unreachable(why: &Error) -> Screen {
 /// hears why. It ends when you hand it back, or a minute after your last request about the browser.
 #[utoipa::path(post, path = "/v1/workspaces/{id}/browser/control", tag = "workbench",
     params(("id" = WorkspaceId, Path)), responses((status = 204)))]
-async fn take(Viewer { place, at }: Viewer) -> Result<StatusCode, Failed> {
+async fn take(State(web): State<Web>, Viewer { place, at }: Viewer) -> Result<StatusCode, Failed> {
+    place.wake(&web).await?;
     place.ask::<()>(TAKE_SCREEN, &at, PATIENCE).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -137,10 +148,15 @@ async fn leave(Viewer { place, at }: Viewer) -> Result<StatusCode, Failed> {
 /// Use the browser while you have control. Send one request at a time, or they can arrive in another order.
 #[utoipa::path(post, path = "/v1/workspaces/{id}/browser/input", tag = "workbench", request_body = Inputs,
     params(("id" = WorkspaceId, Path)), responses((status = 204)))]
-async fn send(Viewer { place, at }: Viewer, body: huxflux_web::Body<Inputs>) -> Result<StatusCode, Failed> {
+async fn send(
+    State(web): State<Web>,
+    Viewer { place, at }: Viewer,
+    body: huxflux_web::Body<Inputs>,
+) -> Result<StatusCode, Failed> {
     let huxflux_web::Body(Inputs { inputs }, _) = body;
     check(&inputs)?;
     let content = UseScreen { place: at, inputs };
+    place.note_use(&web);
     place.ask::<()>(USE_SCREEN, &content, PATIENCE).await?;
     Ok(StatusCode::NO_CONTENT)
 }

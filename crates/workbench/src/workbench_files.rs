@@ -54,6 +54,7 @@ async fn folder(
     Query(InFolder { path }): Query<InFolder>,
 ) -> Result<Json<FolderList>, Failed> {
     let place = Place::find(&web, live, caller, id).await?;
+    place.wake(&web).await?;
     let content = WorkspacePath { workspace: id, path: checked(path)? };
     Ok(Json(place.ask(LIST_FOLDER, &content, PATIENCE).await?))
 }
@@ -69,6 +70,7 @@ async fn file(
     Query(OfFile { path }): Query<OfFile>,
 ) -> Result<Json<FileContent>, Failed> {
     let place = Place::find(&web, live, caller, id).await?;
+    place.wake(&web).await?;
     let content = WorkspacePath { workspace: id, path: checked(path)? };
     Ok(Json(place.ask(READ_FILE, &content, PATIENCE).await?))
 }
@@ -84,6 +86,7 @@ async fn search(
     Query(Search { text, limit }): Query<Search>,
 ) -> Result<Json<FoundFiles>, Failed> {
     let place = Place::find(&web, live, caller, id).await?;
+    place.wake(&web).await?;
     let content = FindFiles { workspace: id, text: checked(text)?, limit: limit.unwrap_or(FOUND) };
     Ok(Json(place.ask(FIND_FILES, &content, PATIENCE).await?))
 }

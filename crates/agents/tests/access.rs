@@ -165,6 +165,7 @@ async fn an_agent_works_in_a_sandbox_only_while_that_can_not_reach_more() {
         image: "image".into(),
         profile: Some(profile),
         minutes: None,
+        pause_minutes: None,
     };
     hub.write(move |tx| create_sandbox(tx, Caller::User, &kinds, new)).await.unwrap();
     let machine = hub.read(sandboxes).await[0].machine;

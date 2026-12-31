@@ -1,16 +1,13 @@
 use huxflux_kernel::{Error, MachineId, ProfileId, Result, SandboxId, check_name};
-use huxflux_protocol::{Ability, Isolation, Limits, Network};
+use huxflux_protocol::Isolation;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::sandboxes_kind::Abilities;
-
 const LONGEST_IMAGE: usize = 500;
 pub(crate) const MINUTE: i64 = 60_000;
-/// For a sandbox that costs money, if the user chooses nothing else.
-const USUAL_MINUTES: u32 = 4 * 60;
 /// How long before its end the user hears about it.
 const WARNING: i64 = 10 * MINUTE;
+const USUAL_PAUSE: u32 = 10;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Sandbox {
@@ -29,6 +26,10 @@ pub struct Sandbox {
     pub problem: Option<String>,
     /// The most minutes that it runs after each start by the user. Missing if there is no end.
     pub minutes: Option<u32>,
+    /// After how many minutes without any work it is paused. Missing if never.
+    pub pause_minutes: Option<u32>,
+    /// What was left of its time when it was paused, in milliseconds.
+    pub left_ms: Option<i64>,
     /// Since when it runs, in Unix milliseconds.
     pub since_ms: Option<i64>,
     /// When it is stopped. Starting it again before that moves this on.
@@ -49,6 +50,10 @@ pub enum Stage {
     Ending,
     /// It was stopped because its time was over.
     Over,
+    /// Stopped with its files, because nothing happened in it. Any work for it starts it again.
+    Paused,
+    /// It was paused and starts again. Work for it waits until then.
+    Waking,
     /// The user deleted it. It goes once its work is saved, or else stays and says why in `at_risk`.
     Leaving,
     /// The user deleted it, but something of it can still be there and cost money.
@@ -94,6 +99,14 @@ pub struct NewSandbox {
     /// The most minutes that it runs. One that costs money always has an end, by default after four hours.
     #[serde(default)]
     pub minutes: Option<u32>,
+    /// After how many minutes without any work it is paused, or `null` for never. Only for a kind that can do it.
+    #[serde(default = "usual_pause")]
+    pub pause_minutes: Option<u32>,
+}
+
+#[allow(clippy::unnecessary_wraps, reason = "serde wants the type of the field")]
+fn usual_pause() -> Option<u32> {
+    Some(USUAL_PAUSE)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -108,6 +121,8 @@ pub struct KindInfo {
     /// What it can't do, for people. Show it before one is made.
     pub cannot: Vec<String>,
     pub longest_minutes: Option<u32>,
+    /// Whether one can be paused while nothing happens in it.
+    pub can_pause: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -148,70 +163,27 @@ impl Sandbox {
 
     /// Set before the first try, so that nothing extends it by accident.
     pub(crate) fn with_end(self, now: i64) -> Self {
-        let end = self.minutes.map(|minutes| now + i64::from(minutes) * MINUTE);
-        Self { ends_at_ms: self.ends_at_ms.or(end), ..self }
-    }
-}
-
-impl Abilities {
-    /// How long one runs at most.
-    pub(crate) fn minutes(&self, wanted: Option<u32>) -> Result<Option<u32>> {
-        let longest = self.longest_minutes.unwrap_or(u32::MAX);
-        let Some(minutes) = wanted.or(self.is_away().then(|| USUAL_MINUTES.min(longest))) else {
-            return Ok(None);
-        };
-        if minutes == 0 || minutes > longest {
-            let text =
-                format!("Choose between 1 and {longest} minutes. That is the most this service allows.");
-            return Err(Error::invalid("invalid_minutes", text));
-        }
-        Ok(Some(minutes))
+        let time = self.left_ms.or(self.minutes.map(|minutes| i64::from(minutes) * MINUTE));
+        Self { ends_at_ms: self.ends_at_ms.or(time.map(|time| now + time)), left_ms: None, ..self }
     }
 
-    /// Never less than what was asked for. Then it is refused instead.
-    pub(crate) fn check(&self, title: &str, limits: &Limits) -> Result<()> {
-        let refused = |why: &str| Err(Error::conflict("limits_unavailable", format!("{title} {why}")));
-        let hosts = match &limits.network {
-            Network::Hosts(hosts) => hosts.as_slice(),
-            _ => &[],
-        };
-        if !self.can(Ability::ChosenHosts) && limits.network != Network::Everything {
-            return refused(
-                "can't close the network, so agents there could reach everything. Choose a profile that allows \
-                 that, or another kind of sandbox.",
-            );
-        }
-        if let Some(host) = hosts.iter().find(|host| !self.can(Ability::ChosenPorts) && host.port().is_some())
-        {
-            return refused(&format!(
-                "can't open a single port, as this profile wants for {host}. Choose another profile."
-            ));
-        }
-        if self.is_away() && hosts.iter().any(huxflux_protocol::Host::is_local) {
-            return refused(
-                "isn't in your network, so it can't reach the places there that this profile lists.",
-            );
-        }
-        if !self.can(Ability::HiddenCredentials) && !limits.credentials.is_empty() {
-            return refused(
-                "can't keep credentials away from agents. Choose a profile without any, or another kind.",
-            );
-        }
-        Ok(())
+    pub(crate) fn can_rest(&self) -> bool {
+        self.is_wanted && matches!(self.stage, Stage::Usual | Stage::Ending)
     }
 
-    pub(crate) fn missing(&self) -> Vec<String> {
-        let all = [
-            (Ability::ChosenHosts, "It can't limit the network, so agents in it reach the whole internet."),
-            (Ability::ChosenPorts, "It can't open single ports, only whole places on the network."),
-            (Ability::HiddenCredentials, "It can't hide credentials, so profiles with some are refused."),
-            (Ability::SharedLogins, "Sign in to each coding agent again in every new sandbox."),
-            (
-                Ability::KeptFiles,
-                "Its files are gone when it stops. Unfinished work is saved before, to a branch or to this computer.",
-            ),
-        ];
-        all.into_iter().filter(|(ability, _)| !self.can(*ability)).map(|(_, text)| text.to_owned()).collect()
+    /// The time in which it is paused doesn't count.
+    pub(crate) fn paused(self, now: i64) -> Self {
+        let left_ms = self.ends_at_ms.map(|end| (end - now).max(0));
+        Self { is_wanted: false, stage: Stage::Paused, ends_at_ms: None, left_ms, ..self }
+    }
+
+    pub(crate) fn waking(self) -> Self {
+        Self { is_wanted: true, stage: Stage::Waking, problem: None, ..self }
+    }
+
+    /// The user is there, so it gets its full time again.
+    pub(crate) fn with_full_time(self) -> Self {
+        Self { ends_at_ms: None, left_ms: None, ..self }
     }
 }
 
@@ -231,6 +203,8 @@ mod tests {
             is_running: true,
             problem: None,
             minutes,
+            pause_minutes: Some(10),
+            left_ms: None,
             since_ms: None,
             ends_at_ms: None,
             stage: Stage::Usual,
@@ -263,46 +237,19 @@ mod tests {
         assert_eq!(stopped.clone().at(end), stopped, "the user was first");
     }
 
-    fn cloud(missing: Ability) -> Abilities {
-        let can = Ability::ALL.into_iter().filter(|ability| *ability != missing).collect();
-        Abilities { isolation: Isolation::CloudSandbox, longest_minutes: Some(100), can }
-    }
-
     #[test]
-    fn whatever_costs_money_has_an_end() {
-        assert_eq!(Abilities::local().minutes(None).unwrap(), None);
-        assert_eq!(Abilities::local().minutes(Some(5)).unwrap(), Some(5));
-        let cloud = cloud(Ability::SharedLogins);
-        assert_eq!(cloud.minutes(None).unwrap(), Some(100));
-        for wrong in [0, 101] {
-            assert_eq!(cloud.minutes(Some(wrong)).unwrap_err().code(), "invalid_minutes");
-        }
-        let endless = Abilities { longest_minutes: None, ..cloud };
-        assert_eq!(endless.minutes(None).unwrap(), Some(USUAL_MINUTES));
-    }
-
-    #[test]
-    fn what_a_kind_can_not_hold_is_refused() {
-        let hosts = |hosts: &[&str]| Network::Hosts(hosts.iter().map(|host| host.parse().unwrap()).collect());
-        let with = |network| Limits { network, ..Limits::default() };
-        let [all, no_hosts, no_ports] =
-            [Ability::SharedLogins, Ability::ChosenHosts, Ability::ChosenPorts].map(cloud);
-        let local = Abilities::local();
-        for (abilities, network, fits) in [
-            (&all, Network::Nothing, true),
-            (&all, hosts(&["a.dev:22"]), true),
-            (&all, hosts(&["nas.local"]), false),
-            (&local, hosts(&["nas.local"]), true),
-            (&no_ports, hosts(&["a.dev:22"]), false),
-            (&no_ports, hosts(&["a.dev"]), true),
-            (&no_hosts, hosts(&["a.dev"]), false),
-            (&no_hosts, Network::Nothing, false),
-            (&no_hosts, Network::Everything, true),
-        ] {
-            assert_eq!(abilities.check("It", &with(network.clone())).is_ok(), fits, "{network:?}");
-        }
-        assert_eq!(local.missing(), Vec::<String>::new());
-        assert_eq!(all.missing().len(), 1);
+    fn a_pause_costs_none_of_its_time() {
+        let one = sandbox(Some(30)).with_end(0).at(25 * MINUTE);
+        assert!(one.stage == Stage::Ending && one.can_rest());
+        let paused = one.paused(25 * MINUTE);
+        assert_eq!((paused.is_wanted, paused.ends_at_ms, paused.left_ms), (false, None, Some(5 * MINUTE)));
+        assert_eq!(paused.clone().at(i64::MAX), paused, "its time can't be over");
+        let again = paused.clone().waking().with_end(100 * MINUTE);
+        assert_eq!((again.stage, again.ends_at_ms), (Stage::Waking, Some(105 * MINUTE)));
+        assert!(!again.can_rest());
+        assert_eq!(again.at(105 * MINUTE).stage, Stage::Over, "also if it never came");
+        let with_user = paused.waking().with_full_time().with_end(100 * MINUTE);
+        assert_eq!(with_user.ends_at_ms, Some(130 * MINUTE));
     }
 
     #[test]
@@ -314,6 +261,7 @@ mod tests {
                 image: image.into(),
                 profile: None,
                 minutes: None,
+                pause_minutes: None,
             }
             .checked()
         };

@@ -127,7 +127,7 @@ Before a stop or a delete, the hub saves unfinished work. That can take minutes,
 
 If one runs already, change its limits and its end without ending it. If the limits can't be changed, end it.
 
-`can` says what your service holds: `chosen_hosts`, `chosen_ports`, `hidden_credentials`, `kept_files` if files are still there after a stop, and `shared_logins`. Never claim more: the hub believes it, and users rely on it. **If any part of the list can't be read, answer with an error.** The hub takes what is missing for gone.
+`can` says what your service holds: `chosen_hosts`, `chosen_ports`, `hidden_credentials`, `kept_files` if files are still there after a stop, and `shared_logins`. With `kept_files`, the hub also stops a sandbox while nothing happens in it, and starts it again later with a new `code`. Never claim more: the hub believes it, and users rely on it. **If any part of the list can't be read, answer with an error.** The hub takes what is missing for gone.
 
 **Code hosts.** Put the answer in `result`, and next to it `used` with `cost`, `size`, `remaining` and `resets_at_ms`, if the host tells you about its limit. The exact fields are in [`pulls_host.rs`](../pulls/src/pulls_host.rs). In an error, `data.kind` is `not_found`, `not_signed_in`, `not_allowed`, `rate_limited` with `until_ms`, `unsupported`, `conflict` or `unavailable`. Links must start with `https://` or `http://`. Only translate: the hub decides what is news and when to ask.
 

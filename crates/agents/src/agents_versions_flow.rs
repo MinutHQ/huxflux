@@ -38,7 +38,7 @@ pub(crate) fn go_to(
     }
     let saved = saved_files(tx, id, target)?;
     let known = machines(tx.connection())?;
-    if !known.iter().any(|machine| machine.id == agent.machine && machine.connected) {
+    if !known.iter().any(|machine| machine.id == agent.machine && (machine.connected || machine.asleep)) {
         let text = "The files can only change while the worker's machine is connected.";
         return Err(Error::conflict("machine_offline", text));
     }

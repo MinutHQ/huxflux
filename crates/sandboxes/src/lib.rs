@@ -5,12 +5,17 @@ mod commands {
     pub(crate) mod decide_unknown;
     pub(crate) mod remove_sandbox;
     pub(crate) mod run_sandbox;
+    pub(crate) mod set_pause;
+    pub(crate) mod wake_sandbox;
 }
+mod sandboxes_abilities;
 mod sandboxes_http;
 mod sandboxes_kind;
 mod sandboxes_leave;
 mod sandboxes_model;
 mod sandboxes_queries;
+mod sandboxes_report;
+mod sandboxes_rest;
 mod sandboxes_service;
 mod sandboxes_settle;
 mod sandboxes_steps;
@@ -19,8 +24,12 @@ mod sandboxes_unknown;
 mod sandboxes_unknown_store;
 
 pub use commands::{
-    create_sandbox::create_sandbox, decide_unknown::keep_unknown, remove_sandbox::remove_sandbox,
+    create_sandbox::create_sandbox,
+    decide_unknown::keep_unknown,
+    remove_sandbox::remove_sandbox,
     run_sandbox::run_sandbox,
+    set_pause::set_pause,
+    wake_sandbox::{note_user, wake_sandbox},
 };
 pub use sandboxes_http::routes;
 pub use sandboxes_kind::{Abilities, Blueprint, Door, Found, Kinds, SandboxKind, Surroundings, WayHome};
@@ -51,5 +60,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "sandboxes",
         version: 4,
         sql: include_str!("../migrations/0004_unknown.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "sandboxes",
+        version: 5,
+        sql: include_str!("../migrations/0005_pause.sql"),
     },
 ];

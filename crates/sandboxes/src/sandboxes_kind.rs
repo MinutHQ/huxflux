@@ -4,6 +4,7 @@ use std::{sync::Arc, time::Duration};
 
 use huxflux_kernel::{Error, MachineId, Result, SandboxId, Token};
 use huxflux_protocol::{Ability, CredentialHeader, Host, Isolation, Limits, UsedCredential};
+use rusqlite::Connection;
 use tokio::{sync::watch, time::timeout};
 
 /// How long to wait for the kinds that are added after the start.
@@ -114,6 +115,13 @@ pub trait Surroundings: Send + Sync {
 
     /// Whether there is work on this machine that would be lost with it.
     async fn has_unsaved(&self, machine: MachineId) -> Result<bool>;
+
+    /// Since when nobody works on this machine or uses it, in Unix milliseconds. `None` while somebody does, or if it
+    /// isn't connected.
+    fn quiet_since(&self, connection: &Connection, machine: MachineId) -> Result<Option<i64>>;
+
+    /// Whether a program that was started there still runs. Fails if nobody knows.
+    async fn still_runs(&self, machine: MachineId) -> Result<bool>;
 
     /// Fails if `save_work` would, and changes nothing.
     async fn can_save(&self, machine: MachineId) -> Result<()>;

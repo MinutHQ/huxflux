@@ -21,6 +21,7 @@ fn machine(row: &Row<'_>) -> rusqlite::Result<Machine> {
         id: row.get::<_, String>("id")?.parse().map_err(broken)?,
         name: row.get("name")?,
         connected: row.get("connected")?,
+        asleep: row.get("asleep")?,
         last_seen_at_ms: row.get("last_seen_at_ms")?,
         version: row.get("version")?,
         harnesses: serde_json::from_str(&row.get::<_, String>("harnesses")?).map_err(broken)?,
@@ -82,11 +83,17 @@ pub(crate) fn use_own_code(
     code_hash: &str,
     now_ms: i64,
 ) -> Result<Option<MachineId>> {
-    let sql = "UPDATE machines SET own_code = NULL, own_code_until_ms = NULL
+    let sql = "UPDATE machines SET own_code = NULL, own_code_until_ms = NULL, asleep = 0
                WHERE own_code = ?1 AND own_code_until_ms > ?2 RETURNING id";
     let id: Option<String> =
         connection.prepare_cached(sql)?.query_row(params![code_hash, now_ms], |row| row.get(0)).optional()?;
     Ok(id.map(|id| id.parse().map_err(broken)).transpose()?)
+}
+
+/// Whether it was awake before.
+pub(crate) fn save_asleep(connection: &Connection, id: MachineId) -> Result<bool> {
+    let sql = "UPDATE machines SET asleep = 1 WHERE id = ?1 AND asleep = 0";
+    Ok(connection.execute(sql, [id.to_string()])? > 0)
 }
 
 pub(crate) fn remove_machine(connection: &Connection, id: MachineId) -> Result<bool> {
@@ -199,7 +206,14 @@ pub(crate) fn finish_command(connection: &Connection, machine: MachineId, id: Co
     Ok(())
 }
 
-/// Each with its position.
+pub(crate) fn waiting_kinds(connection: &Connection, machine: MachineId) -> Result<Vec<String>> {
+    let sql = "SELECT kind FROM machines_commands WHERE machine = ?1 ORDER BY position";
+    let mut statement = connection.prepare_cached(sql)?;
+    let kinds = statement.query_map([machine.to_string()], |row| row.get(0))?;
+    Ok(kinds.collect::<rusqlite::Result<_>>()?)
+}
+
+/// Each with its position. None while it is asleep.
 pub(crate) fn waiting_commands(
     connection: &Connection,
     machine: MachineId,
@@ -209,7 +223,8 @@ pub(crate) fn waiting_commands(
     let commands = connection
         .prepare_cached(
             "SELECT position, id, kind, data FROM machines_commands
-             WHERE machine = ?1 AND position > ?2 ORDER BY position LIMIT ?3",
+             WHERE machine = ?1 AND position > ?2
+                 AND NOT EXISTS (SELECT 1 FROM machines WHERE id = ?1 AND asleep = 1) ORDER BY position LIMIT ?3",
         )?
         .query_map(params![machine.to_string(), after, limit], |row| {
             let data: String = row.get("data")?;

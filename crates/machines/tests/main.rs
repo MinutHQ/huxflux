@@ -9,6 +9,7 @@ mod disconnect;
 mod live;
 mod offer_harnesses;
 mod pair_machine;
+mod put_to_sleep;
 mod receive_events;
 mod remove_machine;
 mod save_harnesses;

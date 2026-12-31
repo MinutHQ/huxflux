@@ -3,12 +3,13 @@ use huxflux_kernel::SandboxId;
 use huxflux_policy::Caller;
 use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Snapshot, Web};
 use serde::Deserialize;
+use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{
         create_sandbox::create_sandbox, decide_unknown::keep_unknown, remove_sandbox::remove_sandbox,
-        run_sandbox::run_sandbox,
+        run_sandbox::run_sandbox, set_pause::set_pause,
     },
     sandboxes_kind::Kinds,
     sandboxes_model::{KindInfo, NewSandbox, Overview},
@@ -21,6 +22,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(overview, create))
         .routes(routes!(start))
         .routes(routes!(stop))
+        .routes(routes!(pause))
         .routes(routes!(remove))
         .routes(routes!(keep))
 }
@@ -43,6 +45,7 @@ async fn overview(
             isolation: abilities.isolation,
             cannot: abilities.missing(),
             longest_minutes: abilities.longest_minutes,
+            can_pause: abilities.can_pause(),
         });
     }
     web.read(move |connection| {
@@ -86,6 +89,25 @@ async fn stop(
     command: Command,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| run_sandbox(tx, caller, id, false)).await
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct PauseAfter {
+    /// Between 10 and 1440, or `null` for never.
+    minutes: Option<u32>,
+}
+
+/// Choose after how many minutes without any work a sandbox is paused. Work for it starts it again by itself.
+#[utoipa::path(put, path = "/v1/sandboxes/{id}/pause", tag = "sandboxes", request_body = PauseAfter,
+    params(("id" = SandboxId, Path)), responses((status = 204)))]
+async fn pause(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(kinds): Extension<Kinds>,
+    Id(id): Id<SandboxId>,
+    Body(PauseAfter { minutes }, command): Body<PauseAfter>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| set_pause(tx, caller, &kinds, id, minutes)).await
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]

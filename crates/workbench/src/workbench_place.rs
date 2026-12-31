@@ -2,15 +2,18 @@ use std::{fmt::Display, str::FromStr, time::Duration};
 
 use huxflux_agents::{agent_in, reach};
 use huxflux_kernel::{Error, MachineId, Result, WorkspaceId};
-use huxflux_machines::Live;
+use huxflux_machines::{Live, machines};
 use huxflux_policy::Caller;
 use huxflux_protocol::Limits;
+use huxflux_sandboxes::wake_sandbox;
 use huxflux_web::Web;
 use huxflux_workspaces::{WorkspaceState, workspace};
 use serde::{Serialize, de::DeserializeOwned};
 
 /// For what a machine answers at once. A large repository on a slow disk needs a while.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
+
+pub(crate) const SANDBOX_WAKING: &str = "sandbox_waking";
 
 /// A workspace that can be used now.
 pub(crate) struct Place {
@@ -36,6 +39,26 @@ impl Place {
         });
         let (machine, limits) = read.await?;
         Ok(Self { id, machine, limits, live })
+    }
+
+    /// The user does something there, so it isn't paused. If it was, it starts, and this fails until it is ready.
+    pub(crate) async fn wake(&self, web: &Web) -> Result<()> {
+        // First, because a pause that comes in between looks at this.
+        self.note_use(web);
+        let id = self.machine;
+        let known = web.store.read(machines).await?;
+        if !known.iter().any(|machine| machine.id == id && machine.asleep) {
+            return Ok(());
+        }
+        if web.store.write(move |tx| wake_sandbox(tx, Caller::User, id)).await? {
+            let text = "The sandbox was paused and starts now. Try again in a moment.";
+            return Err(Error::conflict(SANDBOX_WAKING, text));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn note_use(&self, web: &Web) {
+        self.live.note_use(self.machine, web.store.clock.now().as_millisecond());
     }
 
     pub(crate) async fn ask<T: DeserializeOwned>(

@@ -19,6 +19,8 @@ pub(crate) enum Step {
     Start {
         is_new: bool,
     },
+    /// The one that runs was already told to stop, so another has to come.
+    Restart,
     Stop,
 }
 
@@ -41,6 +43,8 @@ pub(crate) struct Applied {
 pub(crate) struct Wanted {
     pub(crate) run: Option<Run>,
     pub(crate) never_connected: bool,
+    /// It was paused, and no new runner has come since.
+    pub(crate) asleep: bool,
 }
 
 /// Compares what should be with what is.
@@ -55,6 +59,7 @@ pub(crate) fn steps(
         let applied = applied.get(id);
         let step = match (&one.run, is_running(*id)) {
             (Some(_), false) => Step::Start { is_new: true },
+            (Some(_), true) if one.asleep && !one.never_connected => Step::Restart,
             (Some(run), true) => {
                 // Without an earlier try, the hub stopped or failed before the runner was there.
                 let is_early = applied.is_some_and(|applied| now - applied.at_ms <= TO_CONNECT);
@@ -121,11 +126,26 @@ mod tests {
             // Such as one that was made after the copy that this hub was restored from.
             (None, running(true), None, None),
         ] {
-            let wanted = wanted.map(|run| (id, Wanted { run: run.cloned(), never_connected: false }));
+            let wanted =
+                wanted.map(|run| (id, Wanted { run: run.cloned(), never_connected: false, asleep: false }));
             let applied = applied.map(|run| (id, Applied { run: run.clone(), at_ms: 1 }));
             let steps = steps(&wanted.into_iter().collect(), &found, &applied.into_iter().collect(), 9);
             assert_eq!(steps, expected.map(|step| (id, step)).into_iter().collect());
         }
+    }
+
+    #[test]
+    fn a_paused_one_that_still_runs_is_stopped_before_it_starts_again() {
+        let id = SandboxId::generate();
+        let after = |is_running, never_connected| {
+            let wanted = Wanted { run: Some(run(Network::Nothing)), never_connected, asleep: true };
+            let found = [Found { id, is_running, since_ms: Some(0) }];
+            let applied = Applied { run: run(Network::Nothing), at_ms: 1 };
+            steps(&[(id, wanted)].into(), &found, &[(id, applied)].into(), 2).remove(&id)
+        };
+        assert_eq!(after(true, false), Some(Step::Restart));
+        assert_eq!(after(false, false), Some(Step::Start { is_new: true }));
+        assert_eq!(after(true, true), None, "the new runner is on its way");
     }
 
     #[test]
@@ -149,7 +169,7 @@ mod tests {
         let after = |now, applied: Option<i64>, never_connected| {
             let some = run(Network::Nothing);
             let applied = applied.map(|at_ms| (id, Applied { run: some.clone(), at_ms }));
-            let wanted = BTreeMap::from([(id, Wanted { run: Some(some), never_connected })]);
+            let wanted = BTreeMap::from([(id, Wanted { run: Some(some), never_connected, asleep: false })]);
             let found = [Found { id, is_running: true, since_ms: Some(0) }];
             steps(&wanted, &found, &applied.into_iter().collect(), now).remove(&id)
         };

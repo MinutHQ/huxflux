@@ -44,6 +44,7 @@ async fn commit(
     Body(NewCommit { message }, _): Body<NewCommit>,
 ) -> Result<Json<CommittedWork>, Failed> {
     let place = Place::find(&web, live, caller, id).await?;
+    place.wake(&web).await?;
     let content = CommitWork { workspace: id, message: checked(&message)? };
     Ok(Json(place.ask(COMMIT_WORK, &content, COMMIT).await?))
 }
@@ -61,6 +62,7 @@ async fn push(
     Body(_, _): Body<serde_json::Value>,
 ) -> Result<Json<PushedWork>, Failed> {
     let place = Place::find(&web, live, caller, id).await?;
+    place.wake(&web).await?;
     let mut events = web.store.subscribe();
     let pushed: PushedWork = place.ask(PUSH_WORK, &WorkspacePlace { workspace: id }, PUSH).await?;
     let known = async {

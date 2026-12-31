@@ -25,6 +25,8 @@ fn sandbox(row: &Row<'_>) -> rusqlite::Result<Sandbox> {
         is_running: row.get("is_running")?,
         problem: row.get("problem")?,
         minutes: row.get("minutes")?,
+        pause_minutes: row.get("pause_minutes")?,
+        left_ms: row.get("left_ms")?,
         since_ms: row.get("since_ms")?,
         ends_at_ms: row.get("ends_at_ms")?,
         is_saved: row.get("is_saved")?,
@@ -52,11 +54,12 @@ pub(crate) fn on_machine(connection: &Connection, machine: MachineId) -> Result<
 pub(crate) fn save(connection: &Connection, one: &Sandbox) -> Result<()> {
     connection.execute(
         "INSERT INTO sandboxes (id, machine, name, kind, image, profile, is_wanted, is_running, problem, minutes,
-             since_ms, ends_at_ms, stage, is_saved, at_risk)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+             since_ms, ends_at_ms, stage, is_saved, at_risk, pause_minutes, left_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
          ON CONFLICT (id) DO UPDATE SET is_wanted = excluded.is_wanted, is_running = excluded.is_running,
              problem = excluded.problem, since_ms = excluded.since_ms, ends_at_ms = excluded.ends_at_ms,
-             stage = excluded.stage, is_saved = excluded.is_saved, at_risk = excluded.at_risk",
+             stage = excluded.stage, is_saved = excluded.is_saved, at_risk = excluded.at_risk,
+             pause_minutes = excluded.pause_minutes, left_ms = excluded.left_ms",
         params![
             one.id.to_string(),
             one.machine.to_string(),
@@ -73,6 +76,8 @@ pub(crate) fn save(connection: &Connection, one: &Sandbox) -> Result<()> {
             serde_json::to_value(one.stage)?.as_str(),
             one.is_saved,
             one.at_risk,
+            one.pause_minutes,
+            one.left_ms,
         ],
     )?;
     Ok(())

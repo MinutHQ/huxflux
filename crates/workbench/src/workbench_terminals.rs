@@ -107,6 +107,7 @@ async fn open(
 ) -> Result<Json<Terminal>, Failed> {
     let huxflux_web::Body(NewTerminal { size, reach }, _) = body;
     let place = Place::find(&web, live, caller, workspace).await?;
+    place.wake(&web).await?;
     let limits = reach.limits(place.limits.clone());
     let content = OpenTerminal { id: TerminalId::generate(), workspace, limits, size: checked(size)? };
     Ok(Json(place.ask(OPEN_TERMINAL, &content, PATIENCE).await?))
@@ -124,11 +125,16 @@ async fn close(One { place, at }: One) -> Result<StatusCode, Failed> {
 #[utoipa::path(post, path = "/v1/workspaces/{id}/terminals/{terminal}/input", tag = "workbench",
     params(("id" = WorkspaceId, Path), ("terminal" = TerminalId, Path)), request_body = TerminalInput,
     responses((status = 204)))]
-async fn input(One { place, at }: One, body: huxflux_web::Body<TerminalInput>) -> Result<StatusCode, Failed> {
+async fn input(
+    State(web): State<Web>,
+    One { place, at }: One,
+    body: huxflux_web::Body<TerminalInput>,
+) -> Result<StatusCode, Failed> {
     let huxflux_web::Body(TerminalInput { text }, _) = body;
     if text.len() > LONGEST_INPUT {
         return Err(Error::invalid("input_too_long", "Send at most 64 KiB at once.").into());
     }
+    place.note_use(&web);
     place.ask::<()>(WRITE_TERMINAL, &WriteTerminal { place: at, text }, PATIENCE).await?;
     Ok(StatusCode::NO_CONTENT)
 }

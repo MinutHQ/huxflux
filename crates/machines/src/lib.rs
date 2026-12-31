@@ -6,6 +6,7 @@ mod commands {
     pub(crate) mod disconnect;
     pub(crate) mod offer_harnesses;
     pub(crate) mod pair_machine;
+    pub(crate) mod put_to_sleep;
     pub(crate) mod receive_events;
     pub(crate) mod remove_machine;
     pub(crate) mod save_harnesses;
@@ -24,6 +25,7 @@ pub use commands::{
     disconnect::disconnect_all,
     offer_harnesses::offer_harnesses,
     pair_machine::pair_machine,
+    put_to_sleep::put_to_sleep,
     remove_machine::remove_machine,
     send_command::send_command,
 };
@@ -31,7 +33,7 @@ pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};
 pub use machines_http::{open_routes, routes, runner_routes};
 pub use machines_live::Live;
 pub use machines_model::Machine;
-pub use machines_queries::{authenticate, check_isolation, machines, waits_for_runner};
+pub use machines_queries::{authenticate, check_isolation, machines, waiting_work, waits_for_runner};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
     huxflux_store::Migration {
@@ -53,5 +55,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "machines",
         version: 4,
         sql: include_str!("../migrations/0004_own_code.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "machines",
+        version: 5,
+        sql: include_str!("../migrations/0005_asleep.sql"),
     },
 ];

@@ -513,6 +513,7 @@ Docker on the user's computer follows the same standard ([sandboxes](../crates/s
 - **No forgotten machines on the user's bill.** The hub regularly compares `list` with its own records, and removes machines that the user deleted. One that it doesn't know stays until the user says so, because a hub from an old backup doesn't know its newer work. Every sandbox also has a maximum lifetime, which the service itself holds.
 - **A plugin says what its service can't hold.** The hub shows that before a sandbox is made, and refuses a profile that asks for it.
 - **Unfinished work is saved before a sandbox goes:** to a new branch on the code host, or else to the hub. If neither works, a delete needs the user's word, and "Needs you" says ten minutes before the end what is at risk. A service that keeps files needs this only before a delete.
+- **A service that keeps files can pause a sandbox.** The hub stops one after ten quiet minutes and starts it again for the next message. A plugin does nothing for that except keep its promise of `kept_files`. [How it works](../crates/sandboxes/README.md#paused-while-nothing-happens).
 - The cloud account's key stays with the hub and the plugin. It never enters a sandbox.
 - **Git access** is a credential of the profile, which the service adds outside of the sandbox. The hub can't make short-lived ones itself yet. Until then, use a token that ends soon and reaches only the needed repositories.
 

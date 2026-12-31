@@ -4834,6 +4834,48 @@
         }
       }
     },
+    "/v1/sandboxes/{id}/pause": {
+      "put": {
+        "tags": [
+          "sandboxes"
+        ],
+        "summary": "Choose after how many minutes without any work a sandbox is paused. Work for it starts it again by itself.",
+        "operationId": "pause",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SandboxId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseAfter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sandboxes/{id}/start": {
       "post": {
         "tags": [
@@ -9731,10 +9773,15 @@
           "id",
           "name",
           "connected",
+          "asleep",
           "harnesses",
           "isolation"
         ],
         "properties": {
+          "asleep": {
+            "type": "boolean",
+            "description": "The hub stopped it because nothing happened there. Whatever needs it wakes it."
+          },
           "connected": {
             "type": "boolean"
           },
@@ -11046,6 +11093,15 @@
           "name": {
             "type": "string"
           },
+          "pause_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "After how many minutes without any work it is paused, or `null` for never. Only for a kind that can do it.",
+            "minimum": 0
+          },
           "profile": {
             "oneOf": [
               {
@@ -11634,6 +11690,20 @@
           "item": {
             "type": "string",
             "description": "From the `held` of the pull request."
+          }
+        }
+      },
+      "PauseAfter": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Between 10 and 1440, or `null` for never.",
+            "minimum": 0
           }
         }
       },
@@ -13856,6 +13926,14 @@
           "kind": {
             "type": "string"
           },
+          "left_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "What was left of its time when it was paused, in milliseconds."
+          },
           "machine": {
             "$ref": "#/components/schemas/MachineId",
             "description": "Where its agents run."
@@ -13871,6 +13949,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "pause_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "After how many minutes without any work it is paused. Missing if never.",
+            "minimum": 0
           },
           "problem": {
             "type": [
@@ -13924,9 +14011,14 @@
           "name",
           "title",
           "isolation",
-          "cannot"
+          "cannot",
+          "can_pause"
         ],
         "properties": {
+          "can_pause": {
+            "type": "boolean",
+            "description": "Whether one can be paused while nothing happens in it."
+          },
           "cannot": {
             "type": "array",
             "items": {
@@ -13967,6 +14059,8 @@
           "usual",
           "ending",
           "over",
+          "paused",
+          "waking",
           "leaving",
           "removed"
         ]
@@ -16648,10 +16742,15 @@
                 "id",
                 "name",
                 "connected",
+                "asleep",
                 "harnesses",
                 "isolation"
               ],
               "properties": {
+                "asleep": {
+                  "type": "boolean",
+                  "description": "The hub stopped it because nothing happened there. Whatever needs it wakes it."
+                },
                 "connected": {
                   "type": "boolean"
                 },

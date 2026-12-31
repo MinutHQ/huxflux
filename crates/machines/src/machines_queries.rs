@@ -21,6 +21,11 @@ pub fn waits_for_runner(connection: &Connection, id: MachineId) -> Result<bool> 
     machines_store::has_own_code(connection, id)
 }
 
+/// The kinds of the commands that it hasn't finished, oldest first.
+pub fn waiting_work(connection: &Connection, id: MachineId) -> Result<Vec<String>> {
+    machines_store::waiting_kinds(connection, id)
+}
+
 /// Refuses early what the machine would refuse. One that hasn't said yet decides when the agent starts.
 pub fn check_isolation(connection: &Connection, id: MachineId, wanted: Isolation) -> Result<()> {
     let ways =

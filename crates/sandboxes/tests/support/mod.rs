@@ -5,18 +5,20 @@ use std::{
 };
 
 use huxflux_kernel::{Error, MachineId, ProfileId, Result, SandboxId, Supervisor};
-use huxflux_machines::{Listener, pair_machine};
+use huxflux_machines::{Listener, pair_machine, send_command};
 use huxflux_policy::Caller;
 use huxflux_profiles::{ProfileContent, create_profile};
-use huxflux_protocol::{Ability, Isolation, Network, RunnerEvent};
+use huxflux_protocol::{Ability, Isolation, Network, RunnerEvent, START_TURN};
 use huxflux_sandboxes::{
     Abilities, Blueprint, Door, Found, Kinds, NewSandbox, Sandbox, SandboxKind, SandboxesService,
     Surroundings, create_sandbox, sandboxes,
 };
-use huxflux_store::{Clock, NewEvent, Tx};
+use huxflux_store::{Clock, NewEvent, Store, Tx};
 use huxflux_testkit::{Hub, hub_with_clock};
+use rusqlite::Connection;
 use tokio::{
     sync::watch,
+    task::JoinHandle,
     time::{sleep, timeout},
 };
 
@@ -51,6 +53,14 @@ struct State {
     is_blind: bool,
     door: Option<String>,
     unsaved: Option<String>,
+    /// Since when nobody uses it. Somebody does if it is missing.
+    quiet: Option<i64>,
+    /// Whether a program still runs. Nobody knows if it is missing.
+    still_runs: Option<bool>,
+    /// It goes on after it was told to stop.
+    never_stops: bool,
+    /// Work that comes between the last look at it and its pause.
+    surprise: Option<Store>,
 }
 
 impl Pretend {
@@ -58,6 +68,19 @@ impl Pretend {
         let mut state = self.0.lock().unwrap();
         state.asked.push(what.into());
         state.unsaved.clone().map_or(Ok(()), |why| Err(Error::conflict("unsaved", why)))
+    }
+
+    pub(crate) fn rest(&self, quiet: Option<i64>, still_runs: Option<bool>) {
+        let mut state = self.0.lock().unwrap();
+        (state.quiet, state.still_runs) = (quiet, still_runs);
+    }
+
+    pub(crate) fn never_stop(&self, yes: bool) {
+        self.0.lock().unwrap().never_stops = yes;
+    }
+
+    pub(crate) fn surprise(&self, store: Store) {
+        self.0.lock().unwrap().surprise = Some(store);
     }
 
     /// Its files stay when it stops.
@@ -144,6 +167,9 @@ impl SandboxKind for Pretend {
     async fn stop(&self, id: SandboxId) -> Result<()> {
         let mut state = self.0.lock().unwrap();
         state.asked.push("stop".into());
+        if state.never_stops {
+            return Err(Error::conflict("pretend", "It goes on."));
+        }
         state.made.insert(id, false);
         Ok(())
     }
@@ -177,7 +203,21 @@ impl Surroundings for Pretend {
         }
     }
 
-    async fn has_unsaved(&self, _: MachineId) -> Result<bool> {
+    fn quiet_since(&self, _: &Connection, _: MachineId) -> Result<Option<i64>> {
+        Ok(self.0.lock().unwrap().quiet)
+    }
+
+    async fn still_runs(&self, _: MachineId) -> Result<bool> {
+        let unknown = || Error::conflict("unknown_question", "An old runner.");
+        self.0.lock().unwrap().still_runs.ok_or_else(unknown)
+    }
+
+    async fn has_unsaved(&self, machine: MachineId) -> Result<bool> {
+        let surprise = self.0.lock().unwrap().surprise.take();
+        if let Some(store) = surprise {
+            let work = move |tx: &mut Tx<'_>| send_command(tx, machine, START_TURN, serde_json::Value::Null);
+            store.write(work).await?;
+        }
         self.0.lock().unwrap().asked.push("look".into());
         Ok(self.0.lock().unwrap().unsaved.is_some())
     }
@@ -199,7 +239,14 @@ pub(crate) struct World {
 }
 
 pub(crate) fn new(profile: Option<ProfileId>) -> NewSandbox {
-    NewSandbox { name: "Box".into(), kind: "pretend".into(), image: "image".into(), profile, minutes: None }
+    NewSandbox {
+        name: "Box".into(),
+        kind: "pretend".into(),
+        image: "image".into(),
+        profile,
+        minutes: None,
+        pause_minutes: Some(10),
+    }
 }
 
 impl World {
@@ -235,8 +282,9 @@ impl World {
         Kinds::new(vec![Arc::new(self.kind.clone())])
     }
 
-    pub(crate) fn serve(&self) {
-        self.serve_with(self.kinds());
+    /// Until the handle is aborted, as if the hub crashed.
+    pub(crate) fn serve(&self) -> JoinHandle<()> {
+        self.serve_with(self.kinds())
     }
 
     /// With the kind of a plugin that can be turned on and off.
@@ -246,10 +294,11 @@ impl World {
         sender
     }
 
-    fn serve_with(&self, kinds: Kinds) {
+    fn serve_with(&self, kinds: Kinds) -> JoinHandle<()> {
         let around = Arc::new(self.kind.clone());
         let service = SandboxesService { store: self.hub.store.clone(), kinds, around };
-        tokio::spawn(Supervisor::new(Duration::from_secs(5)).with(service).run(std::future::pending()));
+        let running = Supervisor::new(Duration::from_secs(5)).with(service).run(std::future::pending());
+        tokio::spawn(async move { drop(running.await) })
     }
 
     /// The runner in the sandbox that was started last uses its code.

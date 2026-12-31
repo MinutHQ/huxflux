@@ -8,6 +8,8 @@ pub struct Machine {
     pub id: MachineId,
     pub name: String,
     pub connected: bool,
+    /// The hub stopped it because nothing happened there. Whatever needs it wakes it.
+    pub asleep: bool,
     /// Unix time in milliseconds. Missing until it connects for the first time.
     pub last_seen_at_ms: Option<i64>,
     pub version: Option<String>,

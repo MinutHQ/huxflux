@@ -16,6 +16,7 @@ pub fn run_sandbox(tx: &mut Tx<'_>, caller: Caller, id: SandboxId, is_wanted: bo
         problem: None,
         // While it is being stopped, the end that the user allowed still counts.
         ends_at_ms: sandbox.ends_at_ms.filter(|_| !is_wanted),
+        left_ms: None,
         stage: Stage::Usual,
         at_risk: None,
         ..sandbox

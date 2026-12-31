@@ -13,12 +13,12 @@ use crate::{
 /// Saves what is wanted. The service then makes it.
 pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSandbox) -> Result<SandboxId> {
     caller.require_user()?;
-    let NewSandbox { name, kind, image, profile, minutes } = new.checked()?;
+    let NewSandbox { name, kind, image, profile, minutes, pause_minutes } = new.checked()?;
     let known = kinds.find(&kind)?;
     let abilities = known.abilities();
     let limits = limits_of_sandbox(tx.connection(), profile, abilities.isolation)?;
     abilities.check(known.title(), &limits)?;
-    let minutes = abilities.minutes(minutes)?;
+    let (minutes, pause_minutes) = (abilities.minutes(minutes)?, abilities.pause(pause_minutes)?);
     let (id, machine) = (SandboxId::generate(), add_machine(tx, caller, &name)?);
     let one = Sandbox {
         id,
@@ -31,6 +31,8 @@ pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSa
         is_running: false,
         problem: None,
         minutes,
+        pause_minutes,
+        left_ms: None,
         since_ms: None,
         ends_at_ms: None,
         stage: Stage::Usual,

@@ -62,7 +62,8 @@ impl Choices {
         let known = machines(connection)?.into_iter().filter(|one| rights.machines.contains(&one.id));
         let known = known.map(|one| Known {
             machine: Named { id: one.id, name: one.name },
-            connected: one.connected,
+            // A paused one wakes when it gets work.
+            connected: one.connected || one.asleep,
             harnesses: {
                 let installed = one.harnesses.into_iter().filter(|harness| harness.installed);
                 installed.map(|harness| harness.name).filter(|name| rights.harnesses.contains(name)).collect()

@@ -1,6 +1,7 @@
 //! The plugin for Vercel Sandbox, as its real program, against a Vercel on this computer.
 #![cfg(target_os = "linux")]
 
+mod pause;
 mod server;
 mod whole;
 mod work;

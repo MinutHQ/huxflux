@@ -4,6 +4,8 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 
 **Owns:** no data. The machine of the workspace answers while somebody waits, through `Live` of [machines](../machines/README.md), so nothing here works while it is away (`machine_not_connected`).
 
+**A paused sandbox starts when the user opens something in it.** The answer is then `sandbox_waking`, and for the browser the state `unreachable`. Try again when `sandbox.awake` comes. The list and the output of terminals, and `GET browser` with `after`, start nothing, because an app that was left open asks for them all the time.
+
 **Public surface:** `routes`, which need `Live` as an `Extension`.
 
 **API**, all under `/v1/workspaces/{id}`:

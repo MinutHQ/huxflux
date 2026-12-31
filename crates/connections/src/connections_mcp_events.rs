@@ -8,7 +8,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use huxflux_access::OutsideAgent;
-use huxflux_kernel::{ConnectionId, Error, ErrorKind, OutsideRequestId, Result};
+use huxflux_kernel::{Error, ErrorKind, OutsideRequestId, Result};
 use huxflux_tools::{McpRefusal, McpRequest};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -18,25 +18,28 @@ use crate::{
     connections_follow::{Desk, MOST_SUBSCRIPTIONS},
     connections_mcp_events_stream::stream,
     connections_mcp_http::failed,
+    connections_mcp_webhooks as webhooks,
 };
 
 pub(crate) const EVENTS: &str = "io.modelcontextprotocol/events";
 
-const NOT_FOUND: i64 = -32023;
+pub(crate) const NOT_FOUND: i64 = -32023;
 pub(crate) const FORBIDDEN: i64 = -32024;
 const EXHAUSTED: i64 = -32025;
-const UNSUPPORTED: i64 = -32026;
+pub(crate) const UNSUPPORTED: i64 = -32026;
 
 const NEXT_POLL_MS: u32 = 5000;
 const MOST_EVENTS: usize = 100;
 
-fn listed() -> Value {
+/// Webhooks only for those that have an address the user approved.
+fn listed(has_addresses: bool) -> Value {
+    let ways: &[_] = if has_addresses { &["poll", "push", "webhook"] } else { &["poll", "push"] };
     let input = json!({ "type": "object", "additionalProperties": false, "properties": {
         "request": { "type": "string", "description": "Only this one" },
     }});
     let shown = |one: &Known| {
         json!({
-            "name": one.name, "description": one.description, "delivery": ["poll", "push"],
+            "name": one.name, "description": one.description, "delivery": ways,
             "inputSchema": input, "payloadSchema": one.payload_schema(),
         })
     };
@@ -45,8 +48,8 @@ fn listed() -> Value {
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Only {
-    request: Option<OutsideRequestId>,
+pub(crate) struct Only {
+    pub(crate) request: Option<OutsideRequestId>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -75,17 +78,22 @@ pub(crate) async fn serve(
     request: &McpRequest,
 ) -> Result<Response, McpRefusal> {
     let is_stream = match request.method.as_str() {
-        "events/list" => return Ok(Json(request.answer(listed())).into_response()),
+        "events/list" => {
+            return Ok(Json(request.answer(listed(!me.rights.callbacks.is_empty()))).into_response());
+        }
         "events/poll" => false,
         "events/stream" => true,
-        "events/subscribe" | "events/unsubscribe" => {
-            let data = json!({ "feature": "deliveryMode", "value": "webhook" });
-            return Err(request.refuse(UNSUPPORTED, "This hub sends no webhooks for events.", Some(data)));
+        "events/subscribe" => {
+            return Ok(Json(request.answer(webhooks::add(desk, me.id, request).await?)).into_response());
+        }
+        "events/unsubscribe" => {
+            return Ok(Json(request.answer(webhooks::remove(desk, me.id, request).await?)).into_response());
         }
         _ => return Err(request.unknown_method()),
     };
     let asked: Asked = read(request)?;
-    let interest = interest(me.id, &asked.name, asked.arguments.request, request)?;
+    existing(&asked.name, request)?;
+    let interest = Interest { connection: me.id, name: asked.name, request: asked.arguments.request };
     let cursor = cursor(asked.cursor.as_deref(), request)?;
     let now_ms = desk.web.store.clock.now().as_millisecond();
     let since_ms = asked.max_age_ms.map(|age| now_ms.saturating_sub_unsigned(age));
@@ -98,25 +106,18 @@ pub(crate) async fn serve(
     answer.map_err(|error| refuse(request, &error))
 }
 
-fn read<T: for<'a> Deserialize<'a>>(request: &McpRequest) -> Result<T, McpRefusal> {
+pub(crate) fn read<T: for<'a> Deserialize<'a>>(request: &McpRequest) -> Result<T, McpRefusal> {
     let wrong = |error| request.invalid(&format!("The subscription is wrong: {error}"));
     serde_json::from_value(request.params.clone()).map_err(wrong)
 }
 
-fn cursor(cursor: Option<&str>, request: &McpRequest) -> Result<Option<u64>, McpRefusal> {
+pub(crate) fn cursor(cursor: Option<&str>, request: &McpRequest) -> Result<Option<u64>, McpRefusal> {
     cursor.map(str::parse).transpose().map_err(|_| request.invalid("The cursor is wrong."))
 }
 
-fn interest(
-    connection: ConnectionId,
-    name: &str,
-    only: Option<OutsideRequestId>,
-    request: &McpRequest,
-) -> Result<Interest, McpRefusal> {
-    if known(name).is_none() {
-        return Err(request.refuse(NOT_FOUND, "There is no such event.", Some(json!({ "kind": "event" }))));
-    }
-    Ok(Interest { connection, name: name.into(), request: only })
+pub(crate) fn existing(name: &str, request: &McpRequest) -> Result<(), McpRefusal> {
+    let missing = || request.refuse(NOT_FOUND, "There is no such event.", Some(json!({ "kind": "event" })));
+    known(name).map(|_| ()).ok_or_else(missing)
 }
 
 async fn poll(

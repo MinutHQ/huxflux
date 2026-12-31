@@ -1,3 +1,4 @@
+pub(crate) mod hooks;
 pub(crate) mod official;
 pub(crate) mod receiver;
 pub(crate) mod stream;
@@ -8,7 +9,8 @@ pub(crate) use Caller::User;
 use huxflux_access::{Rights, add_connection, change_connection, remove_connection};
 use huxflux_agents::{AgentsListener, NamedBy, Naming, set_naming};
 use huxflux_connections::{
-    CallbacksService, ConnectionsService, Kind, NewRequest, Progress, State, ask, progress, refresh, routes,
+    CallbacksService, ConnectionsService, Kind, NewRequest, Outbound, Progress, State, ask, progress,
+    refresh, routes,
 };
 use huxflux_kernel::{ConnectionId, MachineId, OutsideRequestId, RequestId, Result, Service, TurnId};
 use huxflux_policy::Caller;
@@ -37,6 +39,8 @@ pub(crate) struct World {
     pub(crate) machine: MachineId,
     pub(crate) me: ConnectionId,
     pub(crate) key: String,
+    /// How the hub calls addresses.
+    pub(crate) outbound: Outbound,
 }
 
 pub(crate) fn rights(machine: MachineId) -> Rights {
@@ -87,7 +91,7 @@ impl World {
         let machine = hub.pair().await;
         let runner = hub.connect(machine).await;
         let (me, key) = connect(&hub, rights(machine)).await;
-        Self { hub, runner, machine, me, key }
+        Self { hub, runner, machine, me, key, outbound: Outbound::new().unwrap() }
     }
 
     /// The error code, if it failed.
@@ -176,14 +180,16 @@ impl World {
     pub(crate) fn follow_along(&self) {
         let service = Box::new(ConnectionsService { store: self.hub.store.clone() });
         tokio::spawn(service.run(CancellationToken::new()));
-        let callbacks = CallbacksService::new(self.hub.store.clone(), self.hub.files.clone()).unwrap();
-        tokio::spawn(Box::new(callbacks).run(CancellationToken::new()));
+        tokio::spawn(Box::new(self.service()).run(CancellationToken::new()));
     }
 
     /// Calls every address that is due.
     pub(crate) async fn call(&self) {
-        let service = CallbacksService::new(self.hub.store.clone(), self.hub.files.clone()).unwrap();
-        service.step().await.unwrap();
+        self.service().step().await.unwrap();
+    }
+
+    pub(crate) fn service(&self) -> CallbacksService {
+        CallbacksService::new(self.hub.store.clone(), self.hub.files.clone(), self.outbound.clone())
     }
 
     /// How many addresses are known.

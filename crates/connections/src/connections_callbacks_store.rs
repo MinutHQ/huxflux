@@ -1,5 +1,5 @@
 use huxflux_kernel::{ConnectionId, OutsideRequestId, Result};
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, Row, params};
 
 use crate::{
     connections_callbacks_model::Callback,
@@ -64,15 +64,16 @@ pub(crate) fn changed(connection: &Connection, request: OutsideRequestId, now_ms
     Ok(())
 }
 
-pub(crate) fn due(connection: &Connection, now_ms: i64, limit: u32) -> Result<Vec<Callback>> {
-    let sql = format!("{COLUMNS} WHERE due_at_ms <= ?1 ORDER BY due_at_ms, request, id LIMIT ?2");
+pub(crate) fn due(connection: &Connection, now_ms: i64) -> Result<Vec<Callback>> {
+    let sql = format!("{COLUMNS} WHERE due_at_ms <= ?1 ORDER BY due_at_ms, request, id");
     let mut statement = connection.prepare_cached(&sql)?;
-    Ok(statement.query_map(params![now_ms, limit], callback)?.collect::<rusqlite::Result<_>>()?)
+    Ok(statement.query_map([now_ms], callback)?.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn next_due(connection: &Connection) -> Result<Option<i64>> {
-    let sql = "SELECT min(due_at_ms) FROM connections_callbacks WHERE due_at_ms IS NOT NULL";
-    Ok(connection.prepare_cached(sql)?.query_row([], |row| row.get(0)).optional()?.flatten())
+/// The first after `now_ms`.
+pub(crate) fn next_due(connection: &Connection, now_ms: i64) -> Result<Option<i64>> {
+    let sql = "SELECT min(due_at_ms) FROM connections_callbacks WHERE due_at_ms > ?1";
+    Ok(connection.prepare_cached(sql)?.query_row([now_ms], |row| row.get(0))?)
 }
 
 /// When to call next. Does nothing if there was a change since `one` was read, which is due already.

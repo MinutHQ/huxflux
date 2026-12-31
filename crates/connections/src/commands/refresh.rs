@@ -1,5 +1,5 @@
 use huxflux_kernel::Result;
-use huxflux_store::{NewEvent, Tx};
+use huxflux_store::Tx;
 use serde_json::json;
 
 use crate::{
@@ -7,6 +7,7 @@ use crate::{
     connections_model::{Kind, Progress, Request, State},
     connections_queries::now,
     connections_store,
+    connections_tell::tell,
 };
 
 /// A request has something new. Others can't see this event, because its topic is the connection's.
@@ -26,12 +27,8 @@ pub fn refresh(tx: &mut Tx<'_>) -> Result<()> {
         connections_store::save(tx.connection(), &request)?;
         connections_callbacks_store::changed(tx.connection(), request.id, changed_at_ms)?;
         for kind in [Some(REQUEST_CHANGED), news].into_iter().flatten() {
-            tx.publish(NewEvent {
-                topic: format!("connection:{}", request.connection),
-                kind,
-                actor: None,
-                data: json!({ "request": request.id, "state": state, "title": request.title }),
-            })?;
+            let data = json!({ "request": request.id, "state": state, "title": request.title });
+            tell(tx, request.connection, kind, data)?;
         }
     }
     Ok(())

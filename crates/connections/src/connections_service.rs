@@ -6,7 +6,7 @@ use huxflux_kernel::{AgentId, ConnectionId, Error, ErrorKind, PullId, Result, Se
 use huxflux_policy::Caller;
 use huxflux_protocol::Event;
 use huxflux_pulls::pull;
-use huxflux_store::{NewEvent, Replay, Store, Tx, current_seq, events_after};
+use huxflux_store::{Replay, Store, Tx, current_seq, events_after};
 use serde_json::json;
 use tokio::sync::broadcast::{
     Receiver,
@@ -17,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     commands::{refresh::refresh, stop_request::stop},
     connections_callbacks_store, connections_store,
+    connections_tell::tell,
 };
 
 /// Events read from the database at once.
@@ -151,12 +152,7 @@ fn tell_of_pull(tx: &mut Tx<'_>, event: &Event) -> Result<()> {
     let Some(owner) = agent.connection else { return Ok(()) };
     let request = connections_store::newest_for(tx.connection(), owner, agent_id, agent.project)?;
     let url = pull(tx.connection(), id)?.pull.summary.map(|summary| summary.url);
-    tx.publish(NewEvent {
-        topic: format!("connection:{owner}"),
-        kind: "pull_request.opened",
-        actor: None,
-        data: json!({ "request": request, "url": url }),
-    })
+    tell(tx, owner, "pull_request.opened", json!({ "request": request, "url": url }))
 }
 
 /// Once the user has taken back a key, nothing goes on in its name.

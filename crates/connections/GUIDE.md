@@ -13,6 +13,7 @@ HUXFLUX_URL=http://127.0.0.1:4380 HUXFLUX_KEY=… node a2a.ts "Fix the failing t
 
 - [`examples/mcp.ts`](./examples/mcp.ts): starts work as an MCP task, answers a question and prints the result.
 - [`examples/a2a.ts`](./examples/a2a.ts): the same over A2A.
+- [`examples/events.ts`](./examples/events.ts): lets the hub call it when an agent asks or is done, and checks the signature. It needs `HUXFLUX_WEBHOOK` too.
 
 ## Get a key
 

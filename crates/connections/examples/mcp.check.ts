@@ -22,7 +22,7 @@ await client.connect(connect(HUXFLUX_KEY));
 assert.equal(client.getNegotiatedProtocolVersion(), "2026-07-28");
 
 const { events: known } = await events.list();
-assert.deepEqual(known[0]?.delivery, ["poll", "push"]);
+assert.deepEqual(known[0]?.delivery, ["poll", "push", "webhook"]);
 const pushed = await events.subscribe({ name: "request.finished" });
 assert.equal(pushed.deliveryMode, "push");
 const polled = await events.subscribe({ name: "request.finished", delivery: "poll" });

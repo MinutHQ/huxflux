@@ -246,7 +246,7 @@ The hub implements A2A 1.0 as both server and client, using its HTTP and JSON fo
 - The caller can follow a stream of updates or be notified at an address it registered. The hub sends only to addresses on that connection's approved list.
 - Repeated messages with the same message ID are carried out once.
 
-The server side is built, like MCP with Tasks and Events for outside agents ([connections](../crates/connections)). Webhooks for MCP Events, triggers and our agents as clients are not.
+The server side is built, like MCP with Tasks and Events for outside agents ([connections](../crates/connections)). Triggers and our agents as clients are not.
 
 ### Reaching a hub at home
 

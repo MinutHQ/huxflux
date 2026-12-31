@@ -22,6 +22,7 @@ async fn a_client_polls_from_where_it_was() {
     let client = world.serve().await;
     let (_, known) = mcp(&client, "events/list", json!({}), false).await;
     event_message("ListEventsResult", &known);
+    assert_eq!(known["events"][0]["delivery"], json!(["poll", "push"]), "no address is approved");
     let first = poll(&client, FINISHED, json!({})).await;
     assert_eq!((&first["events"], &first["truncated"]), (&json!([]), &json!(false)));
     let (id, turn) = world.working("Go").await;

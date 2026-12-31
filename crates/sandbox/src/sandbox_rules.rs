@@ -1,7 +1,8 @@
 //! Which places a program may reach. Pure: no names are looked up here.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::IpAddr;
 
+use huxflux_kernel::{is_link_local, is_public};
 use huxflux_protocol::{Host, Network, plain_name};
 
 use tokio::sync::watch;
@@ -91,50 +92,6 @@ impl Rules {
 /// all in the user's own network are refused.
 fn is_this_machine(address: IpAddr) -> bool {
     !is_public(address)
-}
-
-/// Clouds give out credentials there.
-fn is_link_local(address: IpAddr) -> bool {
-    match embedded(address) {
-        IpAddr::V4(v4) => v4.is_link_local(),
-        IpAddr::V6(v6) => v6.is_unicast_link_local(),
-    }
-}
-
-fn is_public(address: IpAddr) -> bool {
-    match embedded(address) {
-        IpAddr::V4(v4) => {
-            let [a, b, c, _] = v4.octets();
-            let is_shared = a == 100 && (64..128).contains(&b);
-            let is_test = a == 198 && (18..20).contains(&b);
-            !(v4.is_private()
-                || v4.is_loopback()
-                || v4.is_link_local()
-                || v4.is_broadcast()
-                || v4.is_documentation()
-                || is_shared
-                || is_test
-                || a == 0
-                || a >= 224
-                || (a, b, c) == (192, 0, 0))
-        }
-        // Only this part of the address space is used on the internet.
-        IpAddr::V6(v6) => v6.segments().first().is_some_and(|first| first & 0xe000 == 0x2000),
-    }
-}
-
-/// Some IPv6 addresses only carry an IPv4 one.
-fn embedded(address: IpAddr) -> IpAddr {
-    let IpAddr::V6(v6) = address else { return address };
-    let of = |high: u16, low: u16| {
-        let ([a, b], [c, d]) = (high.to_be_bytes(), low.to_be_bytes());
-        IpAddr::V4(Ipv4Addr::new(a, b, c, d))
-    };
-    match v6.segments() {
-        [0, 0, 0, 0, 0, 0 | 0xffff, high, low] if v6 != Ipv6Addr::LOCALHOST => of(high, low),
-        [0x64, 0xff9b, 0, 0, 0, 0, high, low] | [0x2002, high, low, ..] => of(high, low),
-        _ => address,
-    }
 }
 
 #[cfg(test)]

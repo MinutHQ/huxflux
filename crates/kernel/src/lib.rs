@@ -13,7 +13,7 @@ mod secret;
 mod service;
 mod setting;
 
-pub use address::{is_protected, is_this_computer};
+pub use address::{is_link_local, is_protected, is_public, is_this_computer};
 pub use budget::{Limit, Used, wait_after};
 pub use clock::{Clock, in_ms};
 pub use error::{Error, ErrorKind, Result};

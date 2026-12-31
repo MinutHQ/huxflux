@@ -2,7 +2,8 @@
 
 use std::{collections::BTreeSet, path::Path, process::Stdio, sync::Arc, time::Duration};
 
-use crate::support::{User, World, form};
+use crate::support::{User, World, form, receiver::trusting};
+use axum::{body::Bytes, http::HeaderMap, routing::post};
 use huxflux_access::Rights;
 use huxflux_connections::routes;
 use huxflux_protocol::{
@@ -11,7 +12,7 @@ use huxflux_protocol::{
 };
 use huxflux_remote::{Admitted, OutsideState, Remote, outside, set_outside, use_relay};
 use huxflux_store::Tx;
-use huxflux_testkit::{WebAddresses, identity};
+use huxflux_testkit::{SecurePort, WebAddresses, identity};
 use huxflux_web::Web;
 use serde::de::DeserializeOwned;
 use tempfile::NamedTempFile;
@@ -93,17 +94,35 @@ async fn web_address(world: &World, places: &WebAddresses) -> String {
     tokio::time::timeout(Duration::from_secs(20), open).await.unwrap()
 }
 
+/// What an HTTPS proxy in front of a program does.
+async fn stand_in_front(front: SecurePort, port: u16) {
+    let http = reqwest::Client::builder().no_proxy().build().unwrap();
+    let pass_on = async move |headers: HeaderMap, body: Bytes| {
+        let call = http.post(format!("http://127.0.0.1:{port}/told")).headers(headers).body(body);
+        call.send().await.unwrap().status()
+    };
+    axum::serve(front, post(pass_on).into_make_service()).await.unwrap();
+}
+
 async fn run(program: &str) {
+    run_with(program, "hello").await;
+}
+
+async fn run_with(program: &str, text: &str) {
     for way in [Way::Near, Way::Far] {
-        run_from(program, way).await;
+        run_from(program, text, way).await;
     }
 }
 
-async fn run_from(program: &str, way: Way) {
-    let world = World::new().await;
+async fn run_from(program: &str, text: &str, way: Way) {
+    let mut world = World::new().await;
     let port = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
     let callback = format!("http://127.0.0.1:{port}/told");
-    let callbacks = BTreeSet::from([callback.parse().unwrap()]);
+    let front = SecurePort::open().await;
+    let webhook = format!("https://localhost:{}/told", front.port());
+    world.outbound = trusting(&front);
+    tokio::spawn(stand_in_front(front, port));
+    let callbacks = BTreeSet::from([callback.parse().unwrap(), webhook.parse().unwrap()]);
     let usual = crate::support::rights(world.machine);
     world.allow(Rights { workers: 10, tokens: 1_000_000, callbacks, ..usual }).await;
     world.follow_along();
@@ -117,8 +136,8 @@ async fn run_from(program: &str, way: Way) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
     let mut node = Command::new("node");
     node.args(["--import", FIND]).env("NODE_EXTRA_CA_CERTS", trusted.path());
-    node.arg(program).current_dir(folder).env("HUXFLUX_URL", url).env("HUXFLUX_KEY", key);
-    node.env("HUXFLUX_CALLBACK", callback);
+    node.args([program, text]).current_dir(folder).env("HUXFLUX_URL", url).env("HUXFLUX_KEY", key);
+    node.env("HUXFLUX_CALLBACK", callback).env("HUXFLUX_WEBHOOK", webhook).env("PORT", port.to_string());
     let node = node.env("NO_PROXY", "127.0.0.1").stdin(Stdio::null()).kill_on_drop(true).output();
     let output = tokio::select! {
         output = node => output.unwrap(),
@@ -138,6 +157,12 @@ async fn the_official_clients_of_mcp_work() {
 #[ignore = "needs the clients from npm"]
 async fn the_example_for_mcp_works() {
     run("mcp.ts").await;
+}
+
+#[tokio::test]
+#[ignore = "needs the clients from npm"]
+async fn the_example_for_webhooks_works() {
+    run_with("events.ts", "ask").await;
 }
 
 #[tokio::test]

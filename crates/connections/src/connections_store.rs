@@ -25,7 +25,7 @@ pub(crate) fn id<T: std::str::FromStr<Err: std::error::Error + Send + Sync + 'st
     row.get::<_, String>(column)?.parse().map_err(broken)
 }
 
-fn maybe_id<T: std::str::FromStr<Err: std::error::Error + Send + Sync + 'static>>(
+pub(crate) fn maybe_id<T: std::str::FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
     column: &str,
 ) -> rusqlite::Result<Option<T>> {

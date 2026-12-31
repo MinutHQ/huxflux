@@ -6,7 +6,7 @@ use huxflux_access::Attempts;
 use huxflux_agents::{AgentsListener, UsageService, is_active};
 use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
-use huxflux_connections::{CallbacksService, ConnectionsService};
+use huxflux_connections::{CallbacksService, ConnectionsService, Outbound};
 use huxflux_decisions::Deciders;
 use huxflux_files::{Files, Limits};
 use huxflux_importer::{Copies, ImporterService, Ports};
@@ -209,8 +209,8 @@ impl Hub {
         let sandboxes =
             SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(around) };
         let connections = ConnectionsService { store: self.store.clone() };
-        let callbacks = CallbacksService::new(self.store.clone(), self.files.clone());
-        let callbacks = callbacks.map_err(|error| anyhow::anyhow!("{error}"))?;
+        let outbound = Outbound::new().map_err(|error| anyhow::anyhow!("{error}"))?;
+        let callbacks = CallbacksService::new(self.store.clone(), self.files.clone(), outbound);
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)

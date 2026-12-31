@@ -2,7 +2,7 @@
 
 Work that agent systems outside Huxflux ask for, over standard protocols. Such a system can be a server with agents for many people. The plan is in [004](../../plans/004-protocols.md), and the [guide](./GUIDE.md) is for whoever connects one. Who may do what is in [access](../access).
 
-**Owns:** requests, the keys that make repeating one safe, what outside agents were told about them, and the addresses to call back. Tables start with `connections`.
+**Owns:** requests, the keys that make repeating one safe, what outside agents were told about them, and the addresses to call: callbacks for A2A, webhooks for MCP. Tables start with `connections`.
 
 **Public surface**
 
@@ -10,7 +10,9 @@ Work that agent systems outside Huxflux ask for, over standard protocols. Such a
 |---|---|
 | `routes` | `/mcp` and `/a2a`, which accept only keys of connections, and the public agent card |
 | `ask`, `add_words`, `answer`, `reply`, `stop_request` | What an outside agent can do. `reply` answers or adds, whichever fits. |
-| `add_callback`, `remove_callback`, `CallbacksService` | Calls an address when a request changes |
+| `add_callback`, `remove_callback` | An address that hears when a request changes, for A2A |
+| `subscribe`, `unsubscribe` | An address that gets events, for MCP |
+| `CallbacksService`, `Outbound`, `Names` | Makes these calls, and the only way from the hub to such an address |
 | `progress` | How a request stands |
 | `refresh`, `ConnectionsService` | Notices what changed, tells who asked, and stops the work of removed connections |
 
@@ -37,7 +39,7 @@ A request is one thing that an outside agent asked for. Each protocol shows the 
 - **An unclear choice is refused.** If it may use several repositories, machines or harnesses, it has to name one.
 - **Repeating is safe with a key.** The same key with other content is refused.
 - **What an outside agent writes is never the user's word.** Agents are told so, and it can't be the reason for a permission.
-- **Limits:** 100,000 letters in a text, 1 MB in a message, 50 open requests, 16 answers at once that wait or stream, 50 streams of events, and five agents that pass something on.
+- **Limits:** 100,000 letters in a text, 1 MB in a message, 50 open requests, 16 answers at once that wait or stream, 50 streams of events, 50 webhooks, and five agents that pass something on.
 
 ## MCP
 
@@ -45,8 +47,22 @@ Version 2026-07-28, and 2025-11-25, 2025-06-18 and 2025-03-26 for older clients.
 
 - **Tasks,** the [extension](https://github.com/modelcontextprotocol/ext-tasks) for 2026-07-28: `start_work` and `send_message` give a task to clients that know it. Others get the request and ask with `get_request`, which can wait.
 - **Failed work is a completed task with an error in its result.** `failed` is only for errors of the protocol.
-- **Events,** an [extension in beta](https://github.com/modelcontextprotocol/ext-events): polling and streams. We follow [this text](https://github.com/modelcontextprotocol/ext-events/blob/537c03d0815f422ce2b347651185164d53abbd32/specification/beta/events/events.mdx), and the tests check each message against its schema. The next version can change it.
+- **Events,** an [extension in beta](https://github.com/modelcontextprotocol/ext-events): polling, streams and webhooks. We follow [this text](https://github.com/modelcontextprotocol/ext-events/blob/537c03d0815f422ce2b347651185164d53abbd32/specification/beta/events/events.mdx), and the tests check each message against its schema. The next version can change it.
 - **An event says only what happened and to which request.** Texts are read with the usual access. A new field has to be listed in `connections_events.rs`.
+
+- **Webhooks** are signed and use HTTPS. They last an hour unless the client chooses 5 minutes to 24 hours, and renews them. The user's approval of an address replaces the challenge of the extension, as the text allows.
+
+## Calling an address
+
+A2A and MCP share this.
+
+- **Only approved addresses are called,** checked when they are added and again before each call. No redirect and no proxy is followed.
+- **Never into a private network.** The hub checks each address that a name leads to, for each connection. Only a program on the hub's own computer can be called, if the user approved exactly that.
+- **Saved with what happened,** so a restart loses nothing. The same news can come twice.
+- **After a failure,** the hub tries five more times within three hours. A webhook then pauses until its client subscribes again. Beyond 1000 waiting events, it gets one message that some are missing.
+- **One receiver that hangs holds up nobody.** A call takes at most 10 seconds, and there are 2 at once for a webhook, 8 for a connection and 64 in all.
+- **Taking back the key ends webhooks at once.** Each gets a last signed message that says so. If only the address was withdrawn, it hears nothing more.
+- Addresses and secrets are encrypted in the database.
 
 ## A2A
 
@@ -59,13 +75,12 @@ Version 1.0 in its HTTP and JSON form, with streams and push notifications. An A
 
 - **The public card says nothing about the user.** What a key can use is in the extended card.
 - **Artifacts:** the last words, then pull requests, then files. A file over 512 KB, or beyond 2 MB in one task, is only named.
-- **Only approved addresses are called,** checked when they are added and again before each call. No redirect is followed. Addresses and their secrets are deleted with the end of the task or the connection.
-- **A call tells the newest state,** not each one in between. After a failure, the hub tries five more times within three hours.
+- **A call tells the newest state,** not each one in between. Addresses and their secrets are deleted with the end of the task or the connection.
 
 ## Not here yet
 
 - Files in messages of A2A, its JSON-RPC and gRPC forms, signed cards, and the history of a task.
 - Work that our agents hand to others over A2A.
-- Webhooks for events of MCP, and `subscriptions/listen` for tasks.
+- `subscriptions/listen` for tasks of MCP.
 - Signing in with OAuth. The user makes a key and gives it to the other system.
 - Outside events that start work here.

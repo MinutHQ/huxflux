@@ -1020,6 +1020,7 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "aws-lc-rs",
  "axum",
  "base64 0.22.1",
  "boon",

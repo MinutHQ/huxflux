@@ -15,12 +15,14 @@ Puts the features together, serves the API, and starts and stops everything. It 
 | `/v1/mcp` | Agents, with their own token. For their [tools](../tools/README.md). |
 | `/mcp`, `/a2a`, `/.well-known/agent-card.json` | [Outside agents](../connections), with a key that the user made |
 | `/v1/uploads`, `/v1/files` | Paired clients and machines. Each [file](../files) says who may read it. |
+| `/common-artifacts/v1` | [Other systems](../exchange), with a key that the user made, and paired clients |
 | `/view/…` | Whoever has an address that a client asked for. Shows one [artifact](../artifacts) for an hour. |
 | Everything else | Paired clients |
 
 ## Rules
 
 - **An endpoint needs a token unless it is in the list above.** A test goes through every endpoint.
+- **The key of another system only opens `/common-artifacts/v1`.** `keep_to_artifacts` is around everything, so a new endpoint is closed to it. A test goes through every endpoint here too.
 - **The key of an outside agent opens only what is for them.** A test tries it at every other endpoint.
 - **Events are never skipped.** A client that reads slowly gets them from the database. One that was away for more than a week, or that knows events this hub doesn't, gets `reset` and loads its data again.
 - **`show` on the event stream keeps changed files up to date,** for as long as the client is connected.

@@ -1,6 +1,7 @@
 use std::{collections::BTreeSet, time::Duration};
 
-use huxflux_access::{Device, MIGRATIONS, Rights, create_pairing_code};
+use huxflux_access::{Device, KeyContent, KeyReach, MIGRATIONS, Rights, create_pairing_code};
+use huxflux_commonartifacts::Rights as Allowed;
 use huxflux_kernel::{AgentId, RepositoryId, Result, Supervisor};
 use huxflux_policy::{Caller, Subject};
 use huxflux_profiles::Access;
@@ -48,4 +49,8 @@ pub(crate) fn some_rights() -> Rights {
         answers_permissions: false,
         callbacks: BTreeSet::new(),
     }
+}
+
+pub(crate) fn everything() -> KeyContent {
+    KeyContent { name: "Planner".into(), reach: KeyReach::Everything, can: Allowed::all() }
 }

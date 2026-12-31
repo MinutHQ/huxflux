@@ -32,7 +32,7 @@ mod exchange_there_http;
 mod exchange_tools;
 mod exchange_trouble;
 
-pub use exchange_home_http::home_routes;
+pub use exchange_home_http::{API, home_routes};
 pub use exchange_http::{ask_home_first, routes};
 pub use exchange_model::Server;
 pub use exchange_servers::Exchange;

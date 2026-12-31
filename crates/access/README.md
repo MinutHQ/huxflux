@@ -1,8 +1,8 @@
 # access
 
-Who may connect: pairing codes for machines and apps, the apps themselves, and agent systems outside Huxflux.
+Who may connect: pairing codes for machines and apps, the apps themselves, agent systems outside Huxflux, and other systems that artifacts are exchanged with.
 
-**Owns:** pairing codes, clients and their tokens, and connections with their keys and rights. Tables start with `access`.
+**Owns:** pairing codes, clients and their tokens, connections with their keys and rights, and artifact keys. Tables start with `access`.
 
 **Public surface**
 
@@ -15,16 +15,20 @@ Who may connect: pairing codes for machines and apps, the apps themselves, and a
 | `add_connection`, `change_connection`, `remove_connection` | An outside agent with its own key and rights. `GET`, `POST`, `PUT` and `DELETE` under `/v1/connections`. |
 | `rights`, `Rights` | What it may do now: repositories, machines, harnesses, access, workers and tokens |
 | `authenticate_connection`, `connections`, `connection_name` | Reads |
-| `until_removed` | For answers that stay open: returns when a client may no longer read them |
+| `until_removed`, `until_key_removed` | For what stays open: returns when a client or an artifact key was removed |
+| `add_artifact_key`, `change_artifact_key`, `remove_artifact_key` | The key of a system that artifacts are exchanged with |
+| `use_artifact_key`, `artifact_key`, `ArtifactKey` | What it reaches and may do now, and when it was last used |
 | `bearer`, `new_token`, `hash_token` | For features with their own tokens |
 | `authenticate_client`, `clients` | Reads |
 
-**Events:** `client.added`, `client.removed`, `connection.added`, `connection.changed`, `connection.removed`.
+**Events:** `client.added`, `client.removed`, `connection.added`, `connection.changed`, `connection.removed`, `artifact_key.added`, `artifact_key.changed`, `artifact_key.removed`.
 
 ## Rules
 
 - Codes and tokens are saved only as hashes. The reply that contains one is not saved either.
 - After 20 wrong codes in a minute, even a right one is refused until the minute is over. Guesses at the same moment all count.
+- **An artifact key opens only the Common Artifacts address.** The hub checks that around every endpoint (`is_artifact_key`), so a new one is closed to it. Without a choice of the user, it can read, and reaches nothing. Read `artifact_key` in the transaction that acts, so that a change counts at once.
+- An app's token opens everything. Don't give it to another system.
 - A key of an outside agent opens only what is made for outside agents. It is no client's token, and `Caller::Outside` is never the user.
 - **Rights are read again by each action that needs them,** in its transaction. So a change counts at once, and so does a removal.
 - They are lists of what is allowed. What isn't named isn't allowed.

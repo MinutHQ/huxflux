@@ -1,3 +1,4 @@
+use huxflux_files::Who;
 use huxflux_kernel::{ArtifactId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
@@ -22,5 +23,5 @@ pub fn copy_artifact(tx: &mut Tx<'_>, caller: Caller, id: ArtifactId) -> Result<
     let is_from_elsewhere = old.origin == Origin::Elsewhere;
     let home_agents = old.home_agents.or_else(|| is_from_elsewhere.then(Default::default));
     let new = Artifact { project: old.project, home_agents, ..fresh(&manifest, Origin::Received) };
-    keep(tx, new, Fresh { manifest, sealed, author: Author::Elsewhere(by) }, None)
+    keep(tx, new, Fresh { manifest, sealed, author: Author::Elsewhere(by) }, None, Who::User)
 }

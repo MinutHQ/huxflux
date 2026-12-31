@@ -1,6 +1,6 @@
 use std::fmt;
 
-use huxflux_kernel::{Error, FileHash, MachineId, Result};
+use huxflux_kernel::{ArtifactKeyId, Error, FileHash, MachineId, Result};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -26,6 +26,11 @@ pub enum Who {
     User,
     /// The user's agents in other systems. What only the user has sent stays unknown to them.
     AgentsElsewhere,
+    /// Another system with a key of its own. What anyone else has sent stays unknown to it.
+    System {
+        key: ArtifactKeyId,
+        is_agent: bool,
+    },
     Machine(MachineId),
 }
 
@@ -34,6 +39,8 @@ impl fmt::Display for Who {
         match self {
             Self::User => f.write_str("user"),
             Self::AgentsElsewhere => f.write_str("agents-elsewhere"),
+            Self::System { key, is_agent: false } => key.fmt(f),
+            Self::System { key, is_agent: true } => write!(f, "{key}-agents"),
             Self::Machine(id) => id.fmt(f),
         }
     }

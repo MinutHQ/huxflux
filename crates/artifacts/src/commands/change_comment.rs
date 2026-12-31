@@ -17,13 +17,18 @@ fn found(tx: &Tx<'_>, id: ArtifactId, comment: &str) -> Result<Comment> {
     all.into_iter().find(|one| one.id == comment).ok_or_else(missing)
 }
 
-/// An agent didn't write what its user did.
-fn wrote(visitor: &Visitor, comment: &Comment) -> bool {
-    !visitor.is_agent() || comment.by.as_ref().is_some_and(|by| by.agent.is_some())
+/// An agent didn't write what its user did. A key that isn't for comments doesn't help to change one's own.
+fn wrote(visitor: &Visitor, allowed: &Allowed, comment: &Comment) -> bool {
+    let is_own = !visitor.is_agent() || comment.by.as_ref().is_some_and(|by| by.agent.is_some());
+    is_own && allowed.key_lets(Right::Comment)
 }
 
 fn wrote_or_manages(visitor: &Visitor, allowed: &Allowed, comment: &Comment) -> Result<()> {
-    if wrote(visitor, comment) || allowed.rights.has(Right::Write) { Ok(()) } else { Err(not_allowed()) }
+    if wrote(visitor, allowed, comment) || allowed.rights.has(Right::Write) {
+        Ok(())
+    } else {
+        Err(not_allowed())
+    }
 }
 
 pub fn change_comment(
@@ -36,7 +41,7 @@ pub fn change_comment(
     let (_, allowed) = visitor.find(tx.connection(), id)?;
     let mut comment = found(tx, id, comment)?;
     if let Some(text) = change.text {
-        if !wrote(visitor, &comment) {
+        if !wrote(visitor, &allowed, &comment) {
             return Err(not_allowed());
         }
         comment.text = check_comment(&text)?;

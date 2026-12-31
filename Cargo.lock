@@ -820,6 +820,7 @@ name = "huxflux-access"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "huxflux-commonartifacts",
  "huxflux-kernel",
  "huxflux-policy",
  "huxflux-profiles",
@@ -1245,6 +1246,7 @@ dependencies = [
  "huxflux-agents",
  "huxflux-artifacts",
  "huxflux-attention",
+ "huxflux-commonartifacts",
  "huxflux-connections",
  "huxflux-decisions",
  "huxflux-exchange",

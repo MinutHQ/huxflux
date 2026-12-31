@@ -19,8 +19,11 @@ Events: `artifact_server.connected` and `disconnected` about `artifact-server:{i
 
 ## This hub as a home
 
-- `/.well-known/common-artifacts` describes it, and the API is at `/common-artifacts/v1`. Each request has the token of a client that the user paired.
+- `/.well-known/common-artifacts` describes it, and the API is at `/common-artifacts/v1`. Each request has a key that the user made for the other system (`/v1/artifact-keys`, in [`access`](../access)). It opens nothing else of the hub.
 - **Nobody hears anything without a valid token,** not even that an address doesn't exist. `sign_in` is around the whole API, and `in_form` gives every error the form of the protocol.
+- **A key reaches what the user chose:** everything, one project, or single artifacts, with the rights `read`, `use`, `comment` and `write`. An artifact can allow less, never more. The rest looks as if it didn't exist, also in lists, spaces, deleted artifacts and questions about files.
+- **Taking a key back ends open requests,** and a file that is still being sent ends with an error.
+- An app of this hub gets in too, as the user.
 - **The user and their agents get different answers.** Agents elsewhere see only what their own system pushed, until the user decides for an artifact (`PUT /v1/artifacts/{id}/agents`). Whoever doesn't say for whom they ask counts as an agent.
 - Files are only sent as downloads that can't run. Pages are shown with a view address, as before.
 - An app of this hub uses this API for comments on artifacts that have their home here.
@@ -46,8 +49,8 @@ Events: `artifact_server.connected` and `disconnected` about `artifact-server:{i
 
 ## Signing in
 
-OAuth 2.1 with PKCE, as MCP does it. The app listens at `http://127.0.0.1:{port}/artifact-servers`, opens the address that the hub gives it, and passes back what the browser brings. The server knows this client by [`client.json`](./client.json), **which has to be published at the address that it names.** A server that only signs in apps it knows takes a token instead.
+OAuth 2.1 with PKCE, as MCP does it. The app listens at `http://127.0.0.1:{port}/artifact-servers`, opens the address that the hub gives it, and passes back what the browser brings. The server knows this client by [`client.json`](./client.json), **which has to be published at the address that it names.** A server that only signs in apps it knows takes a token instead. If that page is missing, starting a sign-in says so and suggests a token.
 
 ## Not here yet
 
-What pages save (`data`): the commands are in `artifacts`, and the addresses come back once an app passes a page's requests on. Other systems reach this API at home or through the user's own network, not through the relay. Tokens for other systems with fewer rights than an app has. Links for publishing.
+What pages save (`data`): the commands are in `artifacts`, and the addresses come back once an app passes a page's requests on. Other systems reach this API at home or through the user's own network, not through the relay. Links for publishing.

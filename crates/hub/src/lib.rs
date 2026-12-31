@@ -1,6 +1,7 @@
 //! Puts the features together, serves the API and starts and stops everything.
 
 mod hub_api;
+mod hub_artifact_keys;
 mod hub_code_hosts;
 mod hub_database;
 mod hub_deciders;

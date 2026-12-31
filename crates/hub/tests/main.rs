@@ -10,6 +10,7 @@
 
 mod access;
 mod api;
+mod artifact_keys;
 mod connections;
 mod events;
 mod gitlab;

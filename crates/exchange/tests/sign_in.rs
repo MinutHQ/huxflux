@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use url::{Url, form_urlencoded};
 
 use crate::support::{
-    apps::{Answer, App, Fake, app, fake},
+    apps::{Answer, App, Fake, app, app_with, fake},
     ok,
 };
 
@@ -162,4 +162,20 @@ async fn nobody_else_can_finish_or_redirect_a_sign_in() {
         json!({ "resource": "https://bank.example/api", "authorization_servers": ["https://a.example"] });
     fake.says("/.well-known/oauth-protected-resource/api", &protected);
     assert_eq!(refused(REDIRECT).await, "broken_answer", "a token for someone else's server");
+}
+
+#[tokio::test]
+async fn without_the_page_about_this_app_the_user_hears_why() {
+    let (fake, website) = (signing().await, fake().await);
+    let app = app_with(&format!("{}/client.json", website.url)).await;
+    let refused = async || {
+        let new = json!({ "url": fake.url, "redirect_uri": REDIRECT });
+        app.refused(Method::POST, "/v1/artifact-servers/sign-in", new).await
+    };
+    assert_eq!(refused().await, "client_page_missing");
+    website.says("/client.json", &json!("The home page, as some websites answer for any address"));
+    assert_eq!(refused().await, "client_page_missing");
+    // Then nobody can know from here, and the other server may still find it.
+    website.answers("/client.json", Answer { status: 503, ..Answer::default() });
+    assert_eq!(start(&app, &fake.url).await["client_id"], "https://huxflux.dev/common-artifacts/client.json");
 }

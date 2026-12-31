@@ -99,7 +99,8 @@ pub struct Page<T> {
 #[serde(rename_all = "camelCase")]
 pub struct ArtifactInfo {
     pub id: String,
-    #[serde(default)]
+    /// Missing if it isn't for whoever asks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub space: Option<String>,
     pub title: String,
     pub kind: String,

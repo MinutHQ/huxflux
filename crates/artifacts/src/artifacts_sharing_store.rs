@@ -1,13 +1,13 @@
 //! Who else gets an artifact, and what is left of one.
 
 use huxflux_commonartifacts::Rights;
-use huxflux_kernel::{ArtifactId, Result};
+use huxflux_kernel::{ArtifactId, ProjectId, Result};
 use huxflux_policy::Subject;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{
     artifacts_access::Given,
-    artifacts_store::{id, json, many},
+    artifacts_store::{id, json, many, maybe_id},
 };
 
 /// The most the user gave this agent, by itself or in its project.
@@ -56,10 +56,16 @@ pub(crate) fn set_home_agents(connection: &Connection, id: ArtifactId, agents: &
     Ok(())
 }
 
-/// Whether agents could see it, if it was deleted.
-pub(crate) fn deleted(connection: &Connection, id: ArtifactId) -> Result<Option<bool>> {
-    let sql = "SELECT agents FROM artifacts_deleted WHERE id = ?1";
-    Ok(connection.query_row(sql, [id.to_string()], |row| row.get(0)).optional()?)
+pub(crate) struct Deleted {
+    /// Whether agents could see it.
+    pub(crate) agents: bool,
+    pub(crate) project: Option<ProjectId>,
+}
+
+pub(crate) fn deleted(connection: &Connection, id: ArtifactId) -> Result<Option<Deleted>> {
+    let read = |row: &Row<'_>| Ok(Deleted { agents: row.get("agents")?, project: maybe_id(row, "project")? });
+    let sql = "SELECT * FROM artifacts_deleted WHERE id = ?1";
+    Ok(connection.query_row(sql, [id.to_string()], read).optional()?)
 }
 
 pub(crate) fn deleted_with_key(connection: &Connection, key: &str) -> Result<Option<ArtifactId>> {
@@ -96,8 +102,8 @@ pub(crate) fn save_settings(connection: &Connection, new: &SavedSettings) -> Res
 
 /// Remembers that it was there, and whether agents could see it.
 pub(crate) fn remove(connection: &Connection, id: ArtifactId, agents: bool, now_ms: i64) -> Result<()> {
-    let sql = "INSERT INTO artifacts_deleted (id, key, agents, deleted_at_ms)
-               SELECT id, key, ?2, ?3 FROM artifacts WHERE id = ?1";
+    let sql = "INSERT INTO artifacts_deleted (id, key, agents, project, deleted_at_ms)
+               SELECT id, key, ?2, project, ?3 FROM artifacts WHERE id = ?1";
     connection.execute(sql, params![id.to_string(), agents, now_ms])?;
     connection.execute("DELETE FROM artifacts WHERE id = ?1", [id.to_string()])?;
     Ok(())

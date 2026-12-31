@@ -33,7 +33,7 @@ use utoipa::{
 };
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::hub_events;
+use crate::{hub_artifact_keys::keep_to_artifacts, hub_events};
 
 /// A message to an agent can hold a long text, such as a log.
 const MAX_BODY: usize = 8 * 1024 * 1024;
@@ -177,6 +177,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.live))
         .layer(Extension(files))
         .layer(DefaultBodyLimit::max(MAX_BODY))
+        .layer(from_fn(keep_to_artifacts))
         // Safe for any website, because a browser never adds a token by itself.
         .layer(CorsLayer::permissive())
         .with_state(web)

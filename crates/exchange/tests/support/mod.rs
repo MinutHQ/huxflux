@@ -3,7 +3,7 @@ pub(crate) mod apps;
 use std::{collections::BTreeMap, time::Duration};
 
 use axum::Extension;
-use huxflux_access::add_client;
+use huxflux_access::{KeyContent, KeyReach, add_artifact_key};
 use huxflux_agents::{AgentsListener, NewAgent, create_agent};
 use huxflux_artifacts::{
     Incoming, NewVersion, Published, ReceivedFile, Target, Visitor, allow_agents, history, publish_artifact,
@@ -12,7 +12,7 @@ use huxflux_artifacts::{
 use huxflux_commonartifacts::Rights;
 use huxflux_exchange::home_routes;
 use huxflux_files::{Who, save_file, stop_using};
-use huxflux_kernel::{AgentId, ArtifactId, FileHash, MachineId, Result};
+use huxflux_kernel::{AgentId, ArtifactId, ArtifactKeyId, FileHash, MachineId, Result};
 use huxflux_policy::{
     Attempted,
     Caller::{self, User},
@@ -26,7 +26,7 @@ use reqwest::{Method, RequestBuilder, Response};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
-/// A hub as others reach it over the protocol, with a token for it.
+/// A hub as others reach it over the protocol, with a key for everything there.
 pub(crate) struct Home {
     pub(crate) hub: Hub,
     pub(crate) url: String,
@@ -54,6 +54,12 @@ pub(crate) fn hub() -> Hub {
     huxflux_testkit::hub_with_files(&migrations, |files| TasksListener(AgentsListener::new(files.clone())))
 }
 
+/// The key of another system.
+pub(crate) async fn key(hub: &Hub, name: &str, reach: KeyReach, can: Rights) -> (ArtifactKeyId, String) {
+    let new = KeyContent { name: name.into(), reach, can };
+    hub.write(move |tx| add_artifact_key(tx, User, new)).await.unwrap()
+}
+
 pub(crate) async fn home() -> Home {
     let hub = hub();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -61,7 +67,7 @@ pub(crate) async fn home() -> Home {
     let web = Web::new(hub.store.clone());
     let app = home_routes(&web).layer(Extension(hub.files.clone())).with_state(web);
     tokio::spawn(async move { axum::serve(listener, app).await });
-    let (_, token) = hub.write(|tx| add_client(tx, User, "Laptop")).await.unwrap();
+    let token = key(&hub, "Laptop", KeyReach::Everything, Rights::all()).await.1;
     let http = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(20)).build().unwrap();
     Home { hub, url, token, http }
 }

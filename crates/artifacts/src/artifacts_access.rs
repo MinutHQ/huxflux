@@ -1,7 +1,7 @@
 //! Who sees which versions. Anything else must look as if it doesn't exist.
 
 use huxflux_commonartifacts::{Audience, Right, Rights};
-use huxflux_kernel::ClientId;
+use huxflux_kernel::ArtifactKeyId;
 use huxflux_policy::Subject;
 
 use crate::artifacts_model::{Artifact, Origin};
@@ -58,7 +58,7 @@ fn allowed_by_homes(artifact: &Artifact) -> Rights {
 }
 
 /// What the user may do over the protocol with an artifact of this hub, or their agents in `system`.
-pub(crate) fn rights(audience: Audience, system: Option<ClientId>, artifact: &Artifact) -> Rights {
+pub(crate) fn rights(audience: Audience, system: Option<ArtifactKeyId>, artifact: &Artifact) -> Rights {
     match audience {
         // The hub has one user.
         Audience::Person => Rights::all(),
@@ -144,12 +144,12 @@ mod tests {
 
     #[test]
     fn agents_in_other_systems_start_with_nothing_unless_theirs_pushed_it() {
-        let system = Some(ClientId::generate());
+        let system = Some(ArtifactKeyId::generate());
         let mut one = artifact(Some(AgentId::generate()), None);
         assert!(rights(Audience::Agent, None, &one).is_empty(), "nobody pushed it");
         one.pushed_by = system;
         assert_eq!(rights(Audience::Agent, system, &one), [Right::Read, Right::Write].into_iter().collect());
-        one.pushed_by = Some(ClientId::generate());
+        one.pushed_by = Some(ArtifactKeyId::generate());
         assert!(rights(Audience::Agent, system, &one).is_empty());
         assert_eq!(rights(Audience::Person, system, &one), Rights::all());
         one.agents = [Right::Write].into_iter().collect();

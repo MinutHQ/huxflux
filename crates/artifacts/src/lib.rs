@@ -56,7 +56,7 @@ pub use artifacts_records_queries::{record_changes, records};
 pub use artifacts_tools::{TOOL_NAMES, tools};
 pub use artifacts_view::Views;
 pub use artifacts_view_http::view_routes;
-pub use artifacts_visitor::{Visitor, user_here, user_name};
+pub use artifacts_visitor::{Visitor, space_not_found, user_here, user_name};
 pub use commands::{
     add_record::add_record,
     allow_agents::allow_agents,
@@ -96,5 +96,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "artifacts",
         version: 4,
         sql: include_str!("../migrations/0004_who_pushed.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "artifacts",
+        version: 5,
+        sql: include_str!("../migrations/0005_keys.sql"),
     },
 ];

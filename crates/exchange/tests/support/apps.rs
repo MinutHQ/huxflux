@@ -13,6 +13,7 @@ use axum::{
     http::{HeaderMap, StatusCode, Uri},
     middleware::from_fn,
     response::{IntoResponse, Response},
+    routing::get,
 };
 use huxflux_commonartifacts::sha256;
 use huxflux_exchange::{Exchange, ask_home_first};
@@ -43,9 +44,17 @@ async fn serve(router: Router) -> String {
 }
 
 pub(crate) async fn app() -> App {
+    let page = async || include_str!("../../client.json");
+    let page = serve(Router::new().route("/client.json", get(page))).await;
+    app_with(&format!("{page}/client.json")).await
+}
+
+/// One that is described there.
+pub(crate) async fn app_with(client_page: &str) -> App {
     let hub = hub();
     let web = Web::new(hub.store.clone());
     let exchange = Exchange::new(web.clone(), hub.files.clone()).unwrap();
+    let exchange = exchange.with_client_page(client_page.parse().unwrap());
     let (api, _) = huxflux_exchange::routes().merge(huxflux_artifacts::routes()).split_for_parts();
     let router = api
         .layer(from_fn(ask_home_first))

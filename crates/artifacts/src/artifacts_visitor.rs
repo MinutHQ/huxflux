@@ -1,8 +1,9 @@
+use huxflux_access::{ArtifactKey, artifact_key};
 use huxflux_commonartifacts::{
     Actor, Agent, Audience, By, Party, Person, Right, Rights, hears_of_deletion, person_here,
 };
 use huxflux_files::Who;
-use huxflux_kernel::{ArtifactId, ClientId, Error, Result};
+use huxflux_kernel::{ArtifactId, ArtifactKeyId, Error, ProjectId, Result};
 use rusqlite::Connection;
 
 use crate::{
@@ -18,8 +19,8 @@ const NO_NAME: &str = "The user";
 /// Who asks over the protocol: the user, or one of their agents in another system.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Visitor {
-    /// The client whose token it is.
-    pub system: Option<ClientId>,
+    /// The key of the other system. An app of this hub has none, and gets everything that the user has.
+    pub system: Option<ArtifactKeyId>,
     /// The name is what the other system says.
     pub agent: Option<Agent>,
 }
@@ -29,6 +30,8 @@ pub struct Visitor {
 pub(crate) struct Allowed {
     pub(crate) rights: Rights,
     is_agent: bool,
+    /// What the key is for. It counts too for what someone may do without a right in this artifact.
+    key: Rights,
 }
 
 impl Allowed {
@@ -39,14 +42,23 @@ impl Allowed {
     pub(crate) fn needs(&self, right: Right) -> Result<()> {
         if self.rights.has(right) { Ok(()) } else { Err(not_allowed()) }
     }
+
+    /// For changing what one has written oneself.
+    pub(crate) fn key_lets(&self, right: Right) -> bool {
+        self.key.has(right)
+    }
 }
 
 pub(crate) fn not_allowed() -> Error {
-    Error::denied("not_allowed", "The artifact doesn't allow this.")
+    Error::denied("not_allowed", "The artifact or the key doesn't allow this.")
 }
 
 fn deleted() -> Error {
     Error::not_found("artifact_deleted", "This artifact was deleted.")
+}
+
+pub fn space_not_found() -> Error {
+    Error::not_found("space_not_found", "There is no such space.")
 }
 
 impl Visitor {
@@ -59,31 +71,62 @@ impl Visitor {
 
     /// As whom they send and find files.
     pub fn who(&self) -> Who {
-        if self.is_agent() { Who::AgentsElsewhere } else { Who::User }
+        match self.system {
+            Some(key) => Who::System { key, is_agent: self.is_agent() },
+            None if self.is_agent() => Who::AgentsElsewhere,
+            None => Who::User,
+        }
     }
 
-    pub(crate) fn allowed(&self, artifact: &Artifact) -> Allowed {
-        let audience = if self.is_agent() { Audience::Agent } else { Audience::Person };
-        Allowed { rights: rights(audience, self.system, artifact), is_agent: self.is_agent() }
+    /// What the user lets the other system do now. `None` means everything.
+    pub fn key(&self, connection: &Connection) -> Result<Option<ArtifactKey>> {
+        self.system.map(|id| artifact_key(connection, id)).transpose()
+    }
+
+    /// First what the user may do, then what their agents may. Outside of the key's reach, that is nothing.
+    pub(crate) fn both(&self, key: Option<&ArtifactKey>, artifact: &Artifact) -> (Rights, Rights) {
+        if key.is_some_and(|key| !key.reaches(artifact.id, artifact.project)) {
+            return <(Rights, Rights)>::default();
+        }
+        let most = key.map_or_else(Rights::all, |key| key.can.clone());
+        let of = |audience| rights(audience, self.system, artifact).and(&most).usable();
+        (of(Audience::Person), of(Audience::Agent))
+    }
+
+    fn allowed(&self, key: Option<&ArtifactKey>, artifact: &Artifact) -> Allowed {
+        let (person, agents) = self.both(key, artifact);
+        let rights = if self.is_agent() { agents } else { person };
+        let key = key.map_or_else(Rights::all, |key| key.can.clone());
+        Allowed { rights, is_agent: self.is_agent(), key }
     }
 
     /// An artifact whose home is this hub, if this visitor may read it. A copy of another one doesn't exist here.
     pub(crate) fn find(&self, connection: &Connection, id: ArtifactId) -> Result<(Artifact, Allowed)> {
+        let key = self.key(connection)?;
         let Some(artifact) = artifacts_store::artifact(connection, id)? else {
-            let hears = artifacts_sharing_store::deleted(connection, id)?.is_some_and(|by_agent| {
+            let hears = artifacts_sharing_store::deleted(connection, id)?.is_some_and(|deleted| {
                 let user = Party { person: USER, is_agent: false };
-                let agent = by_agent.then_some(Party { person: USER, is_agent: true });
+                let agent = deleted.agents.then_some(Party { person: USER, is_agent: true });
                 let asks = Party { person: USER, is_agent: self.is_agent() };
                 let involved: Vec<_> = agent.into_iter().chain([user]).collect();
-                hears_of_deletion(asks, &involved)
+                key.is_none_or(|key| key.reaches(id, deleted.project)) && hears_of_deletion(asks, &involved)
             });
             return Err(if hears { deleted() } else { artifact_not_found() });
         };
-        let allowed = self.allowed(&artifact);
+        let allowed = self.allowed(key.as_ref(), &artifact);
         if artifact.origin == Origin::Elsewhere || !allowed.rights.has(Right::Read) {
             return Err(artifact_not_found());
         }
         Ok((artifact, allowed))
+    }
+
+    /// Whether they may put something new into this project, or into none. Others look as if they didn't exist.
+    pub fn check_new(&self, connection: &Connection, project: Option<ProjectId>) -> Result<()> {
+        match self.key(connection)? {
+            Some(key) if !key.reaches_project(project) => Err(space_not_found()),
+            Some(key) if !key.can.has(Right::Write) => Err(not_allowed()),
+            _ => Ok(()),
+        }
     }
 
     /// Whether they may send files for its next version.

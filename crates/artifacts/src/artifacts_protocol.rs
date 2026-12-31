@@ -1,9 +1,10 @@
 //! The artifacts of this hub in the form of the protocol.
 
+use huxflux_access::KeyReach;
 use huxflux_agents::agent;
 use huxflux_commonartifacts::{
-    Access, Agent, ArtifactInfo, Audience, By, CommentInfo, Limits, Manifest, Obstacle, Page, VersionInfo,
-    VisibleTo, check_files, person_here,
+    Access, Agent, ArtifactInfo, By, CommentInfo, Limits, Manifest, Obstacle, Page, VersionInfo, VisibleTo,
+    check_files, person_here,
 };
 use huxflux_files::{Who, file_for, find_missing, uses_of};
 use huxflux_kernel::{ArtifactId, Error, ErrorKind, FileHash, Result};
@@ -11,7 +12,6 @@ use huxflux_store::Tx;
 use rusqlite::Connection;
 
 use crate::{
-    artifacts_access::rights,
     artifacts_model::{
         Artifact, Comment, MAX_FILES, Published, Version, artifact_not_found, version_not_found,
     },
@@ -51,9 +51,9 @@ pub(crate) fn obstacle(
     Ok(check_files(manifest, size_of)?.err())
 }
 
-/// Whether the file is in something that this agent may read.
+/// Whether the file is in something that an agent or another system may read.
 fn reads_file(connection: &Connection, visitor: &Visitor, hash: FileHash) -> Result<bool> {
-    if !visitor.is_agent() {
+    if visitor.who() == Who::User {
         return Ok(false);
     }
     for user in uses_of(connection, hash)? {
@@ -67,7 +67,8 @@ fn reads_file(connection: &Connection, visitor: &Visitor, hash: FileHash) -> Res
     Ok(false)
 }
 
-/// Which of these they have to send. An agent hears nothing about what only the user has sent.
+/// Which of these they have to send. Agents and other systems hear nothing about what only the user
+/// has sent.
 pub fn missing_files(tx: &mut Tx<'_>, visitor: &Visitor, hashes: &[FileHash]) -> Result<Vec<FileHash>> {
     let mut missing = Vec::new();
     for hash in find_missing(tx, visitor.who(), hashes)? {
@@ -115,12 +116,22 @@ pub fn shared(
         }
         None => None,
     };
-    let found = artifacts_store::shared(connection, visitor, space, before, LISTED)?;
+    let key = visitor.key(connection)?;
+    // Not left out afterwards, because a page with gaps would tell about them.
+    let (project, only) = match key.as_ref().map(|key| &key.reach) {
+        Some(KeyReach::Project { project }) => (Some(project.to_string()), None),
+        Some(KeyReach::Artifacts { artifacts }) => (None, Some(serde_json::to_string(artifacts)?)),
+        Some(KeyReach::Everything) | None => (None, None),
+    };
+    let place = (space.or(project.as_deref()), only.as_deref());
+    let found = artifacts_store::shared(connection, visitor, place, before, LISTED)?;
     let last = found.last().filter(|_| found.len() == LISTED);
     let next = last.map(|last| format!("{}.{}", last.updated_at_ms, last.number));
     let mut items = Vec::with_capacity(found.len());
     for artifact in found {
-        if !visitor.allowed(&artifact).rights.is_empty() {
+        let (person, agents) = visitor.both(key.as_ref(), &artifact);
+        let rights = if visitor.is_agent() { agents } else { person };
+        if !rights.is_empty() {
             items.push(described(connection, visitor, &artifact)?);
         }
     }
@@ -136,15 +147,16 @@ fn described(connection: &Connection, visitor: &Visitor, artifact: &Artifact) ->
     let versions = artifacts_store::versions(connection, id)?;
     let current = versions.iter().find(|version| version.number == artifact.version);
     let current = current.ok_or_else(version_not_found)?;
-    let access = Access {
-        can: rights(Audience::Person, visitor.system, artifact),
-        agents: rights(Audience::Agent, visitor.system, artifact),
-        visible_to: VisibleTo::Private,
-    };
+    let key = visitor.key(connection)?;
+    let (can, agents) = visitor.both(key.as_ref(), artifact);
+    let access = Access { can, agents, visible_to: VisibleTo::Private };
+    // A key for single artifacts doesn't tell about projects.
+    let has_space = key.is_none_or(|key| key.reaches_project(artifact.project));
+    let space = artifact.project.map_or_else(|| NO_PROJECT.into(), |project| project.to_string());
     let user = user_here(connection, id)?;
     Ok(ArtifactInfo {
         id: id.to_string(),
-        space: Some(artifact.project.map_or_else(|| NO_PROJECT.into(), |project| project.to_string())),
+        space: has_space.then_some(space),
         title: artifact.title.clone(),
         kind: artifact.kind.clone(),
         current: current.hash.clone(),

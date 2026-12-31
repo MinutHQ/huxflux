@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// Describes this client. Has to be at this address: `client.json` in the folder of this crate.
-const CLIENT_ID: &str = "https://huxflux.dev/common-artifacts/client.json";
+pub(crate) const CLIENT_ID: &str = "https://huxflux.dev/common-artifacts/client.json";
 const SCOPES: &str = "artifacts:read artifacts:use artifacts:comment artifacts:write";
 /// Where the user's own computer listens, on any port. The page there passes the address on to the hub.
 const REDIRECT_PATH: &str = "/artifact-servers";
@@ -140,15 +140,39 @@ fn check_redirect(redirect: &str) -> Outcome<()> {
     Err(wrong().into())
 }
 
+/// Without it, the other server would show the user an error that says nothing about the reason.
+async fn check_client_page(network: &Network, page: &Url) -> Outcome<()> {
+    #[derive(Deserialize)]
+    struct Page {
+        client_id: String,
+    }
+    let request = network.to(page).get(page.clone()).header(ACCEPT, "application/json");
+    let is_there = match request.timeout(LONGEST).send().await {
+        // The other server may reach it although this hub doesn't.
+        Err(_) => true,
+        Ok(answer) if answer.status().is_server_error() => true,
+        Ok(answer) if !answer.status().is_success() => false,
+        Ok(answer) => read::<Page>(answer).await.is_ok_and(|page| page.client_id == CLIENT_ID),
+    };
+    if is_there {
+        return Ok(());
+    }
+    let text = "Signing in doesn't work yet, because the page that tells other servers about this app is missing \
+                at huxflux.dev. Make a token on the other server and paste it.";
+    Err(Error::conflict("client_page_missing", text).into())
+}
+
 /// Returns the address that the user opens.
 pub(crate) async fn start(
     network: &Network,
     server: Url,
     api: &Url,
     redirect: String,
+    page: &Url,
 ) -> Outcome<(Started, String)> {
     check_redirect(&redirect)?;
     let (issuer, resource) = discover(network, &server, api).await?;
+    check_client_page(network, page).await?;
     let mut address = elsewhere(&server, &issuer.authorization_endpoint)?;
     let verifier = Token::generate("verifier")?.reveal().to_owned();
     let state = Token::generate("state")?.reveal().to_owned();

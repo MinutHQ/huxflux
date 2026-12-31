@@ -1430,6 +1430,147 @@
         }
       }
     },
+    "/v1/artifact-keys": {
+      "get": {
+        "tags": [
+          "artifact keys"
+        ],
+        "summary": "List the keys of other systems that artifacts are exchanged with.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_ArtifactKey"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "artifact keys"
+        ],
+        "summary": "Make a key for another system. It opens the artifacts that you choose, and nothing else of the hub.",
+        "description": "Give this to other systems, never the token of an app. Without `can`, it may only read.",
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedKey"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifact-keys/{id}": {
+      "put": {
+        "tags": [
+          "artifact keys"
+        ],
+        "summary": "Change its name, reach and rights. They count at once.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactKeyId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "artifact keys"
+        ],
+        "summary": "Take it back. That also ends requests that are still open.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactKeyId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/artifact-servers": {
       "get": {
         "tags": [
@@ -8807,6 +8948,22 @@
           }
         }
       },
+      "AddedKey": {
+        "type": "object",
+        "required": [
+          "id",
+          "key"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ArtifactKeyId"
+          },
+          "key": {
+            "type": "string",
+            "description": "Shown only this once."
+          }
+        }
+      },
       "Address": {
         "type": "object",
         "required": [
@@ -9271,8 +9428,8 @@
           "pushed_by": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ClientId",
-                "description": "The client that pushed it to this hub. Its agents may read and change it until the user decides, whatever\n`agents` says. Missing after that."
+                "$ref": "#/components/schemas/ArtifactKeyId",
+                "description": "The key of the system that pushed it to this hub. Its agents may read and change it until the user decides, whatever\n`agents` says. Missing after that."
               },
               {
                 "type": "null"
@@ -9400,7 +9557,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Missing if it isn't for whoever asks."
           },
           "title": {
             "type": "string"
@@ -9427,6 +9585,49 @@
             "description": "Where people open it on its own server, if it has a page for that."
           }
         }
+      },
+      "ArtifactKey": {
+        "type": "object",
+        "description": "The key of another system that artifacts are exchanged with.",
+        "required": [
+          "id",
+          "name",
+          "reach",
+          "can",
+          "created_at_ms"
+        ],
+        "properties": {
+          "can": {
+            "$ref": "#/components/schemas/Rights",
+            "description": "The most that it may do, for the user and their agents there. Each artifact can allow less."
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ArtifactKeyId"
+          },
+          "last_used_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "To the minute."
+          },
+          "name": {
+            "type": "string",
+            "description": "The system that has it."
+          },
+          "reach": {
+            "$ref": "#/components/schemas/KeyReach"
+          }
+        }
+      },
+      "ArtifactKeyId": {
+        "type": "string",
+        "pattern": "^key_[0-9a-f]{32}$"
       },
       "ArtifactSettings": {
         "type": "object",
@@ -11707,6 +11908,87 @@
             "$ref": "#/components/schemas/Modifiers"
           }
         }
+      },
+      "KeyContent": {
+        "type": "object",
+        "description": "What the user chooses. Without a choice, it reads nothing but what they pick.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "can": {
+            "$ref": "#/components/schemas/Rights"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reach": {
+            "$ref": "#/components/schemas/KeyReach"
+          }
+        },
+        "additionalProperties": false
+      },
+      "KeyReach": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "All, also those that are made later.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "everything"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Those that are in this project at the time. New ones can only be made there.",
+            "required": [
+              "project",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "project"
+                ]
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectId"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Only these. It can't make new ones.",
+            "required": [
+              "artifacts",
+              "kind"
+            ],
+            "properties": {
+              "artifacts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ArtifactId"
+                },
+                "uniqueItems": true
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "artifacts"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Which artifacts a key is for."
       },
       "Kind": {
         "type": "object",
@@ -14170,7 +14452,8 @@
                   "type": [
                     "string",
                     "null"
-                  ]
+                  ],
+                  "description": "Missing if it isn't for whoever asks."
                 },
                 "title": {
                   "type": "string"
@@ -19922,8 +20205,8 @@
                 "pushed_by": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/ClientId",
-                      "description": "The client that pushed it to this hub. Its agents may read and change it until the user decides, whatever\n`agents` says. Missing after that."
+                      "$ref": "#/components/schemas/ArtifactKeyId",
+                      "description": "The key of the system that pushed it to this hub. Its agents may read and change it until the user decides, whatever\n`agents` says. Missing after that."
                     },
                     {
                       "type": "null"
@@ -19942,6 +20225,64 @@
                   "format": "int32",
                   "description": "The number of the newest version.",
                   "minimum": 0
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_ArtifactKey": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "The key of another system that artifacts are exchanged with.",
+              "required": [
+                "id",
+                "name",
+                "reach",
+                "can",
+                "created_at_ms"
+              ],
+              "properties": {
+                "can": {
+                  "$ref": "#/components/schemas/Rights",
+                  "description": "The most that it may do, for the user and their agents there. Each artifact can allow less."
+                },
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ArtifactKeyId"
+                },
+                "last_used_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "To the minute."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The system that has it."
+                },
+                "reach": {
+                  "$ref": "#/components/schemas/KeyReach"
                 }
               }
             }

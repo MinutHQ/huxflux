@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
+use huxflux_access::{KeyContent, KeyReach, add_artifact_key};
 use huxflux_agents::{AgentsListener, NewAgent, create_agent};
 use huxflux_artifacts::{
     ArtifactDetails, Incoming, NewVersion, Published, ReceivedFile, Target, Visitor, allow_agents, artifact,
     publish_artifact, receive_version,
 };
-use huxflux_commonartifacts::{Agent, Rights};
+use huxflux_commonartifacts::{Agent, Right, Rights};
 use huxflux_files::{Who, save_file};
 use huxflux_kernel::{AgentId, ArtifactId, FileHash, MachineId, ProjectId, Result};
 use huxflux_policy::{Attempted, Caller, Subject};
@@ -178,4 +179,12 @@ pub(crate) async fn push_next(
     let based_on = Some(based_on.to_owned());
     let new = Incoming { target: Target::Next { artifact, based_on }, manifest };
     run(hub, move |tx| receive_version(tx, &visitor, &new)).await.map(|saved| saved.unwrap())
+}
+
+/// Another system of the user, with a key for everything here that may do this.
+pub(crate) async fn system(hub: &Hub, can: &[Right]) -> Visitor {
+    let can = can.iter().copied().collect();
+    let new = KeyContent { name: "Planner".into(), reach: KeyReach::Everything, can };
+    let (id, _) = run(hub, move |tx| add_artifact_key(tx, User, new)).await.unwrap();
+    Visitor { system: Some(id), ..Visitor::USER }
 }

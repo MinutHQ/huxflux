@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use huxflux_commonartifacts::{By, Collection, Rights};
-use huxflux_kernel::{AgentId, ArtifactId, ClientId, CommentId, Error, FileHash, ProjectId, Result};
+use huxflux_kernel::{AgentId, ArtifactId, ArtifactKeyId, CommentId, Error, FileHash, ProjectId, Result};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -47,9 +47,9 @@ pub struct Artifact {
     /// If this hub is its home: what the user allows their agents in other systems. If another system pushed it,
     /// this also counts for the agents of this hub.
     pub agents: Rights,
-    /// The client that pushed it to this hub. Its agents may read and change it until the user decides, whatever
+    /// The key of the system that pushed it to this hub. Its agents may read and change it until the user decides, whatever
     /// `agents` says. Missing after that.
-    pub pushed_by: Option<ClientId>,
+    pub pushed_by: Option<ArtifactKeyId>,
     /// What another home allows agents to do with the versions that came from it. Missing if none did.
     pub home_agents: Option<Rights>,
     /// The number of the newest version.

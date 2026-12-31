@@ -1,7 +1,7 @@
 //! What this hub keeps of artifacts whose home is another server.
 
 use huxflux_commonartifacts::{By, Rights};
-use huxflux_files::stop_using;
+use huxflux_files::{Who, stop_using};
 use huxflux_kernel::{ArtifactId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
@@ -50,6 +50,7 @@ pub fn keep_copy(tx: &mut Tx<'_>, copied: Copied) -> Result<Published> {
         Artifact { home_agents: Some(agents), ..artifact },
         Fresh { manifest, sealed, author: Author::Home(by) },
         None,
+        Who::User,
     )
 }
 

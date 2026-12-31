@@ -15,7 +15,7 @@ use crate::{
     exchange_credentials::Credentials,
     exchange_model::{Server, server_not_found},
     exchange_network::Network,
-    exchange_oauth::{self as oauth, Started},
+    exchange_oauth::{self as oauth, CLIENT_ID, Started},
     exchange_remote::{For, Remote, describe},
     exchange_store as store,
     exchange_trouble::{Outcome, Trouble},
@@ -30,6 +30,8 @@ pub struct Exchange {
     pub(crate) web: Web,
     pub(crate) files: Files,
     network: Network,
+    /// Tells other servers about this client.
+    client_page: Url,
     /// Those that the user has started.
     sign_ins: Arc<Mutex<Vec<(Instant, Started)>>>,
     /// One at a time: many servers end a sign-in when the same refresh token comes twice.
@@ -43,7 +45,14 @@ fn signed_out() -> Trouble {
 impl Exchange {
     pub fn new(web: Web, files: Files) -> Result<Self> {
         let (sign_ins, renewing) = (Arc::default(), Arc::default());
-        Ok(Self { web, files, network: Network::new()?, sign_ins, renewing })
+        let client_page = CLIENT_ID.parse().map_err(Error::internal)?;
+        Ok(Self { web, files, network: Network::new()?, client_page, sign_ins, renewing })
+    }
+
+    /// Looks for that page somewhere else, such as in a test.
+    #[must_use]
+    pub fn with_client_page(self, client_page: Url) -> Self {
+        Self { client_page, ..self }
     }
 
     fn now_ms(&self) -> i64 {
@@ -86,7 +95,8 @@ impl Exchange {
     pub(crate) async fn start_sign_in(&self, address: &str, redirect: String) -> Outcome<String> {
         let server = entered(address)?;
         let (_, api) = describe(&self.network, &server).await?;
-        let (started, address) = oauth::start(&self.network, server, &api, redirect).await?;
+        let (started, address) =
+            oauth::start(&self.network, server, &api, redirect, &self.client_page).await?;
         let mut sign_ins = self.sign_ins.lock().await;
         sign_ins.retain(|(since, _)| since.elapsed() < SIGN_IN_LASTS);
         if sign_ins.len() >= MOST_SIGN_INS {

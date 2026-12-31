@@ -1,10 +1,11 @@
+use huxflux_commonartifacts::Right;
 use huxflux_kernel::{ArtifactId, Result};
 use huxflux_store::Tx;
 
 use crate::{
     artifacts_records_queries::rules,
     artifacts_records_store::{self as store, Saved},
-    artifacts_visitor::Visitor,
+    artifacts_visitor::{Visitor, not_allowed},
     commands::{
         add_record::tell,
         change_record::{found, refused},
@@ -21,6 +22,9 @@ pub fn remove_record(
     let (artifact, allowed) = visitor.find(tx.connection(), id)?;
     let rules = rules(tx.connection(), &artifact, collection)?;
     let known = found(tx, id, collection, record)?;
+    if !allowed.key_lets(Right::Use) && !allowed.rights.has(Right::Write) {
+        return Err(not_allowed());
+    }
     rules.may_remove(allowed.actor(), known.kept()).map_err(refused)?;
     let gone = Saved { value: None, change: store::next_change(tx.connection(), id)?, ..known };
     store::change(tx.connection(), &gone, tx.now().as_millisecond())?;

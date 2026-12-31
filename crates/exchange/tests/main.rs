@@ -15,6 +15,7 @@ mod home_agents;
 mod home_answers;
 mod home_comments;
 mod home_errors;
+mod home_keys;
 mod keep_version;
 mod lose_home;
 mod plan_push;

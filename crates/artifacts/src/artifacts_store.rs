@@ -21,7 +21,7 @@ pub(crate) fn id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row.get::<_, String>(column)?.parse().map_err(broken)
 }
 
-fn maybe_id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
+pub(crate) fn maybe_id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
     column: &str,
 ) -> rusqlite::Result<Option<T>> {
@@ -177,7 +177,7 @@ pub(crate) fn add(connection: &Connection, new: &Artifact, key: Option<&Key>) ->
         new.home_agents.as_ref().map(serde_json::to_string).transpose()?,
         key.map(|key| &key.key),
         key.map(|key| &key.is_for),
-        new.pushed_by.map(|client| client.to_string()),
+        new.pushed_by.map(|key| key.to_string()),
     ];
     Ok(connection.prepare_cached(sql)?.query_row(values, |row| row.get(0))?)
 }
@@ -199,18 +199,20 @@ pub(crate) fn with_key(connection: &Connection, key: &str) -> Result<Option<(Art
 pub(crate) fn shared(
     connection: &Connection,
     visitor: &Visitor,
-    space: Option<&str>,
+    (space, only): (Option<&str>, Option<&str>),
     before: Option<(i64, u32)>,
     limit: usize,
 ) -> Result<Vec<Artifact>> {
     let sql = "SELECT * FROM artifacts WHERE origin <> 'elsewhere'
                AND (?1 IS NULL OR coalesce(project, 'general') = ?1) AND (NOT ?2 OR agents <> '[]' OR pushed_by = ?6)
                AND (?3 IS NULL OR (updated_at_ms, number) < (?3, ?4))
+               AND (?7 IS NULL OR id IN (SELECT value FROM json_each(?7)))
                ORDER BY updated_at_ms DESC, number DESC LIMIT ?5";
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let (at_ms, number) = before.unzip();
-    let system = visitor.system.map(|client| client.to_string());
-    many(connection, sql, params![space, visitor.is_agent(), at_ms, number, limit, system], artifact_row)
+    let system = visitor.system.map(|key| key.to_string());
+    let values = params![space, visitor.is_agent(), at_ms, number, limit, system, only];
+    many(connection, sql, values, artifact_row)
 }
 
 pub(crate) fn add_version(

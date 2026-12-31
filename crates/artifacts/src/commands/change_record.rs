@@ -1,4 +1,4 @@
-use huxflux_commonartifacts::{Code, Record};
+use huxflux_commonartifacts::{Code, Record, Right};
 use huxflux_kernel::{ArtifactId, Error, RecordId, Result};
 use huxflux_store::Tx;
 use serde_json::Value;
@@ -41,6 +41,9 @@ pub fn change_record(
     let (artifact, allowed) = visitor.find(tx.connection(), id)?;
     let rules = rules(tx.connection(), &artifact, collection)?;
     let known = found(tx, id, collection, &record)?;
+    if !allowed.key_lets(Right::Use) {
+        return Err(not_allowed());
+    }
     rules.may_change(allowed.actor(), known.kept()).map_err(refused)?;
     check_value(&value)?;
     if known.rev != rev {

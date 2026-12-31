@@ -1,12 +1,17 @@
 use axum::{
+    body::{Body, HttpBody},
     extract::{Request, State},
     http::HeaderMap,
     middleware::Next,
     response::Response,
 };
-use huxflux_access::{authenticate_client, bearer};
+use futures_util::{StreamExt, stream::unfold};
+use huxflux_access::{
+    artifact_key, authenticate_client, bearer, is_artifact_key, until_key_removed, use_artifact_key,
+};
 use huxflux_artifacts::Visitor;
-use huxflux_commonartifacts::{AGENT_HEADER, Agent, Audience};
+use huxflux_commonartifacts::{AGENT_HEADER, Agent, Audience, Code, Refusal};
+use huxflux_kernel::ArtifactKeyId;
 use huxflux_web::Web;
 use percent_encoding::percent_decode_str;
 
@@ -21,16 +26,52 @@ pub(crate) struct Asking {
 }
 
 /// Around the whole API: nobody hears anything without a valid token, not even that something doesn't exist.
-pub(crate) async fn sign_in(State(web): State<Web>, mut request: Request, next: Next) -> Answer<Response> {
+pub(crate) async fn sign_in(State(web): State<Web>, request: Request, next: Next) -> Answer<Response> {
     let token = bearer(request.headers())?.to_owned();
-    let client = web.store.read(move |connection| authenticate_client(connection, &token)).await?;
-    let agent = agent(request.headers(), &client.name)?;
-    let visitor = Visitor { system: Some(client.id), agent };
-    request.extensions_mut().insert(Asking { visitor });
-    Ok(next.run(request).await)
+    if !is_artifact_key(&token) {
+        let client = web.store.read(move |connection| authenticate_client(connection, &token)).await?;
+        return Ok(next.run(asked(request, None, &client.name)?).await);
+    }
+    let key = use_artifact_key(&web.store, &token).await?;
+    let request = asked(request, Some(key.id), &key.name)?;
+    let store = web.store.clone();
+    let mut taken_back = Box::pin(async move { until_key_removed(&store, key.id).await });
+    tokio::select! {
+        biased;
+        () = &mut taken_back => {
+            // Fails with the reason if the key is gone.
+            web.store.read(move |connection| artifact_key(connection, key.id)).await?;
+            Err(Refused(Box::new(Refusal::new(Code::Internal, "The hub is stopping."))))
+        }
+        response = next.run(request) => Ok(cut_off(response, taken_back)),
+    }
 }
 
-/// `None` for the user. `system` is the name of the client, as the user knows it.
+fn asked(mut request: Request, system: Option<ArtifactKeyId>, name: &str) -> Answer<Request> {
+    let agent = agent(request.headers(), name)?;
+    request.extensions_mut().insert(Asking { visitor: Visitor { system, agent } });
+    Ok(request)
+}
+
+/// Ends what is still being sent with an error, so that nobody takes a part of a file for all of it.
+fn cut_off(response: Response, taken_back: impl Future<Output = ()> + Send + Unpin + 'static) -> Response {
+    // Anything else is in memory already, and goes out at once.
+    if response.body().size_hint().exact().is_some() {
+        return response;
+    }
+    let (parts, body) = response.into_parts();
+    let rest = unfold(Some((body.into_data_stream(), taken_back)), async |state| {
+        let (mut body, mut taken_back) = state?;
+        tokio::select! {
+            biased;
+            () = &mut taken_back => Some((Err(axum::Error::new("the key was taken back")), None)),
+            piece = body.next() => piece.map(|piece| (piece, Some((body, taken_back)))),
+        }
+    });
+    Response::from_parts(parts, Body::from_stream(rest))
+}
+
+/// `None` for the user. `system` is its name, as the user knows it.
 fn agent(headers: &HeaderMap, system: &str) -> Answer<Option<Agent>> {
     let audience = match headers.get(Audience::HEADER) {
         Some(header) => header.to_str().ok().and_then(|header| Audience::read(Some(header))),

@@ -39,6 +39,7 @@ pub fn receive_version(
     let (manifest, sealed) = received(&new.manifest)?;
     let (artifact, key) = match &new.target {
         Target::New { project, key } => {
+            visitor.check_new(tx.connection(), *project)?;
             let space = project.map_or_else(|| NO_PROJECT.into(), |project| project.to_string());
             let key = Key { key: key.clone(), is_for: format!("{space} {}", sealed.id) };
             if let Some(known) = with_key(tx.connection(), visitor, &key)? {
@@ -68,7 +69,7 @@ pub fn receive_version(
         return Ok(Err(obstacle));
     }
     let author = Author::Elsewhere(visitor.by(tx.connection(), artifact.id)?);
-    keep(tx, artifact, Fresh { manifest, sealed, author }, key.as_ref()).map(Ok)
+    keep(tx, artifact, Fresh { manifest, sealed, author }, key.as_ref(), visitor.who()).map(Ok)
 }
 
 pub(crate) fn received(json: &str) -> Result<(Manifest, Sealed)> {
@@ -106,7 +107,13 @@ pub(crate) fn fresh(manifest: &Manifest, origin: Origin) -> Artifact {
 }
 
 /// Saves what came from elsewhere, as a new artifact if it has no number yet. Its files have to be here already.
-pub(crate) fn keep(tx: &mut Tx<'_>, artifact: Artifact, new: Fresh, key: Option<&Key>) -> Result<Published> {
+pub(crate) fn keep(
+    tx: &mut Tx<'_>,
+    artifact: Artifact,
+    new: Fresh,
+    key: Option<&Key>,
+    sender: Who,
+) -> Result<Published> {
     if artifact.version >= MAX_VERSIONS {
         let text = format!("It has {MAX_VERSIONS} versions already.");
         return Err(Error::conflict("too_many_artifacts", text));
@@ -114,8 +121,8 @@ pub(crate) fn keep(tx: &mut Tx<'_>, artifact: Artifact, new: Fresh, key: Option<
     let user = user_of(artifact.id, artifacts_store::next_number(tx.connection(), artifact.id)?);
     for file in &new.manifest.files {
         let hash = file.sha256.parse().map_err(Error::internal)?;
-        // An agent has sent it, if the user hasn't. Now it is the user's too.
-        let owner = file_for(tx.connection(), Who::User, hash)?.map_or(Who::AgentsElsewhere, |_| Who::User);
+        // Now it is the user's too.
+        let owner = file_for(tx.connection(), Who::User, hash)?.map_or(sender, |_| Who::User);
         if use_file(tx, owner, hash, &[Who::User], &user)?.size != file.size {
             return Err(invalid(format!("{} has another size.", file.path)));
         }

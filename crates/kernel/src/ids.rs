@@ -126,6 +126,8 @@ ids! {
     OutsideRequestId = "orq";
     /// Another system that artifacts are exchanged with.
     ServerId = "srv";
+    /// The key of one of those for this hub.
+    ArtifactKeyId = "key";
     /// Somewhere that notifications are sent to.
     DeviceId = "dev";
     NotificationId = "ntf";

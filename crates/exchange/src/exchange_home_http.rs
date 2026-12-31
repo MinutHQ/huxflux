@@ -27,10 +27,11 @@ use crate::{
     exchange_home_comments_http,
     exchange_home_visitor::{Asking, sign_in},
     exchange_refused::{Answer, Refused, in_form},
-    exchange_spaces::{project_of, spaces},
+    exchange_spaces::{project_for, project_of, spaces},
 };
 
-pub(crate) const API: &str = "/common-artifacts/v1";
+/// All that the key of another system opens.
+pub const API: &str = "/common-artifacts/v1";
 const LONGEST_KEY: usize = 200;
 
 /// Each request brings its own token. They need an `Extension` with `Files`.
@@ -105,8 +106,11 @@ async fn me(State(web): State<Web>) -> Answer<Json<Me>> {
     Ok(Json(Me { id: "user".into(), name, avatar: None }))
 }
 
-async fn list_spaces(State(web): State<Web>) -> Answer<Json<Page<Space>>> {
-    let items = web.store.read(spaces).await?;
+async fn list_spaces(
+    State(web): State<Web>,
+    Extension(asking): Extension<Asking>,
+) -> Answer<Json<Page<Space>>> {
+    let items = web.store.read(move |connection| spaces(connection, &asking.visitor)).await?;
     Ok(Json(Page { items, next: None, after: None }))
 }
 
@@ -116,8 +120,10 @@ async fn missing(
     Path(space): Path<String>,
     Sent(asked): Sent<Missing>,
 ) -> Answer<Json<Missing>> {
-    which_missing(&web, asking.visitor, asked, move |connection, _| project_of(connection, &space).map(drop))
-        .await
+    which_missing(&web, asking.visitor, asked, move |connection, visitor| {
+        project_for(connection, visitor, &space).map(drop)
+    })
+    .await
 }
 
 /// For someone who may edit this artifact, without seeing its space.
@@ -158,8 +164,9 @@ async fn send_file(
     request: Request,
 ) -> Answer<StatusCode> {
     let hash = file_hash(&hash)?;
-    web.store.read(move |connection| project_of(connection, &space)).await?;
-    save_file(&web, &files, hash, asking.visitor.who(), request).await
+    let who = asking.visitor.who();
+    web.store.read(move |connection| project_for(connection, &asking.visitor, &space)).await?;
+    save_file(&web, &files, hash, who, request).await
 }
 
 async fn send_file_for(
@@ -205,7 +212,7 @@ async fn list(
 ) -> Answer<Json<Page<ArtifactInfo>>> {
     let read = web.store.read(move |connection| {
         if let Some(space) = &space {
-            project_of(connection, space)?;
+            project_of(connection, &asking.visitor, space)?;
         }
         shared(connection, &asking.visitor, space.as_deref(), cursor.as_deref())
     });
@@ -264,7 +271,7 @@ async fn create(
 ) -> Answer<Saved> {
     let key = key_of(&headers)?;
     let work = web.store.write(move |tx| {
-        let project = project_of(tx.connection(), &space)?;
+        let project = project_for(tx.connection(), &asking.visitor, &space)?;
         save(tx, &asking.visitor, &Incoming { target: Target::New { project, key }, manifest })
     });
     work.await?

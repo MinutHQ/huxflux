@@ -15,7 +15,7 @@ Something that an agent makes for people to look at, use or review: a document, 
 | `give_artifact`, `allow_agents` | Lets one worker or project of this hub use an artifact, or the user's agents in other systems |
 | `receive_version`, `delete_version` | A version from another system, and one that nobody should get again |
 | `keep_copy`, `drop_copy`, `set_home_rights`, `copy_artifact` | A copy of what has its home elsewhere, and one that is on its own |
-| `Visitor` | Who asks from another system: the user, or an agent for them |
+| `Visitor` | Who asks from another system: the user, or an agent for them, with what the key of that system allows |
 | `add_record`, `change_record`, `remove_record`, `records`, `record_changes` | What a page saves, by the rules of its manifest |
 | `comment_from_elsewhere`, `change_comment`, `delete_comment`, `shared_comments` | Comments over the protocol |
 | `shared_artifacts`, `shared_artifact`, `shared_versions`, `shared_manifest`, `limits` | Reads in the form of the protocol |

@@ -1,13 +1,14 @@
 //! What agents in other systems start with, and what they never hear.
 
-use huxflux_access::add_client;
+use huxflux_access::KeyReach;
 use huxflux_artifacts::allow_agents;
+use huxflux_commonartifacts::Rights;
 use huxflux_kernel::FileHash;
 use huxflux_policy::Caller::User;
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use crate::support::{Home, created, home, ok, refused};
+use crate::support::{Home, created, home, key, ok, refused};
 
 /// Pushed by the person, and nobody has decided anything about it yet.
 async fn new(home: &Home, html: &str) -> Value {
@@ -36,7 +37,7 @@ async fn agents_go_on_with_what_their_system_pushed_until_the_user_decides() {
     assert_eq!(refused(comment).await, (403, "not_allowed".into()));
     assert_eq!(ok(home.agent(Method::GET, "/artifacts")).await["items"].as_array().unwrap().len(), 1);
 
-    let (_, other) = home.hub.write(|tx| add_client(tx, User, "Phone")).await.unwrap();
+    let (_, other) = key(&home.hub, "Phone", KeyReach::Everything, Rights::all()).await;
     let other = |audience: &str, path: &str| {
         let ask = home.plain(Method::GET, &format!("/common-artifacts/v1{path}")).bearer_auth(&other);
         ask.header("common-artifacts-for", audience)

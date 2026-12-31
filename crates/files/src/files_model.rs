@@ -92,6 +92,11 @@ pub(crate) fn image_type(start: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// To save it under this name, instead of showing it.
+pub fn attachment(name: &str) -> String {
+    disposition(false, Some(name))
+}
+
 /// The form of RFC 6266, in which any name is plain text.
 pub(crate) fn disposition(is_image: bool, name: Option<&str>) -> String {
     let mut text = String::from(if is_image { "inline" } else { "attachment" });

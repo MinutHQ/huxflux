@@ -15,6 +15,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     artifacts_app_http::{__path_app_page, app_page},
+    artifacts_export_http::{__path_export, export},
     artifacts_kinds::{Kind, kinds},
     artifacts_model::{Artifact, ArtifactDetails, ArtifactSettings, NewComment, version_not_found},
     artifacts_queries::{self, Filter, manifest_for, page},
@@ -41,6 +42,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(get_version))
         .routes(routes!(view))
         .routes(routes!(app_page))
+        .routes(routes!(export))
         .routes(routes!(comment))
         .routes(routes!(allow))
         .routes(routes!(give))

@@ -68,6 +68,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 base64 = "0.22"
 boon = "0.6"
 clap = { version = "4", features = ["derive", "env"] }
+crc32fast = "1.5"
 fastrand = "2"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4"

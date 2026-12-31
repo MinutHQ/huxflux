@@ -2,6 +2,7 @@
 
 mod artifacts_access;
 mod artifacts_app_http;
+mod artifacts_export_http;
 mod artifacts_http;
 mod artifacts_kinds;
 mod artifacts_model;

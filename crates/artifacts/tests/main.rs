@@ -15,6 +15,7 @@ mod change_record;
 mod comment_artifact;
 mod copy_artifact;
 mod delete_version;
+mod export;
 mod give_artifact;
 mod keep_copy;
 mod over_http;

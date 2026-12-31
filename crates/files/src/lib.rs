@@ -15,15 +15,17 @@ mod files_model;
 mod files_queries;
 mod files_receive;
 mod files_store;
+mod files_zip;
 
 pub use commands::{
     find_missing::find_missing, save_file::save_file, stop_using::stop_using, use_file::use_file,
 };
 pub use files_disk::Files;
 pub use files_http::routes;
-pub use files_model::{Limits, StoredFile, Upload, Who};
+pub use files_model::{Limits, StoredFile, Upload, Who, attachment};
 pub use files_queries::{file_for, uses_of};
 pub use files_receive::receive_file;
+pub use files_zip::ZipEntry;
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
     feature: "files",

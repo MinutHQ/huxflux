@@ -90,6 +90,12 @@ A frame can't use the encrypted connection of the [relay](../relay), so an app s
 - **The desktop app** is made with Tauri, whose own schemes look like `huxflux-artifact://name/` on a Mac and `https://huxflux-artifact.name/` on Windows. Both addresses fit that. On Linux it uses WebKitGTK: treat that like the ones from Apple. Tauri adds its own scripts to web views, so this one must not have any permissions of the app.
 - **The phone app** is made with Expo. `react-native-webview` can't answer requests or set headers, and showing the HTML as text loses all rules. It needs a small native module.
 
+## Export
+
+`GET /v1/artifacts/{id}/export` downloads a version as it is, to open it without the hub. One file comes as itself, and several as a `.zip`. Comments, names and what a page saved aren't in it.
+
+**A page that is opened from there isn't isolated.** It runs like any page that the user downloads, and can use the network. An app says so before the first time.
+
 ## Kinds
 
 Built-in kinds are declared in the way that plugins will declare theirs. Add one to `artifacts_kinds.rs`. A live kind will be another `Form`, with sessions instead of versions.
@@ -100,4 +106,4 @@ The manifest names collections and their rules, and the protocol's library decid
 
 ## Not here yet
 
-Live sessions, models, videos, PDFs and tables, kinds from plugins, a picture of the page for its agent, hosts that a page may reach, and export.
+Live sessions, models, videos, PDFs and tables, kinds from plugins, a picture of the page for its agent and hosts that a page may reach. An export of a document is its Markdown, not a page.

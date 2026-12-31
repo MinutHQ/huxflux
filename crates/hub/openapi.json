@@ -1804,6 +1804,63 @@
         }
       }
     },
+    "/v1/artifacts/{id}/export": {
+      "get": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Download a version as it is, to open it without this hub.",
+        "description": "Several files are a `.zip`. **A page opened from there isn't isolated:** tell the user that it can use the network.",
+        "operationId": "export",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "The newest one if it is missing.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/artifacts/{id}/given": {
       "post": {
         "tags": [

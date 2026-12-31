@@ -72,6 +72,9 @@ jobs:
           key: rust-checks-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
           restore-keys: rust-checks-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
 
+      - name: Know what is as in the last build
+        run: node scripts/keep-file-times.mjs restore
+
       # Installs the version pinned in rust-toolchain.toml.
       - name: Setup Rust
         run: rustup show active-toolchain || rustup toolchain install
@@ -96,6 +99,9 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked
 
+      - name: Remember what was built
+        run: node scripts/keep-file-times.mjs save
+
       - name: Dependencies (vulnerabilities, licences, sources)
         run: |
           command -v cargo-deny || RUSTFLAGS= cargo install cargo-deny --locked
@@ -109,18 +115,28 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       RUSTFLAGS: -D warnings
+      # Without them, programs are a third of the size. Some tests send the whole program to a sandbox.
+      CARGO_PROFILE_DEV_DEBUG: "false"
+      CARGO_PROFILE_DEV_STRIP: debuginfo
+      # It would make up half of what is kept for the next build.
+      CARGO_INCREMENTAL: 0
+      # Many tests wait, such as for another program, and need no core meanwhile.
+      NEXTEST_TEST_THREADS: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Cache Rust build
-        uses: actions/cache@v4
+      - name: Get the last Rust build
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
             target
-          key: rust-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
-          restore-keys: rust-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+          key: tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          restore-keys: tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+
+      - name: Know what is as in the last build
+        run: node scripts/keep-file-times.mjs restore
 
       # Installs the version pinned in rust-toolchain.toml.
       - name: Setup Rust
@@ -146,14 +162,29 @@ jobs:
       - name: Setup bubblewrap
         run: |
           works() { bwrap --unshare-all --unshare-user --disable-userns --ro-bind / / --proc /proc true; }
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends bubblewrap apparmor-profiles
+          get() { sudo apt-get install --yes --no-install-recommends bubblewrap apparmor-profiles; }
+          get || { sudo apt-get update && get; }
           rule=/usr/share/apparmor/extra-profiles/bwrap-userns-restrict
           if ! works && [ -f "$rule" ]; then
             sudo cp "$rule" /etc/apparmor.d/
             sudo apparmor_parser --replace /etc/apparmor.d/bwrap-userns-restrict
           fi
           works
+
+      - name: Build
+        run: cargo nextest run --workspace --locked --no-run
+
+      - name: Remember what was built
+        run: node scripts/keep-file-times.mjs save
+
+      # Also if a test fails, because the next push then builds only what it changes.
+      - name: Keep the Rust build
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
 
       # Tests make thousands of small databases that wait until the disk has everything. Memory answers at once.
       - name: Keep the files of tests in memory
@@ -162,24 +193,17 @@ jobs:
       - name: Test
         run: cargo nextest run --workspace --locked
 
-      # The official clients of MCP and A2A, against a hub in the test. Without the packages' own scripts.
-      - name: Test the clients of outside agents
+      # The official clients of MCP and A2A, the plugin for Modal and the real Docker, which not every computer has. So
+      # they are asked for by name. Choosing them with `--package` would build everything again with other features.
+      # Packages come without their own scripts, and nothing here reaches the real services.
+      - name: Test with programs of others
         run: |
           npm ci --ignore-scripts --prefix crates/connections/examples
-          cargo nextest run --workspace --locked --run-ignored only -E 'package(huxflux-connections) and test(/^sdk::/)'
-
-      # They need the real Docker, which not every computer has, so they are asked for by name. Choosing them with
-      # `--package` would build everything again with other features.
-      - name: Test sandboxes with Docker
-        run: |
-          docker pull --quiet ubuntu:24.04
-          cargo nextest run --workspace --locked --run-ignored only -E 'package(huxflux-cli) and test(/^sandboxes::/)'
-
-      # Its packages aren't part of Huxflux, so only this step gets them. Nothing here reaches the real service.
-      - name: Test the plugin for Modal
-        run: |
           npm ci --ignore-scripts --omit=optional --prefix crates/plugins/examples/modal
-          cargo nextest run --workspace --locked --run-ignored only -E 'package(huxflux-cli) and test(/^modal::/)'
+          docker pull --quiet ubuntu:24.04
+          cargo nextest run --workspace --locked --run-ignored only -E '
+            (package(huxflux-connections) and test(/^sdk::/))
+            or (package(huxflux-cli) and test(/^(sandboxes|modal)::/))'
 
       # A browser makes a sandbox inside of ours. Ubuntu's rule forbids that, so this uses the one from
       # crates/sandbox/README.md. Before this step, everything was tested with Ubuntu's.
@@ -222,6 +246,9 @@ jobs:
             target
           key: browser-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
           restore-keys: browser-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+
+      - name: Know what is as in the last build
+        run: node scripts/keep-file-times.mjs restore
 
       # Installs the version pinned in rust-toolchain.toml.
       - name: Setup Rust
@@ -282,3 +309,6 @@ jobs:
         env:
           NODE_PATH: ${{ github.workspace }}/packages/relay-client/node_modules
         run: cargo test --locked -p huxflux-cli --test all -- isolation --ignored
+
+      - name: Remember what was built
+        run: node scripts/keep-file-times.mjs save

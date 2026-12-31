@@ -13,8 +13,8 @@ use huxflux_protocol::{CollectFiles, CollectedFile, CollectedFiles};
 use tokio::task::spawn_blocking;
 
 use crate::{
-    runner_commands::Setup,
     runner_files::{FileServer, server},
+    runner_setup::Setup,
 };
 
 const AT_ONCE: usize = 8;

@@ -5,16 +5,16 @@ use std::{future::pending, path::PathBuf, sync::Arc, time::Duration};
 use async_trait::async_trait;
 use futures_util::FutureExt;
 use huxflux_kernel::Result;
-use huxflux_watcher::{Watch, Watcher};
+use huxflux_watcher::Watch;
 use tokio::{
     sync::Notify,
     time::{sleep, timeout},
 };
 
+use crate::runner_setup::Setup;
+
 /// One operation often changes several files, and a rebase changes one of them for every commit.
 const PAUSE: Duration = Duration::from_millis(50);
-/// When reading failed, or this machine can't watch files.
-const AGAIN: Duration = Duration::from_secs(5);
 
 #[async_trait]
 pub(crate) trait Subject: Send + Sync {
@@ -23,14 +23,14 @@ pub(crate) trait Subject: Send + Sync {
 }
 
 /// Also reads again after `nudge`. Never returns.
-pub(crate) async fn follow(subject: &dyn Subject, watcher: &Watcher, nudge: Arc<Notify>) {
+pub(crate) async fn follow(subject: &dyn Subject, setup: &Setup, nudge: Arc<Notify>) {
     let mut watch: Option<Watch> = None;
     loop {
         // What changed until now is read below.
         has_changed(watch.as_ref());
         // Watched before it is read, so that no change falls between the two.
         let started = match subject.files().await {
-            Ok(files) => watcher.watch(files).await,
+            Ok(files) => setup.watcher.watch(files).await,
             Err(error) => Err(error),
         };
         let can_wait = started.is_ok();
@@ -50,7 +50,7 @@ pub(crate) async fn follow(subject: &dyn Subject, watcher: &Watcher, nudge: Arc<
             changed(watch.as_ref(), &nudge).await;
         } else {
             // Whether it was the time or a change makes no difference.
-            timeout(AGAIN, changed(watch.as_ref(), &nudge)).await.ok();
+            timeout(setup.read_again, changed(watch.as_ref(), &nudge)).await.ok();
         }
         sleep(PAUSE).await;
     }

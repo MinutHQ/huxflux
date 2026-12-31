@@ -70,7 +70,7 @@ jobs:
             ~/.cargo/registry
             target
           key: rust-checks-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
-          restore-keys: rust-checks-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+          restore-keys: rust-checks-${{ runner.os }}-
 
       - name: Know what is as in the last build
         run: node scripts/keep-file-times.mjs restore
@@ -133,7 +133,7 @@ jobs:
             ~/.cargo/registry
             target
           key: tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
-          restore-keys: tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+          restore-keys: tests-${{ runner.os }}-
 
       - name: Know what is as in the last build
         run: node scripts/keep-file-times.mjs restore
@@ -245,7 +245,7 @@ jobs:
             ~/.cargo/registry
             target
           key: browser-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
-          restore-keys: browser-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-
+          restore-keys: browser-${{ runner.os }}-
 
       - name: Know what is as in the last build
         run: node scripts/keep-file-times.mjs restore

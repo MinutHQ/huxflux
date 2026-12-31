@@ -16,7 +16,7 @@ use huxflux_profiles::Access;
 use huxflux_protocol::{Event, Isolation};
 use huxflux_remote::{Admitted, Outside, OutsideState, Remote, outside, serve, set_outside, use_relay};
 use huxflux_store::{Clock, Replay, Store};
-use huxflux_testkit::{Client, WebAddresses};
+use huxflux_testkit::{Client, Port, WebAddresses};
 use huxflux_web::Web;
 use jiff::Timestamp;
 use reqwest::Method;
@@ -276,8 +276,8 @@ async fn a_certificate_that_has_ended_is_not_shown_to_anybody() {
 #[tokio::test]
 async fn it_asks_the_issuer_less_and_less_often() {
     let places = WebAddresses::start().await;
-    let nowhere = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
-    places.issuer.names_lead_to(nowhere);
+    let nowhere = Port::hold();
+    places.issuer.names_lead_to(nowhere.address);
     let mut hub = Hub::new(places).await;
     let problem = hub.until_failed(1).await;
     assert!(problem.contains("could not check the address"), "{problem}");

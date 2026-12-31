@@ -11,10 +11,7 @@ use huxflux_kernel::{CommandId, Error, Result, WorkspaceId};
 use huxflux_protocol::{CollectFiles, CollectedFile, CollectedFiles};
 use tokio::task::spawn_blocking;
 
-use crate::{
-    runner_commands::{Setup, lock},
-    runner_files::server,
-};
+use crate::{runner_commands::lock, runner_files::server, runner_setup::Setup};
 
 const NAME: &str = "screenshot.png";
 

@@ -22,7 +22,7 @@ use tokio::{
     time::{sleep, timeout},
 };
 
-use crate::{runner_commands::Setup, runner_mentions::name_files};
+use crate::{runner_mentions::name_files, runner_setup::Setup};
 
 const PATIENCE: Duration = Duration::from_mins(1);
 /// Tries in a row that bring nothing. The pauses between them add up to about 15 seconds.

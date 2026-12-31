@@ -217,7 +217,9 @@ async fn files_are_watched_only_while_an_app_shows_them() {
 
 #[tokio::test]
 async fn a_failed_read_keeps_the_list_and_says_why() {
-    let work = work().await;
+    let mut work = work().await;
+    work.machine.setup.read_again = Duration::from_millis(100);
+    work.machine.restart().await;
     let _showing = work.show().await;
     work.write("new.txt", "x").await;
     work.until_true("before").await;
@@ -236,6 +238,7 @@ async fn a_failed_read_keeps_the_list_and_says_why() {
 async fn without_watching_the_files_are_read_now_and_then_and_the_user_is_told() {
     let mut work = work().await;
     work.machine.setup.watcher = Watcher::unavailable();
+    work.machine.setup.read_again = Duration::from_millis(100);
     work.machine.restart().await;
     let _showing = work.show().await;
     work.until("told", |list| list.reading.delayed.is_some()).await;

@@ -9,7 +9,10 @@ use huxflux_harness::{Harness, Harnesses};
 use huxflux_kernel::{Error, Result};
 use serde_json::Value;
 
-use crate::runner_commands::{Setup, Tools, lock};
+use crate::{
+    runner_commands::{Tools, lock},
+    runner_setup::Setup,
+};
 
 pub(crate) struct AddedHarnesses {
     own: Harnesses,

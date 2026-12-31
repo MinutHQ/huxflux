@@ -63,16 +63,17 @@ impl Lines {
     /// Replaces an earlier task for the same workspace.
     pub(crate) fn follow(&self, of: Followed) {
         let (id, mut tasks) = (of.id, Vec::new());
-        let watcher = &self.tools.setup.watcher;
         if of.system.can(Capability::Lines) {
-            let (line, watcher) = (self.line_of(of.clone()), watcher.clone());
-            tasks.push(tokio::spawn(async move { follow(&line, &watcher, Arc::new(Notify::new())).await }));
+            let (line, tools) = (self.line_of(of.clone()), Arc::clone(&self.tools));
+            tasks.push(tokio::spawn(
+                async move { follow(&line, &tools.setup, Arc::new(Notify::new())).await },
+            ));
         }
         if of.system.can(Capability::Publish) {
             let after_turns = self.tools.work.after_turns(&of.workspace.folder);
             let published = PublishedFrom::new(of, Arc::clone(&self.tools), Arc::clone(&self.reads));
-            let watcher = watcher.clone();
-            tasks.push(tokio::spawn(async move { follow(&published, &watcher, after_turns).await }));
+            let tools = Arc::clone(&self.tools);
+            tasks.push(tokio::spawn(async move { follow(&published, &tools.setup, after_turns).await }));
         }
         lock(&self.followed).insert(id, tasks.into_iter().map(AbortOnDropHandle::new).collect());
     }

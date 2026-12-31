@@ -28,8 +28,6 @@ use crate::{
 const PAUSE: Duration = Duration::from_millis(100);
 /// Read at least this often while changes go on.
 const LONGEST_WAIT: Duration = Duration::from_secs(1);
-/// When reading failed, or this machine can't watch files.
-const AGAIN: Duration = Duration::from_secs(5);
 const READS_AT_ONCE: usize = 3;
 
 pub(crate) struct Changes {
@@ -98,7 +96,7 @@ impl Reader {
                 self.refresh(&place, list, watched).await.err();
                 LONGEST_WAIT
             } else {
-                AGAIN
+                self.tools.setup.read_again
             };
             sleep(pause).await;
         }

@@ -11,7 +11,7 @@ use huxflux_harness::Harness;
 use huxflux_kernel::{Error, Result};
 use tokio::{fs, process::Command, time::timeout};
 
-use crate::runner_commands::Setup;
+use crate::runner_setup::Setup;
 
 const DOWNLOAD: Duration = Duration::from_mins(5);
 

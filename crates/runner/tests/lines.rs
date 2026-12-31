@@ -226,6 +226,7 @@ async fn a_plain_folder_has_no_line() {
 async fn without_watching_the_line_is_read_now_and_then() {
     let mut work = work(false).await;
     work.machine.setup.watcher = Watcher::unavailable();
+    work.machine.setup.read_again = Duration::from_millis(100);
     work.machine.restart().await;
     sleep(Duration::from_millis(300)).await;
     git(&work.folder, &["branch", "-m", "unseen"]).await;

@@ -7,7 +7,7 @@ use huxflux_harness::{Harness, LoginAt};
 use huxflux_kernel::Result;
 use tokio::fs;
 
-use crate::runner_commands::Setup;
+use crate::runner_setup::Setup;
 
 impl Setup {
     /// What to add to the environment of these. Links are made again each time, because signing out removes them.

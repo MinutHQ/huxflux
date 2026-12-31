@@ -1,24 +1,18 @@
 use std::{
-    collections::{BTreeMap, HashSet},
-    path::PathBuf,
+    collections::HashSet,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
-    time::Duration,
 };
 
 use anyhow::Context;
-use huxflux_harness::Harnesses;
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, FORGET_CREDENTIAL, Failure, FetchFile,
-    ForgetCredential, GiveAnswer, HARNESSES, ISOLATION, Isolation, KnownHarness, KnownHarnesses,
-    KnownIsolation, MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES,
-    RUN_GATES, RUN_SETUP, RemoveWorkspace, RestoreFiles, RunnerCommand, SEND_INPUT, SET_HARNESSES,
-    START_TURN, STOP_TURN, SendInput, SetHarnesses, StopTurn,
+    ForgetCredential, GiveAnswer, HARNESSES, ISOLATION, KnownHarness, KnownHarnesses, KnownIsolation, MERGE,
+    PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES, RUN_SETUP,
+    RemoveWorkspace, RestoreFiles, RunnerCommand, SEND_INPUT, SET_HARNESSES, START_TURN, STOP_TURN,
+    SendInput, SetHarnesses, StopTurn,
 };
-use huxflux_sandbox::Tool;
 use huxflux_vcs::Systems;
-use huxflux_watcher::Watcher;
-use reqwest::Client;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -26,12 +20,12 @@ use crate::{
     runner_agents::{Agents, Job},
     runner_ask::Asking,
     runner_buffer::{Buffer, BufferService, Write},
-    runner_credentials::Switches,
-    runner_files::{FileServer, share},
+    runner_files::share,
     runner_harnesses::AddedHarnesses,
-    runner_hux::{Hux, prepare},
+    runner_hux::prepare,
     runner_processes::Processes,
     runner_remains::Remains,
+    runner_setup::Setup,
     runner_shots::Shots,
     runner_streams::Streams,
     runner_systems::built_in,
@@ -39,82 +33,6 @@ use crate::{
     runner_work::Work,
     runner_workspaces::Workspaces,
 };
-
-#[derive(Clone, Debug)]
-pub struct Setup {
-    /// For the runner's own files and the workspaces it makes.
-    pub home: PathBuf,
-    /// The user's own home folder.
-    pub user_home: PathBuf,
-    /// Folders that no agent with limits may see or get, because Huxflux keeps its data there.
-    pub private: Vec<PathBuf>,
-    /// The kind of sandbox that it runs in, whose limits are held from outside. So it adds none.
-    pub sandbox: Option<Isolation>,
-    /// Has a folder for the login of each harness, which all sandboxes share.
-    pub logins: Option<PathBuf>,
-    /// What limits agents on this machine.
-    pub restricted: Option<Tool>,
-    /// Where the browser for agents is, if it isn't in one of the usual places.
-    pub browser: huxflux_pages::Programs,
-    /// What controls that browser, instead of the built-in choice.
-    pub driver: Option<huxflux_pages::Driver>,
-    /// The user's own, for terminals.
-    pub shell: PathBuf,
-    /// Folders to look for programs in, as in `PATH`.
-    pub path: Vec<PathBuf>,
-    pub harnesses: Harnesses,
-    /// Where agents reach the hub's tools, as seen from this machine.
-    pub tools_url: Option<String>,
-    /// For agents that get those tools as commands.
-    pub hux: Option<Hux>,
-    /// For files that are sent to agents or that the user gets from them.
-    pub files: Option<FileServer>,
-    /// What takes credentials away from programs that are running.
-    pub switches: Switches,
-    /// Where an agent is, by harness name, if it isn't in `path`.
-    pub programs: BTreeMap<String, PathBuf>,
-    /// An agent's program is ended after this long without work. Its conversation continues later.
-    pub idle: Duration,
-    /// How long an agent gets to stop before its program is ended.
-    pub grace: Duration,
-    /// Agents pause when about this much waits for the hub, in bytes.
-    pub max_buffer: u64,
-    pub version: String,
-    pub watcher: Watcher,
-}
-
-impl Setup {
-    pub fn new(home: PathBuf, path: Vec<PathBuf>, harnesses: Harnesses) -> Self {
-        Self {
-            user_home: home.parent().unwrap_or(&home).into(),
-            private: vec![home.clone()],
-            sandbox: None,
-            logins: None,
-            restricted: None,
-            browser: huxflux_pages::Programs::default(),
-            driver: None,
-            shell: "/bin/sh".into(),
-            home,
-            path,
-            harnesses,
-            tools_url: None,
-            hux: None,
-            files: None,
-            switches: Switches::default(),
-            programs: BTreeMap::new(),
-            idle: Duration::from_mins(10),
-            grace: Duration::from_secs(10),
-            max_buffer: 256 * 1024 * 1024,
-            version: env!("CARGO_PKG_VERSION").into(),
-            watcher: Watcher::new(),
-        }
-    }
-
-    /// Reaches the hub.
-    pub(crate) fn http(&self) -> Client {
-        self.hux.as_ref().map(|hux| hux.http.clone()).unwrap_or_default()
-    }
-}
 
 /// Everything on this machine. Its agents end when the last copy is dropped.
 #[derive(Clone)]

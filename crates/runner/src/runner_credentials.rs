@@ -9,10 +9,7 @@ use huxflux_kernel::{CredentialId, Result};
 use huxflux_protocol::{CredentialHeader, Limits, UsedCredential};
 use huxflux_sandbox::{Credential, Switch};
 
-use crate::{
-    runner_commands::{Setup, lock},
-    runner_files::server,
-};
+use crate::{runner_commands::lock, runner_files::server, runner_setup::Setup};
 
 /// For each credential that programs here got.
 #[derive(Clone, Debug, Default)]

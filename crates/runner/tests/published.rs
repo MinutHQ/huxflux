@@ -223,6 +223,7 @@ async fn without_watching_it_is_read_now_and_then() {
     let mut place = place().await;
     let worker = place.worker().await;
     place.machine.setup.watcher = Watcher::unavailable();
+    place.machine.setup.read_again = Duration::from_millis(100);
     place.machine.restart().await;
     git(&worker.folder, &["branch", "-m", "one"]).await;
     commit(&worker.folder, "1").await;

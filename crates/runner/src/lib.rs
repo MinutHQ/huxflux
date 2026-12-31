@@ -31,6 +31,7 @@ mod runner_remains;
 mod runner_rescue;
 mod runner_saves;
 mod runner_servers;
+mod runner_setup;
 mod runner_shots;
 mod runner_starters;
 mod runner_store;
@@ -46,7 +47,8 @@ mod runner_workspaces;
 
 pub use runner_adapters::program_folder;
 pub use runner_buffer::BufferService;
-pub use runner_commands::{Runner, Setup};
+pub use runner_commands::Runner;
 pub use runner_connection::{Channel, Ended, Timing};
 pub use runner_files::FileServer;
 pub use runner_hux::Hux;
+pub use runner_setup::Setup;

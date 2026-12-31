@@ -42,6 +42,23 @@ pub fn media_type(path: &str) -> &'static str {
     known.map_or("application/octet-stream", |(_, media_type)| media_type)
 }
 
+/// The kind of an artifact that opens a file of this type.
+pub fn kind_of(media_type: &str) -> &'static str {
+    match media_type {
+        // An SVG can have scripts, so it needs the same protection as a page.
+        "text/html" | "image/svg+xml" => "html",
+        "text/markdown" => "markdown",
+        "application/pdf" => "pdf",
+        "text/csv" => "table",
+        other => match other.split_once('/') {
+            Some(("image", _)) => "image",
+            Some(("video", _)) => "video",
+            Some(("model", _)) => "model",
+            _ => "file",
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

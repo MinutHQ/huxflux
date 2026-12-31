@@ -43,10 +43,10 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 | Field | Rule |
 |---|---|
 | `format` | `1` |
-| `kind` | `markdown`, `html`, `image`, `video`, `model`, `pdf`, `table` or `file`. Others have a domain in reverse, such as `com.acme.molecule`. |
+| `kind` | `markdown`, `html`, `image`, `video`, `model`, `pdf`, `table` or `file`. Others have a domain in reverse, such as `com.acme.molecule`. Whoever makes a manifest **must** use one of these, and a reader accepts any that isn't empty. An SVG is `html`, because it can have scripts. |
 | `title`, `text` | Not empty. `text` says what it shows, for people and agents that can't see it. |
 | `entry` | The `path` of the file to open |
-| `files` | Each `path` once. `sha256` is 64 lowercase hexadecimal digits. |
+| `files` | Each `path` once. `sha256` is 64 lowercase hexadecimal digits. `size` is at most 2^53 - 1, the largest number that every language reads exactly. |
 | `preview` | Optional: the `path` of a small picture |
 | `network` | Hosts that the page wants to reach. A request, never a permission. |
 | `madeBy` | Optional. A claim, to be shown as one. Who really published a version is in `by`, see 4.11. |
@@ -54,6 +54,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 
 - **The version's ID is the SHA-256 of the manifest's exact bytes.** Keep and send those bytes. Reading the JSON and writing it again can change them, and then the ID is wrong.
 - A path is relative and uses `/`. It has at most 1,024 bytes, no empty part, `.`, `..`, `\` or control character, and no `:` as its second character.
+- **No field twice.** A manifest with a field of this document twice in the same object **must** be refused. Whoever makes one **must not** repeat a field that isn't in this document, or a name in `data` (5.1). A reader takes the last one.
 - Unknown fields **must** be kept and never cause an error. An unknown `kind` is shown as its preview and text.
 - Whoever receives a file or manifest **must** check its hash and size before using it.
 

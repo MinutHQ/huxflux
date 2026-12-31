@@ -1,5 +1,5 @@
 {
-  "about": "`manifest` is the exact text. `id` is the SHA-256 of its bytes in UTF-8. A server refuses everything in `wrong` with the code in `error`.",
+  "about": "`manifest` is the exact text. `id` is the SHA-256 of its bytes in UTF-8. `has` is some of what a reader finds in it. A server refuses everything in `wrong` with the code in `error`.",
   "right": [
     {
       "about": "the smallest one",
@@ -40,6 +40,51 @@
       "about": "without network",
       "id": "0e36a1329b998e4cbc164b261215c2776d263f04c1c473c960f5c44ea43cfb63",
       "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\"}"
+    },
+    {
+      "about": "a kind that nobody should make, but that can be read",
+      "id": "86c1a99d7a40ec5c585bbf8e4453b64aec2cde181d52ed8cf1107982098cbd21",
+      "manifest": "{\"format\":1,\"kind\":\"molecule\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[]}",
+      "has": {
+        "kind": "molecule"
+      }
+    },
+    {
+      "about": "the largest size",
+      "id": "ee8557bb4937aeedf0cc9a589508dfdd9a48aa00ef709ce59896c51ff59c4514",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":9007199254740991,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[]}"
+    },
+    {
+      "about": "a field that is not known twice: the last one counts",
+      "id": "3c7eeac29a043d406940f6cdc3d111d7303d9368e120d292f9eecddae9170b7f",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"later\":1,\"later\":2}",
+      "has": {
+        "later": 2
+      }
+    },
+    {
+      "about": "a name in data twice: the last one counts",
+      "id": "64a532a2fd17eafd35053296a07c175dafbe52c2a3381bdfd770cb3a1cd13bc9",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"data\":{\"votes\":{\"onePerPerson\":true},\"votes\":{\"see\":\"own\"}}}",
+      "has": {
+        "data": {
+          "votes": {
+            "add": "use",
+            "see": "own",
+            "change": "own"
+          }
+        }
+      }
+    },
+    {
+      "about": "as many collections as possible, one with the longest name",
+      "id": "c6c7f861ac19a67eb26ef679ba2b33eba84a76a64d54b34222e09f6206f7a609",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"data\":{\"c0\":{},\"c1\":{},\"c2\":{},\"c3\":{},\"c4\":{},\"c5\":{},\"c6\":{},\"c7\":{},\"c8\":{},\"c9\":{},\"c10\":{},\"c11\":{},\"c12\":{},\"c13\":{},\"c14\":{},\"c15\":{},\"c16\":{},\"c17\":{},\"c18\":{},\"c19\":{},\"c20\":{},\"c21\":{},\"c22\":{},\"c23\":{},\"c24\":{},\"c25\":{},\"c26\":{},\"c27\":{},\"c28\":{},\"c29\":{},\"c30\":{},\"c31\":{},\"c32\":{},\"c33\":{},\"c34\":{},\"c35\":{},\"c36\":{},\"c37\":{},\"c38\":{},\"c39\":{},\"c40\":{},\"c41\":{},\"c42\":{},\"c43\":{},\"c44\":{},\"c45\":{},\"c46\":{},\"c47\":{},\"c48\":{},\"Az09-_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\":{}}}"
+    },
+    {
+      "about": "fields that can be missing are null",
+      "id": "ff45764c312cf0219e89be90b965b81410307c5ff14eca7bb0d27334efc1c1e6",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"preview\":null,\"madeBy\":null,\"data\":null}"
     }
   ],
   "wrong": [
@@ -146,6 +191,51 @@
     {
       "about": "too many collections",
       "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"data\":{\"c0\":{},\"c1\":{},\"c2\":{},\"c3\":{},\"c4\":{},\"c5\":{},\"c6\":{},\"c7\":{},\"c8\":{},\"c9\":{},\"c10\":{},\"c11\":{},\"c12\":{},\"c13\":{},\"c14\":{},\"c15\":{},\"c16\":{},\"c17\":{},\"c18\":{},\"c19\":{},\"c20\":{},\"c21\":{},\"c22\":{},\"c23\":{},\"c24\":{},\"c25\":{},\"c26\":{},\"c27\":{},\"c28\":{},\"c29\":{},\"c30\":{},\"c31\":{},\"c32\":{},\"c33\":{},\"c34\":{},\"c35\":{},\"c36\":{},\"c37\":{},\"c38\":{},\"c39\":{},\"c40\":{},\"c41\":{},\"c42\":{},\"c43\":{},\"c44\":{},\"c45\":{},\"c46\":{},\"c47\":{},\"c48\":{},\"c49\":{},\"c50\":{}}}",
+      "error": "invalid"
+    },
+    {
+      "about": "a size that not every language can count",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":9007199254740992,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[]}",
+      "error": "invalid"
+    },
+    {
+      "about": "a known field twice",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"title\":\"Other\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[]}",
+      "error": "invalid"
+    },
+    {
+      "about": "a known field of a file twice",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"size\":6,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[]}",
+      "error": "invalid"
+    },
+    {
+      "about": "a known field of madeBy twice",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"madeBy\":{\"name\":\"a\",\"name\":\"b\"}}",
+      "error": "invalid"
+    },
+    {
+      "about": "a rule of a collection twice",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"data\":{\"votes\":{\"see\":\"all\",\"see\":\"own\"}}}",
+      "error": "invalid"
+    },
+    {
+      "about": "a name in data that is too long",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"data\":{\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\":{}}}",
+      "error": "invalid"
+    },
+    {
+      "about": "a name in data with a letter that is not allowed",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"data\":{\"é\":{}}}",
+      "error": "invalid"
+    },
+    {
+      "about": "a list in place of a file",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},[\"a\",\"b\",1,\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[]}",
+      "error": "invalid"
+    },
+    {
+      "about": "a list in place of madeBy",
+      "manifest": "{\"format\":1,\"kind\":\"html\",\"title\":\"Sales\",\"entry\":\"index.html\",\"files\":[{\"path\":\"index.html\",\"type\":\"text/html\",\"size\":5,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"path\":\"a/app.js\",\"type\":\"text/javascript\",\"size\":7,\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}],\"text\":\"Sales per region.\",\"network\":[],\"madeBy\":[\"a\"]}",
       "error": "invalid"
     }
   ]

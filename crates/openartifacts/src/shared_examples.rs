@@ -1,11 +1,13 @@
 //! The examples beside the draft, which every library in every language has to agree with.
 
-use std::net::IpAddr;
+use std::{collections::BTreeMap, net::IpAddr};
 
 use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::Value;
 
 use crate::{
-    Actor, Code, Collection, Kept, Manifest, Rights, api_address, check_path, elsewhere, entered, is_public,
+    Actor, Code, Collection, Kept, Manifest, Rights, api_address, check_path, elsewhere, entered, is_kind,
+    is_public, kind_of,
 };
 
 fn read<T: DeserializeOwned>(text: &str) -> T {
@@ -28,16 +30,42 @@ fn manifests() {
         manifest: String,
         #[serde(default)]
         error: String,
+        /// What the parsed manifest has, at least.
+        #[serde(default)]
+        has: BTreeMap<String, Value>,
     }
     let examples: Pairs<Example, Example> = read(include_str!("../examples/manifests.json"));
-    for Example { about, id, manifest, .. } in examples.right {
-        let (_, sealed) = Manifest::receive(&manifest).unwrap_or_else(|error| panic!("{about}: {error}"));
+    for Example { about, id, manifest, has, .. } in examples.right {
+        let (read, sealed) = Manifest::receive(&manifest).unwrap_or_else(|error| panic!("{about}: {error}"));
         assert_eq!((sealed.id, sealed.json), (id.clone(), manifest.clone()), "{about}");
         assert!(Manifest::open(&id, &manifest).is_ok(), "{about}");
+        let read = serde_json::to_value(read).unwrap();
+        for (field, expected) in has {
+            assert_eq!(read[field], expected, "{about}");
+        }
     }
     for Example { about, manifest, error, .. } in examples.wrong {
         assert!(Manifest::receive(&manifest).is_err(), "{about}");
         assert_eq!(error, Code::Invalid.as_str(), "{about}");
+    }
+}
+
+#[test]
+fn kinds() {
+    #[derive(Deserialize)]
+    struct Examples {
+        making: Pairs<String>,
+        types: Vec<(String, String)>,
+    }
+    let examples: Examples = read(include_str!("../examples/kinds.json"));
+    for kind in examples.making.right {
+        assert!(is_kind(&kind), "{kind:?}");
+    }
+    for kind in examples.making.wrong {
+        assert!(!is_kind(&kind), "{kind:?}");
+    }
+    for (media_type, expected) in examples.types {
+        assert_eq!(kind_of(&media_type), expected, "{media_type}");
     }
 }
 

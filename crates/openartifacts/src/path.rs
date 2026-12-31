@@ -8,6 +8,6 @@ pub fn check_path(path: &str) -> Result<(), Problem> {
     let is_plain = |letter: char| !letter.is_control() && letter != '\\';
     let is_fine = path.len() <= LONGEST && path.split('/').all(is_name) && path.chars().all(is_plain);
     // On Windows, this would be a place on another disk.
-    let has_drive = path.as_bytes().get(1) == Some(&b':');
+    let has_drive = path.chars().nth(1) == Some(':');
     if is_fine && !has_drive { Ok(()) } else { Err(Problem::Path(path.chars().take(100).collect())) }
 }

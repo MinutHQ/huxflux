@@ -14,6 +14,16 @@ use crate::{
 };
 
 pub const FORMAT: u32 = 1;
+/// All others have a domain in reverse.
+const KINDS: [&str; 8] = ["markdown", "html", "image", "video", "model", "pdf", "table", "file"];
+/// The largest number that every language reads exactly.
+const LARGEST: u64 = (1 << 53) - 1;
+
+/// Whether a new manifest can have this kind. One that someone else has made can have any.
+pub fn is_kind(kind: &str) -> bool {
+    let is_part = |part: &str| !part.is_empty() && !part.contains(char::is_whitespace);
+    KINDS.contains(&kind) || (kind.contains('.') && kind.split('.').all(is_part))
+}
 
 /// Describes one version. It names every file by its hash, so its own hash proves the whole content.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
@@ -78,6 +88,9 @@ pub enum Problem {
     Twice(String),
     Missing(String),
     Hash(String),
+    /// Larger than some languages can count.
+    Size(String),
+    Kind(String),
     Empty(&'static str),
     Collection(String),
 }
@@ -92,6 +105,8 @@ impl fmt::Display for Problem {
             Self::Twice(path) => write!(f, "There are two files called {path}."),
             Self::Missing(path) => write!(f, "{path} isn't among the files."),
             Self::Hash(path) => write!(f, "The hash of {path} isn't a SHA-256."),
+            Self::Size(path) => write!(f, "The size of {path} is too large."),
+            Self::Kind(kind) => write!(f, "{kind:?} isn't a kind that is known, or a domain in reverse."),
             Self::Empty(what) => write!(f, "The {what} is missing."),
             Self::Collection(name) => write!(f, "`data` can't have {name:?} like this."),
         }
@@ -133,6 +148,9 @@ impl Manifest {
             if file.sha256.len() != 64 || !file.sha256.bytes().all(is_digit) {
                 return Err(Problem::Hash(file.path.clone()));
             }
+            if file.size > LARGEST {
+                return Err(Problem::Size(file.path.clone()));
+            }
         }
         for path in [Some(&self.entry), self.preview.as_ref()].into_iter().flatten() {
             if !paths.contains(path) {
@@ -149,6 +167,9 @@ impl Manifest {
 
     pub fn seal(&self) -> Result<Sealed, Problem> {
         self.check()?;
+        if !is_kind(&self.kind) {
+            return Err(Problem::Kind(self.kind.chars().take(100).collect()));
+        }
         let json = serde_json::to_string(self).map_err(|error| Problem::Unreadable(error.to_string()))?;
         Ok(Sealed { id: sha256(json.as_bytes()), json })
     }
@@ -162,8 +183,14 @@ impl Manifest {
 
     /// Reads one that someone sends, and keeps its exact bytes.
     pub fn receive(json: &str) -> Result<(Self, Sealed), Problem> {
-        let manifest: Self =
-            serde_json::from_str(json).map_err(|error| Problem::Unreadable(error.to_string()))?;
+        let unreadable = |error: serde_json::Error| Problem::Unreadable(error.to_string());
+        let manifest: Self = serde_json::from_str(json).map_err(unreadable)?;
+        // The library for JSON also takes a list of values in place of an object.
+        let raw: Value = serde_json::from_str(json).map_err(unreadable)?;
+        let files = raw.get("files").and_then(Value::as_array).into_iter().flatten();
+        if files.chain(raw.get("madeBy")).any(Value::is_array) {
+            return Err(Problem::Unreadable("a list in place of an object".into()));
+        }
         manifest.check()?;
         Ok((manifest, Sealed { id: sha256(json.as_bytes()), json: json.into() }))
     }
@@ -240,6 +267,7 @@ mod tests {
         assert_eq!(with(|wrong| wrong.files.push(file("index.html"))), Problem::Twice("index.html".into()));
         assert_eq!(with(|wrong| wrong.files.push(file("../x"))), Problem::Path("../x".into()));
         assert_eq!(with(|wrong| wrong.files[0].sha256 = "A".repeat(64)), Problem::Hash("index.html".into()));
+        assert_eq!(with(|wrong| wrong.files[0].size = 1 << 53), Problem::Size("index.html".into()));
         assert_eq!(with(|wrong| wrong.files.clear()), Problem::Missing("index.html".into()));
         assert!(matches!(Manifest::open(&sha256(b"{"), "{"), Err(Problem::Unreadable(_))));
     }

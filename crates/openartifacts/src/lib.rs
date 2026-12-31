@@ -21,8 +21,8 @@ pub use api::{
     VersionInfo, WELL_KNOWN,
 };
 pub use collection::{Actor, Adds, Changes, Collection, Kept, Sees, is_collection_name};
-pub use manifest::{FORMAT, Maker, Manifest, PackedFile, Problem, Sealed, sha256};
-pub use media_type::media_type;
+pub use manifest::{FORMAT, Maker, Manifest, PackedFile, Problem, Sealed, is_kind, sha256};
+pub use media_type::{kind_of, media_type};
 pub use path::check_path;
 pub use person::person_here;
 pub use problem::{Code, Refusal};

@@ -203,3 +203,21 @@ async fn only_the_user_makes_evidence_outdated() {
     let check = load(&hub, id).await.task.check.unwrap();
     assert_eq!((check.state, check.artifacts.len()), (CheckState::Review, 1));
 }
+
+#[tokio::test]
+async fn after_two_rejections_the_last_one_counts() {
+    let hub = hub();
+    let id = create(&hub, NewTask { gates: vec![shows(None), Gate::Review], ..titled("x") }).await;
+    let mut player = Player::on(&hub, id).await;
+    for name in ["one.html", "two.html"] {
+        publish(&hub, player.agent, name, name, None).await;
+        player.check(&hub, id, name, 0).await;
+        assert_eq!(evidence(&hub, id).await.len(), 1, "{name}");
+        pause().await;
+        run(&hub, move |tx| review_task(tx, User, id, &Review::reject("Too dark"))).await.unwrap();
+        player.hear().await;
+        pause().await;
+    }
+    player.check(&hub, id, "r3", 0).await;
+    assert!(player.hear().await.contains("is missing"));
+}

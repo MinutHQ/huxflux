@@ -54,7 +54,7 @@ async fn everything_can_be_done_over_http() {
     let (_, workspaces) = client.get("/v1/workspaces").await;
     let workspace = format!("/v1/workspaces/{}", workspaces[0]["id"].as_str().unwrap());
     let work = client.get(&format!("{workspace}/work")).await.1;
-    assert_eq!(work, json!({ "lines": [], "published": [] }));
+    assert_eq!(work, json!({ "lines": [], "published": [], "saved": [] }));
     client.post(&format!("{workspace}/remove"), &json!({})).await;
     assert_eq!(client.get(&workspace).await.1["state"], "removing");
 

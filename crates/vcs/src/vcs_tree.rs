@@ -3,10 +3,14 @@
 
 use std::{
     collections::{BTreeMap, VecDeque},
-    fs, io,
+    fs,
+    io::{self, Read},
     path::{Path, PathBuf},
     time::Duration,
 };
+
+use flate2::{Compression, write::GzEncoder};
+use huxflux_kernel::{FileHash, FileHasher};
 
 use crate::{Change, ChangeKind, Lines, count_lines, is_within};
 
@@ -58,6 +62,42 @@ pub(crate) fn files(top: &Path, most: usize) -> Vec<String> {
         }
     }
     found
+}
+
+/// The same for the same files.
+pub(crate) fn fingerprint(top: &Path) -> io::Result<String> {
+    let mut hasher = FileHasher::default();
+    for (path, item) in items(top)? {
+        let content = match item {
+            Item::File { .. } => hash(&top.join(&path))?.to_string(),
+            Item::Link { target } => target.to_string_lossy().into_owned(),
+        };
+        hasher.update(format!("{path}\0{content}\0").as_bytes());
+    }
+    Ok(hasher.finish().to_string())
+}
+
+fn hash(path: &Path) -> io::Result<FileHash> {
+    let (mut file, mut hasher, mut buffer) =
+        (fs::File::open(path)?, FileHasher::default(), vec![0; 256 * 1024]);
+    loop {
+        match file.read(&mut buffer)? {
+            0 => return Ok(hasher.finish()),
+            count => hasher.update(buffer.get(..count).unwrap_or_default()),
+        }
+    }
+}
+
+/// Leaves out what is neither a file nor a link, such as a socket.
+pub(crate) fn pack(top: &Path, file: &Path) -> io::Result<()> {
+    let output = GzEncoder::new(fs::File::create(file)?, Compression::default());
+    let mut archive = tar::Builder::new(output);
+    archive.follow_symlinks(false);
+    for path in items(top)?.keys() {
+        archive.append_path_with_name(top.join(path), path)?;
+    }
+    archive.into_inner()?.finish()?;
+    Ok(())
 }
 
 pub(crate) fn copy(from: &Path, to: &Path) -> io::Result<()> {

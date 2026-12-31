@@ -8,6 +8,7 @@ mod git_line;
 mod git_merge;
 mod git_names;
 mod git_published;
+mod git_rescue;
 mod git_saves;
 mod git_send;
 mod git_stage;

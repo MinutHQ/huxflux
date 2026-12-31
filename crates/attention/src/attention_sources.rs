@@ -10,7 +10,7 @@ use huxflux_policy::waiting_requests;
 use huxflux_projects::waiting_projects;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
 use huxflux_remote::signed_out as relay_signed_out;
-use huxflux_sandboxes::{Stage, sandboxes};
+use huxflux_sandboxes::{Sandbox, Stage, sandboxes};
 use huxflux_tasks::{Attention, Filter, tasks};
 use huxflux_tools::{Role, role};
 use rusqlite::Connection;
@@ -242,17 +242,19 @@ fn plugins(connection: &Connection) -> Result<Vec<Need>> {
 }
 
 fn sandbox_ends(connection: &Connection) -> Result<Vec<Need>> {
-    let ending = sandboxes(connection)?.into_iter().filter(|one| one.stage == Stage::Ending);
-    let need = |one: huxflux_sandboxes::Sandbox| Need {
-        answer_at: Some(format!("/v1/sandboxes/{}/start", one.id)),
-        ..Need::new(
-            Kind::SandboxEnds,
-            format!("sandbox-ends:{}:{}", one.id, one.ends_at_ms.unwrap_or_default()),
-            one.name,
-            "This sandbox stops within ten minutes, and its agents with it. Start it again to give it more time.",
-        )
+    let need = |one: Sandbox| {
+        let ends = "This sandbox stops within ten minutes, and its agents with it. Start it again to give it more time.";
+        let (key, text, answer) = match (one.stage, one.at_risk) {
+            (Stage::Ending, None) => ("sandbox-ends", ends.to_owned(), "/start"),
+            (Stage::Ending, Some(risk)) => ("sandbox-loses", format!("{ends} {risk}"), "/start"),
+            (Stage::Usual | Stage::Over, Some(risk)) => ("sandbox-risk", risk, ""),
+            _ => return None,
+        };
+        let key = format!("{key}:{}:{}", one.id, one.ends_at_ms.unwrap_or_default());
+        let answer_at = Some(format!("/v1/sandboxes/{}{answer}", one.id));
+        Some(Need { answer_at, ..Need::new(Kind::SandboxEnds, key, one.name, text) })
     };
-    Ok(ending.map(need).collect())
+    Ok(sandboxes(connection)?.into_iter().filter_map(need).collect())
 }
 
 fn pull_requests(connection: &Connection) -> Result<Vec<Need>> {

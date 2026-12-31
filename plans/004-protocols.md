@@ -502,6 +502,7 @@ Docker on the user's computer follows the same standard ([sandboxes](../crates/s
 - The plugin only provides a machine and puts the hub's files on it. The runner connects with a code that works once, so a new provider is little work.
 - **No forgotten machines on the user's bill.** The hub regularly compares `list` with its own records, and removes machines nothing uses. Every sandbox also has a maximum lifetime, which the service itself holds.
 - **A plugin says what its service can't hold.** The hub shows that before a sandbox is made, and refuses a profile that asks for it.
+- **Unfinished work is saved before a sandbox goes:** to a new branch on the code host, or else to the hub. If neither works, a delete needs the user's word, and "Needs you" says ten minutes before the end what is at risk. A service that keeps files needs this only before a delete.
 - The cloud account's key stays with the hub and the plugin. It never enters a sandbox.
 - **Git access** is a credential of the profile, which the service adds outside of the sandbox. The hub can't make short-lived ones itself yet. Until then, use a token that ends soon and reaches only the needed repositories.
 
@@ -518,7 +519,7 @@ Docker on the user's computer follows the same standard ([sandboxes](../crates/s
 | Limits | An outbound policy with names and ports. It adds headers outside of the sandbox, like Vercel. It can change while the sandbox runs |
 | Shared logins | A volume. That several sandboxes can write to it at once is from memory |
 
-Before a kind that forgets its files is offered, the hub has to bring unsaved work to a branch first. The standard has the place for it (`save_work`), but nothing behind it.
+Its files are gone after a stop, so the hub saves unfinished work before, as for every kind.
 
 **Kubernetes with Agent Sandbox fits on paper,** read from its `v1beta1` types:
 

@@ -13,11 +13,11 @@ async fn its_machine_and_its_files_go_too() {
     world.until(|all| all[0].is_running).await;
     world.kind.asked();
     for _ in 0..2 {
-        world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id)).await.unwrap();
+        world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, false)).await.unwrap();
     }
-    assert_eq!(world.hub.read(machines).await, []);
     world.until(<[_]>::is_empty).await;
-    assert_eq!(world.kind.asked(), ["remove"]);
+    assert_eq!(world.hub.read(machines).await, []);
+    assert_eq!(world.kind.asked(), ["save", "remove"]);
 }
 
 #[tokio::test]
@@ -27,7 +27,7 @@ async fn it_can_be_removed_after_its_machine() {
     let id = world.create(None).await;
     let machine = world.all().await[0].machine;
     world.hub.write(move |tx| remove_machine(tx, Caller::User, machine)).await.unwrap();
-    world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id)).await.unwrap();
+    world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, false)).await.unwrap();
     world.until(<[_]>::is_empty).await;
 }
 

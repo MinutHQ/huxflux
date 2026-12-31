@@ -24,6 +24,7 @@ mod lines;
 mod merge;
 mod names;
 mod published;
+mod rescue;
 mod setup;
 mod support;
 mod terminals;

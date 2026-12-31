@@ -58,7 +58,7 @@ async fn it_stays_in_the_list_until_nothing_is_left_to_pay_for() {
     let id = world.create(None).await;
     world.until(|all| all[0].is_running).await;
     world.kind.fail(Some("Not now."));
-    world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id)).await.unwrap();
+    world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, false)).await.unwrap();
     let all = world.until(|all| all[0].problem.is_some()).await;
     assert!(
         all[0].stage == Stage::Removed && all[0].problem.as_ref().unwrap().contains("cost money"),
@@ -104,13 +104,15 @@ async fn it_warns_saves_the_work_and_ends_with_its_time() {
     world.clock.advance(MINUTE * 50);
     world.look().await;
     world.until(|all| all[0].stage == Stage::Ending && all[0].is_running).await;
-    world.kind.asked();
+    world.until_asked(&["start new", "try"]).await;
+    world.look().await;
 
     world.clock.advance(MINUTE * 10);
     world.look().await;
     let all = world.until(|all| !all[0].is_running).await;
     assert!(all[0].stage == Stage::Over && !all[0].is_wanted && all[0].problem.is_none(), "{all:?}");
     assert_eq!(world.kind.asked(), ["save", "stop"]);
+    assert!(all[0].is_saved);
 
     world.hub.write(move |tx| run_sandbox(tx, Caller::User, id, true)).await.unwrap();
     let all = world.until(|all| all[0].is_running).await;
@@ -142,7 +144,85 @@ async fn unsaved_work_keeps_it_running_but_not_after_its_time() {
     assert!(all[0].is_running && all[0].problem.as_ref().unwrap().contains("No access."), "{all:?}");
     world.clock.advance(MINUTE * 240);
     world.look().await;
-    world.until(|all| !all[0].is_running).await;
+    let all = world.until(|all| !all[0].is_running).await;
+    assert!(all[0].at_risk.as_ref().unwrap().contains("No access.") && !all[0].is_saved, "{all:?}");
+}
+
+#[tokio::test]
+async fn what_can_not_be_saved_at_the_end_is_said_before_it() {
+    let world = World::cloud();
+    world.serve();
+    world.create(None).await;
+    world.until(|all| all[0].is_running).await;
+    world.come().await;
+    world.kind.keep_unsaved(Some("No access."));
+    world.clock.advance(MINUTE * 231);
+    world.look().await;
+    let all = world.until(|all| all[0].at_risk.is_some()).await;
+    assert!(all[0].is_running && all[0].stage == Stage::Ending, "{all:?}");
+    world.kind.keep_unsaved(None);
+    world.look().await;
+    world.until(|all| all[0].at_risk.is_none()).await;
+}
+
+#[tokio::test]
+async fn it_is_deleted_only_once_its_work_is_safe_or_discarded() {
+    let world = World::cloud();
+    world.serve();
+    let id = world.create(None).await;
+    let machine = world.until(|all| all[0].is_running).await[0].machine;
+    world.kind.keep_unsaved(Some("No access."));
+    let delete = |discard| world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, discard));
+    delete(false).await.unwrap();
+    let all = world.until(|all| all[0].at_risk.is_some()).await;
+    assert!(all[0].is_running && all[0].stage == Stage::Usual, "{all:?}");
+    assert!(all[0].at_risk.as_ref().unwrap().contains("No access."));
+    let machines = world.hub.read(huxflux_machines::machines).await;
+    assert!(machines.iter().any(|one| one.id == machine), "its agents can go on");
+
+    world.kind.keep_unsaved(None);
+    world.kind.asked();
+    delete(false).await.unwrap();
+    world.until(<[_]>::is_empty).await;
+    assert_eq!(world.kind.asked(), ["save", "remove"]);
+
+    let id = world.create(None).await;
+    world.until(|all| all[0].is_running).await;
+    world.kind.keep_unsaved(Some("No access."));
+    world.kind.asked();
+    world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, true)).await.unwrap();
+    world.until(<[_]>::is_empty).await;
+    assert_eq!(world.kind.asked(), ["remove"]);
+}
+
+#[tokio::test]
+async fn a_stopped_one_is_deleted_only_if_nothing_was_left_in_it() {
+    for unsaved in [None, Some("Not here.")] {
+        let world = World::cloud();
+        world.kind.keep_files();
+        world.serve();
+        let id = world.create(None).await;
+        world.until(|all| all[0].is_running).await;
+        world.kind.keep_unsaved(unsaved);
+        world.kind.asked();
+        world.hub.write(move |tx| run_sandbox(tx, Caller::User, id, false)).await.unwrap();
+        let all = world.until(|all| !all[0].is_running).await;
+        assert_eq!(
+            (all[0].is_saved, world.kind.asked()),
+            (unsaved.is_none(), vec!["look".into(), "stop".into()])
+        );
+        world.kind.keep_unsaved(Some("Nobody there."));
+        world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, false)).await.unwrap();
+        if unsaved.is_none() {
+            world.until(<[_]>::is_empty).await;
+            continue;
+        }
+        let all = world.until(|all| all[0].at_risk.is_some()).await;
+        assert!(all[0].at_risk.as_ref().unwrap().contains("Start it"), "{all:?}");
+        world.hub.write(move |tx| run_sandbox(tx, Caller::User, id, true)).await.unwrap();
+        let all = world.until(|all| all[0].is_running).await;
+        assert_eq!((all[0].is_saved, &all[0].at_risk), (false, &None));
+    }
 }
 
 #[tokio::test]

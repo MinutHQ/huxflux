@@ -5,6 +5,7 @@ mod commands {
     pub(crate) mod adopt_workspace;
     pub(crate) mod begin_workspace;
     pub(crate) mod create_workspace;
+    pub(crate) mod keep_saved_work;
     pub(crate) mod merge_work;
     pub(crate) mod plan_workspace;
     pub(crate) mod read_changes;
@@ -23,6 +24,8 @@ mod workspaces_merges;
 mod workspaces_model;
 mod workspaces_queries;
 mod workspaces_reactions;
+mod workspaces_rescue;
+mod workspaces_saved_store;
 mod workspaces_setup;
 mod workspaces_setup_store;
 mod workspaces_store;
@@ -47,13 +50,15 @@ pub use workspaces_changes::{ChangedFiles, Reading};
 pub use workspaces_http::routes;
 pub use workspaces_merges::{Merge, MergeState, NewMerge};
 pub use workspaces_model::{
-    EarlierWork, NewWorkspace, ProjectLine, Publication, Repository, Work, Workspace, WorkspaceState,
+    EarlierWork, NewWorkspace, ProjectLine, Publication, Repository, SavedCopy, Work, Workspace,
+    WorkspaceState,
 };
 pub use workspaces_queries::{
     changed_files, folder_is_used, merges, project_line, project_lines, repositories, repository_in, setup,
-    setup_script, shown_workspaces, waits_for_setup, work_in, workspace, workspaces,
+    setup_script, shown_workspaces, waits_for_setup, work_in, workspace, workspaces, workspaces_on,
 };
 pub use workspaces_reactions::react;
+pub use workspaces_rescue::Rescue;
 pub use workspaces_setup::{Setup, SetupScript, SetupState};
 pub use workspaces_viewers::{Showing, Viewers};
 
@@ -97,5 +102,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "workspaces",
         version: 8,
         sql: include_str!("../migrations/0008_planned.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 9,
+        sql: include_str!("../migrations/0009_saved.sql"),
     },
 ];

@@ -23,6 +23,7 @@ mod runner_logins;
 mod runner_pages;
 mod runner_program;
 mod runner_published;
+mod runner_rescue;
 mod runner_saves;
 mod runner_shots;
 mod runner_store;

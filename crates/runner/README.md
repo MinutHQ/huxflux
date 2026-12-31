@@ -58,6 +58,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Gates run in the worker's folder,** one check at a time. A command ends with everything it started, at the latest after its time limit. The result names the revision, or says why it can't.
 - **Merges run one after the other** and can be repeated, so a restart in between does no harm.
 - **Questions need an answer now,** such as what is in a folder. They are never saved or repeated, and end with the connection. At most 256 at once.
+- **Before the machine goes away, the hub asks to save the work.** It is pushed if that works, or else sent to the hub. Nothing in the workspace changes.
 - **Files are shown only from inside the workspace,** also through links. Nothing is opened that can block, such as a pipe.
 - **A terminal stays when the hub is away.** The last 1 MiB of its output is kept in memory, so an app that comes back continues where it was. There are at most 10 for a workspace and 50 in all.
 - **A browser is a tool that the machine offers itself.** Its calls never reach the hub. Without the user's choice, nothing about it is told to the agent, so it costs nothing. If it doesn't work here, the user is told why and the agent works without it. See [pages](../pages).

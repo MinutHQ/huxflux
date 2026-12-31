@@ -1,7 +1,8 @@
 use axum::{Extension, Json, extract::State};
 use huxflux_kernel::SandboxId;
 use huxflux_policy::Caller;
-use huxflux_web::{Body, Command, Created, Failed, Id, Reply, Snapshot, Web};
+use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Snapshot, Web};
+use serde::Deserialize;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
@@ -79,14 +80,25 @@ async fn stop(
     web.run(command, move |tx| run_sandbox(tx, caller, id, false)).await
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Removal {
+    /// Delete it at once, also with work that is nowhere else. Only after the user saw `at_risk`.
+    #[serde(default)]
+    discard_work: bool,
+}
+
 /// Delete a sandbox with everything in it. It is listed until nothing of it is left.
-#[utoipa::path(delete, path = "/v1/sandboxes/{id}", tag = "sandboxes", params(("id" = SandboxId, Path)),
+///
+/// Unfinished work is saved first. If that fails, the sandbox stays, and `at_risk` says why.
+#[utoipa::path(delete, path = "/v1/sandboxes/{id}", tag = "sandboxes", params(("id" = SandboxId, Path), Removal),
     responses((status = 204)))]
 async fn remove(
     State(web): State<Web>,
     Extension(caller): Extension<Caller>,
     Id(id): Id<SandboxId>,
+    Query(removal): Query<Removal>,
     command: Command,
 ) -> Result<Reply, Failed> {
-    web.run(command, move |tx| remove_sandbox(tx, caller, id)).await
+    web.run(command, move |tx| remove_sandbox(tx, caller, id, removal.discard_work)).await
 }

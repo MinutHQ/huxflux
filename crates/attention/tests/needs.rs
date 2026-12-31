@@ -276,5 +276,22 @@ async fn a_sandbox_that_ends_can_get_more_time() {
     let needs = stage("ending").await;
     assert_eq!((needs[0].kind, needs[0].title.as_str()), (Kind::SandboxEnds, "Box"));
     assert_eq!(needs[0].answer_at, Some(format!("/v1/sandboxes/{id}/start")));
+    let risk = async |text: &'static str| {
+        let sql = "UPDATE sandboxes SET at_risk = nullif(?1, '')";
+        world.hub.write(move |tx| Ok(tx.connection().execute(sql, [text])?)).await.unwrap();
+        world.needs().await
+    };
+    let more = risk("No access.").await;
+    assert!(more[0].text.contains("ten minutes") && more[0].text.ends_with("No access."), "{more:?}");
+    assert_ne!(more[0].key, needs[0].key, "it is news");
+    for shown in ["over", "usual"] {
+        let needs = stage(shown).await;
+        assert_eq!(
+            (needs[0].text.as_str(), needs[0].answer_at.clone()),
+            ("No access.", Some(format!("/v1/sandboxes/{id}")))
+        );
+    }
+    assert_eq!(stage("leaving").await, []);
+    risk("").await;
     assert_eq!(stage("over").await, []);
 }

@@ -20,13 +20,15 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `set_setup_script`, `setup_script` | What makes new workspaces of a repository usable, such as installing packages |
 | `begin_setup`, `run_setup` | Runs it once when a workspace is ready, or again because the user asked |
 | `setup`, `waits_for_setup` | How it did, and whether messages wait for it |
+| `Rescue` | Saves work that is only on a machine that is about to go, or says why it can't |
 | `Viewers` | Which workspaces apps show. Machines watch files only for those. |
 | `react` | Handles what a runner says. A feature further right calls it and learns whether the state changed. |
 | `repositories`, `repository_in`, `folder_is_used`, `workspace` | Reads |
 | `shown_workspaces` | Those that an app shows now |
-| `work_in` | Every line the work was on, and everything that was published from it |
+| `work_in` | Every line the work was on, everything that was published from it, and where unfinished work was saved |
+| `workspaces_on` | Those with a folder on a machine |
 
-**Events:** `repository.added`, `repository.folder_set`, `repository.setup_script_changed`, `workspace.planned`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.browser_opened`, `workspace.browser_closed`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.removing`, `workspace.removed`.
+**Events:** `repository.added`, `repository.folder_set`, `repository.setup_script_changed`, `workspace.planned`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.browser_opened`, `workspace.browser_closed`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.saved`, `workspace.removing`, `workspace.removed`.
 
 **Changed files:** `workspace.changes` has only the difference: `files` to add or replace by path, and `gone`. `failure` means that the list is out of date, `delayed` that the machine looks only every few seconds. An app that goes away is remembered for ten seconds, so connecting again costs nothing. Those from before a restart of the hub are forgotten.
 
@@ -37,5 +39,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 **The line of a project** begins with the first work that is merged into it. Later work in the project starts from there. It is on the machine of that first merge, and work on other machines can't be merged into it yet.
 
 **Earlier work:** an adopted folder is the user's. It has one worker, it is never removed, and no setup runs in it. A planned workspace has its new line already, and starts from the earlier one if that still exists. The earlier line is only read. If it can't begin, it stays planned, so the user can put things right and write again.
+
+**Saving unfinished work:** files that aren't committed, and commits that no remote has, also on other branches, in other folders of the agent and in the stash. First choice is a new branch `huxflux/saved/…` where the repository came from. If the push fails, or a new file such as `.env` may hold a password, the work comes to the hub as a file that the user can download: a Git bundle to fetch from, or an archive for a folder without a repository. Ignored files aren't saved. New files over 100 MB and nested repositories can't be, and then it fails and names them.
 
 **Rules:** a worker can work directly in the user's own folder, one at a time. That needs a folder on that machine, so it never applies in a sandbox. A new one can start like another workspace on the same machine was, with `copy`. A new workspace never gets a line that another one in the repository is on. It gets a number instead. After that, the line is whatever the machine reports. Lines and published work are only added, never removed, because the machine forgets them when a branch is deleted. A reply counts only if it answers the latest command about that workspace, from its own machine.

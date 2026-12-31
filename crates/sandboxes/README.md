@@ -16,7 +16,7 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 | `check_fits` | Whether an agent may work on this machine |
 | `sandboxes`, `is_sandbox` | Reads |
 
-**API:** `/v1/sandboxes`, for clients only. **Events:** `sandbox.created`, `sandbox.changed`, `sandbox.checked`, `sandbox.ending`, `sandbox.ended`, `sandbox.removing`, `sandbox.removed`.
+**API:** `/v1/sandboxes`, for clients only. **Events:** `sandbox.created`, `sandbox.changed`, `sandbox.checked`, `sandbox.ending`, `sandbox.ended`, `sandbox.leaving`, `sandbox.removing`, `sandbox.removed`.
 
 ## How it works
 
@@ -25,7 +25,9 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 - **Nothing costs money without the user seeing it.** The record is there before the service is asked for anything, and it stays until the service no longer lists the sandbox. So a crash or a lost answer at any moment is noticed at the next look: what nobody wants is deleted, and what was made already isn't made twice.
 - **If the list can't be read, nothing is started or deleted,** and the user sees that something may still cost money. The same if the plugin that made one is off.
 - **One at a cloud service always has an end.** It is set at the user's start, before the service is asked, and only the user moves it on. The service gets it too, so it holds if the hub is away. `sandbox.ending` comes ten minutes before, and "Needs you" offers more time. If it vanishes earlier, it is made again, but gets no more time.
-- **Work isn't lost silently.** If a kind forgets files, unsaved work is pushed before it stops. If that fails, the sandbox goes on until its end, and the user sees why.
+- **Work isn't lost silently.** Work that is nowhere else is saved before a delete, and before a stop if the kind forgets files. It goes to a branch of its own on the code host, or else to the hub. [`workspaces`](../workspaces/README.md) remembers where.
+- **What can't be saved keeps the sandbox.** `at_risk` says why, and "Needs you" too. The user can then delete it with `discard_work`. Only the end of its time isn't moved by this, so ten minutes before, the service tries whether saving will work and says what is at risk.
+- **Nobody can look into a stopped one.** So `is_saved` remembers whether something was left in it. If so, or if it ended by itself, a delete asks the user to start it first or to discard what is in it.
 - **What a kind can't hold is refused** before one is made, and again if the profile changes. `cannot` in the list says it in plain words.
 - **It has one profile for all who work in it.** An agent that may reach less than the sandbox can't work there. This is checked when it is made and at every turn. Folders don't count, because none of the user's are in it.
 - **A changed profile applies at once,** without ending what runs. Only names of new credentials appear at the next start.

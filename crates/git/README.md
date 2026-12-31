@@ -23,6 +23,13 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 - New files over 100 MB and nested repositories are left out of a copy, and stay as they are when it is restored.
 - Restoring changes neither the branch nor what is staged. It is refused in the middle of a merge or rebase.
 
+## Work that would be lost
+
+- `unsaved` counts whatever no remote is known to have: the files as they are now, all branches, the stash, and folders that an agent added. Unfinished files become a commit of their own that no branch in the repository has. The same files always give the same commit, so saving can be repeated.
+- Each piece goes to `huxflux/saved/` and the start of its commit's name. An existing branch is never moved.
+- What a remote has is known from the last fetch or push. A branch that someone deleted there since still counts.
+- Files in Git LFS go as pointers only, because hooks don't run. The same is true for `publish`.
+
 ## Agents with limits
 
 - An agent can save its work and make branches, but not change what Git runs for others: hooks, settings and links to other repositories are closed. It can still move every branch of the repository, because all workspaces share them.

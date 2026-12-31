@@ -22,9 +22,10 @@ const LOOK_AGAIN: Duration = Duration::from_secs(30);
 /// While there should be none at a cloud service.
 const LOOK_SELDOM: Duration = Duration::from_mins(10);
 /// Events after which something else may be wanted. Its own, such as `sandbox.checked`, aren't.
-const NUDGES: [&str; 7] = [
+const NUDGES: [&str; 8] = [
     "sandbox.created",
     "sandbox.changed",
+    "sandbox.leaving",
     "sandbox.removing",
     "profile.changed",
     "credential.changed",

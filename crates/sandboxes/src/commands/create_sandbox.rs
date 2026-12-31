@@ -34,6 +34,8 @@ pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSa
         since_ms: None,
         ends_at_ms: None,
         stage: Stage::Usual,
+        is_saved: false,
+        at_risk: None,
     };
     save(tx, "sandbox.created", Some(caller.name()), &one)?;
     Ok(id)

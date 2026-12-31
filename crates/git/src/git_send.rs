@@ -1,6 +1,6 @@
 //! What the user does with finished work from an app: commit all of it, and push it.
 
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{Published, Revision, Workspace};
@@ -8,12 +8,12 @@ use huxflux_vcs::{Published, Revision, Workspace};
 use crate::{
     git_command::{Answer, IGNORE_NESTED, LOCAL, ask, git},
     git_line::current_line,
-    git_published::{remotes, without_password},
+    git_published::{Remote, remotes, without_password},
     git_stage::stage,
 };
 
 /// Someone waits for it.
-const PUSH: Duration = Duration::from_mins(2);
+pub(crate) const PUSH: Duration = Duration::from_mins(2);
 
 pub(crate) async fn commit(Workspace { folder, .. }: &Workspace, message: &str) -> Result<Revision> {
     if let Some(operation) = current_line(folder).await?.operation {
@@ -46,11 +46,7 @@ pub(crate) async fn push(Workspace { folder, .. }: &Workspace) -> Result<Publish
         let text = "The work isn't on a branch now, so there is nothing to push it to.";
         return Err(Error::conflict("no_line", text));
     };
-    let remotes = remotes(folder).await?;
-    let origin = remotes.iter().find(|remote| remote.name == "origin");
-    let Some(remote) = origin.or(if let [only] = remotes.as_slice() { Some(only) } else { None }) else {
-        return Err(Error::conflict("no_address", "This repository has no remote called origin to push to."));
-    };
+    let remote = remote_to_push_to(folder).await?;
     let revision = git(folder, &["rev-parse", "HEAD"], LOCAL).await?.text();
     let what = format!("{revision}:refs/heads/{name}");
     let answer =
@@ -62,7 +58,16 @@ pub(crate) async fn push(Workspace { folder, .. }: &Workspace) -> Result<Publish
     Err(refused(&answer))
 }
 
-fn refused(answer: &Answer) -> Error {
+pub(crate) async fn remote_to_push_to(folder: &Path) -> Result<Remote> {
+    let mut remotes = remotes(folder).await?;
+    let origin = remotes.iter().position(|remote| remote.name == "origin");
+    let Some(at) = origin.or((remotes.len() == 1).then_some(0)) else {
+        return Err(Error::conflict("no_address", "This repository has no remote called origin to push to."));
+    };
+    Ok(remotes.swap_remove(at))
+}
+
+pub(crate) fn refused(answer: &Answer) -> Error {
     let output = answer.text();
     let reason = output.lines().find(|line| line.starts_with('!')).unwrap_or_default();
     if reason.contains("[rejected]") {

@@ -9,8 +9,8 @@ use huxflux_kernel::{Error, Result};
 use tokio::{fs, task::spawn_blocking, time::timeout};
 
 use crate::{
-    Change, Description, NewWorkspace, Revision, State, VersionControl, Workspace,
-    vcs_tree::{compare, copy, files},
+    Change, Description, NewWorkspace, Revision, State, Unsaved, VersionControl, Workspace,
+    vcs_tree::{compare, copy, files, fingerprint, pack},
 };
 
 /// A folder without version control. A copy made at the start is what changes are compared with.
@@ -106,6 +106,21 @@ impl VersionControl for PlainFolder {
         let (start, folder, paths) =
             (start(workspace), workspace.folder.clone(), paths.map(<[String]>::to_vec));
         blocking(move || compare(&start, &folder, paths.as_deref())).await
+    }
+
+    async fn unsaved(&self, workspace: &Workspace) -> Result<Unsaved> {
+        if self.state(workspace).await?.clean {
+            return Ok(Unsaved::default());
+        }
+        let folder = workspace.folder.clone();
+        let piece = Revision(blocking(move || fingerprint(&folder)).await?);
+        Ok(Unsaved { pieces: vec![piece], ..Unsaved::default() })
+    }
+
+    async fn pack(&self, workspace: &Workspace, _unsaved: &Unsaved, file: &Path) -> Result<&'static str> {
+        let (folder, file) = (workspace.folder.clone(), file.to_owned());
+        blocking(move || pack(&folder, &file)).await?;
+        Ok("tar.gz")
     }
 
     async fn files(&self, workspace: &Workspace, most: usize) -> Result<Vec<String>> {

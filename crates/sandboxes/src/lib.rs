@@ -7,6 +7,7 @@ mod commands {
 }
 mod sandboxes_http;
 mod sandboxes_kind;
+mod sandboxes_leave;
 mod sandboxes_model;
 mod sandboxes_queries;
 mod sandboxes_service;
@@ -33,5 +34,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "sandboxes",
         version: 2,
         sql: include_str!("../migrations/0002_lifetime.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "sandboxes",
+        version: 3,
+        sql: include_str!("../migrations/0003_unsaved.sql"),
     },
 ];

@@ -4766,6 +4766,7 @@
           "sandboxes"
         ],
         "summary": "Delete a sandbox with everything in it. It is listed until nothing of it is left.",
+        "description": "Unfinished work is saved first. If that fails, the sandbox stays, and `at_risk` says why.",
         "operationId": "remove",
         "parameters": [
           {
@@ -4774,6 +4775,15 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/SandboxId"
+            }
+          },
+          {
+            "name": "discard_work",
+            "in": "query",
+            "description": "Delete it at once, also with work that is nowhere else. Only after the user saw `at_risk`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -13774,9 +13784,17 @@
           "image",
           "is_wanted",
           "is_running",
-          "stage"
+          "stage",
+          "is_saved"
         ],
         "properties": {
+          "at_risk": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Work in it would be lost now, and why it can't be saved. The user should do something."
+          },
           "ends_at_ms": {
             "type": [
               "integer",
@@ -13793,6 +13811,10 @@
           },
           "is_running": {
             "type": "boolean"
+          },
+          "is_saved": {
+            "type": "boolean",
+            "description": "Nothing was in it that would be lost, when it was last stopped."
           },
           "is_wanted": {
             "type": "boolean",
@@ -13912,6 +13934,7 @@
           "usual",
           "ending",
           "over",
+          "leaving",
           "removed"
         ]
       },
@@ -13935,6 +13958,93 @@
             }
           }
         }
+      },
+      "SavedCopy": {
+        "type": "object",
+        "required": [
+          "pieces",
+          "place",
+          "at_ms"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the commits, or another name for work without version control."
+          },
+          "place": {
+            "$ref": "#/components/schemas/SavedPlace"
+          }
+        }
+      },
+      "SavedPlace": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Where the repository came from, without a password.",
+            "required": [
+              "lines"
+            ],
+            "properties": {
+              "lines": {
+                "type": "object",
+                "description": "Where the repository came from, without a password.",
+                "required": [
+                  "address",
+                  "lines"
+                ],
+                "properties": {
+                  "address": {
+                    "type": "string"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "On the hub.",
+            "required": [
+              "file"
+            ],
+            "properties": {
+              "file": {
+                "type": "object",
+                "description": "On the hub.",
+                "required": [
+                  "hash",
+                  "name",
+                  "size"
+                ],
+                "properties": {
+                  "hash": {
+                    "$ref": "#/components/schemas/FileHash"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        ]
       },
       "Scope": {
         "type": "string",
@@ -17873,7 +17983,8 @@
             "description": "Everything that happened in a workspace so far, not only what is there now.",
             "required": [
               "lines",
-              "published"
+              "published",
+              "saved"
             ],
             "properties": {
               "lines": {
@@ -17888,6 +17999,13 @@
                 "items": {
                   "$ref": "#/components/schemas/Publication"
                 }
+              },
+              "saved": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SavedCopy"
+                },
+                "description": "Unfinished work that Huxflux saved before a machine went away, newest first."
               }
             }
           },
@@ -19100,7 +19218,8 @@
         "description": "Everything that happened in a workspace so far, not only what is there now.",
         "required": [
           "lines",
-          "published"
+          "published",
+          "saved"
         ],
         "properties": {
           "lines": {
@@ -19115,6 +19234,13 @@
             "items": {
               "$ref": "#/components/schemas/Publication"
             }
+          },
+          "saved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedCopy"
+            },
+            "description": "Unfinished work that Huxflux saved before a machine went away, newest first."
           }
         }
       },

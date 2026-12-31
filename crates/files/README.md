@@ -9,6 +9,7 @@ Files that users and agents send each other. [Artifacts](../artifacts) are store
 | Item | What it does |
 |---|---|
 | `Files` | The folder with the content. `remove_unused` cleans it up. |
+| `Files::largest` | The most that one file may have |
 | `use_file` | Keeps a file for something, such as a message, and gives others access |
 | `stop_using` | Ends that |
 | `Files::content`, `start_of` | Content for a feature that has checked who asks, and that makes it safe itself |

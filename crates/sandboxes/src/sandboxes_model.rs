@@ -34,6 +34,10 @@ pub struct Sandbox {
     /// When it is stopped. Starting it again before that moves this on.
     pub ends_at_ms: Option<i64>,
     pub stage: Stage,
+    /// Nothing was in it that would be lost, when it was last stopped.
+    pub is_saved: bool,
+    /// Work in it would be lost now, and why it can't be saved. The user should do something.
+    pub at_risk: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -45,6 +49,8 @@ pub enum Stage {
     Ending,
     /// It was stopped because its time was over.
     Over,
+    /// The user deleted it. It goes once its work is saved, or else stays and says why in `at_risk`.
+    Leaving,
     /// The user deleted it, but something of it can still be there and cost money.
     Removed,
 }
@@ -102,9 +108,12 @@ impl Sandbox {
     pub(crate) fn at(self, now: i64) -> Self {
         let Some(end) = self.ends_at_ms.filter(|_| self.is_wanted) else { return self };
         if now >= end {
-            return Self { is_wanted: false, stage: Stage::Over, ..self };
+            let stage = if self.stage == Stage::Leaving { Stage::Leaving } else { Stage::Over };
+            return Self { is_wanted: false, stage, ..self };
         }
-        let stage = if now >= end - WARNING { Stage::Ending } else { self.stage };
+        // A delete goes on.
+        let is_near = now >= end - WARNING && self.stage == Stage::Usual;
+        let stage = if is_near { Stage::Ending } else { self.stage };
         Self { stage, ..self }
     }
 
@@ -170,7 +179,7 @@ impl Abilities {
             (Ability::SharedLogins, "Sign in to each coding agent again in every new sandbox."),
             (
                 Ability::KeptFiles,
-                "Its files are gone when it stops. Unsaved work is pushed first, if possible.",
+                "Its files are gone when it stops. Unfinished work is saved before, to a branch or to this computer.",
             ),
         ];
         all.into_iter().filter(|(ability, _)| !self.can(*ability)).map(|(_, text)| text.to_owned()).collect()
@@ -196,6 +205,8 @@ mod tests {
             since_ms: None,
             ends_at_ms: None,
             stage: Stage::Usual,
+            is_saved: false,
+            at_risk: None,
         }
     }
 
@@ -216,6 +227,9 @@ mod tests {
         }
         let endless = sandbox(None).with_end(5);
         assert_eq!(endless.clone().at(i64::MAX), endless);
+        let leaving = Sandbox { stage: Stage::Leaving, ..one.clone() };
+        assert_eq!(leaving.clone().at(end - 1), leaving, "a delete goes on");
+        assert_eq!(leaving.at(end).stage, Stage::Leaving);
         let stopped = Sandbox { is_wanted: false, ..one };
         assert_eq!(stopped.clone().at(end), stopped, "the user was first");
     }

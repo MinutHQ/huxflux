@@ -18,6 +18,7 @@ pub(crate) fn hub() -> Hub {
     let migrations = [
         huxflux_access::MIGRATIONS,
         huxflux_machines::MIGRATIONS,
+        huxflux_files::MIGRATIONS,
         huxflux_policy::MIGRATIONS,
         huxflux_workspaces::MIGRATIONS,
     ];

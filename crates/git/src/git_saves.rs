@@ -20,6 +20,8 @@ use crate::{
 /// Larger new files are left out. They are rarely the user's work, and each copy would take their full size.
 const MAX_NEW_FILE: u64 = 100 * 1024 * 1024;
 
+const UNFINISHED: &str = "Unfinished work\n\nHuxflux saved this because the place where it was is gone.";
+
 pub(crate) async fn save(workspace: &Workspace, name: &str) -> Result<()> {
     if read(workspace, name).await?.is_some() {
         return Ok(());
@@ -50,6 +52,36 @@ pub(crate) async fn fill(workspace: &Workspace, from: &Workspace, tree: &str) ->
     let copier = Copier::open(workspace, "copy", Some(from)).await?;
     let now = copier.tree().await?;
     change(&workspace.folder, &copier, &now, tree).await
+}
+
+/// One commit with the files as they are now, and what had to be left out. The same files give the same commit, which is
+/// in no branch.
+pub(crate) async fn commit_as_it_is(workspace: &Workspace) -> Result<(String, Vec<String>)> {
+    let mut copier = Copier::open(workspace, "rescue", None).await?;
+    let (tree, left_out) = copier.tree_without().await?;
+    let head = commit_now(workspace).await?;
+    if copier.git(&["rev-parse", &format!("{head}^{{tree}}")], Vec::new()).await?.text() == tree {
+        return Ok((head, left_out));
+    }
+    let time = copier.git(&["show", "--no-patch", "--format=%ct +0000", &head], Vec::new()).await?.text();
+    for (name, value) in [
+        ("GIT_AUTHOR_NAME", "Huxflux"),
+        ("GIT_AUTHOR_EMAIL", "huxflux@localhost"),
+        ("GIT_AUTHOR_DATE", &time),
+        ("GIT_COMMITTER_NAME", "Huxflux"),
+        ("GIT_COMMITTER_EMAIL", "huxflux@localhost"),
+        ("GIT_COMMITTER_DATE", &time),
+    ] {
+        copier.variables.push((name, value.into()));
+    }
+    let made = copier.git(&["commit-tree", &tree, "-p", &head, "-m", UNFINISHED], Vec::new()).await?;
+    Ok((made.text(), left_out))
+}
+
+/// Lets other commands read what is only in the copies.
+pub(crate) fn with_copies(workspace: &Workspace) -> (&'static str, OsString) {
+    let objects = saves(workspace).join("objects");
+    ("GIT_ALTERNATE_OBJECT_DIRECTORIES", quoted(&objects.to_string_lossy()).into())
 }
 
 async fn change(folder: &Path, copier: &Copier<'_>, now: &str, then: &str) -> Result<()> {
@@ -115,8 +147,13 @@ impl<'a> Copier<'a> {
 
     /// The files as they are now.
     async fn tree(&self) -> Result<String> {
-        stage(self.folder, &self.variables, Some(MAX_NEW_FILE), COPY_FILES).await?;
-        Ok(self.git(&["write-tree"], Vec::new()).await?.text())
+        Ok(self.tree_without().await?.0)
+    }
+
+    /// With the names of those that had to be left out.
+    async fn tree_without(&self) -> Result<(String, Vec<String>)> {
+        let left_out = stage(self.folder, &self.variables, Some(MAX_NEW_FILE), COPY_FILES).await?;
+        Ok((self.git(&["write-tree"], Vec::new()).await?.text(), left_out))
     }
 }
 

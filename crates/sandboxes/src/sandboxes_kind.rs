@@ -112,7 +112,13 @@ pub trait Surroundings: Send + Sync {
     /// Where a runner elsewhere reaches this hub. Otherwise why it can't, and what the user can do.
     async fn door(&self) -> std::result::Result<Door, String>;
 
-    /// Brings unsaved work on this machine to where its repository came from. Fails if some of it stays behind.
+    /// Whether there is work on this machine that would be lost with it.
+    async fn has_unsaved(&self, machine: MachineId) -> Result<bool>;
+
+    /// Fails if `save_work` would, and changes nothing.
+    async fn can_save(&self, machine: MachineId) -> Result<()>;
+
+    /// Brings unsaved work on this machine to where the user finds it. Fails if any of it would be lost.
     async fn save_work(&self, machine: MachineId) -> Result<()>;
 }
 

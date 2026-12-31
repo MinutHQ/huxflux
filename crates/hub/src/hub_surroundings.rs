@@ -4,12 +4,14 @@ use huxflux_kernel::{Error, MachineId, Result, is_protected};
 use huxflux_remote::{Remote, way_to_hub};
 use huxflux_sandboxes::{Door, Surroundings};
 use huxflux_store::Store;
+use huxflux_workspaces::Rescue;
 use url::Url;
 
 #[derive(Clone)]
 pub(crate) struct Around {
     pub(crate) store: Store,
     pub(crate) remote: Remote,
+    pub(crate) rescue: Rescue,
     /// Without a relay.
     pub(crate) address: Option<Url>,
 }
@@ -35,7 +37,15 @@ impl Surroundings for Around {
         found.map_err(|error| error.message().to_owned())
     }
 
-    async fn save_work(&self, _: MachineId) -> Result<()> {
-        Err(Error::conflict("unsaved_work", "This hub can't save work from there yet."))
+    async fn has_unsaved(&self, machine: MachineId) -> Result<bool> {
+        self.rescue.has_unsaved(machine).await
+    }
+
+    async fn can_save(&self, machine: MachineId) -> Result<()> {
+        self.rescue.can_save(machine).await
+    }
+
+    async fn save_work(&self, machine: MachineId) -> Result<()> {
+        self.rescue.save(machine).await
     }
 }

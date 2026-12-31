@@ -5,8 +5,8 @@ use huxflux_protocol::{
     CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CollectFiles, CommitWork, CommittedWork, FIND_FILES,
     FindFiles, LEAVE_SCREEN, LIST_FOLDER, LIST_TERMINALS, ListTerminals, LiveAnswer, LiveQuestion,
     OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal,
-    ResizeTerminal, TAKE_SCREEN, TerminalPlace, USE_SCREEN, WATCH_SCREEN, WRITE_TERMINAL, WorkspacePath,
-    WorkspacePlace, WriteTerminal,
+    ResizeTerminal, SAVE_WORK, TAKE_SCREEN, TerminalPlace, USE_SCREEN, WATCH_SCREEN, WRITE_TERMINAL,
+    WorkspacePath, WorkspacePlace, WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -16,6 +16,7 @@ use crate::{
     runner_browse::{find, list, read},
     runner_collect::collect,
     runner_commands::{Runner, failure},
+    runner_rescue::save_work,
     runner_shots::send,
     runner_terminal::Job,
 };
@@ -66,6 +67,7 @@ impl Runner {
                 let place = self.tools.open(workspace).await?;
                 answer(pushed(place.system.publish(&place.workspace).await?)?)
             }
+            SAVE_WORK => answer(save_work(&self.tools, content(kind, data)?).await?),
             OPEN_TERMINAL => answer(terminals.open(content(kind, data)?).await?),
             LIST_TERMINALS => {
                 let ListTerminals { workspace } = content(kind, data)?;

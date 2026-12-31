@@ -54,6 +54,17 @@ struct State {
 }
 
 impl Pretend {
+    fn try_to(&self, what: &str) -> Result<()> {
+        let mut state = self.0.lock().unwrap();
+        state.asked.push(what.into());
+        state.unsaved.clone().map_or(Ok(()), |why| Err(Error::conflict("unsaved", why)))
+    }
+
+    /// Its files stay when it stops.
+    pub(crate) fn keep_files(&self) {
+        self.0.lock().unwrap().abilities.as_mut().unwrap().can.push(Ability::KeptFiles);
+    }
+
     pub(crate) fn asked(&self) -> Vec<String> {
         std::mem::take(&mut self.0.lock().unwrap().asked)
     }
@@ -166,13 +177,17 @@ impl Surroundings for Pretend {
         }
     }
 
+    async fn has_unsaved(&self, _: MachineId) -> Result<bool> {
+        self.0.lock().unwrap().asked.push("look".into());
+        Ok(self.0.lock().unwrap().unsaved.is_some())
+    }
+
+    async fn can_save(&self, _: MachineId) -> Result<()> {
+        self.try_to("try")
+    }
+
     async fn save_work(&self, _: MachineId) -> Result<()> {
-        let mut state = self.0.lock().unwrap();
-        state.asked.push("save".into());
-        match state.unsaved.clone() {
-            Some(why) => Err(Error::conflict("unsaved", why)),
-            None => Ok(()),
-        }
+        self.try_to("save")
     }
 }
 

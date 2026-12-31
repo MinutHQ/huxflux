@@ -3,8 +3,8 @@ use std::{collections::VecDeque, sync::Arc, time::Duration};
 use huxflux_kernel::{CommandId, MachineId, SpoolId};
 use huxflux_machines::{Channel, Listener, Live, Timing, serve_runner};
 use huxflux_protocol::{
-    COMMAND_DONE, COMMAND_FAILED, Failure, Hello, HubMessage, PROTOCOL_VERSION, RunnerCommand, RunnerEvent,
-    RunnerMessage,
+    COMMAND_DONE, COMMAND_FAILED, Failure, Hello, HubMessage, LiveAnswer, LiveQuestion, PROTOCOL_VERSION,
+    RunnerCommand, RunnerEvent, RunnerMessage,
 };
 use huxflux_store::Store;
 use huxflux_web::Web;
@@ -68,6 +68,17 @@ impl Runner {
     async fn hear(&mut self) -> HubMessage {
         let message = timeout(Duration::from_secs(5), self.link.receiver.recv()).await;
         message.expect("the hub should say something").expect("the hub closed the connection")
+    }
+
+    /// Waits for the next question of the hub and answers it.
+    pub async fn answer(&mut self, content: &impl Serialize) -> LiveQuestion {
+        loop {
+            let HubMessage::Ask(question) = self.hear().await else { continue };
+            let data = serde_json::to_value(content).unwrap();
+            let answer = LiveAnswer { id: question.id, data, failure: None };
+            self.link.sender.send(RunnerMessage::Answer(answer)).await.unwrap();
+            return question;
+        }
     }
 
     /// The next command, which must be of this kind.

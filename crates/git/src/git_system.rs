@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{
     AgentAccess, Beginning, Capability, Change, CurrentLine, Description, Merge, Merged, NewWorkspace,
-    Published, Revision, State, VersionControl, Workspace,
+    Published, Rescued, Revision, State, Unsaved, VersionControl, Workspace,
 };
 use tokio::fs;
 
@@ -20,6 +20,7 @@ use crate::{
     git_merge::merge,
     git_names::{free_line, rename_line},
     git_published::{beginning, other_folders, published, published_files},
+    git_rescue::{pack, rescue, unsaved},
     git_saves::{restore, save},
     git_send::{commit, push},
     git_workspace::{copy, create, remove, since_s, state, use_folder},
@@ -129,6 +130,21 @@ impl VersionControl for Git {
     async fn save(&self, workspace: &Workspace, name: &str) -> Result<()> {
         self.check(workspace).await?;
         save(workspace, name).await
+    }
+
+    async fn unsaved(&self, workspace: &Workspace) -> Result<Unsaved> {
+        self.check(workspace).await?;
+        unsaved(workspace).await
+    }
+
+    async fn rescue(&self, workspace: &Workspace, unsaved: &Unsaved, only_try: bool) -> Result<Rescued> {
+        self.check(workspace).await?;
+        rescue(workspace, unsaved, only_try).await
+    }
+
+    async fn pack(&self, workspace: &Workspace, unsaved: &Unsaved, file: &Path) -> Result<&'static str> {
+        self.check(workspace).await?;
+        pack(workspace, unsaved, file).await
     }
 
     async fn restore(&self, workspace: &Workspace, saved: &str, keep_as: &str) -> Result<()> {

@@ -9,7 +9,8 @@ use huxflux_store::{NewEvent, Store, Tx};
 use rusqlite::Connection;
 
 use crate::{
-    sandboxes_kind::{Blueprint, Door, SandboxKind, Surroundings, WayHome},
+    sandboxes_kind::{Blueprint, Door, Found, SandboxKind, Surroundings, WayHome},
+    sandboxes_leave::Work,
     sandboxes_model::{MINUTE, Sandbox, Stage},
     sandboxes_queries::{blueprint, sandboxes, save},
     sandboxes_steps::{Applied, Failed, Run, Step, Wanted, steps},
@@ -24,6 +25,9 @@ pub(crate) struct Settling {
     store: Store,
     kind: Arc<dyn SandboxKind>,
     around: Arc<dyn Surroundings>,
+    work: Work,
+    /// Those whose work can be saved at this end.
+    safe: BTreeMap<SandboxId, Option<i64>>,
     applied: BTreeMap<SandboxId, Applied>,
     failed: Failed,
 }
@@ -73,7 +77,9 @@ pub(crate) async fn report_unknown(store: &Store, kinds: &[Arc<dyn SandboxKind>]
 
 impl Settling {
     pub(crate) fn new(store: Store, kind: Arc<dyn SandboxKind>, around: Arc<dyn Surroundings>) -> Self {
-        Self { store, kind, around, applied: BTreeMap::new(), failed: Failed::default() }
+        let work = Work { store: store.clone(), around: Arc::clone(&around) };
+        let (safe, applied) = (BTreeMap::new(), BTreeMap::new());
+        Self { store, kind, around, work, safe, applied, failed: Failed::default() }
     }
 
     /// Because the user changed something.
@@ -97,6 +103,7 @@ impl Settling {
                 return Ok(has_any);
             }
         };
+        let mine = if self.look_at_work(&mine, &found).await? { self.known().await? } else { mine };
         let wanted = mine.iter().map(|known| (known.one.id, known.wanted())).collect();
         let steps = steps(&wanted, &found, &self.applied, self.now());
         for id in steps.keys().filter(|id| !wanted.contains_key(id)) {
@@ -117,6 +124,24 @@ impl Settling {
             report(&self.store, one, seen, there.and_then(|found| found.since_ms)).await?;
         }
         Ok(has_any)
+    }
+
+    /// Returns whether one was let go.
+    async fn look_at_work(&mut self, mine: &[Known], found: &[Found]) -> Result<bool> {
+        let mut has_changed = false;
+        for Known { one, .. } in mine {
+            let is_running = found.iter().any(|found| found.id == one.id && found.is_running);
+            if one.stage == Stage::Leaving {
+                self.work.leave(one, is_running).await?;
+                has_changed = true;
+            }
+            let is_checked = self.safe.get(&one.id) == Some(&one.ends_at_ms);
+            let ends = one.stage == Stage::Ending && !self.kind.abilities().can(Ability::KeptFiles);
+            if ends && is_running && !is_checked && self.work.check(one).await? {
+                self.safe.insert(one.id, one.ends_at_ms);
+            }
+        }
+        Ok(has_changed)
     }
 
     fn now(&self) -> i64 {
@@ -273,22 +298,25 @@ impl Settling {
     }
 
     async fn stop(&self, one: Sandbox, why: Option<String>) -> Seen {
-        if !self.kind.abilities().can(Ability::KeptFiles)
-            && let Err(error) = self.around.save_work(one.machine).await
-        {
+        let is_ready = if self.kind.abilities().can(Ability::KeptFiles) {
+            self.work.look(&one).await
+        } else {
+            self.work.save(&one).await
+        };
+        if let Err(error) = is_ready {
             // It ends by itself at the end of its time, so waiting can't cost more than the user allowed.
             let is_early = one.stage != Stage::Over
                 && one.ends_at_ms.is_none_or(|end| self.now() < end)
                 && why.is_none();
             if is_early {
                 let text = format!(
-                    "It still runs, because its work could not be saved: {} Push the work, or delete the \
-                     sandbox.",
+                    "It still runs, because its work could not be saved: {} Save the work, or delete the \
+                     sandbox with it.",
                     error.message()
                 );
                 return Seen::new(true, Some(text));
             }
-            tracing::warn!("a sandbox ends with unsaved work: {error}");
+            self.work.lose(&one, &error).await.ok();
         }
         let stopped = self.kind.stop(one.id).await;
         Seen::new(stopped.is_err(), stopped.err().map(|error| error.message().to_owned()).or(why))
@@ -313,8 +341,8 @@ fn allow(
     let Some(one) = current.filter(|one| one.is_wanted && one.ends_at_ms == seen.ends_at_ms) else {
         return Ok(None);
     };
-    let one = one.with_end(now);
-    if one.ends_at_ms != seen.ends_at_ms {
+    let one = Sandbox { is_saved: false, ..one.with_end(now) };
+    if one != *seen {
         save(tx, "sandbox.checked", None, &one)?;
     }
     let ends_at_ms = one.ends_at_ms;

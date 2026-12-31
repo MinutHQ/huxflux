@@ -51,6 +51,11 @@ impl Files {
         Ok(files)
     }
 
+    /// The most bytes that one file may have.
+    pub fn largest(&self) -> u64 {
+        self.limits.max_file
+    }
+
     fn unfinished(&self) -> PathBuf {
         self.folder.join("unfinished")
     }

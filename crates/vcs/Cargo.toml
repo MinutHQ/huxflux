@@ -12,10 +12,12 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
+flate2 = "1"
 huxflux-kernel.workspace = true
 huxflux-protocol.workspace = true
 serde.workspace = true
 similar.workspace = true
+tar = { version = "0.4", default-features = false }
 tokio = { workspace = true, features = ["fs"] }
 
 [dev-dependencies]

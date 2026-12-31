@@ -2,7 +2,7 @@ use huxflux_testkit::{
     version_control::{Place, write},
     version_control_suite,
 };
-use huxflux_vcs::{NewWorkspace, PlainFolder, VersionControl};
+use huxflux_vcs::{NewWorkspace, PlainFolder, Unsaved, VersionControl};
 use tokio::fs;
 
 async fn place() -> Place<PlainFolder> {
@@ -46,4 +46,26 @@ async fn links_are_kept_and_not_followed() {
     let workspace = place.create("a").await;
     assert_eq!(fs::read_link(workspace.folder.join("root")).await.unwrap().to_str(), Some("/"));
     assert_eq!(place.changes(&workspace).await, []);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn unsaved_work_fits_in_a_file() {
+    let place = place().await;
+    fs::symlink("/", place.repository.join("root")).await.unwrap();
+    let workspace = place.create("a").await;
+    assert_eq!(place.system.unsaved(&workspace).await.unwrap(), Unsaved::default());
+    write(&workspace.folder, "deep/new.txt", "1").await;
+    let found = place.system.unsaved(&workspace).await.unwrap();
+    assert_eq!(found, place.system.unsaved(&workspace).await.unwrap(), "the same work has the same name");
+    write(&workspace.folder, "deep/new.txt", "2").await;
+    assert_ne!(found, place.system.unsaved(&workspace).await.unwrap());
+
+    let file = place.repository.with_file_name("work.tar.gz");
+    assert_eq!(place.system.pack(&workspace, &found, &file).await.unwrap(), "tar.gz");
+    let content = fs::read(&file).await.unwrap();
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(content.as_slice()));
+    let names = archive.entries().unwrap().map(|one| one.unwrap().path().unwrap().display().to_string());
+    let names: Vec<_> = names.collect();
+    assert!(["deep/new.txt", "root"].iter().all(|name| names.iter().any(|known| known == name)), "{names:?}");
 }

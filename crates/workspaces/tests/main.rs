@@ -6,6 +6,7 @@ mod add_repository;
 mod adopt_workspace;
 mod begin_workspace;
 mod create_workspace;
+mod keep_saved_work;
 mod merge_work;
 mod plan_workspace;
 mod published;

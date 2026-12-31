@@ -7,6 +7,7 @@ mod merge;
 mod names;
 mod nested;
 mod published;
+mod rescue;
 mod saves;
 mod send;
 mod support;

@@ -1,6 +1,6 @@
 use huxflux_kernel::{Error, MachineId, ProjectId, RepositoryId, Result, WorkspaceId};
 
-use huxflux_protocol::{CopyFiles, Failure};
+use huxflux_protocol::{CopyFiles, Failure, SavedPlace};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -95,6 +95,16 @@ pub struct Work {
     /// Every line it was on, oldest first. Includes those of other folders that the agent made.
     pub lines: Vec<String>,
     pub published: Vec<Publication>,
+    /// Unfinished work that Huxflux saved before a machine went away, newest first.
+    pub saved: Vec<SavedCopy>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct SavedCopy {
+    /// Names of the commits, or another name for work without version control.
+    pub pieces: Vec<String>,
+    pub place: SavedPlace,
+    pub at_ms: i64,
 }
 
 /// Work that was sent to a line at an address, such as by a push.

@@ -6,6 +6,7 @@ use crate::{
     workspaces_earlier_store, workspaces_lines_store,
     workspaces_merges::Merge,
     workspaces_model::{ProjectLine, Repository, Work, Workspace, check_folder},
+    workspaces_saved_store,
     workspaces_setup::{Setup, SetupScript, SetupState},
     workspaces_setup_store, workspaces_store,
 };
@@ -32,6 +33,12 @@ pub fn workspaces(connection: &Connection) -> Result<Vec<Workspace>> {
     workspaces_store::workspaces(connection)
 }
 
+/// Those with a folder on this machine that can hold work.
+pub fn workspaces_on(connection: &Connection, machine: MachineId) -> Result<Vec<Workspace>> {
+    let all = workspaces_store::workspaces(connection)?;
+    Ok(all.into_iter().filter(|one| one.machine == machine && one.folder.is_some()).collect())
+}
+
 pub fn workspace(connection: &Connection, id: WorkspaceId) -> Result<Option<Workspace>> {
     workspaces_store::workspace(connection, id)
 }
@@ -44,7 +51,8 @@ pub fn shown_workspaces(connection: &Connection) -> Result<Vec<WorkspaceId>> {
 /// Also known after the workspace was removed.
 pub fn work_in(connection: &Connection, id: WorkspaceId) -> Result<Work> {
     let lines = workspaces_store::lines(connection, id)?;
-    Ok(Work { lines, published: workspaces_store::published(connection, id)? })
+    let published = workspaces_store::published(connection, id)?;
+    Ok(Work { lines, published, saved: workspaces_saved_store::saved(connection, id)? })
 }
 
 /// As last reported. Empty and without `read_at_ms` if nobody looked at it yet.

@@ -70,21 +70,26 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 
 - All requests to `api` have `Authorization: Bearer …`. HTTPS is required, except for `localhost`.
 - **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. The scopes are `artifacts:read`, `artifacts:comment` and `artifacts:write`.
-- **`token`:** the person makes a token in the server's own settings and pastes it into the client.
+- **`token`:** the person makes a token in the server's own settings and pastes it into the client. Like a sign-in, it stands for this one person and never for a whole system.
+- `GET /me` returns whom the client acts for: `{ "id", "name", "avatar" }`. The client shows this, so nobody connects the wrong account unnoticed.
 - `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect there.
 
 ## 3. Access
+
+**The home answers for one person: the one who signed in.** It works out what they may do from its own roles, teams and shares, each time it is asked. So a change there counts from the next request on, and nobody has to describe roles to another system.
+
+A client **must** ask again before it shows a copy that it keeps, if it can reach the home. If the person has lost access, it deletes the copy. Versions that were made on the client's side are its own and stay.
 
 **Seeing something doesn't mean that one's agents may see it.** Every request says for whom it is, with `Open-Artifacts-For: person` or `Open-Artifacts-For: agent`. Without it, a server **must** treat the request as one for an agent.
 
 | | The person | Their agents |
 |---|---|---|
-| **Pushed by this client** | Can read and change it | Can read and change it, if the client lets them |
+| **Pushed by this client** | Starts with reading and changing it | The same, if the client lets them |
 | **Made elsewhere** | What the home gives them, which may be nothing | Nothing, until someone gives it to them |
 
 - **Two sides have to agree for an agent.** The home says whether agents of this person may have it, in `access.agents`. The client says which of its agents get it. Either can say no.
 - **For an artifact made elsewhere,** `access.agents` **must** start as `[]`. Whoever manages it at its home can change that.
-- **Whoever pushed an artifact keeps access to it,** until it is deleted or the connection ends. The home can't quietly take it away: it says `gone` instead of `not_found`.
+- **Whoever pushed an artifact keeps their own copy** of what they pushed. At the home, their access follows its roles like that of everyone else.
 - A client **must not** give an agent something that it got with a request for the person, also not as a copy, a preview or a comment.
 - **What this can't do:** a home can't check whether a request is honestly marked. It trusts the client that the person connected, as it trusts the person not to copy the text to an agent.
 

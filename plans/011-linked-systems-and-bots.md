@@ -1,0 +1,62 @@
+# Linked systems and bots in chats
+
+Another agent system can have many people with roles, and bots that work for them, such as one that looks after a person's email and tasks. Its user also uses Huxflux. **A proposal.** Today, such a system can give work to a hub over MCP and A2A with a key. It shows up under the name of the key.
+
+## Linking a person
+
+The user signs in to the other system once, from Huxflux. This link says: *this hub belongs to this person over there*. Everything else follows from it.
+
+```
+ Huxflux hub (one user)  ◀── linked by signing in ──▶  that person's account
+   shows their artifacts ───────────────────────────▶  roles decide what it returns
+   workers and chats     ◀───────────────────────────  that person's bots
+```
+
+- **OAuth 2.1, as for MCP.** The hub acts for this person only, never for the whole system.
+- **The same step gives the other system its key for the hub,** so the user doesn't have to copy one. The user sees both directions before agreeing: what Huxflux may see there, and what the bots may do here.
+- **Roles stay in the other system.** It answers each request with what this person may do now. If a role changes there, the next request already follows it. Huxflux has no copy of roles or groups.
+- **Artifacts use the same link,** see [Open Artifacts](../crates/openartifacts/SPEC.md#3-access).
+- **Either side can end it,** and both directions end at once.
+
+## Bots
+
+A link can have several bots. Each is a participant with its own name and picture, not one key for all.
+
+| What | How |
+|---|---|
+| **Who it is** | Its A2A agent card: `name`, `description`, `iconUrl`, and the address to reach it |
+| **Who wrote a message** | A small A2A extension: the ID of the bot, and the person it acts for |
+| **What it may do** | The rights that outside agents already have, set for each bot: repositories, machines, projects, answers |
+
+- **The other system vouches for its bots.** The hub accepts a bot only if the link's system lists it.
+- **A bot can't look like the user, a worker or Huxflux.** Apps always show that it is a bot, and from which system.
+- **The hub gets the picture once, checks it and keeps it.** Apps never load it from the other system, which would tell it when and where someone looks.
+
+## In a chat
+
+- **A bot writes under its own name:** it starts a worker, adds to the work, or asks the worker something it can't answer itself.
+- **Tagging decides who a message is for.**
+
+| Message | Goes to |
+|---|---|
+| Without a tag | The worker, as today |
+| `@bot` | That bot, over A2A. Its answer appears in the chat. |
+| `@you`, by a bot or worker | The user: in "Needs you", with a notification |
+| `@worker` and `@bot` | Both |
+
+- **A tag is saved as an ID,** not as text, so two bots with the same name are never confused.
+- **A bot sees what it wrote, what it is tagged in, and the results of its own work.** It doesn't get the rest of the chat unless the user shares it.
+- **The worker isn't told about messages for others.** This saves tokens. Tag it too if it should know.
+- **A question from a worker goes to the bot that gave the work, if the user allows this bot to answer.** If the bot doesn't know, it tags the user. Permissions always go to the user, unless the user has allowed this bot to give them.
+- **What a bot writes is never the user's word.** The worker is told who wrote it.
+- **No endless talks.** After ten messages between a bot and a worker without the user or finished work, the hub stops and asks the user.
+- **The user can mute a bot** in one chat or everywhere. It can't write then, and work that it started goes on.
+
+## What is needed
+
+1. Bots as participants, and an author for each message in the API.
+2. Tags in the API, and routing by tag.
+3. The hub as a client of A2A, to reach a bot. Today it only answers calls. The hub starts the connection, so it works on a laptop. To be reached while it runs, it has its own address at the relay.
+4. Linking by signing in.
+
+The extension for the sender and tags is written down like Open Artifacts, so any agent system can use it.

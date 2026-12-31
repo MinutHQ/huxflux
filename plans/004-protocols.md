@@ -246,6 +246,16 @@ The hub implements A2A 1.0 as both server and client, using its HTTP and JSON fo
 - The caller can follow a stream of updates or be notified at an address it registered. The hub sends only to addresses on that connection's approved list.
 - Repeated messages with the same message ID are carried out once.
 
+The server side is built, like MCP with Tasks and Events for outside agents ([connections](../crates/connections)). Webhooks for MCP Events, triggers and our agents as clients are not.
+
+### Reaching a hub at home
+
+An outside agent needs an address that it can open. The relay carries only the encrypted connections of our own apps, and has to stay unable to read anything.
+
+- **Now:** the user puts the hub behind an HTTPS address of their own and lets through only `/mcp`, `/a2a` and the agent card ([guide](../crates/connections/GUIDE.md)).
+- **Proposal, not decided:** a small connector for Node that the other system runs beside its agents. It uses the encrypted connection of `packages/relay-client` with a key of a connection instead of an app, and offers `/mcp` and `/a2a` on its own computer. Then the hub opens no port, and the relay still reads nothing. The hub has to accept such keys over the relay first, for these paths only.
+- **Not:** a relay that ends the encryption for outside agents. It could read their work and use their keys.
+
 ### Trust
 
 - **Each outside agent is a connection the user approves,** with its own token, policy, budget and list of repositories. It can be revoked on its own.

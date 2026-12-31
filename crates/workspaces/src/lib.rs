@@ -50,8 +50,8 @@ pub use workspaces_model::{
     EarlierWork, NewWorkspace, ProjectLine, Publication, Repository, Work, Workspace, WorkspaceState,
 };
 pub use workspaces_queries::{
-    changed_files, merges, project_line, project_lines, repositories, repository_in, setup, setup_script,
-    shown_workspaces, waits_for_setup, work_in, workspace, workspaces,
+    changed_files, folder_is_used, merges, project_line, project_lines, repositories, repository_in, setup,
+    setup_script, shown_workspaces, waits_for_setup, work_in, workspace, workspaces,
 };
 pub use workspaces_reactions::react;
 pub use workspaces_setup::{Setup, SetupScript, SetupState};

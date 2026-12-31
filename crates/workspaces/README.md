@@ -22,7 +22,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `setup`, `waits_for_setup` | How it did, and whether messages wait for it |
 | `Viewers` | Which workspaces apps show. Machines watch files only for those. |
 | `react` | Handles what a runner says. A feature further right calls it and learns whether the state changed. |
-| `repositories`, `repository_in`, `workspace` | Reads |
+| `repositories`, `repository_in`, `folder_is_used`, `workspace` | Reads |
 | `shown_workspaces` | Those that an app shows now |
 | `work_in` | Every line the work was on, and everything that was published from it |
 

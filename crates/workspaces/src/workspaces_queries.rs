@@ -14,6 +14,11 @@ pub fn repositories(connection: &Connection) -> Result<Vec<Repository>> {
     workspaces_store::repositories(connection)
 }
 
+/// Whether a worker is in this folder of the user.
+pub fn folder_is_used(connection: &Connection, machine: MachineId, folder: &str) -> Result<bool> {
+    workspaces_store::folder_is_used(connection, machine, check_folder(folder)?)
+}
+
 pub fn repository_in(
     connection: &Connection,
     machine: MachineId,

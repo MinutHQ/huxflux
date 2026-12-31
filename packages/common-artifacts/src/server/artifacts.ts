@@ -1,0 +1,74 @@
+import type { SealedManifest } from "../format/manifest.ts"
+import { Gate, type Artifact } from "./gate.ts"
+import type { ArtifactHost } from "./host.ts"
+import type { Caller, Viewer } from "./people.ts"
+import { publish, type Publication } from "./publish.ts"
+import { Publishing, type NewArtifact, type NextVersion, type Saved } from "./publishing.ts"
+import { Reading, type OpenFile } from "./reading.ts"
+import type { Page, PageRequest, Space, VersionRow } from "./store.ts"
+import { Trash } from "./trash.ts"
+import { Uploads, type FileToSend } from "./uploads.ts"
+
+/**
+ * What your own code calls, for your app and for the tools of your agents. Each one checks access first, and throws an
+ * `ArtifactError` for a refusal. All IDs are your own.
+ */
+export interface Artifacts<Context = unknown> {
+  listSpaces(caller: Caller<Context>, page?: Partial<PageRequest>): Promise<Page<Space>>
+  /** The most recently changed first. */
+  list(caller: Caller<Context>, page?: Partial<PageRequest> & { space?: string }): Promise<Page<Artifact>>
+  get(viewer: Viewer<Context>, artifactId: string): Promise<Artifact>
+  /** The newest first. */
+  listVersions(viewer: Viewer<Context>, artifactId: string, page?: Partial<PageRequest>): Promise<Page<VersionRow>>
+  readVersion(viewer: Viewer<Context>, artifactId: string, versionId: string): Promise<SealedManifest>
+  /** A file of any version of this artifact. */
+  openFile(viewer: Viewer<Context>, artifactId: string, sha256: string): Promise<OpenFile>
+
+  /** Everything for a new artifact or version in one call. */
+  publish(caller: Caller<Context>, publication: Publication): Promise<Saved>
+  /** Which files have to be sent before `create` or `addVersion`. */
+  missing(caller: Caller<Context>, spaceId: string, sha256: string[]): Promise<string[]>
+  upload(
+    caller: Caller<Context>,
+    spaceId: string,
+    file: FileToSend,
+    content: ReadableStream<Uint8Array>,
+  ): Promise<void>
+  create(caller: Caller<Context>, input: NewArtifact): Promise<Saved>
+  addVersion(caller: Caller<Context>, input: NextVersion): Promise<Saved>
+
+  /** Erases a version that should never have been published. The current one can't be deleted. */
+  deleteVersion(caller: Caller<Context>, artifactId: string, versionId: string): Promise<void>
+  /** Deleting it again is a success. */
+  deleteArtifact(caller: Caller<Context>, artifactId: string): Promise<void>
+
+  /**
+   * Deletes files that nothing has used for a day, and forgets artifacts that were deleted 30 days ago. Call it on a
+   * schedule, such as every hour.
+   */
+  cleanUp(): Promise<{ deletedFiles: number }>
+}
+
+export function createArtifacts<Context = unknown>(host: ArtifactHost<Context>): Artifacts<Context> {
+  const gate = new Gate(host)
+  const trash = new Trash(host)
+  const reading = new Reading(host, gate)
+  const uploads = new Uploads(host, gate, trash)
+  const publishing = new Publishing(host, gate, trash)
+  return {
+    listSpaces: (caller, page) => reading.listSpaces(caller, page),
+    list: (caller, page) => reading.list(caller, page),
+    get: (viewer, id) => reading.get(viewer, id),
+    listVersions: (viewer, id, page) => reading.listVersions(viewer, id, page),
+    readVersion: (viewer, id, version) => reading.readVersion(viewer, id, version),
+    openFile: (viewer, id, sha256) => reading.openFile(viewer, id, sha256),
+    publish: (caller, publication) => publish({ host, gate, uploads, publishing }, caller, publication),
+    missing: (caller, space, sha256) => uploads.missing(caller, space, sha256),
+    upload: (caller, space, file, content) => uploads.upload(caller, space, file, content),
+    create: (caller, input) => publishing.create(caller, input),
+    addVersion: (caller, input) => publishing.add(caller, input),
+    deleteVersion: (caller, id, version) => publishing.deleteVersion(caller, id, version),
+    deleteArtifact: (caller, id) => publishing.deleteArtifact(caller, id),
+    cleanUp: () => trash.cleanUp(),
+  }
+}

@@ -1,12 +1,8 @@
 import type { Manifest, PackedFile } from "../format/manifest.ts"
+import { partOf, type FilePart } from "../range.ts"
 import { contentType, fileHeaders, type Place } from "./headers.ts"
 import { withInserted } from "./inserted.ts"
 import { reporter } from "./scripts.ts"
-
-export interface FilePart {
-  offset: number
-  length: number
-}
 
 export interface PageFileOptions extends Place {
   manifest: Pick<Manifest, "files">
@@ -57,18 +53,4 @@ function decoded(path: string): string | null {
   } catch {
     return null
   }
-}
-
-/** `null` for the whole file, which is also a right answer to several parts at once. */
-function partOf(range: string | null, size: number): FilePart | "outside" | null {
-  const [, from = "", to = ""] = /^bytes=(\d*)-(\d*)$/i.exec(range ?? "") ?? []
-  if (from === "" && to === "") return null
-  if (from === "") {
-    const length = Math.min(Number(to), size)
-    return length === 0 ? "outside" : { offset: size - length, length }
-  }
-  const offset = Number(from)
-  const last = to === "" ? size - 1 : Math.min(Number(to), size - 1)
-  if (to !== "" && Number(to) < offset) return null
-  return offset >= size ? "outside" : { offset, length: last - offset + 1 }
 }

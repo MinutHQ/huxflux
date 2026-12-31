@@ -114,7 +114,7 @@ async fn paired_address(computer: &Computer) -> std::net::SocketAddr {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn one_command_keeps_everything_running() {
-    let mut computer = Computer::new().await;
+    let mut computer = Computer::untouched("").await;
     // The hub chooses a port, and must keep it when it is started again.
     let parent = computer.command(&["--listen", "127.0.0.1:0"]).spawn().unwrap();
     computer.address = paired_address(&computer).await;

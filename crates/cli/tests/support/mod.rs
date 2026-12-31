@@ -7,9 +7,11 @@ use std::{
     time::Duration,
 };
 
+use huxflux_hub::{Hub, Limits, Settings};
 use huxflux_testkit::{
-    Client, Port,
+    Client, Port, copy_kept,
     fake_agent::{ARGUMENTS, SWITCH},
+    keep,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -36,6 +38,20 @@ impl Computer {
 
     /// With an agent that has these quirks.
     pub(crate) async fn with(quirks: &str) -> Self {
+        let computer = Self::untouched(quirks).await;
+        let folder = computer.home.path().join("hub");
+        tokio::fs::create_dir(&folder).await.unwrap();
+        let database = folder.join("hub.db");
+        if !copy_kept("hub", &database) {
+            let listen = SocketAddr::from(([127, 0, 0, 1], 0));
+            drop(Hub::open(Settings { home: folder, listen, files: Limits::default() }).await.unwrap());
+            keep("hub", &database);
+        }
+        computer
+    }
+
+    /// Where the hub never ran, so its first start takes longer.
+    pub(crate) async fn untouched(quirks: &str) -> Self {
         let home = TempDir::new().unwrap();
         let fake = json!({
             "name": "fake", "title": "Fake", "arguments": ARGUMENTS, "environment": { SWITCH: quirks },

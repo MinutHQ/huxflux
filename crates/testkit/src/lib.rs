@@ -9,6 +9,7 @@
 
 mod api_client;
 mod certificate_issuer;
+mod database;
 mod fake_abilities;
 pub mod fake_agent;
 mod fake_prompt;
@@ -27,6 +28,7 @@ mod web_addresses;
 
 pub use api_client::{Client, Events, Frame};
 pub use certificate_issuer::CertificateIssuer;
+pub use database::{copy_kept, keep, new_store};
 pub use hub::{Hub, hub, hub_with_clock, hub_with_files};
 pub use identity_provider::{Browser, IdentityProvider, RELAY_ID, RELAY_SECRET};
 pub use knock::Knock;

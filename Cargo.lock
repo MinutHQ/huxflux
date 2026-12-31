@@ -1397,6 +1397,7 @@ dependencies = [
  "huxflux-policy",
  "huxflux-protocol",
  "huxflux-store",
+ "huxflux-testkit",
  "huxflux-web",
  "jiff",
  "rusqlite",

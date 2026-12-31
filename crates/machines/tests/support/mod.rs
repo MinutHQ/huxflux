@@ -7,7 +7,7 @@ use huxflux_machines::{
 };
 use huxflux_policy::Caller;
 use huxflux_protocol::{Hello, HubMessage, PROTOCOL_VERSION, RunnerEvent, RunnerMessage};
-use huxflux_store::{Migration, Replay, Store, Tx};
+use huxflux_store::{Clock, Migration, Replay, Store, Tx};
 use huxflux_web::Web;
 use tempfile::TempDir;
 use tokio::{sync::mpsc, task::JoinHandle, time::timeout};
@@ -47,7 +47,12 @@ pub(crate) fn hub() -> Hub {
 
 pub(crate) fn hub_in(directory: &Path) -> Hub {
     let migrations = [huxflux_access::MIGRATIONS, MIGRATIONS, &[SEEN]].concat();
-    let (store, service) = Store::open(&directory.join("hub.db"), &migrations).unwrap();
+    let path = directory.join("hub.db");
+    let (store, service) = if path.exists() {
+        Store::open(&path, &migrations).unwrap()
+    } else {
+        huxflux_testkit::new_store(&path, &migrations, Clock::default())
+    };
     let stop = CancellationToken::new();
     let stopped = stop.clone().cancelled_owned();
     tokio::spawn(Supervisor::new(Duration::from_secs(5)).with(service).run(stopped));

@@ -9,7 +9,7 @@ use huxflux_store::{Clock, Migration, Replay, Store, Tx};
 use rusqlite::Connection;
 use tempfile::TempDir;
 
-use crate::Runner;
+use crate::{Runner, new_store};
 
 pub struct Hub {
     pub store: Store,
@@ -35,8 +35,7 @@ pub fn hub_with_clock<L: Listener>(
 ) -> Hub {
     let directory = TempDir::new().unwrap();
     let files = Files::open(&directory.path().join("files"), Limits::default()).unwrap();
-    let (store, service) =
-        Store::open_with_clock(&directory.path().join("hub.db"), &migrations.concat(), clock).unwrap();
+    let (store, service) = new_store(&directory.path().join("hub.db"), &migrations.concat(), clock);
     tokio::spawn(Supervisor::new(Duration::from_secs(5)).with(service).run(std::future::pending()));
     Hub { store, live: Live::default(), listener: Arc::new(listener(&files)), files, _directory: directory }
 }

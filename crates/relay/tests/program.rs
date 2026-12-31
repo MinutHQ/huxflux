@@ -3,7 +3,7 @@
 use std::process::Stdio;
 
 use huxflux_kernel::hash_secret;
-use huxflux_testkit::{Browser, IdentityProvider, RELAY_ID, RELAY_SECRET};
+use huxflux_testkit::{Browser, IdentityProvider, Port, RELAY_ID, RELAY_SECRET};
 use huxflux_tunnel::{Session, bytes, dial, dial_as_hub, sign_in};
 use reqwest::Client;
 use tempfile::TempDir;
@@ -82,8 +82,8 @@ async fn it_starts_only_when_it_is_clear_who_may_use_it() {
 #[tokio::test]
 async fn a_hub_and_an_app_of_one_person_meet_and_it_stops_cleanly() {
     let (provider, folder) = (IdentityProvider::start().await, TempDir::new().unwrap());
-    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    let (url, listen) = (format!("http://{free}"), free.to_string());
+    let port = Port::hold();
+    let (url, listen) = (format!("http://{}", port.address), port.address.to_string());
     let mut command = program(&["--issuer", &provider.issuer, "--client-id", RELAY_ID, "--url", &url]);
     let file = folder.path().join("relay.db");
     command.env("HUXFLUX_RELAY_CLIENT_SECRET", RELAY_SECRET).env("HUXFLUX_RELAY_FILE", &file);

@@ -1,8 +1,8 @@
 use std::{path::Path, process::Stdio};
 
+use huxflux_testkit::Port;
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
-    net::TcpListener,
     process::Command,
     time::timeout,
 };
@@ -21,7 +21,8 @@ fn program(folder: &Path, port: u16) -> Command {
 async fn the_real_program_passes_messages_on() {
     let mut world = World::start().await;
     // Its own address is part of what hubs sign, so the port has to be known before.
-    let port = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+    let held = Port::hold();
+    let port = held.address.port();
     let mut command = program(world.folder.path(), port);
     let mut running = command.env("HUXFLUX_PUSH_SECRET", SECRET).spawn().unwrap();
     let mut lines = BufReader::new(running.stderr.take().unwrap()).lines();

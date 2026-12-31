@@ -8,7 +8,7 @@ use std::{
 };
 
 use huxflux_testkit::{
-    Client,
+    Client, Port,
     fake_agent::{ARGUMENTS, SWITCH},
 };
 use serde_json::{Value, json};
@@ -25,6 +25,8 @@ pub(crate) const SOON: Duration = Duration::from_secs(25);
 pub(crate) struct Computer {
     pub(crate) home: TempDir,
     pub(crate) address: SocketAddr,
+    /// The hub needs the same one again after a restart.
+    pub(crate) _port: Port,
 }
 
 impl Computer {
@@ -40,9 +42,8 @@ impl Computer {
             "program": std::env::current_exe().unwrap(), "needs": {},
         });
         write_settings(home.path(), &json!({ "harnesses": [fake] })).await;
-        // Free a moment ago, and the hub needs the same one again after a restart.
-        let address = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-        Self { home, address }
+        let port = Port::hold();
+        Self { home, address: port.address, _port: port }
     }
 
     pub(crate) fn command(&self, arguments: &[&str]) -> Command {

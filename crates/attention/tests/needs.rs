@@ -295,3 +295,24 @@ async fn a_sandbox_that_ends_can_get_more_time() {
     risk("").await;
     assert_eq!(stage("over").await, []);
 }
+
+#[tokio::test]
+async fn a_sandbox_that_the_hub_does_not_know_waits_for_the_user() {
+    let world = World::new().await;
+    let id = huxflux_kernel::SandboxId::generate();
+    let found = async |fate: &'static str, problem: &'static str| {
+        let sql = "INSERT OR REPLACE INTO sandboxes_unknown (id, kind, fate, is_there, is_running, problem)
+             VALUES (?1, 'far', ?2, 1, 1, nullif(?3, ''))";
+        let write = move |tx: &mut huxflux_store::Tx<'_>| {
+            Ok(tx.connection().execute(sql, [&id.to_string(), fate, problem])?)
+        };
+        world.hub.write(write).await.unwrap();
+        world.needs().await
+    };
+    let needs = found("undecided", "").await;
+    assert_eq!((needs[0].kind, needs[0].title.as_str()), (Kind::UnknownSandbox, "far"));
+    assert_eq!(needs[0].answer_at, Some(format!("/v1/sandboxes/{id}")));
+    assert_eq!(found("kept", "").await, []);
+    assert_eq!(found("deleted", "").await, []);
+    assert!(found("deleted", "Deleting it failed.").await[0].text.starts_with("Deleting it failed."));
+}

@@ -2,7 +2,6 @@
 
 use std::{sync::Arc, time::Duration};
 
-use huxflux_kernel::SandboxId;
 use huxflux_machines::{authenticate, pair_machine};
 use huxflux_policy::Caller;
 use huxflux_profiles::{ProfileContent, update_profile};
@@ -253,12 +252,10 @@ async fn it_stops_when_its_profile_asks_for_what_the_service_can_not_hold() {
 #[tokio::test]
 async fn a_plugin_that_is_off_is_not_forgotten() {
     let world = World::cloud();
-    world.kind.make(SandboxId::generate(), true);
     world.create(None).await;
     let plugins = world.serve_added();
     plugins.send_replace(vec![Arc::new(world.kind.clone())]);
     world.until(|all| all[0].is_running).await;
-    assert_eq!(world.kind.count(), 1, "the forgotten one is gone");
     plugins.send_replace(Vec::new());
     let all = world.until(|all| all[0].problem.is_some()).await;
     assert!(all[0].problem.as_ref().unwrap().contains("Turn it on"), "{all:?}");

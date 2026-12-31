@@ -500,7 +500,7 @@ Docker on the user's computer follows the same standard ([sandboxes](../crates/s
 - **There is no separate create.** The hub chooses the ID and saves it first. It repeats `start` until it gets an answer, so a crash or a lost answer never makes a second machine.
 - **The runner always calls the hub,** so nothing at the service has to be open. A hub at home is reached through its relay.
 - The plugin only provides a machine and puts the hub's files on it. The runner connects with a code that works once, so a new provider is little work.
-- **No forgotten machines on the user's bill.** The hub regularly compares `list` with its own records, and removes machines nothing uses. Every sandbox also has a maximum lifetime, which the service itself holds.
+- **No forgotten machines on the user's bill.** The hub regularly compares `list` with its own records, and removes machines that the user deleted. One that it doesn't know stays until the user says so, because a hub from an old backup doesn't know its newer work. Every sandbox also has a maximum lifetime, which the service itself holds.
 - **A plugin says what its service can't hold.** The hub shows that before a sandbox is made, and refuses a profile that asks for it.
 - **Unfinished work is saved before a sandbox goes:** to a new branch on the code host, or else to the hub. If neither works, a delete needs the user's word, and "Needs you" says ten minutes before the end what is at risk. A service that keeps files needs this only before a delete.
 - The cloud account's key stays with the hub and the plugin. It never enters a sandbox.

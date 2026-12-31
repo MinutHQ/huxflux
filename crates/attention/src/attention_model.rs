@@ -25,6 +25,8 @@ pub enum Kind {
     TokensUsedUp,
     /// A cloud sandbox stops within minutes, and its agents with it, unless the user gives it more time.
     SandboxEnds,
+    /// This hub finds a sandbox that it doesn't know. It can hold work and cost money, so only the user deletes it.
+    UnknownSandbox,
     /// An agent's turn failed, and nothing happened since.
     Failed,
     /// Only the user can let a task go on.
@@ -42,7 +44,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Approval,
         Self::Question,
         Self::Proposal,
@@ -50,6 +52,7 @@ impl Kind {
         Self::UsageLimit,
         Self::TokensUsedUp,
         Self::SandboxEnds,
+        Self::UnknownSandbox,
         Self::Failed,
         Self::Blocked,
         Self::Repository,
@@ -68,6 +71,7 @@ impl Kind {
             Self::SignIn => "sign_in",
             Self::UsageLimit => "usage_limit",
             Self::SandboxEnds => "sandbox_ends",
+            Self::UnknownSandbox => "unknown_sandbox",
             Self::Failed => "failed",
             Self::Blocked => "blocked",
             Self::Repository => "repository",

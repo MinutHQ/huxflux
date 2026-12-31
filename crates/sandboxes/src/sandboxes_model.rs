@@ -55,6 +55,33 @@ pub enum Stage {
     Removed,
 }
 
+/// Something that this hub made, but knows nothing about, such as after it was restored from an old copy.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = UnknownSandbox)]
+pub struct Unknown {
+    pub id: SandboxId,
+    pub kind: String,
+    pub fate: Fate,
+    pub is_there: bool,
+    pub is_running: bool,
+    /// Since when it runs, in Unix milliseconds.
+    pub since_ms: Option<i64>,
+    /// Why it couldn't be deleted. It may cost money.
+    pub problem: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = UnknownSandboxFate)]
+pub enum Fate {
+    /// The user hasn't said yet what should happen with it.
+    Undecided,
+    /// The user wants it left alone.
+    Kept,
+    /// The user deleted it.
+    Deleted,
+}
+
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewSandbox {
@@ -88,6 +115,8 @@ pub struct KindInfo {
 pub struct Overview {
     pub kinds: Vec<KindInfo>,
     pub sandboxes: Vec<Sandbox>,
+    /// Those that this hub finds but doesn't know. They can hold work and cost money.
+    pub unknown: Vec<Unknown>,
 }
 
 impl NewSandbox {

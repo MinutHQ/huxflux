@@ -4766,7 +4766,7 @@
           "sandboxes"
         ],
         "summary": "Delete a sandbox with everything in it. It is listed until nothing of it is left.",
-        "description": "Unfinished work is saved first. If that fails, the sandbox stays, and `at_risk` says why.",
+        "description": "Unfinished work is saved first, or else `at_risk` says why it stays. An unknown one goes only with `discard_work`.",
         "operationId": "remove",
         "parameters": [
           {
@@ -4784,6 +4784,38 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sandboxes/{id}/keep": {
+      "post": {
+        "tags": [
+          "sandboxes"
+        ],
+        "summary": "Leave a sandbox that this hub doesn't know as it is, and don't ask about it again.",
+        "operationId": "keep",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SandboxId"
             }
           }
         ],
@@ -10401,6 +10433,7 @@
           "usage_limit",
           "tokens_used_up",
           "sandbox_ends",
+          "unknown_sandbox",
           "failed",
           "blocked",
           "repository",
@@ -13942,7 +13975,8 @@
         "type": "object",
         "required": [
           "kinds",
-          "sandboxes"
+          "sandboxes",
+          "unknown"
         ],
         "properties": {
           "kinds": {
@@ -13956,6 +13990,13 @@
             "items": {
               "$ref": "#/components/schemas/Sandbox"
             }
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnknownSandbox"
+            },
+            "description": "Those that this hub finds but doesn't know. They can hold work and cost money."
           }
         }
       },
@@ -15802,7 +15843,8 @@
             "type": "object",
             "required": [
               "kinds",
-              "sandboxes"
+              "sandboxes",
+              "unknown"
             ],
             "properties": {
               "kinds": {
@@ -15816,6 +15858,13 @@
                 "items": {
                   "$ref": "#/components/schemas/Sandbox"
                 }
+              },
+              "unknown": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UnknownSandbox"
+                },
+                "description": "Those that this hub finds but doesn't know. They can hold work and cost money."
               }
             }
           },
@@ -19062,6 +19111,57 @@
         "enum": [
           "leader",
           "user"
+        ]
+      },
+      "UnknownSandbox": {
+        "type": "object",
+        "description": "Something that this hub made, but knows nothing about, such as after it was restored from an old copy.",
+        "required": [
+          "id",
+          "kind",
+          "fate",
+          "is_there",
+          "is_running"
+        ],
+        "properties": {
+          "fate": {
+            "$ref": "#/components/schemas/UnknownSandboxFate"
+          },
+          "id": {
+            "$ref": "#/components/schemas/SandboxId"
+          },
+          "is_running": {
+            "type": "boolean"
+          },
+          "is_there": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it couldn't be deleted. It may cost money."
+          },
+          "since_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Since when it runs, in Unix milliseconds."
+          }
+        }
+      },
+      "UnknownSandboxFate": {
+        "type": "string",
+        "enum": [
+          "undecided",
+          "kept",
+          "deleted"
         ]
       },
       "Unlink": {

@@ -6,12 +6,18 @@ use rusqlite::Connection;
 
 use crate::{
     sandboxes_kind::{Blueprint, SandboxKind},
-    sandboxes_model::{Sandbox, Stage},
-    sandboxes_store,
+    sandboxes_model::{Sandbox, Stage, Unknown},
+    sandboxes_store, sandboxes_unknown_store,
 };
 
 pub fn sandboxes(connection: &Connection) -> Result<Vec<Sandbox>> {
     sandboxes_store::sandboxes(connection)
+}
+
+/// Those that are there, but that this hub knows nothing about.
+pub fn unknown_sandboxes(connection: &Connection) -> Result<Vec<Unknown>> {
+    let all = sandboxes_unknown_store::all(connection)?;
+    Ok(all.into_iter().filter(|one| one.is_there).collect())
 }
 
 pub fn is_sandbox(connection: &Connection, machine: MachineId) -> Result<bool> {

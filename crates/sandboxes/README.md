@@ -11,18 +11,19 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 | `SandboxKind`, `Kinds`, `Blueprint`, `Found` | The standard for every way to make one, on this computer or at a cloud service. [`docker`](../docker) is the first. |
 | `Abilities` | What a kind can hold and what it can't |
 | `Surroundings`, `Door`, `WayHome` | What sandboxes elsewhere need from the hub: a way to reach it, and somewhere for unsaved work |
-| `create_sandbox`, `run_sandbox`, `remove_sandbox` | What the user wants. Agents can't do any of it. |
+| `create_sandbox`, `run_sandbox`, `remove_sandbox`, `keep_unknown` | What the user wants. Agents can't do any of it. |
 | `SandboxesService` | Makes it so |
 | `check_fits` | Whether an agent may work on this machine |
-| `sandboxes`, `is_sandbox` | Reads |
+| `sandboxes`, `is_sandbox`, `unknown_sandboxes` | Reads |
 
-**API:** `/v1/sandboxes`, for clients only. **Events:** `sandbox.created`, `sandbox.changed`, `sandbox.checked`, `sandbox.ending`, `sandbox.ended`, `sandbox.leaving`, `sandbox.removing`, `sandbox.removed`.
+**API:** `/v1/sandboxes`, for clients only. **Events:** `sandbox.created`, `sandbox.changed`, `sandbox.checked`, `sandbox.ending`, `sandbox.ended`, `sandbox.leaving`, `sandbox.removing`, `sandbox.removed`, `sandbox.unknown`, `sandbox.unwanted`.
 
 ## How it works
 
 - **A sandbox is a machine.** A runner in it connects to the hub like any other, with a token that only it gets. At a cloud service, it first exchanges a code for it that works once. Agents, files and terminals need nothing special.
 - **Commands only save what is wanted.** The service compares that with what is there: after a change, every 30 seconds, and when the hub starts. So a crash on either side repairs itself.
 - **Nothing costs money without the user seeing it.** The record is there before the service is asked for anything, and it stays until the service no longer lists the sandbox. So a crash or a lost answer at any moment is noticed at the next look: what nobody wants is deleted, and what was made already isn't made twice.
+- **What this hub doesn't know, it doesn't delete.** A hub that was restored from an old copy finds newer sandboxes with its mark, and they can hold work. They are listed as `unknown`, and "Needs you" asks. Only what the user deleted here before goes without a question, because a service can list it for a while.
 - **If the list can't be read, nothing is started or deleted,** and the user sees that something may still cost money. The same if the plugin that made one is off.
 - **One at a cloud service always has an end.** It is set at the user's start, before the service is asked, and only the user moves it on. The service gets it too, so it holds if the hub is away. `sandbox.ending` comes ten minutes before, and "Needs you" offers more time. If it vanishes earlier, it is made again, but gets no more time.
 - **Work isn't lost silently.** Work that is nowhere else is saved before a delete, and before a stop if the kind forgets files. It goes to a branch of its own on the code host, or else to the hub. [`workspaces`](../workspaces/README.md) remembers where.
@@ -42,5 +43,5 @@ Implement `SandboxKind` and give it to the hub. Every call can come twice, and `
 
 - An agent in a sandbox can read the token of its sandbox, because it runs as the same user. With it, it can speak for this machine, but for no other.
 - A sandbox that is made elsewhere by hand isn't known here, and neither is one in another account after the user changed the key. Its end still counts.
-- A hub that is restored from an old copy deletes what was made since then, because it doesn't know it.
+- What is in an unknown sandbox can't be saved from here, because its runner has no token that this hub knows.
 - There is no limit on processor time, memory or disk.

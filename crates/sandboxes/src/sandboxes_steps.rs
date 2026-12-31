@@ -20,8 +20,6 @@ pub(crate) enum Step {
         is_new: bool,
     },
     Stop,
-    /// Nobody wants it any more.
-    Remove,
 }
 
 /// How one is to run.
@@ -53,7 +51,7 @@ pub(crate) fn steps(
     now: i64,
 ) -> BTreeMap<SandboxId, Step> {
     let is_running = |id| found.iter().any(|one| one.id == id && one.is_running);
-    let of_wanted = wanted.iter().filter_map(|(id, one)| {
+    let of_each = wanted.iter().filter_map(|(id, one)| {
         let applied = applied.get(id);
         let step = match (&one.run, is_running(*id)) {
             (Some(_), false) => Step::Start { is_new: true },
@@ -71,9 +69,7 @@ pub(crate) fn steps(
         };
         Some((*id, step))
     });
-    let forgotten =
-        found.iter().filter(|one| !wanted.contains_key(&one.id)).map(|one| (one.id, Step::Remove));
-    of_wanted.chain(forgotten).collect()
+    of_each.collect()
 }
 
 /// Failed starts at a service that costs money. Each try waits longer than the one before.
@@ -122,7 +118,8 @@ mod tests {
             (Some(Some(&later)), running(true), Some(&some), Some(Step::Start { is_new: false })),
             (Some(None), running(true), Some(&some), Some(Step::Stop)),
             (Some(None), running(false), None, None),
-            (None, running(false), None, Some(Step::Remove)),
+            // Such as one that was made after the copy that this hub was restored from.
+            (None, running(true), None, None),
         ] {
             let wanted = wanted.map(|run| (id, Wanted { run: run.cloned(), never_connected: false }));
             let applied = applied.map(|run| (id, Applied { run: run.clone(), at_ms: 1 }));

@@ -1,7 +1,6 @@
-use huxflux_kernel::SandboxId;
 use huxflux_machines::{machines, remove_machine};
 use huxflux_policy::Caller;
-use huxflux_sandboxes::remove_sandbox;
+use huxflux_sandboxes::{remove_sandbox, unknown_sandboxes};
 
 use crate::support::World;
 
@@ -32,9 +31,16 @@ async fn it_can_be_removed_after_its_machine() {
 }
 
 #[tokio::test]
-async fn one_that_the_hub_forgot_is_deleted() {
+async fn one_that_is_listed_again_after_its_delete_goes_without_a_question() {
     let world = World::new();
-    world.kind.make(SandboxId::generate(), true);
     world.serve();
+    let id = world.create(None).await;
+    world.until(|all| all[0].is_running).await;
+    world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, false)).await.unwrap();
+    world.until(<[_]>::is_empty).await;
+    world.kind.asked();
+    world.kind.make(id, true);
+    world.look().await;
     world.until_asked(&["remove"]).await;
+    assert_eq!(world.hub.read(unknown_sandboxes).await, []);
 }

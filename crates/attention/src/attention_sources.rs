@@ -10,7 +10,7 @@ use huxflux_policy::waiting_requests;
 use huxflux_projects::waiting_projects;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
 use huxflux_remote::signed_out as relay_signed_out;
-use huxflux_sandboxes::{Sandbox, Stage, sandboxes};
+use huxflux_sandboxes::{Fate, Sandbox, Stage, Unknown, sandboxes, unknown_sandboxes};
 use huxflux_tasks::{Attention, Filter, tasks};
 use huxflux_tools::{Role, role};
 use rusqlite::Connection;
@@ -35,6 +35,7 @@ pub(crate) const SOURCES: &[Source] = &[
     relay,
     plugins,
     sandbox_ends,
+    lost_sandboxes,
     pull_requests,
 ];
 
@@ -255,6 +256,24 @@ fn sandbox_ends(connection: &Connection) -> Result<Vec<Need>> {
         Some(Need { answer_at, ..Need::new(Kind::SandboxEnds, key, one.name, text) })
     };
     Ok(sandboxes(connection)?.into_iter().filter_map(need).collect())
+}
+
+fn lost_sandboxes(connection: &Connection) -> Result<Vec<Need>> {
+    let need = |one: Unknown| {
+        let text = match (one.fate, one.problem) {
+            (Fate::Kept, _) | (Fate::Deleted, None) => return None,
+            (Fate::Deleted, Some(problem)) => format!("{problem} It may cost money until then."),
+            (Fate::Undecided, _) => {
+                "This hub doesn't know this sandbox, such as after it was restored from an old copy. It can hold work \
+                 that is nowhere else, and may cost money. Look there first. Then delete it, or keep it."
+                    .to_owned()
+            }
+        };
+        let answer_at = Some(format!("/v1/sandboxes/{}", one.id));
+        let key = format!("unknown-sandbox:{}", one.id);
+        Some(Need { answer_at, ..Need::new(Kind::UnknownSandbox, key, one.kind, text) })
+    };
+    Ok(unknown_sandboxes(connection)?.into_iter().filter_map(need).collect())
 }
 
 fn pull_requests(connection: &Connection) -> Result<Vec<Need>> {

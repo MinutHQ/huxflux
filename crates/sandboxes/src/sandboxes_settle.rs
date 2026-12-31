@@ -15,6 +15,7 @@ use crate::{
     sandboxes_queries::{blueprint, sandboxes, save},
     sandboxes_steps::{Applied, Failed, Run, Step, Wanted, steps},
     sandboxes_store,
+    sandboxes_unknown::{remember_deleted, settle_unknown},
 };
 
 /// How long a runner can be away before the user hears about it.
@@ -104,14 +105,10 @@ impl Settling {
             }
         };
         let mine = if self.look_at_work(&mine, &found).await? { self.known().await? } else { mine };
-        let wanted = mine.iter().map(|known| (known.one.id, known.wanted())).collect();
+        let wanted: BTreeMap<_, _> = mine.iter().map(|known| (known.one.id, known.wanted())).collect();
         let steps = steps(&wanted, &found, &self.applied, self.now());
-        for id in steps.keys().filter(|id| !wanted.contains_key(id)) {
-            tracing::info!("deleting a sandbox that this hub has forgotten");
-            if let Err(error) = self.kind.remove(*id).await {
-                tracing::warn!("deleting a forgotten sandbox failed: {error}");
-            }
-        }
+        let unknown = found.iter().filter(|found| !wanted.contains_key(&found.id)).copied().collect();
+        settle_unknown(&self.store, self.kind.as_ref(), unknown).await?;
         for known in mine {
             let there = found.iter().find(|found| found.id == known.one.id);
             let step = steps.get(&known.one.id).copied();
@@ -201,7 +198,7 @@ impl Settling {
         for Known { one, .. } in mine {
             // It costs nothing. What is left of it is deleted once the kind works again.
             if one.stage == Stage::Removed && !is_away {
-                self.forget(one.id).await?;
+                self.forget(one).await?;
                 continue;
             }
             if !(one.is_wanted || one.stage == Stage::Removed || is_away && one.is_running) {
@@ -222,13 +219,14 @@ impl Settling {
             let why = format!("Deleting it failed. {} {more}", error.message());
             return report(&self.store, one, Seen::new(is_there, Some(why.trim().to_owned())), None).await;
         }
-        self.forget(one.id).await
+        self.forget(one).await
     }
 
-    async fn forget(&self, id: SandboxId) -> Result<()> {
+    async fn forget(&self, Sandbox { id, kind, .. }: Sandbox) -> Result<()> {
         self.store
             .write(move |tx| {
                 sandboxes_store::remove(tx.connection(), id)?;
+                remember_deleted(tx, id, kind)?;
                 let data = serde_json::json!({ "id": id });
                 tx.publish(NewEvent { topic: "sandboxes".into(), kind: "sandbox.removed", actor: None, data })
             })

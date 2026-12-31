@@ -2,6 +2,7 @@
 
 mod commands {
     pub(crate) mod create_sandbox;
+    pub(crate) mod decide_unknown;
     pub(crate) mod remove_sandbox;
     pub(crate) mod run_sandbox;
 }
@@ -14,14 +15,17 @@ mod sandboxes_service;
 mod sandboxes_settle;
 mod sandboxes_steps;
 mod sandboxes_store;
+mod sandboxes_unknown;
+mod sandboxes_unknown_store;
 
 pub use commands::{
-    create_sandbox::create_sandbox, remove_sandbox::remove_sandbox, run_sandbox::run_sandbox,
+    create_sandbox::create_sandbox, decide_unknown::keep_unknown, remove_sandbox::remove_sandbox,
+    run_sandbox::run_sandbox,
 };
 pub use sandboxes_http::routes;
 pub use sandboxes_kind::{Abilities, Blueprint, Door, Found, Kinds, SandboxKind, Surroundings, WayHome};
-pub use sandboxes_model::{KindInfo, NewSandbox, Overview, Sandbox, Stage};
-pub use sandboxes_queries::{check_fits, is_sandbox, sandboxes};
+pub use sandboxes_model::{Fate, KindInfo, NewSandbox, Overview, Sandbox, Stage, Unknown};
+pub use sandboxes_queries::{check_fits, is_sandbox, sandboxes, unknown_sandboxes};
 pub use sandboxes_service::SandboxesService;
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -39,5 +43,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "sandboxes",
         version: 3,
         sql: include_str!("../migrations/0003_unsaved.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "sandboxes",
+        version: 4,
+        sql: include_str!("../migrations/0004_unknown.sql"),
     },
 ];

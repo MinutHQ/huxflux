@@ -4,12 +4,17 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::{Arc, Mutex},
 };
 
 use crate::support::{Computer, agent, install, machine, say, transcript, until};
+use axum::{
+    Json, Router,
+    http::{HeaderMap, Uri},
+};
 use huxflux_testkit::Client;
-use serde_json::json;
-use tokio::process::Child;
+use serde_json::{Value, json};
+use tokio::{net::TcpListener, process::Child};
 
 /// Tries what it is told to, and says what came of it.
 const SPY: &str = r#"
@@ -61,7 +66,7 @@ async fn check(folder: &Path) -> (bool, String) {
 
 #[tokio::test]
 async fn the_examples_follow_the_protocol() {
-    for (name, checks) in [("notes", 8), ("ntfy", 7)] {
+    for (name, checks) in [("notes", 8), ("ntfy", 7), ("gitlab", 7)] {
         let (is_right, text) = check(&example(name)).await;
         assert!(is_right, "{name}: {text}");
         assert_eq!(text.lines().filter(|line| line.starts_with("ok ")).count(), checks, "{text}");
@@ -170,4 +175,65 @@ async fn a_plugin_reaches_only_what_the_user_approved() {
     let count = |text: &str| said.matches(text).count();
     assert_eq!((count("did "), count("failed ")), (3, 8), "{said}");
     assert_eq!(fs::read_to_string(shared.join("a.txt")).unwrap(), "for the plugin");
+}
+
+/// A GitLab in the user's own network, that knows one project and what it was asked.
+async fn own_gitlab() -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}/git", listener.local_addr().unwrap());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (page, heard) = (format!("{address}/me/app/-/merge_requests/7"), Arc::clone(&asked));
+    let answer = move |uri: Uri, headers: HeaderMap| async move {
+        let token = headers.get("private-token").map(|token| token.to_str().unwrap().to_owned());
+        heard.lock().unwrap().push(format!("{} {}", token.unwrap_or_default(), uri.path()));
+        let time = "2026-01-05T08:00:00.000Z";
+        Json(match uri.path().rsplit('/').next().unwrap() {
+            "7" => json!({
+                "iid": 7, "web_url": page, "title": "From my own GitLab", "state": "opened", "draft": false,
+                "author": { "id": 1, "username": "me" }, "project_id": 5, "source_project_id": 5,
+                "source_branch": "work", "target_branch": "main", "sha": "abc",
+                "references": { "full": "me/app!7" }, "created_at": time, "updated_at": time,
+                "merged_at": null, "closed_at": null, "user_notes_count": 0, "has_conflicts": false,
+                "detailed_merge_status": "mergeable",
+            }),
+            "approvals" => json!({ "approved_by": [] }),
+            "merge_requests" => json!([]),
+            _ => json!({ "id": 5, "path_with_namespace": "me/app", "default_branch": "main" }),
+        })
+    };
+    tokio::spawn(async move { axum::serve(listener, Router::new().fallback(answer)).await });
+    (address, asked)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_user_connects_a_gitlab_of_their_own() {
+    let (address, asked) = own_gitlab().await;
+    let computer = Computer::new().await;
+    let _hub = computer.start(&["hub"]).await;
+    let client = computer.client().await;
+    let _runner = computer.start(&["runner"]).await;
+    let machine = machine(&client).await;
+    let agent = agent(&client, &machine).await;
+
+    let (plugins, own) = ("/v1/plugins", "/v1/plugins/huxflux.gitlab");
+    client.post(plugins, &json!({ "from": example("gitlab") })).await;
+    client.post(own, &json!({ "address": address, "secrets": { "GITLAB_TOKEN": "very-secret" } })).await;
+    let waiting = client.get(plugins).await.1[0]["waiting"].take();
+    assert_eq!(waiting["network"], json!([address.trim_start_matches("http://").trim_end_matches("/git")]));
+    let help = waiting["about_secrets"]["GITLAB_TOKEN"].as_str().unwrap();
+    assert!(help.contains(&format!("{address}/-/user_settings/personal_access_tokens?")), "{help}");
+    client.post(&format!("{own}/approve"), &json!({ "copy": waiting["copy"] })).await;
+
+    let has_two = |hosts: &Value| hosts.as_array().unwrap().len() == 2;
+    let hosts = until(&client, "/v1/code-hosts", has_two).await;
+    assert!(hosts.to_string().contains("\"merge request\""), "{hosts}");
+    until(&client, plugins, |plugins| plugins[0]["is_running"] == true).await;
+    let url = format!("{address}/me/app/-/merge_requests/7");
+    client.post("/v1/pulls/link", &json!({ "agent": agent, "url": url })).await;
+    let is_read = |pulls: &Value| pulls[0]["summary"]["title"] == "From my own GitLab";
+    until(&client, "/v1/pulls", is_read).await;
+    let asked = asked.lock().unwrap().clone();
+    assert!(asked.iter().all(|one| one.starts_with("very-secret /git/api/v4/")), "{asked:?}");
+    let shown = client.get(plugins).await.1.to_string();
+    assert!(!shown.contains("very-secret"), "{shown}");
 }

@@ -4,6 +4,7 @@ A plugin is a folder with a `plugin.toml` and a program in any language. The hub
 
 - [`examples/notes`](./examples/notes): two tools for agents, in TypeScript without a build step.
 - [`examples/ntfy`](./examples/ntfy): a way to send notifications, in Python.
+- [`examples/gitlab`](./examples/gitlab): a whole code host, in TypeScript without a build step or any dependency.
 
 Check it as often as you like. Your plugin runs with the same limits as later, and gets test values for its secrets:
 
@@ -31,6 +32,9 @@ read = ["~/notes"]
 change = []
 secrets = ["ACME_KEY"]       # the user gives the value
 
+[about_secrets]              # how the user gets them, shown where they enter them
+ACME_KEY = "Create one at {address}/keys. It needs only the right to read."
+
 [[tools]]
 name = "notes_add"           # starts with the plugin's name
 description = "Save a note."
@@ -46,11 +50,14 @@ program = "acme"             # must be installed on the machine
 arguments = ["--acp"]
 
 [code_host]
-domain = "code.acme.dev"
+address = "https://code.acme.dev"   # may have a port and a path. Needs no entry in `network`
+self_hosted = true           # the user can give the address of their own one
 name = "Acme Code"
 pull = "merge request"
 pull_path = "/{repository}/-/merge_requests/{number}"
 can_open = true
+has_drafts = true
+details_at_once = 4          # up to 20. Fewer if each pull request takes requests of its own
 ```
 
 A plugin that only adds coding agents needs no `[server]`.
@@ -61,8 +68,9 @@ Only this. On Linux the operating system holds it to that. On macOS it should to
 
 - **Its own files,** which it can't change. It runs in that folder.
 - **One folder to write in,** given as `data` when it starts. It stays when the plugin is updated.
-- **The folders and hosts in its permissions.** The network goes through a proxy, which `HTTPS_PROXY` names. Most HTTP libraries use it by themselves. Node does with `NODE_USE_ENV_PROXY=1`, which is set.
-- **Its secrets,** as environment variables.
+- **The folders and hosts in its permissions.** The network goes through a proxy, which `HTTPS_PROXY` names. Most HTTP libraries use it by themselves. Node does from version 22.21, because `NODE_USE_ENV_PROXY=1` is set.
+- **Its code host,** also if the user gives another address.
+- **Its secrets,** as environment variables. They are deleted when the address of its code host changes, so a key never goes to another one.
 
 It can't reach the hub's address, other plugins or anything else of the user. An update that asks for more waits until the user approves it.
 
@@ -74,7 +82,7 @@ Several requests can arrive before you have answered the first. Answer in any or
 
 | Method | You get | You answer |
 |---|---|---|
-| `initialize` | `protocol`, `id`, `data` | `{"protocol": 1, "id": "acme.notes"}` within 20 seconds |
+| `initialize` | `protocol`, `id`, `data`, and `code_host` with its `address` | `{"protocol": 1, "id": "acme.notes"}` within 20 seconds |
 | `tools/call` | `name`, `arguments`, `agent`, `project` | `{"text": "…"}` within 80 seconds |
 | `notifications/send` | `id`, `address`, `content` | `{}` within 7 seconds |
 | `code_host/repository` | `repository` | `name`, `parent`, `main_line` |
@@ -87,6 +95,10 @@ Several requests can arrive before you have answered the first. Answer in any or
 **Notifications.** `content.action` is `show`, with a `title` and `text`, or `take_back`. The same `id` can arrive twice. In an error, `data.kind` says what to do next: `later` to try again, with `after_ms` if you know when, `gone` if the address no longer exists, or `refused`.
 
 **Code hosts.** Put the answer in `result`, and next to it `used` with `cost`, `size`, `remaining` and `resets_at_ms`, if the host tells you about its limit. The exact fields are in [`pulls_host.rs`](../pulls/src/pulls_host.rs). In an error, `data.kind` is `not_found`, `not_signed_in`, `not_allowed`, `rate_limited` with `until_ms`, `unsupported`, `conflict` or `unavailable`. Links must start with `https://` or `http://`. Only translate: the hub decides what is news and when to ask.
+
+The hub asks one question at a time. `code_host/changes` is asked most often, so make it cheap when nothing changed, and return only what did. `cursor` is yours: put into it what you need for that, and start again if you can't read it. Also put `used` into an error's `data`. If the limit can't be read, leave `used` out.
+
+Huxflux's tests for code hosts are in [`hostkit`](../hostkit/README.md). GitHub and GitLab pass the same ones.
 
 ## When it fails
 

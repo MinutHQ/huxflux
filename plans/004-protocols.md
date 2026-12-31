@@ -433,7 +433,7 @@ webhook(headers, body)          → optional. Verifies the call and says what ch
 - **`merge_pull` names the commit** that was reviewed. If the branch has moved, the merge is refused.
 - **Errors are standard:** `not_found`, `not_signed_in`, `not_allowed`, `rate_limited` with a time to retry, `conflict`, `unsupported`, `unavailable`.
 - **The host's own program does the asking, where there is one.** Requests to GitHub go through the user's `gh`, which adds the sign-in. Huxflux never reads, copies or stores it, as for agents.
-- **So far, reading and opening are built,** and GitHub is a crate of the hub: `recognise`, `recognise_pull`, `repository`, `changes`, `details` of several pull requests at once, and `open`, which returns the one that is there if it is repeated. Each answer says what it cost and what is left of the limit. The capabilities are `open` and `draft`. Merging, reviewing, more capabilities and webhooks come with the features that use them.
+- **So far, reading and opening are built.** GitHub is a crate of the hub and GitLab is a [plugin](../crates/plugins/examples/gitlab/README.md): `recognise`, `recognise_pull`, `repository`, `changes`, `details` of several pull requests at once, and `open`, which returns the one that is there if it is repeated. Each answer says what it cost and what is left of the limit. The capabilities are `open` and `draft`. A host that needs several requests for each pull request says how many may be asked for at once. Merging, reviewing, more capabilities and webhooks come with the features that use them.
 - **The rules stay in the hub:** what counts as new, what the agent is told, retries, limits and permissions. A plugin only translates, so every host gets the same tested behaviour.
 
 #### Client API
@@ -451,6 +451,8 @@ GET  /v1/code-hosts                     names, words and capabilities
 ```
 
 #### Proving it is neutral
+
+**Built for reading and opening:** [`hostkit`](../crates/hostkit/README.md) has the suite, and GitHub and GitLab both pass it. New commits during a merge and webhooks come with those features.
 
 One implementation can't show that a standard is neutral. **GitHub and GitLab are built before the plugin protocol is declared stable.** Both pass the same published test suite, which covers renamed branches, forks, a new commit during a merge, rate limits, repeated webhooks and missing permissions.
 
@@ -471,7 +473,15 @@ It moves when all of these are true:
 3. The sign-in works without the plugin ever reading the login.
 4. A second host, GitLab, has been built as a plugin and needed no change to the protocol.
 
-Start with GitLab, which has no crate yet and loses nothing if the protocol has to change.
+**The last one isn't true yet.** GitLab is built, and what a code host answers didn't change. What surrounds it did, because it was made for one public host with one kind of limit:
+
+- A code host has an address with a port and a path in place of a domain, and the user can give their own.
+- The plugin gets that address when it starts, and may always reach it.
+- A plugin explains how to get its keys, and a key is deleted when the address changes.
+- A plugin says how many pull requests one question may be about. It was always 20.
+- Limits can start again every minute. The hub used to take two that end less than a minute apart for the same one.
+
+So the next host has to show whether it fits as it is.
 
 Issue trackers such as Jira and Linear follow the same pattern later, with a model of their own.
 

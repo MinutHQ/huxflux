@@ -8,6 +8,7 @@ use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
 use huxflux_decisions::Deciders;
 use huxflux_files::{Files, Limits};
+use huxflux_importer::{Copies, ImporterService, Ports};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Live, Timing, disconnect_all};
 use huxflux_notifications::{NotificationsService, Ways};
@@ -87,6 +88,7 @@ impl Hub {
             huxflux_projects::MIGRATIONS,
             huxflux_notifications::MIGRATIONS,
             huxflux_remote::MIGRATIONS,
+            huxflux_importer::MIGRATIONS,
         ];
         let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
         let files = Files::open(&settings.home.join("files"), settings.files)?;
@@ -112,6 +114,7 @@ impl Hub {
             attempts,
             live: Live::default(),
             views: Views::default(),
+            copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
         };
         Ok(Self {
             settings,
@@ -199,6 +202,11 @@ impl Hub {
         };
         let projects = ProjectsService { store: self.store.clone() };
         let usage = UsageService { store: self.store.clone() };
+        let importer = ImporterService {
+            store: self.store.clone(),
+            hosts: self.parts.hosts.clone(),
+            copies: self.parts.copies,
+        };
         let pulls = PullsService { store: self.store.clone(), hosts: self.parts.hosts };
         let notifications = NotificationsService { store: self.store.clone(), ways: self.parts.ways };
         let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
@@ -218,6 +226,7 @@ impl Hub {
             .with(attention)
             .with(notifications)
             .with(usage)
+            .with(importer)
             .with(sandboxes)
             .with(PluginsService(self.parts.plugins))
             .with(added)

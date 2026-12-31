@@ -2400,6 +2400,118 @@
         ]
       }
     },
+    "/v1/import": {
+      "get": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Get the last import from the earlier version of Huxflux, if there was one.",
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Option_Import"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Import what is new since the last time.",
+        "description": "It goes on in the background, also after a restart. `import.changed` tells how far it is.",
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/import/preview": {
+      "get": {
+        "tags": [
+          "import"
+        ],
+        "summary": "See what an import would do now, without changing anything.",
+        "description": "It takes a while if there is much data.",
+        "operationId": "preview",
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "query",
+            "description": "Where the earlier version keeps its data, on the computer that the hub runs on.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "machine",
+            "in": "query",
+            "description": "The machine that the repositories are on. It must be the same computer.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/issues": {
       "post": {
         "tags": [
@@ -8043,6 +8155,28 @@
           }
         }
       },
+      "Counts": {
+        "type": "object",
+        "required": [
+          "repositories",
+          "conversations",
+          "tasks"
+        ],
+        "properties": {
+          "conversations": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "repositories": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tasks": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "Created_AgentId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -8424,7 +8558,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`message` for a message to the agent, or `copied` where the conversation of another agent ends. Other kinds\ncome from the harness."
+            "description": "`message` for a message to the agent, or `copied` where the conversation of another agent ends, or one from\nan earlier version, which has no `from`. Other kinds come from the harness."
           },
           "position": {
             "type": "integer",
@@ -8951,6 +9085,79 @@
           "*.example.com"
         ]
       },
+      "Import": {
+        "type": "object",
+        "description": "The last import.",
+        "required": [
+          "folder",
+          "machine",
+          "state",
+          "done",
+          "total",
+          "odd",
+          "imported",
+          "started_at_ms"
+        ],
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of `total` things. Both are 0 until the data was read.",
+            "minimum": 0
+          },
+          "ended_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "imported": {
+            "$ref": "#/components/schemas/Counts",
+            "description": "All that this hub has from the earlier version, also from imports before."
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "odd": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Odd"
+            },
+            "description": "What could not be imported, and why."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it failed."
+          },
+          "started_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ImportState"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ImportState": {
+        "type": "string",
+        "enum": [
+          "running",
+          "done",
+          "failed"
+        ]
+      },
       "Inputs": {
         "type": "object",
         "required": [
@@ -9160,6 +9367,27 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "LeftOut": {
+        "type": "object",
+        "required": [
+          "what",
+          "count",
+          "why"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "what": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
           }
         }
       },
@@ -9499,7 +9727,7 @@
               "string",
               "null"
             ],
-            "description": "Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request."
+            "description": "Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request.\nAfter `sender:`, it is the name of who wrote it in an earlier version."
           },
           "agent": {
             "$ref": "#/components/schemas/AgentId"
@@ -10254,6 +10482,23 @@
           }
         }
       },
+      "NewImport": {
+        "type": "object",
+        "required": [
+          "folder",
+          "machine"
+        ],
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "Where the earlier version keeps its data, on the computer that the hub runs on."
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId",
+            "description": "The machine that the repositories are on. It must be the same computer."
+          }
+        }
+      },
       "NewIssue": {
         "type": "object",
         "required": [
@@ -10894,6 +11139,23 @@
           }
         }
       },
+      "Odd": {
+        "type": "object",
+        "description": "Something that isn't as expected. It is imported as well as it can be.",
+        "required": [
+          "about",
+          "problem"
+        ],
+        "properties": {
+          "about": {
+            "type": "string",
+            "description": "Such as the name of a conversation."
+          },
+          "problem": {
+            "type": "string"
+          }
+        }
+      },
       "OpenPull": {
         "type": "object",
         "description": "What the user wants to open.",
@@ -11493,6 +11755,64 @@
           "collaborative",
           "autonomous"
         ]
+      },
+      "Preview": {
+        "type": "object",
+        "description": "What an import would do now. Nothing has changed yet.",
+        "required": [
+          "new",
+          "already",
+          "messages",
+          "stay",
+          "move_out",
+          "left_out",
+          "again",
+          "odd"
+        ],
+        "properties": {
+          "again": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the user has to enter again. Never has a value."
+          },
+          "already": {
+            "$ref": "#/components/schemas/Counts",
+            "description": "What an earlier import made. It is left as it is now."
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            }
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In all conversations that are new.",
+            "minimum": 0
+          },
+          "move_out": {
+            "type": "integer",
+            "description": "So many get a folder of their own with their first message. They start with the work that was saved on their\nbranch.",
+            "minimum": 0
+          },
+          "new": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "odd": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Odd"
+            }
+          },
+          "stay": {
+            "type": "integer",
+            "description": "So many new conversations go on in the folder that they have.",
+            "minimum": 0
+          }
+        }
       },
       "Problem": {
         "type": "object",
@@ -14334,6 +14654,94 @@
           }
         }
       },
+      "Snapshot_Option_Import": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "description": "The last import.",
+                "required": [
+                  "folder",
+                  "machine",
+                  "state",
+                  "done",
+                  "total",
+                  "odd",
+                  "imported",
+                  "started_at_ms"
+                ],
+                "properties": {
+                  "done": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Of `total` things. Both are 0 until the data was read.",
+                    "minimum": 0
+                  },
+                  "ended_at_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64"
+                  },
+                  "folder": {
+                    "type": "string"
+                  },
+                  "imported": {
+                    "$ref": "#/components/schemas/Counts",
+                    "description": "All that this hub has from the earlier version, also from imports before."
+                  },
+                  "machine": {
+                    "$ref": "#/components/schemas/MachineId"
+                  },
+                  "odd": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Odd"
+                    },
+                    "description": "What could not be imported, and why."
+                  },
+                  "problem": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Why it failed."
+                  },
+                  "started_at_ms": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "state": {
+                    "$ref": "#/components/schemas/ImportState"
+                  },
+                  "total": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 0
+                  }
+                }
+              }
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Option_Setup": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -15494,7 +15902,7 @@
                 },
                 "kind": {
                   "type": "string",
-                  "description": "`message` for a message to the agent, or `copied` where the conversation of another agent ends. Other kinds\ncome from the harness."
+                  "description": "`message` for a message to the agent, or `copied` where the conversation of another agent ends, or one from\nan earlier version, which has no `from`. Other kinds come from the harness."
                 },
                 "position": {
                   "type": "integer",
@@ -15765,7 +16173,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request."
+                  "description": "Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request.\nAfter `sender:`, it is the name of who wrote it in an earlier version."
                 },
                 "agent": {
                   "$ref": "#/components/schemas/AgentId"
@@ -18288,6 +18696,7 @@
       "WorkspaceState": {
         "type": "string",
         "enum": [
+          "planned",
           "preparing",
           "ready",
           "failed",

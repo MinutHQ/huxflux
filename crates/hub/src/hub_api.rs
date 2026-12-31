@@ -5,6 +5,7 @@ use huxflux_access::{Attempts, require_client};
 use huxflux_artifacts::Views;
 use huxflux_decisions::Deciders;
 use huxflux_files::Files;
+use huxflux_importer::Copies;
 use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Live, Timing};
 use huxflux_notifications::Ways;
@@ -72,6 +73,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_notifications::routes())
         .merge(huxflux_plugins::routes())
         .merge(huxflux_remote::routes())
+        .merge(huxflux_importer::routes())
         .merge(hub_events::routes())
         .split_for_parts();
     let (open, open_api) = OpenApiRouter::new()
@@ -121,6 +123,8 @@ pub(crate) struct Parts {
     pub(crate) live: Live,
     /// Artifacts that are open in a browser.
     pub(crate) views: Views,
+    /// For what an import from the earlier version reads.
+    pub(crate) copies: Copies,
 }
 
 pub(crate) fn routes(
@@ -156,6 +160,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.remote))
         .layer(Extension(parts.attempts))
         .layer(Extension(parts.views))
+        .layer(Extension(parts.copies))
         .layer(Extension(Viewers::default()))
         .layer(Extension(parts.live))
         .layer(Extension(files))

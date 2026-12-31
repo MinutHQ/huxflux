@@ -15,6 +15,7 @@ huxflux-access = { path = "crates/access" }
 huxflux-agents = { path = "crates/agents" }
 huxflux-artifacts = { path = "crates/artifacts" }
 huxflux-attention = { path = "crates/attention" }
+huxflux-importer = { path = "crates/importer" }
 huxflux-decisions = { path = "crates/decisions" }
 huxflux-docker = { path = "crates/docker" }
 huxflux-files = { path = "crates/files" }

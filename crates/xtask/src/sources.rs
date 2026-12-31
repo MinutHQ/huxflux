@@ -15,6 +15,8 @@ const MAY_NAME_PRODUCTS: &[&str] = &[
     "crates/hub/src/hub_code_hosts.rs",
     "crates/hub/src/hub_deciders.rs",
     "crates/hub/src/hub_trackers.rs",
+    // The earlier version knew nothing else.
+    "crates/importer/",
     "crates/jev/",
     "crates/jira/",
     "crates/linear/",

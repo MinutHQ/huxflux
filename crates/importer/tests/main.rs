@@ -1,0 +1,10 @@
+//! One test program for the whole crate, so that it links only once.
+#![expect(clippy::disallowed_methods, clippy::unwrap_used, reason = "a failed test should stop here")]
+
+mod conversations;
+mod earlier_data;
+mod large;
+mod preview;
+mod start_import;
+mod support;
+mod twice;

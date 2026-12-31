@@ -37,6 +37,8 @@ const HUB_SIDE: &[&str] = &[
     "attention",
     "notifications",
     "connections",
+    // Moves an earlier version's data into the features before it.
+    "importer",
     // Behind the code host standard, so only the hub may know it.
     "github",
     // Behind the standard for deciders, for the same reason.
@@ -76,6 +78,7 @@ pub(crate) const FEATURES: &[&str] = &[
     "notifications",
     "remote",
     "connections",
+    "importer",
 ];
 
 /// These run outside the hub and must never pull in its code.

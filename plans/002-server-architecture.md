@@ -89,7 +89,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-openartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← workbench ← artifacts ← pulls ← tasks ← projects ← connections ← github ← hub
+openartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← workbench ← artifacts ← pulls ← tasks ← projects ← connections ← importer ← github ← hub
 ```
 
 `runner`, `harness`, `vcs`, `git`, `watcher` and `live` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.
@@ -466,7 +466,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 | **Browser control** | Agents test in a browser on their machine, which every client can watch. See [009](./009-browser-control.md). |
 | **Artifacts** | Documents, web pages, comments and evidence for tasks. See [artifacts](../crates/artifacts/README.md). |
 | **Extension** | Plugins (server part built: tools, harnesses, notifications, code hosts), more code hosts, microVMs, cloud sandboxes, live artifacts, outside agents, Slack, agents that review pull requests |
-| **Cutover** | Importer, mobile port. Then `apps/server` is deleted. |
+| **Cutover** | [Importer](../crates/importer/README.md) (server part and `huxflux import` built), mobile port. Then `apps/server` is deleted. |
 | **Automation** | Schedules and triggers |
 
 "Needs you", remote access and control of a conversation are core, not plugins.

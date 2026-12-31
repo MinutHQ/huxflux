@@ -206,6 +206,7 @@ pub struct Message {
     /// Set when the hub wrote this, to pass on your answer to that request. These are not the user's own words.
     pub approval: Option<RequestId>,
     /// Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request.
+    /// After `sender:`, it is the name of who wrote it in an earlier version.
     pub about: Option<String>,
     pub text: String,
     pub files: Vec<Attachment>,

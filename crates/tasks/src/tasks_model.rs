@@ -213,6 +213,7 @@ pub struct Task {
 pub struct Comment {
     pub id: CommentId,
     /// `user`, `hub`, an agent, or `issue:` and the name of someone who wrote in the issue tracker.
+    /// After `earlier:`, it is a name in the earlier version.
     pub author: String,
     pub text: String,
     pub created_at_ms: i64,

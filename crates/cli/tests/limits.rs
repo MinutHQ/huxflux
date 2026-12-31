@@ -115,7 +115,7 @@ async fn a_worker_uses_a_credential_that_is_nowhere_to_be_found() {
     let mut find = tokio::process::Command::new("grep");
     let found = find.args(["-rl", token]).arg(home).output().await.unwrap();
     let found = String::from_utf8(found.stdout).unwrap();
-    assert!(!found.is_empty() && found.lines().all(|path| path.contains("/hub/hub.db")), "{found}");
+    assert_eq!(found, "", "it is encrypted, also in the hub's database");
     let mut find = tokio::process::Command::new("pgrep");
     assert_eq!(find.args(["-f", token]).output().await.unwrap().status.code(), Some(1));
 }

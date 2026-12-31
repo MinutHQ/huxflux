@@ -18,6 +18,8 @@ pub struct Credential {
     pub id: CredentialId,
     #[serde(flatten)]
     pub content: CredentialContent,
+    /// Its secret was lost with the key of the hub, so nobody can use it until the user gives it again.
+    pub needs_secret: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

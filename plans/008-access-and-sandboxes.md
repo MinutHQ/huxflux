@@ -35,7 +35,7 @@ A named set of limits, chosen per worker or project and used for every choice ex
 
 ## Credentials, set up once
 
-**API keys and tokens for services** are kept by the hub. The proxy adds them to requests for the allowed hosts, so an agent never sees them. A token with fewer rights limits what the agent can do, such as opening pull requests.
+**API keys and tokens for services** are kept by the hub. The proxy adds them to requests for the allowed hosts, so an agent never sees them. They are saved [encrypted](../crates/store/README.md#secrets). A token with fewer rights limits what the agent can do, such as opening pull requests.
 
 **Harness logins** are different. Anthropic [doesn't allow](https://code.claude.com/docs/en/legal-and-compliance) developers to collect, store or pass on Claude logins. So:
 

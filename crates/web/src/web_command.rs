@@ -78,14 +78,14 @@ pub(crate) fn once<T: Serialize>(
     let (Some(Sender(sender)), Some(key)) = (&command.sender, &command.key) else {
         return Ok(serde_json::to_value(work(tx)?)?);
     };
-    let sql = "SELECT fingerprint, reply FROM web_replies WHERE sender = ?1 AND key = ?2";
-    let earlier: Option<(String, String)> = tx
+    let sql = "SELECT fingerprint = mark(?3), reply FROM web_replies WHERE sender = ?1 AND key = ?2";
+    let earlier: Option<(bool, String)> = tx
         .connection()
         .prepare_cached(sql)?
-        .query_row([sender, key], |row| Ok((row.get(0)?, row.get(1)?)))
+        .query_row([sender, key, &command.fingerprint], |row| Ok((row.get(0)?, row.get(1)?)))
         .optional()?;
-    if let Some((fingerprint, reply)) = earlier {
-        return if fingerprint == command.fingerprint {
+    if let Some((is_same, reply)) = earlier {
+        return if is_same {
             Ok(serde_json::from_str(&reply)?)
         } else {
             Err(Error::conflict("key_reused", "Another request was sent with this Idempotency-Key."))
@@ -93,7 +93,7 @@ pub(crate) fn once<T: Serialize>(
     }
     let reply = serde_json::to_value(work(tx)?)?;
     tx.connection().execute(
-        "INSERT INTO web_replies (sender, key, fingerprint, reply, at_ms) VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO web_replies (sender, key, fingerprint, reply, at_ms) VALUES (?1, ?2, mark(?3), ?4, ?5)",
         params![sender, key, command.fingerprint, reply.to_string(), tx.now().as_millisecond()],
     )?;
     Ok(reply)

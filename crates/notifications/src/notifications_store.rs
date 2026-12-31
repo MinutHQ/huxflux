@@ -64,7 +64,7 @@ pub(crate) fn device_of(connection: &Connection, client: ClientId, way: &str) ->
 }
 
 pub(crate) fn address(connection: &Connection, id: DeviceId) -> Result<Value> {
-    let sql = "SELECT address FROM notifications_devices WHERE id = ?1";
+    let sql = "SELECT unseal(address, id) FROM notifications_devices WHERE id = ?1";
     let text: String = connection.query_row(sql, [id.to_string()], |row| row.get(0))?;
     Ok(serde_json::from_str(&text)?)
 }
@@ -72,7 +72,7 @@ pub(crate) fn address(connection: &Connection, id: DeviceId) -> Result<Value> {
 pub(crate) fn save_device(connection: &Connection, device: &Device, address: &Value) -> Result<()> {
     connection.execute(
         "INSERT INTO notifications_devices (id, client, name, way, address, can_take_back, problem, added_at_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         VALUES (?1, ?2, ?3, ?4, seal(?5, ?1), ?6, ?7, ?8)
          ON CONFLICT (id) DO UPDATE SET name = excluded.name, address = excluded.address,
              can_take_back = excluded.can_take_back, problem = excluded.problem",
         params![

@@ -55,4 +55,12 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         version: 4,
         sql: include_str!("../migrations/0004_outside.sql"),
     },
+    huxflux_store::Migration {
+        feature: "remote",
+        version: 5,
+        sql: include_str!("../migrations/0005_sealed.sql"),
+    },
 ];
+
+/// Deletes what can't be read anymore, for when the key of what is encrypted is lost.
+pub const FORGET_SECRETS: &str = include_str!("../migrations/forget_secrets.sql");

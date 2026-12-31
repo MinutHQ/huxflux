@@ -31,4 +31,4 @@ The closest choice counts: the agent's own, or else its project's, or else the d
 - An agent uses a credential when its profile has it. The machine then adds it to the agent's encrypted requests to the listed hosts. The agent never sees it.
 - A profile with a credential also opens the hosts of that credential.
 - It works only for agents with limits. Without limits, nothing stands between the agent and the network.
-- Secrets are saved in the hub's database as they are, so whoever can read that file has them.
+- Secrets are saved [encrypted](../store/README.md#secrets). If the hub's key is lost, `needs_secret` says so, and agents work without the credential until the user gives it again.

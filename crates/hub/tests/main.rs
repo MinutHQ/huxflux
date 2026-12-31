@@ -20,6 +20,7 @@ mod policy;
 mod projects;
 mod remote;
 mod remote_sign_in;
+mod sealed;
 mod support;
 mod tasks;
 mod without_trackers;

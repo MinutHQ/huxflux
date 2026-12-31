@@ -20,4 +20,4 @@ What every HTTP endpoint shares, so that all features behave the same.
 - **The reply is saved in the transaction of the change,** so a repeated request is carried out exactly once.
 - Failures are not saved. The same key can be tried again.
 - A key belongs to who sent it. The same key with other content is an error.
-- **Never use `Command` for something secret,** such as a new token, because the reply is saved.
+- **Never use `Command` for something secret in a reply,** such as a new token, because the reply is saved. Of the request, only a mark is saved, which says nothing without the hub's key.

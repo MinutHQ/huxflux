@@ -6,6 +6,11 @@ use crate::{
     connections_store::{broken, id},
 };
 
+/// `url` and `proof` are secrets of the outside agent, so they are encrypted.
+const COLUMNS: &str = "SELECT connection, request, id, unseal(url, request || ':' || id) AS url,
+                    unseal(proof, request || ':' || id) AS proof, changes, failures
+                    FROM connections_callbacks";
+
 fn callback(row: &Row<'_>) -> rusqlite::Result<Callback> {
     Ok(Callback {
         connection: id(row, "connection")?,
@@ -21,8 +26,9 @@ fn callback(row: &Row<'_>) -> rusqlite::Result<Callback> {
 /// Another one with the same ID is replaced, and what was due stays due.
 pub(crate) fn save(connection: &Connection, one: &Callback) -> Result<()> {
     connection.execute(
-        "INSERT INTO connections_callbacks (connection, request, id, url, proof) VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT (request, id) DO UPDATE SET url = ?4, proof = ?5",
+        "INSERT INTO connections_callbacks (connection, request, id, url, proof)
+         VALUES (?1, ?2, ?3, seal(?4, ?2 || ':' || ?3), seal(?5, ?2 || ':' || ?3))
+         ON CONFLICT (request, id) DO UPDATE SET url = excluded.url, proof = excluded.proof",
         params![
             one.connection.to_string(),
             one.request.to_string(),
@@ -35,8 +41,7 @@ pub(crate) fn save(connection: &Connection, one: &Callback) -> Result<()> {
 }
 
 pub(crate) fn of_request(connection: &Connection, request: OutsideRequestId) -> Result<Vec<Callback>> {
-    let sql = "SELECT * FROM connections_callbacks WHERE request = ?1 ORDER BY id";
-    let mut statement = connection.prepare_cached(sql)?;
+    let mut statement = connection.prepare_cached(&format!("{COLUMNS} WHERE request = ?1 ORDER BY id"))?;
     Ok(statement.query_map([request.to_string()], callback)?.collect::<rusqlite::Result<_>>()?)
 }
 
@@ -60,9 +65,8 @@ pub(crate) fn changed(connection: &Connection, request: OutsideRequestId, now_ms
 }
 
 pub(crate) fn due(connection: &Connection, now_ms: i64, limit: u32) -> Result<Vec<Callback>> {
-    let sql =
-        "SELECT * FROM connections_callbacks WHERE due_at_ms <= ?1 ORDER BY due_at_ms, request, id LIMIT ?2";
-    let mut statement = connection.prepare_cached(sql)?;
+    let sql = format!("{COLUMNS} WHERE due_at_ms <= ?1 ORDER BY due_at_ms, request, id LIMIT ?2");
+    let mut statement = connection.prepare_cached(&sql)?;
     Ok(statement.query_map(params![now_ms, limit], callback)?.collect::<rusqlite::Result<_>>()?)
 }
 

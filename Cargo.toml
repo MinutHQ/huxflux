@@ -77,7 +77,7 @@ pty-process = { version = "0.5", features = ["async"] }
 qrcode = { version = "0.14", default-features = false }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream", "system-proxy"] }
-rusqlite = { version = "0.41", features = ["bundled", "fallible_uint"] }
+rusqlite = { version = "0.41", features = ["bundled", "fallible_uint", "functions"] }
 rustix = { version = "1", features = ["fs", "param", "process"] }
 rustls = { version = "0.23", default-features = false, features = ["std"] }
 rustls-native-certs = "0.8"

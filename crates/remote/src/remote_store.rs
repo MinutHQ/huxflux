@@ -7,7 +7,8 @@ use url::Url;
 use crate::remote_model::{Relay, check_url};
 
 pub(crate) fn relay(connection: &Connection) -> Result<Option<Relay>> {
-    let sql = "SELECT url, token, refresh, account FROM remote_relay";
+    let sql = "SELECT url, unseal(token, 'relay-token'), unseal(refresh, 'relay-refresh'), account
+               FROM remote_relay";
     let read = |row: &Row<'_>| {
         let signed_in: (Option<String>, Option<String>) = (row.get(2)?, row.get(3)?);
         Ok((row.get::<_, String>(0)?, row.get(1)?, signed_in))
@@ -23,7 +24,7 @@ pub(crate) fn save_relay(connection: &Connection, relay: Option<&Relay>) -> Resu
     connection.execute("DELETE FROM remote_relay", [])?;
     if let Some(Relay { url, token, signed_in }) = relay {
         let sql = "INSERT INTO remote_relay (only_one, url, token, refresh, account)
-             VALUES (1, ?1, ?2, ?3, ?4)";
+             VALUES (1, ?1, seal(?2, 'relay-token'), seal(?3, 'relay-refresh'), ?4)";
         let refresh = signed_in.as_ref().map(|signed_in| &signed_in.refresh);
         let account = signed_in.as_ref().map(|signed_in| &signed_in.account);
         connection.execute(sql, params![url.as_str(), token, refresh, account])?;
@@ -33,7 +34,8 @@ pub(crate) fn save_relay(connection: &Connection, relay: Option<&Relay>) -> Resu
 
 /// The hub no longer needs this sign-in. `Remote::sign_in_ended` says so once this is saved.
 pub(crate) fn end_sign_in(connection: &Connection, url: &Url, refresh: &str, now: Timestamp) -> Result<()> {
-    let sql = "INSERT OR IGNORE INTO remote_ended (refresh, url, since_ms) VALUES (?1, ?2, ?3)";
+    let sql = "INSERT INTO remote_ended (refresh, url, since_ms) SELECT seal(?1, 'ended'), ?2, ?3
+               WHERE NOT EXISTS (SELECT 1 FROM remote_ended WHERE unseal(refresh, 'ended') = ?1)";
     connection.execute(sql, params![refresh, url.as_str(), now.as_millisecond()])?;
     Ok(())
 }
@@ -41,20 +43,22 @@ pub(crate) fn end_sign_in(connection: &Connection, url: &Url, refresh: &str, now
 /// Forgets those from before `oldest_ms`.
 pub(crate) fn ended(connection: &Connection, oldest_ms: i64) -> Result<Vec<(Url, String)>> {
     connection.execute("DELETE FROM remote_ended WHERE since_ms < ?1", [oldest_ms])?;
-    let mut select = connection.prepare_cached("SELECT url, refresh FROM remote_ended")?;
+    let mut select =
+        connection.prepare_cached("SELECT url, unseal(refresh, 'ended') FROM remote_ended ORDER BY 2")?;
     let rows = select.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))?;
     rows.map(|row| row.map_err(Error::from).and_then(|(url, refresh)| Ok((check_url(&url)?, refresh))))
         .collect()
 }
 
 pub(crate) fn forget_ended(connection: &Connection, refresh: &str) -> Result<()> {
-    connection.execute("DELETE FROM remote_ended WHERE refresh = ?1", [refresh])?;
+    connection.execute("DELETE FROM remote_ended WHERE unseal(refresh, 'ended') = ?1", [refresh])?;
     Ok(())
 }
 
 /// Changes nothing if the user has chosen another relay or signed in since.
 pub(crate) fn set_signed_out(connection: &Connection, relay: &Relay, signed_out: bool) -> Result<()> {
-    let sql = "UPDATE remote_relay SET signed_out = ?1 WHERE token = ?2 AND refresh IS ?3";
+    let sql = "UPDATE remote_relay SET signed_out = ?1
+               WHERE unseal(token, 'relay-token') = ?2 AND unseal(refresh, 'relay-refresh') IS ?3";
     let refresh = relay.signed_in.as_ref().map(|signed_in| &signed_in.refresh);
     connection.execute(sql, params![signed_out, relay.token, refresh])?;
     Ok(())

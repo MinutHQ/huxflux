@@ -5,7 +5,8 @@ use url::Url;
 use crate::remote_outside_model::{Certificate, Issued, Setting};
 
 pub(crate) fn setting(connection: &Connection) -> Result<Option<Setting>> {
-    let sql = "SELECT is_on, issuer, account, failures, problem, again_at_ms FROM remote_outside";
+    let sql = "SELECT is_on, issuer, unseal(account, 'outside-account'), failures, problem, again_at_ms
+         FROM remote_outside";
     let read = |row: &Row<'_>| {
         let (issuer, account): (String, _) = (row.get(1)?, row.get(2)?);
         Ok((issuer, (row.get(0)?, account, row.get(3)?, row.get(4)?, row.get(5)?)))
@@ -23,7 +24,7 @@ pub(crate) fn is_on(connection: &Connection) -> Result<bool> {
 pub(crate) fn save_setting(connection: &Connection, setting: &Setting) -> Result<()> {
     let sql = "INSERT OR REPLACE INTO remote_outside
              (only_one, is_on, issuer, account, failures, problem, again_at_ms)
-         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)";
+         VALUES (1, ?1, ?2, seal(?3, 'outside-account'), ?4, ?5, ?6)";
     let Setting { is_on, issuer, account, failures, problem, again_at_ms } = setting;
     connection.execute(sql, params![is_on, issuer.as_str(), account, failures, problem, again_at_ms])?;
     Ok(())
@@ -31,7 +32,7 @@ pub(crate) fn save_setting(connection: &Connection, setting: &Setting) -> Result
 
 /// Changes nothing if the user has chosen another issuer since.
 pub(crate) fn save_account(connection: &Connection, issuer: &Url, account: &str) -> Result<()> {
-    let sql = "UPDATE remote_outside SET account = ?1 WHERE issuer = ?2";
+    let sql = "UPDATE remote_outside SET account = seal(?1, 'outside-account') WHERE issuer = ?2";
     connection.execute(sql, params![account, issuer.as_str()])?;
     Ok(())
 }
@@ -49,7 +50,7 @@ pub(crate) fn save_try(
 
 /// The newest one for this name that still has its key.
 pub(crate) fn issued(connection: &Connection, name: &str) -> Result<Option<Issued>> {
-    let sql = "SELECT serial, from_ms, ends_at_ms, chain, key FROM remote_certificates
+    let sql = "SELECT serial, from_ms, ends_at_ms, chain, unseal(key, serial) FROM remote_certificates
          WHERE name = ?1 AND key IS NOT NULL ORDER BY from_ms DESC LIMIT 1";
     let read = |row: &Row<'_>| Ok(Issued { about: certificate(row)?, chain: row.get(3)?, key: row.get(4)? });
     Ok(connection.query_row(sql, [name], read).optional()?)
@@ -59,7 +60,7 @@ pub(crate) fn issued(connection: &Connection, name: &str) -> Result<Option<Issue
 pub(crate) fn save_issued(connection: &Connection, name: &str, issued: &Issued) -> Result<()> {
     connection.execute("UPDATE remote_certificates SET chain = NULL, key = NULL", [])?;
     let sql = "INSERT OR REPLACE INTO remote_certificates (serial, name, from_ms, ends_at_ms, chain, key)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
+         VALUES (?1, ?2, ?3, ?4, ?5, seal(?6, ?1))";
     let Issued { about: Certificate { serial, from_ms, ends_at_ms }, chain, key } = issued;
     connection.execute(sql, params![serial, name, from_ms, ends_at_ms, chain, key])?;
     Ok(())

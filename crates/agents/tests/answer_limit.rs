@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, time::Duration};
+use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 use crate::support::{
     as_agent, end, hub_at, load, migrations, next_start, ready_agent, say, send, start, working_agent,
@@ -269,10 +269,13 @@ async fn a_restarted_hub_still_continues_once() {
     let path = folder.path().join("hub.db");
     let copy = path.to_str().unwrap().to_owned();
     let copy = move |connection: &rusqlite::Connection| {
-        let other = rusqlite::Connection::open(connection.path().unwrap())?;
-        Ok(other.execute("VACUUM INTO ?1", [copy])?)
+        let from = PathBuf::from(connection.path().unwrap());
+        let other = rusqlite::Connection::open(&from)?;
+        other.execute("VACUUM INTO ?1", [copy])?;
+        Ok(from.with_file_name("hub.key"))
     };
-    limited.hub.read(copy).await;
+    let key = limited.hub.read(copy).await;
+    tokio::fs::copy(key, path.with_file_name("hub.key")).await.unwrap();
 
     // The limit was reset while the hub was off.
     let clock = Clock::stopped_at(Timestamp::from_millisecond(2 * HOUR_MS).unwrap());

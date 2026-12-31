@@ -4,10 +4,11 @@ mod clock;
 mod database;
 mod events;
 mod migrations;
+mod vault;
 mod writer;
 
 pub use clock::Clock;
-pub use database::{Store, StoreService};
+pub use database::{Store, StoreService, forget_secrets};
 pub use events::{NewEvent, Replay, current_seq, events_after};
 pub use migrations::Migration;
 pub use writer::Tx;

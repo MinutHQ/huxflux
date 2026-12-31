@@ -99,7 +99,9 @@ pub(crate) fn none_runs(connection: &Connection) -> Result<()> {
 }
 
 pub(crate) fn secrets(connection: &Connection, id: &PluginId) -> Result<BTreeMap<String, String>> {
-    let mut query = connection.prepare_cached("SELECT name, value FROM plugins_secrets WHERE plugin = ?1")?;
+    let mut query = connection.prepare_cached(
+        "SELECT name, unseal(value, plugin || ':' || name) FROM plugins_secrets WHERE plugin = ?1",
+    )?;
     let found = query.query_map([id.as_str()], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(found.collect::<rusqlite::Result<_>>()?)
 }
@@ -118,7 +120,8 @@ pub(crate) fn save_secret(
     connection
         .execute("DELETE FROM plugins_secrets WHERE plugin = ?1 AND name = ?2", params![id.as_str(), name])?;
     if let Some(value) = value {
-        let sql = "INSERT INTO plugins_secrets (plugin, name, value) VALUES (?1, ?2, ?3)";
+        let sql =
+            "INSERT INTO plugins_secrets (plugin, name, value) VALUES (?1, ?2, seal(?3, ?1 || ':' || ?2))";
         connection.execute(sql, params![id.as_str(), name, value])?;
     }
     Ok(())

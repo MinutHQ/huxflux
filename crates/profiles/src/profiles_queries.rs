@@ -39,7 +39,8 @@ pub(crate) fn limits(connection: &Connection, access: Access) -> Result<Limits> 
 }
 
 pub(crate) fn used(connection: &Connection, content: &ProfileContent) -> Result<Vec<UsedCredential>> {
-    content.credentials.iter().map(|id| profiles_credentials_store::used(connection, *id)).collect()
+    let used = |id: &CredentialId| profiles_credentials_store::used(connection, *id).transpose();
+    content.credentials.iter().filter_map(used).collect()
 }
 
 /// What applies to an agent: its own, or else that of its project, or else the default.

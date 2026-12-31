@@ -9,6 +9,7 @@ The `huxflux` program, and [`hux`](../hux), which is only for agents. Keep both 
 | `huxflux runner --hub <URL> --code <code>` | Only the runner. The code is needed the first time. |
 | `huxflux pair machine`, `huxflux pair client` | Prints a code that adds a machine or an app |
 | `huxflux import` | Shows what would come here from the earlier version of Huxflux on this computer. With `--yes`, it [imports](../importer/README.md) that. |
+| `huxflux forget-secrets` | For when `hub.key` is lost. Deletes the saved [passwords and keys](../store/README.md#secrets), and nothing else. |
 | `huxflux openapi` | Prints the description of the API |
 
 ## Settings

@@ -29,8 +29,18 @@ pub use notifications_queries::overview;
 pub use notifications_quiet::QuietHours;
 pub use notifications_way::{Address, Failure, Way, Ways};
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "notifications",
-    version: 1,
-    sql: include_str!("../migrations/0001_notifications.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "notifications",
+        version: 1,
+        sql: include_str!("../migrations/0001_notifications.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "notifications",
+        version: 2,
+        sql: include_str!("../migrations/0002_sealed.sql"),
+    },
+];
+
+/// Deletes what can't be read anymore, for when the key of what is encrypted is lost.
+pub const FORGET_SECRETS: &str = include_str!("../migrations/forget_secrets.sql");

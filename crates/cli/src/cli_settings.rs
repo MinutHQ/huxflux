@@ -83,6 +83,8 @@ pub(crate) enum Command {
         #[command(subcommand)]
         command: PluginCommand,
     },
+    /// Delete the saved passwords and keys, for when `hub.key` is lost. Everything else stays.
+    ForgetSecrets,
     /// Print the description of the API
     Openapi,
 }

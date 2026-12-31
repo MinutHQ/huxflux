@@ -9,7 +9,8 @@ use crate::{
 
 fn read(row: &Row<'_>) -> rusqlite::Result<Credential> {
     let content = serde_json::from_str(&row.get::<_, String>("content")?).map_err(broken)?;
-    Ok(Credential { id: row.get::<_, String>("id")?.parse().map_err(broken)?, content })
+    let needs_secret = row.get("needs_secret")?;
+    Ok(Credential { id: row.get::<_, String>("id")?.parse().map_err(broken)?, content, needs_secret })
 }
 
 pub(crate) fn not_found() -> Error {
@@ -17,24 +18,27 @@ pub(crate) fn not_found() -> Error {
 }
 
 pub(crate) fn credentials(connection: &Connection) -> Result<Vec<Credential>> {
-    let sql = "SELECT id, content FROM profiles_credentials ORDER BY name";
+    let sql = "SELECT id, content, secret = '' AS needs_secret FROM profiles_credentials ORDER BY name";
     let mut statement = connection.prepare_cached(sql)?;
     let rows = statement.query_map([], read)?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn used(connection: &Connection, id: CredentialId) -> Result<UsedCredential> {
-    let sql = "SELECT id, content, version FROM profiles_credentials WHERE id = ?1";
+/// `None` if its secret was lost. The agent then works without it.
+pub(crate) fn used(connection: &Connection, id: CredentialId) -> Result<Option<UsedCredential>> {
+    let sql =
+        "SELECT id, content, version, secret = '' AS needs_secret FROM profiles_credentials WHERE id = ?1";
     let found = connection
         .prepare_cached(sql)?
         .query_row([id.to_string()], |row| Ok((read(row)?, row.get("version")?)))
         .optional()?;
-    let (Credential { content, .. }, version) = found.ok_or_else(not_found)?;
-    Ok(content.used(id, version))
+    let (Credential { content, needs_secret, .. }, version) = found.ok_or_else(not_found)?;
+    Ok((!needs_secret).then(|| content.used(id, version)))
 }
 
 pub(crate) fn header(connection: &Connection, id: CredentialId) -> Result<CredentialHeader> {
-    let sql = "SELECT id, content, secret FROM profiles_credentials WHERE id = ?1";
+    let sql = "SELECT id, content, unseal(secret, id) AS secret, 0 AS needs_secret
+               FROM profiles_credentials WHERE id = ?1 AND secret != ''";
     let found = connection
         .prepare_cached(sql)?
         .query_row([id.to_string()], |row| Ok((read(row)?, row.get::<_, String>("secret")?)))
@@ -50,7 +54,8 @@ pub(crate) fn add(
     secret: &str,
 ) -> Result<()> {
     connection.execute(
-        "INSERT INTO profiles_credentials (id, name, content, secret, version) VALUES (?1, ?2, ?3, ?4, 1)",
+        "INSERT INTO profiles_credentials (id, name, content, secret, version)
+         VALUES (?1, ?2, ?3, seal(?4, ?1), 1)",
         params![id.to_string(), content.name, serde_json::to_string(content)?, secret],
     )?;
     Ok(())
@@ -65,7 +70,8 @@ pub(crate) fn change(
 ) -> Result<()> {
     let changed = connection.execute(
         "UPDATE profiles_credentials
-         SET name = ?2, content = ?3, secret = coalesce(?4, secret), version = version + 1 WHERE id = ?1",
+         SET name = ?2, content = ?3, secret = coalesce(seal(?4, id), secret), version = version + 1
+         WHERE id = ?1",
         params![id.to_string(), content.name, serde_json::to_string(content)?, secret],
     )?;
     if changed == 0 { Err(not_found()) } else { Ok(()) }

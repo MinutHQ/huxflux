@@ -15,6 +15,7 @@ use crate::{
     clock::Clock,
     events::{self, Replay},
     migrations::{self, Migration},
+    vault::Vault,
     writer::{self, Message, Tx},
 };
 
@@ -44,6 +45,7 @@ pub struct StoreService {
 
 struct Readers {
     path: PathBuf,
+    vault: Arc<Vault>,
     permits: Semaphore,
     idle: Mutex<Vec<Connection>>,
 }
@@ -59,17 +61,11 @@ impl Store {
         migrations: &[Migration],
         clock: Clock,
     ) -> anyhow::Result<(Self, StoreService)> {
-        let mut connection = Connection::open(path).with_context(|| format!("open {}", path.display()))?;
-        connection.pragma_update(None, "journal_mode", "WAL")?;
-        // Survives a crash of the machine, not only of the hub. Batching pays for it.
-        connection.pragma_update(None, "synchronous", "FULL")?;
-        connection.pragma_update(None, "foreign_keys", true)?;
-        // Otherwise what was deleted, such as a key, stays readable in the file.
-        connection.pragma_update(None, "secure_delete", true)?;
-        connection.busy_timeout(Duration::from_secs(5))?;
+        let mut connection = writable(path)?;
+        let vault = Vault::open(&connection, path)?;
+        vault.help(&connection)?;
         migrations::run(&mut connection, migrations)?;
-        // For the same reason. The log keeps earlier versions of its pages.
-        connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        leave_no_traces(&connection)?;
 
         let (sender, queue) = mpsc::channel(WRITE_QUEUE);
         let (published, _) = broadcast::channel(LIVE_EVENTS);
@@ -80,8 +76,12 @@ impl Store {
             published: published.clone(),
             clock: clock.clone(),
         };
-        let readers =
-            Readers { path: path.to_owned(), permits: Semaphore::new(READERS), idle: Mutex::default() };
+        let readers = Readers {
+            path: path.to_owned(),
+            vault,
+            permits: Semaphore::new(READERS),
+            idle: Mutex::default(),
+        };
         Ok((Self { queue: sender, published, readers: Arc::new(readers), clock }, service))
     }
 
@@ -127,6 +127,46 @@ impl Store {
     }
 }
 
+/// For when the key is lost: makes a new one. Each statement in `forget` removes what was encrypted with the old one.
+pub fn forget_secrets(path: &Path, migrations: &[Migration], forget: &[&str]) -> anyhow::Result<()> {
+    let mut connection = writable(path)?;
+    let work = connection.transaction()?;
+    let vault = Vault::begin_again(&work, path)?;
+    for statement in forget {
+        work.execute_batch(statement)?;
+    }
+    work.commit()?;
+    vault.help(&connection)?;
+    migrations::run(&mut connection, migrations)?;
+    leave_no_traces(&connection)
+}
+
+fn writable(path: &Path) -> anyhow::Result<Connection> {
+    let connection = Connection::open(path).with_context(|| format!("open {}", path.display()))?;
+    connection.pragma_update(None, "journal_mode", "WAL")?;
+    // Survives a crash of the machine, not only of the hub. Batching pays for it.
+    connection.pragma_update(None, "synchronous", "FULL")?;
+    connection.pragma_update(None, "foreign_keys", true)?;
+    // Otherwise what was deleted, such as a key, stays readable in the file.
+    connection.pragma_update(None, "secure_delete", true)?;
+    connection.busy_timeout(Duration::from_secs(5))?;
+    Ok(connection)
+}
+
+/// Before secrets were encrypted, deleted ones could stay in unused parts of the file. The log has old pages as well.
+fn leave_no_traces(connection: &Connection) -> anyhow::Result<()> {
+    let is_clean: bool = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    if !is_clean {
+        match connection.execute_batch("VACUUM") {
+            Ok(()) => connection.pragma_update(None, "user_version", true)?,
+            // It needs as much free space as the database has. The next start tries again.
+            Err(error) => tracing::warn!("old data stays in unused parts of the database: {error}"),
+        }
+    }
+    connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+    Ok(())
+}
+
 fn stopping() -> Error {
     Error::new(ErrorKind::Internal, "stopping", "The hub is stopping. Try again in a moment.")
 }
@@ -138,6 +178,7 @@ impl Readers {
         }
         let connection = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         connection.busy_timeout(Duration::from_secs(5))?;
+        self.vault.help(&connection)?;
         Ok(connection)
     }
 

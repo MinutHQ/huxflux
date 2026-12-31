@@ -1774,6 +1774,8 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "aws-lc-rs",
+ "base64 0.22.1",
  "huxflux-kernel",
  "huxflux-protocol",
  "jiff",
@@ -1783,6 +1785,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
+ "tracing",
 ]
 
 [[package]]

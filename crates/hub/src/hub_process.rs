@@ -32,7 +32,7 @@ use url::Url;
 
 use crate::{
     hub_api::{self, Parts},
-    hub_home,
+    hub_database, hub_home,
     hub_plugin_sandbox::{Given, Supplies},
     hub_plugins::Added,
     hub_surroundings::Around,
@@ -72,31 +72,7 @@ impl Hub {
     /// Blocks for a moment, so call it at the start.
     pub async fn open(settings: Settings) -> anyhow::Result<Self> {
         let lock = hub_home::claim(&settings.home).await?;
-        let migrations = [
-            huxflux_web::MIGRATIONS,
-            huxflux_policy::MIGRATIONS,
-            huxflux_profiles::MIGRATIONS,
-            huxflux_access::MIGRATIONS,
-            huxflux_decisions::MIGRATIONS,
-            huxflux_machines::MIGRATIONS,
-            huxflux_sandboxes::MIGRATIONS,
-            huxflux_files::MIGRATIONS,
-            huxflux_workspaces::MIGRATIONS,
-            huxflux_tools::MIGRATIONS,
-            huxflux_plugins::MIGRATIONS,
-            huxflux_agents::MIGRATIONS,
-            huxflux_usage::MIGRATIONS,
-            huxflux_artifacts::MIGRATIONS,
-            huxflux_pulls::MIGRATIONS,
-            huxflux_tasks::MIGRATIONS,
-            huxflux_projects::MIGRATIONS,
-            huxflux_notifications::MIGRATIONS,
-            huxflux_remote::MIGRATIONS,
-            huxflux_connections::MIGRATIONS,
-            huxflux_importer::MIGRATIONS,
-            crate::MIGRATIONS,
-        ];
-        let (store, service) = Store::open(&settings.home.join("hub.db"), &migrations.concat())?;
+        let (store, service) = Store::open(&hub_database::file(&settings.home), &hub_database::migrations())?;
         let files = Files::open(&settings.home.join("files"), settings.files)?;
         let listener = TcpListener::bind(settings.listen)
             .await

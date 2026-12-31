@@ -50,4 +50,12 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         version: 2,
         sql: include_str!("../migrations/0002_code_host.sql"),
     },
+    huxflux_store::Migration {
+        feature: "plugins",
+        version: 3,
+        sql: include_str!("../migrations/0003_sealed.sql"),
+    },
 ];
+
+/// Deletes what can't be read anymore, for when the key of what is encrypted is lost.
+pub const FORGET_SECRETS: &str = include_str!("../migrations/forget_secrets.sql");

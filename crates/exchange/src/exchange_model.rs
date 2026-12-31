@@ -94,7 +94,7 @@ mod tests {
             id: ServerId::generate(),
             url: "https://a.example/".into(),
             name: "A".into(),
-            person: "ada".into(),
+            person: "p ada".into(),
             person_name: "Ada".into(),
             features: vec!["push".into()],
             limits: Limits::default(),
@@ -105,6 +105,6 @@ mod tests {
         assert!(server.needs("push").is_ok());
         assert_eq!(server.needs("data").unwrap_err().code(), "not_offered");
         let shown = serde_json::to_string(&server).unwrap();
-        assert!(!shown.contains("ada") && !shown.contains("/api"), "an app doesn't need these: {shown}");
+        assert!(!shown.contains("p ada") && !shown.contains("/api"), "an app doesn't need these: {shown}");
     }
 }

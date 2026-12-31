@@ -23,6 +23,8 @@ use crate::{
 const MAX_BATCH: usize = 256;
 const COMMANDS_AT_ONCE: u32 = 100;
 
+const REMOVED: &str = "machine.removed";
+
 /// Reacts to runners in the same transaction that marks their message as received.
 pub trait Listener: Send + Sync + 'static {
     /// An error that isn't internal skips this event for good.
@@ -86,7 +88,11 @@ pub async fn serve_runner(
 ) -> Result<Ended> {
     let Web { store, stop, .. } = web;
     let Channel { mut incoming, outgoing } = channel;
-    let hello = match timeout(timing.patience, incoming.recv()).await {
+    let first = tokio::select! {
+        () = removed(store.subscribe(), machine) => return Ok(Ended::Removed),
+        first = timeout(timing.patience, incoming.recv()) => first,
+    };
+    let hello = match first {
         Ok(Some(RunnerMessage::Hello(hello))) => hello,
         Ok(Some(_)) => return Ok(Ended::Refused("hello_expected")),
         Ok(None) => return Ok(Ended::Closed),
@@ -110,6 +116,19 @@ pub async fn serve_runner(
     let ended = session.run(incoming, calls, events, opened.last_event, stop).await;
     store.write(move |tx| disconnect(tx, machine, connection)).await?;
     ended
+}
+
+/// Also a machine that hasn't said anything yet is cut off at once.
+async fn removed(mut events: tokio::sync::broadcast::Receiver<Arc<Event>>, machine: MachineId) {
+    let topic = format!("machine:{machine}");
+    loop {
+        match events.recv().await {
+            Ok(event) if event.topic == topic && event.kind == REMOVED => return,
+            // The first message is refused if it was among these.
+            Ok(_) | Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => return std::future::pending().await,
+        }
+    }
 }
 
 impl Session {
@@ -215,7 +234,7 @@ impl Session {
         Ok(match event.kind.as_str() {
             "machine.command_queued" => self.send_waiting_commands().await?,
             "machine.connected" if newer_than(event, self.connection) => Some(Ended::Replaced),
-            "machine.removed" => Some(Ended::Removed),
+            REMOVED => Some(Ended::Removed),
             _ => None,
         })
     }

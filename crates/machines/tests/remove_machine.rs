@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::support::hub;
 use huxflux_kernel::{AgentId, SpoolId};
 use huxflux_machines::{Ended, authenticate, remove_machine};
@@ -18,4 +20,15 @@ async fn a_removed_machine_is_cut_off() {
     assert_eq!(login.unwrap_err().code(), "unknown_machine");
     let again = hub.write(move |tx| remove_machine(tx, Caller::User, machine)).await;
     assert_eq!(again.unwrap_err().code(), "machine_not_found");
+}
+
+#[tokio::test]
+async fn a_removed_machine_is_cut_off_before_it_says_anything() {
+    let mut hub = hub();
+    hub.timing.patience = Duration::from_secs(2);
+    let (machine, _) = hub.pair("laptop").await;
+    let link = hub.open(machine);
+    tokio::task::yield_now().await;
+    hub.write(move |tx| remove_machine(tx, Caller::User, machine)).await.unwrap();
+    assert_eq!(link.ended().await.unwrap(), Ended::Removed);
 }

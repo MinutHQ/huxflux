@@ -77,7 +77,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 - **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. A client that the server has never seen identifies itself with a [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), so nobody has to register it by hand. The scopes are `artifacts:read`, `artifacts:use`, `artifacts:comment` and `artifacts:write`.
 - **`token`:** the person makes a token in the server's own settings and pastes it into the client. Like a sign-in, it stands for this one person and never for a whole system.
 - A server **must** check with each request that the person still has access to the system. Tokens **should** expire.
-- `GET /me` returns whom the client acts for: `{ "id", "name", "avatar" }`. The client shows this, so nobody connects the wrong account unnoticed.
+- `GET /me` returns whom the client acts for: `{ "id", "name", "avatar" }`. The client shows this, so nobody connects the wrong account unnoticed. This `id` is only for that, and matches no ID in an artifact.
 - `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect, except for files as in 4.5. `api` can also be only a path. If the API has another host than the app, the person enters the API's address, or the app's host passes these requests on.
 
 - **Without signing in:** whether this is possible is up to each home. One with the feature `public` answers 4.3 to 4.5 without a token for artifacts that are `public`. For anything else it says `not_signed_in`, whether or not the artifact exists. A client **must** be able to handle homes with and without it.
@@ -114,6 +114,8 @@ A client **must** ask again before it shows a copy that it keeps, if it can reac
 ## 4. API
 
 Lists return `{ "items": […], "next": "…" }`. `next` is missing on the last page, and is sent back as `?cursor=`.
+
+An upload or a deletion answers with status 204 and no content. Everything else is 200, if nothing else is said.
 
 ### 4.1 `GET /spaces`
 
@@ -160,13 +162,15 @@ A server **may** answer with `307` to its file storage, so that large files don'
 
 A server **must** send files from the API as `application/octet-stream` with `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`. A page opened from here would otherwise run as the server's own.
 
-### 4.6 `POST /spaces/{space}/missing`
+### 4.6 `POST /spaces/{space}/missing` and `/artifacts/{id}/missing`
+
+The first is for a new artifact, and needs `canPush` in the space. The second is for a new version, and needs `write`. So someone who may edit a single artifact doesn't have to see its space.
 
 `{ "sha256": ["9f2c…", "41ab…"] }` returns those that have to be sent, in the same form. It accepts as many as `limits.files`. A server **may** add `"uploads": { "9f2c…": { "url": "https://…", "headers": { … } } }`. Those are then sent there with `PUT`, with these headers and without the token, so that the storage can check the hash. The same rules as for the addresses in 4.5 apply. A server **must** call a file missing unless this person has sent it or can already read it. Otherwise, anyone could find out which files other people have.
 
-### 4.7 `PUT /spaces/{space}/files/{sha256}`
+### 4.7 `PUT /spaces/{space}/files/{sha256}` and `/artifacts/{id}/files/{sha256}`
 
-The whole content, with its `Content-Length`, so that a server can refuse a large file before it arrives. The server **must** refuse it if the hash is another one. Sending it twice is fine. Files that no version uses can be deleted after a day. The day starts again each time 4.6 says that the file is there, so it can't disappear during a push.
+Need the same as in 4.6. The whole content, with its `Content-Length`, so that a server can refuse a large file before it arrives. The server **must** refuse it if the hash is another one. Sending it twice is fine. Files that no version uses can be deleted after a day. The day starts again each time 4.6 says that the file is there, so it can't disappear during a push.
 
 ### 4.8 `POST /artifacts` and `POST /artifacts/{id}/versions`
 
@@ -181,7 +185,7 @@ The whole content, with its `Content-Length`, so that a server can refuse a larg
 - The same manifest as the current version is a success and changes nothing, whatever `basedOn` is.
 - All files **must** be there first. Otherwise the answer is `missing_files`, with their hashes in `sha256`.
 - **If several of these fit, the first counts:** `gone`, the same manifest, `conflict`, `missing_files`.
-- Both return the artifact, as in 4.3.
+- Both return the artifact, as in 4.3, with status 201 if something was added. For a repeated key or an unchanged manifest it is 200.
 
 ### 4.9 `GET` and `POST /artifacts/{id}/comments`
 
@@ -232,8 +236,8 @@ There is no request for a new title: it is part of the manifest, so it comes wit
 | 400 | `invalid` |
 | 401 | `not_signed_in` |
 | 403 | `not_allowed`, only for something that this person may see |
-| 404 | `not_found`, also for something that this person or agent may not see |
-| 410 | `gone`, for a deleted version, and for a deleted artifact to whoever created or deleted it |
+| 404 | `not_found`, also for something that this person or agent may not see, and for an address or method that doesn't exist |
+| 410 | `gone`, for a deleted version, and for a deleted artifact to whoever created or deleted it. An agent only counts if one did that for the same person |
 | 409 | `conflict`, `missing_files` |
 | 413 | `too_large` |
 | 429 | `rate_limited`, with `Retry-After` |

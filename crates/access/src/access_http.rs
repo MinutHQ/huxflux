@@ -16,6 +16,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     access_attempts::Attempts,
+    access_connections_http,
     access_model::{Client, Device, PairingCode},
     access_queries,
     commands::{
@@ -48,7 +49,11 @@ pub async fn require_client(
 
 /// These need `require_client`.
 pub fn routes() -> OpenApiRouter<Web> {
-    OpenApiRouter::new().routes(routes!(create_code)).routes(routes!(list)).routes(routes!(remove))
+    OpenApiRouter::new()
+        .routes(routes!(create_code))
+        .routes(routes!(list))
+        .routes(routes!(remove))
+        .merge(access_connections_http::routes())
 }
 
 /// These need an `Extension` with the hub's `Attempts`.

@@ -1,6 +1,9 @@
 //! Where the list comes from. To add a source, write a function that reads its feature and add it to `SOURCES`.
 
-use huxflux_agents::{TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions};
+use huxflux_access::connections;
+use huxflux_agents::{
+    TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions, tokens_of_connection,
+};
 use huxflux_kernel::Result;
 use huxflux_plugins::turned_off;
 use huxflux_policy::waiting_requests;
@@ -12,7 +15,10 @@ use huxflux_tasks::{Attention, Filter, tasks};
 use huxflux_tools::{Role, role};
 use rusqlite::Connection;
 
-use crate::attention_model::{Kind, Need, asked};
+use crate::{
+    attention_model::{Kind, Need, asked},
+    attention_queries::asked_by,
+};
 
 /// Reads what waits for the user. Every need needs a key that no other source uses.
 type Source = fn(&Connection) -> Result<Vec<Need>>;
@@ -24,6 +30,7 @@ pub(crate) const SOURCES: &[Source] = &[
     failures,
     work,
     led_work,
+    outside,
     sign_ins,
     relay,
     plugins,
@@ -166,8 +173,32 @@ fn led_work(connection: &Connection) -> Result<Vec<Need>> {
         };
         needs.push(Need {
             project: Some(id),
+            asked_by: asked_by(connection, project.leader)?,
             answer_at: Some(format!("/v1/projects/{id}{answer_at}")),
             ..Need::new(kind, format!("{id}:{}:{about}", kind.as_str()), project.name, text)
+        });
+    }
+    Ok(needs)
+}
+
+/// Nothing that an outside agent asked for goes on without tokens.
+fn outside(connection: &Connection) -> Result<Vec<Need>> {
+    let mut needs = Vec::new();
+    for one in connections(connection)? {
+        let most = one.rights.tokens;
+        let used = tokens_of_connection(connection, one.id)?.new;
+        if used == 0 || used < most {
+            continue;
+        }
+        needs.push(Need {
+            answer_at: Some(format!("/v1/connections/{}", one.id)),
+            asked_by: Some(one.name.clone()),
+            ..Need::new(
+                Kind::TokensUsedUp,
+                format!("{}:{}:{most}", one.id, Kind::TokensUsedUp.as_str()),
+                one.name,
+                "Its agents have used up the tokens that you gave it, so nothing starts.",
+            )
         });
     }
     Ok(needs)

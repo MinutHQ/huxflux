@@ -28,6 +28,7 @@ Write a function in `attention_sources.rs` that reads your feature and returns a
 - **Each thing is listed once.** A question from the worker of a task is a question, with the task in it. A failed worker is a failure, not also a task without a working agent.
 - **In a project, the leader takes care of failed workers.** The user sees only the leader's own failures. Questions and approvals always go to the user.
 - **A pull request is listed only if no worker takes care of it.** Its workers get the news themselves.
+- **Work for an outside agent says whose it is,** in `asked_by`.
 - **An agent whose workspace was removed needs nothing.** Its task and pull requests still can.
 - **A failed turn stays** until the agent gets another message or is removed.
 

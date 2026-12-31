@@ -1925,6 +1925,146 @@
         }
       }
     },
+    "/v1/connections": {
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "List the agent systems outside Huxflux that can give work to your agents.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_OutsideAgent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Give an outside agent its own key and rights.",
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedConnection"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/connections/{id}": {
+      "put": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Change its name and rights. They count at once, but agents that it has started keep what they can reach.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConnectionId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Take back its key. What it asked for and isn't finished is stopped.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConnectionId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/credentials": {
       "get": {
         "tags": [
@@ -6885,6 +7025,22 @@
         },
         "additionalProperties": false
       },
+      "AddedConnection": {
+        "type": "object",
+        "required": [
+          "id",
+          "key"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ConnectionId"
+          },
+          "key": {
+            "type": "string",
+            "description": "Shown only this once."
+          }
+        }
+      },
       "AddedDevice": {
         "type": "object",
         "required": [
@@ -6952,6 +7108,17 @@
             ],
             "description": "Why its leader chose this harness, model or effort. Missing if it didn't, or if the user has changed it."
           },
+          "connection": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionId",
+                "description": "The outside agent whose work this is, also if one of its agents started this one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "harness": {
             "type": "string"
           },
@@ -6988,7 +7155,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/AgentId",
-                "description": "Missing when the user started it."
+                "description": "Missing when the user or an outside agent started it."
               },
               {
                 "type": "null"
@@ -8103,6 +8270,26 @@
             "type": "string"
           }
         }
+      },
+      "ConnectionContent": {
+        "type": "object",
+        "description": "Its name, and all of its rights.",
+        "required": [
+          "name",
+          "rights"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/Rights"
+          }
+        }
+      },
+      "ConnectionId": {
+        "type": "string",
+        "pattern": "^con_[0-9a-f]{32}$"
       },
       "Context": {
         "type": "object",
@@ -9754,6 +9941,17 @@
               }
             ]
           },
+          "connection": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionId",
+                "description": "The outside agent that wrote it. These are not the user's own words."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "files": {
             "type": "array",
             "items": {
@@ -10128,6 +10326,13 @@
               "null"
             ],
             "description": "Send the answer to this address. Without one, it can't be answered in the hub."
+          },
+          "asked_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the outside agent whose work this is."
           },
           "key": {
             "type": "string",
@@ -11225,6 +11430,31 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "OutsideAgent": {
+        "type": "object",
+        "description": "An agent system outside Huxflux that has a key of its own.",
+        "required": [
+          "id",
+          "name",
+          "rights",
+          "created_at_ms"
+        ],
+        "properties": {
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ConnectionId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rights": {
+            "$ref": "#/components/schemas/Rights"
           }
         }
       },
@@ -13466,6 +13696,74 @@
           }
         }
       },
+      "Rights": {
+        "type": "object",
+        "description": "Everything that it starts stays within these, also what its agents start in turn.",
+        "required": [
+          "repositories",
+          "machines",
+          "harnesses",
+          "access",
+          "workers",
+          "tokens"
+        ],
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access",
+            "description": "What its agents can reach."
+          },
+          "answers_permissions": {
+            "type": "boolean",
+            "description": "Lets it allow in your name what its agents ask permission for. Otherwise only you can."
+          },
+          "callbacks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where it may ask to be told about its work. Any path below one of these is fine."
+          },
+          "harnesses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "machines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MachineId"
+            },
+            "uniqueItems": true
+          },
+          "projects": {
+            "type": "boolean",
+            "description": "Lets it start projects, whose leaders start workers themselves."
+          },
+          "repositories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryId"
+            },
+            "description": "Where its workers may work. Besides these, a worker can get an empty folder.",
+            "uniqueItems": true
+          },
+          "tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many tokens its agents can use altogether, without those read from the prompt cache.",
+            "minimum": 0
+          },
+          "workers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many of its agents can work at once.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "Sandbox": {
         "type": "object",
         "required": [
@@ -14367,6 +14665,17 @@
                 ],
                 "description": "Why its leader chose this harness, model or effort. Missing if it didn't, or if the user has changed it."
               },
+              "connection": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ConnectionId",
+                    "description": "The outside agent whose work this is, also if one of its agents started this one."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "harness": {
                 "type": "string"
               },
@@ -14403,7 +14712,7 @@
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/AgentId",
-                    "description": "Missing when the user started it."
+                    "description": "Missing when the user or an outside agent started it."
                   },
                   {
                     "type": "null"
@@ -15676,6 +15985,17 @@
                   ],
                   "description": "Why its leader chose this harness, model or effort. Missing if it didn't, or if the user has changed it."
                 },
+                "connection": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ConnectionId",
+                      "description": "The outside agent whose work this is, also if one of its agents started this one."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "harness": {
                   "type": "string"
                 },
@@ -15712,7 +16032,7 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/AgentId",
-                      "description": "Missing when the user started it."
+                      "description": "Missing when the user or an outside agent started it."
                     },
                     {
                       "type": "null"
@@ -16358,6 +16678,17 @@
                     }
                   ]
                 },
+                "connection": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ConnectionId",
+                      "description": "The outside agent that wrote it. These are not the user's own words."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "files": {
                   "type": "array",
                   "items": {
@@ -16436,6 +16767,13 @@
                   ],
                   "description": "Send the answer to this address. Without one, it can't be answered in the hub."
                 },
+                "asked_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The name of the outside agent whose work this is."
+                },
                 "key": {
                   "type": "string",
                   "description": "Stays the same for as long as it waits."
@@ -16479,6 +16817,50 @@
                 "title": {
                   "type": "string",
                   "description": "Who or what needs the user."
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_OutsideAgent": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An agent system outside Huxflux that has a key of its own.",
+              "required": [
+                "id",
+                "name",
+                "rights",
+                "created_at_ms"
+              ],
+              "properties": {
+                "created_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ConnectionId"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "rights": {
+                  "$ref": "#/components/schemas/Rights"
                 }
               }
             }

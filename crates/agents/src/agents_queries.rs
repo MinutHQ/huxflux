@@ -239,6 +239,7 @@ fn describe(connection: &Connection, record: AgentRecord, connected: &[MachineId
         machine: record.machine,
         workspace: record.workspace,
         started_by: record.started_by,
+        connection: record.connection,
         chosen_because: record.chosen_because,
     })
 }

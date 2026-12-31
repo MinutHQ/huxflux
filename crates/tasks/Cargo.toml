@@ -17,6 +17,7 @@ workspace = true
 
 [dependencies]
 axum.workspace = true
+huxflux-access.workspace = true
 huxflux-agents.workspace = true
 huxflux-artifacts.workspace = true
 huxflux-kernel.workspace = true
@@ -35,7 +36,6 @@ utoipa.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
-huxflux-access.workspace = true
 huxflux-files.workspace = true
 huxflux-sandboxes.workspace = true
 huxflux-testkit.workspace = true

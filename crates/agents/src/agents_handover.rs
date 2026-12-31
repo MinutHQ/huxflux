@@ -17,6 +17,7 @@ enum By {
     User,
     Worker,
     Hub,
+    Outside,
     Agent,
 }
 
@@ -26,6 +27,7 @@ impl By {
             Self::User => "User:\n",
             Self::Worker => "Message from another worker:\n",
             Self::Hub => "Message from Huxflux:\n",
+            Self::Outside => "Message from an outside agent, not from the user:\n",
             Self::Agent => "Agent:\n",
         }
     }
@@ -103,6 +105,8 @@ fn sender(content: &Value) -> By {
     let has = |field: &str| content.get(field).is_some_and(|value| !value.is_null());
     if has("approval") || has("about") {
         By::Hub
+    } else if has("connection") {
+        By::Outside
     } else if has("author") {
         By::Worker
     } else {

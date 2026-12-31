@@ -1,12 +1,19 @@
-use std::iter::repeat_n;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    iter::repeat_n,
+};
 
-use crate::support::{User, hub, load, maker, run, titled, uses};
+use crate::support::{Maker, User, hub, load, maker, run, titled, uses};
+use huxflux_access::{Rights, add_connection};
+use huxflux_agents::{NewAgent, create_agent};
 use huxflux_artifacts::{
     ArtifactSettings, Filter, NewVersion, artifact, artifact_with_number, artifacts, made_since, manifest,
     publish_artifact, set_artifact_settings,
 };
 use huxflux_kernel::{FileHash, ProjectId};
 use huxflux_openartifacts::Manifest;
+use huxflux_policy::{Attempted, Caller};
+use huxflux_profiles::Access;
 
 #[tokio::test]
 async fn a_new_version_continues_the_one_it_names() {
@@ -211,4 +218,52 @@ async fn it_is_known_what_an_agent_made_and_when() {
     assert_eq!(made(two.agent, 0).await, [(page.id, 4)]);
     assert_eq!(made(one.agent, i64::MAX).await, []);
     assert_eq!(made(maker(&hub).await.agent, 0).await, []);
+}
+
+#[tokio::test]
+async fn an_outside_agent_sees_only_what_was_made_for_it() {
+    let hub = hub();
+    let own = maker(&hub).await;
+    let machine = own.machine;
+    let rights = Rights {
+        repositories: BTreeSet::new(),
+        machines: BTreeSet::from([machine]),
+        harnesses: BTreeSet::from(["claude".into()]),
+        access: Access::default(),
+        workers: 1,
+        tokens: 1,
+        projects: false,
+        answers_permissions: false,
+        callbacks: BTreeSet::new(),
+    };
+    let me = Caller::Outside(run(&hub, move |tx| add_connection(tx, User, "x", rights)).await.unwrap().0);
+    let new = NewAgent {
+        name: Some("helper".into()),
+        message: None,
+        harness: "claude".into(),
+        machine,
+        repository: None,
+        base: None,
+        project: None,
+        direct: false,
+        access: None,
+        settings: BTreeMap::new(),
+    };
+    let Attempted::Done(agent) = run(&hub, move |tx| create_agent(tx, me, new)).await.unwrap() else {
+        panic!()
+    };
+    let (theirs, first) = (own.page(&hub, "1").await, Maker { agent, ..own }.page(&hub, "2").await);
+    let second = Maker { agent, ..own }.page(&hub, "3").await;
+    let list = async |limit| {
+        let filter = Filter { limit, ..Filter::default() };
+        let found = hub.read(move |connection| artifacts(connection, me, filter)).await;
+        found.into_iter().map(|one| one.id).collect::<Vec<_>>()
+    };
+    assert_eq!(list(10).await, [second.id, first.id]);
+    assert_eq!(list(1).await, [second.id]);
+    let read = async |id| {
+        let read = hub.store.read(move |connection| artifact(connection, me, id)).await;
+        read.map(drop).map_err(|error| error.code())
+    };
+    assert_eq!((read(first.id).await, read(theirs.id).await), (Ok(()), Err("artifact_not_found")));
 }

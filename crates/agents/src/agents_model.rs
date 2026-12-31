@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
 
 use huxflux_kernel::{
-    AgentId, EntryId, Error, FetchId, FileHash, MachineId, ProjectId, RepositoryId, RequestId, Result,
-    TurnId, WorkspaceId,
+    AgentId, ConnectionId, EntryId, Error, FetchId, FileHash, MachineId, ProjectId, RepositoryId, RequestId,
+    Result, TurnId, WorkspaceId,
 };
-use huxflux_policy::Caller;
 use huxflux_profiles::Access;
 use huxflux_protocol::{Attachment, Failure};
 use serde::{Deserialize, Serialize};
@@ -82,8 +81,10 @@ pub struct Agent {
     pub harness: String,
     pub machine: MachineId,
     pub workspace: WorkspaceId,
-    /// Missing when the user started it.
+    /// Missing when the user or an outside agent started it.
     pub started_by: Option<AgentId>,
+    /// The outside agent whose work this is, also if one of its agents started this one.
+    pub connection: Option<ConnectionId>,
     /// Why its leader chose this harness, model or effort. Missing if it didn't, or if the user has changed it.
     pub chosen_because: Option<String>,
     pub activity: Activity,
@@ -203,6 +204,8 @@ pub struct Message {
     pub agent: AgentId,
     /// Missing when it is from the user, or from the hub itself.
     pub author: Option<AgentId>,
+    /// The outside agent that wrote it. These are not the user's own words.
+    pub connection: Option<ConnectionId>,
     /// Set when the hub wrote this, to pass on your answer to that request. These are not the user's own words.
     pub approval: Option<RequestId>,
     /// Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request.
@@ -255,6 +258,7 @@ pub(crate) struct AgentRecord {
     pub(crate) machine: MachineId,
     pub(crate) workspace: WorkspaceId,
     pub(crate) started_by: Option<AgentId>,
+    pub(crate) connection: Option<ConnectionId>,
     pub(crate) settings: BTreeMap<String, Value>,
     pub(crate) chosen_because: Option<String>,
 }
@@ -272,37 +276,6 @@ pub(crate) struct Turn {
     /// It starts with what the harness hasn't seen yet.
     pub(crate) handover: bool,
     pub(crate) failure: Option<Failure>,
-}
-
-/// An agent may talk to the agents it started or `leads`, and to the one that started it.
-pub(crate) fn check_can_message(
-    caller: Caller,
-    agent: &AgentRecord,
-    caller_started_by: Option<AgentId>,
-    leads: bool,
-) -> Result<()> {
-    match caller {
-        Caller::User => Ok(()),
-        Caller::Agent(subject)
-            if leads || agent.started_by == Some(subject.agent) || caller_started_by == Some(agent.id) =>
-        {
-            Ok(())
-        }
-        Caller::Agent(_) => Err(out_of_reach()),
-    }
-}
-
-pub(crate) fn check_can_stop(caller: Caller, agent: &AgentRecord, leads: bool) -> Result<()> {
-    match caller {
-        Caller::User => Ok(()),
-        Caller::Agent(subject) if leads || agent.started_by == Some(subject.agent) => Ok(()),
-        Caller::Agent(_) => Err(out_of_reach()),
-    }
-}
-
-/// The same as for an agent that doesn't exist, so that nothing is given away.
-fn out_of_reach() -> Error {
-    agent_not_found()
 }
 
 pub(crate) fn agent_not_found() -> Error {
@@ -331,8 +304,6 @@ pub(crate) fn check_file_name(name: &str) -> Result<&str> {
 
 #[cfg(test)]
 mod tests {
-    use huxflux_policy::Subject;
-
     use super::*;
 
     #[test]
@@ -363,32 +334,5 @@ mod tests {
         for wrong in ["", " ", "a/b", "..\\b", "a\nb", &"x".repeat(256)] {
             assert!(check_file_name(wrong).is_err(), "{wrong:?}");
         }
-    }
-
-    #[test]
-    fn agents_reach_only_those_they_started_and_their_starter() {
-        let record = |started_by| AgentRecord {
-            id: AgentId::generate(),
-            name: String::new(),
-            name_source: NameSource::User,
-            harness: String::new(),
-            machine: MachineId::generate(),
-            workspace: WorkspaceId::generate(),
-            started_by,
-            settings: BTreeMap::new(),
-            chosen_because: None,
-        };
-        let caller = |agent: &AgentRecord| Caller::Agent(Subject { agent: agent.id, project: None });
-        let parent = record(None);
-        let (child, sibling) = (record(Some(parent.id)), record(Some(parent.id)));
-
-        assert!(check_can_message(caller(&parent), &child, None, false).is_ok());
-        assert!(check_can_message(caller(&child), &parent, child.started_by, false).is_ok());
-        assert!(check_can_message(caller(&child), &sibling, child.started_by, false).is_err());
-        assert!(check_can_message(caller(&child), &sibling, child.started_by, true).is_ok());
-        assert!(check_can_stop(caller(&parent), &child, false).is_ok());
-        assert!(check_can_stop(caller(&child), &parent, false).is_err());
-        assert!(check_can_stop(caller(&child), &parent, true).is_ok());
-        assert!(check_can_stop(Caller::User, &child, false).is_ok());
     }
 }

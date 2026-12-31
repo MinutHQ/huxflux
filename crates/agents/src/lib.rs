@@ -1,9 +1,11 @@
 //! Agents, their turns, queued messages and questions.
 
 mod agents_access;
+mod agents_callers;
 mod agents_choices;
 mod agents_choices_http;
 mod agents_choices_store;
+mod agents_connections;
 mod agents_copies;
 mod agents_copies_store;
 mod agents_earlier;
@@ -64,6 +66,7 @@ mod commands {
 
 pub use agents_access::{access, reach};
 pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
+pub use agents_connections::{agents_of, go_on_for, tokens_of_connection};
 pub use agents_copies::NewCopy;
 pub use agents_earlier::{EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened};
 pub use agents_http::{machine_routes, routes};
@@ -169,5 +172,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 15,
         sql: include_str!("../migrations/0015_context.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 16,
+        sql: include_str!("../migrations/0016_connections.sql"),
     },
 ];

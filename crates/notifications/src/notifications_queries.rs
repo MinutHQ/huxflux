@@ -48,14 +48,17 @@ pub(crate) fn current(connection: &Connection) -> Result<Vec<Current>> {
     current.collect()
 }
 
-/// Agents that work for the user directly. Others report to their leader, their starter or on their task.
+/// Agents that work for the user directly. Others report to their leader, their starter, an outside agent or on
+/// their task.
 fn finished(connection: &Connection, tasks: &[Task]) -> Result<Vec<Notice>> {
     let busy: BTreeSet<AgentId> = tasks.iter().filter_map(|task| Some(task.worker.as_ref()?.agent)).collect();
     let mut notices = Vec::new();
     for last in last_turns(connection)?.into_iter().filter(|last| last.state == TurnState::Finished) {
         let agent = agent(connection, last.agent)?;
-        let reports_elsewhere =
-            busy.contains(&agent.id) || agent.started_by.is_some() || role(connection, agent.id)?.1.is_some();
+        let reports_elsewhere = busy.contains(&agent.id)
+            || agent.started_by.is_some()
+            || agent.connection.is_some()
+            || role(connection, agent.id)?.1.is_some();
         if reports_elsewhere
             || !waiting_messages(connection, agent.id)?.is_empty()
             || !is_active(connection, agent.id)?
@@ -71,6 +74,7 @@ fn finished(connection: &Connection, tasks: &[Task]) -> Result<Vec<Notice>> {
             task: None,
             project: None,
             pull: None,
+            asked_by: None,
             answer_at: Some(format!("/v1/agents/{}/messages", agent.id)),
         });
     }
@@ -93,6 +97,7 @@ fn failed_check(task: Task) -> Option<Notice> {
         task: Some(task.id),
         project: task.project,
         pull: None,
+        asked_by: None,
         answer_at: None,
     })
 }

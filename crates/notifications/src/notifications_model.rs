@@ -134,6 +134,7 @@ mod tests {
             task: None,
             project: Some(project),
             pull: None,
+            asked_by: None,
             answer_at: None,
         };
         let mut choices = Vec::new();

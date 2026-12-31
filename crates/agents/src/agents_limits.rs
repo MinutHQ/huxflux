@@ -6,7 +6,10 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{agents_limits_store, agents_queries::is_active, agents_store, agents_usage_store};
+use crate::{
+    agents_connections::is_out_of_tokens, agents_limits_store, agents_queries::is_active, agents_store,
+    agents_usage_store,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Limits {
@@ -52,11 +55,15 @@ pub fn busy_workers(connection: &Connection, project: ProjectId) -> Result<Vec<A
 }
 
 fn is_busy(connection: &Connection, agent: AgentId, role: Role) -> Result<bool> {
+    Ok(role != Role::Leader && has_work(connection, agent, role)?)
+}
+
+pub(crate) fn has_work(connection: &Connection, agent: AgentId, role: Role) -> Result<bool> {
     let has_work = role == Role::WorkerWithTask
         || agents_store::active_turn(connection, agent)?.is_some()
         || agents_store::next_in_queue(connection, agent)?.is_some()
         || agents_usage_store::limit(connection, agent)?.is_some();
-    Ok(role != Role::Leader && has_work && is_active(connection, agent)?)
+    Ok(has_work && is_active(connection, agent)?)
 }
 
 /// Call this in the transaction that gives work to `agent`, or to a new one. Others can't get in between.
@@ -82,6 +89,9 @@ pub fn check_room(connection: &Connection, project: Option<ProjectId>, agent: Op
 
 /// Whether the agent has to wait with its next turn.
 pub(crate) fn is_held(connection: &Connection, agent: AgentId) -> Result<bool> {
+    if is_out_of_tokens(connection, agent)? {
+        return Ok(true);
+    }
     let (_, Some(project)) = role(connection, agent)? else { return Ok(false) };
     let Some(limits) = agents_limits_store::limits(connection, project)? else { return Ok(false) };
     Ok(limits.hold(agents_limits_store::tokens_of_project(connection, project)?))

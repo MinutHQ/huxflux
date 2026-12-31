@@ -1,3 +1,4 @@
+use huxflux_access::rights;
 use huxflux_kernel::{Error, Result, TaskId};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
@@ -21,6 +22,10 @@ pub fn create_task(tx: &mut Tx<'_>, caller: Caller, new: NewTask) -> Result<Task
     };
     let (project, repository) = match who {
         Who::User => (new.project, new.repository),
+        Who::Outside(id) => {
+            rights(tx.connection(), id)?.check_repository(new.repository)?;
+            (None, new.repository)
+        }
         Who::Agent { project, repository, .. } => (project, new.repository.or(repository)),
     };
     if new.repository.is_some() {

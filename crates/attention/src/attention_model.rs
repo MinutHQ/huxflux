@@ -92,6 +92,8 @@ pub struct Need {
     pub task: Option<TaskId>,
     pub project: Option<ProjectId>,
     pub pull: Option<PullId>,
+    /// The name of the outside agent whose work this is.
+    pub asked_by: Option<String>,
     /// Send the answer to this address. Without one, it can't be answered in the hub.
     pub answer_at: Option<String>,
 }
@@ -99,7 +101,18 @@ pub struct Need {
 impl Need {
     pub(crate) fn new(kind: Kind, key: String, title: impl Into<String>, text: impl Into<String>) -> Self {
         let (title, text) = (title.into(), text.into());
-        Self { key, kind, title, text, agent: None, task: None, project: None, pull: None, answer_at: None }
+        Self {
+            key,
+            kind,
+            title,
+            text,
+            agent: None,
+            task: None,
+            project: None,
+            pull: None,
+            asked_by: None,
+            answer_at: None,
+        }
     }
 }
 

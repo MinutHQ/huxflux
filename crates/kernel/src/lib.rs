@@ -18,9 +18,10 @@ pub use clock::{Clock, in_ms};
 pub use error::{Error, ErrorKind, Result};
 pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{
-    AgentId, ArtifactId, ChangeId, ClientId, CommandId, CommentId, CredentialId, DeviceId, EntryId, FetchId,
-    GrantId, MachineId, MergeId, NotificationId, ParseIdError, ProfileId, ProjectId, PullId, RepositoryId,
-    RequestId, SandboxId, SpoolId, TaskId, TerminalId, TrackerId, TurnId, VersionId, WorkspaceId,
+    AgentId, ArtifactId, ChangeId, ClientId, CommandId, CommentId, ConnectionId, CredentialId, DeviceId,
+    EntryId, FetchId, GrantId, MachineId, MergeId, NotificationId, OutsideRequestId, ParseIdError, ProfileId,
+    ProjectId, PullId, RepositoryId, RequestId, SandboxId, SpoolId, TaskId, TerminalId, TrackerId, TurnId,
+    VersionId, WorkspaceId,
 };
 pub use name::check_name;
 pub use retry::Retry;

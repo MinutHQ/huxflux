@@ -1,3 +1,4 @@
+use huxflux_access::rights;
 use huxflux_agents::change_repository;
 use huxflux_kernel::{Error, RepositoryId, Result, TaskId};
 use huxflux_policy::Caller;
@@ -20,11 +21,14 @@ pub fn change_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, new: TaskChange)
     if new.gates.is_some() && who != Who::User {
         return Err(Error::denied("user_only", "Only the user can choose the gates of a task."));
     }
+    if let Who::Outside(id) = who {
+        rights(tx.connection(), id)?.check_repository(new.repository)?;
+    }
     let now = task.fields.clone();
     let choice = match (new.repository, who) {
         (None, _) => now.choice,
         (Some(_), Who::User) => Some(RepositoryChoice::ByUser),
-        (Some(_), Who::Agent { .. }) => None,
+        (Some(_), Who::Agent { .. } | Who::Outside(_)) => None,
     };
     let fields = Fields {
         title: new.title.unwrap_or(now.title),

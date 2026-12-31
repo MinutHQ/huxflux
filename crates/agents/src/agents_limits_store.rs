@@ -1,4 +1,4 @@
-use huxflux_kernel::{AgentId, ProjectId, Result};
+use huxflux_kernel::{AgentId, ConnectionId, ProjectId, Result};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::agents_limits::{Limits, Tokens};
@@ -44,6 +44,12 @@ fn sum(row: &Row<'_>) -> rusqlite::Result<Tokens> {
 pub(crate) fn tokens_of_project(connection: &Connection, project: ProjectId) -> Result<Tokens> {
     let sql = format!("{SUM} WHERE project = ?1");
     Ok(connection.prepare_cached(&sql)?.query_row([project.to_string()], sum)?)
+}
+
+/// By everything that was started for this outside agent.
+pub(crate) fn tokens_of_connection(connection: &Connection, id: ConnectionId) -> Result<Tokens> {
+    let sql = format!("{SUM} WHERE agent IN (SELECT id FROM agents WHERE connection = ?1)");
+    Ok(connection.prepare_cached(&sql)?.query_row([id.to_string()], sum)?)
 }
 
 pub(crate) fn tokens_of_agent(connection: &Connection, agent: AgentId) -> Result<Tokens> {

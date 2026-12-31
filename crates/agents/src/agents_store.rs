@@ -1,11 +1,13 @@
-use huxflux_kernel::{AgentId, CommandId, EntryId, MachineId, RequestId, Result, TurnId, WorkspaceId};
+use huxflux_kernel::{
+    AgentId, CommandId, ConnectionId, EntryId, MachineId, RequestId, Result, TurnId, WorkspaceId,
+};
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 use serde_json::Value;
 
 use crate::{
     agents_harness_store,
     agents_model::{AgentRecord, Message, MessageState, Question, Turn},
-    agents_rows::{agent_row, message_row, question_row, turn_row},
+    agents_rows::{agent_row, id_row, message_row, question_row, turn_row},
 };
 
 const AGENT: &str = "SELECT a.*, h.settings FROM agents a
@@ -32,8 +34,8 @@ pub(crate) fn many<T>(
 
 pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, name_source)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, name_source, connection)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         params![
             agent.id.to_string(),
             agent.name,
@@ -42,6 +44,7 @@ pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<
             agent.workspace.to_string(),
             agent.started_by.map(|id| id.to_string()),
             agent.name_source.as_str(),
+            agent.connection.map(|id| id.to_string()),
         ],
     )?;
     agents_harness_store::add(connection, agent.id, &agent.harness)?;
@@ -67,6 +70,11 @@ pub(crate) fn agents(connection: &Connection) -> Result<Vec<AgentRecord>> {
 
 pub(crate) fn agent_in(connection: &Connection, workspace: WorkspaceId) -> Result<Option<AgentRecord>> {
     one(connection, &format!("{AGENT} WHERE a.workspace = ?1"), [workspace.to_string()], agent_row)
+}
+
+/// Everything that was started for this outside agent, also by its agents.
+pub(crate) fn agents_of(connection: &Connection, id: ConnectionId) -> Result<Vec<AgentId>> {
+    many(connection, "SELECT id FROM agents WHERE connection = ?1 ORDER BY id", [id.to_string()], id_row)
 }
 
 pub(crate) fn turn_on(connection: &Connection, machine: MachineId, turn: TurnId) -> Result<Option<Turn>> {
@@ -188,8 +196,8 @@ pub(crate) fn set_stop_command(connection: &Connection, turn: TurnId, command: C
 
 pub(crate) fn add_message(connection: &Connection, message: &Message, key: Option<&str>) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents_messages (id, agent, author, approval, about, text, files, send_key, sent_at_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        "INSERT INTO agents_messages (id, agent, author, approval, about, text, files, send_key, sent_at_ms, connection)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             message.id.to_string(),
             message.agent.to_string(),
@@ -200,6 +208,7 @@ pub(crate) fn add_message(connection: &Connection, message: &Message, key: Optio
             serde_json::to_string(&message.files)?,
             key,
             message.sent_at_ms,
+            message.connection.map(|id| id.to_string()),
         ],
     )?;
     Ok(())
@@ -235,7 +244,7 @@ pub(crate) fn waiting_messages(connection: &Connection, agent: AgentId) -> Resul
 
 pub(crate) fn user_message(connection: &Connection, agent: AgentId, words: &str) -> Result<Option<Message>> {
     let sql = "SELECT * FROM agents_messages WHERE agent = ?1 AND instr(text, ?2) > 0 AND author IS NULL
-               AND approval IS NULL AND about IS NULL AND state = 'delivered'
+               AND approval IS NULL AND about IS NULL AND connection IS NULL AND state = 'delivered'
                AND turn NOT IN (SELECT id FROM agents_turns WHERE agent = ?1 AND (hidden = 1 OR copied = 1))
                ORDER BY position DESC LIMIT 1";
     one(connection, sql, [&agent.to_string(), words], message_row)

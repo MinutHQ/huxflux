@@ -5,10 +5,12 @@ use huxflux_store::Tx;
 use huxflux_tools::role;
 
 use crate::{
+    agents_callers::check_can_message,
+    agents_connections::check_work,
     agents_files::attach,
     agents_flow::add_message,
     agents_limits::check_room,
-    agents_model::{Message, MessageState, NewMessage, agent_not_found, check_can_message, check_content},
+    agents_model::{Message, MessageState, NewMessage, agent_not_found, check_content},
     agents_queries::{has_workspace, leads},
     agents_store,
 };
@@ -17,8 +19,12 @@ use crate::{
 pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessage) -> Result<EntryId> {
     let agent = agents_store::agent(tx.connection(), to)?.ok_or_else(agent_not_found)?;
     let author = match caller {
-        Caller::User => None,
+        Caller::User | Caller::Outside(_) => None,
         Caller::Agent(subject) => Some(subject.agent),
+    };
+    let connection = match caller {
+        Caller::Outside(id) => Some(id),
+        _ => None,
     };
     let sender = author.map(|id| agents_store::agent(tx.connection(), id)).transpose()?.flatten();
     let leads = author.map(|author| leads(tx.connection(), author, to)).transpose()?.unwrap_or(false);
@@ -29,7 +35,10 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
     {
         let has_same_files =
             sent.files.iter().map(|file| file.hash).eq(new.files.iter().map(|file| file.hash));
-        return if sent.text == new.text && has_same_files && sent.author == author {
+        return if sent.text == new.text
+            && has_same_files
+            && (sent.author, sent.connection) == (author, connection)
+        {
             Ok(sent.id)
         } else {
             Err(Error::conflict("key_reused", "Another message was sent with this key."))
@@ -40,6 +49,9 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
     }
     if caller != Caller::User {
         check_room(tx.connection(), role(tx.connection(), to)?.1, Some(to))?;
+        if let Some(id) = agent.connection {
+            check_work(tx.connection(), id, caller, Some(to))?;
+        }
     }
 
     let id = EntryId::generate();
@@ -50,6 +62,7 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         id,
         agent: to,
         author,
+        connection,
         approval: None,
         about: None,
         text: new.text,

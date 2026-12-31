@@ -2,6 +2,7 @@
 
 use std::str::FromStr;
 
+use huxflux_kernel::AgentId;
 use huxflux_protocol::Failure;
 use rusqlite::{Row, types::Type};
 use serde::de::DeserializeOwned;
@@ -40,6 +41,10 @@ pub(crate) fn parsed<T: DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqli
     text.map(|text| serde_json::from_str(&text)).transpose().map_err(broken)
 }
 
+pub(crate) fn id_row(row: &Row<'_>) -> rusqlite::Result<AgentId> {
+    id(row, "id")
+}
+
 pub(crate) fn agent_row(row: &Row<'_>) -> rusqlite::Result<AgentRecord> {
     Ok(AgentRecord {
         id: id(row, "id")?,
@@ -49,6 +54,7 @@ pub(crate) fn agent_row(row: &Row<'_>) -> rusqlite::Result<AgentRecord> {
         machine: id(row, "machine")?,
         workspace: id(row, "workspace")?,
         started_by: optional_id(row, "started_by")?,
+        connection: optional_id(row, "connection")?,
         chosen_because: row.get("chosen_because")?,
         settings: serde_json::from_str(&row.get::<_, String>("settings")?).map_err(broken)?,
     })
@@ -87,6 +93,7 @@ pub(crate) fn message_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         id: id(row, "id")?,
         agent: id(row, "agent")?,
         author: optional_id(row, "author")?,
+        connection: optional_id(row, "connection")?,
         approval: optional_id(row, "approval")?,
         about: row.get("about")?,
         text: row.get("text")?,

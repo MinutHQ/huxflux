@@ -66,13 +66,15 @@ pub struct Notice {
     pub task: Option<TaskId>,
     pub project: Option<ProjectId>,
     pub pull: Option<PullId>,
+    /// The name of the outside agent whose work this is.
+    pub asked_by: Option<String>,
     pub answer_at: Option<String>,
 }
 
 impl From<Need> for Notice {
     fn from(need: Need) -> Self {
-        let Need { key, kind, title, text, agent, task, project, pull, answer_at } = need;
-        Self { key, kind: Topic::Need(kind), title, text, agent, task, project, pull, answer_at }
+        let Need { key, kind, title, text, agent, task, project, pull, asked_by, answer_at } = need;
+        Self { key, kind: Topic::Need(kind), title, text, agent, task, project, pull, asked_by, answer_at }
     }
 }
 
@@ -145,7 +147,18 @@ mod tests {
     fn notice(kind: Topic, title: &str, text: &str) -> Notice {
         let (title, text) = (title.into(), text.into());
         let (agent, task, project) = (Some(AgentId::generate()), Some(TaskId::generate()), None);
-        Notice { key: "k".into(), kind, title, text, agent, task, project, pull: None, answer_at: None }
+        Notice {
+            key: "k".into(),
+            kind,
+            title,
+            text,
+            agent,
+            task,
+            project,
+            pull: None,
+            asked_by: None,
+            answer_at: None,
+        }
     }
 
     #[test]

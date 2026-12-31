@@ -1,3 +1,4 @@
+use huxflux_agents::{agent, agents_of};
 use huxflux_kernel::{AgentId, ArtifactId, Error, ProjectId, Result};
 use huxflux_openartifacts::{Manifest, Sealed};
 use huxflux_policy::Caller;
@@ -40,7 +41,35 @@ pub fn artifacts(connection: &Connection, caller: Caller, filter: Filter) -> Res
         Caller::Agent(own) => {
             artifacts_store::artifacts(connection, Some(own.agent), own.project, true, before, limit)
         }
+        Caller::Outside(id) => {
+            let mut found = Vec::new();
+            for own in
+                agents_of(connection, id)?.into_iter().filter(|own| agent.is_none_or(|one| one == *own))
+            {
+                found.extend(artifacts_store::artifacts(
+                    connection,
+                    Some(own),
+                    project,
+                    false,
+                    before,
+                    limit,
+                )?);
+            }
+            found.sort_by_key(|artifact| std::cmp::Reverse(artifact.number));
+            found.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+            Ok(found)
+        }
     }
+}
+
+/// Only if this one may see it. An outside agent sees what was made for it.
+fn visible(connection: &Connection, caller: Caller, found: Option<Artifact>) -> Result<Artifact> {
+    let artifact = found.ok_or_else(artifact_not_found)?;
+    let is_visible = match caller {
+        Caller::Outside(id) => agent(connection, artifact.agent)?.connection == Some(id),
+        _ => sees(caller, &artifact),
+    };
+    if is_visible { Ok(artifact) } else { Err(artifact_not_found()) }
 }
 
 pub fn artifact(connection: &Connection, caller: Caller, id: ArtifactId) -> Result<ArtifactDetails> {
@@ -54,12 +83,12 @@ pub fn artifact(connection: &Connection, caller: Caller, id: ArtifactId) -> Resu
 
 pub fn artifact_with_number(connection: &Connection, caller: Caller, number: u32) -> Result<Artifact> {
     let found = artifacts_store::artifact_with_number(connection, number)?;
-    found.filter(|artifact| sees(caller, artifact)).ok_or_else(artifact_not_found)
+    visible(connection, caller, found)
 }
 
 pub(crate) fn find(connection: &Connection, caller: Caller, id: ArtifactId) -> Result<Artifact> {
     let found = artifacts_store::artifact(connection, id)?;
-    found.filter(|artifact| sees(caller, artifact)).ok_or_else(artifact_not_found)
+    visible(connection, caller, found)
 }
 
 /// What a version consists of, with the exact bytes that its hash is of. The caller has checked who asks.

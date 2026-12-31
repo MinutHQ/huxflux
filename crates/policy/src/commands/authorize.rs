@@ -2,6 +2,7 @@ use huxflux_kernel::{RequestId, Result};
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    policy_levels::Action,
     policy_model::{Attempt, Caller, Decision, Request, RequestState, Subject, Verdict, decide},
     policy_queries::level_for,
     policy_store,
@@ -9,8 +10,10 @@ use crate::{
 
 /// Call this in the same transaction as the action itself: it uses up approvals and single-use grants.
 pub fn authorize(tx: &mut Tx<'_>, caller: Caller, attempt: Attempt) -> Result<Decision> {
-    let Caller::Agent(subject) = caller else {
-        return Ok(Decision::Allowed);
+    let subject = match caller {
+        Caller::User => return Ok(Decision::Allowed),
+        Caller::Agent(subject) => subject,
+        Caller::Outside(_) => return Ok(for_outside(attempt.action)),
     };
     let now = tx.now();
     let level = level_for(tx.connection(), subject, attempt.action)?;
@@ -50,6 +53,15 @@ pub fn authorize(tx: &mut Tx<'_>, caller: Caller, attempt: Attempt) -> Result<De
         }
     }
     Ok(decision)
+}
+
+/// Where and how much is up to the rights of its connection, which the actions themselves check. The user is never
+/// asked about anything else.
+const fn for_outside(action: Action) -> Decision {
+    match action {
+        Action::StartWorker | Action::StartProject => Decision::Allowed,
+        _ => Decision::Denied,
+    }
 }
 
 fn ask(tx: &mut Tx<'_>, subject: Subject, attempt: Attempt) -> Result<RequestId> {

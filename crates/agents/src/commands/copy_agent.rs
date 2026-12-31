@@ -57,6 +57,7 @@ pub fn copy_agent(tx: &mut Tx<'_>, caller: Caller, id: AgentId, new: NewCopy) ->
         name_source,
         workspace: create_workspace(tx, from.machine, files)?,
         started_by: None,
+        connection: None,
         ..from.clone()
     };
     add(tx, caller, &to, project, Some(id))?;

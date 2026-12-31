@@ -11,6 +11,7 @@ pub fn revoke_grant(tx: &mut Tx<'_>, caller: Caller, id: GrantId) -> Result<()> 
         .filter(|grant| match caller {
             Caller::User => true,
             Caller::Agent(subject) => subject.agent == grant.agent,
+            Caller::Outside(_) => false,
         })
         .ok_or_else(|| Error::not_found("grant_not_found", "There is no such grant."))?;
     if grant.ended_at_ms.is_some() {

@@ -1,6 +1,6 @@
 //! Who may do what, and when. Pure: no database, clock or async.
 
-use huxflux_kernel::{AgentId, EntryId, Error, GrantId, ProjectId, RequestId, Result};
+use huxflux_kernel::{AgentId, ConnectionId, EntryId, Error, GrantId, ProjectId, RequestId, Result};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -27,13 +27,17 @@ pub struct Subject {
 pub enum Caller {
     User,
     Agent(Subject),
+    /// An agent system outside Huxflux, with its own key and rights. It is never the user.
+    Outside(ConnectionId),
 }
 
 impl Caller {
     pub fn require_user(self) -> Result<()> {
         match self {
             Self::User => Ok(()),
-            Self::Agent(_) => Err(Error::denied("user_only", "Only the user can do this.")),
+            Self::Agent(_) | Self::Outside(_) => {
+                Err(Error::denied("user_only", "Only the user can do this."))
+            }
         }
     }
 
@@ -41,6 +45,7 @@ impl Caller {
         match self {
             Self::User => "user".into(),
             Self::Agent(subject) => subject.agent.to_string(),
+            Self::Outside(id) => id.to_string(),
         }
     }
 }

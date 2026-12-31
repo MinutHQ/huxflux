@@ -19,6 +19,7 @@ workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
 axum.workspace = true
+huxflux-access.workspace = true
 huxflux-agents.workspace = true
 huxflux-kernel.workspace = true
 huxflux-policy.workspace = true
@@ -40,7 +41,6 @@ utoipa.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
-huxflux-access.workspace = true
 huxflux-artifacts.workspace = true
 huxflux-files.workspace = true
 huxflux-machines.workspace = true

@@ -3,5 +3,6 @@
 
 mod led_work;
 mod needs;
+mod outside_agents;
 mod service;
 mod support;

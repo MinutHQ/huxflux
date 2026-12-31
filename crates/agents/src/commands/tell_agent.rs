@@ -19,6 +19,7 @@ pub fn tell_agent(tx: &mut Tx<'_>, agent: AgentId, about: String, text: String) 
         id: EntryId::generate(),
         agent: agent.id,
         author: None,
+        connection: None,
         approval: None,
         about: Some(about),
         text,

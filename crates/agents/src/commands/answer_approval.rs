@@ -24,6 +24,7 @@ pub fn answer_approval(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: A
         id: EntryId::generate(),
         agent: agent.id,
         author: None,
+        connection: None,
         approval: Some(id),
         about: None,
         text,

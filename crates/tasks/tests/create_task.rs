@@ -1,10 +1,17 @@
+use std::collections::BTreeSet;
+
 use crate::support::{
     User, after, as_agent, command, create, hub, join, load, repository, run, state, titled, titles,
 };
+use huxflux_access::{Rights, add_connection};
 use huxflux_agents::{NewAgent, create_agent};
-use huxflux_kernel::{ProjectId, TaskId};
-use huxflux_policy::Attempted;
-use huxflux_tasks::{Filter, NewTask, TaskState, create_task, tasks};
+use huxflux_kernel::{ProjectId, RepositoryId, TaskId};
+use huxflux_policy::{Attempted, Caller};
+use huxflux_profiles::Access;
+use huxflux_tasks::{
+    Filter, NewTask, Review, TaskChange, TaskState, change_task, close_task, create_task, finish_task,
+    review_task, tasks,
+};
 use huxflux_tools::Role;
 
 #[tokio::test]
@@ -96,4 +103,40 @@ async fn the_board_shows_only_what_is_asked_for() {
         let found: Vec<_> = found.iter().map(|task| task.title.as_str()).collect();
         assert_eq!(found, expected, "{filter:?}");
     }
+}
+
+#[tokio::test]
+async fn an_outside_agent_has_only_the_tasks_that_it_created() {
+    let hub = hub();
+    let (machine, here, there) = (hub.pair().await, repository(&hub).await, RepositoryId::generate());
+    let rights = Rights {
+        repositories: BTreeSet::from([here]),
+        machines: BTreeSet::from([machine]),
+        harnesses: BTreeSet::from(["claude".into()]),
+        access: Access::default(),
+        workers: 1,
+        tokens: 1,
+        projects: true,
+        answers_permissions: true,
+        callbacks: BTreeSet::new(),
+    };
+    let me = Caller::Outside(run(&hub, move |tx| add_connection(tx, User, "x", rights)).await.unwrap().0);
+    let new = |place| NewTask { repository: Some(place), ..titled("a") };
+    let far = run(&hub, move |tx| create_task(tx, me, new(there))).await;
+    assert_eq!(far, Err("repository_not_allowed"));
+    let gates = NewTask { gates: vec![command("x")], ..new(here) };
+    assert_eq!(run(&hub, move |tx| create_task(tx, me, gates)).await, Err("user_only"));
+    let own = run(&hub, move |tx| create_task(tx, me, new(here))).await.unwrap();
+    assert_eq!(load(&hub, own).await.task.created_by, me.name());
+    let move_away = TaskChange { repository: Some(there), ..TaskChange::default() };
+    assert_eq!(run(&hub, move |tx| change_task(tx, me, own, move_away)).await, Err("repository_not_allowed"));
+
+    let theirs = create(&hub, new(here)).await;
+    assert_eq!(run(&hub, move |tx| close_task(tx, me, theirs)).await, Err("task_not_found"));
+    let needs = NewTask { depends_on: [theirs].into(), ..new(here) };
+    assert_eq!(run(&hub, move |tx| create_task(tx, me, needs)).await, Err("task_not_found"));
+    let passed = run(&hub, move |tx| review_task(tx, me, own, &Review::approve())).await;
+    assert_eq!(passed, Err("user_only"), "the review stays the user's");
+    assert_eq!(run(&hub, move |tx| finish_task(tx, me, own)).await, Err("user_only"));
+    assert_eq!(run(&hub, move |tx| close_task(tx, me, own)).await, Ok(()));
 }

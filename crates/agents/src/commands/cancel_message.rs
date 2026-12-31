@@ -4,12 +4,13 @@ use huxflux_store::Tx;
 
 use crate::{agents_flow::set_message_state, agents_model::MessageState, agents_store};
 
-/// Takes a message out of the queue. Agents can take back only their own.
+/// Takes a message out of the queue. Everyone but the user can take back only their own.
 pub fn cancel_message(tx: &mut Tx<'_>, caller: Caller, id: EntryId) -> Result<()> {
     let message = agents_store::message(tx.connection(), id)?
         .filter(|message| match caller {
             Caller::User => true,
             Caller::Agent(subject) => message.author == Some(subject.agent),
+            Caller::Outside(id) => message.connection == Some(id),
         })
         .ok_or_else(|| Error::not_found("message_not_found", "There is no such message."))?;
     match (message.state, message.turn) {

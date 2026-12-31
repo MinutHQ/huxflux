@@ -3,8 +3,11 @@
 #![expect(clippy::unwrap_used, reason = "a failed test should stop here")]
 
 mod add_client;
+mod add_connection;
+mod change_connection;
 mod create_pairing_code;
 mod pair_client;
 mod remove_client;
+mod remove_connection;
 mod support;
 mod use_pairing_code;

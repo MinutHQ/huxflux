@@ -24,7 +24,7 @@ pub(crate) fn led_by(connection: &Connection, caller: Caller) -> Result<(Project
         Caller::Agent(subject) => {
             projects_store::led_by(connection, subject.agent)?.map(|project| (project, subject))
         }
-        Caller::User => None,
+        Caller::User | Caller::Outside(_) => None,
     };
     found.ok_or_else(|| Error::denied("leaders_only", "Only the leader of a project can do this."))
 }

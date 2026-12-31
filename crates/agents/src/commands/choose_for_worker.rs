@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use huxflux_access::rights;
 use huxflux_kernel::{AgentId, Error, Result};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
@@ -28,7 +29,7 @@ pub fn choose_for_worker(
 ) -> Result<()> {
     let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
     let is_leader = match caller {
-        Caller::User => false,
+        Caller::User | Caller::Outside(_) => false,
         Caller::Agent(own) => own.agent != id && leads(tx.connection(), own.agent, id)?,
     };
     if !is_leader {
@@ -45,6 +46,9 @@ pub fn choose_for_worker(
     let default = choices_in(tx.connection(), project)?.default;
     let choice = wanted.complete(&before, default.as_ref());
     check_choice(tx, agent.machine, project, &choice)?;
+    if let Some(id) = agent.connection {
+        rights(tx.connection(), id)?.check_place(agent.machine, &choice.harness)?;
+    }
     if choice.harness != agent.harness {
         // Another harness would start without the permission mode that the user chose.
         if agent.settings.keys().any(|name| category_of(offered.as_ref(), name).is_none()) {

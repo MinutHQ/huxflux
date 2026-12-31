@@ -24,7 +24,11 @@ use crate::{
 pub(crate) const HUB: &str = "hub";
 
 pub(crate) fn who(connection: &Connection, caller: Caller) -> Result<Who> {
-    let Caller::Agent(subject) = caller else { return Ok(Who::User) };
+    let subject = match caller {
+        Caller::User => return Ok(Who::User),
+        Caller::Outside(id) => return Ok(Who::Outside(id)),
+        Caller::Agent(subject) => subject,
+    };
     let place = workspace(connection, agent(connection, subject.agent)?.workspace)?;
     Ok(Who::Agent {
         agent: subject.agent,

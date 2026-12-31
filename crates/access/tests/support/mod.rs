@@ -1,8 +1,9 @@
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 
-use huxflux_access::{Device, MIGRATIONS, create_pairing_code};
-use huxflux_kernel::{AgentId, Result, Supervisor};
+use huxflux_access::{Device, MIGRATIONS, Rights, create_pairing_code};
+use huxflux_kernel::{AgentId, RepositoryId, Result, Supervisor};
 use huxflux_policy::{Caller, Subject};
+use huxflux_profiles::Access;
 use huxflux_store::{Store, Tx};
 use tempfile::TempDir;
 
@@ -32,5 +33,19 @@ impl Hub {
 
     pub(crate) async fn code(&self, device: Device) -> String {
         self.write(move |tx| create_pairing_code(tx, Caller::User, device)).await.unwrap().code
+    }
+}
+
+pub(crate) fn some_rights() -> Rights {
+    Rights {
+        repositories: BTreeSet::from([RepositoryId::generate()]),
+        machines: BTreeSet::new(),
+        harnesses: BTreeSet::from(["one".into()]),
+        access: Access::default(),
+        workers: 2,
+        tokens: 1000,
+        projects: false,
+        answers_permissions: false,
+        callbacks: BTreeSet::new(),
     }
 }

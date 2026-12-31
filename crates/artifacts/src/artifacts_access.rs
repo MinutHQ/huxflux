@@ -6,6 +6,8 @@ use crate::artifacts_model::Artifact;
 pub(crate) fn sees(caller: Caller, artifact: &Artifact) -> bool {
     match caller {
         Caller::User => true,
+        // It isn't known here for whom an agent works.
+        Caller::Outside(_) => false,
         Caller::Agent(subject) => {
             subject.agent == artifact.agent
                 || (subject.project.is_some() && subject.project == artifact.project)

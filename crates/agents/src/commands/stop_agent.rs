@@ -5,8 +5,9 @@ use huxflux_protocol::{STOP_TURN, StopTurn};
 use huxflux_store::Tx;
 
 use crate::{
+    agents_callers::check_can_stop,
     agents_flow::{change_turn, start_next},
-    agents_model::{agent_not_found, check_can_stop},
+    agents_model::agent_not_found,
     agents_queries::leads,
     agents_store,
     agents_turn::{Change, TurnState},
@@ -17,7 +18,7 @@ use crate::{
 pub fn stop_agent(tx: &mut Tx<'_>, caller: Caller, id: AgentId) -> Result<()> {
     let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
     let leads = match caller {
-        Caller::User => false,
+        Caller::User | Caller::Outside(_) => false,
         Caller::Agent(subject) => leads(tx.connection(), subject.agent, id)?,
     };
     check_can_stop(caller, &agent, leads)?;

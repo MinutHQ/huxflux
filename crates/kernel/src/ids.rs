@@ -118,6 +118,10 @@ ids! {
     PullId = "pul";
     /// An app or script that uses the hub's API.
     ClientId = "cln";
+    /// An agent system outside Huxflux that gives work to the hub's agents.
+    ConnectionId = "con";
+    /// Work that one of those asked for.
+    OutsideRequestId = "orq";
     /// Somewhere that notifications are sent to.
     DeviceId = "dev";
     NotificationId = "ntf";

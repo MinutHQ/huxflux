@@ -8,6 +8,7 @@ mod create_project;
 mod merge_into;
 mod move_project;
 mod news;
+mod outside_agents;
 mod reached;
 mod set_leader;
 mod start_project;

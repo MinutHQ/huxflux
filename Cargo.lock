@@ -766,6 +766,7 @@ dependencies = [
  "axum",
  "huxflux-kernel",
  "huxflux-policy",
+ "huxflux-profiles",
  "huxflux-store",
  "huxflux-web",
  "jiff",
@@ -774,6 +775,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "url",
  "utoipa",
  "utoipa-axum",
 ]

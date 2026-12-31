@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use huxflux_access::connection_name;
 use huxflux_agents::{agent, is_active};
 use huxflux_kernel::{AgentId, Result, TaskId};
 use huxflux_tasks::{Filter, tasks};
@@ -38,9 +39,15 @@ pub fn needs(connection: &Connection) -> Result<Vec<Need>> {
             // The failure of its worker says more.
             continue;
         }
+        need.asked_by = asked_by(connection, worker)?;
         needs.push(need);
     }
     Ok(in_order(needs))
+}
+
+/// Whose work an agent does, if it is an outside agent's.
+pub(crate) fn asked_by(connection: &Connection, worker: AgentId) -> Result<Option<String>> {
+    agent(connection, worker)?.connection.map(|id| connection_name(connection, id)).transpose()
 }
 
 fn working_on(connection: &Connection) -> Result<BTreeMap<AgentId, TaskId>> {

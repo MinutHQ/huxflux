@@ -1,5 +1,5 @@
 use crate::support::{alone, hub, in_project, once, said_to};
-use huxflux_kernel::Error;
+use huxflux_kernel::{ConnectionId, Error};
 use huxflux_policy::{Action, Answer, Attempt, Caller, Decision, Level, Scope, answer_request, authorize};
 
 #[tokio::test]
@@ -77,4 +77,20 @@ async fn a_single_use_grant_works_once() {
     hub.grant(me, once(), said_to(me)).await.unwrap();
     assert_eq!(hub.attempt(me, Action::MergeMain, "x").await, Decision::Allowed);
     assert!(matches!(hub.attempt(me, Action::MergeMain, "y").await, Decision::WaitingForUser(_)));
+}
+
+#[tokio::test]
+async fn an_outside_agent_only_starts_work() {
+    let (hub, me) = (hub(), Caller::Outside(ConnectionId::generate()));
+    for action in Action::ALL.iter().copied() {
+        let attempt = Attempt { action, target: "x".into(), summary: String::new(), passed_gates: vec![] };
+        let decision = hub.write(move |tx| authorize(tx, me, attempt)).await.unwrap();
+        let may = matches!(action, Action::StartWorker | Action::StartProject);
+        assert_eq!(decision, if may { Decision::Allowed } else { Decision::Denied }, "{action:?}");
+    }
+    let Decision::WaitingForUser(id) = hub.attempt(alone(), Action::MergeMain, "x").await else {
+        panic!("should ask");
+    };
+    let answered = hub.write(move |tx| answer_request(tx, me, id, Answer::Approve)).await;
+    assert_eq!(answered.unwrap_err().code(), "user_only");
 }

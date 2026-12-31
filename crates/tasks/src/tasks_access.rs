@@ -1,6 +1,6 @@
 //! Who may see and change which task. Pure.
 
-use huxflux_kernel::{AgentId, Error, ProjectId, RepositoryId, Result};
+use huxflux_kernel::{AgentId, ConnectionId, Error, ProjectId, RepositoryId, Result};
 
 use crate::tasks_model::{TaskRecord, task_not_found};
 
@@ -8,12 +8,23 @@ use crate::tasks_model::{TaskRecord, task_not_found};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Who {
     User,
-    Agent { agent: AgentId, leads: bool, project: Option<ProjectId>, repository: Option<RepositoryId> },
+    /// It has only the tasks that it created itself.
+    Outside(ConnectionId),
+    Agent {
+        agent: AgentId,
+        leads: bool,
+        project: Option<ProjectId>,
+        repository: Option<RepositoryId>,
+    },
 }
 
 impl Who {
     pub(crate) fn sees(self, task: &TaskRecord) -> bool {
-        let Self::Agent { agent, project, repository, .. } = self else { return true };
+        let (agent, project, repository) = match self {
+            Self::User => return true,
+            Self::Outside(id) => return task.created_by == id.to_string(),
+            Self::Agent { agent, project, repository, .. } => (agent, project, repository),
+        };
         let same_project = project.is_some() && task.project == project;
         let same_repository =
             task.project.is_none() && repository.is_some() && task.fields.repository == repository;
@@ -24,6 +35,7 @@ impl Who {
     pub(crate) fn manages(self, task: &TaskRecord) -> bool {
         match self {
             Self::User => true,
+            Self::Outside(_) => self.sees(task),
             Self::Agent { leads, project, .. } => leads && project.is_some() && task.project == project,
         }
     }
@@ -44,7 +56,7 @@ impl Who {
     /// Starting a worker there is up to the policy.
     pub(crate) fn must_choose_repositories(self) -> Result<()> {
         match self {
-            Self::User | Self::Agent { leads: true, .. } => Ok(()),
+            Self::User | Self::Outside(_) | Self::Agent { leads: true, .. } => Ok(()),
             Self::Agent { .. } => {
                 Err(Error::denied("leaders_only", "Only leaders can choose another repository."))
             }
@@ -125,6 +137,11 @@ mod tests {
             let found = [who.sees(&task), who.manages(&task), who.must_take_part(&task).is_ok()];
             assert_eq!(found, expected, "{who:?} {task:?}");
         }
+        let connection = ConnectionId::generate();
+        let outside = Who::Outside(connection);
+        let theirs_only = TaskRecord { created_by: connection.to_string(), ..task(None, here, None) };
+        assert!(outside.sees(&theirs_only) && outside.manages(&theirs_only));
+        assert!(!outside.sees(&task(None, here, None)) && !outside.manages(&task(ours, here, own)));
         let created = TaskRecord { created_by: agent.to_string(), ..task(None, None, None) };
         assert!(alone.sees(&created) && !alone.manages(&created));
     }

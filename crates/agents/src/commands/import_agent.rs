@@ -36,6 +36,7 @@ pub fn import_agent(tx: &mut Tx<'_>, caller: Caller, earlier: EarlierAgent) -> R
         machine: earlier.machine,
         workspace,
         started_by: earlier.started_by,
+        connection: None,
         settings: BTreeMap::new(),
         chosen_because: None,
     };

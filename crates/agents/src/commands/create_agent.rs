@@ -1,3 +1,4 @@
+use huxflux_access::rights;
 use huxflux_kernel::{AgentId, Error, ProjectId, Result, check_name};
 use huxflux_machines::check_isolation;
 use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, Subject, authorize, copy_levels};
@@ -10,6 +11,7 @@ use serde_json::json;
 
 use crate::{
     agents_choices::{Choice, category_of},
+    agents_connections::{check_new, works_for},
     agents_harness_store::offered_to_others,
     agents_limits::check_room,
     agents_model::{AgentRecord, NewAgent, check_content},
@@ -21,10 +23,10 @@ use crate::{
     commands::send_message::send_message,
 };
 
-/// Only the user and leaders start agents. One that is in a project belongs to it from the start.
-pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<Attempted<AgentId>> {
+/// The user, leaders and outside agents start agents. One that is in a project belongs to it from the start.
+pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, mut new: NewAgent) -> Result<Attempted<AgentId>> {
     let project = match caller {
-        Caller::User => new.project,
+        Caller::User | Caller::Outside(_) => new.project,
         Caller::Agent(subject) => {
             if role(tx.connection(), subject.agent)?.0 != Role::Leader {
                 let text = "Only the leader of a project can start others.";
@@ -33,10 +35,18 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
             subject.project
         }
     };
+    let connection = works_for(tx.connection(), caller)?;
+    if let Some(id) = connection {
+        check_new(tx.connection(), id, caller, &new)?;
+    }
+    if let Caller::Outside(id) = caller {
+        new.access = Some(rights(tx.connection(), id)?.access);
+    }
     check_room(tx.connection(), project, None)?;
     let (name, name_source) = match (&new.name, &new.message) {
         (Some(name), _) => {
-            let source = if caller == Caller::User { NameSource::User } else { NameSource::Task };
+            let is_from_agent = matches!(caller, Caller::Agent(_));
+            let source = if is_from_agent { NameSource::Task } else { NameSource::User };
             (check_name(name)?.to_owned(), source)
         }
         (None, Some(message)) => {
@@ -45,7 +55,7 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
         }
         (None, None) => return Err(Error::invalid("no_name", "Give the worker a message or a name.")),
     };
-    if let Caller::Agent(_) = caller {
+    if caller != Caller::User {
         check_start(tx, caller, project, &new)?;
     }
     let place = new.repository.map_or_else(|| "an empty folder".into(), |id| id.to_string());
@@ -76,9 +86,10 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
         machine: new.machine,
         workspace,
         started_by: match caller {
-            Caller::User => None,
+            Caller::User | Caller::Outside(_) => None,
             Caller::Agent(subject) => Some(subject.agent),
         },
+        connection,
         settings: new.settings,
         chosen_because: None,
     };
@@ -96,7 +107,7 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, new: NewAgent) -> Result<At
     Ok(Attempted::Done(id))
 }
 
-/// Leaders choose a harness, model and effort within what the user allows, and nothing else.
+/// Leaders and outside agents choose a harness, model and effort within what the user allows, and nothing else.
 fn check_start(tx: &Tx<'_>, caller: Caller, project: Option<ProjectId>, new: &NewAgent) -> Result<()> {
     let offered = offered_to_others(tx.connection(), new.machine, &new.harness)?;
     if new.direct || new.settings.keys().any(|name| category_of(offered.as_ref(), name).is_none()) {
@@ -121,12 +132,12 @@ pub(crate) fn add(
     copy_of: Option<AgentId>,
 ) -> Result<()> {
     agents_store::add_agent(tx.connection(), agent)?;
-    let AgentRecord { name, name_source, started_by, .. } = agent;
+    let AgentRecord { name, name_source, started_by, connection, .. } = agent;
     tx.publish(NewEvent {
         topic: format!("agent:{}", agent.id),
         kind: "agent.created",
         actor: Some(caller.name()),
-        data: json!({ "name": name, "name_source": name_source, "started_by": started_by, "copy_of": copy_of }),
+        data: json!({ "name": name, "name_source": name_source, "started_by": started_by, "connection": connection, "copy_of": copy_of }),
     })?;
     if project.is_some() {
         set_role(tx, agent.id, Role::Worker, project)?;

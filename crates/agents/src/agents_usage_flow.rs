@@ -79,6 +79,7 @@ fn go_on_message(tx: &mut Tx<'_>, agent: AgentId) -> Result<Message> {
         id: EntryId::generate(),
         agent,
         author: None,
+        connection: None,
         approval: None,
         about: Some(USAGE_LIMIT.into()),
         text: "Continue.".into(),

@@ -20,6 +20,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `set_settings` | Chooses the model, effort, permission mode and whatever else the harness offers. Only the user can. Leaders use `choose_for_worker`. |
 | `set_limits`, `check_room` | How many workers of a project work at once, how many tokens it may use, and if it is paused |
 | `limits`, `tokens_of_project`, `busy_workers` | The limits, and what is used of them |
+| `agents_of`, `tokens_of_connection`, `go_on_for` | What was started for an outside agent, what it used, and going on after its rights changed |
 | `turn_result`, `user_message` | How the last turn of an agent went, and proof that the user wrote something |
 | `change_repository` | Moves one that started in the wrong repository, as long as it has no changes. It keeps its conversation. |
 | `change_harness` | Continues with another coding agent from the next turn |
@@ -53,7 +54,15 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - A message keeps its files, and gives the agent's machine access to them. It can also be only files.
 - Images that an agent shows are moved to the [file storage](../files). The transcript has their hash.
 - Agents can write to the agents they started and to the one that started them. They can stop only those they started. A leader reaches everyone in its project.
-- Only leaders start agents. A started agent is a worker in the same project, and gets the leader's own rules.
+- Only leaders and outside agents start agents. One that a leader starts is a worker in the same project, and gets the leader's own rules.
+
+## Outside agents
+
+- `Caller::Outside` starts workers within the [rights](../access) of its connection, and reaches only those that it started itself.
+- **An agent keeps the connection that it was started for, and passes it on to those that it starts.** So a leader can't use a machine, a harness or a repository that the outside agent wasn't given. Workers and tokens of all of them count together.
+- When the tokens are used up, no turn starts, whoever asks. The user can give more.
+- Its messages say who wrote them, to the agent too. `user_message` never finds them, so they can't be the reason for a permission.
+- It answers the forms of its own workers. It allows something only if the user passed that on, and only once at a time.
 
 ## Conversations from an earlier version
 

@@ -56,8 +56,8 @@ it("reaches every function of the store that gets a caller, and nothing else", a
     await artifacts.publish(caller, { artifact: id, basedOn: current, ...page, title: "2" })
     const [file] = page.files
     const { sha256 } = await hashContent(file?.content ?? "")
-    await artifacts.missing(caller, "team", [sha256])
-    await artifacts.upload(caller, "team", { sha256 }, new Blob([file?.content ?? ""]).stream())
+    await artifacts.missing(caller, { space: "team" }, [sha256])
+    await artifacts.upload(caller, { space: "team" }, { sha256 }, new Blob([file?.content ?? ""]).stream())
     await artifacts.list(caller)
     await artifacts.get(caller, id)
     await artifacts.listVersions(caller, id)

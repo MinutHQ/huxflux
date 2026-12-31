@@ -2,7 +2,7 @@ import { ArtifactError } from "../errors.ts"
 import { Arrival } from "./arrival.ts"
 import { checkedHashes } from "./checks.ts"
 import type { FileRef } from "./files.ts"
-import type { Gate } from "./gate.ts"
+import type { Destination, Gate } from "./gate.ts"
 import type { ArtifactHost } from "./host.ts"
 import type { Caller } from "./people.ts"
 import { Trash } from "./trash.ts"
@@ -30,21 +30,19 @@ export class Uploads<Context> {
   }
 
   /** Which of these files the caller has to send first. The others stay for at least another day. */
-  async missing(caller: Caller<Context>, spaceId: string, hashes: string[]): Promise<string[]> {
+  async missing(caller: Caller<Context>, to: Destination, hashes: string[]): Promise<string[]> {
     const sha256 = checkedHashes(hashes, this.#host.limits)
-    const { fileScope } = await this.#gate.space(caller, spaceId)
-    return this.missingIn(fileScope, caller, sha256)
+    return this.missingIn(await this.#gate.scopeOf(caller, to), caller, sha256)
   }
 
   async upload(
     caller: Caller<Context>,
-    spaceId: string,
+    to: Destination,
     file: FileToSend,
     content: ReadableStream<Uint8Array>,
   ): Promise<void> {
     checkedHashes([file.sha256], this.#host.limits)
-    const { fileScope } = await this.#gate.space(caller, spaceId)
-    await this.uploadTo(fileScope, caller, file, content)
+    await this.uploadTo(await this.#gate.scopeOf(caller, to), caller, file, content)
   }
 
   async missingIn(scope: string, caller: Caller<Context>, sha256: string[]): Promise<string[]> {

@@ -54,7 +54,6 @@ export class Publishing<Context> {
     checkedKey(key)
     const sealed = checkedManifest(manifest, this.#host.limits)
     const space = await this.#gate.space(caller, spaceId)
-    if (!space.canPush) throw new ArtifactError("not_allowed", "You can't create artifacts in this space.")
     const version = await this.#version(caller, space.fileScope, sealed)
     const request = sha256(new TextEncoder().encode(JSON.stringify([space.id, sealed.id])))
     const result = await this.#host.store.createArtifact(caller, { space, version, idempotency: { key, request } })

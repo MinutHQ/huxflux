@@ -1,5 +1,6 @@
 import { ArtifactError } from "../../errors.ts"
 import type { Artifacts } from "../artifacts.ts"
+import type { Destination } from "../gate.ts"
 import type { HttpHost } from "../host.ts"
 import type { Action, Caller, Viewer } from "../people.ts"
 import type { Page } from "../store.ts"
@@ -83,24 +84,31 @@ function reading<Context>(): Route<Context>[] {
   ]
 }
 
-function pushing<Context>(): Route<Context>[] {
+function sendingTo<Context>(place: "spaces" | "artifacts", to: (id: string) => Destination): Route<Context>[] {
   return [
     {
-      method: "POST", path: "spaces/*/missing", scope: "write", isPublic: false,
-      run: async ({ artifacts, caller, host, request }, space) => {
+      method: "POST", path: `${place}/*/missing`, scope: "write", isPublic: false,
+      run: async ({ artifacts, caller, host, request }, id) => {
         const fields = await fieldsOf(request, host.limits.files * 100 + 10_000)
-        return json({ sha256: await artifacts.missing(caller, space, listField(fields, "sha256")) })
+        return json({ sha256: await artifacts.missing(caller, to(id), listField(fields, "sha256")) })
       },
     },
     {
-      method: "PUT", path: "spaces/*/files/*", scope: "write", isPublic: false,
-      run: async ({ artifacts, caller, request }, space, sha256) => {
+      method: "PUT", path: `${place}/*/files/*`, scope: "write", isPublic: false,
+      run: async ({ artifacts, caller, request }, id, sha256) => {
         const size = sizeOf(request)
         const content = request.body ?? new Blob([]).stream()
-        await artifacts.upload(caller, space, { sha256, ...(size !== undefined && { size }) }, content)
+        await artifacts.upload(caller, to(id), { sha256, ...(size !== undefined && { size }) }, content)
         return empty()
       },
     },
+  ]
+}
+
+function pushing<Context>(): Route<Context>[] {
+  return [
+    ...sendingTo<Context>("spaces", (space) => ({ space })),
+    ...sendingTo<Context>("artifacts", (artifact) => ({ artifact })),
     {
       method: "POST", path: "artifacts", scope: "write", isPublic: false,
       run: async ({ artifacts, others, caller, host, request, scopes }) => {

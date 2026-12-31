@@ -50,9 +50,7 @@ export async function publish<Context>(
   const sealed = makeManifest({ ...fields, files: await Promise.all(described) })
   checkManifestLimits(sealed.manifest, sealed.bytes.length, host.limits)
 
-  const scope = "space" in target
-    ? (await gate.space(caller, target.space)).fileScope
-    : (await gate.open(caller, target.artifact, "write")).artifact.fileScope
+  const scope = await gate.scopeOf(caller, target)
   const save = () => "space" in target
     ? publishing.create(caller, { ...target, manifest: sealed.bytes })
     : publishing.add(caller, { ...target, manifest: sealed.bytes })

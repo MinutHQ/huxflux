@@ -21,7 +21,7 @@ const manifestOf = (...files: PackedFile[]) => makeManifest({ title: "A", text: 
 const stream = (text: string): ReadableStream<Uint8Array> => new Blob([text]).stream()
 const textOf = (content: ReadableStream<Uint8Array>) =>
   new Response(content as ReadableStream<Uint8Array<ArrayBuffer>>).text()
-const upload = (text: string, caller = ada) => artifacts.upload(caller, "team", { sha256: hashOf(text) }, stream(text))
+const upload = (text: string, caller = ada) => artifacts.upload(caller, { space: "team" }, { sha256: hashOf(text) }, stream(text))
 const publish = async (caller = ada) => (await artifacts.publish(caller, { space: "team", ...page })).artifact
 const nextVersion = (artifact: string, basedOn: string, text: string, caller = ada) =>
   artifacts.publish(caller, { artifact, basedOn, ...page, files: [{ path: "index.html", content: text }] })
@@ -96,7 +96,7 @@ describe("publishing", () => {
     expect(await create(packed("a", "1"), packed("b", "2"), packed("c", "3"))).toBe("too_large")
     expect(await create(packed("a".repeat(600), "1"))).toBe("too_large")
     expect(await create(packed("a", "1234"), packed("b", "12"))).toBe("missing_files")
-    expect(await refusal(artifacts.missing(ada, "team", ["1", "2", "3"].map(hashOf)))).toBe("too_large")
+    expect(await refusal(artifacts.missing(ada, { space: "team" }, ["1", "2", "3"].map(hashOf)))).toBe("too_large")
     expect(await refusal(artifacts.publish(ada, { space: "team", title: "a", text: "a", files: [{ path: "a", content: "12345" }] }))).toBe("too_large")
     expect(parts.host.files.count).toBe(0)
   })
@@ -112,7 +112,7 @@ describe("publishing", () => {
     expect(artifact.title).toBe("a b")
     for (const id of ["a\u0000", "\ud800", ""]) {
       expect(await refusal(artifacts.get(ada, id))).toBe("not_found")
-      expect(await refusal(artifacts.missing(ada, id, []))).toBe("not_found")
+      expect(await refusal(artifacts.missing(ada, { space: id }, []))).toBe("not_found")
       expect(await artifacts.list(ada, { space: id })).toEqual({ items: [] })
     }
     expect(await refusal(artifacts.list(ada, { cursor: "a\u0000" }))).toBe("invalid")
@@ -233,24 +233,24 @@ describe("deleting", () => {
 describe("files", () => {
   it("that others have are missing, so that nobody finds out about them", async () => {
     await upload("secret")
-    const ask = (caller: typeof ada) => artifacts.missing(caller, "team", [hashOf("secret"), hashOf("b"), hashOf("b")])
+    const ask = (caller: typeof ada) => artifacts.missing(caller, { space: "team" }, [hashOf("secret"), hashOf("b"), hashOf("b")])
     expect(await ask(ada)).toEqual([hashOf("b")])
     expect(await ask(kim)).toEqual([hashOf("secret"), hashOf("b")])
     const manifest = manifestOf(packed("a", "secret"))
     await expect(artifacts.create(kim, { space: "team", manifest, key: "k" }))
       .rejects.toMatchObject({ code: "missing_files", details: { sha256: [hashOf("secret")] } })
-    expect(await refusal(artifacts.missing(ada, "team", ["ABC"]))).toBe("invalid")
+    expect(await refusal(artifacts.missing(ada, { space: "team" }, ["ABC"]))).toBe("invalid")
   })
 
   it("leave nothing behind if something is wrong with them", async () => {
     const send = (file: { sha256: string; size?: number }, content = stream("abc")) =>
-      refusal(artifacts.upload(ada, "team", file, content))
+      refusal(artifacts.upload(ada, { space: "team" }, file, content))
     const broken = new ReadableStream<Uint8Array>({ pull: (controller) => controller.error(new Error("reset")) })
     expect(await send({ sha256: hashOf("other") })).toBe("invalid")
     expect(await send({ sha256: hashOf("abc"), size: 4 })).toBe("invalid")
     expect(await send({ sha256: hashOf("abc"), size: 51 << 20 })).toBe("too_large")
     expect(await send({ sha256: hashOf("abc") }, broken)).toBe("invalid")
-    expect(await artifacts.missing(ada, "team", [hashOf("abc")])).toHaveLength(1)
+    expect(await artifacts.missing(ada, { space: "team" }, [hashOf("abc")])).toHaveLength(1)
     parts.clock.now = new Date(parts.clock.now.getTime() + 2 * DAY)
     expect([parts.host.files.count, await artifacts.cleanUp()]).toEqual([0, { deletedFiles: 0 }])
   })
@@ -263,8 +263,8 @@ describe("files", () => {
       const reader = body.getReader()
       try { while (!(await reader.read()).done); } catch { throw new Error("upload failed") }
     }
-    expect(await refusal(artifacts.upload(ada, "team", { sha256: hashOf("x") }, stream("abc")))).toBe("invalid")
-    expect(await artifacts.missing(ada, "team", [hashOf("abc")])).toHaveLength(1)
+    expect(await refusal(artifacts.upload(ada, { space: "team" }, { sha256: hashOf("x") }, stream("abc")))).toBe("invalid")
+    expect(await artifacts.missing(ada, { space: "team" }, [hashOf("abc")])).toHaveLength(1)
   })
 
   it("are there once, and are cleaned up a day after nobody asked for them", async () => {
@@ -272,7 +272,7 @@ describe("files", () => {
     expect(parts.host.files.count).toBe(1)
     const later = (days: number) => { parts.clock.now = new Date(parts.clock.now.getTime() + days * DAY) }
     later(0.9)
-    expect(await artifacts.missing(ada, "team", [hashOf("abc")])).toEqual([])
+    expect(await artifacts.missing(ada, { space: "team" }, [hashOf("abc")])).toEqual([])
     later(0.9)
     expect(await artifacts.cleanUp()).toEqual({ deletedFiles: 0 })
     later(0.2)

@@ -151,7 +151,7 @@ await artifacts.publish(caller, { artifact: artifact.id, basedOn: artifact.curre
 - What isn't allowed fails with an `ArtifactError`. Its `code` says why.
 - An artifact that the caller can't see is `not_found`. Only those who created or deleted one hear that it's `gone`.
 - After a `conflict`, read the current version and try again. Never repeat it with the new `basedOn` alone, or you overwrite what someone else did.
-- To create, someone needs `canPush` in the space. To change an artifact, only `write` for it. If they send files with `upload`, `getSpace` has to find its space for them. `publish` doesn't need that.
+- `missing` and `upload` take `{ space }` for a new artifact, which needs `canPush`, or `{ artifact }` for its next version, which needs `write`. So an editor doesn't have to see the space.
 
 **The handler** answers `/.well-known/common-artifacts` and everything below `api`. It never throws. It needs a server that passes on streams, and no body parser before it. For `node:http`:
 

@@ -1,5 +1,5 @@
 import type { SealedManifest } from "../format/manifest.ts"
-import { Gate, type Artifact } from "./gate.ts"
+import { Gate, type Artifact, type Destination } from "./gate.ts"
 import type { ArtifactHost } from "./host.ts"
 import type { Caller, Viewer } from "./people.ts"
 import { publish, type Publication } from "./publish.ts"
@@ -27,10 +27,10 @@ export interface Artifacts<Context = unknown> {
   /** Everything for a new artifact or version in one call. */
   publish(caller: Caller<Context>, publication: Publication): Promise<Saved>
   /** Which files have to be sent before `create` or `addVersion`. */
-  missing(caller: Caller<Context>, spaceId: string, sha256: string[]): Promise<string[]>
+  missing(caller: Caller<Context>, to: Destination, sha256: string[]): Promise<string[]>
   upload(
     caller: Caller<Context>,
-    spaceId: string,
+    to: Destination,
     file: FileToSend,
     content: ReadableStream<Uint8Array>,
   ): Promise<void>
@@ -63,8 +63,8 @@ export function createArtifacts<Context = unknown>(host: ArtifactHost<Context>):
     readVersion: (viewer, id, version) => reading.readVersion(viewer, id, version),
     openFile: (viewer, id, sha256) => reading.openFile(viewer, id, sha256),
     publish: (caller, publication) => publish({ host, gate, uploads, publishing }, caller, publication),
-    missing: (caller, space, sha256) => uploads.missing(caller, space, sha256),
-    upload: (caller, space, file, content) => uploads.upload(caller, space, file, content),
+    missing: (caller, to, sha256) => uploads.missing(caller, to, sha256),
+    upload: (caller, to, file, content) => uploads.upload(caller, to, file, content),
     create: (caller, input) => publishing.create(caller, input),
     addVersion: (caller, input) => publishing.add(caller, input),
     deleteVersion: (caller, id, version) => publishing.deleteVersion(caller, id, version),

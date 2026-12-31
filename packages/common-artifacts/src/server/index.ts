@@ -1,7 +1,7 @@
 export { ArtifactError, type ErrorCode, type ErrorDetails } from "../errors.ts"
 export { createArtifacts, type Artifacts } from "./artifacts.ts"
 export type * from "./files.ts"
-export type { Artifact } from "./gate.ts"
+export type { Artifact, Destination } from "./gate.ts"
 export type * from "./host.ts"
 export { createHandler } from "./http/handler.ts"
 export type * from "./people.ts"

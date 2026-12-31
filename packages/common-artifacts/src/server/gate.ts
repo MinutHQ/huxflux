@@ -12,6 +12,9 @@ export interface Artifact extends ArtifactRow {
   url: string
 }
 
+/** Where files are sent to: a space for a new artifact, or an artifact for its next version. */
+export type Destination = { space: string } | { artifact: string }
+
 const WORDS: Record<Action, string> = { read: "see", use: "use", comment: "comment on", write: "change" }
 
 /** Everything about an artifact goes through here first, so that access is asked for each time. */
@@ -53,9 +56,17 @@ export class Gate<Context> {
     return (await this.#find(caller, artifactId)) === "deleted" ? null : this.open(caller, artifactId, "write")
   }
 
+  /** One where the caller can create artifacts. */
   async space(caller: Caller<Context>, spaceId: string): Promise<Space> {
     const space = isId(spaceId) ? await this.#host.store.getSpace(caller, spaceId) : null
     if (!space) throw notFound("space")
+    if (!space.canPush) throw new ArtifactError("not_allowed", "You can't create artifacts in this space.")
     return space
+  }
+
+  /** The scope of its files. An editor of an artifact doesn't have to see its space. */
+  async scopeOf(caller: Caller<Context>, to: Destination): Promise<string> {
+    if ("artifact" in to) return (await this.open(caller, to.artifact, "write")).artifact.fileScope
+    return (await this.space(caller, to.space)).fileScope
   }
 }

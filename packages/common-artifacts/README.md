@@ -7,8 +7,8 @@ Its tests use the [same examples](../../crates/commonartifacts/examples) as the 
 | Import | For | State |
 |---|---|---|
 | `common-artifacts/format` | Making and reading manifests, and checking files | Done |
-| `common-artifacts/server` | Being a home for artifacts | **The interface.** The functions and the HTTP handler come next. |
-| `common-artifacts/testing` | A host in memory. Later also tests for your host and for any server. | The host's two stores |
+| `common-artifacts/server` | Being a home for artifacts | Done |
+| `common-artifacts/testing` | Tests for your own host, and a host in memory. Later also tests for any server. | Done for hosts |
 | `common-artifacts/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
 | `common-artifacts/client` | Using artifacts of other systems | Not yet |
 
@@ -123,6 +123,56 @@ You give the SDK an `ArtifactHost`. It has your people, access, database and fil
 
 [`MemoryStore`](./src/testing/memory-store.ts) is a complete, small example of the rules.
 
+### Using it
+
+```ts
+import { createArtifacts, createHandler } from "common-artifacts/server"
+
+const artifacts = createArtifacts(host) // for your own app
+const answer = createHandler(host) // for other systems: Request in, Response out
+
+const { result, artifact } = await artifacts.publish(caller, {
+  space: "team",
+  title: "Sales",
+  text: "Sales per region.",
+  files: [{ path: "index.html", content: html }],
+})
+await artifacts.publish(caller, { artifact: artifact.id, basedOn: artifact.current, title, text, files })
+```
+
+| Function | |
+|---|---|
+| `publish` | Creates an artifact or adds a version, and sends only files that aren't there yet |
+| `list`, `get`, `listSpaces`, `listVersions`, `readVersion`, `openFile` | For reading. Without a caller, only what is public. |
+| `missing`, `upload`, `create`, `addVersion` | The steps of `publish`, if the files come from somewhere else |
+| `deleteVersion`, `deleteArtifact` | Erase it for good, together with files that nothing else uses |
+| `cleanUp` | **Call it on a schedule, such as every hour.** It removes unfinished uploads and files that nobody used within a day, and forgets deleted artifacts after 30 days. |
+
+- What isn't allowed fails with an `ArtifactError`. Its `code` says why.
+- An artifact that the caller can't see is `not_found`. Only those who created or deleted one hear that it's `gone`.
+- After a `conflict`, read the current version and try again. Never repeat it with the new `basedOn` alone, or you overwrite what someone else did.
+- To create, someone needs `canPush` in the space. To change an artifact, only `write` for it. If they send files with `upload`, `getSpace` has to find its space for them. `publish` doesn't need that.
+
+**The handler** answers `/.well-known/common-artifacts` and everything below `api`. It never throws. It needs a server that passes on streams, and no body parser before it. For `node:http`:
+
+```ts
+async function handle(from: IncomingMessage, to: ServerResponse) {
+  const { method = "GET", headers } = from
+  const hasBody = method !== "GET" && method !== "HEAD"
+  const request = new Request(`https://agents.example.com${from.url}`, {
+    method,
+    headers: headers as Record<string, string>,
+    ...(hasBody && { body: Readable.toWeb(from) as ReadableStream, duplex: "half" }),
+  })
+  const response = await answer(request)
+  to.writeHead(response.status, Object.fromEntries(response.headers))
+  if (response.body) await pipeline(Readable.fromWeb(response.body), to)
+  else to.end()
+}
+```
+
+Limiting how often someone can ask is up to you. Throw `rate_limited` in `authenticate`, or do it before.
+
 ### Access
 
 - `getArtifact` and `listArtifacts` return each artifact together with the caller's access. So you need one query, and a list never asks once for each row. Both must give the same answer.
@@ -133,7 +183,14 @@ You give the SDK an `ArtifactHost`. It has your people, access, database and fil
 
 **`context` is yours.** Use it if access depends on more than the person, such as on the customer or the conversation that a request belongs to. The SDK passes it unchanged to every function of the store that gets a caller, and never reads, logs or sends it. Over HTTP it comes from `authenticate`. Give your type to have it checked: `ArtifactHost<MyContext>`. If it's missing where you need it, refuse. The functions for versions and files come right after `getArtifact` for the same caller, so they don't get one.
 
-**IDs of people and agents:** the functions return yours. Only the HTTP handler replaces them, with other ones for each artifact, so that nobody can be followed from one to the next. Two things reach others as you give them: names, and texts of an `ArtifactError`.
+**IDs of people and agents:** the functions return yours. Only the HTTP handler replaces them, with other ones for each artifact, so that nobody can be followed from one to the next. 
+
+| What others get over HTTP | |
+|---|---|
+| Names, and texts of an `ArtifactError` | Without the part of an email address from the @ on. A name that is just the ID becomes "Someone". |
+| Pictures | Only with `https`, and not if the address has the ID or an email address in it |
+| Other errors | Never. They go to `onError`. |
+| IDs of artifacts and spaces, titles, `urlOf` and cursors | **As you give them,** so never put an ID of a person or an email address in them |
 
 ### Publishing
 
@@ -178,8 +235,6 @@ startUpload ─▶ FileStore.put ─▶ finishUpload ─▶ createArtifact or ad
 - **`put` without a `size`:** a storage that has to know the size first, such as S3, needs up to `limits.fileBytes` of memory for it.
 - **Choose `fileScope` by who must stay apart,** such as one for each customer. An artifact can't move to a space with another scope without copying its files.
 
-You will call one function for cleaning up on your own schedule.
-
 ### What the database needs
 
 Any database with transactions works. These tables are a suggestion:
@@ -201,7 +256,7 @@ Any database with transactions works. These tables are a suggestion:
 - **Save the manifest as bytes,** not as JSON. A database that writes JSON again changes the ID.
 - **The same version can be in the history twice,** so `version` alone is no key there.
 - **Lock the artifact's row first** in `addVersion`, `deleteVersion` and `deleteArtifact`, such as with `SELECT … FOR UPDATE`, and check after that.
-- **Cleaning up can overtake a push.** In PostgreSQL, one statement that marks files "where no version uses them" can miss a version that is being saved. Lock the rows in `files` first, and look for uses in a second statement. Saving a version, `keepFiles` and deleting have to lock the same rows. Always lock in the order of `key`, or two of them can block each other.
+- **Cleaning up can overtake a push.** In PostgreSQL, one statement that marks files "where no version uses them" can miss a version that is being saved. Lock the rows in `files` first, and look for uses in a second statement. Saving a version, `keepFiles` and deleting have to lock the same rows. Always lock in the order of `key`, or two of them can block each other. `finishUpload` locks two files as well: the new one, and the one that has the content already.
 - **Files in use must not fill the `limit` of `markUnusedFiles`.** Leave them out when you choose the rows, and check again after locking. Otherwise the same old files come up each time, and nothing gets cleaned up.
 - **A foreign key from `version_files` to `files`** is a good second lock. It refuses to forget a file that a version still uses.
 - **Two uploads of the same content can finish at once.** The unique index on `files` decides: the second one is a `duplicate`.
@@ -209,6 +264,30 @@ Any database with transactions works. These tables are a suggestion:
 - **For the order of a list, a counter in the database is better than `updated_at`.** It also makes the cursor simple. A JavaScript `Date` has only milliseconds, so rows with almost the same time would be skipped.
 - **Others can read a cursor,** so it must not have IDs of people in it.
 - **`deleteArtifact` keeps** the ID, `created_by`, `deleted_by` and the key, for at least 30 days. Title, manifests and everything else are erased. Comments and saved data will be in the same transaction, so keep them in the same database.
+
+### Testing your host
+
+```ts
+import { hostTests } from "common-artifacts/testing"
+
+for (const { name, skip, run } of hostTests(open)) test(name, { skip }, run) // node:test, or any other runner
+```
+
+`open` is called for each test. It returns your two stores with an **empty database**, a space, two people, and a function that shares an artifact:
+
+```ts
+const open = async () => ({
+  store, files, space: "team",
+  people: [ada, kim], // two callers who can create artifacts in the space
+  share: async (artifactId, person, can) => { /* and the same for the person's agents */ },
+})
+```
+
+- Some tests do 20 things at once, and they fail for a store without locks. So use your real database, with at least 20 connections.
+- **If your database does one transaction at a time,** such as one that runs inside your tests, say so with `hostTests(open, { oneAtATime: true })`. Then those tests are skipped, because they would only seem to pass.
+- Your own rules for access aren't tested, because only you know them.
+
+For tests of the rest of your app, `memoryHost` is a whole home in memory.
 
 ### Refusing something yourself
 

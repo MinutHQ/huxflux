@@ -147,6 +147,15 @@ describe("access", () => {
     expect(await refusal(artifacts.get(null, id))).toBe("not_found")
   })
 
+  it("is only given for the exact ID", async () => {
+    const { id } = await publish()
+    const { store } = parts.host
+    const get = store.getArtifact.bind(store)
+    store.getArtifact = (viewer, asked) => get(viewer, asked.toLowerCase())
+    expect(await refusal(artifacts.get(ada, id.toUpperCase()))).toBe("not_found")
+    expect((await artifacts.get(ada, id)).id).toBe(id)
+  })
+
   it("to delete is separate from access to change", async () => {
     const { id, current } = await publish()
     parts.host.store.share(id, "u-kim", all)
@@ -192,6 +201,19 @@ describe("deleting", () => {
     expect(await refusal(artifacts.get(agentOf(ada), id))).toBe("not_found")
     expect(await refusal(artifacts.get(null, id))).toBe("not_found")
     expect(await refusal(artifacts.deleteArtifact(kim, id))).toBe("not_found")
+  })
+
+  it("during a push isn't told to those who may not know it", async () => {
+    const { id, current } = await publish()
+    const { store } = parts.host
+    store.share(id, "u-kim", all)
+    const add = store.addVersion.bind(store)
+    store.addVersion = async (caller, addition) => {
+      await artifacts.deleteArtifact(ada, id)
+      return add(caller, addition)
+    }
+    expect(await refusal(nextVersion(id, current, "2", kim))).toBe("not_found")
+    expect(await refusal(nextVersion(id, current, "2"))).toBe("gone")
   })
 
   it("is done even if the storage fails, and cleaning up tries again", async () => {
@@ -266,6 +288,9 @@ describe("files", () => {
     parts.clock.now = new Date(parts.clock.now.getTime() + 2 * DAY)
     expect(await artifacts.cleanUp()).toEqual({ deletedFiles: 119 })
     expect(parts.errors).toHaveLength(1)
+    files.delete = remove
+    expect(await artifacts.cleanUp()).toEqual({ deletedFiles: 1 })
+    expect(files.count).toBe(0)
   })
 
   it("that the storage has lost are an error of the home, not of the reader", async () => {

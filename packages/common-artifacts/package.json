@@ -1,6 +1,6 @@
 {
   "name": "common-artifacts",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Libraries for the Common Artifacts protocol: exchanging artifacts between systems",
   "license": "MIT",
@@ -11,6 +11,7 @@
   },
   "files": [
     "dist",
+    "CHANGELOG.md",
     "README.md",
     "LICENSE"
   ],

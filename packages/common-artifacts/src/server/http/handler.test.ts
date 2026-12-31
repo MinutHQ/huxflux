@@ -158,6 +158,15 @@ describe("who asks", () => {
     expect(unnamed.updatedBy.agent.name).toBe("Acme agents")
   })
 
+  it("is worked out from a request without its content, which stays for the SDK", async () => {
+    const { authenticate } = parts.host
+    parts.host.authenticate = async (request) => {
+      expect(await request.text()).toBe("")
+      return authenticate(request)
+    }
+    expect((await create()).id).toBeTypeOf("string")
+  })
+
   it("never gets more than the token allows", async () => {
     const { id } = await create()
     const { access } = await bodyOf(await send("GET", `artifacts/${id}`, { token: "reader" }))

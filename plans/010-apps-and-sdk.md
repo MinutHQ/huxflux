@@ -7,7 +7,21 @@ The apps are native and are built on the redesign branch. The server and the SDK
 - **Four native apps:** Mac, Linux, iOS and Android. No Tauri, no React and no shared interface code. Windows is left out for now, and so is Huxflux in a normal browser.
 - **Performance, reliability and no crashes come first,** before reusing code.
 
-## Proposal
+- **The apps share only the SDK.** App logic isn't shared: each app writes its own, in the way that suits its platform. Sharing more was considered and turned down, because it made today's apps harder to change and prone to errors.
+
+## What goes where
+
+| Where | What |
+|---|---|
+| **Hub** | Everything that must be the same in all apps: a worker's status, what needs the user, what is unread, which actions are possible |
+| **SDK** | Getting that to the app safely: pairing, encryption, live updates, the local copy, commands, uploads |
+| **App** | Everything else: grouping and drawing a chat, lists, search on screen, drafts, navigation, shortcuts |
+
+- **The SDK knows nothing about screens.** It returns what the API describes, and has no types made for one view.
+- **If two apps need the same rule,** it belongs in the hub, or it is written in each app. It isn't a reason to grow the SDK.
+- **An app can do without a part of it.** The plain API stays complete.
+
+## How it is built
 
 | App | Interface | Uses the SDK |
 |---|---|---|
@@ -24,7 +38,7 @@ Artifacts and app preview are web pages, so each app shows them in the system's 
 2. **The SDK** is one Rust library without any interface. [UniFFI](https://github.com/mozilla/uniffi-rs) makes the Swift and Kotlin versions.
 3. **The apps** decide everything that the user sees.
 
-The SDK is shared because these parts are where bugs hide, and four versions would have four sets of them:
+The SDK is shared because these parts are where bugs hide, and they don't depend on the platform:
 
 - pairing, keys, and the encrypted connection through the relay, which are Rust already
 - the live stream: reconnecting, catching up, and noticing a gap

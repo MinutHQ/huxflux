@@ -2,7 +2,7 @@
 
 Makes the hub reachable from anywhere through a relay that can read nothing. Off until the user chooses a relay.
 
-**Owns:** the chosen relay with the hub's token and sign-in there, and the public keys of the apps that may connect from anywhere. Tables start with `remote`.
+**Owns:** the chosen relay with the hub's token and sign-in there, and the public keys of the apps that may connect from anywhere. Also the hub's web address for agents outside, with its certificate. Tables start with `remote`.
 
 **Public surface**
 
@@ -12,14 +12,15 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | `sign_in` | Saves that the hub is signed in to its relay, or ends a sign-in that came too late |
 | `create_link` | A link for a QR code that adds one app |
 | `pair_app`, `add_key` | Connects an app's key with its access |
-| `client_of`, `relay`, `signed_out` | Reads |
+| `set_outside` | Turns the web address for agents outside on or off |
+| `client_of`, `relay`, `signed_out`, `outside` | Reads |
 | `Remote` | The hub's key and whether it is connected |
 | `way_to_hub` | What the runner of one machine far away needs to find this hub |
 | `Admitted` | Which machines may come through a relay with a sign-in |
 | `serve` | Stays connected to the relay and serves the API to paired apps |
 | `routes` | Everything under `/v1/remote` |
 
-**Events:** `remote.relay_set` and `remote.changed`, about `remote`.
+**Events:** `remote.relay_set`, `remote.changed`, `remote.outside_set` and `remote.outside_changed`, about `remote`.
 
 ## How it works
 
@@ -43,6 +44,25 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 
 **After a lost connection** an app follows `/v1/events` from its last event, as at home.
 
+## A web address for outside agents
+
+Other agent systems [reach the hub](../connections/GUIDE.md) with ordinary clients for MCP and A2A, at an address such as `https://4f0c….hubs.example.com`. The hub still opens no port, and the encryption ends here, not at the relay.
+
+`huxflux remote --outside on` turns it on and shows the address, or `POST /v1/remote/outside` with `{ "on": true }`. `outside` in `GET /v1/remote` says how it goes: `off`, `connecting`, `not_offered` by this relay, `preparing` the certificate, or `open`.
+
+- **Only `/mcp`, `/a2a/…` and `/.well-known/agent-card.json` answer.** All but the card need the key of a connection, which is checked before the content is read. An app's token opens nothing, and nothing of `/v1` is there. A connection without a valid key ends after a minute.
+- **The name is random and belongs to this hub.** The relay makes it from the hub's secret, so nobody else can get it, even after the hub is gone. Another relay gives another name, and the user has to turn it on again there. Turning it off and on keeps the name.
+- **The address isn't secret,** because all certificates are listed publicly. The keys are what protects the hub.
+- **The certificate** comes from Let's Encrypt, or from the issuer the user names. Turning it on accepts the issuer's terms. The hub makes the key and never sends it anywhere. The issuer checks the name with TLS-ALPN-01, for which it opens a connection through the relay to the hub.
+- **Renewal** starts after two thirds of the certificate's life. A hub that was away renews when it is back, and shows nobody a certificate that has ended. After a failure it waits 15 minutes, then an hour, six hours and a day, also across restarts. Turning it on again tries at once.
+- **Turning it off** ends open connections at once.
+
+**What the relay's operator could still do.** They see the name, the network addresses, the times and the sizes, as with apps. They also control the domain. So they could get a certificate of their own for a hub's name, stand in between, and read and use the keys of connections. Our own apps don't have this gap, because they know the hub's key from the QR code.
+
+- **To notice it:** issuers that browsers trust put every certificate on public lists, which <https://crt.sh> searches. `certificates` in `GET /v1/remote` has the serial numbers of all that this hub got there. Another one for this name isn't the hub's. The hub doesn't look by itself yet.
+- **What helps against others:** a CAA entry in the domain, which the [relay's page](../relay/README.md#web-addresses-for-hubs) shows. It can't stop the operator, who can change it.
+- **To trust nobody:** host the relay yourself, or put the hub behind an address of your own.
+
 ## Threat model
 
 **What is protected:** everything that apps and the hub say to each other, and who may use the hub. An app can start agents that run programs, so access to the hub is access to the machines.
@@ -50,6 +70,9 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | Someone who… | can | can't |
 |---|---|---|
 | runs or takes over the relay | see when a hub and how many apps are connected, their network addresses and how much they send. With sign-in, also the user's email address and the names of their devices and hubs. Show wrong names in the list. Stop or delay everything. Block pairing for a while with wrong codes | read or change anything, pretend to be the hub or an app, learn an app's key, get into the account at the identity provider |
+| runs or takes over the relay, and the web address is on | the same for agents outside. Get a certificate for the hub's name, and then read and change what they and the hub say, and use their keys. It can be noticed on the public lists | reach anything but the paths for agents outside |
+| finds the hub's web address, such as on those lists | read the agent card, try keys, and use up the room for strangers | reach anything else without a key, or take the room of apps |
+| steals the key of a connection | with the web address on, use it from anywhere until the user removes it | do more than this connection may |
 | takes over the identity provider, or the user's account there | use the relay as the user: see the names of their hubs, open connections to them, and take up their room | reach anything but pairing on a hub. Pairing needs the link |
 | has an account of their own at the relay | find only their own hubs | learn whether another person's hub exists |
 | sends the user a sign-in link of their own device | use the relay as the user, if the user presses the button without comparing the code | the same as with a taken account |
@@ -94,6 +117,10 @@ Nothing here has been reviewed by a security expert yet. Do that before the offi
 9. The push service: `phones_vapid.rs` decides which hub may send, and `phones_seal.rs` protects the phones' tokens.
 10. Passes: `relay_passes.rs` and `wait_with_pass` decide whom a pass lets through, and `admitted_machines` in `sandboxes` until when.
 11. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
+
+12. The web address: `remote_strangers.rs` decides what strangers reach and checks keys, and `remote_outside_model.rs` which certificate they see. `remote_issuer.rs` gets it, with the libraries `instant-acme`, `rcgen` and `x509-parser`.
+13. `relay_hello.rs` and `relay_door.rs` read what anybody on the internet sends, before anything is known about them.
+14. The hub's key for its certificate and its account at the issuer are in the database without a password, like the hub's other secrets.
 
 ## What an app must do
 

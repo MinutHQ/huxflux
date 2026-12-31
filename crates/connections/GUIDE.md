@@ -74,7 +74,9 @@ Send how many agents have passed it on, as `huxflux/hops`: in `_meta` for MCP, i
 
 ## Reach a hub at home
 
-The relay carries only the encrypted connections of our own apps, so another system can't use it. Put the hub behind an HTTPS address of your own, such as a reverse proxy or a tunnel. Let through only these paths:
+**With a relay that gives web addresses:** the user runs `huxflux remote --outside on` on the hub's computer. It shows an address such as `https://4f0c….hubs.example.com`. Use it in place of `http://127.0.0.1:4380`, with your key as before. Ordinary clients work, and nothing has to be installed. The encryption ends at the hub, so [the relay can't read your work](../remote/README.md#a-web-address-for-outside-agents). It needs TLS 1.3. While the hub is away, connections fail with a TLS alert, so try again later.
+
+**With an HTTPS address of your own,** such as a reverse proxy or a tunnel, let through only these paths:
 
 ```
 /mcp

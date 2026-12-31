@@ -12,6 +12,8 @@ Connects apps with hubs that have no public address. It passes encrypted bytes o
 | `POST /v1/oauth/device`, `/token`, `/revoke` | A hub or an app | Signing in, renewing and signing out |
 | `/sign-in` | A browser | Asks whether to sign that device in, and goes to the identity provider |
 
+A second port can take [ordinary HTTPS connections to hubs](#web-addresses-for-hubs).
+
 The three about connections are WebSockets. A hub's address is the hash of its token, so nobody can take its place.
 
 ## Who may use it
@@ -60,6 +62,11 @@ One process behind something that provides HTTPS, such as the load balancer of a
 | `HUXFLUX_RELAY_MAX_HUBS` | Hubs at once | 10,000 |
 | `HUXFLUX_RELAY_MAX_HUBS_EACH` | Hubs of each person at once | 50 |
 | `HUXFLUX_RELAY_MAX_CONNECTIONS` | Connections of each hub at once | 100 |
+| `HUXFLUX_RELAY_HUB_DOMAIN` | Gives hubs [web addresses](#web-addresses-for-hubs) below this domain. With a port if it isn't 443 | |
+| `HUXFLUX_RELAY_HUB_LISTEN` | Where strangers come for these | `0.0.0.0:443` |
+| `HUXFLUX_RELAY_OTHER_NAMES` | Where connections there go that are for another name, such as `127.0.0.1:8443` | |
+| `HUXFLUX_RELAY_MAX_STRANGERS` | Of strangers, for each hub at once | 50 |
+| `HUXFLUX_RELAY_MAX_EACH_ADDRESS` | Of strangers, for each network address at once | 100 |
 
 **With Google:**
 
@@ -76,6 +83,28 @@ Another provider works the same way if it has discovery and puts `email` and `em
 - The host must allow WebSockets that stay open. There is a ping every 20 seconds.
 
 **What it needs:** with 1,000 hubs and 3,000 open connections, about 120 MB: 10 KB for each hub and 36 KB for each connection. A round trip of 1 KB through it takes 0.06 ms, when both ends are on the same computer. Measure it again with `cargo test -p huxflux-relay --release -- --ignored --nocapture`.
+
+## Web addresses for hubs
+
+Other agent systems can't speak our encryption. For them, the relay can give each hub an address such as `https://4f0c….hubs.example.com`, which any HTTPS client can open. The encryption ends at the hub. The relay reads only the name at the start of a connection and passes the bytes on. Without `HUXFLUX_RELAY_HUB_DOMAIN` it gives none, and everything else works as before.
+
+**What the host needs:**
+
+1. **Port 443 without anything in front that ends HTTPS.** A server of your own can do that, and so can a load balancer that passes TCP on and keeps the client's network address. A host that only offers HTTPS can't.
+2. **A DNS entry for every name below the domain,** `*.hubs.example.com`, that leads there. The relay needs no certificate for it.
+3. **A domain for nothing else.** Each user decides what their hub answers there, so it should share no cookies and no good name with your website. Best is a domain of its own.
+4. **A CAA entry** that lets only one issuer give out certificates, and only with the challenge that hubs use: `hubs.example.com. CAA 0 issue "letsencrypt.org; validationmethods=tls-alpn-01"`. Leave it out if users may choose another issuer.
+
+**One port for both:** with one network address, let the relay have port 443, and let whatever provides HTTPS for the relay's own address listen elsewhere, such as Caddy on `127.0.0.1:8443`. `HUXFLUX_RELAY_OTHER_NAMES=127.0.0.1:8443` sends it every connection for another name, unchanged. It then sees the relay's network address in place of the client's, so limits for each address no longer work there. With two addresses this isn't needed.
+
+**Issuers have limits for a whole domain.** Let's Encrypt gave out 50 new certificates a week for each registered domain when this was written. Renewals don't count. So more than 50 hubs a week can't start with one domain, until you ask Let's Encrypt for a higher limit. Check the current numbers first.
+
+**Against abuse,** besides the limits above:
+
+- A stranger has five seconds and 16 KB to say a name. A connection without one gets the answer for an unknown name. If the real name is encrypted (ECH), the relay goes by the open one.
+- 1,000 connections can be in that state, 50 for each network address. Each address can open 300 a minute. All hubs together have room for 5,000 strangers. With IPv6, a /64 network counts as one address. For other names there is only a limit of 1,000 for each address.
+- A hub that is away, didn't turn this on or never existed gets the same answer, a TLS alert.
+- Strangers use none of the room for apps.
 
 Whom to trust with what is described in [remote](../remote/README.md#threat-model).
 

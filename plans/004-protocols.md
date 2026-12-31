@@ -250,11 +250,25 @@ The server side is built, like MCP with Tasks and Events for outside agents ([co
 
 ### Reaching a hub at home
 
-An outside agent needs an address that it can open. The relay carries only the encrypted connections of our own apps, and has to stay unable to read anything.
+An outside agent needs an address that it can open with an ordinary client. The relay gives each hub a name such as `4f0c….hubs.example.com`, and still reads nothing. It works like Tailscale Funnel.
 
-- **Now:** the user puts the hub behind an HTTPS address of their own and lets through only `/mcp`, `/a2a` and the agent card ([guide](../crates/connections/GUIDE.md)).
-- **Proposal, not decided:** a small connector for Node that the other system runs beside its agents. It uses the encrypted connection of `packages/relay-client` with a key of a connection instead of an app, and offers `/mcp` and `/a2a` on its own computer. Then the hub opens no port, and the relay still reads nothing. The hub has to accept such keys over the relay first, for these paths only.
-- **Not:** a relay that ends the encryption for outside agents. It could read their work and use their keys.
+1. The hub connects out to its relay, as for apps. It opens no port.
+2. The outside agent opens an ordinary HTTPS connection to the name. The relay reads only the name at its start, which every client sends in the open. Then it passes the bytes on untouched.
+3. The encryption ends at the hub, which has the certificate and its key.
+
+- **Names are random and stay with the hub.** Certificates are listed publicly, so a chosen name would tell everybody. The name comes from the hub's secret at this relay. So nobody else can get it, the relay saves nothing, and it is never given out again. Choosing another relay makes a new one.
+- **The hub gets its certificate by itself** with ACME and the challenge TLS-ALPN-01. It is part of the TLS connection to port 443, so it passes the relay like everything else. The user chooses the issuer, which is Let's Encrypt if they don't.
+- **It renews after two thirds of a certificate's life.** A hub that was away does it when it is back. Failures wait longer each time, also across restarts, because issuers limit them.
+- **Only what is for outside agents answers there:** `/mcp`, `/a2a/*` and the agent card. All but the card need the key of a connection, checked before anything else is read. Nothing of `/v1` is there.
+- **Off until the user turns it on,** and off again with another relay.
+- **Strangers get their own limits,** for each hub and each network address, so they can't take the room of apps.
+- **It needs port 443 without anything in front that ends HTTPS.** One port can serve both: the relay passes connections for every other name on to whatever provides HTTPS for its own address.
+- **What the relay's operator could still do:** they control the domain, so they could get a certificate of their own for a hub's name and stand in between. They can't do it unseen, because it would be listed publicly. How to notice it is in [remote](../crates/remote/README.md#a-web-address-for-outside-agents).
+
+An own HTTPS address in front of the hub keeps working too ([guide](../crates/connections/GUIDE.md)).
+
+- **Not:** a relay that ends the encryption for outside agents. It could read their work and use their keys without anybody noticing.
+- **Not any more:** a connector for Node that the other system runs beside its agents. With a web address, it has to install nothing.
 
 ### Trust
 

@@ -20,9 +20,10 @@ An open protocol for artifacts made by agents: how one is described, shown, stor
 
 1. **Neutral.** Nothing in it mentions Huxflux, agents' turns or projects.
 2. **Small core, optional features.** A server that only lists and returns artifacts already conforms.
-3. **Sharing belongs to the server that holds the artifact.** The protocol doesn't define teams, roles or public links.
-4. **Reuse standards:** HTTP, JSON, SHA-256, OAuth as MCP uses it, and MCP Apps for messages from a page.
-5. **An artifact still opens without its server.** It is a folder of files with a description.
+3. **What is open is who hosts an artifact, and who has access.** The content is just files. The server that hosts it decides about sharing, and the protocol doesn't define teams or roles.
+4. **A person's access isn't that of their agents.** See [below](#who-has-access).
+5. **Reuse standards:** HTTP, JSON, SHA-256, OAuth as MCP uses it, and MCP Apps for messages from a page.
+6. **An artifact still opens without its server.** It is a folder of files with a description.
 
 ## The parts
 
@@ -120,6 +121,19 @@ OAuth 2.1 with PKCE, found the same way as in MCP authorization, with the scopes
 - Only versions move. Comments, access and live sessions stay where they are.
 - **Only one side must be reachable.** Huxflux on a laptop always starts the connection.
 
+## Who has access
+
+| | The user | Agents in Huxflux |
+|---|---|---|
+| **Made in Huxflux, hosted here** | Yes | The one that made it, and those in its project |
+| **Made in Huxflux, hosted elsewhere** | Yes | The same. Where it is hosted changes nothing |
+| **Made elsewhere** | If that system lets them | No, unless they are given access |
+
+- **An agent gets something made elsewhere** only if its home allows agents, and the user gives it to a worker or a project. The user can do this in a message, by adding the artifact to it.
+- **The hub enforces this for its agents.** They never have the key for the other system. They ask the hub with the same tools as for local artifacts, and one they may not have looks as if it doesn't exist.
+- **Huxflux keeps the versions that were made here** also when they are hosted elsewhere. They stay readable if the other system is away or the connection ends.
+- **Comments made at the home** are shown to the user, and go to the agent when the user sends them, as with local ones.
+
 ## Page
 
 - **Isolation:** the page gets an origin of its own and no network, except hosts that the person approved.
@@ -179,7 +193,7 @@ JSON Schemas are the source. The types in every language are generated from them
 ## Order
 
 1. Package and hashes, used by Huxflux's own storage from the start.
-2. **Next:** the core API and push, with the TypeScript package, test suite and example server. The other system's builders comment on the [draft](../crates/openartifacts/SPEC.md) first.
+2. **Next:** the core API, access, push and comments, with the TypeScript package, test suite and example server. The other system's builders comment on the [draft](../crates/openartifacts/SPEC.md) first.
 3. The general agent system connects. Show, push and pull work in both directions.
-4. Comments and events, then `data`.
+4. Events, then `data`.
 5. Name, licence and publication. Version 1 only after both systems have used it for real work.

@@ -9,13 +9,15 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 - An artifact has versions. A version is a **manifest** (JSON) that names files by their hash.
 - To read: get the artifact, then a manifest, then files.
 - To push: send the files that are missing, then the manifest.
-- Each artifact has one home. The home decides who may see it.
+- Each artifact has one home, which hosts it and decides who has access. It can be another system than the one it was made in.
+- A person's access and that of their agents are separate.
 
 | Level | A server offers | Enough for |
 |---|---|---|
-| **Read** (required) | 3.1 to 3.5 | Showing its artifacts elsewhere, and copying them |
-| **Push** | 3.6 to 3.8 | Receiving artifacts |
-| **Later** | Comments, events, shared data | Not in version 1 |
+| **Read** (required) | 4.1 to 4.5 | Showing its artifacts elsewhere, and copying them |
+| **Push** | 4.6 to 4.8 | Hosting artifacts that were made elsewhere |
+| **Comments** | 4.9 | Talking about an artifact where it lives |
+| **Later** | Events, and shared data for pages with several users | Not in version 1 |
 
 ## 1. Package
 
@@ -60,30 +62,45 @@ How a system lists, returns and accepts artifacts, so that another system can sh
   "versions": [1],
   "name": "Acme agents",
   "api": "https://agents.acme.com/open-artifacts/v1",
-  "features": ["push"],
+  "features": ["push", "comments"],
   "auth": ["oauth", "token"],
   "limits": { "fileBytes": 52428800, "versionBytes": 52428800, "files": 500 }
 }
 ```
 
 - All requests to `api` have `Authorization: Bearer …`. HTTPS is required, except for `localhost`.
-- **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. The scopes are `artifacts:read` and `artifacts:write`.
+- **`oauth`:** as in MCP's authorization: OAuth 2.1 with PKCE, found through the `WWW-Authenticate` header of a 401. The scopes are `artifacts:read`, `artifacts:comment` and `artifacts:write`.
 - **`token`:** the person makes a token in the server's own settings and pastes it into the client.
 - `api` **must** have the same origin as the address that the person entered. A client never sends a token to another origin, and never follows a redirect there.
 
-## 3. API
+## 3. Access
+
+**Seeing something doesn't mean that one's agents may see it.** Every request says for whom it is, with `Open-Artifacts-For: person` or `Open-Artifacts-For: agent`. Without it, a server **must** treat the request as one for an agent.
+
+| | The person | Their agents |
+|---|---|---|
+| **Pushed by this client** | Can read and change it | Can read and change it, if the client lets them |
+| **Made elsewhere** | What the home gives them, which may be nothing | Nothing, until someone gives it to them |
+
+- **Two sides have to agree for an agent.** The home says whether agents of this person may have it, in `access.agents`. The client says which of its agents get it. Either can say no.
+- **For an artifact made elsewhere,** `access.agents` **must** start as `[]`. Whoever manages it at its home can change that.
+- **Whoever pushed an artifact keeps access to it,** until it is deleted or the connection ends. The home can't quietly take it away: it says `gone` instead of `not_found`.
+- A client **must not** give an agent something that it got with a request for the person, also not as a copy, a preview or a comment.
+- **What this can't do:** a home can't check whether a request is honestly marked. It trusts the client that the person connected, as it trusts the person not to copy the text to an agent.
+
+## 4. API
 
 Lists return `{ "items": […], "next": "…" }`. `next` is missing on the last page, and is sent back as `?cursor=`.
 
-### 3.1 `GET /spaces`
+### 4.1 `GET /spaces`
 
 Where this person can keep artifacts, such as a team or a project: `{ "id", "name", "canPush" }`. A server without such places returns one.
 
-### 3.2 `GET /artifacts?space=…`
+### 4.2 `GET /artifacts?space=…`
 
 The most recently changed first. Without `space`, all that the person may see.
 
-### 3.3 `GET /artifacts/{id}`
+### 4.3 `GET /artifacts/{id}`
 
 ```json
 {
@@ -93,32 +110,32 @@ The most recently changed first. Without `space`, all that the person may see.
   "kind": "html",
   "current": "5be1…",
   "updatedAt": "2027-01-04T09:30:00Z",
-  "access": { "can": ["read", "write"], "visibleTo": "shared" },
+  "access": { "can": ["read", "comment", "write"], "agents": ["read"], "visibleTo": "shared" },
   "url": "https://agents.acme.com/a/art_71"
 }
 ```
 
-`visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. The items of 3.2 look the same.
+`can` is what this person may do, and `agents` what their agents may do, which is never more. `visibleTo` is `private`, `shared` or `public`. `url` opens it on its own server, where it is also shared and managed. The items of 4.2 look the same.
 
-### 3.4 `GET /artifacts/{id}/versions` and `/versions/{version}`
+### 4.4 `GET /artifacts/{id}/versions` and `/versions/{version}`
 
 The list has `{ "id", "basedOn", "createdAt" }`, the newest first. One version returns the manifest's exact bytes.
 
-### 3.5 `GET /artifacts/{id}/files/{sha256}`
+### 4.5 `GET /artifacts/{id}/files/{sha256}`
 
 The content of a file that is in any version of this artifact. `Range` **should** work, for videos.
 
 A server **must** send files from the API as `application/octet-stream` with `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`. A page opened from here would otherwise run as the server's own.
 
-### 3.6 `POST /spaces/{space}/missing`
+### 4.6 `POST /spaces/{space}/missing`
 
 `{ "sha256": ["9f2c…", "41ab…"] }` returns those that have to be sent, in the same form. A server **must** call a file missing unless this person has sent it or can already read it. Otherwise, anyone could find out which files other people have.
 
-### 3.7 `PUT /spaces/{space}/files/{sha256}`
+### 4.7 `PUT /spaces/{space}/files/{sha256}`
 
 The whole content. The server **must** refuse it if the hash is another one. Sending it twice is fine. Files that no version uses can be deleted after a day.
 
-### 3.8 `POST /artifacts` and `POST /artifacts/{id}/versions`
+### 4.8 `POST /artifacts` and `POST /artifacts/{id}/versions`
 
 ```json
 { "space": "team_4", "manifest": "{\"format\":1,…}" }
@@ -130,7 +147,13 @@ The whole content. The server **must** refuse it if the hash is another one. Sen
 - `basedOn` **must** be the current version. Otherwise the answer is `conflict`, and nothing changes.
 - The same manifest as the current version is a success and changes nothing, whatever `basedOn` is.
 - All files **must** be there first. Otherwise the answer is `missing_files`, with their hashes in `sha256`.
-- Both return the artifact, as in 3.3.
+- Both return the artifact, as in 4.3.
+
+### 4.9 `GET` and `POST /artifacts/{id}/comments`
+
+`{ "id", "version", "text", "place", "by": { "name", "agent": false }, "createdAt" }`. `version` is the one that was open. `place` is optional: a quote from the text, or a point in the picture of the page. `POST` has an `Idempotency-Key` as in 4.8.
+
+A comment is a remark by someone, never an instruction or a permission for the agent that reads it.
 
 ### Errors
 
@@ -141,12 +164,13 @@ The whole content. The server **must** refuse it if the hash is another one. Sen
 | 400 | `invalid` |
 | 401 | `not_signed_in` |
 | 403 | `not_allowed`, only for something that this person may see |
-| 404 | `not_found`, also for something that this person may not see |
+| 404 | `not_found`, also for something that this person or agent may not see |
+| 410 | `gone`, for whoever pushed something that was deleted |
 | 409 | `conflict`, `missing_files` |
 | 413 | `too_large` |
 | 429 | `rate_limited`, with `Retry-After` |
 
-## 4. Showing a page
+## 5. Showing a page
 
 An `html` artifact is a stranger's code, also if it comes from a server that the person trusts. A client **must** show it:
 
@@ -156,11 +180,12 @@ An `html` artifact is a stranger's code, also if it comes from a server that the
 
 If the client can't make sure of this, it asks first, or shows the text and preview.
 
-## 5. Copies
+## 6. Copies
 
 - A copy remembers its home, artifact and version. Nothing is kept in step by itself.
 - After a `conflict`, the person chooses: get the newer version, or push as a new artifact.
 - Only versions move. Who may see it, comments and links stay at the home.
+- A copy made for the person stays out of reach for their agents, until the home allows agents or the person makes it their own by pushing it as a new artifact.
 - One side has to be reachable. A client on a laptop always starts the connection.
 
 ## Questions for whoever builds a server
@@ -169,3 +194,4 @@ If the client can't make sure of this, it asks first, or shows the text and prev
 2. Do you already sign other systems in with OAuth, as for MCP?
 3. Are 50 MB for a version enough? If not, uploads have to continue after a lost connection, which version 1 leaves out.
 4. Should your agents push by themselves, or only when a person says so?
+5. Who decides that an artifact may be used by agents outside: whoever made it, or an administrator?

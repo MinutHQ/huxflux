@@ -74,6 +74,7 @@ class Arrivals {
   seen = new Map()
   first = Infinity
   last = 0
+  shown = []
 
   read = (text) => {
     const at = now()
@@ -84,6 +85,7 @@ class Arrivals {
         this.waits.push(at - Number(sent))
         this.first = Math.min(this.first, Number(sent))
         this.last = at
+        this.shown.push(at)
       }
     }
   }
@@ -155,6 +157,7 @@ export async function streaming(server, { agents, isBurst = false, rate, seconds
     result = {
       agents, pieces: all, lost: all - waits.length,
       wait_median_ms: percentile(waits, 50) / 1000, wait_99_ms: percentile(waits, 99) / 1000, wait_most_ms: waits.at(-1) / 1000,
+      half_shown_s: (arrivals.shown[Math.ceil(all / 2)] - wrote) / 1e6, all_shown_s: (arrivals.last - wrote) / 1e6,
       per_second: waits.length / ((arrivals.last - arrivals.first) / 1e6),
       processor_s: { ...processor, all: sum(processor) }, processors: share, most_mb: most,
     }

@@ -6,13 +6,16 @@ use std::{
 use anyhow::{Context, ensure};
 use huxflux_kernel::{CommandId, SpoolId, WorkspaceId};
 use huxflux_protocol::RunnerEvent;
-use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
+use rusqlite::{Connection, OptionalExtension, Row, config::DbConfig, params, types::Type};
 
 const MIGRATIONS: [&str; 3] = [
     include_str!("../migrations/0001_runner.sql"),
     include_str!("../migrations/0002_published.sql"),
     include_str!("../migrations/0003_browser.sql"),
 ];
+
+/// About how much of what waits for the hub is in memory at once.
+const MUCH_AT_ONCE: usize = 1024 * 1024;
 
 #[derive(Clone)]
 pub(crate) struct KnownWorkspace {
@@ -30,6 +33,10 @@ pub(crate) fn open(path: &Path) -> anyhow::Result<Connection> {
     // After a power failure the hub would otherwise know events that this machine has forgotten.
     connection.pragma_update(None, "synchronous", "FULL")?;
     connection.pragma_update(None, "foreign_keys", true)?;
+    // How to undo each small step. In files, that took more time than saving.
+    connection.pragma_update(None, "temp_store", "MEMORY")?;
+    // Otherwise SQLite plans many statements again each time they get a value.
+    connection.set_db_config(DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
     let tx = connection.transaction()?;
     let version: usize = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
     ensure!(version <= MIGRATIONS.len(), "{} was made by a newer version of Huxflux", path.display());
@@ -55,7 +62,7 @@ pub(crate) fn buffer_id(connection: &Connection) -> anyhow::Result<SpoolId> {
 /// The highest number ever given to an event, or 0.
 pub(crate) fn newest_event(connection: &Connection) -> rusqlite::Result<u64> {
     let sql = "SELECT coalesce((SELECT seq FROM sqlite_sequence WHERE name = 'runner_events'), 0)";
-    connection.query_row(sql, [], |row| row.get(0))
+    connection.prepare_cached(sql)?.query_row([], |row| row.get(0))
 }
 
 pub(crate) fn size(connection: &Connection) -> rusqlite::Result<u64> {
@@ -68,19 +75,30 @@ pub(crate) fn add_event(
     kind: &str,
     command: Option<CommandId>,
     data: &str,
-) -> rusqlite::Result<u64> {
-    let sql = "INSERT INTO runner_events (kind, command, data) VALUES (?1, ?2, ?3) RETURNING seq";
+) -> rusqlite::Result<()> {
+    let sql = "INSERT INTO runner_events (kind, command, data) VALUES (?1, ?2, ?3)";
     let command = command.map(|id| id.to_string());
-    connection.prepare_cached(sql)?.query_row(params![kind, command, data], |row| row.get(0))
+    connection.prepare_cached(sql)?.execute(params![kind, command, data])?;
+    Ok(())
 }
 
+/// Fewer than `limit` if they are large, but at least one.
 pub(crate) fn events_after(
     connection: &Connection,
     seq: u64,
     limit: u32,
 ) -> rusqlite::Result<Vec<RunnerEvent>> {
     let sql = "SELECT seq, kind, command, data FROM runner_events WHERE seq > ?1 ORDER BY seq LIMIT ?2";
-    connection.prepare_cached(sql)?.query_map(params![seq, limit], event_row)?.collect()
+    let mut statement = connection.prepare_cached(sql)?;
+    let mut rows = statement.query(params![seq, limit])?;
+    let (mut events, mut size) = (Vec::new(), 0);
+    while size < MUCH_AT_ONCE
+        && let Some(row) = rows.next()?
+    {
+        size += row.get_ref("data")?.as_str()?.len();
+        events.push(event_row(row)?);
+    }
+    Ok(events)
 }
 
 fn event_row(row: &Row<'_>) -> rusqlite::Result<RunnerEvent> {

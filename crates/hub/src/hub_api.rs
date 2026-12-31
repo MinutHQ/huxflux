@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
+    body::Bytes,
     extract::DefaultBodyLimit,
+    http::header::CONTENT_TYPE,
     middleware::{from_fn, from_fn_with_state},
 };
 use huxflux_access::{Attempts, require_client};
@@ -145,6 +147,9 @@ pub(crate) fn routes(
     parts: Parts,
 ) -> Router {
     let (closed, open, api) = described();
+    // As text it takes a small part of the memory. Can't fail, as `openapi` shows in a test.
+    let api = Bytes::from(api.to_json().unwrap_or_default());
+    let api = async move || ([(CONTENT_TYPE, "application/json")], api);
     let not_found =
         async || Failed(Error::not_found("no_such_endpoint", "This hub has nothing at this address."));
     let wrong_method = async || {
@@ -153,7 +158,7 @@ pub(crate) fn routes(
     closed
         .route_layer(from_fn_with_state(web.clone(), require_client))
         .merge(open)
-        .route("/v1/openapi.json", axum::routing::get(async move || Json(api)))
+        .route("/v1/openapi.json", axum::routing::get(api))
         .merge(huxflux_machines::runner_routes(listener, parts.live.clone(), timing))
         .merge(huxflux_agents::machine_routes())
         .merge(huxflux_tools::routes(tools))

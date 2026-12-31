@@ -23,8 +23,11 @@ repository of 100,000 files. `run` adds a line to `<work>/results.jsonl` for eve
 | `data` | The same with 300 chats, the list of chats, and opening 30 long ones |
 | `10`, `50`, `200` | That many agents, each writing 20 pieces of text a second: delay, loss, memory, processor time |
 | `200x5` | 200 agents with 5 pieces a second, for a machine that can't keep up otherwise. Not in the default set |
-| `burst` | 10 agents with 1000 tool calls each, as fast as the server reads them: events saved a second |
+| `burst` | 10 agents with 1000 tool calls each, as fast as the server reads them. A server that reads slowly holds the agents back, so its delay is shorter: compare when half and all are shown |
 | `large` | The repository of 100,000 files: start of watching, longest pause, time until a changed file shows |
+
+To see what a change does, `run --before <program>` lets an earlier build of the new server take turns with the new one,
+instead of today's server.
 
 ## How to read the results
 

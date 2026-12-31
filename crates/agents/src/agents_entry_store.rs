@@ -21,22 +21,28 @@ pub(crate) fn replace_entry(
 ) -> Result<bool> {
     let sql = "UPDATE agents_entries SET content = ?3
                WHERE id = ?1 AND turn = ?2 AND kind = ?4 AND content IS NOT NULL";
+    let id = id.to_string();
     let changed =
-        connection.execute(sql, [&id.to_string(), &turn.to_string(), &content.to_string(), kind])?;
+        connection.prepare_cached(sql)?.execute([&id, &turn.to_string(), &content.to_string(), kind])?;
     if changed > 0 {
-        connection.execute("DELETE FROM agents_entry_text WHERE entry = ?1", [id.to_string()])?;
+        let sql = "DELETE FROM agents_entry_text WHERE entry = ?1";
+        connection.prepare_cached(sql)?.execute([&id])?;
     }
     Ok(changed > 0)
 }
 
 /// False if this turn has no such entry with text.
 pub(crate) fn add_text(connection: &Connection, turn: TurnId, id: EntryId, text: &str) -> Result<bool> {
-    let added = connection.execute(
-        "INSERT INTO agents_entry_text (entry, text) SELECT id, ?3 FROM agents_entries
-         WHERE id = ?1 AND turn = ?2 AND json_type(content, '$.text') = 'text'",
-        [&id.to_string(), &turn.to_string(), text],
-    )?;
-    Ok(added > 0)
+    let id = id.to_string();
+    let sql =
+        "SELECT 1 FROM agents_entries WHERE id = ?1 AND turn = ?2 AND json_type(content, '$.text') = 'text'";
+    let has_text = connection.prepare_cached(sql)?.exists([&id, &turn.to_string()])?;
+    if has_text {
+        // In one statement, SQLite would prepare to undo every single piece.
+        let sql = "INSERT INTO agents_entry_text (entry, text) VALUES (?1, ?2)";
+        connection.prepare_cached(sql)?.execute([&id, text])?;
+    }
+    Ok(has_text)
 }
 
 /// False if the ID was used before. Call it before the event that announces the entry.

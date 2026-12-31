@@ -11,22 +11,25 @@ use huxflux_protocol::{
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::{
+    runtime::Handle,
+    sync::{mpsc, oneshot, watch},
+};
 use tokio_util::sync::CancellationToken;
 
-use crate::runner_store::{self, KnownWorkspace};
+use crate::{
+    runner_requests::{Ask, Next, Request, Requests, Sender, requests},
+    runner_store::{self, KnownWorkspace},
+};
 
-const QUEUE: usize = 1024;
-/// How many waiting events share one save, which is the slow part.
-const MAX_BATCH: usize = 256;
 /// Text for the same item that waits together is joined up to about this size.
 const LONG_TEXT: usize = 16 * 1024;
-const EVENTS_AT_ONCE: u32 = 256;
+const EVENTS_AT_ONCE: u32 = 1024;
 
 #[derive(Clone)]
 pub(crate) struct Buffer {
     id: SpoolId,
-    queue: mpsc::Sender<Request>,
+    requests: Sender,
     newest: watch::Receiver<u64>,
     has_room: watch::Receiver<bool>,
     /// The last event that the hub is known to have.
@@ -58,20 +61,10 @@ pub(crate) enum Write {
     Running,
 }
 
-type Ask = Box<dyn FnOnce(&Connection) + Send>;
-
-enum Request {
-    Write(Write),
-    /// Answers once everything before it is saved.
-    Ask(Ask),
-    Acknowledge(u64),
-    Stop,
-}
-
 /// Owns the buffer's file. Must be running for the runner to work.
 pub struct BufferService {
     writer: Writer,
-    queue: mpsc::Receiver<Request>,
+    requests: Requests,
     /// Weak, so that this service does not keep its own queue open.
     stop: mpsc::WeakSender<Request>,
 }
@@ -81,7 +74,8 @@ struct Writer {
     max_size: u64,
     size: u64,
     running: BTreeSet<TurnId>,
-    text: Option<TurnText>,
+    /// Not saved yet. One for each entry, in the order of their first pieces.
+    texts: Vec<TurnText>,
     newest: watch::Sender<u64>,
     has_room: watch::Sender<bool>,
     acknowledged: watch::Sender<u64>,
@@ -102,27 +96,27 @@ impl Buffer {
         let (newest, newest_seen) = watch::channel(runner_store::newest_event(&connection)?);
         let (has_room, room_seen) = watch::channel(size < max_size);
         let (acknowledged, acknowledged_seen) = watch::channel(0);
-        let (sender, queue) = mpsc::channel(QUEUE);
-        let stop = sender.downgrade();
+        let (sender, requests) = requests();
+        let stop = sender.queue.downgrade();
         let id = runner_store::buffer_id(&connection)?;
         let writer = Writer {
             connection,
             max_size,
             size,
             running: BTreeSet::new(),
-            text: None,
+            texts: Vec::new(),
             newest,
             has_room,
             acknowledged,
         };
         let buffer = Self {
             id,
-            queue: sender,
+            requests: sender,
             newest: newest_seen,
             has_room: room_seen,
             acknowledged: acknowledged_seen,
         };
-        Ok((buffer, BufferService { writer, queue, stop }))
+        Ok((buffer, BufferService { writer, requests, stop }))
     }
 
     pub(crate) fn id(&self) -> SpoolId {
@@ -135,7 +129,7 @@ impl Buffer {
 
     /// Returns when the runner is stopping.
     pub(crate) async fn closed(&self) {
-        self.queue.closed().await;
+        self.requests.queue.closed().await;
     }
 
     /// Something an agent says. Waits while the disk space for the buffer is used up, which pauses the agent.
@@ -161,27 +155,38 @@ impl Buffer {
         Ok(())
     }
 
+    /// Only what is saved already, which `newest` tells.
     pub(crate) async fn events_after(&self, seq: u64) -> Result<Vec<RunnerEvent>> {
-        self.ask(move |connection| runner_store::events_after(connection, seq, EVENTS_AT_ONCE)).await
+        let (ask, answer) =
+            question(move |connection| runner_store::events_after(connection, seq, EVENTS_AT_ONCE));
+        self.requests.read(ask).await.map_err(|()| stopping())?;
+        Ok(answer.await.map_err(|_| stopping())??)
     }
 
-    /// Runs `question` after everything that was sent before it is saved.
+    /// Runs `about` after everything that was sent before it is saved.
     pub(crate) async fn ask<T: Send + 'static>(
         &self,
-        question: impl FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static,
+        about: impl FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static,
     ) -> Result<T> {
-        let (reply, answer) = oneshot::channel();
-        let ask = move |connection: &Connection| {
-            // The one who asked may have gone away.
-            reply.send(question(connection)).ok();
-        };
-        self.send(Request::Ask(Box::new(ask))).await?;
+        let (ask, answer) = question(about);
+        self.requests.ask(ask).await.map_err(|()| stopping())?;
         Ok(answer.await.map_err(|_| stopping())??)
     }
 
     async fn send(&self, request: Request) -> Result<()> {
-        self.queue.send(request).await.map_err(|_| stopping())
+        self.requests.send(request).await.map_err(|()| stopping())
     }
+}
+
+type Answer<T> = oneshot::Receiver<rusqlite::Result<T>>;
+
+fn question<T: Send + 'static>(
+    about: impl FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static,
+) -> (Ask, Answer<T>) {
+    let (reply, answer) = oneshot::channel();
+    // The one who asked may have gone away.
+    let ask = move |connection: &Connection| drop(reply.send(about(connection)));
+    (Box::new(ask), answer)
 }
 
 impl BufferService {
@@ -195,13 +200,20 @@ fn stopping() -> Error {
 }
 
 impl Writer {
-    fn run(mut self, queue: &mut mpsc::Receiver<Request>) -> anyhow::Result<()> {
-        let mut requests = Vec::with_capacity(MAX_BATCH);
-        while queue.blocking_recv_many(&mut requests, MAX_BATCH) > 0 {
+    /// Blocks.
+    fn run(mut self, mut requests: Requests, runtime: &Handle) -> anyhow::Result<()> {
+        while let Some(next) = runtime.block_on(requests.next()) {
+            let requests = match next {
+                Next::Save(requests) => requests,
+                Next::Read(ask) => {
+                    ask(&self.connection);
+                    continue;
+                }
+            };
             let mut asks = Vec::new();
             let mut stop = false;
             self.connection.execute_batch("BEGIN IMMEDIATE")?;
-            for request in requests.drain(..) {
+            for request in requests {
                 match request {
                     Request::Write(write) => self.write(write)?,
                     Request::Ask(ask) => asks.push(ask),
@@ -213,7 +225,7 @@ impl Writer {
                     Request::Stop => stop = true,
                 }
             }
-            self.finish_text()?;
+            self.finish_texts()?;
             self.connection.execute_batch("COMMIT")?;
             // Before the answers, or the hub could get an event that a new connection doesn't know of yet.
             let newest = runner_store::newest_event(&self.connection)?;
@@ -232,18 +244,14 @@ impl Writer {
 
     fn write(&mut self, write: Write) -> anyhow::Result<()> {
         if let Write::Text(more) = write {
-            match &mut self.text {
-                Some(text) if text.id == more.id && text.text.len() < LONG_TEXT => {
-                    text.text.push_str(&more.text);
-                }
-                _ => {
-                    self.finish_text()?;
-                    self.text = Some(more);
-                }
+            // The newest one, as an entry with a lot of text has several.
+            match self.texts.iter_mut().rfind(|text| text.id == more.id) {
+                Some(text) if text.text.len() < LONG_TEXT => text.text.push_str(&more.text),
+                _ => self.texts.push(more),
             }
             return Ok(());
         }
-        self.finish_text()?;
+        self.finish_texts()?;
         match write {
             Write::Text(_) => Ok(()),
             Write::Event { kind, data } => self.add(kind, None, &data),
@@ -287,11 +295,8 @@ impl Writer {
         }
     }
 
-    fn finish_text(&mut self) -> anyhow::Result<()> {
-        match self.text.take() {
-            Some(text) => self.add(TURN_TEXT, None, &text),
-            None => Ok(()),
-        }
+    fn finish_texts(&mut self) -> anyhow::Result<()> {
+        std::mem::take(&mut self.texts).iter().try_for_each(|text| self.add(TURN_TEXT, None, text))
     }
 
     fn add(&mut self, kind: &str, command: Option<CommandId>, data: &impl Serialize) -> anyhow::Result<()> {
@@ -310,8 +315,8 @@ impl Service for BufferService {
     }
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
-        let Self { writer, mut queue, stop: sender } = *self;
-        let mut writer = tokio::task::spawn_blocking(move || writer.run(&mut queue));
+        let Self { writer, requests, stop: sender } = *self;
+        let mut writer = tokio::task::spawn_blocking(move || writer.run(requests, &Handle::current()));
         tokio::select! {
             result = &mut writer => return result?,
             () = stop.cancelled() => {}
@@ -325,49 +330,5 @@ impl Service for BufferService {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The hub takes a machine that knows fewer events than it sent for one that lost its buffer.
-    #[tokio::test]
-    async fn an_event_is_never_newer_than_the_newest_one() {
-        let home = tempfile::tempdir().unwrap();
-        let (buffer, service) = Buffer::open(&home.path().join("runner.db"), 1_000_000).unwrap();
-        let stop = CancellationToken::new();
-        let service = tokio::spawn(Box::new(service).run(stop.clone()));
-        for expected in 1..=1000 {
-            buffer.add(Write::Running).await.unwrap();
-            let events = buffer.events_after(expected - 1).await.unwrap();
-            assert_eq!(events.last().unwrap().seq, expected);
-            assert!(*buffer.newest().borrow() >= expected, "{expected}");
-        }
-        stop.cancel();
-        service.await.unwrap().unwrap();
-    }
-
-    #[tokio::test]
-    async fn a_browser_is_told_once_and_is_closed_after_a_crash() {
-        let home = tempfile::tempdir().unwrap();
-        let open = || Buffer::open(&home.path().join("runner.db"), 1_000_000).unwrap();
-        let workspace = WorkspaceId::generate();
-        let known = KnownWorkspace { system: "git".into(), folder: "/a".into(), follows_changes: false };
-        let (_, mut service) = open();
-        runner_store::save_workspace(&service.writer.connection, workspace, &known).unwrap();
-        for is_open in [false, true, true] {
-            service.writer.write(Write::Browser(WorkspaceBrowser { workspace, is_open })).unwrap();
-        }
-        let gone = WorkspaceBrowser { workspace: WorkspaceId::generate(), is_open: true };
-        service.writer.write(Write::Browser(gone)).unwrap();
-        let told = |service: &BufferService| {
-            let events = runner_store::events_after(&service.writer.connection, 0, 10).unwrap();
-            events.iter().map(|event| event.content().unwrap()).collect::<Vec<WorkspaceBrowser>>()
-        };
-        let [opened, closed] = [true, false].map(|is_open| WorkspaceBrowser { workspace, is_open });
-        assert_eq!(told(&service), [opened]);
-        drop(service);
-        drop(open());
-        let (buffer, service) = open();
-        assert_eq!(told(&service), [opened, closed]);
-        assert_eq!(*buffer.newest().borrow(), 2);
-    }
-}
+#[path = "runner_buffer_tests.rs"]
+mod tests;

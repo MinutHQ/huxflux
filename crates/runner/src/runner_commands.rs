@@ -29,6 +29,7 @@ use crate::{
     runner_files::{FileServer, share},
     runner_harnesses::AddedHarnesses,
     runner_hux::{Hux, prepare},
+    runner_processes::Processes,
     runner_shots::Shots,
     runner_systems::built_in,
     runner_terminals::Terminals,
@@ -128,6 +129,7 @@ pub(crate) struct Tools {
     /// The browsers of agents, as clients see them.
     pub(crate) screens: huxflux_live::Screens,
     pub(crate) shots: Shots,
+    pub(crate) processes: Processes,
     /// Commands whose result is not saved yet.
     working_on: Mutex<HashSet<CommandId>>,
 }
@@ -164,6 +166,7 @@ impl Tools {
             Error::not_found("harness_missing", text)
         })?;
         ready.environment.extend(self.setup.share_logins([harness].into_iter()).await?);
+        ready.environment.extend([self.processes.mark()]);
         Ok(ready)
     }
 }
@@ -194,6 +197,7 @@ impl Runner {
         }
         let known = service.workspaces()?;
         let harnesses = AddedHarnesses::open(&setup);
+        let processes = Processes { runner: buffer.id(), workspaces: setup.home.join("workspaces") };
         let tools = Arc::new(Tools {
             buffer,
             setup,
@@ -202,6 +206,7 @@ impl Runner {
             harnesses,
             screens: huxflux_live::Screens::default(),
             shots: Shots::default(),
+            processes,
             working_on: Mutex::default(),
         });
         let runner = Self {

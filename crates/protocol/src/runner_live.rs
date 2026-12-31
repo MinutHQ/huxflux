@@ -18,6 +18,7 @@ pub const READ_TERMINAL: &str = "read_terminal";
 pub const WRITE_TERMINAL: &str = "write_terminal";
 pub const RESIZE_TERMINAL: &str = "resize_terminal";
 pub const CLOSE_TERMINAL: &str = "close_terminal";
+pub const LOOK_FOR_PROCESSES: &str = "look_for_processes";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LiveQuestion {
@@ -26,6 +27,13 @@ pub struct LiveQuestion {
     pub kind: String,
     #[serde(default)]
     pub data: Value,
+}
+
+/// Answer to `look_for_processes`, which has no content.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StillRunning {
+    /// Whether anything runs that an agent, a terminal or a setup script started. A shell that waits doesn't count.
+    pub any: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

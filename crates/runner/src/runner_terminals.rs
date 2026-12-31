@@ -17,6 +17,7 @@ use tokio::process::Command;
 use crate::{
     runner_commands::{Tools, lock},
     runner_limits::Spot,
+    runner_processes::name_of,
     runner_terminal::{Job, Session},
 };
 
@@ -41,6 +42,8 @@ struct Open {
     title: String,
     limited: bool,
     started_at_ms: i64,
+    /// The name of the shell, if a user types there.
+    shell: Option<String>,
     session: Session,
 }
 
@@ -95,6 +98,7 @@ impl Terminals {
             notes: Some(place.workspace.notes.clone()),
             more_folders: Vec::new(),
         };
+        let is_for_user = script.is_none();
         let limited = self.tools.limit_terminal(&limits, spot, script.as_deref()).await?;
         let (mut command, shell) = if let Some(ready) = &limited {
             let mut command = Command::new(&ready.program);
@@ -112,7 +116,8 @@ impl Terminals {
         let name = shell.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let open = Open {
             workspace,
-            title: title.unwrap_or(name),
+            title: title.unwrap_or_else(|| name.clone()),
+            shell: is_for_user.then_some(name),
             limited: is_limited,
             started_at_ms: jiff::Timestamp::now().as_millisecond(),
             session: session.clone(),
@@ -150,8 +155,23 @@ impl Terminals {
             // Like a terminal on a Mac does, because this process may not have the user's settings.
             command.arg("-l");
         }
-        command.envs(SURROUNDINGS);
+        command.envs(SURROUNDINGS).envs([self.tools.processes.mark()]);
         command
+    }
+
+    /// The processes of shells that a user types into. One that was replaced by another program isn't among them.
+    pub(crate) async fn waiting_shells(&self) -> Vec<u32> {
+        let shells: Vec<_> = {
+            let all = lock(&self.all);
+            all.values().filter_map(|open| Some((open.session.program()?, open.shell.clone()?))).collect()
+        };
+        let mut waiting = Vec::new();
+        for (process, shell) in shells {
+            if name_of(process).await.is_some_and(|name| !name.is_empty() && shell.starts_with(&name)) {
+                waiting.push(process);
+            }
+        }
+        waiting
     }
 
     /// Oldest first.

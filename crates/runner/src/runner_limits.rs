@@ -288,6 +288,7 @@ impl Tools {
     ) -> Result<Option<Ready>> {
         let mut command = self.script(script.unwrap_or(ANY_SHELL))?;
         command.environment.extend(SURROUNDINGS.map(|(name, value)| (name.into(), value.into())));
+        command.environment.extend([self.processes.mark()]);
         self.restrict(limits, place, command, Extra { terminal: true, ..Extra::default() }).await
     }
 

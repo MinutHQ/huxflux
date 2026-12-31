@@ -44,6 +44,7 @@ pub(crate) struct Session {
     jobs: mpsc::Sender<Job>,
     end: CancellationToken,
     size: Arc<Mutex<TerminalSize>>,
+    program: Option<u32>,
 }
 
 #[derive(Default)]
@@ -92,13 +93,14 @@ impl Session {
     /// `keep` holds the connections of a program with limits.
     pub(crate) fn start(command: Command, size: TerminalSize, keep: Option<Ready>) -> Result<Self> {
         let (jobs, waiting) = mpsc::channel(JOBS);
-        let session = Self {
+        let mut session = Self {
             output: Arc::new(watch::Sender::new(Output::default())),
             jobs,
             end: CancellationToken::new(),
             size: Arc::new(Mutex::new(size)),
+            program: None,
         };
-        run(&session, command, waiting, keep)?;
+        session.program = run(&session, command, waiting, keep)?;
         Ok(session)
     }
 
@@ -108,6 +110,11 @@ impl Session {
 
     pub(crate) fn ended(&self) -> Option<TerminalEnd> {
         self.output.borrow().ended
+    }
+
+    /// The process that was started in it, as long as it runs.
+    pub(crate) fn program(&self) -> Option<u32> {
+        self.program.filter(|_| self.ended().is_none())
     }
 
     pub(crate) fn size(&self) -> TerminalSize {
@@ -152,7 +159,7 @@ fn as_end(status: std::io::Result<ExitStatus>) -> TerminalEnd {
 }
 
 #[cfg(not(unix))]
-fn run(_: &Session, _: Command, _: mpsc::Receiver<Job>, _: Option<Ready>) -> Result<()> {
+fn run(_: &Session, _: Command, _: mpsc::Receiver<Job>, _: Option<Ready>) -> Result<Option<u32>> {
     Err(Error::conflict("not_supported", "Terminals don't work on this system yet."))
 }
 
@@ -162,7 +169,7 @@ fn run(
     command: Command,
     mut jobs: mpsc::Receiver<Job>,
     keep: Option<Ready>,
-) -> Result<()> {
+) -> Result<Option<u32>> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     let failed = |error: pty_process::Error| Error::internal(anyhow::Error::from(error));
@@ -227,7 +234,7 @@ fn run(
             output.ended = Some(ended);
         });
     });
-    Ok(())
+    Ok(group)
 }
 
 #[cfg(unix)]

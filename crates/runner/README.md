@@ -37,6 +37,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Only files of a workspace are sent to the hub,** also through links, and only when the user asks. That costs the agent no tokens.
 - **For an artifact, an agent names files and the runner copies them.** It opens every folder from the one above, and follows no link, so the agent can't swap a path in between. A folder leaves out links and hidden files. A hidden file that is named is refused unless the user allows its name. So is a hard link, because it could lead to a file that the agent can't read. A file that changed just now is looked at again a moment later, because a hard link could have been removed in between.
 - **Idle programs are ended** and the conversation continues in a new one.
+- **Whether something that was started here still runs** comes from the operating system, not from what a terminal printed. It counts what was started by the runner, carries its mark in the environment, or works in a folder of a workspace. A shell that waits for the user doesn't count. Only Linux can say it so far. A program that gave up its user, its environment and its folder isn't found.
 - **A full buffer pauses agents.** Nothing is dropped.
 - **An agent is looked up each time it is started,** so one that was just installed works at once.
 - **Plugins of the hub can add agents.** They are kept in the runner's folder, so they work without the hub. None replaces one of this machine, and a broken entry is left out.

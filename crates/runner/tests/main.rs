@@ -23,6 +23,7 @@ mod limits;
 mod lines;
 mod merge;
 mod names;
+mod processes;
 mod published;
 mod rescue;
 mod setup;

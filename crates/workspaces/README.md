@@ -12,6 +12,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `create_workspace` | Starts preparing one. Part of starting an agent, which is where permission is checked. |
 | `adopt_workspace` | Goes on in a folder that already has work, such as a worktree of an earlier version |
 | `plan_workspace`, `begin_workspace` | For earlier work that may never go on: nothing happens on the machine until an agent has something to do |
+| `plan_again` | Its place is gone: it keeps its ID, and is made again from the saved work, also on another machine |
 | `remove_workspace` | Unsaved changes are kept unless the user discards them |
 | `rename_line` | Names the line after the work, once and only while it is unpublished |
 | `set_project_line`, `project_line`, `project_lines` | Where the finished work of a project comes together in each repository |
@@ -42,5 +43,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 **Earlier work:** an adopted folder is the user's. It has one worker, it is never removed, and no setup runs in it. A planned workspace has its new line already, and starts from the earlier one if that still exists. The earlier line is only read. If it can't begin, it stays planned, so the user can put things right and write again.
 
 **Saving unfinished work:** files that aren't committed, and commits that no remote has, also on other branches, in other folders of the agent and in the stash. It comes to the hub as a file that the user can download: a Git bundle to fetch from, or an archive for a folder without a repository. It never goes to a branch, because others can see those. Each file is deleted after 30 days, as `expires_at_ms` says, or earlier by the user with `DELETE /v1/saved_work/{id}`. Ignored files aren't saved. New files over 100 MB and nested repositories can't be, and then it fails and names them.
+
+**Bringing it back:** the hub remembers the moment of the last save. `plan_again` and the next `begin_workspace` send that and the files to the machine, which makes the same commits and unfinished files again. If the work was published later than that, its line is newer and is used instead. The files stay while they are needed for that, also after 30 days. Side branches and the stash come back only as hidden references, `refs/huxflux/saved/…`. Ignored files don't come back, so the setup script runs again. Without saved work, it starts from what was sent to its line.
 
 **Rules:** a worker can work directly in the user's own folder, one at a time. That needs a folder on that machine, so it never applies in a sandbox. A new one can start like another workspace on the same machine was, with `copy`. A new workspace never gets a line that another one in the repository is on. It gets a number instead. After that, the line is whatever the machine reports. Lines and published work are only added, never removed, because the machine forgets them when a branch is deleted. A reply counts only if it answers the latest command about that workspace, from its own machine.

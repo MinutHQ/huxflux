@@ -48,6 +48,7 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
         from: None,
         direct,
         copy,
+        restore: None,
     };
     let command = send_command(tx, machine, PREPARE_WORKSPACE, serde_json::to_value(prepare)?)?;
     let workspace = Workspace {

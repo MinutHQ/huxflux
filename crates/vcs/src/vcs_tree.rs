@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use flate2::{Compression, write::GzEncoder};
+use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use huxflux_kernel::{FileHash, FileHasher};
 
 use crate::{Change, ChangeKind, Lines, count_lines, is_within};
@@ -98,6 +98,12 @@ pub(crate) fn pack(top: &Path, file: &Path) -> io::Result<()> {
     }
     archive.into_inner()?.finish()?;
     Ok(())
+}
+
+/// Nothing in it can reach outside of `top`.
+pub(crate) fn unpack(file: &Path, top: &Path) -> io::Result<()> {
+    fs::create_dir_all(top)?;
+    tar::Archive::new(GzDecoder::new(fs::File::open(file)?)).unpack(top)
 }
 
 pub(crate) fn copy(from: &Path, to: &Path) -> io::Result<()> {

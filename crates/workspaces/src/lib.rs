@@ -8,6 +8,7 @@ mod commands {
     pub(crate) mod forget_saved_work;
     pub(crate) mod keep_saved_work;
     pub(crate) mod merge_work;
+    pub(crate) mod plan_again;
     pub(crate) mod plan_workspace;
     pub(crate) mod read_changes;
     pub(crate) mod remove_workspace;
@@ -39,6 +40,7 @@ pub use commands::{
     create_workspace::create_workspace,
     forget_saved_work::{delete_saved_work, forget_old_work},
     merge_work::merge_work,
+    plan_again::plan_again,
     plan_workspace::plan_workspace,
     read_changes::read_changes,
     remove_workspace::remove_workspace,
@@ -114,5 +116,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "workspaces",
         version: 10,
         sql: include_str!("../migrations/0010_saved_files.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 11,
+        sql: include_str!("../migrations/0011_moments.sql"),
     },
 ];

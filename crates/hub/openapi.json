@@ -228,6 +228,48 @@
         }
       }
     },
+    "/v1/agents/{id}/continue": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Let an agent go on whose machine, sandbox or workspace is gone, on any machine that can get its repository.\nIt has its conversation and the saved work, or else what was sent to its branch. Others keep theirs.",
+        "operationId": "continue_on",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContinueOn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/copy": {
       "post": {
         "tags": [
@@ -8405,6 +8447,17 @@
           }
         }
       },
+      "ContinueOn": {
+        "type": "object",
+        "required": [
+          "machine"
+        ],
+        "properties": {
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          }
+        }
+      },
       "Control": {
         "type": "string",
         "description": "Who can use it now. Everybody else only watches.",
@@ -14250,7 +14303,7 @@
           "expires_at_ms": {
             "type": "integer",
             "format": "int64",
-            "description": "When it is deleted."
+            "description": "When it is deleted, unless its worker still waits to go on with it."
           },
           "file": {
             "$ref": "#/components/schemas/SavedFile",

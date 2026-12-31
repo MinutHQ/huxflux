@@ -104,8 +104,16 @@ fn save_message(
 
 /// Tells the agent that it is somewhere else now.
 pub(crate) fn say_moved(tx: &Tx<'_>, agent: AgentId, folder: Option<&str>) -> Result<()> {
+    say(tx, agent, &json!({ "from": null, "folder": folder, "files": false }))
+}
+
+/// The place where it worked is gone. `has_files` if its work was saved before.
+pub(crate) fn say_gone(tx: &Tx<'_>, agent: AgentId, folder: Option<&str>, has_files: bool) -> Result<()> {
+    say(tx, agent, &json!({ "from": null, "folder": folder, "files": has_files, "gone": true }))
+}
+
+fn say(tx: &Tx<'_>, agent: AgentId, content: &Value) -> Result<()> {
     let Some(turn) = agents_earlier_store::last_turn(tx.connection(), agent)? else { return Ok(()) };
-    let content = json!({ "from": null, "folder": folder, "files": false });
     let id = EntryId::generate();
-    agents_entry_store::add_entry(tx.connection(), agent, turn, id, COPIED, Some(&content)).map(drop)
+    agents_entry_store::add_entry(tx.connection(), agent, turn, id, COPIED, Some(content)).map(drop)
 }

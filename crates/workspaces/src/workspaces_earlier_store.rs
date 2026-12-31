@@ -3,7 +3,10 @@
 use huxflux_kernel::{MachineId, RepositoryId, Result, WorkspaceId};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::workspaces_store::{parsed, required};
+use crate::{
+    workspaces_model::Workspace,
+    workspaces_store::{parsed, required},
+};
 
 /// The repository that has this folder on the machine.
 pub(crate) fn repository_in(
@@ -28,4 +31,13 @@ pub(crate) fn save_from(connection: &Connection, id: WorkspaceId, from: Option<&
 pub(crate) fn from(connection: &Connection, id: WorkspaceId) -> Result<Option<String>> {
     let sql = "SELECT from_line FROM workspaces WHERE id = ?1";
     Ok(connection.prepare_cached(sql)?.query_row([id.to_string()], |row| row.get(0))?)
+}
+
+/// What stays the same for as long as a workspace is in one place.
+pub(crate) fn save_place(connection: &Connection, workspace: &Workspace) -> Result<()> {
+    let Workspace { id, machine, line, used_folder, .. } = workspace;
+    let sql =
+        "UPDATE workspaces SET machine = ?2, line = ?3, operation = NULL, used_folder = ?4 WHERE id = ?1";
+    connection.execute(sql, params![id.to_string(), machine.to_string(), line, used_folder])?;
+    Ok(())
 }

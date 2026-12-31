@@ -23,6 +23,8 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `agents_of`, `tokens_of_connection`, `go_on_for` | What was started for an outside agent, what it used, and going on after its rights changed |
 | `turn_result`, `user_message` | How the last turn of an agent went, and proof that the user wrote something |
 | `change_repository` | Moves one that started in the wrong repository, as long as it has no changes. It keeps its conversation. |
+| `continue_elsewhere` | For an agent whose machine, sandbox or workspace is gone. It goes on in a new place, on any machine that can get its repository. |
+| `leave_machine` | The files of a machine are gone, so its agents get their workspaces again there |
 | `change_harness` | Continues with another coding agent from the next turn |
 | `choose_for_worker` | A leader chooses the harness, model and effort of a worker, with a reason |
 | `set_choices`, `choices`, `choices_in` | Which harnesses and models leaders can choose, the default and the user's advice, for everything or one project |
@@ -69,6 +71,14 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - `import_agent` saves the whole conversation at once, with one `agent.created`. Its turns count as `copied`, so nobody is notified and nothing in them is the user's permission.
 - In the folder that it had, the agent goes on with the harness's own session. If that is gone, it gets everything handed over, as after any lost session.
 - Elsewhere, it gets a new folder with the user's first message, and everything is handed over. An entry of kind `copied` without a `from` tells it that it moved.
+
+## When the place where it works is gone
+
+- The agent and its workspace keep their IDs, so tasks, pull requests and links still lead to them. The workspace is planned again, and made once there is something to do.
+- Its files come back as [`workspaces`](../workspaces/README.md) saved them. Its conversation is on the hub, so the whole of it is handed over, as after a change of harness. That is read again, which costs tokens.
+- **The harness's own session isn't copied.** Its file holds whatever tools returned, so it can hold passwords too.
+- A turn that no machine had begun waits for the new place and comes once. One that had begun is lost, and the user is told.
+- `continue_elsewhere` refuses with `still_there` while the old place exists, so that no work is left behind.
 
 ## What leaders can choose
 

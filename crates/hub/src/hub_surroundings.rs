@@ -2,12 +2,12 @@
 
 use std::time::Duration;
 
-use huxflux_agents::quiet_since;
+use huxflux_agents::{leave_machine, quiet_since};
 use huxflux_kernel::{Error, MachineId, Result, is_protected};
 use huxflux_protocol::{LOOK_FOR_PROCESSES, StillRunning};
 use huxflux_remote::{Remote, way_to_hub};
 use huxflux_sandboxes::{Door, Surroundings};
-use huxflux_store::Store;
+use huxflux_store::{Store, Tx};
 use huxflux_workspaces::Rescue;
 use rusqlite::Connection;
 use url::Url;
@@ -51,6 +51,10 @@ impl Surroundings for Around {
     fn quiet_since(&self, connection: &Connection, machine: MachineId) -> Result<Option<i64>> {
         let Some(used) = self.rescue.live.used_at(machine) else { return Ok(None) };
         Ok(quiet_since(connection, machine)?.map(|since| since.max(used)))
+    }
+
+    fn leave(&self, tx: &mut Tx<'_>, machine: MachineId, since_ms: i64) -> Result<()> {
+        leave_machine(tx, machine, since_ms)
     }
 
     async fn still_runs(&self, machine: MachineId) -> Result<bool> {

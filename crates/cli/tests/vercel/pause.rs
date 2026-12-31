@@ -1,6 +1,9 @@
 //! A sandbox in which nothing happens is stopped with its files, and starts again by itself for the next message.
 
-use std::time::Duration;
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use huxflux_testkit::{Client, fake_agent};
 use reqwest::Method;
@@ -99,4 +102,90 @@ async fn a_message_and_the_user_wake_it_and_its_files_are_there() {
     until(client, "/v1/sandboxes", |all| only(all)["stage"] == "usual").await;
     assert_eq!(client.send(Method::GET, &file, &Value::Null).await.1["text"], "kept\n");
     cloud.delete(&computer, &path).await;
+}
+
+/// Everything but what the image would have.
+fn empty(home: &Path) {
+    for one in std::fs::read_dir(home).unwrap().chain(std::fs::read_dir(home.join(".huxflux")).unwrap()) {
+        let path = one.unwrap().path();
+        if path.ends_with(".huxflux") || path.ends_with("settings.json") {
+            continue;
+        }
+        if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) }.unwrap();
+    }
+}
+
+/// At a service that keeps no files, with an agent that left some.
+struct Forgetful {
+    computer: Computer,
+    cloud: Cloud,
+    path: String,
+    home: PathBuf,
+    agent: String,
+}
+
+impl Forgetful {
+    async fn new() -> Self {
+        let computer = Computer::new().await;
+        let settings = std::fs::read_to_string(computer.home.path().join("settings.json")).unwrap();
+        let mut settings: Value = serde_json::from_str(&settings).unwrap();
+        settings["address"] = format!("http://{}", computer.address).into();
+        write_settings(computer.home.path(), &settings).await;
+        let cloud = Cloud::forgetful(&computer).await;
+        let client = &cloud.client;
+        let (path, machine) = cloud.sandbox().await;
+        let home = cloud.server.only(|one| one.folder.path().to_owned());
+        let fake = json!({
+            "name": "fake", "title": "Fake", "arguments": fake_agent::ARGUMENTS, "needs": {},
+            "program": std::env::current_exe().unwrap(), "environment": { fake_agent::SWITCH: "" },
+        });
+        write_settings(&home.join(".huxflux"), &json!({ "harnesses": [fake] })).await;
+        cloud.stop(&path).await;
+        cloud.start(&path).await;
+        client
+            .post("/v1/access", &json!({ "scope": "default", "access": { "isolation": "cloud_sandbox" } }))
+            .await;
+        let agent = agent(client, &machine).await;
+        let entries = format!("/v1/agents/{agent}/transcript");
+        let text = |entries: &Value| entries[0]["content"]["text"].as_str().unwrap_or_default().to_owned();
+        say(client, &agent, "shell echo kept > a.txt\nsay bye\ncrash").await;
+        until(client, &entries, |entries| text(entries).contains("bye")).await;
+        Self { computer, cloud, path, home, agent }
+    }
+
+    /// Pauses it, and nothing of it is left.
+    async fn pause(&self) {
+        pause_at_once(&self.computer, &self.cloud, "Other").await;
+        empty(&self.home);
+        pause_after_ten(&self.cloud.client, &self.path).await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_kept_files_its_work_comes_back_from_the_hub() {
+    let place = Forgetful::new().await;
+    let (client, agent) = (&place.cloud.client, &place.agent);
+    place.pause().await;
+    say(client, agent, "shell cat a.txt\nbefore\nsay all").await;
+    until(client, &format!("/v1/agents/{agent}/transcript"), |entries| {
+        entries[0]["kind"] == "text"
+            && entries[0]["content"]["text"].as_str().unwrap_or_default().ends_with("all")
+    })
+    .await;
+    let said = transcript(client, agent).await;
+    assert_eq!(said.iter().filter(|(_, text)| text.contains("kept\n[0]")).count(), 1, "{said:?}");
+    assert!(said.iter().any(|(_, text)| text.contains("Agent:\n[0]bye")), "{said:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_kept_files_the_user_opens_a_file_as_before() {
+    let place = Forgetful::new().await;
+    let client = &place.cloud.client;
+    place.pause().await;
+    let workspace = client.get("/v1/workspaces").await.1[0]["id"].as_str().unwrap().to_owned();
+    let file = format!("/v1/workspaces/{workspace}/file?path=a.txt");
+    assert_eq!(client.refused(Method::GET, &file, &Value::Null).await.1, "sandbox_waking");
+    let ready = |all: &Value| all[0]["state"] == "ready";
+    until(client, "/v1/workspaces", ready).await;
+    assert_eq!(client.send(Method::GET, &file, &Value::Null).await.1["text"], "kept\n");
 }

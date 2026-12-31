@@ -20,6 +20,8 @@ mod agents_http;
 mod agents_limits;
 mod agents_limits_store;
 mod agents_model;
+mod agents_moving;
+mod agents_moving_http;
 mod agents_names;
 mod agents_naming;
 mod agents_naming_flow;
@@ -49,6 +51,7 @@ mod commands {
     pub(crate) mod change_harness;
     pub(crate) mod change_repository;
     pub(crate) mod choose_for_worker;
+    pub(crate) mod continue_elsewhere;
     pub(crate) mod copy_agent;
     pub(crate) mod create_agent;
     pub(crate) mod fetch_file;
@@ -76,6 +79,7 @@ pub use agents_model::{
     Activity, Agent, AgentFile, Delivery, Entry, LastTurn, Message, MessageState, NewAgent, NewAttachment,
     NewMessage, Question, Settings, TurnResult,
 };
+pub use agents_moving::leave_machine;
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
 pub use agents_queries::{
@@ -93,10 +97,11 @@ pub use agents_work::{Work, WorkState, work_for};
 pub use commands::{
     answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
     cancel_message::cancel_message, change_harness::change_harness, change_repository::change_repository,
-    choose_for_worker::choose_for_worker, copy_agent::copy_agent, create_agent::create_agent,
-    fetch_file::fetch_file, go_back::go_back, import_agent::import_agent, open_version::open_version,
-    rename_agent::rename_agent, send_message::send_message, set_choices::set_choices, set_limits::set_limits,
-    set_naming::set_naming, set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
+    choose_for_worker::choose_for_worker, continue_elsewhere::continue_elsewhere, copy_agent::copy_agent,
+    create_agent::create_agent, fetch_file::fetch_file, go_back::go_back, import_agent::import_agent,
+    open_version::open_version, rename_agent::rename_agent, send_message::send_message,
+    set_choices::set_choices, set_limits::set_limits, set_naming::set_naming, set_settings::set_settings,
+    stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[

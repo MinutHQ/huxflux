@@ -4,7 +4,7 @@ use std::{
 };
 
 use huxflux_kernel::{Error, Result};
-use huxflux_vcs::{NewWorkspace, Revision, State, Workspace};
+use huxflux_vcs::{Moment, NewWorkspace, Revision, State, Workspace};
 use serde::{Deserialize, Serialize};
 use tokio::{fs, time::sleep};
 
@@ -13,7 +13,7 @@ use crate::{
         ATTEMPTS, BETWEEN_ATTEMPTS, COPY_FILES, IGNORE_NESTED, LOCAL, ask, commit, failed, git, met_another,
         worktree,
     },
-    git_names::free_line,
+    git_names::{free_line, is_only_on},
     git_saves::{fill, not_kept, read},
     git_system::delete,
 };
@@ -57,11 +57,7 @@ pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<
     if let Some(line) = &new.line {
         check_line(repository, line).await?;
     }
-    let start = match find_start(repository, new.base.as_deref()).await {
-        // Earlier work can go on, also if what it was meant for is gone.
-        Err(_) if new.from.is_some() => find_start(repository, None).await?,
-        start => start?,
-    };
+    let start = start_of(new, new.from.is_some()).await?;
     let made_from = match &new.from {
         Some(line) => existing(repository, line).await?.map(|from| from.commit),
         None => None,
@@ -79,6 +75,42 @@ pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<
     save_notes(workspace, &Notes { ready: true, ..notes }).await
 }
 
+/// Earlier work can go on, also if what it was meant for is gone.
+async fn start_of(new: &NewWorkspace, is_earlier: bool) -> Result<Start> {
+    match find_start(&new.repository, new.base.as_deref()).await {
+        Err(_) if is_earlier => find_start(&new.repository, None).await,
+        start => start,
+    }
+}
+
+/// With work that began elsewhere. The repository has the revisions already.
+pub(crate) async fn create_with(workspace: &Workspace, new: &NewWorkspace, was: &Moment) -> Result<()> {
+    if is_ready(workspace).await? {
+        return Ok(());
+    }
+    let notes = Notes {
+        own: true,
+        repository: new.repository.clone(),
+        line: new.line.clone(),
+        start: start_of(new, true).await?,
+        made_from: Some(was.revision.clone()),
+        ready: false,
+        since_s: now_s(),
+    };
+    add(workspace, &notes).await?;
+    finish(workspace, notes, None, &format!("{}^{{tree}}", was.files)).await
+}
+
+/// Leaves nothing if it fails.
+async fn finish(to: &Workspace, notes: Notes, from: Option<&Workspace>, tree: &str) -> Result<()> {
+    if let Err(error) = fill(to, from, tree).await {
+        undo(to, &notes).await?;
+        delete(&to.notes).await?;
+        return Err(error);
+    }
+    save_notes(to, &Notes { ready: true, ..notes }).await
+}
+
 pub(crate) async fn copy(from: &Workspace, saved: &str, to: &Workspace, line: Option<&str>) -> Result<()> {
     if is_ready(to).await? {
         return Ok(());
@@ -92,12 +124,7 @@ pub(crate) async fn copy(from: &Workspace, saved: &str, to: &Workspace, line: Op
     let notes =
         Notes { own: true, line, made_from: Some(saved.commit), ready: false, since_s: now_s(), ..source };
     add(to, &notes).await?;
-    if let Err(error) = fill(to, from, &saved.tree).await {
-        undo(to, &notes).await?;
-        delete(&to.notes).await?;
-        return Err(error);
-    }
-    save_notes(to, &Notes { ready: true, ..notes }).await
+    finish(to, notes, Some(from), &saved.tree).await
 }
 
 /// If not, there is nothing left of an earlier attempt.
@@ -268,7 +295,9 @@ async fn undo(workspace: &Workspace, notes: &Notes) -> Result<()> {
     }
     if let Some(line) = &notes.line {
         let branch = format!("refs/heads/{line}");
-        if commit(&notes.repository, &branch).await?.as_deref() == Some(notes.first_commit()) {
+        if commit(&notes.repository, &branch).await?.as_deref() == Some(notes.first_commit())
+            && !(notes.ready && is_only_on(&notes.repository, line, notes.first_commit()).await?)
+        {
             git(&notes.repository, &["update-ref", "-d", &branch, notes.first_commit()], LOCAL).await?;
         }
     }

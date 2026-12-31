@@ -9,8 +9,8 @@ use huxflux_kernel::{Error, Result};
 use tokio::{fs, task::spawn_blocking, time::timeout};
 
 use crate::{
-    Change, Description, NewWorkspace, Revision, State, Unsaved, VersionControl, Workspace,
-    vcs_tree::{compare, copy, files, fingerprint, pack},
+    Change, Description, Moment, NewWorkspace, Revision, State, Unsaved, VersionControl, Workspace,
+    vcs_tree::{compare, copy, files, fingerprint, pack, unpack},
 };
 
 /// A folder without version control. A copy made at the start is what changes are compared with.
@@ -114,13 +114,40 @@ impl VersionControl for PlainFolder {
         }
         let folder = workspace.folder.clone();
         let piece = Revision(blocking(move || fingerprint(&folder)).await?);
-        Ok(Unsaved { pieces: vec![piece], ..Unsaved::default() })
+        let now = Some(Moment { revision: START.into(), files: piece.0.clone() });
+        Ok(Unsaved { pieces: vec![piece], left_out: Vec::new(), now })
     }
 
     async fn pack(&self, workspace: &Workspace, _unsaved: &Unsaved, file: &Path) -> Result<&'static str> {
         let (folder, file) = (workspace.folder.clone(), file.to_owned());
         blocking(move || pack(&folder, &file)).await?;
         Ok("tar.gz")
+    }
+
+    async fn bring_back(
+        &self,
+        workspace: &Workspace,
+        new: &NewWorkspace,
+        was: &Moment,
+        files: &[PathBuf],
+    ) -> Result<()> {
+        if fs::try_exists(ready(workspace)).await? && fs::try_exists(&workspace.folder).await? {
+            let folder = workspace.folder.clone();
+            if blocking(move || fingerprint(&folder)).await? == was.files {
+                return Ok(());
+            }
+            self.remove_workspace(workspace, true).await?;
+        }
+        let missing = || Error::not_found("saved_work_missing", "The saved files are gone.");
+        let file = files.first().ok_or_else(missing)?.clone();
+        self.create_workspace(workspace, new).await?;
+        remove(&workspace.folder).await?;
+        let folder = workspace.folder.clone();
+        let unpacked = blocking(move || unpack(&file, &folder)).await;
+        if unpacked.is_err() {
+            self.remove_workspace(workspace, true).await?;
+        }
+        unpacked
     }
 
     async fn files(&self, workspace: &Workspace, most: usize) -> Result<Vec<String>> {

@@ -7,7 +7,7 @@ use serde_json::Value;
 use crate::{
     agents_harness_store,
     agents_model::{AgentRecord, Message, MessageState, Question, Turn},
-    agents_rows::{agent_row, id_row, message_row, question_row, turn_row},
+    agents_rows::{agent_row, id_row, message_row, optional_id, question_row, turn_row},
     agents_usage::USAGE_LIMIT,
 };
 
@@ -63,6 +63,13 @@ pub(crate) fn move_to(connection: &Connection, id: AgentId, workspace: Workspace
     let sql = "UPDATE agents_harnesses SET session = NULL, fork_at = NULL, seen = 0, tokens = NULL, size = NULL WHERE agent = ?1";
     connection.execute(sql, [id.to_string()])?;
     Ok(())
+}
+
+/// The same workspace, but somewhere else.
+pub(crate) fn place_on(connection: &Connection, agent: &AgentRecord, machine: MachineId) -> Result<()> {
+    let sql = "UPDATE agents SET machine = ?2 WHERE id = ?1";
+    connection.execute(sql, [agent.id.to_string(), machine.to_string()])?;
+    move_to(connection, agent.id, agent.workspace)
 }
 
 pub(crate) fn agents(connection: &Connection) -> Result<Vec<AgentRecord>> {
@@ -129,6 +136,12 @@ pub(crate) fn active_turns_on(connection: &Connection, machine: MachineId) -> Re
     many(connection, &sql, [machine.to_string()], turn_row)
 }
 
+/// When its machine last began a turn.
+pub(crate) fn last_start_of(connection: &Connection, agent: AgentId) -> Result<Option<i64>> {
+    let sql = "SELECT max(started_at_ms) FROM agents_turns WHERE agent = ?1 AND copied = 0";
+    Ok(connection.prepare_cached(sql)?.query_row([agent.to_string()], |row| row.get(0))?)
+}
+
 /// When the last turn there ended.
 pub(crate) fn last_end_on(connection: &Connection, machine: MachineId) -> Result<Option<i64>> {
     let sql = "SELECT max(t.ended_at_ms) FROM agents_turns t JOIN agents a ON a.id = t.agent
@@ -185,6 +198,12 @@ pub(crate) fn had_turn(connection: &Connection, agent: AgentId, from_ms: i64, to
     Ok(connection
         .prepare_cached(sql)?
         .query_row(params![agent.to_string(), from_ms, to_ms], |row| row.get(0))?)
+}
+
+/// The command that last sent it to its machine.
+pub(crate) fn start_of(connection: &Connection, turn: TurnId) -> Result<Option<CommandId>> {
+    let sql = "SELECT start_command FROM agents_turns WHERE id = ?1";
+    Ok(one(connection, sql, [turn.to_string()], |row| optional_id(row, "start_command"))?.flatten())
 }
 
 pub(crate) fn set_start(

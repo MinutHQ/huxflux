@@ -16,7 +16,7 @@ pub fn set_pause(
     let sandbox = sandboxes_queries::found(tx.connection(), id)?;
     let abilities = kinds.find(&sandbox.kind)?.abilities();
     if minutes.is_some() && !abilities.can_pause() {
-        let text = "Only a sandbox at a service that keeps its files can be paused.";
+        let text = "Only a sandbox at a cloud service is paused. This one costs nothing while it runs.";
         return Err(Error::conflict("cannot_pause", text));
     }
     let changed = Sandbox { pause_minutes: abilities.pause(minutes)?, ..sandbox };

@@ -18,7 +18,7 @@ pub(crate) fn broken(error: impl std::error::Error + Send + Sync + 'static) -> r
     rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
 }
 
-fn optional_id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
+pub(crate) fn optional_id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
     column: &str,
 ) -> rusqlite::Result<Option<T>> {

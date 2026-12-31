@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use huxflux_kernel::Result;
 use huxflux_machines::{machines, put_to_sleep, waiting_work};
-use huxflux_protocol::{ASK, FOLLOW_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, SET_HARNESSES, STOP_TURN};
+use huxflux_protocol::{
+    ASK, Ability, FOLLOW_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, SET_HARNESSES, STOP_TURN,
+};
 use huxflux_store::{Store, Tx};
 use rusqlite::Connection;
 
@@ -80,6 +82,7 @@ impl Rest {
     /// Returns false if something came up since it was found to be due.
     pub(crate) async fn pause(&self, one: &Sandbox) -> Result<bool> {
         let (around, id) = (Arc::clone(&self.around), one.id);
+        let keeps = self.kind.abilities().can(Ability::KeptFiles);
         let write = move |tx: &mut Tx<'_>| {
             let now = tx.now().as_millisecond();
             let Some(one) = sandboxes_store::find(tx.connection(), id)? else { return Ok(false) };
@@ -87,6 +90,9 @@ impl Rest {
                 return Ok(false);
             }
             put_to_sleep(tx, one.machine)?;
+            if !keeps {
+                around.leave(tx, one.machine, now)?;
+            }
             save(tx, "sandbox.paused", None, &one.paused(now)).map(|()| true)
         };
         self.store.write(write).await

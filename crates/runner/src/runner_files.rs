@@ -278,7 +278,7 @@ impl FileServer {
     }
 
     /// The file appears only when it is complete.
-    async fn download(&self, file: &Attachment, to: &Path) -> Result<()> {
+    pub(crate) async fn download(&self, file: &Attachment, to: &Path) -> Result<()> {
         let folder = to.parent().unwrap_or(to);
         let (content, part) = tempfile::Builder::new().prefix(".").tempfile_in(folder)?.into_parts();
         let (mut content, mut hasher, mut received) = (File::from_std(content), FileHasher::default(), 0);

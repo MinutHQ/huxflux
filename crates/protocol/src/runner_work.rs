@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::{Limits, runner_saves::CopyFiles};
+use crate::{Limits, runner_saves::CopyFiles, runner_send::Restore};
 
 pub const PREPARE_WORKSPACE: &str = "prepare_workspace";
 pub const RENAME_LINE: &str = "rename_line";
@@ -67,6 +67,9 @@ pub struct PrepareWorkspace {
     /// Start like another workspace on this machine was, instead of from `base`.
     #[serde(default)]
     pub copy: Option<CopyFiles>,
+    /// Start with work from another machine. `line` is kept if that can't get in the way of the work of others.
+    #[serde(default)]
+    pub restore: Option<Restore>,
 }
 
 /// Give the line that was made for the workspace a better name. Nothing happens if others may know it already, or if

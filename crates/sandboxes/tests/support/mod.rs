@@ -220,6 +220,11 @@ impl Surroundings for Pretend {
         Ok(self.0.lock().unwrap().quiet)
     }
 
+    fn leave(&self, _: &mut Tx<'_>, _: MachineId, _: i64) -> Result<()> {
+        self.0.lock().unwrap().asked.push("leave".into());
+        Ok(())
+    }
+
     async fn still_runs(&self, _: MachineId) -> Result<bool> {
         let unknown = || Error::conflict("unknown_question", "An old runner.");
         self.0.lock().unwrap().still_runs.ok_or_else(unknown)

@@ -15,7 +15,7 @@ What an agent can reach, and where it runs. Agreed on 2026-12-30.
 - **A restricted process is started by the machine's runner.** It also works on the user's own servers.
 - **The limits cover the whole harness** and everything it starts, not only its shell commands.
 - **iPhone and Mac apps** can't be built in a Linux sandbox. They need the first two choices, on a Mac.
-- **A cloud sandbox in which nothing happens is paused,** if its service keeps files, and wakes by itself for new work. Vercel and Modal do. [How](../crates/sandboxes/README.md#paused-while-nothing-happens).
+- **A cloud sandbox in which nothing happens is paused** and wakes by itself for new work. Vercel and Modal keep its files. Elsewhere, the hub does. [How](../crates/sandboxes/README.md#paused-while-nothing-happens).
 - **A choice that doesn't work here is explained,** such as Linux systems that block bubblewrap. The runner never falls back to fewer limits by itself.
 
 ## Access profiles

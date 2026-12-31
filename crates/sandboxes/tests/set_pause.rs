@@ -25,8 +25,8 @@ async fn the_user_chooses_when_it_is_paused_or_never() {
 }
 
 #[tokio::test]
-async fn one_that_forgets_its_files_can_not_be_paused() {
-    let world = World::cloud();
+async fn one_that_costs_nothing_can_not_be_paused() {
+    let world = World::new();
     let id = world.create(None).await;
     let kinds = world.kinds();
     let done = world.hub.write(move |tx| set_pause(tx, Caller::User, &kinds, id, Some(10))).await;

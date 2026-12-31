@@ -5,8 +5,8 @@ use std::{
     sync::Arc,
 };
 
-use huxflux_kernel::{Result, SandboxId, Token};
-use huxflux_machines::{Machine, create_machine_code, machines, renew_token, waits_for_runner};
+use huxflux_kernel::{MachineId, Result, SandboxId, Token};
+use huxflux_machines::{Machine, create_machine_code, machines, put_to_sleep, renew_token, waits_for_runner};
 use huxflux_protocol::Ability;
 use huxflux_store::{NewEvent, Store, Tx};
 use rusqlite::Connection;
@@ -36,6 +36,8 @@ pub(crate) struct Settling {
     safe: BTreeMap<SandboxId, Option<i64>>,
     applied: BTreeMap<SandboxId, Applied>,
     failed: Failed,
+    /// Those that could not be paused.
+    busy: Failed,
     /// Those whose last stop failed. The service can still be busy with their files after they have ended.
     unstopped: BTreeSet<SandboxId>,
 }
@@ -63,6 +65,7 @@ impl Settling {
             safe,
             applied,
             failed: Failed::default(),
+            busy: Failed::default(),
             unstopped: BTreeSet::new(),
         }
     }
@@ -128,13 +131,23 @@ impl Settling {
     }
 
     /// Those in which nothing happens. Returns whether one was.
-    async fn pause(&self, mine: &[Known], found: &[Found]) -> Result<bool> {
+    async fn pause(&mut self, mine: &[Known], found: &[Found]) -> Result<bool> {
         let mut has_changed = false;
         for Known { one, .. } in mine {
             if found.iter().any(|found| found.id == one.id && found.is_running)
+                && !self.busy.is_waiting(one.id, self.now())
                 && self.rest.is_due(one).await?
+                && (self.kind.abilities().can(Ability::KeptFiles) || self.work.saves(one).await?)
             {
-                self.work.look(one, true).await?;
+                if self.kind.abilities().can(Ability::KeptFiles) {
+                    self.work.look(one, true).await?;
+                } else if let Err(error) = self.work.save(one).await {
+                    // Sending all of it again costs a lot, so not at every look.
+                    self.busy.add(one.id, self.now());
+                    tracing::info!("a sandbox isn't paused, because its work can't be saved: {error}");
+                    continue;
+                }
+                self.busy.clear(one.id);
                 has_changed |= self.rest.pause(one).await?;
             }
         }
@@ -258,13 +271,22 @@ impl Settling {
             Err(why) => return Ok(Seen::new(is_running, Some(why))),
         };
         let (now, seen) = (self.now(), one.clone());
-        let allowed = self.store.write(move |tx| allow(tx, &one, is_new, door, now)).await?;
+        let starts_empty = !is_running && !self.kind.abilities().can(Ability::KeptFiles);
+        let around = Arc::clone(&self.around);
+        let start = move |tx: &mut Tx<'_>| {
+            let allowed = allow(tx, &one, is_new, door, now)?;
+            if allowed.is_some() && starts_empty {
+                leave_old(tx, around.as_ref(), one.machine, now)?;
+            }
+            Ok(allowed)
+        };
+        let allowed = self.store.write(start).await?;
         // The user changed it in the meantime.
         let Some(allowed) = allowed else { return Ok(Seen::same(is_running)) };
         (blueprint.token, blueprint.home, blueprint.ends_at_ms) =
             (allowed.token, allowed.home, allowed.ends_at_ms);
         let id = blueprint.id;
-        match self.work.unless_lost(&seen, self.kind.start(&blueprint).await).await {
+        match self.work.unless_lost(&seen, self.kind.start(&blueprint).await, now).await {
             Ok(()) => {
                 self.failed.clear(id);
                 let run = Run { limits: blueprint.limits, ends_at_ms: allowed.ends_at_ms };
@@ -304,7 +326,7 @@ impl Settling {
             }
             self.work.lose(&one, &error).await.ok();
         }
-        let stopped = self.work.unless_lost(&one, self.kind.stop(one.id).await).await;
+        let stopped = self.work.unless_lost(&one, self.kind.stop(one.id).await, self.now()).await;
         if stopped.is_err() {
             self.unstopped.insert(one.id);
         } else {
@@ -312,6 +334,18 @@ impl Settling {
         }
         Seen::new(stopped.is_err(), stopped.err().map(|error| error.message().to_owned()).or(why))
     }
+}
+
+/// Nothing is left of what an earlier runner had.
+fn leave_old(tx: &mut Tx<'_>, around: &dyn Surroundings, machine: MachineId, now: i64) -> Result<()> {
+    let has_been = machines(tx.connection())?
+        .iter()
+        .any(|known| known.id == machine && known.last_seen_at_ms.is_some() && !known.asleep);
+    if has_been {
+        put_to_sleep(tx, machine)?;
+        around.leave(tx, machine, now)?;
+    }
+    Ok(())
 }
 
 struct Allowed {

@@ -6,7 +6,7 @@ use huxflux_kernel::{CommandId, MachineId, SandboxId};
 use huxflux_machines::{machines, send_command, waiting_work};
 use huxflux_policy::Caller;
 use huxflux_protocol::{ANSWER, FOLLOW_CHANGES, SEND_INPUT, START_TURN, STOP_TURN};
-use huxflux_sandboxes::{Stage, note_user, run_sandbox, set_pause, wake_sandbox};
+use huxflux_sandboxes::{Saving, Stage, note_user, run_sandbox, set_pause, set_saving_for_all, wake_sandbox};
 use huxflux_testkit::Runner;
 use serde_json::Value;
 use tokio::time::sleep;
@@ -75,7 +75,7 @@ async fn it_is_paused_after_ten_quiet_minutes_and_not_before() {
     world.clock.advance(Duration::from_mins(1));
     world.look().await;
     let one = world.until(|all| all[0].stage == Stage::Paused && !all[0].is_running).await.remove(0);
-    assert_eq!(world.kind.asked(), ["look", "stop"]);
+    assert_eq!(world.kind.asked(), ["look", "copy", "stop"]);
     assert_eq!((one.is_wanted, one.is_saved, one.problem, one.at_risk), (false, true, None, None));
     assert_eq!((one.ends_at_ms, one.left_ms), (None, Some(end - now(&world))));
     let known = world.hub.read(machines).await;
@@ -109,17 +109,69 @@ async fn whatever_still_happens_or_is_not_known_keeps_it_awake() {
     assert_eq!(world.all().await[0].stage, Stage::Usual, "it has something to do");
 }
 
-#[tokio::test]
-async fn one_that_loses_its_files_is_never_paused() {
+/// A service that has nothing left of one that stopped, so its work has to be on the hub.
+async fn forgetful() -> (World, MachineId, Runner) {
     let world = World::cloud();
     world.serve();
     world.create(None).await;
     world.until(|all| all[0].is_running).await;
-    let _runner = world.hub.connect(world.come().await.0).await;
+    let machine = world.come().await.0;
+    let runner = world.hub.connect(machine).await;
+    world.kind.asked();
+    (world, machine, runner)
+}
+
+#[tokio::test]
+async fn one_that_loses_its_files_is_paused_once_its_work_is_on_the_hub() {
+    let (world, machine, _runner) = forgetful().await;
+    wait(&world, 10).await;
+    let one = world.until(|all| all[0].stage == Stage::Paused && !all[0].is_running).await.remove(0);
+    assert_eq!(
+        world.kind.asked(),
+        ["save", "leave", "stop"],
+        "in this order, or a message could go to the old place"
+    );
+    assert!(one.is_saved);
+    send(&world, machine, START_TURN).await;
+    let _new = come_back(&world).await;
+    assert_eq!(world.kind.asked(), ["start new"], "its agents were told already");
+}
+
+#[tokio::test]
+async fn without_a_copy_on_the_hub_it_stays_awake() {
+    let (world, _, _runner) = forgetful().await;
+    world.kind.keep_unsaved(Some("Too large."));
+    wait(&world, 10).await;
+    a_look(&world).await;
+    a_look(&world).await;
+    assert_eq!(world.all().await[0].stage, Stage::Usual);
+    assert_eq!(world.kind.asked(), ["save"], "it isn't sent again at every look");
+    world.clock.advance(Duration::from_mins(1));
+    a_look(&world).await;
+    assert_eq!(world.kind.asked(), ["save"]);
+
+    let (world, _, _runner) = forgetful().await;
+    let saving = Saving { on_delete: false, on_loss: false };
+    world.hub.write(move |tx| set_saving_for_all(tx, Caller::User, saving)).await.unwrap();
     wait(&world, 60).await;
     a_look(&world).await;
-    let one = &world.all().await[0];
-    assert_eq!((one.stage, one.pause_minutes), (Stage::Usual, None));
+    assert_eq!(
+        (world.all().await[0].stage, world.kind.asked()),
+        (Stage::Usual, vec![]),
+        "the user wants no copies"
+    );
+}
+
+#[tokio::test]
+async fn one_that_ended_without_a_warning_starts_with_what_the_hub_has() {
+    let (world, machine, _runner) = forgetful().await;
+    world.kind.vanish();
+    world.look().await;
+    world.until(|all| all[0].is_running).await;
+    a_look(&world).await;
+    assert_eq!(world.kind.asked(), ["leave", "start new"]);
+    let known = world.hub.read(machines).await;
+    assert!(known.iter().any(|known| known.id == machine && known.asleep), "only a new runner gets its work");
 }
 
 #[tokio::test]

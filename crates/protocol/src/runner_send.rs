@@ -62,6 +62,27 @@ pub struct SavedWork {
     pub file: Option<SavedFile>,
     /// What could not be saved, such as very large files.
     pub left_out: Vec<String>,
+    /// Where the work is now. Missing if it hasn't begun, or from an older runner.
+    #[serde(default)]
+    pub now: Option<Moment>,
+}
+
+/// How the work in a workspace was. Together with what the repository's origin has and the saved files, that is enough
+/// to go on with it on another machine.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Moment {
+    /// The newest revision.
+    pub revision: String,
+    /// The revision with the files as they were. It is the same one if nothing was unfinished.
+    pub files: String,
+}
+
+/// Go on with work from another machine.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Restore {
+    pub was: Moment,
+    /// From the hub. If `was.files` is in one of them, that is the first.
+    pub files: Vec<SavedFile>,
 }
 
 /// On the hub.

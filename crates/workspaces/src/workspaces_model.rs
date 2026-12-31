@@ -14,7 +14,7 @@ pub struct Repository {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkspaceState {
-    /// For work that began elsewhere. It is made once the agent has something to do.
+    /// For work that began elsewhere, or whose place is gone. It is made once the agent has something to do.
     Planned,
     Preparing,
     Ready,
@@ -107,7 +107,7 @@ pub struct SavedCopy {
     /// To download from the hub.
     pub file: SavedFile,
     pub at_ms: i64,
-    /// When it is deleted.
+    /// When it is deleted, unless its worker still waits to go on with it.
     pub expires_at_ms: i64,
 }
 

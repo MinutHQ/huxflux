@@ -34,7 +34,11 @@ async fn lost_files_are_told_and_everything_goes_on() {
     run(&world, true).await;
     let one = world.until(|all| all[0].is_running && all[0].at_risk.is_some()).await.remove(0);
     assert_eq!(one.problem, None, "it runs");
-    assert_eq!(world.kind.asked(), ["look", "stop", "start new"], "each of it once");
+    assert_eq!(
+        world.kind.asked(),
+        ["look", "copy", "stop", "leave", "start new", "leave"],
+        "each of it once"
+    );
 }
 
 /// It can have ended while the service still saves its files, and then nothing else would ask for them again.

@@ -9,7 +9,12 @@ use crate::support::{Place, ready_place};
 
 pub(crate) fn answer(pieces: &[&str], hash: Option<FileHash>) -> SavedWork {
     let file = hash.map(|hash| SavedFile { hash, name: "a".into(), size: 7 });
-    SavedWork { pieces: pieces.iter().map(|&piece| piece.into()).collect(), file, left_out: Vec::new() }
+    SavedWork {
+        pieces: pieces.iter().map(|&piece| piece.into()).collect(),
+        file,
+        left_out: Vec::new(),
+        now: None,
+    }
 }
 
 async fn file(place: &Place, content: &'static [u8], owner: Who) -> FileHash {

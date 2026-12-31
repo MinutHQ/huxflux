@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use axum::{Extension, Json, Router, extract::State, http::HeaderMap, routing::get as on_get};
 use huxflux_access::bearer;
-use huxflux_kernel::{AgentId, CredentialId, EntryId, Error, FetchId, RepositoryId, RequestId, TurnId};
+use huxflux_kernel::{AgentId, CredentialId, EntryId, Error, FetchId, RequestId, TurnId};
 use huxflux_machines::authenticate;
 use huxflux_policy::{Answer, Attempted, Caller};
 use huxflux_profiles::AccessInfo;
@@ -17,15 +17,15 @@ use crate::{
     agents_access::{access, credential_on},
     agents_choices_http,
     agents_model::{Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings},
-    agents_naming_http, agents_queries,
+    agents_moving_http, agents_naming_http, agents_queries,
     agents_sessions::SwitchCost,
     agents_usage::LimitChoice,
     agents_versions_http,
     commands::{
         answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
-        cancel_message::cancel_message, change_harness::change_harness, change_repository::change_repository,
-        create_agent::create_agent, fetch_file::fetch_file, send_message::send_message,
-        set_settings::set_settings, stop_agent::stop_agent,
+        cancel_message::cancel_message, change_harness::change_harness, create_agent::create_agent,
+        fetch_file::fetch_file, send_message::send_message, set_settings::set_settings,
+        stop_agent::stop_agent,
     },
 };
 
@@ -35,6 +35,7 @@ pub fn routes() -> OpenApiRouter<Web> {
     agents_naming_http::routes()
         .merge(agents_choices_http::routes())
         .merge(agents_versions_http::routes())
+        .merge(agents_moving_http::routes())
         .routes(routes!(list, create))
         .routes(routes!(get))
         .routes(routes!(send))
@@ -42,7 +43,6 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(get_access))
         .routes(routes!(get_settings, change_settings))
         .routes(routes!(get_switch_cost, switch_harness))
-        .routes(routes!(move_to_repository))
         .routes(routes!(choose_at_limit))
         .routes(routes!(get_transcript))
         .routes(routes!(get_files, fetch))
@@ -119,11 +119,6 @@ struct SwitchHarness {
     /// For this harness, by ID or category, such as `model`. What was chosen for it before stays.
     #[serde(default)]
     settings: BTreeMap<String, Option<Value>>,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-struct MoveToRepository {
-    repository: RepositoryId,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -277,18 +272,6 @@ async fn switch_harness(
     Body(new, command): Body<SwitchHarness>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| change_harness(tx, caller, id, &new.harness, new.settings)).await
-}
-
-/// Move an agent that started in the wrong repository. Refused if it has changes there already.
-#[utoipa::path(post, path = "/v1/agents/{id}/repository", tag = "agents", params(("id" = AgentId, Path)),
-    request_body = MoveToRepository, responses((status = 204)))]
-async fn move_to_repository(
-    State(web): State<Web>,
-    Extension(caller): Extension<Caller>,
-    Id(id): Id<AgentId>,
-    Body(to, command): Body<MoveToRepository>,
-) -> Result<Reply, Failed> {
-    web.run(command, move |tx| change_repository(tx, caller, id, to.repository)).await
 }
 
 /// Choose what an agent does that a usage limit holds up. Changing its harness continues it at once.

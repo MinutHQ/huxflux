@@ -11,6 +11,7 @@ Runners: pairing, their connection, and the commands and events that travel over
 | `pair_machine` | Adds a machine with a code from `access` |
 | `remove_machine` | Ends its connection and its token |
 | `send_command` | Queues a command in the same transaction as the change that needs it |
+| `withdraw_command` | Takes one back that no runner should get any more, because its place is gone |
 | `offer_harnesses` | Tells every machine which coding agents plugins add, if it doesn't know |
 | `serve_runner` | Serves one connection until it ends, whichever side opened it |
 | `Live` | Asks a connected machine something while somebody waits, such as what is in a folder. Never saved or repeated, and fails if the machine is away. Also remembers when the user last used each machine by hand. |

@@ -11,6 +11,7 @@ use crate::{
     workspaces_merges::merge_ended,
     workspaces_model::{Reply, Workspace, WorkspaceState, after_reply},
     workspaces_queries::work_in,
+    workspaces_saved_store,
     workspaces_setup::ended,
     workspaces_setup_store, workspaces_store,
 };
@@ -57,7 +58,11 @@ pub fn react(tx: &mut Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Result
     let workspace = after_reply(&workspace, reply)?;
     save_and_publish(tx, &workspace, None)?;
     match workspace.state {
-        WorkspaceState::Ready => prepared(tx, &workspace)?,
+        WorkspaceState::Ready => {
+            // From now on, the machine has the newest work.
+            workspaces_saved_store::forget_moment(tx.connection(), workspace.id)?;
+            prepared(tx, &workspace)?;
+        }
         WorkspaceState::Removed => workspaces_store::forget_changes(tx.connection(), workspace.id)?,
         _ => {}
     }

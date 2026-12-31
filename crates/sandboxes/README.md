@@ -39,18 +39,30 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 - **When limits can't be applied, nothing can be reached.** Without its profile, a sandbox is stopped. It never gets another one instead.
 - **Credentials never get in.** The hub's proxy adds them. The runner inside is refused if it asks for one.
 
+**What is lost**
+
+| | Lost | Back from |
+|---|---|---|
+| Pause or stop, the service keeps files | Programs that ran | The service |
+| Pause or stop, it keeps none, or a snapshot failed | Also ignored files, such as installed packages, and the harness's own session. The conversation is read again. | The hub |
+| It ended without a warning, and nothing was kept | Also all files since the last save or push | The hub and the repository |
+| A delete | All files that weren't pushed, unless `on_delete` is on | The repository |
+
+The conversation, with what every tool returned, is always on the hub. `POST /v1/agents/{id}/continue` goes on with it elsewhere.
+
 ## Paused while nothing happens
 
-Only for a cloud service that keeps files (`can_pause` in the list of kinds). Others go on until their end.
+Only at a cloud service (`can_pause` in the list of kinds). One on your own computer costs nothing.
 
-- **After ten quiet minutes, the hub stops it and its files stay.** The user can choose another time for each sandbox with `PUT /v1/sandboxes/{id}/pause`, or `null` for never. Less than ten isn't possible, because the runner keeps the program of an idle agent that long.
+- **After ten quiet minutes, the hub stops it and its files stay.** If the service keeps none, the unfinished work is saved to the hub before. If that fails, or the user turned `on_loss` off, it isn't paused. The user can choose another time for each sandbox with `PUT /v1/sandboxes/{id}/pause`, or `null` for never. Less than ten isn't possible, because the runner keeps the program of an idle agent that long.
 - **Quiet means:** no turn that has started, no command that waits for its runner, no use of its files, terminals or browser by the user, and no program that still runs. The runner asks the operating system for the last one. If anything isn't known, it isn't paused.
 - **An agent that waits for the user's answer keeps it awake,** until it is answered or the time is over. The question lives in the agent's program and would be lost with it.
 - **`paused` isn't the end, a failure or the user's own stop.** So "Needs you" says nothing about it, and what the user stopped never wakes by itself.
 - **Any work for it wakes it:** a message, whoever sent it, a new agent, or the user who opens a terminal, a file or the browser. Nobody has to know that it was paused. An app that was left open doesn't wake it, and neither does what nobody waits for, such as a new name.
 - **The work waits in the queue for the new runner,** and comes once. The old runner gets nothing from the moment of the pause, even if it can't be stopped or the hub restarts in between. Both checks happen in one transaction with the pause, so a message that comes just before prevents it.
-- **If the service could not keep the files,** `at_risk` says so and "Needs you" too, and it goes on with those that it has. Unfinished work from before the stop is then on the hub. A stop that failed is asked for again until it works, also when the sandbox has ended, because the service can still be saving its files.
+- **If the service could not keep the files,** `at_risk` says so and "Needs you" too, and it goes on with those that it has. Its agents go on with the work that the hub copied before the stop. A stop that failed is asked for again until it works, also when the sandbox has ended, because the service can still be saving its files.
 - **While it starts, its stage is `waking`.** If that fails, `problem` says why, it is tried again less and less often, and the work stays in the queue.
+- **A sandbox that starts empty gets its work back** from the hub, and its agents get their whole conversation, which costs tokens to read. An agent that already began something in the new one is left alone.
 - **Paused time costs none of its time.** If the user wakes it, it gets its full time again. If anything else does, it gets what it had left. So agents alone can't keep it awake for ever, and the user's limit on the cost holds.
 
 ## Adding a kind

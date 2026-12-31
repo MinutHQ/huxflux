@@ -27,9 +27,9 @@ impl Abilities {
         Ok(Some(minutes))
     }
 
-    /// Only for one that costs money while it runs, and loses nothing when it stops.
+    /// Only one that costs money while it runs. One that doesn't keep its files has its work saved on the hub first.
     pub(crate) fn can_pause(&self) -> bool {
-        self.is_away() && self.can(Ability::KeptFiles)
+        self.is_away()
     }
 
     /// After how long one is paused.
@@ -82,7 +82,8 @@ impl Abilities {
             (Ability::SharedLogins, "Sign in to each coding agent again in every new sandbox."),
             (
                 Ability::KeptFiles,
-                "Its files are gone when it stops. Unfinished work is saved to this hub before.",
+                "Its files are gone when it stops or pauses. Unfinished work is saved to this hub before and comes back, but \
+                 not ignored files, such as installed packages.",
             ),
         ];
         all.into_iter().filter(|(ability, _)| !self.can(*ability)).map(|(_, text)| text.to_owned()).collect()
@@ -96,16 +97,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_service_that_keeps_files_is_paused() {
+    fn only_what_costs_money_is_paused() {
         let all = cloud(Ability::SharedLogins);
         assert_eq!(all.pause(Some(10)).unwrap(), Some(10));
         assert_eq!(all.pause(None).unwrap(), None);
         for wrong in [0, 9, 1441] {
             assert_eq!(all.pause(Some(wrong)).unwrap_err().code(), "invalid_minutes");
         }
-        for other in [cloud(Ability::KeptFiles), Abilities::local()] {
-            assert_eq!(other.pause(Some(10)).unwrap(), None);
-        }
+        assert_eq!(cloud(Ability::KeptFiles).pause(Some(10)).unwrap(), Some(10));
+        assert_eq!(Abilities::local().pause(Some(10)).unwrap(), None);
     }
 
     fn cloud(missing: Ability) -> Abilities {

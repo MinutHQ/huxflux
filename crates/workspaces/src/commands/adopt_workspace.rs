@@ -32,6 +32,7 @@ pub fn adopt_workspace(
         from: None,
         direct: true,
         copy: None,
+        restore: None,
     };
     let command = send_command(tx, machine, PREPARE_WORKSPACE, serde_json::to_value(prepare)?)?;
     let workspace = Workspace {

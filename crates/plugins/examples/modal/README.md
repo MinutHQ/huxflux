@@ -36,7 +36,7 @@ When a sandbox ends, Modal makes an image of its files, and the next start uses 
 
 - **Your sign-ins to the coding agents are in that image too,** like everything else in the sandbox. It stays in your Modal workspace, and this plugin uses it only for the same sandbox, never for another. Anyone with a token of the workspace can use it, so keep the workspace to yourself.
 - **Only the newest is kept.** The one before is deleted once the new one is there, and the last one together with the sandbox. Modal's package can't delete the two names, so those stay, without anything behind them.
-- **Making it is an experimental part of Modal,** and is only possible after the end. If it fails, what changed since the last stop is gone, and the hub tells you. The next start uses the image before that.
+- **Making it is an experimental part of Modal,** and is only possible after the end. If it fails, what changed since the last stop is gone, and the hub tells you. The next start uses the image before that, and the agents go on with the copy of their work that the hub made before the stop.
 - **Its programs are the ones from the first start,** also after an update of the hub. If the hub no longer works with them, make a new sandbox.
 - **The end can't be moved** while one runs. Stop it, and start it again.
 - **If Modal refuses new limits,** the sandbox is ended at once. Its files stay.

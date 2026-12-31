@@ -8,7 +8,7 @@ use std::{
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
     CopyFiles, FollowChanges, GatesDone, Merge, MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace,
-    RenameLine, RepositorySource, RunGates, WorkspacePrepared,
+    RenameLine, RepositorySource, Restore, RunGates, WorkspacePrepared,
 };
 use huxflux_vcs::{self as vcs, Capability, Merged, NewWorkspace, Revision, VersionControl, Workspace};
 use tokio::fs;
@@ -19,6 +19,7 @@ use crate::{
     runner_files::files_folder,
     runner_gates::Gates,
     runner_lines::{Followed, Lines},
+    runner_rescue::fetch_work,
     runner_store::{self, KnownWorkspace},
 };
 
@@ -99,7 +100,7 @@ impl Workspaces {
 
     /// Repeating it after an interruption finishes the job.
     pub(crate) async fn prepare(&self, prepare: PrepareWorkspace) -> Result<WorkspacePrepared> {
-        let PrepareWorkspace { workspace: id, repository, line, base, from, direct, copy } = prepare;
+        let PrepareWorkspace { workspace: id, repository, line, base, from, direct, copy, restore } = prepare;
         if let Some(copy) = copy {
             return self.copy(id, copy, repository, line).await;
         }
@@ -128,6 +129,12 @@ impl Workspaces {
         let _turn = in_use.lock().await;
         let system = self.tools.systems.detect(&repository).await?;
         self.remember(id, system.as_ref(), &workspace.folder).await?;
+        if let Some(Restore { was, files }) = restore {
+            let (_saved, files) = fetch_work(&self.tools, files).await?;
+            let new = NewWorkspace { repository, line, base, from };
+            system.bring_back(&workspace, &new, &was, &files).await?;
+            return self.ready(id, system, workspace).await;
+        }
         let line = match line {
             Some(line) => Some(system.free_line(&repository, &line).await?),
             None => None,

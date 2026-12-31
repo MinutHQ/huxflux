@@ -210,7 +210,7 @@ async fn a_stopped_one_is_deleted_only_if_nothing_was_left_in_it() {
         world.hub.write(move |tx| run_sandbox(tx, Caller::User, id, false)).await.unwrap();
         let all = world.until(|all| !all[0].is_running).await;
         assert_eq!(all[0].is_saved, unsaved.is_none());
-        let expected = if unsaved.is_none() { vec!["look", "stop"] } else { vec!["look", "copy", "stop"] };
+        let expected = ["look", "copy", "stop"];
         assert_eq!(world.kind.asked(), expected);
         world.kind.keep_unsaved(Some("Nobody there."));
         world.hub.write(move |tx| remove_sandbox(tx, Caller::User, id, false)).await.unwrap();

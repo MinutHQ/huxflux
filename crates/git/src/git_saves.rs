@@ -47,9 +47,9 @@ pub(crate) async fn restore(workspace: &Workspace, saved: &str, keep_as: &str) -
     change(&workspace.folder, &copier, &now, &then).await
 }
 
-/// Gives a workspace the files that another one has kept.
-pub(crate) async fn fill(workspace: &Workspace, from: &Workspace, tree: &str) -> Result<()> {
-    let copier = Copier::open(workspace, "copy", Some(from)).await?;
+/// Gives a new workspace the files of a tree, which `from` can have kept.
+pub(crate) async fn fill(workspace: &Workspace, from: Option<&Workspace>, tree: &str) -> Result<()> {
+    let copier = Copier::open(workspace, "copy", from).await?;
     let now = copier.tree().await?;
     change(&workspace.folder, &copier, &now, tree).await
 }

@@ -6,8 +6,8 @@ use std::{
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{
-    AgentAccess, Beginning, Capability, Change, CurrentLine, Description, Merge, Merged, NewWorkspace,
-    Published, Revision, State, Unsaved, VersionControl, Workspace,
+    AgentAccess, Beginning, Capability, Change, CurrentLine, Description, Merge, Merged, Moment,
+    NewWorkspace, Published, Revision, State, Unsaved, VersionControl, Workspace,
 };
 use tokio::fs;
 
@@ -20,7 +20,7 @@ use crate::{
     git_merge::merge,
     git_names::{free_line, rename_line},
     git_published::{beginning, other_folders, published, published_files},
-    git_rescue::{pack, unsaved},
+    git_rescue::{bring_back, pack, unsaved},
     git_saves::{restore, save},
     git_send::{commit, push},
     git_workspace::{copy, create, remove, since_s, state, use_folder},
@@ -140,6 +140,16 @@ impl VersionControl for Git {
     async fn pack(&self, workspace: &Workspace, unsaved: &Unsaved, file: &Path) -> Result<&'static str> {
         self.check(workspace).await?;
         pack(workspace, unsaved, file).await
+    }
+
+    async fn bring_back(
+        &self,
+        workspace: &Workspace,
+        new: &NewWorkspace,
+        was: &Moment,
+        files: &[PathBuf],
+    ) -> Result<()> {
+        bring_back(workspace, new, was, files).await
     }
 
     async fn restore(&self, workspace: &Workspace, saved: &str, keep_as: &str) -> Result<()> {

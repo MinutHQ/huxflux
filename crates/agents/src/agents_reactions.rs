@@ -284,7 +284,7 @@ fn compare(tx: &mut Tx<'_>, machine: MachineId, running: &Running) -> Result<()>
     Ok(())
 }
 
-fn lost(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
+pub(crate) fn lost(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
     let failure = Failure {
         code: "turn_lost".into(),
         message: "The turn is no longer running on its machine. It may have restarted.".into(),

@@ -5,7 +5,7 @@ use std::{
 
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
-use huxflux_protocol::Change;
+use huxflux_protocol::{Change, Moment};
 use serde::{Deserialize, Serialize};
 
 /// A system for version control. Every system must pass the suite in `testkit::version_control`.
@@ -136,6 +136,18 @@ pub trait VersionControl: Send + Sync + 'static {
 
     /// Puts the `pieces` into one file, for people without this system's help. Returns the ending for its name.
     async fn pack(&self, _workspace: &Workspace, _unsaved: &Unsaved, _file: &Path) -> Result<&'static str> {
+        Err(self.missing(Capability::Save))
+    }
+
+    /// A new workspace with the work of another one, from files that `pack` made. The first has the unfinished files.
+    /// Older work of this workspace is replaced, that of others never. A failure leaves nothing.
+    async fn bring_back(
+        &self,
+        _workspace: &Workspace,
+        _new: &NewWorkspace,
+        _was: &Moment,
+        _files: &[PathBuf],
+    ) -> Result<()> {
         Err(self.missing(Capability::Save))
     }
 
@@ -312,6 +324,8 @@ pub struct Unsaved {
     pub pieces: Vec<Revision>,
     /// Files and folders that can't be saved, such as very large ones.
     pub left_out: Vec<String>,
+    /// For `bring_back`. Missing if there is no work yet.
+    pub now: Option<Moment>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

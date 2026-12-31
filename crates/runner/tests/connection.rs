@@ -230,6 +230,7 @@ async fn a_repository_with_only_an_address_is_downloaded_once() {
             from: None,
             direct: false,
             copy: None,
+            restore: None,
         };
         link.command(*command, PREPARE_WORKSPACE, &prepare).await;
     }
@@ -257,6 +258,7 @@ async fn a_line_is_told_again_only_if_it_changed() {
         from: None,
         direct: true,
         copy: None,
+        restore: None,
     };
     link.command(CommandId::generate(), PREPARE_WORKSPACE, &prepare).await;
     let first: WorkspaceLine = link.next(WORKSPACE_LINE).await.content().unwrap();

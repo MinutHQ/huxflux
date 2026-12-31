@@ -4,6 +4,7 @@ use std::{sync::Arc, time::Duration};
 
 use huxflux_kernel::{Error, MachineId, Result, SandboxId, Token};
 use huxflux_protocol::{Ability, CredentialHeader, Host, Isolation, Limits, UsedCredential};
+use huxflux_store::Tx;
 use rusqlite::Connection;
 use tokio::{sync::watch, time::timeout};
 
@@ -122,6 +123,10 @@ pub trait Surroundings: Send + Sync {
     /// Since when nobody works on this machine or uses it, in Unix milliseconds. `None` while somebody does, or if it
     /// isn't connected.
     fn quiet_since(&self, connection: &Connection, machine: MachineId) -> Result<Option<i64>>;
+
+    /// Its files are gone, or are about to be, so its agents go on with what was saved. Those that began something at
+    /// this time or later already work with what is there now.
+    fn leave(&self, tx: &mut Tx<'_>, machine: MachineId, since_ms: i64) -> Result<()>;
 
     /// Whether a program that was started there still runs. Fails if nobody knows.
     async fn still_runs(&self, machine: MachineId) -> Result<bool>;

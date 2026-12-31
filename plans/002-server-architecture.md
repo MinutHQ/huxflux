@@ -387,6 +387,7 @@ commit(workspace, message)              → everything that isn't ignored, as on
 publish(workspace)                      → sends the line, never over the work of others
 unsaved(workspace)                      → what would be lost with this copy
 pack(workspace, unsaved, file)          → puts that into one file
+bring_back(to, new, moment, files)      → a new workspace with that work, never over the work of others
 ```
 
 - **Capabilities, not names:** `lines`, `download`, `commit`, `publish`, `merge` and `save`. No code outside an adapter asks "is this Git?".

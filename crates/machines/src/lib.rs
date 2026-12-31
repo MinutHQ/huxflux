@@ -12,6 +12,7 @@ mod commands {
     pub(crate) mod save_harnesses;
     pub(crate) mod save_isolation;
     pub(crate) mod send_command;
+    pub(crate) mod withdraw_command;
 }
 mod machines_connection;
 mod machines_http;
@@ -28,6 +29,7 @@ pub use commands::{
     put_to_sleep::put_to_sleep,
     remove_machine::remove_machine,
     send_command::send_command,
+    withdraw_command::withdraw_command,
 };
 pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};
 pub use machines_http::{open_routes, routes, runner_routes};

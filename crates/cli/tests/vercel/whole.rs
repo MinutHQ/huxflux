@@ -11,7 +11,7 @@ use crate::remote::{relay, relay_with_sign_in};
 use crate::support::{Computer, SOON, install, until, write_settings};
 
 /// The example, but it asks the server on this computer.
-fn copied(server: &Server) -> tempfile::TempDir {
+fn copied(server: &Server, keeps_files: bool) -> tempfile::TempDir {
     let copy = tempfile::tempdir().unwrap();
     for file in std::fs::read_dir(super::folder()).unwrap() {
         let path = file.unwrap().path();
@@ -22,7 +22,8 @@ fn copied(server: &Server) -> tempfile::TempDir {
     let host = server.address.trim_start_matches("http://");
     let text = text
         .replace("\"main.ts\"]", &format!("\"main.ts\", {:?}]", server.address))
-        .replace("api.vercel.com", host);
+        .replace("api.vercel.com", host)
+        .replace(", \"kept_files\"", if keeps_files { ", \"kept_files\"" } else { "" });
     std::fs::write(manifest, text).unwrap();
     copy
 }
@@ -95,10 +96,19 @@ pub(super) const PLUGIN: &str = "huxflux.vercel";
 
 impl Cloud {
     pub(super) async fn new(computer: &Computer, way: &Way) -> Self {
+        Self::with(computer, way, true).await
+    }
+
+    /// Like a service that has nothing left of a sandbox after it stopped.
+    pub(super) async fn forgetful(computer: &Computer) -> Self {
+        Self::with(computer, &Way::Direct, false).await
+    }
+
+    async fn with(computer: &Computer, way: &Way, keeps_files: bool) -> Self {
         let server = Server::start().await;
         let hub = computer.start(&["hub"]).await;
         let client = computer.client().await;
-        let copy = copied(&server);
+        let copy = copied(&server, keeps_files);
         client.post("/v1/plugins", &json!({ "from": copy.path() })).await;
         let secrets =
             json!({ "VERCEL_TOKEN": TOKEN, "VERCEL_TEAM_ID": "team_mine", "VERCEL_PROJECT_ID": PROJECT });

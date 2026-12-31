@@ -29,10 +29,17 @@ pub(crate) fn drop_spares(tx: &mut Tx<'_>, workspace: WorkspaceId) -> Result<()>
         workspaces_saved_store::remove(tx.connection(), copy.id)?;
         stop_using(tx, &user_of(copy.id))?;
     }
-    Ok(())
+    workspaces_saved_store::forget_moment(tx.connection(), workspace)
 }
 
 fn forget(tx: &mut Tx<'_>, actor: Option<String>, workspace: WorkspaceId, id: i64) -> Result<()> {
+    if let Some(was) = workspaces_saved_store::moment(tx.connection(), workspace)?
+        && workspaces_saved_store::for_restore(tx.connection(), workspace, &was)?
+            .iter()
+            .any(|copy| copy.id == id && copy.pieces.contains(&was.files))
+    {
+        workspaces_saved_store::forget_moment(tx.connection(), workspace)?;
+    }
     workspaces_saved_store::remove(tx.connection(), id)?;
     stop_using(tx, &user_of(id))?;
     let (topic, data) = (format!("workspace:{workspace}"), json!({ "id": id }));

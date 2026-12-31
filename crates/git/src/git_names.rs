@@ -63,6 +63,13 @@ fn collide(one: &str, other: &str) -> bool {
     one == other || is_in(&one, &other)
 }
 
+/// Whether nothing but this branch leads to a commit. Work from another machine can be nowhere else here.
+pub(crate) async fn is_only_on(repository: &Path, line: &str, commit: &str) -> Result<bool> {
+    let except = format!("--exclude={line}");
+    let only = ["rev-list", "--max-count=1", commit, "--not", &except, "--branches", "--tags", "--remotes"];
+    Ok(!git(repository, &only, LOCAL).await?.output.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

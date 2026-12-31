@@ -1,15 +1,17 @@
 //! Work that would be lost with this copy of the repository, and a file to keep it in.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use huxflux_kernel::Result;
-use huxflux_vcs::{Revision, Unsaved, Workspace};
+use huxflux_kernel::{Error, Result};
+use huxflux_vcs::{Moment, NewWorkspace, Revision, Unsaved, Workspace};
 use tokio::fs;
 
 use crate::{
-    git_command::{COPY_FILES, LOCAL, ask, ask_with, failed, git},
+    git_command::{COPY_FILES, LOCAL, ask, ask_with, commit, failed, git},
+    git_names::free_line,
     git_published::other_folders,
     git_saves::{commit_as_it_is, with_copies},
+    git_workspace::{create_with, remove},
 };
 
 /// Long enough to be unique in any repository.
@@ -19,6 +21,8 @@ const SHORT: usize = 16;
 pub(crate) async fn unsaved(workspace: &Workspace) -> Result<Unsaved> {
     let folder = &workspace.folder;
     let (now, mut left_out) = commit_as_it_is(workspace).await?;
+    let revision = commit(folder, "HEAD").await?.unwrap_or_else(|| now.clone());
+    let moment = Moment { revision, files: now.clone() };
     let mut tips = vec![now];
     // Agents make folders of their own next to it.
     for other in other_folders(folder).await? {
@@ -43,7 +47,7 @@ pub(crate) async fn unsaved(workspace: &Workspace) -> Result<Unsaved> {
             pieces.push(tip);
         }
     }
-    Ok(Unsaved { pieces: pieces.into_iter().map(Revision).collect(), left_out })
+    Ok(Unsaved { pieces: pieces.into_iter().map(Revision).collect(), left_out, now: Some(moment) })
 }
 
 async fn read(workspace: &Workspace, arguments: &[&str]) -> Result<String> {
@@ -80,4 +84,63 @@ pub(crate) async fn pack(workspace: &Workspace, unsaved: &Unsaved, file: &Path) 
     let wanted = format!("--branches\n{}\n", remotes.await?.text());
     run(&["bundle", "create", "--quiet", &file.to_string_lossy(), "--stdin"], wanted).await?;
     Ok("bundle")
+}
+
+/// All that is in the files comes along, but only the work of then gets a branch. The rest has names that `git branch`
+/// and a push leave out.
+pub(crate) async fn bring_back(
+    workspace: &Workspace,
+    new: &NewWorkspace,
+    was: &Moment,
+    files: &[PathBuf],
+) -> Result<()> {
+    let repository = &new.repository;
+    let is_older = fs::try_exists(workspace.folder.join(".git")).await?;
+    if is_older && commit_as_it_is(workspace).await.is_ok_and(|(now, _)| now == was.files) {
+        return Ok(());
+    }
+    if is_older {
+        remove(workspace, true).await?;
+    }
+    let mut problem = String::new();
+    for file in files {
+        let file = file.to_string_lossy();
+        let names = "+refs/heads/huxflux/saved/*:refs/huxflux/saved/*";
+        let fetch = ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", &file, names];
+        let answer = ask(repository, &fetch, COPY_FILES).await?;
+        // The others are extra, so only what is missing in the end matters.
+        if !answer.succeeded && problem.is_empty() {
+            problem = answer.problem;
+        }
+    }
+    for wanted in [&was.revision, &was.files] {
+        if commit(repository, wanted).await?.is_none() {
+            let text = format!("The saved work doesn't fit this copy of the repository. Git said: {problem}");
+            return Err(Error::not_found("saved_work_missing", text));
+        }
+    }
+    let line = match &new.line {
+        Some(line) => Some(own_or_free(repository, line, &was.revision, is_older).await?),
+        None => None,
+    };
+    create_with(workspace, &NewWorkspace { line, ..new.clone() }, was).await
+}
+
+/// The same name, if everything under it is part of this work. A branch that is here stays, unless it is `left_over` from
+/// the same workspace.
+async fn own_or_free(repository: &Path, line: &str, revision: &str, left_over: bool) -> Result<String> {
+    let (own, theirs) = (format!("refs/heads/{line}"), format!("refs/remotes/origin/{line}"));
+    for branch in [&own, &theirs] {
+        if let Some(there) = commit(repository, branch).await?
+            && !ask(repository, &["merge-base", "--is-ancestor", &there, revision], LOCAL).await?.succeeded
+        {
+            return free_line(repository, line).await;
+        }
+    }
+    if commit(repository, &own).await?.is_none() {
+        return Ok(line.to_owned());
+    }
+    // Git refuses to delete it if some folder is on it.
+    let gone = left_over && ask(repository, &["branch", "--quiet", "-D", "--", line], LOCAL).await?.succeeded;
+    if gone { Ok(line.to_owned()) } else { free_line(repository, line).await }
 }

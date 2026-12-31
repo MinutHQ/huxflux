@@ -21,9 +21,13 @@ pub enum TurnState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Change {
     Sent,
+    /// Its machine is gone, and nothing says that it began.
+    Returned,
     Confirmed,
     Asked,
-    Answered { more_open: bool },
+    Answered {
+        more_open: bool,
+    },
     StopRequested,
     Finished,
     Failed,
@@ -65,6 +69,7 @@ pub(crate) const fn next(state: TurnState, change: Change) -> Option<TurnState> 
     use TurnState::{Failed, Finished, Queued, Starting, Stopped, Stopping, WaitingForUser, Working};
     Some(match (state, change) {
         (Queued, Change::Sent) => Starting,
+        (Starting, Change::Returned) => Queued,
         (Queued, Change::StopRequested) => Stopped,
         (Working | WaitingForUser, Change::Asked)
         | (WaitingForUser, Change::Answered { more_open: true }) => WaitingForUser,
@@ -85,7 +90,7 @@ pub(crate) const fn next(state: TurnState, change: Change) -> Option<TurnState> 
 mod tests {
     use super::*;
 
-    const CHANGES: [Change; 9] = [
+    const CHANGES: [Change; 10] = [
         Change::Sent,
         Change::Confirmed,
         Change::Asked,
@@ -95,6 +100,7 @@ mod tests {
         Change::Finished,
         Change::Failed,
         Change::Stopped,
+        Change::Returned,
     ];
 
     #[test]
@@ -103,15 +109,15 @@ mod tests {
         let (no, waiting) = (None, Some(WaitingForUser));
         #[rustfmt::skip]
         let table = [
-            // sent, confirmed, asked, answered (more open), answered, stop requested, finished, failed, stopped
-            (Queued, [Some(Starting), no, no, no, no, Some(Stopped), no, Some(Failed), no]),
-            (Starting, [no, Some(Working), no, no, no, Some(Stopping), no, Some(Failed), Some(Stopped)]),
-            (Working, [no, no, waiting, no, no, Some(Stopping), Some(Finished), Some(Failed), Some(Stopped)]),
-            (WaitingForUser, [no, no, waiting, waiting, Some(Working), Some(Stopping), Some(Finished), Some(Failed), Some(Stopped)]),
-            (Stopping, [no, Some(Stopping), Some(Stopping), no, no, Some(Stopping), Some(Finished), Some(Stopped), Some(Stopped)]),
-            (Finished, [no; 9]),
-            (Failed, [no; 9]),
-            (Stopped, [no; 9]),
+            // sent, confirmed, asked, answered (more open), answered, stop requested, finished, failed, stopped, returned
+            (Queued, [Some(Starting), no, no, no, no, Some(Stopped), no, Some(Failed), no, no]),
+            (Starting, [no, Some(Working), no, no, no, Some(Stopping), no, Some(Failed), Some(Stopped), Some(Queued)]),
+            (Working, [no, no, waiting, no, no, Some(Stopping), Some(Finished), Some(Failed), Some(Stopped), no]),
+            (WaitingForUser, [no, no, waiting, waiting, Some(Working), Some(Stopping), Some(Finished), Some(Failed), Some(Stopped), no]),
+            (Stopping, [no, Some(Stopping), Some(Stopping), no, no, Some(Stopping), Some(Finished), Some(Stopped), Some(Stopped), no]),
+            (Finished, [no; 10]),
+            (Failed, [no; 10]),
+            (Stopped, [no; 10]),
         ];
         assert_eq!(table.map(|(state, _)| state), TurnState::ALL);
         for (state, expected) in table {

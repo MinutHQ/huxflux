@@ -95,6 +95,22 @@ fn copy_message(tx: &mut Tx<'_>, id: EntryId, new: EntryId, to: &AgentRecord, tu
     Ok(())
 }
 
+/// A new machine gets everything that belongs to the conversation.
+pub(crate) fn let_read(tx: &mut Tx<'_>, agent: AgentId, machine: MachineId) -> Result<()> {
+    for (id, _) in agents_copies_store::messages(tx.connection(), agent)? {
+        let files = agents_store::message(tx.connection(), id)?.map(|message| message.files);
+        for Attachment { hash, .. } in files.unwrap_or_default() {
+            keep(tx, hash, &[machine], id)?;
+        }
+    }
+    for entry in agents_entry_store::entries_since(tx.connection(), agent, 0, None)? {
+        for hash in shown_files(&entry.content).into_iter().filter(|_| entry.kind != "message") {
+            keep(tx, hash, &[machine], entry.id)?;
+        }
+    }
+    Ok(())
+}
+
 /// So that a file stays for as long as the copy needs it.
 fn keep(tx: &mut Tx<'_>, hash: FileHash, machines: &[MachineId], used_by: EntryId) -> Result<()> {
     let readers: Vec<Who> = machines.iter().copied().map(Who::Machine).chain([Who::User]).collect();
@@ -124,13 +140,26 @@ fn shown_files(content: &Value) -> Vec<FileHash> {
 pub(crate) fn explain(content: &Value) -> String {
     let folder = content.get("folder").and_then(Value::as_str);
     let place = folder.map_or_else(String::new, |folder| format!(" in {folder}"));
+    let has_files = content.get("files") == Some(&Value::Bool(true));
+    if content.get("gone") == Some(&Value::Bool(true)) {
+        let files = if has_files {
+            "Your files are back as they were, but ignored ones, such as installed packages, can be missing."
+        } else {
+            "Your files could not be saved. You start from what was sent to the repository's origin, so check what is \
+             missing."
+        };
+        return format!(
+            "The place where you worked{place} until here is gone, and the programs that ran there have ended. You \
+             are in a new one now, in your current folder. {files}"
+        );
+    }
     if content.get("from").is_none_or(Value::is_null) {
         return format!(
             "The conversation up to here is from an earlier version of Huxflux, where you worked{place}. You are \
              in a new folder now. Work only there."
         );
     }
-    let files = if content.get("files") == Some(&Value::Bool(true)) {
+    let files = if has_files {
         "You have your own copy of the files"
     } else {
         "You start without its changes to the files,"
@@ -156,6 +185,10 @@ mod tests {
         let expected = "The conversation up to here is from an earlier version of Huxflux, where you worked in \
                         /w/1. You are in a new folder now. Work only there.";
         assert_eq!(explain(&json!({ "from": null, "folder": "/w/1" })), expected);
+        for (files, expected) in [(true, "back as they were"), (false, "could not be saved")] {
+            let gone = explain(&json!({ "from": null, "folder": "/w/1", "files": files, "gone": true }));
+            assert!(gone.contains("worked in /w/1 until here is gone") && gone.contains(expected), "{gone}");
+        }
     }
 
     #[test]

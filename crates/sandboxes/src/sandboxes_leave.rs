@@ -40,7 +40,7 @@ impl Work {
 
     /// Finds out early whether its work can be saved at the end. Returns whether all is well.
     pub(crate) async fn check(&self, one: &Sandbox) -> Result<bool> {
-        if !self.saving(one).await?.on_loss {
+        if !self.saves(one).await? {
             return Ok(true);
         }
         let failed = self.around.can_save(one.machine).await.err();
@@ -48,6 +48,11 @@ impl Work {
         let at_risk = failed.map(|error| format!("Its work can't be saved then. {}", error.message()));
         self.note(one.id, move |one| Sandbox { at_risk, ..one }).await?;
         Ok(is_well)
+    }
+
+    /// Whether its work is saved if its files are lost.
+    pub(crate) async fn saves(&self, one: &Sandbox) -> Result<bool> {
+        Ok(self.saving(one).await?.on_loss)
     }
 
     async fn saving(&self, one: &Sandbox) -> Result<Saving> {
@@ -61,8 +66,7 @@ impl Work {
         let is_saved = matches!(self.around.has_unsaved(one.machine).await, Ok(false));
         self.note(one.id, move |one| Sandbox { is_saved, ..one }).await?;
         if is_away
-            && !is_saved
-            && self.saving(one).await?.on_loss
+            && self.saves(one).await?
             && let Err(error) = self.around.copy_work(one.machine).await
         {
             tracing::warn!("the work in a sandbox is only with its service while it stops: {error}");
@@ -72,7 +76,7 @@ impl Work {
 
     /// Before it ends with its files, unless the user doesn't want that.
     pub(crate) async fn save(&self, one: &Sandbox) -> Result<()> {
-        if !self.saving(one).await?.on_loss {
+        if !self.saves(one).await? {
             return self.look(one, false).await;
         }
         self.around.save_work(one.machine).await?;
@@ -85,16 +89,18 @@ impl Work {
         self.note(one.id, |one| Sandbox { at_risk: Some(text), ..one }).await
     }
 
-    /// The kind did what it should, but could not keep the files.
-    pub(crate) async fn unless_lost(&self, one: &Sandbox, done: Result<()>) -> Result<()> {
+    /// The kind did what it should, but could not keep the files. Whoever began since then has only what is there now.
+    pub(crate) async fn unless_lost(&self, one: &Sandbox, done: Result<()>, since_ms: i64) -> Result<()> {
         let Err(error) = done else { return self.around.settle_copies(one.machine, false).await };
         if error.code() != FILES_LOST {
             return Err(error);
         }
         self.around.settle_copies(one.machine, true).await?;
+        let (around, machine) = (Arc::clone(&self.around), one.machine);
+        self.store.write(move |tx| around.leave(tx, machine, since_ms)).await?;
         let why = error.message();
         let text = format!(
-            "The files since its last stop are lost. {why} Unfinished work that could be saved before is on the hub."
+            "The files since its last stop are lost. {why} Its agents go on with the work that could be saved before."
         );
         self.note(one.id, |one| Sandbox { at_risk: Some(text), ..one }).await
     }

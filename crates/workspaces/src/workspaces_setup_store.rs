@@ -65,6 +65,11 @@ pub(crate) fn setup_by(
     Ok(statement.query_row([machine.to_string(), command.to_string()], read).optional()?)
 }
 
+pub(crate) fn forget(connection: &Connection, id: WorkspaceId) -> Result<()> {
+    connection.execute("DELETE FROM workspaces_setups WHERE workspace = ?1", [id.to_string()])?;
+    Ok(())
+}
+
 /// Replaces the last one.
 pub(crate) fn begin(
     connection: &Connection,

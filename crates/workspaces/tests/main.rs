@@ -9,6 +9,7 @@ mod create_workspace;
 mod forget_saved_work;
 mod keep_saved_work;
 mod merge_work;
+mod plan_again;
 mod plan_workspace;
 mod published;
 mod read_changes;

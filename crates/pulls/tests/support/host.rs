@@ -9,10 +9,13 @@ use std::{
 use huxflux_kernel::Used;
 use huxflux_pulls::{
     Answer, Author, Changes, Check, CheckState, CodeHost, Comment, Description, Details, FoundRepository,
-    HostCapability, HostError, HostErrorKind, Merge, Mergeable, NewPull, PullState, Request, Summary,
+    HostCapability, HostError, HostErrorKind, Merge, MergeOrder, MergeState, Mergeable, Merging, NewPull,
+    PullState, Request, Summary,
 };
 use huxflux_store::Clock;
 use tokio::sync::Notify;
+
+use super::merging::Merges;
 
 const HOST: &str = "code.example";
 pub(crate) const URL: &str = "https://code.example";
@@ -26,10 +29,11 @@ pub(crate) struct Host {
     held: AtomicBool,
     arrived: Notify,
     released: Notify,
+    merges: Mutex<Merges>,
 }
 
 #[derive(Default)]
-struct State {
+pub(crate) struct State {
     pulls: BTreeMap<(String, u64), Details>,
     renamed: BTreeMap<String, String>,
     parents: BTreeMap<String, String>,
@@ -55,6 +59,7 @@ impl Host {
             held: AtomicBool::new(false),
             arrived: Notify::new(),
             released: Notify::new(),
+            merges: Mutex::default(),
         }
     }
 
@@ -69,6 +74,10 @@ impl Host {
 
     pub(crate) fn release(&self) {
         self.released.notify_one();
+    }
+
+    pub(crate) fn merges(&self) -> MutexGuard<'_, Merges> {
+        self.merges.lock().unwrap()
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -162,7 +171,7 @@ impl Host {
         self.clock.now().as_millisecond() / HOUR_MS
     }
 
-    fn answer<T>(
+    pub(crate) fn answer<T>(
         &self,
         request: String,
         repository: &str,
@@ -178,9 +187,12 @@ impl Host {
         *used += cost;
         let remaining = 1000_u32.saturating_sub(*used);
         let used = Used { cost, size: 1000, remaining, resets_at_ms: (hour + 1) * HOUR_MS };
-        let failed = |kind| HostError { kind, message: "no".into() };
         Answer { result: found.map(|(found, _)| found).map_err(failed), used: Some(used) }
     }
+}
+
+pub(crate) fn failed(kind: HostErrorKind) -> HostError {
+    HostError { kind, message: "no".into() }
 }
 
 #[async_trait::async_trait]
@@ -190,7 +202,17 @@ impl CodeHost for Host {
             id: self.id.into(),
             name: "Example".into(),
             pull: "change request".into(),
-            capabilities: vec![HostCapability::Open],
+            capabilities: match self.id {
+                HOST => vec![
+                    HostCapability::Open,
+                    HostCapability::SetDraft,
+                    HostCapability::AskReviewers,
+                    HostCapability::Merge,
+                    HostCapability::MergePastRequirements,
+                    HostCapability::DeleteLine,
+                ],
+                _ => vec![HostCapability::Open],
+            },
         }
     }
 
@@ -265,6 +287,31 @@ impl CodeHost for Host {
         answer
     }
 
+    async fn set_draft(&self, _: &str, number: u64, is_draft: bool) -> Answer<Summary> {
+        self.drafted(number, is_draft)
+    }
+
+    async fn ask_reviewers(&self, repository: &str, number: u64, names: &[String]) -> Answer<()> {
+        self.answer(format!("reviewers {number} {}", names.join(" ")), repository, |_| ((), 1))
+    }
+
+    async fn merge_state(&self, _: &str, number: u64) -> Answer<MergeState> {
+        self.state_of_merge(number)
+    }
+
+    async fn merge(&self, _: &str, number: u64, order: &MergeOrder) -> Answer<Merging> {
+        self.merged(number, order)
+    }
+
+    async fn merging(&self, _: &str, number: u64, ticket: &str) -> Answer<Merging> {
+        assert_eq!(ticket, number.to_string());
+        self.still_merging(number)
+    }
+
+    async fn delete_line(&self, repository: &str, line: &str, commit: &str) -> Answer<()> {
+        self.answer(format!("delete {repository} {line} {commit}"), repository, |_| ((), 1))
+    }
+
     async fn details(&self, repository: &str, numbers: &[u64]) -> Answer<Vec<Details>> {
         self.answer(format!("details {repository} {numbers:?}"), repository, |state| {
             if let Some(late) = &state.late {
@@ -293,7 +340,7 @@ pub(crate) fn open(number: u64, line: &str, commit: &str, clock: &Clock) -> Deta
         updated_at_ms: 0,
         closed_at_ms: None,
     };
-    let merge = Merge { mergeable: Mergeable::Unknown, reasons: Vec::new(), note: None };
+    let merge = Merge { mergeable: Mergeable::Unknown, reasons: Vec::new(), note: None, is_queued: false };
     Details {
         summary,
         merge,
@@ -304,7 +351,7 @@ pub(crate) fn open(number: u64, line: &str, commit: &str, clock: &Clock) -> Deta
     }
 }
 
-fn author(name: &str) -> Author {
+pub(crate) fn author(name: &str) -> Author {
     Author { name: name.into(), is_own: name == "me", is_trusted: name != "stranger" }
 }
 

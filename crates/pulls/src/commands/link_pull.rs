@@ -5,7 +5,8 @@ use huxflux_store::Tx;
 
 use crate::{
     pulls_answers::publish_link,
-    pulls_model::{PullAddress, PullRecord, Wanted},
+    pulls_code_hosts::PullAddress,
+    pulls_model::{PullRecord, Wanted},
     pulls_reactions::ask_soon,
     pulls_store,
 };

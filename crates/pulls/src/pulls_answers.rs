@@ -7,9 +7,11 @@ use huxflux_workspaces::work_in;
 use serde_json::json;
 
 use crate::{
+    pulls_code_hosts::PullAddress,
     pulls_host::{Changes, CheckState, Description, Details, FoundRepository, Summary},
     pulls_match::{Published, waiting_since, worked_on_since},
-    pulls_model::{PullAddress, PullRecord, Trouble, Wanted},
+    pulls_merged::{AfterMerge, settle},
+    pulls_model::{PullRecord, Trouble, Wanted},
     pulls_news::{message, news},
     pulls_queries::{held_because, view},
     pulls_reactions::ask_soon,
@@ -57,7 +59,13 @@ fn move_pulls(tx: &mut Tx<'_>, host: &str, from: &str, to: &str) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn changed(tx: &mut Tx<'_>, host: &str, place: &Place, changes: &Changes) -> Result<()> {
+pub(crate) fn changed(
+    tx: &mut Tx<'_>,
+    host: &str,
+    place: &Place,
+    changes: &Changes,
+    after: Option<AfterMerge>,
+) -> Result<()> {
     let now_ms = tx.now().as_millisecond();
     let known = pulls_store::pulls_in(tx.connection(), host, &place.name)?;
     let work = work_for(tx, host, &place.name)?;
@@ -90,6 +98,7 @@ pub(crate) fn changed(tx: &mut Tx<'_>, host: &str, place: &Place, changes: &Chan
         if is_changed {
             pulls_store::save_pull(tx.connection(), &pull)?;
         }
+        let is_settled = !pull.is_open() && settle(tx, &pull, false, after)?;
         let is_linked = add_links(tx, &pull, &found)?;
         let links = pulls_store::links(tx.connection(), pull.id)?;
         let is_old = pull.is_open()
@@ -100,7 +109,7 @@ pub(crate) fn changed(tx: &mut Tx<'_>, host: &str, place: &Place, changes: &Chan
             pull.wanted = pull.wanted.max(Wanted::InBackground);
             pulls_store::save_pull(tx.connection(), &pull)?;
         }
-        if is_changed || is_linked {
+        if is_changed || is_linked || is_settled {
             publish(tx, pull)?;
         }
     }
@@ -157,6 +166,7 @@ pub(crate) fn detailed(
     repository: &str,
     numbers: &[u64],
     details: &[Details],
+    after: Option<AfterMerge>,
 ) -> Result<()> {
     let now_ms = tx.now().as_millisecond();
     for mut pull in pulls_store::pulls_in(tx.connection(), &host.id, repository)? {
@@ -176,8 +186,10 @@ pub(crate) fn detailed(
             pull.problem = Some(Trouble { code: "not_found".into(), message });
         }
         pulls_store::save_pull(tx.connection(), &pull)?;
+        let is_queued = pull.details.as_ref().is_some_and(|details| details.merge.is_queued);
+        let is_settled = pull.problem.is_none() && settle(tx, &pull, is_queued, after)?;
         tell(tx, &host.pull, &pull)?;
-        if before != (pull.summary.clone(), pull.details.clone(), pull.problem.clone()) {
+        if is_settled || before != (pull.summary.clone(), pull.details.clone(), pull.problem.clone()) {
             publish(tx, pull)?;
         }
     }
@@ -241,11 +253,15 @@ fn checks_since(pull: &PullRecord, now_ms: i64) -> Option<i64> {
 }
 
 pub(crate) fn publish(tx: &mut Tx<'_>, pull: PullRecord) -> Result<()> {
+    publish_by(tx, pull, None)
+}
+
+pub(crate) fn publish_by(tx: &mut Tx<'_>, pull: PullRecord, actor: Option<String>) -> Result<()> {
     let topic = format!("pull:{}", pull.id);
     // As saved, because closed ones are read without their details.
     let pull = pulls_store::pull(tx.connection(), pull.id)?.unwrap_or(pull);
     let data = serde_json::to_value(view(tx.connection(), pull)?.pull)?;
-    tx.publish(NewEvent { topic, kind: "pull.changed", actor: None, data })
+    tx.publish(NewEvent { topic, kind: "pull.changed", actor, data })
 }
 
 pub(crate) fn publish_link(

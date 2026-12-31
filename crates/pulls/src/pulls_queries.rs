@@ -1,11 +1,16 @@
+use std::collections::BTreeSet;
+
 use huxflux_agents::had_turn;
-use huxflux_kernel::{AgentId, PullId, Result};
+use huxflux_kernel::{AgentId, ProjectId, PullId, Result};
+use huxflux_tools::members;
 use rusqlite::Connection;
 
 use crate::{
+    pulls_code_hosts::CodeHosts,
     pulls_host::Description,
+    pulls_merges_store,
     pulls_model::{
-        CodeHosts, Held, HeldReason, HostState, Link, Pull, PullDetails, PullRecord, Trouble, pull_not_found,
+        Held, HeldReason, HostState, Link, Pull, PullDetails, PullRecord, Trouble, pull_not_found,
     },
     pulls_news::{From, news},
     pulls_store,
@@ -14,12 +19,20 @@ use crate::{
 /// Between the code host and the hub.
 const CLOCKS_DIFFER_MS: i64 = 30_000;
 
-/// Newest first.
+/// Open ones first, and then the newest.
 pub fn pulls(connection: &Connection) -> Result<Vec<Pull>> {
     describe(connection, pulls_store::pulls(connection)?)
 }
 
-/// Every pull request that the agent works on or worked on.
+/// Those of every agent in a project.
+pub fn pulls_in_project(connection: &Connection, project: ProjectId) -> Result<Vec<Pull>> {
+    let members: BTreeSet<_> = members(connection, project)?.into_iter().map(|(agent, _)| agent).collect();
+    let mut pulls = pulls(connection)?;
+    pulls.retain(|pull| pull.links.iter().any(|link| members.contains(&link.agent)));
+    Ok(pulls)
+}
+
+/// Every pull request that the agent works on or worked on, in the same order.
 pub fn pulls_of(connection: &Connection, agent: AgentId) -> Result<Vec<Pull>> {
     describe(connection, pulls_store::pulls_of(connection, agent)?)
 }
@@ -86,11 +99,13 @@ pub(crate) fn host_states(connection: &Connection, hosts: &CodeHosts) -> Result<
     hosts.describe().into_iter().map(state).collect()
 }
 
-fn describe(connection: &Connection, pulls: Vec<PullRecord>) -> Result<Vec<Pull>> {
+fn describe(connection: &Connection, mut pulls: Vec<PullRecord>) -> Result<Vec<Pull>> {
+    pulls.sort_by_key(|pull| !pull.is_open());
     pulls.into_iter().map(|pull| Ok(view(connection, pull)?.pull)).collect()
 }
 
 pub(crate) fn view(connection: &Connection, pull: PullRecord) -> Result<PullDetails> {
     let links = pulls_store::links(connection, pull.id)?;
-    Ok(pull.view(links.into_iter().map(|(link, _)| link).collect()))
+    let merge = pulls_merges_store::merge(connection, pull.id)?.map(|(merge, _)| merge);
+    Ok(pull.view(links.into_iter().map(|(link, _)| link).collect(), merge))
 }

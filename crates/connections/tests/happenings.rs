@@ -49,7 +49,7 @@ fn details(state: PullState, commit: &str, checks: &[CheckState]) -> Details {
         url: None,
         note: None,
     };
-    let merge = Merge { mergeable: Mergeable::Unknown, reasons: vec![], note: None };
+    let merge = Merge { mergeable: Mergeable::Unknown, reasons: vec![], note: None, is_queued: false };
     let checks = checks.iter().map(check).collect();
     Details { summary, merge, checks, reviews: vec![], threads: vec![], comments: vec![] }
 }

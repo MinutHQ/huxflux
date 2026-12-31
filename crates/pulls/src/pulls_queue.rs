@@ -15,10 +15,12 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     pulls_answers::{changed, detailed, found_repository, next_time, publish},
+    pulls_code_hosts::CodeHosts,
     pulls_host::{
         Answer, Changes, CodeHost, Description, Details, FoundRepository, HostError, HostErrorKind, Request,
     },
-    pulls_model::{CodeHosts, Trouble, Wanted},
+    pulls_merged::AfterMerge,
+    pulls_model::{Trouble, Wanted},
     pulls_reactions::follow_all,
     pulls_schedule::{HOUR_MS, MINUTE_MS, SECOND_MS},
     pulls_store::{self, Place},
@@ -33,6 +35,7 @@ const NUDGES: [&str; 3] = ["workspace.published", "pull.linked", "pull.asked"];
 pub struct Queue {
     store: Store,
     host: Arc<dyn CodeHost>,
+    after_merge: Option<AfterMerge>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,7 +78,13 @@ impl Job {
 
 impl Queue {
     pub fn new(store: Store, host: Arc<dyn CodeHost>) -> Self {
-        Self { store, host }
+        Self { store, host, after_merge: None }
+    }
+
+    /// What else happens when it hears that a merge of the user is done.
+    #[must_use]
+    pub fn with_after_merge(self, after_merge: Option<AfterMerge>) -> Self {
+        Self { after_merge, ..self }
     }
 
     /// Sends the next request, if it is time for one.
@@ -90,8 +99,8 @@ impl Queue {
             Answer { result: Err(HostError { kind: HostErrorKind::Unavailable, message }), used: None }
         });
         let host = self.host.describe();
-        let limit = self.host.limit_of(job.request());
-        self.store.write(move |tx| save(tx, &host, limit, &job, answer)).await?;
+        let (limit, after) = (self.host.limit_of(job.request()), self.after_merge);
+        self.store.write(move |tx| save(tx, &host, limit, &job, answer, after)).await?;
         Ok(Step::Asked)
     }
 
@@ -191,14 +200,21 @@ fn plan(connection: &Connection, host: &dyn CodeHost, now_ms: i64) -> Result<Res
     Ok(Err(wake))
 }
 
-fn save(tx: &mut Tx<'_>, host: &Description, limit: &str, job: &Job, answer: Answer<Found>) -> Result<()> {
+fn save(
+    tx: &mut Tx<'_>,
+    host: &Description,
+    limit: &str,
+    job: &Job,
+    answer: Answer<Found>,
+    after: Option<AfterMerge>,
+) -> Result<()> {
     if let Some(used) = answer.used {
         save_limit(tx, &host.id, limit, used, !job.is_asked)?;
     }
     match answer.result {
         Ok(found) => {
             set_account(tx, &host.id, 0, 0, None)?;
-            save_found(tx, host, job, found)
+            save_found(tx, host, job, found, after)
         }
         Err(error) => save_failure(tx, &host.id, job, &error),
     }
@@ -210,7 +226,13 @@ pub(crate) fn save_limit(tx: &Tx<'_>, host: &str, name: &str, used: Used, is_bac
     pulls_store::save_limit(tx.connection(), host, name, &limit)
 }
 
-fn save_found(tx: &mut Tx<'_>, host: &Description, job: &Job, found: Found) -> Result<()> {
+fn save_found(
+    tx: &mut Tx<'_>,
+    host: &Description,
+    job: &Job,
+    found: Found,
+    after: Option<AfterMerge>,
+) -> Result<()> {
     let name = &job.place.name;
     // It may have changed while the request was on its way.
     let mut place = pulls_store::place(tx.connection(), &host.id, name)?.unwrap_or(job.place.clone());
@@ -219,7 +241,7 @@ fn save_found(tx: &mut Tx<'_>, host: &Description, job: &Job, found: Found) -> R
     match found {
         Found::Repository(found) => return found_repository(tx, &host.id, place, found),
         Found::Changes(changes) => {
-            changed(tx, &host.id, &job.place, &changes)?;
+            changed(tx, &host.id, &job.place, &changes, after)?;
             place.read_at_ms = tx.now().as_millisecond();
             if is_same {
                 place.cursor = Some(changes.cursor);
@@ -227,7 +249,7 @@ fn save_found(tx: &mut Tx<'_>, host: &Description, job: &Job, found: Found) -> R
         }
         Found::Details(details) => {
             let What::Details(numbers) = &job.what else { return Ok(()) };
-            detailed(tx, host, name, numbers, &details)?;
+            detailed(tx, host, name, numbers, &details, after)?;
         }
     }
     // Without a cursor the list is needed as soon as possible, whatever else was read meanwhile.
@@ -263,7 +285,8 @@ fn save_failure(tx: &mut Tx<'_>, host: &str, job: &Job, error: &HostError) -> Re
         HostErrorKind::NotFound
         | HostErrorKind::NotAllowed
         | HostErrorKind::Unsupported
-        | HostErrorKind::Conflict => {
+        | HostErrorKind::Conflict
+        | HostErrorKind::Outdated => {
             set_account(tx, host, 0, 0, None)?;
             place.failures += 1;
             place.problem = Some(trouble.clone());
@@ -335,7 +358,8 @@ impl Service for PullsService {
             for host in all {
                 let about = host.describe();
                 if !running.contains_key(&about.id) {
-                    let queue = queues.spawn(Queue::new(store.clone(), host).run());
+                    let queue = queues
+                        .spawn(Queue::new(store.clone(), host).with_after_merge(hosts.after_merge()).run());
                     running.insert(about.id.clone(), (about, queue));
                 }
             }

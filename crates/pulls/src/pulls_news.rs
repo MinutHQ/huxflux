@@ -158,7 +158,8 @@ mod tests {
             updated_at_ms: 0,
             closed_at_ms: None,
         };
-        let merge = Merge { mergeable: Mergeable::Unknown, reasons: Vec::new(), note: None };
+        let merge =
+            Merge { mergeable: Mergeable::Unknown, reasons: Vec::new(), note: None, is_queued: false };
         Details {
             summary,
             merge,

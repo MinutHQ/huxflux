@@ -1,8 +1,9 @@
 mod host;
+mod merging;
 
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
-pub(crate) use host::{Host, URL, comment, open};
+pub(crate) use host::{Host, URL, author, comment, open};
 use huxflux_agents::{AgentsListener, NewAgent, agent, create_agent, waiting_messages};
 use huxflux_files::Files;
 use huxflux_kernel::{AgentId, MachineId, PullId, WorkspaceId};
@@ -14,6 +15,7 @@ use huxflux_protocol::{
 use huxflux_pulls::{CodeHosts, Pull, PullsListener, Queue, Step, pulls, pulls_of};
 use huxflux_store::Clock;
 use huxflux_testkit::{Hub, Runner, hub_with_clock};
+pub(crate) use merging::blocker;
 
 pub(crate) const MINUTE: Duration = Duration::from_mins(1);
 

@@ -428,7 +428,7 @@ clients, agents ──▶ /v1/pulls, MCP tools ──▶ pulls (rules, saved sta
 |---|---|---|---|
 | **Pull request** | `draft`, `open`, `merged`, `closed` | Pull request | Merge request |
 | **Mergeable** | `yes`, `no` with reasons, `unknown` | Mergeable state | Merge status |
-| **Reasons** | `conflicts`, `checks_failing`, `checks_pending`, `review_needed`, `changes_requested`, `threads_open`, `behind`, `not_allowed`, `other` | Several fields | Several fields |
+| **Reasons** | `conflicts`, `checks_failing`, `checks_pending`, `review_needed`, `changes_requested`, `threads_open`, `behind`, `draft`, `merge_queue`, `not_allowed`, `other` | Several fields | Several fields |
 | **Review** | `approved`, `changes_requested`, `commented`, `dismissed` | Review | Approval |
 | **Thread** | Comments, `open` or `resolved`, and an optional file and line | Review thread | Discussion |
 | **Check** | `pending`, `passed`, `failed`, `cancelled`, `skipped`, always for one commit | Check run, commit status | Pipeline job |
@@ -457,16 +457,20 @@ webhook(headers, body)          → optional. Verifies the call and says what ch
 - **`merge_pull` names the commit** that was reviewed. If the branch has moved, the merge is refused.
 - **Errors are standard:** `not_found`, `not_signed_in`, `not_allowed`, `rate_limited` with a time to retry, `conflict`, `unsupported`, `unavailable`.
 - **The host's own program does the asking, where there is one.** Requests to GitHub go through the user's `gh`, which adds the sign-in. Huxflux never reads, copies or stores it, as for agents.
-- **So far, reading and opening are built.** GitHub is a crate of the hub and GitLab is a [plugin](../crates/plugins/examples/gitlab/README.md): `recognise`, `recognise_pull`, `repository`, `changes`, `details` of several pull requests at once, and `open`, which returns the one that is there if it is repeated. Each answer says what it cost and what is left of the limit. The capabilities are `open` and `draft`. A host that needs several requests for each pull request says how many may be asked for at once. Merging, reviewing, more capabilities and webhooks come with the features that use them.
+- **A merge past the requirements is a request of its own,** with the capability `merge_past_requirements`. A host lists everything that stands in the way, also for someone who could go past it. The user's request names what is skipped, and is refused if something else came up. An ordinary merge says outright that nothing may be skipped, and a host that can't promise that refuses it.
+- **So far, reading, opening and merging are built.** GitHub is a crate of the hub and GitLab is a [plugin](../crates/plugins/examples/gitlab/README.md): `recognise`, `recognise_pull`, `repository`, `changes`, `details` of several pull requests at once, and `open`, which returns the one that is there if it is repeated. Each answer says what it cost and what is left of the limit. To merge there are `merge_state`, `merge`, `merging` for one that takes longer, `set_draft`, `ask_reviewers` and `delete_line`. The capabilities are `open`, `draft`, `set_draft`, `ask_reviewers`, `merge`, `merge_past_requirements` and `delete_line`. A host without one of them keeps working as before. A host that needs several requests for each pull request says how many may be asked for at once. Reviewing, more capabilities and webhooks come with the features that use them.
 - **The rules stay in the hub:** what counts as new, what the agent is told, retries, limits and permissions. A plugin only translates, so every host gets the same tested behaviour.
 
 #### Client API
 
 ```
-GET  /v1/pulls?repository=…&state=open
+GET  /v1/pulls?agent=… or ?project=…    open ones first
 GET  /v1/pulls/{id}
 POST /v1/pulls                          open one
-POST /v1/pulls/{id}/merge
+POST /v1/pulls/{id}/draft               draft, or ready for review
+POST /v1/pulls/{id}/reviewers           ask again for a review
+GET  /v1/pulls/{id}/merge               the ways, and what stands in the way
+POST /v1/pulls/{id}/merge               for the user only, as all of these
 POST /v1/pulls/{id}/reviews
 POST /v1/pulls/{id}/comments
 POST /v1/threads/{id}/reply
@@ -476,7 +480,7 @@ GET  /v1/code-hosts                     names, words and capabilities
 
 #### Proving it is neutral
 
-**Built for reading and opening:** [`hostkit`](../crates/hostkit/README.md) has the suite, and GitHub and GitLab both pass it. New commits during a merge and webhooks come with those features.
+**Built for reading, opening and merging:** [`hostkit`](../crates/hostkit/README.md) has the suite, and GitHub and GitLab both pass it. Webhooks come with that feature.
 
 One implementation can't show that a standard is neutral. **GitHub and GitLab are built before the plugin protocol is declared stable.** Both pass the same published test suite, which covers renamed branches, forks, a new commit during a merge, rate limits, repeated webhooks and missing permissions.
 

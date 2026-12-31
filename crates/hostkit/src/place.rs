@@ -35,6 +35,15 @@ pub trait Place: Send + Sync {
     /// Adds a pull request, or replaces the one with its number. Authors with `is_trusted` may change the repository.
     fn put(&self, repository: &str, pull: Details);
 
+    /// The account of the hub gets every right there is in this repository.
+    fn make_administrator(&self, repository: &str);
+
+    /// How many merges the server did.
+    fn merges(&self) -> usize;
+
+    /// Everyone who was asked for a review, in order.
+    fn asked_reviewers(&self) -> Vec<String>;
+
     /// Happens once, to the request after so many others.
     fn fail(&self, after: usize, fault: Fault);
 
@@ -71,7 +80,7 @@ pub fn review(name: &str, state: ReviewState, at_ms: i64) -> Review {
 }
 
 pub fn merge(mergeable: Mergeable, reasons: &[Reason]) -> Merge {
-    Merge { mergeable, reasons: reasons.into(), note: None }
+    Merge { mergeable, reasons: reasons.into(), note: None, is_queued: false }
 }
 
 /// An open one that can be merged, from the same repository.

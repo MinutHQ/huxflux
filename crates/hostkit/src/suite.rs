@@ -1,4 +1,4 @@
-//! Reading. What goes wrong and opening have files of their own.
+//! Reading. What goes wrong, opening and merging have files of their own.
 
 use std::time::Duration;
 
@@ -7,7 +7,7 @@ use huxflux_pulls::{
 };
 
 use crate::{Place, author, check, comment, merge, pull, review};
-pub use crate::{suite_errors::*, suite_open::*};
+pub use crate::{suite_errors::*, suite_merge::*, suite_open::*};
 
 const APP: &str = "me/app";
 const MINUTE: Duration = Duration::from_mins(1);
@@ -255,6 +255,14 @@ macro_rules! code_host_suite {
             a_lost_answer_opens_no_second_one
             work_from_a_fork_is_opened_where_it_came_from
             a_refusal_says_why
+            one_that_is_ready_is_merged
+            only_the_commit_that_was_seen_is_merged
+            an_ordinary_merge_skips_nothing
+            requirements_are_skipped_only_if_the_order_says_so
+            a_lost_answer_merges_nothing_twice
+            a_draft_is_made_ready_and_back
+            reviewers_are_asked_again
+            only_a_line_without_newer_work_is_deleted
             it_waits_as_long_as_it_is_told
             every_problem_has_its_kind
             an_error_loses_no_change

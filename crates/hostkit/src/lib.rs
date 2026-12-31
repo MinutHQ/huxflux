@@ -10,6 +10,7 @@
 mod place;
 pub mod suite;
 mod suite_errors;
+mod suite_merge;
 mod suite_open;
 mod world;
 

@@ -5,7 +5,8 @@ use huxflux_store::Tx;
 
 use crate::{
     pulls_answers::publish,
-    pulls_model::{CodeHosts, pull_not_found},
+    pulls_code_hosts::CodeHosts,
+    pulls_model::pull_not_found,
     pulls_news::{message, news},
     pulls_store,
 };

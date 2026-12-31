@@ -1,8 +1,8 @@
-use axum::{Extension, Json, extract::State};
-use huxflux_kernel::{AgentId, PullId};
+use axum::{Extension, Json, extract::State, http::StatusCode};
+use huxflux_kernel::{AgentId, ProjectId, PullId};
 use huxflux_policy::Caller;
 use huxflux_web::{Body, Created, Failed, Id, Query, Reply, Snapshot, Web};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -11,10 +11,14 @@ use crate::{
         link_pull::link_pull, pass_on_news::pass_on_news, refresh_pull::refresh_pull,
         unlink_pull::unlink_pull,
     },
+    pulls_blockers::MergeOptions,
+    pulls_code_hosts::CodeHosts,
     pulls_host::PullState,
-    pulls_model::{CodeHosts, HostState, Pull, PullDetails},
+    pulls_merge::{MergeOutcome, MergePull, merge_options, merge_pull},
+    pulls_model::{HostState, Pull, PullDetails},
     pulls_open::{OpenPull, open_pull},
     pulls_queries,
+    pulls_review::{ask_reviewers, set_draft},
 };
 
 /// Needs the hub's `CodeHosts` as an extension.
@@ -26,6 +30,9 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(link))
         .routes(routes!(unlink))
         .routes(routes!(pass_on))
+        .routes(routes!(draft))
+        .routes(routes!(reviewers))
+        .routes(routes!(options, merge))
         .routes(routes!(hosts))
 }
 
@@ -37,6 +44,8 @@ struct Filter {
     /// `open` includes drafts.
     state: Option<PullState>,
     agent: Option<AgentId>,
+    /// Those of every agent in it.
+    project: Option<ProjectId>,
 }
 
 impl Filter {
@@ -70,7 +79,7 @@ struct PassOn {
     item: String,
 }
 
-/// List the pull requests that agents work on, newest first.
+/// List the pull requests that agents work on, open ones first and then the newest.
 #[utoipa::path(get, path = "/v1/pulls", tag = "pulls", params(Filter),
     responses((status = 200, body = Snapshot<Vec<Pull>>)))]
 async fn list(
@@ -78,14 +87,34 @@ async fn list(
     Query(filter): Query<Filter>,
 ) -> Result<Json<Snapshot<Vec<Pull>>>, Failed> {
     web.read(move |connection| {
-        let mut pulls = match filter.agent {
-            Some(agent) => pulls_queries::pulls_of(connection, agent)?,
+        let mut pulls = match filter.project {
+            Some(project) => pulls_queries::pulls_in_project(connection, project)?,
             None => pulls_queries::pulls(connection)?,
         };
+        if let Some(agent) = filter.agent {
+            pulls.retain(|pull| pull.links.iter().any(|link| link.agent == agent));
+        }
         pulls.retain(|pull| filter.has(pull));
         Ok(pulls)
     })
     .await
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct PullDraft {
+    /// False makes it ready for review.
+    draft: bool,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct AskReviewers {
+    /// By their names on the code host. Without them, everyone whose last review wasn't an approval.
+    reviewers: Option<Vec<String>>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct AskedReviewers {
+    reviewers: Vec<String>,
 }
 
 /// Open a pull request for the work of a workspace, as the user. Push the work first.
@@ -157,6 +186,65 @@ async fn pass_on(
     Body(content, command): Body<PassOn>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| pass_on_news(tx, caller, &hosts, id, content.agent, &content.item)).await
+}
+
+/// Make a pull request ready for review, or a draft again. Only the user can, and it is safe to repeat.
+#[utoipa::path(post, path = "/v1/pulls/{id}/draft", tag = "pulls",
+    params(("id" = PullId, Path)), request_body = PullDraft, responses((status = 204)))]
+async fn draft(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(hosts): Extension<CodeHosts>,
+    Id(id): Id<PullId>,
+    Body(content, _): Body<PullDraft>,
+) -> Result<StatusCode, Failed> {
+    set_draft(&web.store, &hosts, caller, id, content.draft).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Ask people to review a pull request again, as the user.
+#[utoipa::path(post, path = "/v1/pulls/{id}/reviewers", tag = "pulls",
+    params(("id" = PullId, Path)), request_body = AskReviewers,
+    responses((status = 200, body = AskedReviewers)))]
+async fn reviewers(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(hosts): Extension<CodeHosts>,
+    Id(id): Id<PullId>,
+    Body(content, _): Body<AskReviewers>,
+) -> Result<Json<AskedReviewers>, Failed> {
+    let reviewers = ask_reviewers(&web.store, &hosts, caller, id, content.reviewers).await?;
+    Ok(Json(AskedReviewers { reviewers }))
+}
+
+/// Ask the code host how a pull request can be merged now, and what stands in the way.
+#[utoipa::path(get, path = "/v1/pulls/{id}/merge", tag = "pulls",
+    params(("id" = PullId, Path)), responses((status = 200, body = MergeOptions)))]
+async fn options(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(hosts): Extension<CodeHosts>,
+    Id(id): Id<PullId>,
+) -> Result<Json<MergeOptions>, Failed> {
+    Ok(Json(merge_options(&web.store, &hosts, caller, id).await?))
+}
+
+/// Merge exactly the commit that the user saw. It is safe to repeat.
+///
+/// Requirements are only skipped if `skip_requirements` names all of them, or it is refused.
+#[utoipa::path(post, path = "/v1/pulls/{id}/merge", tag = "pulls",
+    params(("id" = PullId, Path)), request_body = MergePull, responses((status = 200, body = MergeOutcome)))]
+async fn merge(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(hosts): Extension<CodeHosts>,
+    Id(id): Id<PullId>,
+    Body(content, _): Body<MergePull>,
+) -> Result<Json<MergeOutcome>, Failed> {
+    let store = web.store.clone();
+    // Of its own, so that it ends properly when the app goes away meanwhile.
+    let merging = web.tasks.spawn(async move { merge_pull(&store, &hosts, caller, id, content).await }).await;
+    Ok(Json(merging.map_err(huxflux_kernel::Error::internal)??))
 }
 
 /// List the code hosts, with their own words for things and whether they can be reached.

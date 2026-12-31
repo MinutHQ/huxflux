@@ -1,24 +1,21 @@
 //! Opens a pull request for the user. Asked right away, next to the queue, because somebody waits for it.
 
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use huxflux_agents::agent_in;
-use huxflux_kernel::{AgentId, Error, ErrorKind, PullId, Result, WorkspaceId};
+use huxflux_kernel::{AgentId, Error, PullId, Result, WorkspaceId};
 use huxflux_policy::Caller;
-use huxflux_store::{Store, Tx};
+use huxflux_store::Store;
 use huxflux_workspaces::{Publication, work_in, workspace};
 use rusqlite::Connection;
-use tokio::time::timeout;
 
 use crate::{
     commands::add_opened::add_opened,
-    pulls_host::{Answer, CodeHost, FoundRepository, HostError, HostErrorKind, NewPull, Request},
-    pulls_model::{CodeHosts, PullAddress},
-    pulls_queue::save_limit,
-    pulls_store,
+    pulls_ask::ask,
+    pulls_code_hosts::{CodeHosts, PullAddress},
+    pulls_host::{CodeHost, FoundRepository, NewPull, Request},
 };
 
-const LONGEST_REQUEST: Duration = Duration::from_mins(1);
 const LONGEST_TITLE: usize = 1000;
 const LONGEST_TEXT: usize = 60_000;
 
@@ -89,38 +86,4 @@ fn pushed(connection: &Connection, hosts: &CodeHosts, id: WorkspaceId) -> Result
     let host = hosts.all().into_iter().find(|one| one.describe().id == host);
     let host = host.ok_or_else(|| Error::conflict("unknown_code_host", "This code host is gone."))?;
     Ok(Pushed { agent, host, repository, line })
-}
-
-/// A host that asked to wait is left alone, and what this costs counts.
-async fn ask<T>(
-    store: &Store,
-    host: &Arc<dyn CodeHost>,
-    request: Request,
-    answer: impl Future<Output = Answer<T>>,
-) -> Result<T> {
-    let id = host.describe().id;
-    let (name, now_ms) = (id.clone(), store.clock.now().as_millisecond());
-    let account = store.read(move |connection| pulls_store::account(connection, &name)).await?;
-    if let Some(problem) = account.problem.filter(|one| one.code == "rate_limited")
-        && account.wait_until_ms > now_ms
-    {
-        return Err(Error::conflict("rate_limited", problem.message));
-    }
-    let answer = timeout(LONGEST_REQUEST, answer).await.map_err(|_| {
-        Error::conflict("unavailable", "The code host took too long. Look there before you try again.")
-    })?;
-    if let Some(used) = answer.used {
-        let limit = host.limit_of(request);
-        store.write(move |tx: &mut Tx<'_>| save_limit(tx, &id, limit, used, false)).await?;
-    }
-    answer.result.map_err(refused)
-}
-
-fn refused(HostError { kind, message }: HostError) -> Error {
-    let of = match kind {
-        HostErrorKind::NotFound => ErrorKind::NotFound,
-        HostErrorKind::NotAllowed => ErrorKind::Denied,
-        _ => ErrorKind::Conflict,
-    };
-    Error::new(of, kind.code(), message)
 }

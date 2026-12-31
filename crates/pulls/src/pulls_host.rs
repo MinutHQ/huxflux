@@ -5,6 +5,8 @@ use huxflux_kernel::Used;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::pulls_blockers::{MergeOrder, MergeState, Merging};
+
 /// One code host, with one sign-in. A method may need several requests, and sends them one after the other.
 #[async_trait::async_trait]
 pub trait CodeHost: Send + Sync + 'static {
@@ -30,8 +32,38 @@ pub trait CodeHost: Send + Sync + 'static {
     /// Asks for work to be merged. If there is an open pull request for the same lines already, returns that one, so it
     /// is safe to repeat. Fails with `Conflict` if the host refuses, and says why.
     async fn open(&self, _repository: &str, _new: &NewPull) -> Answer<Summary> {
-        let message = format!("{} can't do this from here.", self.describe().name);
-        Answer { result: Err(HostError { kind: HostErrorKind::Unsupported, message }), used: None }
+        cannot(&self.describe())
+    }
+
+    /// Makes it a draft, or ready for review. Does nothing if it is that already.
+    async fn set_draft(&self, _repository: &str, _number: u64, _is_draft: bool) -> Answer<Summary> {
+        cannot(&self.describe())
+    }
+
+    /// Asks people for a review, also those who gave one.
+    async fn ask_reviewers(&self, _repository: &str, _number: u64, _names: &[String]) -> Answer<()> {
+        cannot(&self.describe())
+    }
+
+    /// What a merge needs now. It must list everything that stands in the way, also what this user could go past.
+    async fn merge_state(&self, _repository: &str, _number: u64) -> Answer<MergeState> {
+        cannot(&self.describe())
+    }
+
+    /// Merges exactly one commit, and fails with `Outdated` if there is a newer one. Never skips a requirement
+    /// that the order doesn't say to skip. If the host can't promise that, it must refuse.
+    async fn merge(&self, _repository: &str, _number: u64, _order: &MergeOrder) -> Answer<Merging> {
+        cannot(&self.describe())
+    }
+
+    /// How a merge is getting on that was still pending.
+    async fn merging(&self, _repository: &str, _number: u64, _ticket: &str) -> Answer<Merging> {
+        cannot(&self.describe())
+    }
+
+    /// Deletes a line that is still at this commit. One that is gone counts as deleted.
+    async fn delete_line(&self, _repository: &str, _line: &str, _commit: &str) -> Answer<()> {
+        cannot(&self.describe())
     }
 
     /// The pull requests that changed since the cursor, or the last changed ones without a cursor.
@@ -41,12 +73,23 @@ pub trait CodeHost: Send + Sync + 'static {
     async fn details(&self, repository: &str, numbers: &[u64]) -> Answer<Vec<Details>>;
 }
 
+fn cannot<T>(host: &Description) -> Answer<T> {
+    let message = format!("{} can't do this from here.", host.name);
+    Answer { result: Err(HostError { kind: HostErrorKind::Unsupported, message }), used: None }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {
     Repository,
     Changes,
     Details,
     Open,
+    SetDraft,
+    AskReviewers,
+    MergeState,
+    /// Also how it is getting on.
+    Merge,
+    DeleteLine,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -57,6 +100,15 @@ pub enum HostCapability {
     Open,
     /// They can be opened as drafts.
     Draft,
+    /// A draft can be made ready for review, and the other way round.
+    SetDraft,
+    /// People can be asked for a review again.
+    AskReviewers,
+    Merge,
+    /// Someone with the right to do so can merge without what the repository requires.
+    MergePastRequirements,
+    /// The line can be deleted after a merge.
+    DeleteLine,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -108,6 +160,8 @@ pub enum HostErrorKind {
     Unsupported,
     /// It isn't possible as things are now, such as without any new commit.
     Conflict,
+    /// There is a newer commit than the one that was named.
+    Outdated,
     /// It can't be reached, is broken or takes too long.
     Unavailable,
 }
@@ -121,6 +175,7 @@ impl HostErrorKind {
             Self::RateLimited { .. } => "rate_limited",
             Self::Unsupported => "unsupported",
             Self::Conflict => "conflict",
+            Self::Outdated => "newer_commit",
             Self::Unavailable => "unavailable",
         }
     }
@@ -212,8 +267,29 @@ pub enum Reason {
     ChangesRequested,
     ThreadsOpen,
     Behind,
+    Draft,
+    /// It isn't merged at once, but when it is its turn.
+    MergeQueue,
     NotAllowed,
     Other,
+}
+
+impl Reason {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Conflicts => "conflicts",
+            Self::ChecksFailing => "checks_failing",
+            Self::ChecksPending => "checks_pending",
+            Self::ReviewNeeded => "review_needed",
+            Self::ChangesRequested => "changes_requested",
+            Self::ThreadsOpen => "threads_open",
+            Self::Behind => "behind",
+            Self::Draft => "draft",
+            Self::MergeQueue => "merge_queue",
+            Self::NotAllowed => "not_allowed",
+            Self::Other => "other",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -224,6 +300,9 @@ pub struct Merge {
     pub reasons: Vec<Reason>,
     /// The host's own words for `other` and `unknown`.
     pub note: Option<String>,
+    /// It waits in the host's merge queue.
+    #[serde(default)]
+    pub is_queued: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

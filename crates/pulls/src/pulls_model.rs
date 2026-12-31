@@ -1,75 +1,18 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::collections::BTreeMap;
 
-use huxflux_kernel::{AgentId, Error, PullId, Result};
+use huxflux_kernel::{AgentId, Error, PullId};
 use serde::{Deserialize, Serialize};
-use tokio::sync::watch::Receiver;
 use utoipa::ToSchema;
 
-use crate::pulls_host::{
-    Check, CheckState, CodeHost, Comment, Description, Details, HostError, Merge, Reason, Review,
-    ReviewState, Summary, Thread,
+use crate::{
+    pulls_checks::{ChecksState, checks_state},
+    pulls_code_hosts::PullAddress,
+    pulls_host::{
+        Check, CheckState, Comment, Description, Details, HostError, Merge, PullState, Reason, Review,
+        ReviewState, Summary, Thread,
+    },
+    pulls_merge::UserMerge,
 };
-
-/// The code hosts of this hub. Each has one sign-in.
-#[derive(Clone, Default)]
-pub struct CodeHosts {
-    own: Vec<Arc<dyn CodeHost>>,
-    added: Option<Receiver<Vec<Arc<dyn CodeHost>>>>,
-}
-
-impl CodeHosts {
-    pub fn new(hosts: Vec<Arc<dyn CodeHost>>) -> Self {
-        Self { own: hosts, added: None }
-    }
-
-    /// More of them, which can change at any time. They can't take the place of one that is there.
-    #[must_use]
-    pub fn with_added(self, added: Receiver<Vec<Arc<dyn CodeHost>>>) -> Self {
-        Self { added: Some(added), ..self }
-    }
-
-    pub(crate) fn all(&self) -> Vec<Arc<dyn CodeHost>> {
-        let added = self.added.as_ref().map(|added| added.borrow().clone()).unwrap_or_default();
-        let is_new =
-            |host: &Arc<dyn CodeHost>| !self.own.iter().any(|own| own.describe().id == host.describe().id);
-        self.own.iter().cloned().chain(added.into_iter().filter(is_new)).collect()
-    }
-
-    /// Returns once there are others. Never if that can't happen.
-    pub(crate) async fn changed(&mut self) {
-        if let Some(added) = &mut self.added
-            && added.changed().await.is_ok()
-        {
-            return;
-        }
-        std::future::pending::<()>().await;
-    }
-
-    pub(crate) fn recognise(&self, address: &str) -> Option<(String, String)> {
-        self.all().iter().find_map(|host| Some((host.describe().id, host.recognise(address)?)))
-    }
-
-    /// From the address of a pull request's page.
-    pub fn find(&self, url: &str) -> Result<PullAddress> {
-        let find = |host: &Arc<dyn CodeHost>| {
-            let (repository, number) = host.recognise_pull(url.trim())?;
-            Some(PullAddress { host: host.describe().id, repository, number })
-        };
-        let unknown = || Error::invalid("unknown_address", "This isn't a pull request on a known code host.");
-        self.all().iter().find_map(find).ok_or_else(unknown)
-    }
-
-    pub(crate) fn describe(&self) -> Vec<Description> {
-        self.all().iter().map(|host| host.describe()).collect()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PullAddress {
-    pub host: String,
-    pub repository: String,
-    pub number: u64,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Pull {
@@ -81,6 +24,9 @@ pub struct Pull {
     /// Missing until the code host was asked about a pull request that the user linked.
     pub summary: Option<Summary>,
     pub merge: Option<Merge>,
+    pub checks: ChecksState,
+    /// The last merge that the user asked for from here, unless it came to nothing.
+    pub user_merge: Option<UserMerge>,
     /// The agents that work on it.
     pub links: Vec<Link>,
     /// Why someone has to look at it. Empty if nobody has to.
@@ -198,7 +144,12 @@ impl PullRecord {
 
     /// False if it is older than what is known. An answer can arrive late, or twice.
     pub(crate) fn update(&mut self, summary: &Summary, now_ms: i64) -> bool {
-        if self.summary.as_ref().is_some_and(|known| known.updated_at_ms > summary.updated_at_ms) {
+        let is_older = |known: &Summary| {
+            // Nothing opens it again after a merge, and the merge can be known before the host gives it a date.
+            let is_undone = known.state == PullState::Merged && summary.state != PullState::Merged;
+            is_undone || known.updated_at_ms > summary.updated_at_ms
+        };
+        if self.summary.as_ref().is_some_and(is_older) {
             return false;
         }
         if self.summary.as_ref().is_none_or(|known| known.commit != summary.commit) {
@@ -212,8 +163,9 @@ impl PullRecord {
         self.summary.as_ref().is_none_or(|summary| summary.state.is_open())
     }
 
-    pub(crate) fn view(self, links: Vec<Link>) -> PullDetails {
+    pub(crate) fn view(self, links: Vec<Link>, user_merge: Option<UserMerge>) -> PullDetails {
         let attention = self.details.as_ref().filter(|_| self.is_open()).map(attention).unwrap_or_default();
+        let checks = checks_state(self.summary.as_ref(), self.details.as_ref());
         let details = self.details;
         let pull = Pull {
             id: self.id,
@@ -222,6 +174,8 @@ impl PullRecord {
             number: self.number,
             summary: self.summary,
             merge: details.as_ref().map(|details| details.merge.clone()),
+            checks,
+            user_merge,
             links,
             attention,
             read_at_ms: self.read_at_ms,
@@ -261,7 +215,7 @@ pub(crate) fn pull_not_found() -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pulls_host::{Author, Mergeable, PullState};
+    use crate::pulls_host::{Author, Mergeable};
 
     fn summary(commit: &str, updated_at_ms: i64) -> Summary {
         Summary {
@@ -294,6 +248,34 @@ mod tests {
         assert_eq!(record.commit_at_ms, 100, "still the same commit");
         assert!(record.update(&summary("2", 6), 400));
         assert_eq!(record.commit_at_ms, 400);
+
+        let merged = Summary { state: PullState::Merged, ..summary("2", 6) };
+        assert!(record.update(&merged, 500));
+        assert!(!record.update(&summary("2", 9), 600), "nothing opens it again");
+    }
+
+    #[test]
+    fn all_checks_together_are_one_word() {
+        use CheckState::{Cancelled, Failed, Passed, Pending, Skipped, Unknown};
+        let check = |state| Check { name: "t".into(), commit: "1".into(), state, url: None, note: None };
+        let state = |states: &[CheckState], commit| {
+            let mut record = record();
+            record.update(&summary(commit, 5), 100);
+            let merge =
+                Merge { mergeable: Mergeable::Yes, reasons: Vec::new(), note: None, is_queued: false };
+            let checks = states.iter().copied().map(check).collect();
+            let (reviews, threads, comments) = (Vec::new(), Vec::new(), Vec::new());
+            record.details =
+                Some(Details { summary: summary("1", 5), merge, checks, reviews, threads, comments });
+            record.view(Vec::new(), None).pull.checks
+        };
+        assert_eq!(state(&[], "1"), ChecksState::None);
+        assert_eq!(state(&[Passed, Skipped], "1"), ChecksState::Passed);
+        assert_eq!(state(&[Passed, Pending], "1"), ChecksState::Running);
+        assert_eq!(state(&[Passed, Unknown], "1"), ChecksState::Running);
+        assert_eq!(state(&[Pending, Failed], "1"), ChecksState::Failed);
+        assert_eq!(state(&[Passed, Cancelled], "1"), ChecksState::Failed);
+        assert_eq!(state(&[Passed], "2"), ChecksState::Running, "those are of an older commit");
     }
 
     fn review(name: &str, state: ReviewState) -> Review {
@@ -305,9 +287,14 @@ mod tests {
     fn someone_has_to_look_only_while_something_is_wrong() {
         let mut record = record();
         record.update(&summary("1", 5), 100);
-        let reasons = |record: &PullRecord| record.clone().view(Vec::new()).pull.attention;
+        let reasons = |record: &PullRecord| record.clone().view(Vec::new(), None).pull.attention;
         assert_eq!(reasons(&record), []);
-        let merge = Merge { mergeable: Mergeable::No, reasons: vec![Reason::Conflicts], note: None };
+        let merge = Merge {
+            mergeable: Mergeable::No,
+            reasons: vec![Reason::Conflicts],
+            note: None,
+            is_queued: false,
+        };
         let check =
             Check { name: "t".into(), commit: "1".into(), state: CheckState::Failed, url: None, note: None };
         let thread =

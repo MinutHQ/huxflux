@@ -7,7 +7,7 @@ use huxflux_store::{Store, Tx};
 use huxflux_workspaces::{work_in, workspaces};
 
 use crate::{
-    pulls_model::CodeHosts,
+    pulls_code_hosts::CodeHosts,
     pulls_store::{self, Place},
 };
 

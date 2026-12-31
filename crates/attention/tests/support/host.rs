@@ -62,7 +62,8 @@ fn details(number: u64) -> Details {
         updated_at_ms: 0,
         closed_at_ms: None,
     };
-    let merge = Merge { mergeable: Mergeable::No, reasons: vec![Reason::Conflicts], note: None };
+    let merge =
+        Merge { mergeable: Mergeable::No, reasons: vec![Reason::Conflicts], note: None, is_queued: false };
     let (checks, reviews, threads, comments) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     Details { summary, merge, checks, reviews, threads, comments }
 }

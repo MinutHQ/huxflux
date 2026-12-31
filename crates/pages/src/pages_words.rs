@@ -36,7 +36,8 @@ A browser of your own, to test web pages. It has no logins. `localhost` is what 
   choose <number> <option>
   press <key>          such as Enter or Control+a
   wait <text>          until the page shows it, at most 20 seconds
-  screenshot
+  screenshot           for yourself
+  show <title>         a screenshot that the user can see and that counts for your task
   errors               the console and failed requests since the last time
   size <phone|tablet|desktop>
   back, reload, tabs, tab <name>
@@ -97,6 +98,7 @@ pub(crate) fn understood(words: &[String]) -> Result<Step> {
         ["tabs"] => Step::run("tabs", Vec::new()),
         ["tab", name] if is_plain(name, "") => Step::run("tab", vec![(*name).into()]),
         ["screenshot"] => Step::run("screenshot", Vec::new()),
+        ["show", title] if !title.trim().is_empty() => Step::run("show", vec![(*title).into()]),
         ["errors"] => Step::run("errors", Vec::new()),
         ["size", size] => {
             let (width, height) = match *size {
@@ -185,6 +187,8 @@ mod tests {
             &["size", "watch"],
             &["type", "e7", "two", "words"],
             &["allow", "70000"],
+            &["show"],
+            &["show", " "],
             &["eval", "1"],
         ] {
             assert_eq!(read(words).unwrap_err().code(), "browser_command", "{words:?}");

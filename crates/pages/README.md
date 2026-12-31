@@ -9,7 +9,7 @@ The browser that an agent tests web pages with, as planned in [009](../../plans/
 | `Pages::new` | The browser of one agent, and the `Session` that shows it to the user. It starts at the first command and ends when this is dropped, or after some time without a command. |
 | `Pages::check` | Whether it works on this machine, or else what the user can do |
 | `Pages::lead_to` | Makes `localhost` in pages what runs in the agent's own restricted process |
-| `Pages::call` | Carries out one command, and returns text or a picture |
+| `Pages::call` | Carries out one command, and returns text, a picture for the agent, or one that the user should be able to see later |
 | `Driver` | The program that controls the browser, as data: [`driver.json`](./src/driver.json) |
 | `Programs` | Where that program and the browser are, if the user said so |
 
@@ -56,7 +56,15 @@ The user can watch the browser and take it over from any client, through the hub
 - **After the user had control,** a command of the agent that would change something is refused once, because its numbers belong to the page from before. `look` and the like work, and say that the user was there.
 - **The agent's last action is shown without what it typed.**
 
-Not here yet: files, sound, and copying text out of the page.
+## Pictures that are kept
+
+`hux browser screenshot` is for the agent itself. `hux browser show <title>` saves the picture as an [artifact](../artifacts), which the user sees and which counts for the agent's [task](../tasks).
+
+- **What a user in control sees is never kept.** The agent waits meanwhile, and a picture that was being taken when the user came is thrown away.
+- **Afterwards, the agent has to look first.** Then it can show the page again, also with what the user left there, such as an account they signed in to. It is the agent's page again, like for every other command.
+- **The picture is never a file in the workspace.** It would be unsaved work there, and a check would fail.
+
+Not here yet: recordings, files, sound, and copying text out of the page. A recording would need `ffmpeg` on every machine, and would have to leave out the time in which a user has control.
 
 ## Tests
 

@@ -65,6 +65,11 @@ pub enum Part {
     Text(String),
     /// A PNG, in base64.
     Picture(String),
+    /// A PNG that the user should be able to see later, with its title.
+    Shown {
+        title: String,
+        picture: String,
+    },
 }
 
 /// Starts the browser at the first command. It ends when this is dropped.
@@ -156,13 +161,30 @@ impl Pages {
             self.session.runs();
         }
         self.session.agent_did(shown(name, &values));
-        let answers = act(&mut open, &self.place.driver, &self.session, name, &values).await?;
+        let command = if name == "show" { "screenshot" } else { name };
+        let answers = act(&mut open, &self.place.driver, &self.session, command, &values).await?;
         drop(open);
-        let mut parts = answered(name, part, &answers)?;
+        let mut parts = answered(command, part, &answers)?;
+        if name == "show" {
+            parts = self.kept(parts, values)?;
+        }
         if turn.was_used {
             parts.insert(0, Part::Text(WAS_USED.into()));
         }
         Ok(parts)
+    }
+
+    /// What a user in control sees is never kept, not even if they took it while the picture was taken.
+    fn kept(&self, parts: Vec<Part>, values: Vec<String>) -> Result<Vec<Part>> {
+        if self.session.is_held() {
+            let text = "The user is using the browser now, so nothing was kept. Try again later.";
+            return Err(Error::conflict("used_by_user", text));
+        }
+        let titled = parts.into_iter().zip(values).map(|(part, title)| match part {
+            Part::Picture(picture) => Part::Shown { title, picture },
+            other => other,
+        });
+        Ok(titled.collect())
     }
 
     fn allow(&self, port: u16) {

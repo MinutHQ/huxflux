@@ -4,7 +4,6 @@ use std::{collections::BTreeMap, path::PathBuf, pin::pin, sync::Arc};
 
 use huxflux_harness::{Harness, Message, Output, Session, Start, ToolServer, ToolsAs};
 use huxflux_kernel::{Error, Result};
-use huxflux_pages::Pages;
 use huxflux_protocol::{Limits, StartTurn};
 use huxflux_sandbox::Ready;
 use serde_json::Value;
@@ -15,7 +14,7 @@ use crate::{
     runner_files::files_folder,
     runner_hux::{BROWSER_HINT, HINT, Socket, takes_hint},
     runner_limits::{Spot, replaced},
-    runner_pages::pages,
+    runner_pages::{Browser, pages},
     runner_tools::tool_server,
     runner_usage::is_usage,
 };
@@ -51,9 +50,14 @@ impl Program {
             Ok(pages) => (pages.map(Arc::new), Vec::new()),
             Err(why) => (None, vec![format!("{} has no browser: {why}", harness.title)]),
         };
+        let browser = pages.clone().map(|pages| Browser {
+            pages,
+            shots: tools.shots.clone(),
+            workspace: start.workspace,
+        });
         // Whether the program can use MCP is only known once it runs, and its environment can't change then.
         let mut commands = (server.is_some() || pages.is_some())
-            .then(|| open_socket(tools, server.clone(), pages.clone(), &mut harness));
+            .then(|| open_socket(tools, server.clone(), browser, &mut harness));
         if harness.tools == ToolsAs::Commands {
             server = None;
         }
@@ -153,9 +157,9 @@ impl Program {
 fn open_socket(
     tools: &Tools,
     server: Option<ToolServer>,
-    pages: Option<Arc<Pages>>,
+    browser: Option<Browser>,
     harness: &mut Harness,
 ) -> std::result::Result<Socket, String> {
     let hux = tools.setup.hux.as_ref().ok_or("`hux` is missing on this machine.")?;
-    Socket::open(&tools.setup.home, hux, server, pages, harness).map_err(|error| error.to_string())
+    Socket::open(&tools.setup.home, hux, server, browser, harness).map_err(|error| error.to_string())
 }

@@ -257,3 +257,23 @@ async fn what_the_user_opened_ends_with_the_agents_program() {
         async { while tokio::io::AsyncReadExt::read(&mut stream, &mut [0; 1024]).await.unwrap() > 0 {} };
     timeout(Duration::from_secs(5), ended).await.expect("the browser is gone");
 }
+
+#[tokio::test]
+#[ignore = "needs a browser"]
+async fn what_a_user_in_control_sees_is_never_kept() {
+    let (_site, world) = signing_in().await;
+    let parts = world.parts("show \"The form\"").await.unwrap();
+    let [Part::Shown { title, picture }] = parts.as_slice() else { panic!("{parts:?}") };
+    assert!(title == "The form" && picture.starts_with("iVBOR"), "{title}");
+
+    // They take it while the picture is taken.
+    let taken = async { world.screens.take(world.place).unwrap() };
+    let (shown, ()) = tokio::join!(world.parts("show Late"), taken);
+    let refused = shown.unwrap_err();
+    assert!(refused.contains("nothing was kept"), "{refused}");
+    world.screens.leave(world.place);
+    // Nor what they left there, before the agent has looked at it.
+    let refused = world.parts("show Early").await.unwrap_err();
+    assert!(refused.contains("not done"), "{refused}");
+    world.parts("show Now").await.unwrap();
+}

@@ -28,6 +28,7 @@ use crate::{
     runner_files::{FileServer, share},
     runner_harnesses::AddedHarnesses,
     runner_hux::{Hux, prepare},
+    runner_shots::Shots,
     runner_systems::built_in,
     runner_terminals::Terminals,
     runner_work::Work,
@@ -125,6 +126,7 @@ pub(crate) struct Tools {
     pub(crate) harnesses: AddedHarnesses,
     /// The browsers of agents, as clients see them.
     pub(crate) screens: huxflux_live::Screens,
+    pub(crate) shots: Shots,
     /// Commands whose result is not saved yet.
     working_on: Mutex<HashSet<CommandId>>,
 }
@@ -198,6 +200,7 @@ impl Runner {
             systems: built_in(),
             harnesses,
             screens: huxflux_live::Screens::default(),
+            shots: Shots::default(),
             working_on: Mutex::default(),
         });
         let runner = Self {

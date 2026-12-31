@@ -177,3 +177,32 @@ async fn the_user_takes_over_from_a_phone_and_what_they_type_is_kept_nowhere() {
     let found = files_with(computer.home.path(), "battery-staple").await;
     assert!(found.iter().all(own), "{found:?}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a browser"]
+async fn a_picture_of_the_page_counts_for_a_task() {
+    let computer = Computer::with("reads-prose").await;
+    let _hub = computer.command(&["start"]).stdout(Stdio::null()).spawn().unwrap();
+    let client = computer.client().await;
+    let machine = machine(&client).await;
+    let access = json!({ "isolation": "restricted", "browser": true });
+    client.post("/v1/access", &json!({ "scope": "default", "access": access })).await;
+    let page = SIGN_IN.replace(
+        "say the end",
+        "shell hux browser show 'The form'\nshell ls -a | tail -n +3 | xargs echo In here:",
+    );
+    let gate = json!({ "kind": "artifact", "name": "demo", "artifact_kind": "image" });
+    let finished = r#"tool save_task {"state":"finished"}"#;
+    let new = json!({ "title": "Show it", "text": format!("{page}\n{finished}"), "gates": [gate] });
+    let task = client.post("/v1/tasks", &new).await["id"].as_str().unwrap().to_owned();
+    let to = json!({ "to": "new", "harness": "fake", "machine": machine });
+    let agent = client.post(&format!("/v1/tasks/{task}/assign"), &to).await["id"].clone();
+    let task = until(&client, &format!("/v1/tasks/{task}"), |task| task["state"] == "done").await;
+    let said = transcript(&client, agent.as_str().unwrap()).await;
+    let [shown] = task["check"]["artifacts"].as_array().unwrap().as_slice() else {
+        panic!("{task} {said:?}")
+    };
+    assert_eq!((&shown["title"], &shown["artifact_kind"]), (&json!("The form"), &json!("image")));
+    assert!(said.iter().any(|(_, text)| text.contains("Published as artifact 1")), "{said:?}");
+    assert!(said.iter().any(|(_, text)| text.contains("In here: site\n")), "no new file: {said:?}");
+}

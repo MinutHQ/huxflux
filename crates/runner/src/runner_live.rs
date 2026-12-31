@@ -16,6 +16,7 @@ use crate::{
     runner_browse::{find, list, read},
     runner_collect::collect,
     runner_commands::{Runner, failure},
+    runner_shots::send,
     runner_terminal::Job,
 };
 
@@ -48,6 +49,9 @@ impl Runner {
             }
             COLLECT_FILES => {
                 let wanted: CollectFiles = content(kind, data)?;
+                if let Some(picture) = self.tools.shots.find(&wanted)? {
+                    return answer(send(&self.tools.setup, picture).await?);
+                }
                 let top = self.folder(wanted.workspace).await?;
                 answer(collect(&self.tools.setup, top, wanted).await?)
             }

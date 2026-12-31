@@ -24,6 +24,7 @@ mod runner_pages;
 mod runner_program;
 mod runner_published;
 mod runner_saves;
+mod runner_shots;
 mod runner_store;
 mod runner_systems;
 mod runner_terminal;

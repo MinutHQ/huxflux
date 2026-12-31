@@ -61,6 +61,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Files are shown only from inside the workspace,** also through links. Nothing is opened that can block, such as a pipe.
 - **A terminal stays when the hub is away.** The last 1 MiB of its output is kept in memory, so an app that comes back continues where it was. There are at most 10 for a workspace and 50 in all.
 - **A browser is a tool that the machine offers itself.** Its calls never reach the hub. Without the user's choice, nothing about it is told to the agent, so it costs nothing. If it doesn't work here, the user is told why and the agent works without it. See [pages](../pages).
+- **A picture that an agent wants to show** goes to the hub with the tool `publish_artifact`, as if the agent had called it, so the hub's rules and settings decide. The runner only keeps it in memory until the hub has fetched it.
 - **Clients hear when a browser opens and closes,** also if this runner stopped in between: it says so when it starts again.
 - **Pictures of a browser are sent last,** after answers and events, so watching never holds up the work of agents. See [live](../live).
 - **A terminal has the limits of the agent,** unless the user chose otherwise for that one. If they don't work here, it doesn't open. It keeps the ones it was opened with when the user changes the agent's.

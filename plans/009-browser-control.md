@@ -1,6 +1,6 @@
 # Browser control
 
-Agents open pages, click, type and look, so that they can test what they build. Agreed on 2026-12-30. Step 1 is built, on Linux, and the server's part of step 2.
+Agents open pages, click, type and look, so that they can test what they build. Agreed on 2026-12-30. Steps 1 and 3 are built, on Linux, and the server's part of step 2.
 
 ## Two browsers
 
@@ -95,7 +95,8 @@ One tool, as `hux browser …`, also for harnesses that have their other tools o
 | `tabs`, `tab`, `accept`, `dismiss` | Tabs and dialogs |
 | `allow` | Lets pages reach one more port of `localhost`, for a worker without limits |
 | `wait` | For a text, an address or the end of loading |
-| `screenshot` | A picture, only when asked for. Saving it as an artifact comes with step 3 |
+| `screenshot` | A picture for the agent, only when asked for |
+| `show` | A picture that is saved as an artifact, for the user and as evidence for the task |
 | `errors` | The console and failed requests since the last time |
 | `size` | The size of a phone, tablet or desktop |
 
@@ -117,10 +118,12 @@ One tool, as `hux browser …`, also for harnesses that have their other tools o
 
 1. Commands, screenshots and errors on the machine's browser.
 2. The live picture and taking over, in the desktop and phone apps.
-3. Screenshots and recordings as evidence for a task. Needs [artifacts](./005-artifacts.md).
+3. Screenshots as evidence for a task, saved as [artifacts](./005-artifacts.md).
 4. The user's browser.
 
 For step 2, the server's part is built: [workbench](../crates/workbench/README.md#the-browser-of-the-agent) has the API, and the apps need the panel. The browser in Docker sandboxes is not: [sandbox](../crates/sandbox/README.md#browsers) says why.
+
+For step 3, recordings are left out. The driver needs `ffmpeg` for them, which the user would have to install, and a recording would have to stop while the user has control. A few pictures show most of what a recording would.
 
 ## Tests
 

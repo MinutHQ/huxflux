@@ -1,5 +1,8 @@
 //! Gives an agent a browser on this machine, if the user turned it on. The hub has no part in what happens there.
 
+use std::sync::Arc;
+
+use base64::{Engine, prelude::BASE64_STANDARD};
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_live::Screens;
 use huxflux_pages::{Driver, Pages, Part, Place};
@@ -12,6 +15,7 @@ use crate::{
     runner_buffer::{Buffer, Write},
     runner_commands::Tools,
     runner_limits::hub_of,
+    runner_shots::Shots,
 };
 
 pub(crate) const BROWSER: &str = "browser";
@@ -62,6 +66,14 @@ async fn tell(buffer: Buffer, screens: Screens, workspace: WorkspaceId, mut chan
     }
 }
 
+/// The browser of one agent, and how its pictures get to the hub.
+#[derive(Clone)]
+pub(crate) struct Browser {
+    pub(crate) pages: Arc<Pages>,
+    pub(crate) shots: Shots,
+    pub(crate) workspace: WorkspaceId,
+}
+
 /// As the hub describes its tools.
 pub(crate) fn described() -> Value {
     json!({
@@ -76,18 +88,36 @@ pub(crate) fn described() -> Value {
 }
 
 /// The result of a call, as the hub gives them.
-pub(crate) async fn called(pages: &Pages, arguments: Option<&Value>) -> Value {
+pub(crate) enum Called {
+    Answered(Value),
+    /// The hub has to keep this PNG as an artifact.
+    Shown {
+        title: String,
+        picture: Vec<u8>,
+    },
+}
+
+pub(crate) async fn called(pages: &Pages, arguments: Option<&Value>) -> Called {
     let words = arguments.and_then(|arguments| arguments.get("words")).and_then(Value::as_array);
     let words = words.into_iter().flatten().filter_map(Value::as_str).map(Into::into);
     let text = |text: &str| json!({ "type": "text", "text": text });
-    match pages.call(&words.collect::<Vec<_>>()).await {
-        Ok(parts) => {
-            let parts = parts.iter().map(|part| match part {
-                Part::Text(content) => text(content),
-                Part::Picture(data) => json!({ "type": "image", "data": data, "mimeType": "image/png" }),
-            });
-            json!({ "content": parts.collect::<Vec<_>>() })
-        }
-        Err(error) => json!({ "content": [text(error.message())], "isError": true }),
+    let failed = |why: &str| Called::Answered(json!({ "content": [text(why)], "isError": true }));
+    let parts = match pages.call(&words.collect::<Vec<_>>()).await {
+        Ok(parts) => parts,
+        Err(error) => return failed(error.message()),
+    };
+    let mut content = Vec::new();
+    for part in parts {
+        content.push(match part {
+            Part::Text(content) => text(&content),
+            Part::Picture(data) => json!({ "type": "image", "data": data, "mimeType": "image/png" }),
+            Part::Shown { title, picture } => {
+                return match BASE64_STANDARD.decode(picture) {
+                    Ok(picture) => Called::Shown { title, picture },
+                    Err(_) => failed("The browser gave no picture."),
+                };
+            }
+        });
     }
+    Called::Answered(json!({ "content": content }))
 }

@@ -12,7 +12,7 @@ An artifact is **something an agent makes for people to look at, use or review**
 | **Kind** | What it is and how it is shown, such as `markdown` or `acme.molecule` |
 | **Version** | One saved, unchangeable set of files. Only stored artifacts have them. |
 | **Live session** | A running thing on a machine that people watch and control. It has no versions. |
-| **Capture** | A screenshot or recording of a live session, saved as a stored artifact |
+| **Capture** | A screenshot of a live session, saved as a stored artifact. Recordings come later |
 | **Comment** | Feedback on a version, optionally attached to a place in it |
 
 **Stored and live are the only two forms.** Every kind is one of them:
@@ -39,7 +39,7 @@ publish_artifact(kind, title, files, id?, base_version?)   new, or a new version
 read_artifact(id?, version?)                               one artifact, or a list without an ID
 ```
 
-Where a live kind works, there are also `open_artifact` (start or join a session) and `capture_artifact` (screenshot or recording).
+Where a live kind works, there are also `open_artifact` (start or join a session) and `capture_artifact` (screenshot or recording). For the browser of the agent, this is built as `hux browser show`.
 
 - **A new version names the one it is based on,** and is refused if someone published in between.
 - **Files are passed by path,** so a large page or model doesn't use up the agent's context.

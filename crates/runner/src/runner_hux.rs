@@ -57,7 +57,6 @@ pub(crate) use unix::{Socket, prepare};
 mod unix {
     use std::{os::unix::fs::DirBuilderExt, sync::Arc, time::Duration};
 
-    use huxflux_pages::Pages;
     use reqwest::header::CONTENT_TYPE;
     use serde_json::{Value, json};
     use tempfile::TempPath;
@@ -69,7 +68,7 @@ mod unix {
     };
 
     use super::{Client, Harness, Hux, Path, Result, ToolServer, folder, io, sockets, tell};
-    use crate::runner_pages::{BROWSER, called, described};
+    use crate::runner_pages::{BROWSER, Browser, Called, called, described};
 
     const AT_ONCE: usize = 16;
     /// The hub accepts no more than this either.
@@ -104,12 +103,12 @@ mod unix {
     }
 
     impl Socket {
-        /// At least one of `hub` and `pages` is there, or it has nothing to offer.
+        /// At least one of `hub` and `browser` is there, or it has nothing to offer.
         pub(crate) fn open(
             home: &Path,
             hux: &Hux,
             hub: Option<ToolServer>,
-            pages: Option<Arc<Pages>>,
+            browser: Option<Browser>,
             harness: &mut Harness,
         ) -> Result<Self> {
             let file = tempfile::Builder::new()
@@ -117,7 +116,7 @@ mod unix {
                 .make_in(sockets(home), |path| UnixListener::bind(path))?;
             let (listener, path) = file.into_parts();
             tell(harness, home, &path)?;
-            let relay = Relay { http: hux.http.clone(), hub, pages };
+            let relay = Relay { http: hux.http.clone(), hub, browser };
             Ok(Self { server: tokio::spawn(serve(listener, Arc::new(relay))), _path: path })
         }
     }
@@ -139,7 +138,7 @@ mod unix {
     struct Relay {
         http: Client,
         hub: Option<ToolServer>,
-        pages: Option<Arc<Pages>>,
+        browser: Option<Browser>,
     }
 
     impl Relay {
@@ -160,11 +159,14 @@ mod unix {
 
         /// This machine offers one tool itself, whose calls never reach the hub.
         async fn call(&self, request: Vec<u8>) -> std::result::Result<Value, &'static str> {
-            let Some(pages) = &self.pages else { return self.pass_on(request).await };
+            let Some(browser) = &self.browser else { return self.pass_on(request).await };
             let asked: Value = serde_json::from_slice(&request).map_err(|_| "This is no call.")?;
             let text = |at: &str| asked.pointer(at).and_then(Value::as_str);
             if text("/params/name") == Some(BROWSER) {
-                return Ok(json!({ "result": called(pages, asked.pointer("/params/arguments")).await }));
+                return match called(&browser.pages, asked.pointer("/params/arguments")).await {
+                    Called::Answered(result) => Ok(json!({ "result": result })),
+                    Called::Shown { title, picture } => self.keep(browser, &title, picture).await,
+                };
             }
             if text("/method") != Some("tools/list") {
                 return self.pass_on(request).await;
@@ -177,6 +179,26 @@ mod unix {
                 tools.push(described());
             }
             Ok(listed)
+        }
+
+        /// Asks the hub as the agent would, so the same rules apply, and it counts for the agent's task.
+        async fn keep(
+            &self,
+            browser: &Browser,
+            title: &str,
+            picture: Vec<u8>,
+        ) -> std::result::Result<Value, &'static str> {
+            if self.hub.is_none() {
+                return Err("Nothing was kept, because the tools of the hub are turned off for you.");
+            }
+            let shot = browser.shots.hold(browser.workspace, picture);
+            let arguments = json!({
+                "files": [shot.path], "kind": "image", "title": title,
+                "text": format!("A screenshot of the agent's browser: {title}"),
+            });
+            let params = json!({ "name": "publish_artifact", "arguments": arguments });
+            let request = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params });
+            self.pass_on(request.to_string().into_bytes()).await
         }
 
         /// The hub decides whether this agent may do it. Its refusals have the same form as errors of MCP.
@@ -215,7 +237,7 @@ mod other {
             home: &Path,
             _: &Hux,
             _: Option<ToolServer>,
-            _: Option<std::sync::Arc<huxflux_pages::Pages>>,
+            _: Option<crate::runner_pages::Browser>,
             harness: &mut Harness,
         ) -> Result<Self> {
             tell(harness, home, home)?;

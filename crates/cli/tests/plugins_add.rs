@@ -67,7 +67,7 @@ fn write_plugin(folder: &Path) {
         notifications.fields = ["topic"]
 
         [code_host]
-        domain = "code.example.com"
+        address = "https://code.example.com"
         name = "Code"
         pull = "merge request"
         pull_path = "/{{repository}}/-/pulls/{{number}}"

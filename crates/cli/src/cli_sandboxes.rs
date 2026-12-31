@@ -46,6 +46,7 @@ impl Exits for Ways {
             harness: self.harnesses.clone(),
             hub: Some((self.hub.ip().to_string(), self.hub.port())),
             credentials,
+            named: Vec::new(),
             localhost: None,
         };
         let command = [

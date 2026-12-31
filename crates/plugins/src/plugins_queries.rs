@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use huxflux_kernel::Result;
+use huxflux_protocol::Host;
 use rusqlite::Connection;
 
 use crate::{
@@ -17,6 +18,8 @@ pub(crate) struct Runnable {
     pub(crate) revision: u64,
     pub(crate) copy: PluginCopy,
     pub(crate) secrets: BTreeMap<String, String>,
+    /// The place of a code host that the user named. It can be in their own network.
+    pub(crate) named: Option<Host>,
 }
 
 pub fn plugins(connection: &Connection) -> Result<Vec<Plugin>> {
@@ -37,14 +40,16 @@ pub(crate) fn runnable(connection: &Connection) -> Result<Vec<Runnable>> {
     let mut found = Vec::new();
     for record in plugins_store::plugins(connection)? {
         let mut secrets = plugins_store::secrets(connection, &record.id)?;
-        let names: Vec<_> = secrets.keys().cloned().collect();
-        if !record.is_on || !record.missing(&names).is_empty() {
+        let given: Vec<_> = secrets.keys().cloned().collect();
+        if !record.is_on || !record.missing(&given).is_empty() {
             continue;
         }
-        let Some(copy) = record.current.filter(|copy| copy.manifest.server.is_some()) else { continue };
+        let Some(copy) = record.approved().filter(|copy| copy.manifest.server.is_some()) else { continue };
         // One from an earlier version is kept, but not given to this one.
         secrets.retain(|name, _| copy.manifest.permissions.secrets.contains(name));
-        found.push(Runnable { id: record.id, revision: record.revision, copy, secrets });
+        let host = copy.manifest.code_host.as_ref().map(|entry| &entry.address);
+        let named = host.filter(|host| record.address.as_ref() == Some(host)).map(|host| host.host().clone());
+        found.push(Runnable { id: record.id, revision: record.revision, copy, secrets, named });
     }
     Ok(found)
 }
@@ -52,7 +57,7 @@ pub(crate) fn runnable(connection: &Connection) -> Result<Vec<Runnable>> {
 /// What the plugins that are on add, whether their programs run at this moment or not.
 pub fn plugins_on(connection: &Connection) -> Result<Vec<Manifest>> {
     let on = plugins_store::plugins(connection)?.into_iter().filter(|record| record.is_on);
-    Ok(on.filter_map(|record| record.current).map(|copy| copy.manifest).collect())
+    Ok(on.filter_map(|record| record.approved()).map(|copy| copy.manifest).collect())
 }
 
 /// Those that kept failing: ID, name and why.

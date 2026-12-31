@@ -17,6 +17,7 @@ pub use hub_api::openapi;
 pub use hub_code_hosts::built_in_code_hosts;
 pub use hub_deciders::built_in_deciders;
 pub use hub_home::local_token_file;
+pub use hub_plugin_host::PluginHost;
 pub use hub_process::{Hub, Settings};
 pub use hub_trackers::built_in_trackers;
 pub use hub_ways::built_in_ways;

@@ -11,11 +11,12 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use url::Url;
 
-use crate::hub_code_hosts::published_to;
+use crate::hub_code_hosts::{published_to, repository_at};
 
 const PATIENCE: Duration = Duration::from_mins(1);
 
-pub(crate) struct PluginHost {
+/// The code host that a plugin adds.
+pub struct PluginHost {
     id: PluginId,
     about: CodeHostEntry,
     plugins: Plugins,
@@ -29,7 +30,8 @@ struct Said {
 }
 
 impl PluginHost {
-    pub(crate) fn new(manifest: &Manifest, plugins: &Plugins) -> Option<Self> {
+    /// `None` if it adds none.
+    pub fn new(manifest: &Manifest, plugins: &Plugins) -> Option<Self> {
         let about = manifest.code_host.clone()?;
         Some(Self { id: manifest.id.clone(), about, plugins: plugins.clone() })
     }
@@ -97,14 +99,23 @@ fn is_repository(name: &str) -> bool {
     name.contains('/') && name.split('/').all(is_part)
 }
 
+/// Work can be published to the same address as the host's pages, or by SSH, which has a port of its own and no path.
+fn recognise(about: &CodeHostEntry, address: &str) -> Option<String> {
+    let web = Url::parse(address.trim()).ok().filter(|url| matches!(url.scheme(), "http" | "https"));
+    let repository = if let Some(url) = web {
+        repository_at(about.address.path_of(&url)?).to_owned()
+    } else {
+        let (name, repository) = published_to(address)?;
+        (name == about.address.name()).then_some(repository)?
+    };
+    is_repository(&repository).then_some(repository)
+}
+
 fn recognise_pull(about: &CodeHostEntry, address: &str) -> Option<(String, u64)> {
     let url = Url::parse(address.trim()).ok()?;
-    if !matches!(url.scheme(), "http" | "https") || url.host_str()? != about.domain {
-        return None;
-    }
     let (before, rest) = about.pull_path.split_once("{repository}")?;
     let (between, _) = rest.split_once("{number}")?;
-    let (repository, rest) = url.path().strip_prefix(before)?.split_once(between)?;
+    let (repository, rest) = about.address.path_of(&url)?.strip_prefix(before)?.split_once(between)?;
     let (number, _) = rest.split_once('/').unwrap_or((rest, ""));
     is_repository(repository).then_some((repository.into(), number.parse().ok()?))
 }
@@ -112,20 +123,23 @@ fn recognise_pull(about: &CodeHostEntry, address: &str) -> Option<(String, u64)>
 #[async_trait::async_trait]
 impl CodeHost for PluginHost {
     fn describe(&self) -> Description {
-        let CodeHostEntry { domain, name, pull, can_open, has_drafts, .. } = self.about.clone();
+        let CodeHostEntry { address, name, pull, can_open, has_drafts, .. } = self.about.clone();
         let capabilities =
             [(can_open, HostCapability::Open), (can_open && has_drafts, HostCapability::Draft)];
         let capabilities = capabilities.into_iter().filter(|(can, _)| *can).map(|(_, what)| what).collect();
-        Description { id: domain, name, pull, capabilities }
+        Description { id: address.id(), name, pull, capabilities }
     }
 
     fn recognise(&self, address: &str) -> Option<String> {
-        let (host, repository) = published_to(address)?;
-        (host == self.about.domain && is_repository(&repository)).then_some(repository)
+        recognise(&self.about, address)
     }
 
     fn recognise_pull(&self, address: &str) -> Option<(String, u64)> {
         recognise_pull(&self.about, address)
+    }
+
+    fn details_at_once(&self) -> usize {
+        self.about.details_at_once
     }
 
     fn limit_of(&self, _: Request) -> &'static str {
@@ -162,12 +176,14 @@ mod tests {
 
     fn about(pull_path: &str) -> CodeHostEntry {
         CodeHostEntry {
-            domain: "code.example.com".into(),
+            address: "https://code.example.com".parse().unwrap(),
+            self_hosted: true,
             name: "Code".into(),
             pull: "merge request".into(),
             pull_path: pull_path.into(),
             can_open: true,
             has_drafts: false,
+            details_at_once: 20,
         }
     }
 
@@ -188,6 +204,31 @@ mod tests {
         ] {
             assert_eq!(page(address), None, "{address}");
         }
+    }
+
+    #[test]
+    fn work_is_found_in_a_code_host_of_the_users_own() {
+        let mut about = about("/{repository}/-/merge_requests/{number}");
+        about.address = "https://code.my.lan:8443/git".parse().unwrap();
+        for address in [
+            "https://code.my.lan:8443/git/group/part/app.git",
+            "https://me:secret@code.my.lan:8443/git/group/part/app",
+            "git@code.my.lan:group/part/app.git",
+            "ssh://git@code.my.lan:2222/group/part/app.git",
+        ] {
+            assert_eq!(recognise(&about, address).as_deref(), Some("group/part/app"), "{address}");
+        }
+        for address in [
+            "https://code.my.lan/group/app",
+            "https://code.my.lan:8443/group/app",
+            "https://code.my.lan:8443/git/app",
+            "git@other.my.lan:group/app.git",
+            "ssh://git@code.my.lan/group/../app",
+        ] {
+            assert_eq!(recognise(&about, address), None, "{address}");
+        }
+        let page = "https://code.my.lan:8443/git/group/app/-/merge_requests/3";
+        assert_eq!(recognise_pull(&about, page), Some(("group/app".into(), 3)));
     }
 
     #[test]

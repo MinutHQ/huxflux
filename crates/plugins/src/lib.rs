@@ -9,6 +9,7 @@ mod commands {
     pub(crate) mod report_run;
 }
 mod plugins_check;
+mod plugins_code_host;
 mod plugins_connection;
 mod plugins_crashes;
 mod plugins_http;
@@ -27,18 +28,26 @@ pub use commands::{
     decline_plugin::decline_plugin, remove_plugin::remove_plugin,
 };
 pub use plugins_check::{Check, check_plugin};
+pub use plugins_code_host::{CodeHostEntry, HostAddress};
 pub use plugins_connection::Fault;
 pub use plugins_http::routes;
 pub use plugins_id::PluginId;
-pub use plugins_manifest::{CodeHostEntry, Manifest, Notifications, PROTOCOL, Permissions, Server};
+pub use plugins_manifest::{Manifest, Notifications, PROTOCOL, Permissions, Server};
 pub use plugins_model::{AddPlugin, Approval, Plugin, PluginAbout, PluginChange, PluginCopy, PluginTool};
 pub use plugins_process::{Limited, Limits, NoLimits, Start, Timing};
 pub use plugins_queries::{plugin, plugins, plugins_on, turned_off};
 pub use plugins_reactions::TOPIC;
 pub use plugins_running::{Copied, Plugins, PluginsService};
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "plugins",
-    version: 1,
-    sql: include_str!("../migrations/0001_plugins.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "plugins",
+        version: 1,
+        sql: include_str!("../migrations/0001_plugins.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "plugins",
+        version: 2,
+        sql: include_str!("../migrations/0002_code_host.sql"),
+    },
+];

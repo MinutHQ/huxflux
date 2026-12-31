@@ -30,7 +30,7 @@ async fn the_user_chooses_who_gets_its_tools() {
 #[tokio::test]
 async fn two_plugins_can_not_do_the_same() {
     let hub = hub();
-    let host = "[code_host]\ndomain = \"code.example.com\"\nname = \"Code\"\npull = \"change\"\n\
+    let host = "[code_host]\naddress = \"https://code.example.com\"\nname = \"Code\"\npull = \"change\"\n\
                 pull_path = \"/{repository}/{number}\"";
     for name in ["a", "b"] {
         let manifest = format!("{}{host}", about(name, "", &[], ""));

@@ -10,7 +10,7 @@ use crate::{
 };
 
 const COLUMNS: &str = "SELECT id, origin, copy, manifest, waiting_origin, waiting_copy, waiting_manifest, is_on, \
-                       revision, is_running, leaders_only, project, problem FROM plugins";
+                       revision, is_running, leaders_only, project, problem, address FROM plugins";
 
 fn broken(error: impl std::fmt::Display) -> rusqlite::Error {
     let error = std::io::Error::other(error.to_string());
@@ -24,7 +24,7 @@ fn copy(row: &Row<'_>, columns: [&str; 3]) -> rusqlite::Result<Option<PluginCopy
 }
 
 fn record(row: &Row<'_>) -> rusqlite::Result<Record> {
-    let project: Option<String> = row.get("project")?;
+    let (project, address): (Option<String>, Option<String>) = (row.get("project")?, row.get("address")?);
     Ok(Record {
         id: row.get::<_, String>("id")?.parse().map_err(broken)?,
         current: copy(row, ["origin", "copy", "manifest"])?,
@@ -37,6 +37,7 @@ fn record(row: &Row<'_>) -> rusqlite::Result<Record> {
             project: project.map(|project| project.parse()).transpose().map_err(broken)?,
         },
         problem: row.get("problem")?,
+        address: address.map(|address| address.parse()).transpose().map_err(broken)?,
     })
 }
 
@@ -59,13 +60,14 @@ pub(crate) fn save(connection: &Connection, plugin: &Record) -> Result<()> {
     let [waiting_origin, waiting_copy, waiting_manifest] = parts(&plugin.waiting)?;
     connection.execute(
         "INSERT INTO plugins (id, origin, copy, manifest, waiting_origin, waiting_copy, waiting_manifest, is_on,
-             revision, is_running, leaders_only, project, problem)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+             revision, is_running, leaders_only, project, problem, address)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
          ON CONFLICT (id) DO UPDATE SET origin = excluded.origin, copy = excluded.copy,
              manifest = excluded.manifest, waiting_origin = excluded.waiting_origin, waiting_copy = excluded.waiting_copy,
              waiting_manifest = excluded.waiting_manifest, is_on = excluded.is_on, revision = excluded.revision,
              is_running = excluded.is_running, leaders_only = excluded.leaders_only,
-             project = excluded.project, problem = excluded.problem",
+             project = excluded.project, problem = excluded.problem,
+             address = excluded.address",
         params![
             plugin.id.as_str(),
             origin,
@@ -80,6 +82,7 @@ pub(crate) fn save(connection: &Connection, plugin: &Record) -> Result<()> {
             plugin.audience.leaders_only,
             plugin.audience.project.map(|project| project.to_string()),
             plugin.problem,
+            plugin.address.as_ref().map(ToString::to_string),
         ],
     )?;
     Ok(())
@@ -99,6 +102,11 @@ pub(crate) fn secrets(connection: &Connection, id: &PluginId) -> Result<BTreeMap
     let mut query = connection.prepare_cached("SELECT name, value FROM plugins_secrets WHERE plugin = ?1")?;
     let found = query.query_map([id.as_str()], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(found.collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn forget_secrets(connection: &Connection, id: &PluginId) -> Result<()> {
+    connection.execute("DELETE FROM plugins_secrets WHERE plugin = ?1", [id.as_str()])?;
+    Ok(())
 }
 
 pub(crate) fn save_secret(

@@ -1,6 +1,6 @@
 //! `plugin.toml`: what a plugin is, what it adds and what it needs for that. Pure.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use huxflux_kernel::{Error, Result, check_name};
 use huxflux_protocol::Host;
@@ -8,7 +8,10 @@ use huxflux_tools::AddedTool;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::plugins_id::PluginId;
+use crate::{
+    plugins_code_host::{CodeHostEntry, HostAddress},
+    plugins_id::PluginId,
+};
 
 /// The version of the protocol between the hub and plugins.
 pub const PROTOCOL: u32 = 1;
@@ -17,6 +20,7 @@ const MAX_TOOLS: usize = 20;
 /// Of all its tools together. Every conversation that has them pays for this.
 const MAX_TOOL_TEXT: usize = 12_000;
 const MAX_VERSION: usize = 40;
+const MAX_HELP: usize = 500;
 /// A token is about four characters.
 const TOKEN: usize = 4;
 /// What an entry for a coding agent may say. The machine that uses it checks the rest.
@@ -49,6 +53,9 @@ pub struct Manifest {
     pub server: Option<Server>,
     #[serde(default)]
     pub permissions: Permissions,
+    /// How the user gets each secret. `{address}` stands for that of the code host.
+    #[serde(default)]
+    pub about_secrets: BTreeMap<String, String>,
     #[serde(default)]
     pub tools: Vec<AddedTool>,
     /// It can send notifications.
@@ -86,22 +93,6 @@ pub struct Notifications {
     pub fields: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CodeHostEntry {
-    /// Its domain, such as `code.example.com`.
-    pub domain: String,
-    pub name: String,
-    /// The host's own word, such as "merge request".
-    pub pull: String,
-    /// The page of a pull request, such as `/{repository}/-/merge_requests/{number}`.
-    pub pull_path: String,
-    #[serde(default)]
-    pub can_open: bool,
-    #[serde(default)]
-    pub has_drafts: bool,
-}
-
 fn invalid(text: impl Into<String>) -> Error {
     Error::invalid("invalid_plugin", text)
 }
@@ -135,6 +126,14 @@ impl Manifest {
             None => {}
         }
         self.permissions.check()?;
+        let is_fine = |(name, text): (&String, &String)| {
+            self.permissions.secrets.contains(name) && text.chars().count() <= MAX_HELP
+        };
+        if !self.about_secrets.iter().all(is_fine) {
+            let text =
+                format!("[about_secrets] explains only its own secrets, in up to {MAX_HELP} characters.");
+            return Err(invalid(text));
+        }
         self.check_tools()?;
         self.check_harnesses()?;
         if self.notifications.as_ref().is_some_and(|entry| entry.fields.is_empty()) {
@@ -202,6 +201,23 @@ impl Manifest {
             || (self.code_host.is_some() && self.code_host != approved.code_host)
     }
 
+    /// As it is with the user's own code host. Without one, or if the plugin doesn't let the user choose, as it was.
+    pub(crate) fn at(mut self, address: Option<&HostAddress>) -> Self {
+        if let (Some(address), Some(entry)) = (address, &mut self.code_host)
+            && entry.self_hosted
+        {
+            entry.address = address.clone();
+        }
+        self
+    }
+
+    /// Where the user gets a secret.
+    pub(crate) fn help(&self) -> BTreeMap<String, String> {
+        let address = self.code_host.as_ref().map(|entry| entry.address.to_string()).unwrap_or_default();
+        let filled = |(name, text): (&String, &String)| (name.clone(), text.replace("{address}", &address));
+        self.about_secrets.iter().map(filled).collect()
+    }
+
     /// About what its tools add to every conversation that has them.
     pub(crate) fn about_tokens(&self) -> usize {
         self.tools.iter().map(|tool| tool.described().to_string().len()).sum::<usize>().div_ceil(TOKEN)
@@ -243,26 +259,6 @@ impl Permissions {
         let is_full = |folder: &String| folder.starts_with('/') || folder.starts_with("~/");
         if let Some(folder) = self.read.iter().chain(&self.change).find(|folder| !is_full(folder)) {
             return Err(invalid(format!("\"{folder}\" must be a full path, or start with ~/.")));
-        }
-        Ok(())
-    }
-}
-
-impl CodeHostEntry {
-    fn check(&self) -> Result<()> {
-        let domain: Host = self.domain.parse()?;
-        let place = |part| self.pull_path.find(part);
-        let has_both =
-            place("{repository}").is_some_and(|at| place("{number}").is_some_and(|other| at < other));
-        if domain.is_pattern()
-            || self.domain.contains(':')
-            || self.name.is_empty()
-            || self.pull.is_empty()
-            || !has_both
-        {
-            let text = "[code_host] needs one domain, a name, its word for a pull request, and the path of its \
-                        page with {repository} and then {number}.";
-            return Err(invalid(text));
         }
         Ok(())
     }
@@ -318,6 +314,7 @@ mod tests {
             ("[permissions]", "[permissions]\neverything = true"),
             ("[server]\n        command = [\"./notes\"]", ""),
             ("*.example.com", "https://example.com/"),
+            ("[[tools]]", "[about_secrets]\nOTHER_KEY = \"Ask Acme.\"\n[[tools]]"),
         ] {
             assert!(NOTES.contains(old), "{old}");
             assert_eq!(code(&NOTES.replace(old, new)), "invalid_plugin", "{new}");
@@ -364,7 +361,7 @@ mod tests {
             ("[[tools]]", "[[harnesses]]\nname=\"acme-my-notes\"\ntitle=\"A\"\nprogram=\"a\"\n[[tools]]"),
             (
                 "[[tools]]",
-                "[code_host]\ndomain=\"a.b\"\nname=\"A\"\npull=\"p\"\npull_path=\"/{repository}/{number}\"\n[[tools]]",
+                "[code_host]\naddress=\"https://a.b\"\nname=\"A\"\npull=\"p\"\npull_path=\"/{repository}/{number}\"\n[[tools]]",
             ),
         ] {
             assert!(asks(from, to), "{to}");

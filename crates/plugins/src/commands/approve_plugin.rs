@@ -13,7 +13,11 @@ use crate::{
 pub fn approve_plugin(tx: &mut Tx<'_>, caller: Caller, id: &PluginId, approval: &Approval) -> Result<()> {
     caller.require_user()?;
     let mut plugin = plugins_store::plugin(tx.connection(), id)?.ok_or_else(not_found)?;
+    let before = plugin.host();
     plugin.approve(&approval.copy)?;
+    if before.is_some() && before != plugin.host() {
+        plugins_store::forget_secrets(tx.connection(), id)?;
+    }
     plugin.audience = approval.audience.unwrap_or(plugin.audience);
     apply(tx, &plugin)
 }

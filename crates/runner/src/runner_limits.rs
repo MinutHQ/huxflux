@@ -121,6 +121,7 @@ impl Tools {
             harness: extra.hosts,
             hub: url.as_ref().and_then(place_of).or_else(|| hub_of(setup)),
             credentials: credentials(setup, &limits.credentials).await?,
+            named: Vec::new(),
             localhost: None,
         };
         let tools = match (&extra.tools, url) {

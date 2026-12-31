@@ -15,6 +15,11 @@ pub fn built_in_code_hosts() -> CodeHosts {
 /// The host and the repository that work was published to.
 pub(crate) fn published_to(address: &str) -> Option<(String, String)> {
     let (host, path) = split_address(address)?;
+    Some((host.to_ascii_lowercase(), repository_at(&path).into()))
+}
+
+/// The repository at the path of such an address.
+pub(crate) fn repository_at(path: &str) -> &str {
     let path = path.trim_matches('/');
-    Some((host.to_ascii_lowercase(), path.strip_suffix(".git").unwrap_or(path).into()))
+    path.strip_suffix(".git").unwrap_or(path)
 }

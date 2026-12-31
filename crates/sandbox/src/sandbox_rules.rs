@@ -15,6 +15,8 @@ const UNENCRYPTED: u16 = 80;
 pub struct Rules {
     /// What the user allows.
     pub network: Network,
+    /// Places that the user named one by one. A name may lead into their own network.
+    pub named: Vec<Host>,
     /// What the harness needs to work at all.
     pub harness: Vec<Host>,
     /// The hub's own address, which no list can open.
@@ -38,6 +40,9 @@ impl Rules {
     pub(crate) fn verdict(&self, name: &str, port: u16) -> Verdict {
         if self.is_hub(name, port) {
             return Verdict::Refused;
+        }
+        if self.named.iter().any(|host| host.allows(name, port)) {
+            return Verdict::Anywhere;
         }
         let listed = match &self.network {
             Network::Hosts(hosts) => hosts.as_slice(),
@@ -154,6 +159,18 @@ mod tests {
         assert_eq!(rules(Network::Nothing).verdict("example.com", 443), Verdict::Refused);
         assert_eq!(rules(Network::Nothing).verdict("api.harness.dev", 443), Verdict::Internet);
         assert_eq!(rules(Network::Everything).verdict("other.com", 22), Verdict::Internet);
+    }
+
+    #[test]
+    fn a_place_that_the_user_named_can_be_in_their_network() {
+        let named = vec!["code.example.com".parse().unwrap(), "me.example.com:4380".parse().unwrap()];
+        let rules = Rules { named, ..rules(Network::Nothing) };
+        let verdict = rules.verdict("code.example.com", 443);
+        assert!(rules.may_connect(verdict, "10.1.2.3".parse().unwrap(), 443));
+        assert!(!rules.may_connect(verdict, "169.254.169.254".parse().unwrap(), 443), "never the cloud's");
+        assert_eq!(rules.verdict("other.example.com", 443), Verdict::Refused);
+        let hub = rules.verdict("me.example.com", 4380);
+        assert!(!rules.may_connect(hub, "10.1.2.3".parse().unwrap(), 4380), "it can be the hub");
     }
 
     #[test]

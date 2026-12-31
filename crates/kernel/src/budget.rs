@@ -34,7 +34,9 @@ pub struct Limit {
 impl Limit {
     pub fn after(before: Option<Self>, used: Used, is_background: bool, now_ms: i64) -> Self {
         // Some hosts move the reset by a second between answers.
-        let same = before.filter(|limit| (limit.resets_at_ms - used.resets_at_ms).abs() < MINUTE_MS);
+        let same = before.filter(|limit| {
+            now_ms < limit.resets_at_ms && (limit.resets_at_ms - used.resets_at_ms).abs() < MINUTE_MS
+        });
         let cost = if is_background { used.cost } else { 0 };
         Self {
             size: used.size,
@@ -93,6 +95,15 @@ mod tests {
         assert_eq!((first.own, second.own), (2, 4));
         assert_eq!(Limit::after(Some(second), used(HOUR_MS), false, 3).own, 4);
         assert_eq!(Limit::after(Some(second), used(2 * HOUR_MS), true, 3).own, 2);
+    }
+
+    #[test]
+    fn a_limit_for_each_minute_starts_again_with_the_minute() {
+        let used = |resets_at_ms| Used { cost: 20, size: 100, remaining: 80, resets_at_ms };
+        let first = Limit::after(None, used(M), true, S);
+        assert_eq!(first.free_at_ms(2 * S), M);
+        // The next one can seem to be a bit shorter, because hosts round.
+        assert_eq!(Limit::after(Some(first), used(2 * M - S), true, M + S).own, 20);
     }
 
     #[test]

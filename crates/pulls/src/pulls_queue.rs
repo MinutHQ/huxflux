@@ -1,4 +1,4 @@
-//! One queue for each code host. It sends one request at a time, what the user waits for first.
+//! One queue for each code host. It asks one thing at a time, what the user waits for first.
 
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
@@ -24,8 +24,6 @@ use crate::{
     pulls_store::{self, Place},
 };
 
-/// How many pull requests are read together.
-const TOGETHER: usize = 20;
 /// Hosts end their own requests earlier. This only keeps a faulty one from stopping its queue.
 const LONGEST_REQUEST: Duration = Duration::from_mins(2);
 /// These events can mean that something is to be asked earlier than planned.
@@ -177,7 +175,7 @@ fn plan(connection: &Connection, host: &dyn CodeHost, now_ms: i64) -> Result<Res
             continue;
         }
         let together = wanted.iter().filter(|(other, ..)| other == repository);
-        let numbers = together.map(|(_, number, _)| *number).take(TOGETHER).collect();
+        let numbers = together.map(|(_, number, _)| *number).take(host.details_at_once()).collect();
         return Ok(Ok(Job { place, what: What::Details(numbers), is_asked: *is_asked }));
     }
     for place in pulls_store::places_to_read(connection, &id)? {

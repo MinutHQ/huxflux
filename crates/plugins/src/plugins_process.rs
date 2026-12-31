@@ -3,6 +3,7 @@
 use std::{any::Any, collections::BTreeMap, path::PathBuf, process::Stdio, sync::Arc, time::Duration};
 
 use huxflux_kernel::{Error, Result};
+use huxflux_protocol::Host;
 use serde_json::json;
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
@@ -12,6 +13,7 @@ use tokio::{
 };
 
 use crate::{
+    plugins_code_host::HostAddress,
     plugins_connection::{Connection, Fault},
     plugins_id::PluginId,
     plugins_manifest::{PROTOCOL, Permissions},
@@ -30,6 +32,10 @@ pub struct Start {
     pub data: PathBuf,
     pub command: Vec<String>,
     pub permissions: Permissions,
+    /// It can reach this too.
+    pub code_host: Option<HostAddress>,
+    /// A place that the user named, so it can be in their own network.
+    pub named: Option<Host>,
     pub environment: BTreeMap<String, String>,
 }
 
@@ -87,7 +93,9 @@ pub(crate) struct Process {
 impl Process {
     /// Returns once the plugin has said that it is ready. An error is for the user.
     pub(crate) async fn start(limits: &dyn Limits, start: Start, timing: Timing) -> Result<Self, String> {
-        let about = json!({ "protocol": PROTOCOL, "id": start.id, "data": start.data });
+        let code_host = start.code_host.as_ref().map(|address| json!({ "address": address }));
+        let about =
+            json!({ "protocol": PROTOCOL, "id": start.id, "data": start.data, "code_host": code_host });
         let (id, folder) = (start.id.clone(), start.folder.clone());
         let limited = limits.limit(start).await.map_err(|error| error.message().to_owned())?;
         let mut child = Command::new(&limited.program)

@@ -35,7 +35,11 @@ impl Limits for PluginLimits {
             |why: &str| Error::conflict("limits_unavailable", format!("It runs only with limits. {why}"));
         let tool = self.tool.as_ref().ok_or_else(|| refused("This computer has no way to limit it."))?;
         tool.check().await.map_err(|why| refused(&why))?;
-        let Start { folder, data, command, permissions, mut environment, .. } = start;
+        let Start { folder, data, command, permissions, code_host, named, mut environment, .. } = start;
+        let mut network = permissions.network;
+        network.extend(code_host.map(|address| address.host().clone()));
+        let names = ["localhost", "127.0.0.1", "::1"];
+        let uses_this_computer = network.iter().any(|host| names.contains(&host.name()));
         let (folder, data) = (fs::canonicalize(folder).await?, fs::canonicalize(data).await?);
         let mut places = Places { read: vec![folder.clone()], change: vec![data], ..Places::default() };
         for (texts, change) in [(&permissions.read, false), (&permissions.change, true)] {
@@ -70,7 +74,8 @@ impl Limits for PluginLimits {
             places,
             sockets: Vec::new(),
             rules: Rules {
-                network: Network::Hosts(permissions.network),
+                network: Network::Hosts(network),
+                named: named.into_iter().collect(),
                 hub: Some(self.hub.clone()),
                 ..Rules::default()
             },
@@ -81,7 +86,11 @@ impl Limits for PluginLimits {
         };
         let ready = tool.prepare(restricted).await?;
         let (program, arguments) = (ready.program.clone().into(), ready.arguments.clone());
-        let environment: BTreeMap<_, _> = ready.environment.clone();
+        let mut environment: BTreeMap<_, _> = ready.environment.clone();
+        if uses_this_computer {
+            // Inside, `localhost` is another place, so requests to this one have to go through the proxy too.
+            environment.retain(|name, _| !name.eq_ignore_ascii_case("no_proxy"));
+        }
         Ok(Limited { program, arguments, environment, keep: Box::new(ready) })
     }
 }

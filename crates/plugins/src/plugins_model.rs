@@ -6,7 +6,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::{plugins_id::PluginId, plugins_manifest::Manifest};
+use crate::{
+    plugins_code_host::{CodeHostEntry, HostAddress},
+    plugins_id::PluginId,
+    plugins_manifest::Manifest,
+};
 
 /// As saved.
 #[derive(Clone, Debug, PartialEq)]
@@ -19,6 +23,8 @@ pub(crate) struct Record {
     pub(crate) is_running: bool,
     pub(crate) audience: Audience,
     pub(crate) problem: Option<String>,
+    /// The user's own code host.
+    pub(crate) address: Option<HostAddress>,
 }
 
 /// One version of a plugin, copied into the hub's own folder. Later changes to the original don't reach it.
@@ -55,6 +61,10 @@ pub struct PluginChange {
     /// `true` also starts one again that is on.
     pub on: Option<bool>,
     pub audience: Option<Audience>,
+    /// Where the user's own code host is, such as `https://code.example.com`, if the plugin lets them choose. Keys for
+    /// the one before are deleted.
+    #[schema(value_type = Option<String>)]
+    pub address: Option<HostAddress>,
     /// By name. `null` deletes one.
     #[serde(default)]
     #[schema(value_type = BTreeMap<String, String>)]
@@ -97,6 +107,8 @@ pub struct PluginAbout {
     pub change: Vec<String>,
     /// Keys that it asks the user for.
     pub secrets: Vec<String>,
+    /// How the user gets them, by name. Show it as plain text.
+    pub about_secrets: BTreeMap<String, String>,
     pub tools: Vec<PluginTool>,
     /// About what its tools add to every conversation that has them.
     pub about_tokens: usize,
@@ -104,8 +116,17 @@ pub struct PluginAbout {
     pub notifications: Option<Vec<String>>,
     /// Coding agents. These run where agents run and with the same limits as others, not with those of the plugin.
     pub harnesses: Vec<Value>,
-    /// The domain of the code host that it adds.
-    pub code_host: Option<String>,
+    pub code_host: Option<PluginCodeHost>,
+}
+
+/// The code host that a plugin adds.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct PluginCodeHost {
+    pub name: String,
+    /// It gets the plugin's keys.
+    pub address: String,
+    /// The user can say where their own one is.
+    pub self_hosted: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
@@ -116,7 +137,15 @@ pub struct PluginTool {
 
 impl PluginAbout {
     fn new(PluginCopy { origin, copy, manifest }: PluginCopy) -> Self {
-        let about_tokens = manifest.about_tokens();
+        let (about_tokens, about_secrets) = (manifest.about_tokens(), manifest.help());
+        let own = manifest.code_host.as_ref().map(|entry| entry.address.host().clone());
+        let mut network = manifest.permissions.network;
+        network.extend(own.filter(|own| !network.contains(own)));
+        let code_host = |entry: CodeHostEntry| PluginCodeHost {
+            name: entry.name,
+            address: entry.address.to_string(),
+            self_hosted: entry.self_hosted,
+        };
         let tool =
             |tool: huxflux_tools::AddedTool| PluginTool { name: tool.name, description: tool.description };
         Self {
@@ -126,15 +155,16 @@ impl PluginAbout {
             description: manifest.description,
             version: manifest.version,
             command: manifest.server.map(|server| server.command).unwrap_or_default(),
-            network: manifest.permissions.network.into_iter().map(String::from).collect(),
+            network: network.into_iter().map(String::from).collect(),
             read: manifest.permissions.read,
             change: manifest.permissions.change,
             secrets: manifest.permissions.secrets,
+            about_secrets,
             tools: manifest.tools.into_iter().map(tool).collect(),
             about_tokens,
             notifications: manifest.notifications.map(|entry| entry.fields),
             harnesses: manifest.harnesses.into_iter().map(Value::Object).collect(),
-            code_host: manifest.code_host.map(|entry| entry.domain),
+            code_host: manifest.code_host.map(code_host),
         }
     }
 }
@@ -150,16 +180,47 @@ impl Record {
             is_running: false,
             audience: Audience::default(),
             problem: None,
+            address: None,
         }
+    }
+
+    /// With the user's own code host.
+    fn placed(&self, copy: PluginCopy) -> PluginCopy {
+        PluginCopy { manifest: copy.manifest.at(self.address.as_ref()), ..copy }
+    }
+
+    /// What the user approved.
+    pub(crate) fn approved(&self) -> Option<PluginCopy> {
+        self.current.clone().map(|copy| self.placed(copy))
+    }
+
+    /// Where its keys go.
+    pub(crate) fn host(&self) -> Option<HostAddress> {
+        self.approved()?.manifest.code_host.map(|entry| entry.address)
+    }
+
+    /// True if keys for the code host before must be forgotten.
+    pub(crate) fn move_to(&mut self, address: HostAddress) -> Result<bool> {
+        let entry = |copy: &PluginCopy| copy.manifest.code_host.clone().filter(|entry| entry.self_hosted);
+        let entries: Vec<_> =
+            [&self.current, &self.waiting].into_iter().flatten().filter_map(entry).collect();
+        if entries.is_empty() {
+            let text = "This plugin works only with the code host it was made for.";
+            return Err(Error::invalid("fixed_address", text));
+        }
+        let before = self.address.take();
+        let is_other = entries.iter().any(|entry| *before.as_ref().unwrap_or(&entry.address) != address);
+        self.address = Some(address);
+        Ok(is_other)
     }
 
     /// `secrets` are the names of those that the user gave.
     pub(crate) fn shown(self, secrets: &[String]) -> Plugin {
         Plugin {
             missing_secrets: self.missing(secrets),
-            id: self.id,
-            current: self.current.map(PluginAbout::new),
-            waiting: self.waiting.map(PluginAbout::new),
+            id: self.id.clone(),
+            current: self.approved().map(PluginAbout::new),
+            waiting: self.waiting.clone().map(|copy| PluginAbout::new(self.placed(copy))),
             is_on: self.is_on,
             is_running: self.is_running,
             audience: self.audience,

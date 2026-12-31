@@ -11587,11 +11587,22 @@
           "read",
           "change",
           "secrets",
+          "about_secrets",
           "tools",
           "about_tokens",
           "harnesses"
         ],
         "properties": {
+          "about_secrets": {
+            "type": "object",
+            "description": "How the user gets them, by name. Show it as plain text.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "about_tokens": {
             "type": "integer",
             "description": "About what its tools add to every conversation that has them.",
@@ -11605,11 +11616,14 @@
             "description": "Folders it can change."
           },
           "code_host": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The domain of the code host that it adds."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PluginCodeHost"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "command": {
             "type": "array",
@@ -11682,6 +11696,13 @@
         "type": "object",
         "description": "What is left out stays as it is.",
         "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the user's own code host is, such as `https://code.example.com`, if the plugin lets them choose. Keys for\nthe one before are deleted."
+          },
           "audience": {
             "oneOf": [
               {
@@ -11711,6 +11732,28 @@
           }
         },
         "additionalProperties": false
+      },
+      "PluginCodeHost": {
+        "type": "object",
+        "description": "The code host that a plugin adds.",
+        "required": [
+          "name",
+          "address",
+          "self_hosted"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "It gets the plugin's keys."
+          },
+          "name": {
+            "type": "string"
+          },
+          "self_hosted": {
+            "type": "boolean",
+            "description": "The user can say where their own one is."
+          }
+        }
       },
       "PluginTool": {
         "type": "object",

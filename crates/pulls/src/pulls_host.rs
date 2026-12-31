@@ -5,7 +5,7 @@ use huxflux_kernel::Used;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-/// One code host, with one sign-in. Its methods send at most one request at a time.
+/// One code host, with one sign-in. A method may need several requests, and sends them one after the other.
 #[async_trait::async_trait]
 pub trait CodeHost: Send + Sync + 'static {
     fn describe(&self) -> Description;
@@ -18,6 +18,11 @@ pub trait CodeHost: Send + Sync + 'static {
 
     /// The name of the limit that a request counts against.
     fn limit_of(&self, request: Request) -> &'static str;
+
+    /// How many pull requests are read together. Fewer if each one takes requests of its own.
+    fn details_at_once(&self) -> usize {
+        20
+    }
 
     /// Follows a repository that was renamed.
     async fn repository(&self, name: &str) -> Answer<FoundRepository>;

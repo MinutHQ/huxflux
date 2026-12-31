@@ -40,6 +40,8 @@ pub async fn check_plugin(from: String, place: &Path, limits: Arc<dyn Limits>) -
         data,
         command: server.command.clone(),
         permissions: manifest.permissions.clone(),
+        code_host: manifest.code_host.as_ref().map(|entry| entry.address.clone()),
+        named: None,
         environment: secrets.map(|name| (name.clone(), "only-a-test".into())).collect(),
     };
     let started = Process::start(limits.as_ref(), start, Timing::default()).await;

@@ -40,8 +40,7 @@ pub fn signed_out(connection: &Connection) -> Result<Option<Url>> {
 
 /// How agents outside reach this hub, at `now_ms`.
 pub fn outside(connection: &Connection, remote: &Remote, now_ms: i64) -> Result<Outside> {
-    let (setting, certificates) = (saved::setting(connection)?, saved::certificates(connection)?);
-    Ok(remote.doorway.overview(setting, certificates, now_ms))
+    remote.doorway.overview(|| saved::setting(connection), saved::certificates(connection)?, now_ms)
 }
 
 pub(crate) fn overview(connection: &Connection, remote: &Remote, now_ms: i64) -> Result<Overview> {

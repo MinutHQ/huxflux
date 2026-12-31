@@ -115,6 +115,16 @@ impl Hub {
         done.unwrap()
     }
 
+    /// Waits until this many orders have come to the issuer and the last one has failed.
+    async fn until_failed(&self, orders: usize) -> String {
+        self.until(|outside| self.places.issuer.orders() >= orders && outside.problem.is_some()).await;
+        // For one more, which would be wrong.
+        sleep(Duration::from_millis(100)).await;
+        let outside = self.until(|outside| outside.problem.is_some()).await;
+        assert_eq!(self.places.issuer.orders(), orders);
+        outside.problem.unwrap()
+    }
+
     async fn until_open(&self) -> Outside {
         self.until(|outside| outside.state == OutsideState::Open).await
     }
@@ -269,18 +279,12 @@ async fn it_asks_the_issuer_less_and_less_often() {
     let nowhere = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
     places.issuer.names_lead_to(nowhere);
     let mut hub = Hub::new(places).await;
-    let failed = |outside: &Outside| outside.problem.is_some();
-    let problem = hub.until(failed).await.problem.unwrap();
+    let problem = hub.until_failed(1).await;
     assert!(problem.contains("could not check the address"), "{problem}");
     for (minutes, orders) in [(0, 1), (14, 1), (2, 2), (58, 2), (3, 3), (300, 3), (61, 4)] {
         hub.clock.advance(Duration::from_mins(minutes));
         hub.restart();
-        // It is known only after a look, and a new order ends with a problem again.
-        hub.until(|outside| outside.state == OutsideState::Preparing).await;
-        hub.until(failed).await;
-        sleep(Duration::from_millis(100)).await;
-        hub.until(failed).await;
-        assert_eq!(hub.places.issuer.orders(), orders, "after {minutes} minutes");
+        hub.until_failed(orders).await;
     }
     // The user doesn't wait.
     hub.places.issuer.names_lead_to(hub.places.address);
@@ -296,8 +300,26 @@ async fn a_hub_that_stops_in_the_middle_does_not_ask_again_at_once() {
     places.issuer.names_lead_to(silent.local_addr().unwrap());
     let mut hub = Hub::new(places).await;
     timeout(SOON, silent.accept()).await.unwrap().unwrap();
+    for _ in 0..4 {
+        hub.restart();
+        assert_eq!(hub.until_failed(1).await, "The last try was interrupted.");
+    }
+    // All these restarts together count as one failure.
+    hub.clock.advance(Duration::from_mins(16));
     hub.restart();
-    let outside = hub.until(|outside| outside.problem.is_some()).await;
-    assert_eq!(outside.problem.unwrap(), "The last try was interrupted.");
-    assert_eq!(hub.places.issuer.orders(), 1);
+    timeout(SOON, silent.accept()).await.unwrap().unwrap();
+    assert_eq!(hub.places.issuer.orders(), 2);
+}
+
+#[tokio::test]
+async fn turning_it_on_again_does_not_interrupt_a_try() {
+    let places = WebAddresses::start().await;
+    let slow = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    places.issuer.names_lead_to(slow.local_addr().unwrap());
+    let hub = Hub::new(places).await;
+    let (looking, _) = timeout(SOON, slow.accept()).await.unwrap().unwrap();
+    hub.set(true).await;
+    drop((looking, slow));
+    let problem = hub.until_failed(1).await;
+    assert!(problem.contains("could not check the address"), "{problem}");
 }

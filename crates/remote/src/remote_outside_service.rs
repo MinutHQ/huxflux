@@ -35,8 +35,10 @@ impl Certificates<'_> {
     pub(crate) async fn keep(&self) -> Result<Infallible> {
         let mut events = self.store.subscribe();
         loop {
+            let (address, version) = self.doorway.address();
+            let setting = self.setting().await?;
             let looking = async {
-                let wait = self.look().await?;
+                let wait = self.look(setting.clone(), address).await?;
                 self.tell().await?;
                 sleep(wait).await;
                 Ok(())
@@ -44,21 +46,43 @@ impl Certificates<'_> {
             // An order that is no longer wanted ends in the middle.
             let looked: Result<()> = select! {
                 looked = looking => looked,
-                () = self.doorway.told.notified() => Ok(()),
-                () = changed(&mut events) => Ok(()),
+                outdated = self.outdated(setting.as_ref(), version, &mut events) => outdated,
             };
             looked?;
         }
     }
 
+    async fn setting(&self) -> Result<Option<Setting>> {
+        self.store.read(saved::setting).await
+    }
+
+    /// Returns when something else has to be done than what `setting` and the address of this `version` asked for. News
+    /// can come late, about what is already being done. An order that ended for that would count as a failure.
+    async fn outdated(
+        &self,
+        setting: Option<&Setting>,
+        version: u64,
+        events: &mut Receiver<Arc<Event>>,
+    ) -> Result<()> {
+        let chosen = |setting: &Setting| (setting.is_on, setting.issuer.clone());
+        loop {
+            select! {
+                () = self.doorway.told.notified() => {}
+                () = changed(events) => {}
+            }
+            let now = self.setting().await?;
+            let is_same = now.as_ref().map(chosen) == setting.map(chosen);
+            let wants_try = !self.doorway.is_asking() && now.is_some_and(|now| now.again_at_ms.is_none());
+            if !is_same || wants_try || self.doorway.address().1 != version {
+                return Ok(());
+            }
+        }
+    }
+
     /// Returns how long nothing has to be done.
-    async fn look(&self) -> Result<Duration> {
-        let address = self.doorway.address();
+    async fn look(&self, setting: Option<Setting>, address: Option<WebAddress>) -> Result<Duration> {
         let name = address.as_ref().map(|address| address.name.clone()).unwrap_or_default();
-        let read = self
-            .store
-            .read(move |connection| Ok((saved::setting(connection)?, saved::issued(connection, &name)?)));
-        let (setting, issued) = read.await?;
+        let issued = self.store.read(move |connection| saved::issued(connection, &name)).await?;
         let Some((setting, WebAddress { name, .. })) = setting.filter(|setting| setting.is_on).zip(address)
         else {
             self.doorway.set_certificate(None);
@@ -124,8 +148,8 @@ impl Certificates<'_> {
         let doorway = self.doorway.clone();
         self.store
             .write(move |tx| {
-                let (setting, now) = (saved::setting(tx.connection())?, tx.now().as_millisecond());
-                let outside = doorway.overview(setting, vec![], now);
+                let now = tx.now().as_millisecond();
+                let outside = doorway.overview(|| saved::setting(tx.connection()), vec![], now)?;
                 if !doorway.is_news(&outside) {
                     return Ok(());
                 }

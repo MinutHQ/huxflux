@@ -5,6 +5,7 @@ use std::{
     time::Duration,
 };
 
+use huxflux_kernel::Result;
 use rustls::ServerConfig;
 use serde::Serialize;
 use tokio::sync::Notify;
@@ -128,6 +129,8 @@ pub(crate) struct Doorway {
 struct Now {
     /// The relay has said the address, or that it gives none.
     is_told: bool,
+    /// Counts up with each change of what the relay said.
+    version: u64,
     address: Option<WebAddress>,
     certificate: Option<(Certificate, Arc<ServerConfig>)>,
     challenge: Option<Arc<ServerConfig>>,
@@ -150,19 +153,26 @@ impl Doorway {
 
     /// For another relay, or none.
     pub(crate) fn forget(&self) {
-        *self.now() = Now::default();
+        let mut now = self.now();
+        *now = Now { version: now.version + 1, ..Now::default() };
     }
 
     pub(crate) fn set_address(&self, address: Option<WebAddress>) {
         let mut now = self.now();
         if !now.is_told || now.address != address {
-            *now = Now { is_told: true, address, ..Now::default() };
+            *now = Now { is_told: true, address, version: now.version + 1, ..Now::default() };
             self.told.notify_one();
         }
     }
 
-    pub(crate) fn address(&self) -> Option<WebAddress> {
-        self.now().address.clone()
+    /// With its version.
+    pub(crate) fn address(&self) -> (Option<WebAddress>, u64) {
+        let now = self.now();
+        (now.address.clone(), now.version)
+    }
+
+    pub(crate) fn is_asking(&self) -> bool {
+        self.now().is_asking
     }
 
     pub(crate) fn set_certificate(&self, certificate: Option<(Certificate, Arc<ServerConfig>)>) {
@@ -205,9 +215,18 @@ impl Doorway {
         certificate.is_valid(now_ms).then(|| Welcome::Stranger(Arc::clone(config), address))
     }
 
-    pub(crate) fn overview(&self, setting: Option<Setting>, all: Vec<Certificate>, now_ms: i64) -> Outside {
+    /// `read` gets the setting as it is saved. A try can begin or end meanwhile, which would look like one that a
+    /// restart has interrupted.
+    pub(crate) fn overview(
+        &self,
+        read: impl FnOnce() -> Result<Option<Setting>>,
+        certificates: Vec<Certificate>,
+        now_ms: i64,
+    ) -> Result<Outside> {
+        let was_asking = self.is_asking();
+        let setting = read()?;
         let Some(setting) = setting.filter(|setting| setting.is_on) else {
-            return Outside { state: OutsideState::Off, address: None, problem: None, certificates: all };
+            return Ok(Outside { state: OutsideState::Off, address: None, problem: None, certificates });
         };
         let now = self.now();
         let state = match (&now.address, &now.certificate) {
@@ -217,9 +236,10 @@ impl Doorway {
             _ => OutsideState::Preparing,
         };
         let address = now.address.as_ref().map(WebAddress::url);
-        let interrupted = || (setting.failures > 0).then(|| "The last try was interrupted.".to_owned());
+        let interrupted =
+            || (setting.failures > 0 && !was_asking).then(|| "The last try was interrupted.".to_owned());
         let problem = setting.problem.clone().or_else(interrupted).filter(|_| !now.is_asking);
-        Outside { state, address, problem, certificates: all }
+        Ok(Outside { state, address, problem, certificates })
     }
 }
 
@@ -282,6 +302,42 @@ mod tests {
         assert!(matches!(asks(), Some(Welcome::Challenge(_))));
         drop(answering);
         assert!(asks().is_none());
+    }
+
+    #[test]
+    fn a_try_that_ends_or_begins_during_a_look_was_not_interrupted() {
+        let doorway = Doorway::default();
+        doorway.set_address(WebAddress::read(&format!("https://{NAME}")));
+        let begun = || Setting {
+            is_on: true,
+            issuer: Url::parse(USUAL_ISSUER).unwrap(),
+            account: None,
+            failures: 1,
+            problem: None,
+            again_at_ms: Some(1),
+        };
+        let problem = |setting: Setting| doorway.overview(|| Ok(Some(setting)), vec![], 0).unwrap().problem;
+        assert_eq!(problem(begun()).unwrap(), "The last try was interrupted.");
+        let asking = doorway.asking();
+        let ends = doorway.overview(
+            || {
+                drop(asking);
+                Ok(Some(begun()))
+            },
+            vec![],
+            0,
+        );
+        assert_eq!(ends.unwrap().problem, None);
+        let mut asking = None;
+        let begins = doorway.overview(
+            || {
+                asking = Some(doorway.asking());
+                Ok(Some(begun()))
+            },
+            vec![],
+            0,
+        );
+        assert_eq!(begins.unwrap().problem, None);
     }
 
     #[test]

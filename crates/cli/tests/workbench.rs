@@ -213,7 +213,7 @@ async fn an_app_finds_what_runs_and_stops_it() {
     let id = bench.client.post(&terminals, &new).await["id"].as_str().unwrap().to_owned();
     let held = Port::hold();
     let port = held.address.port();
-    let text = format!("API_TOKEN=abc python3 -m http.server {port} --bind 127.0.0.1\r");
+    let text = format!("API_TOKEN=hunter2 python3 -m http.server {port} --bind 127.0.0.1\r");
     bench.client.post(&format!("{terminals}/{id}/input"), &json!({ "text": text })).await;
 
     let is_serving = |list: &Value| list["processes"][0]["ports"][0]["port"] == port;
@@ -223,7 +223,7 @@ async fn an_app_finds_what_runs_and_stops_it() {
     let named = ["machine", "agent", "project", "started_by", "terminal", "name"].map(|name| &shown[name]);
     assert_eq!(json!(named), expected);
     assert_eq!(shown["ports"], json!([{ "port": port, "reach": "this_computer" }]));
-    assert!(!list.to_string().contains("abc"), "{list}");
+    assert!(!list.to_string().contains("hunter2"), "{list}");
     let nobody = "prj_00000000000070008000000000000000";
     let other =
         bench.client.send(Method::GET, &format!("/v1/processes?project={nobody}"), &Value::Null).await.1;

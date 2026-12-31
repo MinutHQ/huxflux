@@ -127,10 +127,10 @@ mod tests {
         let Link { relay, hub, key, .. } = link();
         let way = WayToHub { relay, hub, key, pass: None };
         assert_eq!(way.to_string().parse::<WayToHub>().unwrap(), way);
-        let with_pass = WayToHub { pass: Some("p&x9".to_owned().into()), ..way.clone() };
+        let with_pass = WayToHub { pass: Some("p&hunter2".to_owned().into()), ..way.clone() };
         assert_eq!(with_pass.to_string().parse::<WayToHub>().unwrap(), with_pass);
         assert!(format!("{with_pass}&pass=other").parse::<WayToHub>().is_err());
-        assert!(!format!("{with_pass:?}").contains("x9"));
+        assert!(!format!("{with_pass:?}").contains("hunter2"));
         assert!(way.to_string().parse::<Link>().is_err());
         assert!(way.to_string().parse::<Url>().is_ok(), "it can be used as an address");
         assert!(way.to_string().replace("https%3A", "http%3A").parse::<WayToHub>().is_err());

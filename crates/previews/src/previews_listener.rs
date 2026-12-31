@@ -1,6 +1,6 @@
 //! What a browser reaches at the address of a preview.
 
-use std::{convert::Infallible, sync::Arc, time::Duration};
+use std::{convert::Infallible, future::pending, sync::Arc, time::Duration};
 
 use axum::{
     body::Body,
@@ -12,9 +12,10 @@ use hyper_util::rt::{TokioIo, TokioTimer};
 use tokio::{
     net::{TcpListener, TcpStream},
     select,
-    sync::Semaphore,
+    sync::{Semaphore, watch},
     time::sleep,
 };
+use tokio_util::sync::CancellationToken;
 
 use crate::{
     previews_door::{OPEN, is_for, is_from_itself, key},
@@ -39,12 +40,8 @@ pub(crate) async fn serve(listener: TcpListener, open: Arc<Open>, clock: Clock) 
             };
             let (open, clock) = (Arc::clone(&open), clock.clone());
             tokio::spawn(async move {
-                let (end, connections) = (open.end.clone(), open.connections());
-                select! {
-                    () = connection(stream, open, clock) => {}
-                    () = end.cancelled() => {}
-                    () = connections.cancelled() => {}
-                }
+                let end = open.end.clone();
+                end.run_until_cancelled(connection(stream, open, clock)).await;
                 drop(place);
             });
         }
@@ -54,17 +51,44 @@ pub(crate) async fn serve(listener: TcpListener, open: Arc<Open>, clock: Clock) 
 
 async fn connection(stream: TcpStream, open: Arc<Open>, clock: Clock) {
     stream.set_nodelay(true).ok();
+    let (user, used_by) = watch::channel(None);
+    let user = Arc::new(user);
     let answer = service_fn(move |request: Request<Incoming>| {
-        let (open, clock) = (Arc::clone(&open), clock.clone());
-        async move { Ok::<_, Infallible>(answer(&open, request, &clock).await) }
+        let (open, clock, user) = (Arc::clone(&open), clock.clone(), Arc::clone(&user));
+        async move { Ok::<_, Infallible>(answer(&open, request, &clock, &user).await) }
     });
     let mut http = http1::Builder::new();
     http.timer(TokioTimer::new()).header_read_timeout(HEADERS);
-    // Fails when the browser goes away.
-    http.serve_connection(TokioIo::new(stream), answer).with_upgrades().await.ok();
+    select! {
+        // Fails when the browser goes away.
+        _ = http.serve_connection(TokioIo::new(stream), answer).with_upgrades() => {}
+        () = thrown_out(used_by) => {}
+    }
 }
 
-async fn answer(open: &Open, request: Request<Incoming>, clock: &Clock) -> Response<Body> {
+/// Waits until whoever sent the last request on a connection may not use the preview any more.
+async fn thrown_out(mut used_by: watch::Receiver<Option<CancellationToken>>) {
+    loop {
+        let user = used_by.borrow_and_update().clone();
+        let has_to_go = async {
+            match user {
+                Some(user) => user.cancelled().await,
+                None => pending().await,
+            }
+        };
+        select! {
+            () = has_to_go => return,
+            changed = used_by.changed() => if changed.is_err() { return pending().await },
+        }
+    }
+}
+
+async fn answer(
+    open: &Open,
+    request: Request<Incoming>,
+    clock: &Clock,
+    user: &watch::Sender<Option<CancellationToken>>,
+) -> Response<Body> {
     let (parts, body) = request.into_parts();
     if !is_for(&open.address, &parts) {
         return page(open, StatusCode::MISDIRECTED_REQUEST, "This isn't the address of the preview.", None);
@@ -86,11 +110,10 @@ async fn answer(open: &Open, request: Request<Incoming>, clock: &Clock) -> Respo
             }
         };
     }
-    // First, so that nobody who is thrown out in between keeps a connection.
-    let until = (open.end.clone(), open.connections());
-    if !key(&parts.headers, &open.cookie).is_some_and(|key| open.knows(key)) {
+    let Some(until) = key(&parts.headers, &open.cookie).and_then(|key| open.knows(key)) else {
         return page(open, StatusCode::FORBIDDEN, "Open this preview from Huxflux.", None);
-    }
+    };
+    user.send_replace(Some(until.clone()));
     if !is_from_itself(&open.address, &parts) {
         return page(open, StatusCode::FORBIDDEN, "Another website can't use this preview.", None);
     }

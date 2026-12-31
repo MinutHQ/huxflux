@@ -76,6 +76,23 @@ impl Shown {
         self.try_get(path).await.unwrap()
     }
 
+    /// A connection that the server took over, as for live reload.
+    async fn socket(&self) -> TcpStream {
+        let (at, host) = Self::at(&self.preview);
+        let mut socket = TcpStream::connect(at.strip_prefix("http://").unwrap()).await.unwrap();
+        let cookie = &self.cookie;
+        let ask = format!(
+            "GET / HTTP/1.1\r\nhost: {host}\r\norigin: http://{host}\r\ncookie: {cookie}\r\nconnection: upgrade\r\nupgrade: websocket\r\n\r\n"
+        );
+        socket.write_all(ask.as_bytes()).await.unwrap();
+        let mut heard = Vec::new();
+        while !heard.ends_with(b"\r\n\r\n") {
+            heard.push(timeout(SOON, socket.read_u8()).await.unwrap().unwrap());
+        }
+        assert!(heard.starts_with(b"HTTP/1.1 101"));
+        socket
+    }
+
     /// `false` once nothing listens there.
     async fn is_open(&self) -> bool {
         self.try_get("/").await.is_ok()
@@ -89,6 +106,14 @@ impl Shown {
         };
         timeout(SOON, waiting).await.expect("it should close");
     }
+}
+
+/// `false` once the connection has ended.
+async fn echoes(socket: &mut TcpStream) -> bool {
+    let mut echo = [0; 6];
+    let asked = socket.write_all(b"reload").await;
+    let heard = timeout(SOON, socket.read_exact(&mut echo)).await.expect("an answer or the end");
+    asked.is_ok() && heard.is_ok() && &echo == b"reload"
 }
 
 /// Starts the server in a terminal, as a user does, and says what to open.
@@ -125,31 +150,13 @@ async fn a_server_is_shown_until_its_workspace_goes_away() {
     assert!(!seen.to_lowercase().contains("huxflux"), "nothing of the hub: {seen}");
     assert_eq!(shown.get("/big").await.bytes().await.unwrap().len(), BIG);
 
-    let (at, host) = Shown::at(&shown.preview);
-    let mut socket = TcpStream::connect(at.strip_prefix("http://").unwrap()).await.unwrap();
-    let ask = format!(
-        "GET / HTTP/1.1\r\nhost: {host}\r\norigin: http://{host}\r\ncookie: {}\r\nconnection: upgrade\r\nupgrade: websocket\r\n\r\n",
-        shown.cookie
-    );
-    socket.write_all(ask.as_bytes()).await.unwrap();
-    let mut heard = Vec::new();
-    while !heard.ends_with(b"\r\n\r\n") {
-        heard.push(timeout(SOON, socket.read_u8()).await.unwrap().unwrap());
-    }
-    assert!(heard.starts_with(b"HTTP/1.1 101"));
-    socket.write_all(b"reload").await.unwrap();
-    let mut echo = [0; 6];
-    timeout(SOON, socket.read_exact(&mut echo)).await.unwrap().unwrap();
-    assert_eq!(&echo, b"reload");
+    let mut socket = shown.socket().await;
+    assert!(echoes(&mut socket).await);
 
     let discard = json!({ "discard_changes": true });
     bench.client.post(&format!("{}/remove", bench.path), &discard).await;
     shown.until_closed().await;
-    assert_eq!(
-        timeout(SOON, socket.read(&mut echo)).await.unwrap().unwrap_or(0),
-        0,
-        "open connections end too"
-    );
+    assert!(!echoes(&mut socket).await, "open connections end too");
     assert_eq!(bench.client.send(Method::GET, "/v1/previews", &Value::Null).await.1, json!([]));
     for kind in ["preview.opened", "preview.closed"] {
         let event = timeout(SOON, events.next()).await.unwrap().unwrap();
@@ -170,6 +177,8 @@ async fn what_an_app_opened_ends_with_the_access_of_the_app() {
     assert_eq!(theirs["preview"], own["preview"]);
     let (theirs, own) = (Shown::enter(&theirs).await, Shown::enter(&own).await);
     assert_eq!(theirs.get("/").await.status().as_u16(), 200);
+    let (mut their_socket, mut own_socket) = (theirs.socket().await, own.socket().await);
+    assert!(echoes(&mut their_socket).await && echoes(&mut own_socket).await);
 
     let path = format!("/v1/clients/{}", phone["id"].as_str().unwrap());
     bench.client.send(Method::DELETE, &path, &Value::Null).await;
@@ -180,6 +189,8 @@ async fn what_an_app_opened_ends_with_the_access_of_the_app() {
         }
     };
     timeout(SOON, waiting).await.unwrap();
+    assert!(!echoes(&mut their_socket).await);
+    assert!(echoes(&mut own_socket).await, "another app loses nothing");
     assert_eq!(own.get("/").await.status().as_u16(), 200);
 
     let id = own.preview["id"].as_str().unwrap();

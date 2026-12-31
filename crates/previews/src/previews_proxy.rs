@@ -48,7 +48,7 @@ impl Proxy {
     pub(crate) async fn forward(
         &self,
         mut request: Request<Body>,
-        until: (CancellationToken, CancellationToken),
+        until: CancellationToken,
     ) -> anyhow::Result<Response<Body>> {
         self.upstream.learn().await?;
         let sides = Sides { own: self.address.clone(), port: self.port, has_tls: self.upstream.has_tls() };
@@ -78,16 +78,12 @@ impl Proxy {
     }
 }
 
-async fn tunnel(browser: OnUpgrade, server: OnUpgrade, until: (CancellationToken, CancellationToken)) {
+async fn tunnel(browser: OnUpgrade, server: OnUpgrade, until: CancellationToken) {
     let carrying = async {
         let (browser, server) = tokio::try_join!(browser, server).ok()?;
         copy_bidirectional(&mut TokioIo::new(browser), &mut TokioIo::new(server)).await.ok()
     };
-    tokio::select! {
-        _ = carrying => {}
-        () = until.0.cancelled() => {}
-        () = until.1.cancelled() => {}
-    }
+    until.run_until_cancelled(carrying).await;
 }
 
 /// Each piece goes on at once, for servers that send their answer bit by bit.

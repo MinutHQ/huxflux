@@ -56,8 +56,6 @@ pub(crate) struct Open {
     pub(crate) cookie: String,
     keys: Mutex<Keys>,
     pub(crate) end: CancellationToken,
-    /// Ends the connections that are open now, when somebody may not use it any more.
-    connections: Mutex<CancellationToken>,
 }
 
 /// By their hash. Each belongs to the app that asked for it, and goes with it.
@@ -76,6 +74,8 @@ struct Link {
 struct Browser {
     key: String,
     client: String,
+    /// Also ends with the preview.
+    end: CancellationToken,
 }
 
 impl Previews {
@@ -127,7 +127,6 @@ impl Previews {
             address: opened.address,
             keys: Mutex::default(),
             end: web.stop.child_token(),
-            connections: Mutex::default(),
             preview: preview.clone(),
         });
         let link = open.link(client, now_ms)?;
@@ -190,30 +189,27 @@ impl Open {
         };
         let key = new_key()?;
         make_room(&mut keys.browsers);
-        keys.browsers.push_back(Browser { key: hash_secret(&key), client: link.client });
+        let end = self.end.child_token();
+        keys.browsers.push_back(Browser { key: hash_secret(&key), client: link.client, end });
         Ok(Some(key))
     }
 
-    pub(crate) fn knows(&self, key: &str) -> bool {
+    /// What ends when this browser has to go. `None` if it wasn't let in.
+    pub(crate) fn knows(&self, key: &str) -> Option<CancellationToken> {
         let hash = hash_secret(key);
-        self.keys().browsers.iter().any(|browser| browser.key == hash)
-    }
-
-    /// Ends when the connections have to.
-    pub(crate) fn connections(&self) -> CancellationToken {
-        self.connections.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        self.keys().browsers.iter().find(|browser| browser.key == hash).map(|browser| browser.end.clone())
     }
 
     fn keep_only(&self, clients: &HashSet<String>) {
         let mut keys = self.keys();
-        let before = keys.browsers.len();
         keys.links.retain(|link| clients.contains(&link.client));
-        keys.browsers.retain(|browser| clients.contains(&browser.client));
-        if keys.browsers.len() < before {
-            // Also those of others, which connect again by themselves.
-            let mut connections = self.connections.lock().unwrap_or_else(PoisonError::into_inner);
-            std::mem::take(&mut *connections).cancel();
-        }
+        keys.browsers.retain(|browser| {
+            let stays = clients.contains(&browser.client);
+            if !stays {
+                browser.end.cancel();
+            }
+            stays
+        });
     }
 
     fn keys(&self) -> MutexGuard<'_, Keys> {

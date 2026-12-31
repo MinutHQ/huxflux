@@ -19,14 +19,24 @@ pub(crate) async fn add_part(
     content: &[u8],
 ) -> Result<Upload> {
     let unfinished = files.claim_upload(hash, who)?;
-    let touched = store
-        .write(move |tx| files_store::touch_upload(tx.connection(), hash, who, tx.now().as_millisecond()));
-    let size = touched.await?.ok_or_else(|| {
-        Error::not_found("upload_not_started", "Ask first how much of this file the hub has.")
-    })?;
+    let known = store.write(move |tx| {
+        let (connection, now) = (tx.connection(), tx.now().as_millisecond());
+        if let Some(size) = files_store::touch_upload(connection, hash, who, now)? {
+            return Ok((size, false));
+        }
+        // Someone may send the same content twice at once, and the other one was faster.
+        let file = files_store::file_for(connection, who, hash)?.ok_or_else(|| {
+            Error::not_found("upload_not_started", "Ask first how much of this file the hub has.")
+        })?;
+        Ok((file.size, true))
+    });
+    let (size, present) = known.await?;
     if place.total != size {
         let text = format!("This file was announced with {size} bytes.");
         return Err(Error::conflict("wrong_size", text));
+    }
+    if present {
+        return Ok(Upload { hash, size, received: size, present });
     }
     let received = unfinished.received().await?;
     if place.start != received {

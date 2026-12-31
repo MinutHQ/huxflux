@@ -19,6 +19,12 @@ async fn an_upload_continues_where_it_stopped() {
     assert_eq!(hub.start(&hub.user, hash, 11).await, Ok((5, false)));
     assert_eq!(send("bytes 5-10/11", b" world").await, Ok((11, true)));
     assert_eq!(hub.get(&hub.user, hash).await, (200, b"hello world".to_vec()));
+    assert_eq!(
+        send("bytes 0-4/11", b"hello").await,
+        Ok((11, true)),
+        "someone sent the same at the same time"
+    );
+    assert_eq!(send("bytes 0-4/12", b"hello").await, Err("wrong_size".into()));
 }
 
 #[tokio::test]

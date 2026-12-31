@@ -2,22 +2,15 @@ import { ArtifactError } from "../errors.ts"
 import type { FileRef, StoredFile } from "../server/files.ts"
 import type { Action, Caller, Viewer } from "../server/people.ts"
 import type {
-  AccessibleArtifact, AddResult, AddVersion, ArtifactStore, CreateArtifact, CreateResult, DeleteArtifact, DeletedArtifact,
-  DeleteResult, DeleteVersion, DeleteVersionResult, FinishResult, FoundArtifact, KeepFiles, NewUpload, NewVersion, Page, PageRequest, Space, VersionRow,
+  AccessibleArtifact, AddResult, AddVersion, ArtifactStore, CreateArtifact, CreateResult, DeleteArtifact, DeleteResult,
+  DeleteVersion, DeleteVersionResult, FinishResult, FoundArtifact, KeepFiles, NewUpload, NewVersion, Page, PageRequest,
+  Space, VersionRow,
 } from "../server/store.ts"
 import {
   accessOf, currentOf, mayRead, refusalOf, toSpace, type Entry, type MemorySpace, type VersionContent,
 } from "./memory-access.ts"
+import { emptyState, type MemoryState, type UsedKey } from "./memory-state.ts"
 import { FileIndex } from "./memory-uploads.ts"
-
-interface UsedKey {
-  artifactId: string
-  request: string
-}
-
-interface Tombstone extends DeletedArtifact {
-  at: Date
-}
 
 /** `positionOf` has to fall from one item to the next. */
 function pageOf<T>(items: T[], { cursor, limit }: PageRequest, positionOf: (item: T) => number): Page<T> {
@@ -36,16 +29,21 @@ function pageOf<T>(items: T[], { cursor, limit }: PageRequest, positionOf: (item
  */
 export class MemoryStore implements ArtifactStore {
   readonly #spaces: MemorySpace[]
-  readonly #artifacts = new Map<string, Entry>()
-  readonly #deleted = new Map<string, Tombstone>()
-  readonly #keys = new Map<string, UsedKey>()
-  readonly #files = new FileIndex((key) =>
-    this.#contents().some((content) => content.files.some((file) => file.key === key)),
-  )
-  #changes = 0
+  readonly #artifacts: MemoryState["artifacts"]
+  readonly #deleted: MemoryState["deleted"]
+  readonly #keys: MemoryState["keys"]
+  readonly #files: FileIndex
+  readonly #state: MemoryState
 
-  constructor(spaces: MemorySpace[]) {
+  constructor(spaces: MemorySpace[], state = emptyState()) {
     this.#spaces = spaces
+    this.#state = state
+    this.#artifacts = state.artifacts
+    this.#deleted = state.deleted
+    this.#keys = state.keys
+    this.#files = new FileIndex(state.files, (key) =>
+      this.#contents().some((content) => content.files.some((file) => file.key === key)),
+    )
   }
 
   /** What an app does in its own sharing dialog. `agents` is for those of other systems. */
@@ -215,7 +213,7 @@ export class MemoryStore implements ArtifactStore {
     entry.row = { ...entry.row, ...currentOf(version) }
     entry.history.push({ id, basedOn, by, createdAt, deleted: false })
     entry.contents.set(id, { manifest: manifest.slice(), files })
-    entry.changed = ++this.#changes
+    entry.changed = ++this.#state.changes
     this.#files.use(files, caller.person.id)
   }
 

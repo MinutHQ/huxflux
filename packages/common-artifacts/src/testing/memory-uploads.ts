@@ -9,7 +9,7 @@ interface Holder {
   at: Date
 }
 
-interface FileRow extends StoredFile {
+export interface FileRow extends StoredFile {
   state: "unfinished" | "ready" | "unused"
   holders: Holder[]
 }
@@ -20,10 +20,11 @@ const refOf = ({ scope, key }: FileRef): FileRef => ({ scope, key })
 
 /** The part of the memory store that knows which files there are and who sent them. */
 export class FileIndex {
-  readonly #rows = new Map<string, FileRow>()
+  readonly #rows: Map<string, FileRow>
   readonly #isInVersion: (key: string) => boolean
 
-  constructor(isInVersion: (key: string) => boolean) {
+  constructor(rows: Map<string, FileRow>, isInVersion: (key: string) => boolean) {
+    this.#rows = rows
     this.#isInVersion = isInVersion
   }
 

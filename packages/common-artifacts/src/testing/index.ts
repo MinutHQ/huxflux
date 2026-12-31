@@ -1,3 +1,6 @@
+export type { HostUnderTest } from "./host-kit.ts"
+export { hostTests, type HostTest, type HostTestOptions } from "./host-tests.ts"
 export type { MemorySpace } from "./memory-access.ts"
 export { MemoryFiles } from "./memory-files.ts"
+export { memoryHost, type MemoryHostOptions } from "./memory-host.ts"
 export { MemoryStore } from "./memory-store.ts"

@@ -69,6 +69,12 @@ pub(crate) enum Command {
         /// Show a link that opens this web page, for a browser instead of an app
         #[arg(long, conflicts_with = "relay")]
         page: Option<Url>,
+        /// Let agent systems outside reach this hub with a key, at a web address of the relay
+        #[arg(long, conflicts_with_all = ["relay", "page"])]
+        outside: Option<crate::cli_remote::Switch>,
+        /// Who gives out the certificates for that address, if not Let's Encrypt: the address of an ACME directory
+        #[arg(long, requires = "outside")]
+        issuer: Option<Url>,
     },
     /// Move your repositories, conversations and tasks here from the earlier version of Huxflux on this computer
     Import(ImportArguments),

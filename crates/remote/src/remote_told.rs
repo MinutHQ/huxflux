@@ -1,4 +1,4 @@
-//! What a relay hears about this hub, if the user signed in there.
+//! What a relay hears about this hub.
 
 use std::{convert::Infallible, future::pending, sync::Arc};
 
@@ -12,18 +12,26 @@ use tokio::sync::broadcast::{Receiver, error::RecvError};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::{
+    commands::set_outside::OUTSIDE_SET,
     remote_model::{Admitted, Relay},
+    remote_outside_store::is_on,
     remote_sign_in::own_name,
 };
 
-/// The name lets the user choose between their hubs. The relay gets only the hashes of the passes.
+/// Only a relay that knows the user hears the name, which lets them choose between their hubs, and which machines may
+/// come. The others let everyone through. The relay gets only the hashes of the passes.
 async fn about(store: &Store, admitted: Admitted, relay: &Relay) -> Result<String> {
+    let outside = store.read(is_on).await?;
+    if relay.signed_in.is_none() {
+        return Ok(json!({ "outside": outside }).to_string());
+    }
     let machines = store.read(admitted.machines).await?;
     let passes: Vec<_> = machines.into_iter().map(|machine| relay.pass(machine).hash()).collect();
-    Ok(json!({ "name": own_name(), "version": env!("CARGO_PKG_VERSION"), "passes": passes }).to_string())
+    let (name, version) = (own_name(), env!("CARGO_PKG_VERSION"));
+    Ok(json!({ "name": name, "version": version, "passes": passes, "outside": outside }).to_string())
 }
 
-/// Says it at first, and again when other machines may come.
+/// Says it at first, and again when others may come.
 pub(crate) async fn keep_telling(
     store: &Store,
     admitted: Admitted,
@@ -45,7 +53,7 @@ pub(crate) async fn keep_telling(
 async fn next_change(events: &mut Receiver<Arc<Event>>, topic: &str) {
     loop {
         match events.recv().await {
-            Ok(event) if event.topic != topic => {}
+            Ok(event) if event.topic != topic && event.kind != OUTSIDE_SET => {}
             Ok(_) | Err(RecvError::Lagged(_)) => return,
             // The hub stops.
             Err(RecvError::Closed) => pending().await,

@@ -13,6 +13,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
+    relay_guests::{Guest, Open},
+    relay_names::Names,
     relay_passes::{About, Passes, Said},
     relay_sign_in::SignIn,
     relay_store::Session,
@@ -32,11 +34,15 @@ pub struct Limits {
     pub hubs_each: usize,
     /// `None` allows every hub.
     pub allowed: Option<BTreeSet<String>>,
+    /// Where hubs that want one get a web address. `None` gives them none.
+    pub names: Option<Names>,
+    /// Of strangers who come to the web address of each hub. They never take the room of apps.
+    pub visitors: usize,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Self { hubs: 10_000, connections: 100, hubs_each: 50, allowed: None }
+        Self { hubs: 10_000, connections: 100, hubs_each: 50, allowed: None, names: None, visitors: 50 }
     }
 }
 
@@ -58,25 +64,9 @@ struct Hubs {
     connected: HashMap<String, Hub>,
     /// The addresses of each person's hubs.
     owned: HashMap<String, BTreeSet<String>>,
+    /// The addresses of hubs that strangers may reach, by the name below our domain.
+    named: HashMap<String, String>,
     last: u64,
-}
-
-/// A session with at least one connection. They all end with it.
-struct Open {
-    ended: CancellationToken,
-}
-
-/// Someone who signed in, for as long as their connection is open.
-#[derive(Clone)]
-pub(crate) struct Guest {
-    owner: String,
-    open: Arc<Open>,
-}
-
-impl Guest {
-    pub(crate) fn ended(&self) -> CancellationToken {
-        self.open.ended.clone()
-    }
 }
 
 struct Hub {
@@ -85,10 +75,27 @@ struct Hub {
     passes: Passes,
     /// Tells a new connection of the same hub from the earlier one.
     number: u64,
-    /// Gets the name of each connection that an app opened.
+    apps: Entrance,
+    strangers: Entrance,
+    /// While the hub lets strangers come. Their connections end with it.
+    open_to_strangers: Option<CancellationToken>,
+    replaced: CancellationToken,
+}
+
+/// Apps and strangers have one each, so that strangers can't take the room of apps.
+struct Entrance {
+    /// Gets the name of each connection that someone opened.
     news: mpsc::Sender<String>,
     room: Arc<Semaphore>,
-    replaced: CancellationToken,
+}
+
+impl Entrance {
+    /// Connections that go on after the hub connected again still count.
+    fn new(size: usize, earlier: Option<&Self>) -> (Self, mpsc::Receiver<String>) {
+        let (news, receiver) = mpsc::channel(size.max(1));
+        let room = earlier.map(|earlier| Arc::clone(&earlier.room));
+        (Self { news, room: room.unwrap_or_else(|| Arc::new(Semaphore::new(size))) }, receiver)
+    }
 }
 
 /// A connected hub. It is forgotten when this is dropped.
@@ -97,12 +104,13 @@ pub(crate) struct Registration {
     address: String,
     number: u64,
     pub(crate) news: mpsc::Receiver<String>,
+    pub(crate) strangers: mpsc::Receiver<String>,
     /// The hub connected again, or the relay stops.
     pub(crate) ended: CancellationToken,
     pub(crate) guest: Option<Guest>,
 }
 
-/// An app that waits for its hub to open the other half.
+/// An app or a stranger that waits for its hub to open the other half.
 pub(crate) struct Waiting {
     relay: Relay,
     name: String,
@@ -150,7 +158,7 @@ impl Relay {
     fn open_session(&self, session: Session) -> Guest {
         let mut sessions = lock(&self.0.open);
         let open = sessions.get(&session.id).and_then(Weak::upgrade).unwrap_or_else(|| {
-            let open = Arc::new(Open { ended: CancellationToken::new() });
+            let open = Arc::new(Open::default());
             sessions.insert(session.id, Arc::downgrade(&open));
             open
         });
@@ -212,15 +220,15 @@ impl Relay {
         }
         hubs.last += 1;
         let (number, ended) = (hubs.last, self.0.stop.child_token());
-        let (sender, news) = mpsc::channel(limits.connections.max(1));
         let mut earlier = hubs.remove(&address);
-        // Connections that go on still count.
-        let room = earlier.as_ref().map(|hub| Arc::clone(&hub.room));
-        let room = room.unwrap_or_else(|| Arc::new(Semaphore::new(limits.connections)));
-        // Also after it signed in anew. The hub says which passes still work as soon as it is connected.
+        let (apps, news) = Entrance::new(limits.connections, earlier.as_ref().map(|hub| &hub.apps));
+        let before = earlier.as_ref().map(|hub| &hub.strangers);
+        let (strangers, news_of_strangers) = Entrance::new(limits.visitors, before);
+        // Also after it signed in anew. The hub says who may still come as soon as it is connected.
         let same =
             earlier.as_mut().filter(|hub| hub.guest.as_ref().map(|guest| &guest.owner) == owner.as_ref());
-        let passes = same.map(|hub| std::mem::take(&mut hub.passes)).unwrap_or_default();
+        let kept = same.map(|hub| (std::mem::take(&mut hub.passes), hub.open_to_strangers.take()));
+        let (passes, open_to_strangers) = kept.unwrap_or_default();
         if let Some(earlier) = earlier {
             earlier.replaced.cancel();
         }
@@ -228,10 +236,15 @@ impl Relay {
             hubs.owned.entry(owner).or_default().insert(address.clone());
         }
         let (guest_of, replaced) = (guest.clone(), ended.clone());
+        if open_to_strangers.is_some() {
+            hubs.named.insert(Names::name_of(&address), address.clone());
+        }
+        let about = About::default();
         let hub =
-            Hub { guest: guest_of, about: About::default(), passes, number, news: sender, room, replaced };
+            Hub { guest: guest_of, about, passes, number, apps, strangers, open_to_strangers, replaced };
         hubs.connected.insert(address.clone(), hub);
-        Ok(Registration { relay: self.clone(), address, number, news, ended, guest })
+        let (relay, strangers) = (self.clone(), news_of_strangers);
+        Ok(Registration { relay, address, number, news, strangers, ended, guest })
     }
 
     /// Asks the hub to open the other half of a connection. Someone else's hub looks like one that isn't there.
@@ -240,7 +253,21 @@ impl Relay {
         let hubs = lock(&self.0.hubs);
         let owner = |guest: Option<&Guest>| guest.map(|guest| guest.owner.clone());
         let hub = hubs.connected.get(address).filter(|hub| owner(hub.guest.as_ref()) == owner(guest));
-        self.open(hub.ok_or_else(offline)?)
+        let hub = hub.ok_or_else(offline)?;
+        self.open(hub, &hub.apps)
+    }
+
+    pub(crate) fn names(&self) -> Option<&Names> {
+        self.0.limits.names.as_ref()
+    }
+
+    /// For anyone who comes to the web address of a hub. It ends with the token. `None` if no hub that is connected and
+    /// wants strangers has this name.
+    pub(crate) fn wait_as_stranger(&self, name: &str) -> Option<Result<(Waiting, CancellationToken)>> {
+        let hubs = lock(&self.0.hubs);
+        let hub = hubs.connected.get(hubs.named.get(name)?)?;
+        let open = hub.open_to_strangers.clone()?;
+        Some(self.open(hub, &hub.strangers).map(|waiting| (waiting, open)))
     }
 
     /// For a machine with a pass from this hub. It ends with the token. `None` if the hub gave out no such pass.
@@ -251,20 +278,20 @@ impl Relay {
     ) -> Result<Option<(Waiting, CancellationToken)>> {
         let hubs = lock(&self.0.hubs);
         let found = hubs.connected.get(address).and_then(|hub| Some((hub, hub.passes.find(pass)?)));
-        found.map(|(hub, ended)| Ok((self.open(hub)?, ended))).transpose()
+        found.map(|(hub, ended)| Ok((self.open(hub, &hub.apps)?, ended))).transpose()
     }
 
-    fn open(&self, hub: &Hub) -> Result<Waiting> {
+    fn open(&self, hub: &Hub, entrance: &Entrance) -> Result<Waiting> {
         let full =
             || Error::new(ErrorKind::Limited, "too_many_connections", "This hub has no room for more.");
-        let room = Arc::clone(&hub.room).try_acquire_owned().map_err(|_| full())?;
+        let room = Arc::clone(&entrance.room).try_acquire_owned().map_err(|_| full())?;
         // Whoever knows the name can take the hub's place, so it can't be guessed.
         let name = Token::generate("connection")?.reveal().to_owned();
         let (sender, other) = oneshot::channel();
         lock(&self.0.waiting).insert(name.clone(), sender);
         let waiting =
             Waiting { relay: self.clone(), name: name.clone(), other, hub: hub.guest.clone(), _room: room };
-        hub.news.try_send(name).map_err(|_| full())?;
+        entrance.news.try_send(name).map_err(|_| full())?;
         Ok(waiting)
     }
 
@@ -278,6 +305,9 @@ impl Relay {
 impl Hubs {
     fn remove(&mut self, address: &str) -> Option<Hub> {
         let hub = self.connected.remove(address)?;
+        if hub.open_to_strangers.is_some() {
+            self.named.remove(&Names::name_of(address));
+        }
         if let Some(guest) = &hub.guest
             && let Some(owned) = self.owned.get_mut(&guest.owner)
         {
@@ -291,12 +321,25 @@ impl Hubs {
 }
 
 impl Registration {
-    pub(crate) fn describe(&self, Said { about, passes }: Said) {
+    pub(crate) fn describe(&self, Said { about, passes, outside }: Said) {
         let mut hubs = lock(&self.relay.0.hubs);
-        if let Some(hub) = hubs.connected.get_mut(&self.address).filter(|hub| hub.number == self.number) {
-            hub.about = about;
-            hub.passes.set(passes);
+        let hubs = &mut *hubs;
+        let hub = hubs.connected.get_mut(&self.address).filter(|hub| hub.number == self.number);
+        let Some(hub) = hub else { return };
+        hub.about = about;
+        hub.passes.set(passes);
+        if outside && self.relay.names().is_some() {
+            hub.open_to_strangers.get_or_insert_default();
+            hubs.named.insert(Names::name_of(&self.address), self.address.clone());
+        } else if let Some(open) = hub.open_to_strangers.take() {
+            open.cancel();
+            hubs.named.remove(&Names::name_of(&self.address));
         }
+    }
+
+    /// Where strangers reach this hub. `None` if this relay gives no names.
+    pub(crate) fn web_address(&self) -> Option<String> {
+        Some(self.relay.names()?.address_of(&self.address))
     }
 }
 
@@ -316,85 +359,5 @@ impl Drop for Waiting {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const TOKEN: &str = "a token that is long enough to be one";
-
-    fn relay(connections: usize) -> Relay {
-        Relay::new(Limits { hubs: 1, connections, ..Limits::default() })
-    }
-
-    #[test]
-    fn a_hub_that_connects_again_replaces_itself_and_only_itself() {
-        let relay = relay(1);
-        let address = hash_secret(TOKEN);
-        let mut first = relay.register(TOKEN, None).unwrap();
-        let waiting = relay.wait_for(&address, None).unwrap();
-        assert!(first.news.try_recv().is_ok());
-        let mut second = relay.register(TOKEN, None).unwrap();
-        assert!(first.ended.is_cancelled() && !second.ended.is_cancelled());
-        drop(first);
-        assert_eq!(relay.wait_for(&address, None).err().unwrap().code(), "too_many_connections");
-        drop(waiting);
-        let _waiting = relay.wait_for(&address, None).unwrap();
-        assert!(second.news.try_recv().is_ok());
-        let other = relay.register("another token that is long enough", None);
-        assert_eq!(other.err().unwrap().code(), "relay_full");
-        drop(second);
-        assert_eq!(relay.wait_for(&address, None).err().unwrap().code(), "hub_offline");
-    }
-
-    #[test]
-    fn a_connection_can_be_taken_once_and_only_while_the_app_waits() {
-        let relay = relay(10);
-        let mut hub = relay.register(TOKEN, None).unwrap();
-        let waiting = relay.wait_for(&hub.address, None).unwrap();
-        let name = hub.news.try_recv().unwrap();
-        assert!(relay.take(&name).is_ok() && relay.take(&name).is_err());
-        drop(waiting);
-        drop(relay.wait_for(&hub.address, None).unwrap());
-        assert!(relay.take(&hub.news.try_recv().unwrap()).is_err());
-        assert!(lock(&relay.0.waiting).is_empty());
-    }
-
-    #[test]
-    fn a_relay_can_be_for_some_hubs_only() {
-        let allowed = Some(BTreeSet::from([hash_secret(TOKEN)]));
-        let relay = Relay::new(Limits { allowed, ..Limits::default() });
-        assert!(relay.register(TOKEN, None).is_ok());
-        let other = relay.register("another token that is long enough", None);
-        assert_eq!(other.err().unwrap().code(), "not_allowed");
-        assert_eq!(relay.register("short", None).err().unwrap().code(), "weak_token");
-    }
-
-    fn guest(owner: &str) -> Guest {
-        Guest { owner: owner.into(), open: Arc::new(Open { ended: CancellationToken::new() }) }
-    }
-
-    #[test]
-    fn people_see_and_reach_only_their_own_hubs() {
-        let relay = Relay::new(Limits { hubs_each: 1, ..Limits::default() });
-        let (alice, bob) = (guest("alice"), guest("bob"));
-        let hub = relay.register(TOKEN, Some(alice.clone())).unwrap();
-        let about = About { name: "home".into(), version: "1".into() };
-        hub.describe(Said { about, passes: vec![] });
-        assert_eq!(relay.hubs_of(&alice)[0].1.name, "home");
-        assert_eq!(relay.hubs_of(&bob).len(), 0);
-        let foreign = relay.wait_for(&hub.address, Some(&bob)).err().unwrap();
-        let missing = relay.wait_for("missing", Some(&bob)).err().unwrap();
-        assert_eq!((foreign.code(), foreign.message()), (missing.code(), missing.message()));
-        assert!(relay.wait_for(&hub.address, None).is_err());
-        assert!(relay.wait_for(&hub.address, Some(&guest("alice"))).is_ok());
-        let second = relay.register("another token that is long enough", Some(alice.clone()));
-        assert_eq!(second.err().unwrap().code(), "too_many_hubs");
-        let again = relay.register(TOKEN, Some(alice.clone())).unwrap();
-        drop(hub);
-        assert_eq!(relay.hubs_of(&alice).len(), 1, "the earlier connection takes nothing with it");
-        // The same hub, after its user signed in as someone else.
-        let moved = relay.register(TOKEN, Some(bob.clone())).unwrap();
-        assert!(relay.hubs_of(&alice).is_empty() && relay.hubs_of(&bob).len() == 1);
-        drop((again, moved));
-        assert!(lock(&relay.0.hubs).owned.is_empty());
-    }
-}
+#[path = "relay_hubs_tests.rs"]
+mod tests;

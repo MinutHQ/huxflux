@@ -49,6 +49,8 @@ url.workspace = true
 
 [dev-dependencies]
 huxflux-profiles.workspace = true
+huxflux-remote.workspace = true
 huxflux-sandboxes.workspace = true
 huxflux-testkit.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["process"] }

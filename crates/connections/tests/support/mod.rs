@@ -72,6 +72,7 @@ impl World {
             huxflux_tasks::MIGRATIONS,
             huxflux_projects::MIGRATIONS,
             huxflux_connections::MIGRATIONS,
+            huxflux_remote::MIGRATIONS,
         ];
         let hub = hub_with_clock(
             &migrations,

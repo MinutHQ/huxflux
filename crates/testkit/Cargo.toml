@@ -20,11 +20,12 @@ huxflux-kernel.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-protocol.workspace = true
+huxflux-relay.workspace = true
 huxflux-store.workspace = true
 huxflux-tools.workspace = true
 huxflux-tunnel.workspace = true
 huxflux-vcs.workspace = true
-rcgen.workspace = true
+rcgen = { workspace = true, features = ["x509-parser"] }
 huxflux-web.workspace = true
 reqwest.workspace = true
 rusqlite.workspace = true
@@ -37,3 +38,4 @@ tokio = { workspace = true, features = ["fs", "io-util", "net"] }
 tokio-rustls.workspace = true
 tokio-util.workspace = true
 url.workspace = true
+x509-parser = { version = "0.18", default-features = false }

@@ -4455,6 +4455,38 @@
         }
       }
     },
+    "/v1/remote/outside": {
+      "post": {
+        "tags": [
+          "remote"
+        ],
+        "summary": "Let agent systems outside reach this hub with a key, at a web address below the domain of its relay. They reach only\n`/mcp`, `/a2a` and the agent card. Sending it again tries at once to get a certificate.",
+        "operationId": "set_web_address",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOutside"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/remote/sign-in": {
       "post": {
         "tags": [
@@ -11265,6 +11297,40 @@
           }
         }
       },
+      "Outside": {
+        "type": "object",
+        "description": "How agents outside reach this hub.",
+        "required": [
+          "state",
+          "certificates"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as `https://….hubs.example.com`. Everybody can see it, because certificates are listed publicly."
+          },
+          "certificates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutsideCertificate"
+            },
+            "description": "The newest first."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the last try to get a certificate failed."
+          },
+          "state": {
+            "$ref": "#/components/schemas/OutsideState"
+          }
+        }
+      },
       "OutsideAgent": {
         "type": "object",
         "description": "An agent system outside Huxflux that has a key of its own.",
@@ -11289,6 +11355,38 @@
             "$ref": "#/components/schemas/Rights"
           }
         }
+      },
+      "OutsideCertificate": {
+        "type": "object",
+        "description": "One that the hub got for this address. If a public list has another one, somebody else got it.",
+        "required": [
+          "serial",
+          "from_ms",
+          "ends_at_ms"
+        ],
+        "properties": {
+          "ends_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "from_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serial": {
+            "type": "string"
+          }
+        }
+      },
+      "OutsideState": {
+        "type": "string",
+        "enum": [
+          "off",
+          "connecting",
+          "not_offered",
+          "preparing",
+          "open"
+        ]
       },
       "PackedFile": {
         "type": "object",
@@ -13234,7 +13332,8 @@
           {
             "type": "object",
             "required": [
-              "key"
+              "key",
+              "outside"
             ],
             "properties": {
               "account": {
@@ -13254,6 +13353,10 @@
               "key": {
                 "$ref": "#/components/schemas/PublicKey",
                 "description": "Shows an app that it is this hub that answers."
+              },
+              "outside": {
+                "$ref": "#/components/schemas/Outside",
+                "description": "The web address for agents outside."
               },
               "relay": {
                 "type": [
@@ -14449,6 +14552,24 @@
           }
         ],
         "description": "What the service expects."
+      },
+      "SetOutside": {
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who gives out the certificates: the address of an ACME directory. Without one it stays the same, and is Let's\nEncrypt at first. The user accepts the issuer's terms by turning it on."
+          },
+          "on": {
+            "type": "boolean"
+          }
+        }
       },
       "SetQuietHours": {
         "type": "object",
@@ -15759,7 +15880,8 @@
               {
                 "type": "object",
                 "required": [
-                  "key"
+                  "key",
+                  "outside"
                 ],
                 "properties": {
                   "account": {
@@ -15779,6 +15901,10 @@
                   "key": {
                     "$ref": "#/components/schemas/PublicKey",
                     "description": "Shows an app that it is this hub that answers."
+                  },
+                  "outside": {
+                    "$ref": "#/components/schemas/Outside",
+                    "description": "The web address for agents outside."
                   },
                   "relay": {
                     "type": [

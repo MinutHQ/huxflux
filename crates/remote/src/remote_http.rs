@@ -8,7 +8,10 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    commands::{add_key::add_key, create_link::create_link, pair_app::pair_app, use_relay::use_relay},
+    commands::{
+        add_key::add_key, create_link::create_link, pair_app::pair_app, set_outside::set_outside,
+        use_relay::use_relay,
+    },
     remote_model::{Overview, Remote},
     remote_queries,
     remote_sign_in::{self, Started},
@@ -19,6 +22,7 @@ pub fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new()
         .routes(routes!(overview))
         .routes(routes!(set_relay))
+        .routes(routes!(set_web_address))
         .routes(routes!(start_sign_in))
         .routes(routes!(link))
         .routes(routes!(key))
@@ -40,6 +44,14 @@ pub(crate) fn pairing_routes(web: Web, remote: Remote, key: PublicKey) -> Router
 struct UseRelay {
     /// Such as `https://relay.example.com`. Without one, the hub can be reached only in its own network.
     relay: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct SetOutside {
+    on: bool,
+    /// Who gives out the certificates: the address of an ACME directory. Without one it stays the same, and is Let's
+    /// Encrypt at first. The user accepts the issuer's terms by turning it on.
+    issuer: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -82,7 +94,8 @@ async fn overview(
     State(web): State<Web>,
     Extension(remote): Extension<Remote>,
 ) -> Result<Json<Snapshot<Overview>>, Failed> {
-    web.read(move |connection| remote_queries::overview(connection, &remote)).await
+    let now = web.store.clock.now().as_millisecond();
+    web.read(move |connection| remote_queries::overview(connection, &remote, now)).await
 }
 
 /// Choose the relay that makes the hub reachable from anywhere.
@@ -94,6 +107,18 @@ async fn set_relay(
     Body(UseRelay { relay }, command): Body<UseRelay>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| use_relay(tx, caller, relay.as_deref())).await
+}
+
+/// Let agent systems outside reach this hub with a key, at a web address below the domain of its relay. They reach only
+/// `/mcp`, `/a2a` and the agent card. Sending it again tries at once to get a certificate.
+#[utoipa::path(post, path = "/v1/remote/outside", tag = "remote", request_body = SetOutside,
+    responses((status = 204)))]
+async fn set_web_address(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Body(SetOutside { on, issuer }, command): Body<SetOutside>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| set_outside(tx, caller, on, issuer.as_deref())).await
 }
 
 /// Sign in to a relay that asks who the user is. The hub waits for the user and then connects by itself.

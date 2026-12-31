@@ -5,7 +5,7 @@ use std::{
 
 use huxflux_kernel::FileHash;
 use huxflux_relay::{Clock, Limits, Relay, SignIn, SignInSettings, routes};
-use huxflux_testkit::{Browser, IdentityProvider, Phone, RELAY_ID, RELAY_SECRET, identity};
+use huxflux_testkit::{Browser, IdentityProvider, Phone, RELAY_ID, RELAY_SECRET, WebAddresses, identity};
 use huxflux_tunnel::Link;
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -45,6 +45,19 @@ async fn a_hub_without_a_screen_shows_a_qr_code_for_apps() {
     assert!(!open.status.success(), "anyone on the way could change that page");
     text(computer.command(&["remote", "off"]).output().await.unwrap());
     assert_eq!(client.get("/v1/remote").await.1["state"], "off");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_web_address_for_agents_outside_is_turned_on_and_shown() {
+    let (computer, places) = (Computer::new().await, WebAddresses::start().await);
+    let _hub = computer.start(&["hub"]).await;
+    text(computer.command(&["remote", &places.relay]).output().await.unwrap());
+    let on = ["remote", "--outside", "on", "--issuer", &places.issuer.directory];
+    let shown = text(computer.command(&on).output().await.unwrap());
+    let outside = computer.client().await.get("/v1/remote").await.1["outside"].take();
+    assert!(shown.contains(&format!("{}/mcp", outside["address"].as_str().unwrap())), "{shown}");
+    text(computer.command(&["remote", "--outside", "off"]).output().await.unwrap());
+    assert_eq!(computer.client().await.get("/v1/remote").await.1["outside"]["state"], "off");
 }
 
 /// A relay for `alice@example.com`, with its address. It needs the others for as long as it is asked.

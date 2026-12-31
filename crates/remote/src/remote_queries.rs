@@ -6,7 +6,8 @@ use url::Url;
 
 use crate::{
     remote_model::{Overview, Relay, Remote},
-    remote_store,
+    remote_outside_model::Outside,
+    remote_outside_store as saved, remote_store,
 };
 
 pub fn relay(connection: &Connection) -> Result<Option<Relay>> {
@@ -37,7 +38,13 @@ pub fn signed_out(connection: &Connection) -> Result<Option<Url>> {
     remote_store::signed_out(connection)
 }
 
-pub(crate) fn overview(connection: &Connection, remote: &Remote) -> Result<Overview> {
+/// How agents outside reach this hub, at `now_ms`.
+pub fn outside(connection: &Connection, remote: &Remote, now_ms: i64) -> Result<Outside> {
+    let (setting, certificates) = (saved::setting(connection)?, saved::certificates(connection)?);
+    Ok(remote.doorway.overview(setting, certificates, now_ms))
+}
+
+pub(crate) fn overview(connection: &Connection, remote: &Remote, now_ms: i64) -> Result<Overview> {
     let relay = remote_store::relay(connection)?;
     let hub = relay.as_ref().map(Relay::hub);
     Ok(Overview {
@@ -46,5 +53,6 @@ pub(crate) fn overview(connection: &Connection, remote: &Remote) -> Result<Overv
         account: relay.as_ref().and_then(|relay| Some(relay.signed_in.as_ref()?.account.clone())),
         relay: relay.map(|relay| relay.url.into()),
         key: remote.identity.public(),
+        outside: outside(connection, remote, now_ms)?,
     })
 }

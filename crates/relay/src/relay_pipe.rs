@@ -6,6 +6,7 @@ use axum::{
 };
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use tokio::{
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, split},
     select,
     time::{MissedTickBehavior, interval, timeout},
 };
@@ -45,6 +46,60 @@ async fn pass_on(
             _ = pings.tick() => Message::Ping(Bytes::new()),
         };
         if !matches!(timeout(SILENCE, to.send(message)).await, Ok(Ok(()))) {
+            return;
+        }
+    }
+}
+
+/// The same for a stranger, whose `io` is a bare connection. `first` was read from it already.
+/// A quiet one may stay, because the hub ends those that wait for nothing.
+pub(crate) async fn pipe_bytes(
+    first: Vec<u8>,
+    io: impl AsyncRead + AsyncWrite + Unpin,
+    mut other: WebSocket,
+) {
+    if !matches!(timeout(SILENCE, other.send(Message::Binary(first.into()))).await, Ok(Ok(()))) {
+        return;
+    }
+    let ((mut from_io, mut to_io), (mut to_hub, mut from_hub)) = (split(io), other.split());
+    select! {
+        () = send_bytes(&mut from_io, &mut to_hub) => {}
+        () = write_bytes(&mut from_hub, &mut to_io) => {
+            timeout(SILENCE, to_io.shutdown()).await.ok();
+        }
+    }
+    timeout(SILENCE, to_hub.close()).await.ok();
+}
+
+async fn send_bytes(from: &mut (impl AsyncRead + Unpin), to: &mut (impl Sink<Message> + Unpin)) {
+    let mut pings = interval(PING);
+    pings.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut buffer = vec![0; 16 * 1024];
+    loop {
+        let message = select! {
+            size = from.read(&mut buffer) => match size.ok().and_then(|size| buffer.get(..size)) {
+                Some(bytes) if !bytes.is_empty() => Message::Binary(Bytes::copy_from_slice(bytes)),
+                _ => return,
+            },
+            _ = pings.tick() => Message::Ping(Bytes::new()),
+        };
+        if !matches!(timeout(SILENCE, to.send(message)).await, Ok(Ok(()))) {
+            return;
+        }
+    }
+}
+
+async fn write_bytes(
+    from: &mut (impl Stream<Item = Result<Message, axum::Error>> + Unpin),
+    to: &mut (impl AsyncWrite + Unpin),
+) {
+    loop {
+        let bytes = match timeout(SILENCE, from.next()).await {
+            Ok(Some(Ok(Message::Binary(bytes)))) => bytes,
+            Ok(Some(Ok(Message::Ping(_) | Message::Pong(_)))) => continue,
+            _ => return,
+        };
+        if !matches!(timeout(SILENCE, to.write_all(&bytes)).await, Ok(Ok(()))) {
             return;
         }
     }

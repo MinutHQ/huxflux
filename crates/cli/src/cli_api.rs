@@ -40,6 +40,15 @@ pub(crate) struct Remote {
     pub(crate) state: String,
     pub(crate) problem: Option<String>,
     pub(crate) account: Option<String>,
+    pub(crate) outside: Outside,
+}
+
+/// The web address for agents outside.
+#[derive(Deserialize)]
+pub(crate) struct Outside {
+    pub(crate) state: String,
+    pub(crate) address: Option<String>,
+    pub(crate) problem: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -123,6 +132,10 @@ impl HubApi {
 
     pub(crate) async fn use_relay(&self, relay: Option<String>) -> anyhow::Result<()> {
         self.send("v1/remote", &json!({ "relay": relay })).await.map(drop)
+    }
+
+    pub(crate) async fn set_outside(&self, on: bool, issuer: Option<Url>) -> anyhow::Result<()> {
+        self.send("v1/remote/outside", &json!({ "on": on, "issuer": issuer })).await.map(drop)
     }
 
     /// Whether the hub can be reached through its relay.

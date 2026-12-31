@@ -1,14 +1,20 @@
 //! The official clients against a hub, with a machine that this test plays. First run `npm ci` in `examples`.
 
-use std::{collections::BTreeSet, path::Path, process::Stdio};
+use std::{collections::BTreeSet, path::Path, process::Stdio, sync::Arc, time::Duration};
 
-use crate::support::{World, form};
+use crate::support::{User, World, form};
 use huxflux_access::Rights;
+use huxflux_connections::routes;
 use huxflux_protocol::{
     ANSWER, GiveAnswer, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, RunnerCommand, START_TURN, STOP_TURN,
     StartTurn, StopTurn, TurnStarted, WorkspacePrepared,
 };
+use huxflux_remote::{Admitted, OutsideState, Remote, outside, set_outside, use_relay};
+use huxflux_store::Tx;
+use huxflux_testkit::{WebAddresses, identity};
+use huxflux_web::Web;
 use serde::de::DeserializeOwned;
+use tempfile::NamedTempFile;
 use tokio::{net::TcpListener, process::Command};
 
 fn read<T: DeserializeOwned>(command: RunnerCommand) -> T {
@@ -50,7 +56,50 @@ async fn play(mut world: World) {
     }
 }
 
+/// How a program reaches the hub.
+enum Way {
+    Near,
+    /// Through a relay, at the hub's web address.
+    Far,
+}
+
+/// Lets a program find the names at the relay of this test, as if DNS said so.
+const FIND: &str = "data:text/javascript,import dns from 'node:dns';\
+    dns.lookup = (_, options, answer) => typeof options === 'object' %26%26 options.all \
+    ? answer(null, [{ address: '127.0.0.1', family: 4 }]) : answer(null, '127.0.0.1', 4);";
+
+/// Serves the hub through the relay, and returns its address there.
+async fn web_address(world: &World, places: &WebAddresses) -> String {
+    let (relay, issuer) = (places.relay.clone(), places.issuer.directory.clone());
+    let turn_on = move |tx: &mut Tx<'_>| {
+        use_relay(tx, User, Some(&relay))?;
+        set_outside(tx, User, true, Some(&issuer))
+    };
+    world.run(turn_on).await.unwrap();
+    let (remote, web) = (Remote::new(identity(), Arc::default()), Web::new(world.hub.store.clone()));
+    let api = routes(&web, &world.hub.files).with_state(web.clone());
+    let admitted = Admitted { machines: |_| Ok(vec![]), topic: "none" };
+    tokio::spawn(huxflux_remote::serve(web, remote.clone(), api, admitted));
+    let open = async {
+        loop {
+            let remote = remote.clone();
+            let now = world.hub.read(move |connection| outside(connection, &remote, 0)).await;
+            match (now.state, now.address) {
+                (OutsideState::Open, Some(address)) => return address,
+                _ => tokio::time::sleep(Duration::from_millis(5)).await,
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), open).await.unwrap()
+}
+
 async fn run(program: &str) {
+    for way in [Way::Near, Way::Far] {
+        run_from(program, way).await;
+    }
+}
+
+async fn run_from(program: &str, way: Way) {
     let world = World::new().await;
     let port = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
     let callback = format!("http://127.0.0.1:{port}/told");
@@ -58,9 +107,16 @@ async fn run(program: &str) {
     let usual = crate::support::rights(world.machine);
     world.allow(Rights { workers: 10, tokens: 1_000_000, callbacks, ..usual }).await;
     world.follow_along();
-    let (url, key) = (world.address().await, world.key.clone());
+    let (key, places) = (world.key.clone(), WebAddresses::start().await);
+    let url = match way {
+        Way::Near => world.address().await,
+        Way::Far => web_address(&world, &places).await,
+    };
+    let trusted = NamedTempFile::new().unwrap();
+    tokio::fs::write(trusted.path(), &places.issuer.certificate).await.unwrap();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
     let mut node = Command::new("node");
+    node.args(["--import", FIND]).env("NODE_EXTRA_CA_CERTS", trusted.path());
     node.arg(program).current_dir(folder).env("HUXFLUX_URL", url).env("HUXFLUX_KEY", key);
     node.env("HUXFLUX_CALLBACK", callback);
     let node = node.env("NO_PROXY", "127.0.0.1").stdin(Stdio::null()).kill_on_drop(true).output();

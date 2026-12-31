@@ -1,13 +1,17 @@
 use std::time::Duration;
 
 use anyhow::bail;
+use clap::ValueEnum;
 use tokio::time::{Instant, sleep};
+use url::Url;
 
 use crate::{cli_api::HubApi, qr_code};
 
 /// How long the hub gets to reach the relay before this says that it goes on trying.
 const TO_CONNECT: Duration = Duration::from_secs(15);
 const TO_SIGN_IN: Duration = Duration::from_mins(10);
+/// How long it can take to get a certificate.
+const TO_OPEN: Duration = Duration::from_mins(3);
 const LOOK_EVERY: Duration = Duration::from_millis(200);
 
 /// Chooses a relay, or `off`, and signs in there if it asks for it.
@@ -50,4 +54,45 @@ pub(crate) async fn use_relay(hub: &HubApi, relay: String) -> anyhow::Result<()>
         }
         sleep(LOOK_EVERY).await;
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub(crate) enum Switch {
+    On,
+    Off,
+}
+
+/// Turns the web address for agents outside on or off, and shows it once they can come.
+#[expect(clippy::print_stdout, reason = "for the user")]
+pub(crate) async fn set_outside(hub: &HubApi, outside: Switch, issuer: Option<Url>) -> anyhow::Result<()> {
+    hub.set_outside(outside == Switch::On, issuer).await?;
+    if outside == Switch::Off {
+        return Ok(());
+    }
+    println!(
+        "The issuer of certificates lists this address publicly. Turning it on accepts the issuer's terms."
+    );
+    let until = Instant::now() + TO_OPEN;
+    while Instant::now() < until {
+        let outside = hub.remote().await?.outside;
+        match (outside.state.as_str(), outside.address, outside.problem) {
+            ("open", Some(address), _) => {
+                println!(
+                    "Agents outside reach this hub at {address}/mcp and {address}/a2a, each with its own key."
+                );
+                return Ok(());
+            }
+            ("not_offered", ..) => {
+                bail!("This relay gives hubs no web address. Whoever runs it has to set that up.")
+            }
+            ("off", ..) => bail!("It was switched off."),
+            (.., Some(problem)) => {
+                println!("Not open yet: {problem} The hub goes on trying.");
+                return Ok(());
+            }
+            _ => sleep(LOOK_EVERY).await,
+        }
+    }
+    println!("Not open yet. The hub goes on trying.");
+    Ok(())
 }

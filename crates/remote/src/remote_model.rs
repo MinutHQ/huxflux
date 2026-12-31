@@ -10,6 +10,8 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 use utoipa::ToSchema;
 
+use crate::remote_outside_model::{Doorway, Outside};
+
 /// Enough that no two hubs have the same.
 const MARK: usize = 16;
 
@@ -75,6 +77,8 @@ pub struct Overview {
     pub account: Option<String>,
     /// Shows an app that it is this hub that answers.
     pub key: PublicKey,
+    /// The web address for agents outside.
+    pub outside: Outside,
     #[serde(flatten)]
     pub state: State,
 }
@@ -97,6 +101,7 @@ pub struct Remote {
     signing_in: Arc<Mutex<CancellationToken>>,
     /// There may be one more to end at the relay.
     pub(crate) sign_in_ended: Arc<Notify>,
+    pub(crate) doorway: Doorway,
 }
 
 impl Remote {
@@ -108,6 +113,7 @@ impl Remote {
             state: Arc::default(),
             signing_in: Arc::default(),
             sign_in_ended: Arc::default(),
+            doorway: Doorway::default(),
         }
     }
 

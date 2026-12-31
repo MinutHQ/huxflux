@@ -8,6 +8,7 @@
 )]
 
 mod api_client;
+mod certificate_issuer;
 mod fake_abilities;
 pub mod fake_agent;
 mod fake_prompt;
@@ -21,8 +22,10 @@ mod push_device;
 mod runner;
 mod service;
 pub mod version_control;
+mod web_addresses;
 
 pub use api_client::{Client, Events, Frame};
+pub use certificate_issuer::CertificateIssuer;
 pub use hub::{Hub, hub, hub_with_clock, hub_with_files};
 pub use identity_provider::{Browser, IdentityProvider, RELAY_ID, RELAY_SECRET};
 pub use knock::Knock;
@@ -31,3 +34,4 @@ pub use port::Port;
 pub use push_device::Device;
 pub use runner::Runner;
 pub use service::Service;
+pub use web_addresses::WebAddresses;

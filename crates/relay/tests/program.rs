@@ -2,19 +2,24 @@
 
 use std::process::Stdio;
 
+use futures_util::SinkExt;
 use huxflux_kernel::hash_secret;
+use huxflux_relay::GRACE;
 use huxflux_testkit::{Browser, IdentityProvider, Port, RELAY_ID, RELAY_SECRET};
 use huxflux_tunnel::{Session, bytes, dial, dial_as_hub, sign_in};
 use reqwest::Client;
+use serde_json::Value;
 use tempfile::TempDir;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
+    net::TcpStream,
     process::{Child, Command},
-    time::timeout,
+    time::{Instant, timeout},
 };
+use tokio_tungstenite::tungstenite::Message;
 use url::Url;
 
-use crate::support::{SOON, next};
+use crate::support::{SOON, field, next};
 
 const HUB: &str = "a token that is long enough to be one";
 
@@ -118,7 +123,30 @@ async fn a_hub_and_an_app_of_one_person_meet_and_it_stops_cleanly() {
         assert_eq!(session.hubs().await.unwrap_err().code(), "signed_out");
         let id = relay.id().unwrap().to_string();
         assert!(Command::new("kill").args(["-TERM", &id]).status().await.unwrap().success());
+        let stopping = Instant::now();
         assert!(timeout(SOON, relay.wait()).await.unwrap().unwrap().success());
+        assert!(stopping.elapsed() < GRACE, "nothing kept it from stopping");
         assert_eq!(next(&mut hub).await, None);
     }
+}
+
+#[tokio::test]
+async fn a_host_gives_hubs_web_addresses_with_two_settings() {
+    let port = Port::hold();
+    let mut command = program(&["--hubs", "any"]);
+    command.env("HUXFLUX_RELAY_HUB_DOMAIN", format!("hubs.test:{}", port.address.port()));
+    command.env("HUXFLUX_RELAY_HUB_LISTEN", port.address.to_string());
+    let (_relay, url) = start(command).await;
+    let http = Client::builder().no_proxy().build().unwrap();
+    let mut hub = dial_as_hub(&http, url.join("v1/hub").unwrap(), HUB, None).await.unwrap();
+    hub.send(Message::text(r#"{ "outside": true }"#)).await.unwrap();
+    let told: Value = serde_json::from_str(&next(&mut hub).await.unwrap()).unwrap();
+    let address: Url = field(&told, "address").parse().unwrap();
+    assert!(address.host_str().unwrap().ends_with(".hubs.test"));
+    assert_eq!(address.port(), Some(port.address.port()));
+    let mut stranger = TcpStream::connect(port.address).await.unwrap();
+    stranger.write_all(b"GET / HTTP/1.1\r\n\r\n").await.unwrap();
+    let mut answer = Vec::new();
+    timeout(SOON, stranger.read_to_end(&mut answer)).await.unwrap().ok();
+    assert!(!answer.starts_with(b"HTTP"), "nothing answers here without encryption");
 }

@@ -22,14 +22,15 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    relay_hubs::{Guest, Registration, Relay, Waiting},
+    relay_guests::Guest,
+    relay_hubs::{Registration, Relay, Waiting},
     relay_passes::{About, LONGEST, Said},
     relay_pipe::{LARGEST, PING, SILENCE, pipe},
     relay_sign_in_http,
 };
 
 /// How long a hub gets to open its half.
-const PATIENCE: Duration = Duration::from_secs(10);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(10);
 /// A hub's access token. Its `Authorization` already shows which hub it is.
 const ACCESS: &str = "huxflux-access";
 
@@ -99,7 +100,7 @@ fn bearer(headers: &HeaderMap) -> &str {
 }
 
 /// Ends with the session of whoever opened the connection.
-async fn signed_out(guest: Option<&Guest>) {
+pub(crate) async fn signed_out(guest: Option<&Guest>) {
     match guest {
         Some(guest) => guest.ended().cancelled().await,
         None => pending().await,
@@ -138,6 +139,9 @@ async fn keep(mut socket: WebSocket, mut registration: Registration) {
             () = registration.ended.cancelled() => break,
             () = signed_out(registration.guest.as_ref()) => break,
             Some(connection) = registration.news.recv() => Message::text(connection),
+            Some(connection) = registration.strangers.recv() => {
+                Message::text(json!({ "outside": connection }).to_string())
+            }
             next = socket.recv() => match next {
                 Some(Ok(Message::Ping(_) | Message::Pong(_))) => {
                     heard = tokio::time::Instant::now();
@@ -145,8 +149,12 @@ async fn keep(mut socket: WebSocket, mut registration: Registration) {
                 }
                 Some(Ok(Message::Text(text))) => {
                     let Some(said) = Said::read(&text) else { break };
+                    let outside = said.outside;
                     registration.describe(said);
-                    continue;
+                    if !outside {
+                        continue;
+                    }
+                    Message::text(json!({ "address": registration.web_address() }).to_string())
                 }
                 _ => break,
             },

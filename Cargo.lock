@@ -967,6 +967,7 @@ dependencies = [
  "huxflux-projects",
  "huxflux-protocol",
  "huxflux-pulls",
+ "huxflux-remote",
  "huxflux-sandboxes",
  "huxflux-store",
  "huxflux-tasks",
@@ -979,6 +980,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tokio-util",
  "tracing",
@@ -1607,12 +1609,15 @@ dependencies = [
  "huxflux-kernel",
  "huxflux-testkit",
  "huxflux-tunnel",
+ "rcgen",
  "reqwest",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite",
  "tokio-util",
  "tracing",
@@ -1629,28 +1634,37 @@ dependencies = [
  "axum",
  "futures-util",
  "gethostname",
+ "http-body-util",
  "huxflux-access",
  "huxflux-kernel",
  "huxflux-policy",
+ "huxflux-profiles",
  "huxflux-protocol",
+ "huxflux-relay",
  "huxflux-store",
+ "huxflux-testkit",
  "huxflux-tunnel",
  "huxflux-web",
  "hyper",
  "hyper-util",
+ "instant-acme",
  "jiff",
+ "rcgen",
  "reqwest",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite",
  "tokio-util",
  "tracing",
  "url",
  "utoipa",
  "utoipa-axum",
+ "x509-parser",
 ]
 
 [[package]]
@@ -1813,6 +1827,7 @@ dependencies = [
  "huxflux-machines",
  "huxflux-policy",
  "huxflux-protocol",
+ "huxflux-relay",
  "huxflux-store",
  "huxflux-tools",
  "huxflux-tunnel",
@@ -1830,6 +1845,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-util",
  "url",
+ "x509-parser",
 ]
 
 [[package]]
@@ -2040,6 +2056,8 @@ dependencies = [
  "hyper",
  "hyper-util",
  "rustls",
+ "rustls-native-certs",
+ "rustls-platform-verifier",
  "tokio",
  "tokio-rustls",
  "tower-service",
@@ -2206,6 +2224,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c033f80b2c113cdf91ab7a33faa9cbc014726dcad99880c8609af2a370edf37d"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "instant-acme"
+version = "0.8.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6960de33c1f8e1e4915a6fdf070c5c31d3befda6524a8f518b6e9a478e2f76e"
+dependencies = [
+ "async-trait",
+ "aws-lc-rs",
+ "base64 0.22.1",
+ "bytes",
+ "http",
+ "http-body",
+ "http-body-util",
+ "httpdate",
+ "hyper-rustls",
+ "rcgen",
+ "rustls-pki-types",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]

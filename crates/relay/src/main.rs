@@ -1,8 +1,12 @@
-use std::{collections::BTreeSet, env, io::stderr, net::SocketAddr, path::PathBuf, time::Duration};
+use std::{
+    collections::BTreeSet, env, future::pending, io::stderr, net::SocketAddr, path::PathBuf, time::Duration,
+};
 
 use anyhow::{Context, bail, ensure};
 use clap::{Args, Parser, Subcommand};
-use huxflux_relay::{Clock, GRACE, Limits, Relay, SignIn, SignInSettings, Users, serve};
+use huxflux_relay::{
+    Clock, Door, GRACE, Limits, Names, Relay, SignIn, SignInSettings, Users, serve, serve_strangers,
+};
 use tokio::{net::TcpListener, select, time::sleep};
 use tracing_subscriber::EnvFilter;
 use url::Url;
@@ -33,6 +37,8 @@ struct Arguments {
     /// How many connections each hub can have at once
     #[arg(long, env = "HUXFLUX_RELAY_MAX_CONNECTIONS", default_value_t = Limits::default().connections)]
     max_connections: usize,
+    #[command(flatten)]
+    outside: OutsideArguments,
     /// What to log, such as `debug`
     #[arg(long, env = "HUXFLUX_RELAY_LOG", default_value = "info")]
     log: String,
@@ -57,6 +63,25 @@ struct SignInArguments {
     users: Option<Users>,
 }
 
+#[derive(Args, Debug)]
+struct OutsideArguments {
+    /// Gives hubs that want one a web address below this domain, such as `hubs.example.com`
+    #[arg(long, env = "HUXFLUX_RELAY_HUB_DOMAIN")]
+    hub_domain: Option<Names>,
+    /// The address to listen on for these. Nothing in front of it may end HTTPS
+    #[arg(long, env = "HUXFLUX_RELAY_HUB_LISTEN", default_value = "0.0.0.0:443")]
+    hub_listen: SocketAddr,
+    /// Where connections there go that are for any other name, such as `127.0.0.1:8443`
+    #[arg(long, env = "HUXFLUX_RELAY_OTHER_NAMES")]
+    other_names: Option<String>,
+    /// How many connections of strangers each hub can have at once
+    #[arg(long, env = "HUXFLUX_RELAY_MAX_STRANGERS", default_value_t = Limits::default().visitors)]
+    max_strangers: usize,
+    /// How many connections to hubs each network address can have at once
+    #[arg(long, env = "HUXFLUX_RELAY_MAX_EACH_ADDRESS", default_value_t = Door::default().each_address)]
+    max_each_address: usize,
+}
+
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Sign somebody out on all their devices, also while the relay is running
@@ -73,7 +98,21 @@ async fn main() -> anyhow::Result<()> {
         tracing::info!("{ended} devices are signed out, within a minute if they are connected");
         return Ok(());
     }
-    let listen = arguments.listen;
+    let (listen, outside) = (arguments.listen, &arguments.outside);
+    ensure!(
+        outside.hub_domain.is_some() || outside.other_names.is_none(),
+        "--other-names needs --hub-domain"
+    );
+    let door = Door { each_address: outside.max_each_address, others: outside.other_names.clone() };
+    let entrance = match &outside.hub_domain {
+        Some(_) => {
+            let at = outside.hub_listen;
+            let entrance = TcpListener::bind(at).await.with_context(|| format!("--hub-listen {at}"))?;
+            tracing::info!("web addresses of hubs are at {}", entrance.local_addr()?);
+            Some(entrance)
+        }
+        None => None,
+    };
     let relay = relay(arguments).await?;
     let listener = TcpListener::bind(listen).await?;
     tracing::info!("listening on {}", listener.local_addr()?);
@@ -90,7 +129,19 @@ async fn main() -> anyhow::Result<()> {
             sleep(TIDY_EVERY).await;
         }
     };
-    select! { result = serving => result?, () = too_long => {}, () = tidying => {} }
+    let strangers = async {
+        if let Some(entrance) = entrance {
+            serve_strangers(entrance, relay.clone(), door).await;
+        }
+        // The rest decides when the relay has stopped.
+        pending::<()>().await;
+    };
+    select! {
+        result = serving => result?,
+        () = strangers => {}
+        () = too_long => {}
+        () = tidying => {}
+    }
     Ok(())
 }
 
@@ -107,6 +158,8 @@ async fn relay(arguments: Arguments) -> anyhow::Result<Relay> {
         connections: arguments.max_connections,
         hubs_each: arguments.max_hubs_each,
         allowed: None,
+        names: arguments.outside.hub_domain,
+        visitors: arguments.outside.max_strangers,
     };
     let SignInArguments { issuer, client_id, url, users } = arguments.sign_in;
     let Some(issuer) = issuer else {

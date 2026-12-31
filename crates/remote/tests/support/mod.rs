@@ -3,6 +3,7 @@ use std::time::Duration;
 use huxflux_kernel::{AgentId, Result, Supervisor};
 pub(crate) use huxflux_policy::Caller::User;
 use huxflux_policy::{Caller, Subject};
+use huxflux_remote::Remote;
 use huxflux_store::{Store, Tx};
 use huxflux_tunnel::{Identity, PublicKey};
 use rusqlite::Connection;
@@ -37,6 +38,10 @@ impl Hub {
     ) -> T {
         self.store.read(work).await.unwrap()
     }
+}
+
+pub(crate) fn new_remote() -> Remote {
+    Remote::new(huxflux_testkit::identity(), std::sync::Arc::default())
 }
 
 pub(crate) fn key() -> PublicKey {

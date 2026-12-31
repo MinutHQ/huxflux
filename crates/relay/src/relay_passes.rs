@@ -20,7 +20,7 @@ pub(crate) struct About {
     pub(crate) version: String,
 }
 
-/// Only to a relay that its user signed in to. The latest one counts.
+/// The latest one counts. A relay without sign-in hears no name and no passes.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub(crate) struct Said {
     #[serde(flatten)]
@@ -28,6 +28,9 @@ pub(crate) struct Said {
     /// The hashes of all passes that work now. Each opens connections to this hub, and nothing else here.
     #[serde(default)]
     pub(crate) passes: Vec<String>,
+    /// Whether strangers may come to its web address.
+    #[serde(default)]
+    pub(crate) outside: bool,
 }
 
 impl Said {

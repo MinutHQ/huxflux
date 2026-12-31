@@ -26,7 +26,7 @@ use crate::{
     cli_link::Link,
     cli_processes::{GRACE, start},
     cli_relay::forward,
-    cli_remote::use_relay,
+    cli_remote::{set_outside, use_relay},
     cli_settings::{Arguments, Command, PluginCommand, Settings},
 };
 
@@ -80,8 +80,11 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
             println!("{code}");
             Ok(())
         }
-        Command::Remote { relay, page } => {
+        Command::Remote { relay, page, outside, issuer } => {
             let hub = HubApi::on_this_computer(&settings).await?;
+            if let Some(outside) = outside {
+                return set_outside(&hub, outside, issuer).await;
+            }
             if let Some(relay) = relay {
                 return use_relay(&hub, relay).await;
             }

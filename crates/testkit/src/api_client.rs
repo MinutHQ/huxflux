@@ -17,8 +17,16 @@ pub struct Client {
 
 impl Client {
     pub fn new(url: &str, token: Option<String>) -> Self {
-        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        Self::with(reqwest::Client::builder().no_proxy().build().unwrap(), url, token)
+    }
+
+    /// With what this client trusts and where it finds names.
+    pub fn with(http: reqwest::Client, url: &str, token: Option<String>) -> Self {
         Self { url: url.to_owned(), token, http }
+    }
+
+    pub fn token(&self) -> Option<&str> {
+        self.token.as_deref()
     }
 
     pub fn url(&self) -> &str {

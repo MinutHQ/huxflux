@@ -312,7 +312,16 @@ async fn a_machine_with_a_pass_reaches_only_the_hub_that_gave_it_and_only_until_
     let mut far = world.accept(&next(&mut hub).await.unwrap()).await;
     let mut near = machine;
     near.send(Message::binary("hello")).await.unwrap();
-    assert_eq!(timeout(SOON, far.next()).await.unwrap().unwrap().unwrap(), Message::binary("hello"));
+    let heard = async {
+        loop {
+            // The relay's first ping can come before.
+            match far.next().await.unwrap().unwrap() {
+                Message::Ping(_) => {}
+                other => return other,
+            }
+        }
+    };
+    assert_eq!(timeout(SOON, heard).await.unwrap(), Message::binary("hello"));
 
     // It isn't the person: not at their other hub, not in their list, and not as a hub.
     assert_eq!(code(world.app(&hash_secret(OTHER), Some(pass))).await, "sign_in_required");

@@ -10,6 +10,7 @@ use huxflux_store::{NewEvent, Store};
 use huxflux_tunnel::{Session, Socket, bytes, dial, dial_as_hub};
 use huxflux_web::Web;
 use reqwest::{Client, redirect::Policy};
+use serde_json::Value;
 use tokio::{
     select,
     sync::{
@@ -26,7 +27,10 @@ use crate::{
     remote_connection::serve_app,
     remote_ended::{end_all, keep_ending},
     remote_model::{Admitted, Relay, Remote, State},
+    remote_outside_model::WebAddress,
+    remote_outside_service::Certificates,
     remote_store,
+    remote_strangers::serve_outside,
     remote_told::keep_telling,
 };
 
@@ -34,6 +38,8 @@ use crate::{
 const SILENCE: Duration = Duration::from_secs(60);
 /// The relay has a limit too, but is not trusted to keep it.
 const CONNECTIONS: usize = 200;
+/// Of strangers at the web address. They can't take the room of apps.
+const STRANGERS: usize = 100;
 /// The hub has to stop soon, even if the relay doesn't answer.
 const AT_STOP: Duration = Duration::from_secs(2);
 
@@ -44,6 +50,32 @@ struct Host {
     admitted: Admitted,
     http: Client,
     room: Arc<Semaphore>,
+    room_for_strangers: Arc<Semaphore>,
+}
+
+/// What the relay says.
+#[derive(Debug, PartialEq, Eq)]
+enum News {
+    /// The name of a connection that an app or a machine opened.
+    App(String),
+    /// The same for a stranger at the web address.
+    Stranger(String),
+    /// Where strangers come, if the hub asked for that.
+    Address(Option<WebAddress>),
+}
+
+impl News {
+    /// `None` for what a later relay may say.
+    fn read(text: &str) -> Option<Self> {
+        if !text.starts_with('{') {
+            return Some(Self::App(text.to_owned()));
+        }
+        let said: Value = serde_json::from_str(text).ok()?;
+        if let Some(name) = said.get("outside") {
+            return Some(Self::Stranger(name.as_str()?.to_owned()));
+        }
+        Some(Self::Address(said.get("address")?.as_str().and_then(WebAddress::read)))
+    }
 }
 
 /// Serves `api` to paired apps and `admitted` machines through the relay that the user chose, until the hub stops.
@@ -57,7 +89,8 @@ async fn serve_until_stopped(web: Web, remote: Remote, api: Router, admitted: Ad
     let (stop, store, http) = (web.stop.clone(), web.store.clone(), http()?);
     let more = Arc::clone(&remote.sign_in_ended);
     let room = Arc::new(Semaphore::new(CONNECTIONS));
-    let host = Host { web, remote, api, admitted, http: http.clone(), room };
+    let room_for_strangers = Arc::new(Semaphore::new(STRANGERS));
+    let host = Host { web, remote, api, admitted, http: http.clone(), room, room_for_strangers };
     select! {
         () = stop.cancelled() => {}
         never = follow_choice(host) => match never? {},
@@ -112,6 +145,7 @@ impl Host {
     }
 
     async fn keep_connected(&self, relay: Option<&Relay>) -> Infallible {
+        self.remote.doorway.forget();
         let Some(relay) = relay else {
             self.tell(None, State::Off).await;
             loop {
@@ -145,35 +179,47 @@ impl Host {
     async fn listen(&self, relay: &Relay, session: Option<&Session>, apps: &mut JoinSet<()>) -> Result<()> {
         let (mut sink, mut stream) = self.connect(relay, session).await?.split();
         self.tell(Some(relay), State::Connected).await;
-        // Only a relay that knows the user hears this, because the others let everyone through.
-        let telling = async {
-            match session {
-                Some(_) => keep_telling(&self.web.store, self.admitted, relay, &mut sink).await,
-                None => pending().await,
-            }
-        };
+        let doorway = &self.remote.doorway;
+        let certificates = Certificates { store: &self.web.store, http: &self.http, doorway };
         select! {
-            never = telling => match never? {},
+            never = keep_telling(&self.web.store, self.admitted, relay, &mut sink) => match never? {},
+            never = certificates.keep() => match never? {},
             () = self.answer(relay, &mut stream, apps) => Ok(()),
         }
     }
 
     async fn answer(&self, relay: &Relay, stream: &mut SplitStream<Socket>, apps: &mut JoinSet<()>) {
-        while let Some(connection) = next(stream).await {
+        while let Some(news) = next(stream).await {
             // Forgets those that have ended.
             while apps.try_join_next().is_some() {}
-            let Ok(room) = Arc::clone(&self.room).try_acquire_owned() else {
-                tracing::warn!("too many apps are connected");
+            let (connection, is_stranger) = match News::read(&news) {
+                Some(News::App(connection)) => (connection, false),
+                Some(News::Stranger(connection)) => (connection, true),
+                Some(News::Address(address)) => {
+                    self.remote.doorway.set_address(address);
+                    continue;
+                }
+                None => continue,
+            };
+            let room = if is_stranger { &self.room_for_strangers } else { &self.room };
+            let Ok(room) = Arc::clone(room).try_acquire_owned() else {
+                tracing::warn!(is_stranger, "too many are connected");
                 continue;
             };
             let Ok(address) = relay.address(&["accept", &connection]) else { return };
             let http = self.http.clone();
             let (web, remote, api) = (self.web.clone(), self.remote.clone(), self.api.clone());
             apps.spawn(async move {
-                let served =
-                    async { serve_app(bytes(dial(&http, address, None).await?), web, remote, api).await };
+                let served = async {
+                    let io = bytes(dial(&http, address, None).await?);
+                    if is_stranger {
+                        serve_outside(io, web, &remote.doorway, api).await
+                    } else {
+                        serve_app(io, web, remote, api).await
+                    }
+                };
                 if let Err(error) = served.await {
-                    tracing::debug!("an app could not connect: {error}");
+                    tracing::debug!(is_stranger, "a connection failed: {error}");
                 }
                 drop(room);
             });
@@ -233,6 +279,20 @@ mod tests {
 
     use super::*;
     use crate::use_relay;
+
+    #[test]
+    fn what_the_relay_says_is_told_apart() {
+        assert_eq!(News::read("connection_1"), Some(News::App("connection_1".into())));
+        assert_eq!(News::read(r#"{"outside":"connection_1"}"#), Some(News::Stranger("connection_1".into())));
+        let address = WebAddress { name: "a.example".into(), authority: "a.example".into() };
+        assert_eq!(News::read(r#"{"address":"https://a.example"}"#), Some(News::Address(Some(address))));
+        for none in [r#"{"address":null}"#, r#"{"address":"http://a.example"}"#] {
+            assert_eq!(News::read(none), Some(News::Address(None)));
+        }
+        for unknown in ["{", r#"{"outside":1}"#, r#"{"later":"x"}"#] {
+            assert_eq!(News::read(unknown), None, "{unknown}");
+        }
+    }
 
     #[tokio::test]
     async fn missed_events_cut_nobody_off_unless_the_relay_is_another_one() {

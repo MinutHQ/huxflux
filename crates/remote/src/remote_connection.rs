@@ -51,7 +51,7 @@ pub(crate) async fn serve_app(io: impl Bytes + 'static, web: Web, remote: Remote
     Ok(())
 }
 
-fn http() -> http1::Builder {
+pub(crate) fn http() -> http1::Builder {
     let mut http = http1::Builder::new();
     http.timer(TokioTimer::new()).header_read_timeout(HEADERS);
     http
@@ -63,14 +63,16 @@ async fn serve_stranger(io: impl Bytes, pairing: Router, (machines, proved): (Ro
     let (near, far) = duplex(BUFFER);
     let routes = TowerToHyperService::new(machines.fallback_service(pairing));
     let serving = http().serve_connection(TokioIo::new(near), routes).with_upgrades();
-    let too_long = async {
-        if timeout(TO_PAIR, proved.notified()).await.is_ok() {
-            pending::<()>().await;
-        }
-    };
     select! {
         (_, ()) = async { join!(serving, carry(io, far)) } => {}
-        () = too_long => {}
+        () = until_proved(&proved) => {}
+    }
+}
+
+/// Returns after a minute, unless they have shown a known token by then.
+pub(crate) async fn until_proved(proved: &Notify) {
+    if timeout(TO_PAIR, proved.notified()).await.is_ok() {
+        pending::<()>().await;
     }
 }
 

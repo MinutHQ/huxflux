@@ -5,12 +5,14 @@ use serde_json::json;
 
 use crate::{
     remote_model::{Relay, check_url},
+    remote_outside_store::forget_outside,
     remote_store,
 };
 
 pub(crate) const RELAY_SET: &str = "remote.relay_set";
 
-/// `None` ends all access from elsewhere at once. Another relay gets another token, and never the old one.
+/// `None` ends all access from elsewhere at once. Another relay gets another token, and never the old one. The web address
+/// for agents outside ends too, because the user turned it on for the relay before.
 pub fn use_relay(tx: &mut Tx<'_>, caller: Caller, url: Option<&str>) -> Result<()> {
     caller.require_user()?;
     let url = url.map(check_url).transpose()?;
@@ -26,6 +28,7 @@ pub fn use_relay(tx: &mut Tx<'_>, caller: Caller, url: Option<&str>) -> Result<(
         None => None,
     };
     remote_store::save_relay(tx.connection(), relay.as_ref())?;
+    forget_outside(tx.connection())?;
     tx.publish(NewEvent {
         topic: "remote".into(),
         kind: RELAY_SET,

@@ -15,6 +15,7 @@ mod events;
 mod gitlab;
 mod needs_you;
 mod notifications;
+mod outside;
 mod policy;
 mod projects;
 mod remote;

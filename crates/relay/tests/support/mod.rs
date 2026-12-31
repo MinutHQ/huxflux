@@ -137,3 +137,7 @@ pub(crate) async fn next(socket: &mut Socket) -> Option<String> {
         }
     }
 }
+
+pub(crate) fn field(value: &serde_json::Value, name: &str) -> String {
+    value.get(name).unwrap().as_str().unwrap().to_owned()
+}

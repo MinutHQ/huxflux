@@ -10,9 +10,9 @@ Its tests use the [same examples](https://github.com/MinutHQ/huxflux/tree/HEAD/c
 | `@common-artifacts/sdk/server` | Being a home for artifacts | Done |
 | `@common-artifacts/sdk/testing` | Tests for your own host and for any server, and a host in memory | Done, except for comments and data |
 | `@common-artifacts/sdk/view` | Showing a stranger's page safely, and telling before if this browser can do it | Done, except for messages of pages that save data |
-| `@common-artifacts/sdk/client` | Using artifacts of other systems | Not yet |
+| `@common-artifacts/sdk/client` | Using artifacts of other systems | Done, except for comments and data |
 
-It runs on Node 22 or newer. The parts for browsers will never load the server part.
+It runs on Node 22 or newer. `format`, `view` and `client` need nothing from Node, and never load the server part.
 
 ## Format
 
@@ -292,6 +292,70 @@ For tests of the rest of your app, `memoryHost` is a whole home in memory.
 ### Refusing something yourself
 
 Throw an `ArtifactError` in any function, such as `new ArtifactError("too_large", "Your team has no space left.")`. The caller gets this code and text. Over HTTP, other errors are passed to `onError`, and the client only gets `internal`.
+
+## Using other homes
+
+`client` only reaches the network through the `fetch` that you give it.
+
+**Use it on your server, or in an app.** It has no code that only works in Node, but a web page can only read answers of other servers that allow it, which the protocol doesn't ask for. It also couldn't open files of homes that redirect to their storage, because browsers don't tell a page where a redirect leads.
+
+```ts
+import { createClient, discover, nameOf } from "@common-artifacts/sdk/client"
+
+const home = await discover("agents.example.com", { fetch }) // what the person entered; plain data, so save it
+const ada = createClient({ home, fetch, token, actingAs: "person" })
+
+const { items, next } = await ada.list()
+const artifact = await ada.get(items[0].id)
+nameOf(artifact.updatedBy ?? {}) // "Report agent, on behalf of Ada"
+
+const { manifest } = await ada.readVersion(artifact.id, artifact.current)
+const content = await ada.openFile(artifact.id, manifest.files[0])
+
+const agent = createClient({ home, fetch, token, actingAs: "agent", agent: "Report agent" })
+await agent.publish({ artifact: artifact.id, basedOn: artifact.current, title: "Sales", text: "…", files })
+```
+
+- **Use one client for a person and another one for their agent.** They can get different answers. Never give an agent anything that you got as `person`, also not from a copy.
+- **Ask with `refresh(artifact)` before you show a copy that you keep.** If it fails with `not_found` or `gone`, delete the copy.
+- **`openFile` only knows at the end whether the hash is right,** and then its stream fails. So use a file only after you have read all of it.
+- **Show `home.address` next to `home.name`.** The server chooses its name.
+- Titles, names and texts come from strangers. Show them as text, never as HTML. Show pages only with `view`.
+
+### If the connection is lost
+
+Each request is tried up to 4 times. If `publish` still fails with `unreachable`, call it later with the same arguments: it only sends what is missing, and it never publishes twice. **For a new artifact, choose a `key`, and save it before the first attempt.** Without one, a later call creates a second artifact.
+
+A refusal of the home is an `ArtifactError`. Everything else that goes wrong between you and the home is a `ConnectionError`, and `why` says what.
+
+### Signing in
+
+If `home.auth` has `token`, the person can make a token in the settings of the home and paste it. With `oauth`, they only have to agree:
+
+```ts
+import { clientMetadata, finishSignIn, Session, startSignIn } from "@common-artifacts/sdk/client"
+
+const clientId = "https://app.example.com/common-artifacts.json"
+const redirectUri = "https://app.example.com/connected"
+clientMetadata({ clientId, name: "Example", redirectUris: [redirectUri] }) // serve this as JSON at clientId
+
+const { address, pending } = await startSignIn(home, { fetch, clientId, redirectUri, scopes: ["read"] })
+// Save `pending` for this browser, and send the person to `address`. When they are back:
+const signedIn = await finishSignIn(pending, request.url, { fetch })
+
+const session = new Session(signedIn, { fetch, save: async (next) => { /* save it, encrypted */ } })
+createClient({ home, fetch, token: session, actingAs: "person" })
+```
+
+- `pending` and `signedIn` are secret. `pending` has to belong to the browser that started, or someone could connect their own account to another person.
+- **Use one `Session` for a person and home.** Many sign-in servers accept each refresh token only once. If several of your processes do this, take a lock.
+- Call `me()` afterwards, and show the person whose account it is.
+
+### What it refuses
+
+Everything that a server sends is checked. The token only goes to the address that the person entered, never along with a redirect, and not to the storage of the home. Answers have a maximum size, wrong hashes are refused, and links that aren't `https` are left out.
+
+**If your server connects for its users, your `fetch` has to check one more thing.** A name can lead into your own network, and only the code that connects can see that. Refuse such addresses with `isPublicAddress(ip)` at the moment of connecting, for example in the `lookup` of your HTTP agent. Checking the name before isn't enough, because it can lead somewhere else a moment later.
 
 ## Testing any server
 

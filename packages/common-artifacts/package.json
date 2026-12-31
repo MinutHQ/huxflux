@@ -21,6 +21,7 @@
     "LICENSE"
   ],
   "exports": {
+    "./client": "./src/client/index.ts",
     "./format": "./src/format/index.ts",
     "./server": "./src/server/index.ts",
     "./testing": "./src/testing/index.ts",
@@ -29,6 +30,10 @@
   "publishConfig": {
     "access": "public",
     "exports": {
+      "./client": {
+        "types": "./dist/client/index.d.ts",
+        "default": "./dist/client/index.js"
+      },
       "./format": {
         "types": "./dist/format/index.d.ts",
         "default": "./dist/format/index.js"

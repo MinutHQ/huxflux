@@ -1,5 +1,6 @@
 import { ArtifactError } from "../errors.ts"
 import { isId, notFound } from "./checks.ts"
+import type { Destination } from "../publication.ts"
 import type { ArtifactHost } from "./host.ts"
 import type { Access, Action, Caller, Viewer } from "./people.ts"
 import { agreed, mayKnow, rightsOf } from "./rights.ts"
@@ -11,9 +12,6 @@ export interface Artifact extends ArtifactRow {
   /** Opens it in your own app. */
   url: string
 }
-
-/** Where files are sent to: a space for a new artifact, or an artifact for its next version. */
-export type Destination = { space: string } | { artifact: string }
 
 const WORDS: Record<Action, string> = { read: "see", use: "use", comment: "comment on", write: "change" }
 

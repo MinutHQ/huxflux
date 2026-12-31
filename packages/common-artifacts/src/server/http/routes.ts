@@ -1,6 +1,6 @@
 import { ArtifactError } from "../../errors.ts"
 import type { Artifacts } from "../artifacts.ts"
-import type { Destination } from "../gate.ts"
+import type { Destination } from "../../publication.ts"
 import type { HttpHost } from "../host.ts"
 import type { Action, Caller, Viewer } from "../people.ts"
 import type { Page } from "../store.ts"

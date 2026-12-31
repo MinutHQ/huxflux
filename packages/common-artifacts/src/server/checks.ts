@@ -1,6 +1,6 @@
 import { ArtifactError } from "../errors.ts"
-import { readManifest, type Manifest, type SealedManifest } from "../format/manifest.ts"
-import type { Limits } from "./host.ts"
+import { readManifest, type SealedManifest } from "../format/manifest.ts"
+import { checkManifestLimits, type Limits } from "../limits.ts"
 import type { PageRequest } from "./store.ts"
 
 const DEFAULT_PAGE = 50
@@ -41,18 +41,6 @@ export function checkedHashes(hashes: string[], limits: Limits): string[] {
 export function checkedKey(key: string): string {
   if (/^[\x20-\x7e]{1,255}$/.test(key)) return key
   throw new ArtifactError("invalid", "The idempotency key must have 1 to 255 characters, all of them ASCII.")
-}
-
-/** Works without any of the files, so ask before they are sent. */
-export function checkManifestLimits(manifest: Manifest, bytes: number, limits: Limits): void {
-  const refuse = (text: string) => { throw new ArtifactError("too_large", text) }
-  if (bytes > limits.manifestBytes) refuse(`The manifest has ${bytes} bytes. At most ${limits.manifestBytes} are allowed.`)
-  const { files } = manifest
-  if (files.length > limits.files) refuse(`The artifact has ${files.length} files. At most ${limits.files} are allowed.`)
-  const large = files.find((file) => file.size > limits.fileBytes)
-  if (large) refuse(`${large.path} has ${large.size} bytes. At most ${limits.fileBytes} are allowed.`)
-  const total = files.reduce((sum, file) => sum + file.size, 0)
-  if (total > limits.versionBytes) refuse(`The files have ${total} bytes. At most ${limits.versionBytes} are allowed.`)
 }
 
 export function checkedManifest(source: Uint8Array | string, limits: Limits): SealedManifest {

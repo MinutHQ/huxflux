@@ -1,17 +1,7 @@
+import type { Limits } from "../limits.ts"
 import type { FileStore } from "./files.ts"
 import type { Action, Person, System } from "./people.ts"
 import type { ArtifactRow, ArtifactStore } from "./store.ts"
-
-export interface Limits {
-  /** The largest file, in bytes. */
-  fileBytes: number
-  /** All files of a version together, in bytes. */
-  versionBytes: number
-  /** Files in a version. */
-  files: number
-  /** The largest manifest, in bytes, such as 1048576. */
-  manifestBytes: number
-}
 
 /** What a system gives to the SDK so that it can be a home for artifacts. */
 export interface ArtifactHost<Context = unknown> {

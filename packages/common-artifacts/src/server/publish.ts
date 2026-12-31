@@ -1,28 +1,12 @@
 import { ArtifactError } from "../errors.ts"
-import { describeFile } from "../format/files.ts"
-import { makeManifest, type ManifestFields, type PackedFile, type SealedManifest } from "../format/manifest.ts"
-import { checkManifestLimits } from "./checks.ts"
+import type { SealedManifest } from "../format/manifest.ts"
+import { checkManifestLimits } from "../limits.ts"
+import { sealed, type Publication } from "../publication.ts"
 import type { Gate } from "./gate.ts"
 import type { ArtifactHost } from "./host.ts"
 import type { Caller } from "./people.ts"
 import type { Publishing, Saved } from "./publishing.ts"
 import type { Uploads } from "./uploads.ts"
-
-export interface FileWithContent {
-  path: string
-  content: Blob | Uint8Array | string
-  /** Follows from the name if you leave it out. */
-  type?: string
-}
-
-export type Publication = Pick<ManifestFields, "title" | "text"> &
-  Partial<ManifestFields> & {
-    /** One without `content` has to be there already, such as one from the version before. */
-    files: (FileWithContent | PackedFile)[]
-  } & (
-    | { space: string; key?: string }
-    | { artifact: string; basedOn: string }
-  )
 
 interface Parts<Context> {
   host: ArtifactHost<Context>
@@ -37,25 +21,15 @@ export async function publish<Context>(
   caller: Caller<Context>,
   publication: Publication,
 ): Promise<Saved> {
-  const { files, ...rest } = publication
-  const contents = new Map<string, Blob>()
-  const described = files.map(async (file): Promise<PackedFile> => {
-    if (!("content" in file)) return file
-    const content = file.content instanceof Blob ? file.content : new Blob([blobPart(file.content)])
-    const packed = await describeFile(file.path, content, file.type)
-    contents.set(packed.sha256, content)
-    return packed
-  })
-  const { fields, target } = split(rest)
-  const sealed = makeManifest({ ...fields, files: await Promise.all(described) })
-  checkManifestLimits(sealed.manifest, sealed.bytes.length, host.limits)
+  const { manifest: made, contents, target } = await sealed(publication)
+  checkManifestLimits(made.manifest, made.bytes.length, host.limits)
 
   const scope = await gate.scopeOf(caller, target)
   const save = () => "space" in target
-    ? publishing.create(caller, { ...target, manifest: sealed.bytes })
-    : publishing.add(caller, { ...target, manifest: sealed.bytes })
+    ? publishing.create(caller, { ...target, manifest: made.bytes })
+    : publishing.add(caller, { ...target, manifest: made.bytes })
 
-  const send = () => sendMissing(uploads, caller, scope, sealed, contents)
+  const send = () => sendMissing(uploads, caller, scope, made, contents)
   await send()
   try {
     return await save()
@@ -65,19 +39,6 @@ export async function publish<Context>(
     await send()
     return save()
   }
-}
-
-const blobPart = (content: Uint8Array | string) => (typeof content === "string" ? content : new Uint8Array(content))
-
-type Target = { space: string; key: string } | { artifact: string; basedOn: string }
-
-function split(rest: Omit<Publication, "files">): { fields: Omit<ManifestFields, "kind" | "entry" | "network">; target: Target } {
-  const { space, key, artifact, basedOn, ...fields } = rest as typeof rest & Partial<Record<string, string>>
-  if (space !== undefined) return { fields, target: { space, key: key ?? crypto.randomUUID() } }
-  if (artifact === undefined || basedOn === undefined) {
-    throw new ArtifactError("invalid", "Name either the space for a new artifact, or the artifact and `basedOn`.")
-  }
-  return { fields, target: { artifact, basedOn } }
 }
 
 async function sendMissing<Context>(

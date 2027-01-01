@@ -39,6 +39,8 @@ text_enum! {
         ExceedBudget = "exceed_budget",
         /// The user chose the plugin and which agents get its tools.
         UsePlugin = "use_plugin",
+        /// Act as the user on one site, in their Chrome.
+        UseSite = "use_site",
     }
 }
 
@@ -61,6 +63,17 @@ text_enum! {
     }
 }
 
+impl Action {
+    /// The freest level that it can have. Nothing but an answer about exactly one site gives an agent the user's
+    /// sign-ins there.
+    pub const fn most(self) -> Level {
+        match self {
+            Self::UseSite => Level::Ask,
+            _ => Level::Always,
+        }
+    }
+}
+
 impl Preset {
     pub const fn level(self, action: Action) -> Level {
         use Level::{Always, Ask, IfTold};
@@ -69,7 +82,7 @@ impl Preset {
             Action::MergeMain | Action::CreateSandbox => (Ask, IfTold, Always),
             Action::StartProject => (Ask, Ask, Always),
             Action::PushArtifact => (Ask, Ask, IfTold),
-            Action::ExceedBudget => (Ask, Ask, Ask),
+            Action::ExceedBudget | Action::UseSite => (Ask, Ask, Ask),
         };
         match self {
             Self::Supervised => supervised,
@@ -143,7 +156,7 @@ pub(crate) fn effective(
     agent: Option<Level>,
 ) -> Level {
     let shared = project.or(default).unwrap_or(Preset::Collaborative.level(action));
-    agent.map_or(shared, |own| own.min(shared))
+    agent.map_or(shared, |own| own.min(shared)).min(action.most())
 }
 
 #[cfg(test)]
@@ -158,6 +171,17 @@ mod tests {
         assert_eq!(level(Some(Level::Never), Some(Level::Always), None), Level::Always);
         assert_eq!(level(None, None, Some(Level::Ask)), Level::Ask);
         assert_eq!(level(Some(Level::Ask), None, Some(Level::Always)), Level::Ask);
+    }
+
+    #[test]
+    fn nothing_opens_the_users_sites_without_asking() {
+        for free in [Level::Ask, Level::IfTold, Level::Always] {
+            assert_eq!(effective(Action::UseSite, Some(free), Some(free), Some(free)), Level::Ask);
+        }
+        assert_eq!(effective(Action::UseSite, Some(Level::Never), None, None), Level::Never);
+        for preset in Preset::ALL {
+            assert_eq!(preset.level(Action::UseSite), Level::Ask);
+        }
     }
 
     #[test]

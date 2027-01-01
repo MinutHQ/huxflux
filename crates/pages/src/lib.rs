@@ -10,3 +10,5 @@ mod pages_words;
 
 pub use pages_box::{Pages, Part, Place};
 pub use pages_driver::{Driver, Programs, StreamAt};
+pub use pages_text::{from_page, start_of};
+pub use pages_words::{Step, understood};

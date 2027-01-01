@@ -16,7 +16,7 @@ use huxflux_hux::{INSIDE, run_inside};
 use huxflux_kernel::{AgentId, ProfileId};
 use huxflux_policy::{Caller::User, Scope};
 use huxflux_profiles::{Access, ProfileContent, create_profile, set_access};
-use huxflux_protocol::{AccessLevel, Network, RunsIn};
+use huxflux_protocol::{AccessLevel, Browser, Network, RunsIn};
 use huxflux_runner::Setup;
 use huxflux_sandbox::Tool;
 use huxflux_workspaces::WorkspaceState;
@@ -69,7 +69,7 @@ pub(crate) async fn said(machine: &Machine, agent: AgentId, message: &str) -> St
 }
 
 fn limited_by(profile: Option<ProfileId>) -> Access {
-    Access { runs_in: RunsIn::Machine, level: AccessLevel::Limited, profile, browser: false }
+    Access { runs_in: RunsIn::Machine, level: AccessLevel::Limited, profile, browser: Browser::None }
 }
 
 fn read(path: &Path) -> String {

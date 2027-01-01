@@ -19,7 +19,10 @@ pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSa
     let known = kinds.find(&kind)?;
     let abilities = known.abilities();
     let runs_in = abilities.runs_in;
-    let limits = limits_of_sandbox(tx.connection(), Access { runs_in, level, profile, browser: false })?;
+    let limits = limits_of_sandbox(
+        tx.connection(),
+        Access { runs_in, level, profile, browser: huxflux_protocol::Browser::None },
+    )?;
     abilities.check(known.title(), &limits)?;
     let (minutes, pause_minutes) = (abilities.minutes(minutes)?, abilities.pause(pause_minutes)?);
     let (id, machine) = (SandboxId::generate(), add_machine(tx, caller, &name)?);

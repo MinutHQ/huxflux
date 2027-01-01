@@ -3,7 +3,8 @@
 use std::path::Path;
 
 use huxflux_kernel::{CredentialId, Error, ProfileId, Result, check_name};
-use huxflux_protocol::{AccessLevel, Host, Limits, Network, RunsIn};
+use huxflux_policy::{Caller, Scope};
+use huxflux_protocol::{AccessLevel, Browser, Host, Limits, Network, RunsIn};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -49,9 +50,32 @@ pub struct Access {
     /// What limited allows. Without one, the built-in one. It has no effect on full access.
     #[serde(default)]
     pub profile: Option<ProfileId>,
-    /// Lets it open web pages in a browser on its machine, to test what it builds. Not the user's own browser.
+    /// Only the user can choose `chrome`, for one agent with limited access to its machine.
     #[serde(default)]
-    pub browser: bool,
+    pub browser: Browser,
+}
+
+impl Access {
+    /// In the user's Chrome, an agent acts as the user. So nobody gets that because of where they work, and nobody who
+    /// could go around the rules for it.
+    pub(crate) fn check_browser(self, caller: Caller, scope: Scope) -> Result<()> {
+        if self.browser != Browser::Chrome {
+            return Ok(());
+        }
+        caller.require_user()?;
+        let why = match scope {
+            Scope::Default | Scope::Project(_) => "Your Chrome can only be given to one worker at a time.",
+            Scope::Agent(_) if self.runs_in != RunsIn::Machine => {
+                "Only a worker on the same computer can use your Chrome, and not one in a sandbox."
+            }
+            Scope::Agent(_) if self.level == AccessLevel::Full => {
+                "Choose limited access for a worker that uses your Chrome. With full access, nothing would keep it to \
+                 the sites that you allow."
+            }
+            Scope::Agent(_) => return Ok(()),
+        };
+        Err(Error::invalid("chrome_refused", why))
+    }
 }
 
 /// What applies in a scope, and where that comes from.
@@ -128,7 +152,10 @@ fn check_folder(folder: &str) -> Result<()> {
 /// full access to a sandbox has none of the user's files, and full access to a machine has no hidden credentials.
 pub(crate) fn excess(limits: &Limits, others: &Limits) -> Option<&'static str> {
     // The user gives these one by one, so full access doesn't include them.
-    if limits.browser && !others.browser {
+    if limits.browser == Browser::Chrome {
+        return Some("it would use the user's own Chrome, which only the user can give");
+    }
+    if limits.browser > others.browser {
         return Some("it would have a browser");
     }
     let has_credentials =
@@ -174,6 +201,8 @@ fn reaches_no_more(network: &Network, other: &Network) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use huxflux_kernel::{AgentId, ConnectionId, ProjectId};
+    use huxflux_policy::Subject;
     use huxflux_protocol::{ReadableSecret, UsedCredential};
 
     use super::*;
@@ -232,7 +261,7 @@ mod tests {
             for level in [AccessLevel::Limited, AccessLevel::Full] {
                 let worker = || Limits { runs_in, level, ..Limits::default() };
                 assert!(fits(&worker(), &leader));
-                assert!(!fits(&Limits { browser: true, ..worker() }, &leader));
+                assert!(!fits(&Limits { browser: Browser::Own, ..worker() }, &leader));
                 assert!(!fits(&Limits { credentials: vec![used.clone()], ..worker() }, &leader));
                 assert!(!fits(&Limits { readable: vec![secret.clone()], ..worker() }, &leader));
             }
@@ -265,8 +294,33 @@ mod tests {
     #[test]
     fn a_leader_can_not_give_a_browser_that_it_does_not_have() {
         let with = |browser| Limits { browser, ..Limits::full(RunsIn::Machine) };
-        assert!(fits(&with(true), &with(true)) && fits(&with(false), &with(true)));
-        assert!(!fits(&with(true), &with(false)));
+        let all = [Browser::None, Browser::Own, Browser::Chrome];
+        for (leader, row) in all.into_iter().zip(["100", "110", "110"]) {
+            let answers: String =
+                all.iter().map(|one| if fits(&with(*one), &with(leader)) { '1' } else { '0' }).collect();
+            assert_eq!(answers, row, "{leader:?}");
+        }
+    }
+
+    #[test]
+    fn only_the_user_gives_their_chrome_and_only_to_one_limited_worker_here() {
+        let agent = || Scope::Agent(AgentId::generate());
+        let chrome = Access { browser: Browser::Chrome, ..Access::default() };
+        let leader = Caller::Agent(Subject { agent: AgentId::generate(), project: None });
+        assert!(chrome.check_browser(Caller::User, agent()).is_ok());
+        for (access, caller, scope) in [
+            (chrome, leader, agent()),
+            (chrome, Caller::Outside(ConnectionId::generate()), agent()),
+            (chrome, Caller::User, Scope::Default),
+            (chrome, Caller::User, Scope::Project(ProjectId::generate())),
+            (Access { level: AccessLevel::Full, ..chrome }, Caller::User, agent()),
+            (Access { runs_in: RunsIn::LocalSandbox, ..chrome }, Caller::User, agent()),
+            (Access { runs_in: RunsIn::CloudSandbox, ..chrome }, Caller::User, agent()),
+        ] {
+            assert!(access.check_browser(caller, scope).is_err(), "{access:?} {caller:?} {scope:?}");
+            let own = Access { browser: Browser::Own, ..access };
+            assert!(own.check_browser(caller, scope).is_ok());
+        }
     }
 
     #[test]

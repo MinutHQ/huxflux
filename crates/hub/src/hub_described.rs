@@ -22,6 +22,7 @@ use huxflux_protocol::{KnownEntry, KnownQuestion};
 use huxflux_pulls::PullEvent;
 use huxflux_remote::RemoteEvent;
 use huxflux_sandboxes::SandboxEvent;
+use huxflux_sites::SiteEvent;
 use huxflux_store::Happened;
 use huxflux_tasks::TaskEvent;
 use huxflux_usage::UsageEvent;
@@ -65,6 +66,7 @@ pub(crate) fn describe(components: &mut Components) {
     events.add_events::<PullEvent>();
     events.add_events::<RemoteEvent>();
     events.add_events::<SandboxEvent>();
+    events.add_events::<SiteEvent>();
     events.add_events::<TaskEvent>();
     events.add_events::<UsageEvent>();
     events.add_events::<WorkspaceEvent>();

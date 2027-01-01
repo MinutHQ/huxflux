@@ -1,6 +1,6 @@
 use huxflux_kernel::{Error, MachineId, Result, SandboxId};
 use huxflux_profiles::{Access, credential_header, given_on, limits_of_sandbox, may_work_in, with_given_on};
-use huxflux_protocol::{Ability, Limits, RunsIn, UsedCredential};
+use huxflux_protocol::{Ability, Browser, Limits, RunsIn, UsedCredential};
 use huxflux_store::{NewEvent, Tx};
 use rusqlite::Connection;
 
@@ -83,12 +83,13 @@ pub fn reach_on(connection: &Connection, machine: MachineId, own: Limits) -> Res
     let all = limits_of_sandbox(connection, access_of(&sandbox))?;
     let mut all = with_given_on(connection, machine, all)?;
     all.readable = own.readable;
-    Ok(Limits { browser: own.browser, ..all })
+    // What runs there is not on the computer of the user's Chrome.
+    Ok(Limits { browser: own.browser.min(Browser::Own), ..all })
 }
 
 fn access_of(sandbox: &Sandbox) -> Access {
     let Sandbox { runs_in, level, profile, .. } = *sandbox;
-    Access { runs_in, level, profile, browser: false }
+    Access { runs_in, level, profile, browser: Browser::None }
 }
 
 pub(crate) fn found(connection: &Connection, id: SandboxId) -> Result<Sandbox> {

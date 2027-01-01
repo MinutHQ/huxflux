@@ -19,6 +19,10 @@ pub fn set_level(
     action: Action,
     level: Option<Level>,
 ) -> Result<()> {
+    if level.is_some_and(|level| level > action.most()) {
+        let text = "This is asked each time. It can't be allowed in general.";
+        return Err(Error::invalid("always_asked", text));
+    }
     if let Caller::Agent(subject) = caller {
         let current = level_for(tx.connection(), subject, action)?;
         if scope != Scope::Agent(subject.agent) || level.is_none_or(|level| level > current) {

@@ -230,11 +230,13 @@ jobs:
           nests
           npm install --global agent-browser@0.45.1
           google-chrome-stable --version
+          # Chrome itself no longer loads an extension from the command line. This one comes with the computer.
+          /usr/bin/chromium --version
 
       - name: Test the browser for agents
         run: >-
           cargo nextest run --workspace --locked --run-ignored only
-          -E 'package(huxflux-pages) or test(/^browsers?::/)'
+          -E 'package(huxflux-pages) or package(huxflux-chrome) or test(/^(browsers?|chrome)::/)'
 
   browser:
     name: Browser tests

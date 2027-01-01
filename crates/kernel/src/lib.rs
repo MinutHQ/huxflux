@@ -14,7 +14,7 @@ mod secret;
 mod service;
 mod setting;
 
-pub use address::{is_link_local, is_protected, is_public, is_this_computer};
+pub use address::{is_link_local, is_protected, is_public, is_this_computer, public_site};
 pub use budget::{Limit, Used, wait_after};
 pub use clock::{Clock, in_ms};
 pub use command::{command_word, runs_command, why_left_out};

@@ -51,7 +51,7 @@ A named set of limits, chosen per worker or project. It says what limited access
 1. **Place.** A leader on a machine can use any place. A leader in a sandbox can only use the same kind of sandbox.
 2. **Files and network.** Full access to a machine covers all folders and networks, and every sandbox. Nothing else covers full access to a machine. Otherwise, each folder and host of the worker must be one that the leader has. Full access to a sandbox counts as the whole internet.
 3. **Only one machine.** Full access to a machine doesn't count on another one. The user can start such a worker.
-4. **Credentials and the browser.** Full access doesn't include them. The leader must have each one itself. What the user gave to everyone or to the project isn't counted, because the worker has it anyway.
+4. **Credentials and the browser.** Full access doesn't include them. The leader must have each one itself. What the user gave to everyone or to the project isn't counted, because the worker has it anyway. A tab in the [user's own Chrome](./009-browser-control.md#the-users-browser) is never passed on: only the user gives it, to one worker with limited access on their computer.
 5. **What is real counts.** In a sandbox, everybody can reach what the sandbox can. So for a leader or a worker in one, that is compared, and not only what was chosen for them.
 
 If the leader chooses nothing, the worker gets what its project says. If that is more than the leader has, it gets the most that both allow, out of a few simple choices. If there is none, nothing starts and the answer says why.

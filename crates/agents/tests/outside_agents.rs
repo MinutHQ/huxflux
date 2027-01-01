@@ -10,14 +10,18 @@ use huxflux_kernel::{AgentId, ConnectionId, MachineId, ProjectId, RepositoryId, 
 use huxflux_policy::{Attempted, Caller};
 use huxflux_profiles::{Access, limits_of};
 use huxflux_protocol::{
-    AccessLevel, Outcome, RunsIn, TURN_ASKED, TURN_TOKENS, TokenUse, TurnAsked, TurnTokens,
+    AccessLevel, Browser, Outcome, RunsIn, TURN_ASKED, TURN_TOKENS, TokenUse, TurnAsked, TurnTokens,
 };
 use huxflux_testkit::Hub;
 use huxflux_tools::{Role, set_role};
 use serde_json::json;
 
-const SANDBOX: Access =
-    Access { runs_in: RunsIn::LocalSandbox, level: AccessLevel::Limited, profile: None, browser: false };
+const SANDBOX: Access = Access {
+    runs_in: RunsIn::LocalSandbox,
+    level: AccessLevel::Limited,
+    profile: None,
+    browser: Browser::None,
+};
 
 fn rights(machine: MachineId) -> Rights {
     Rights {
@@ -67,7 +71,8 @@ async fn a_worker_starts_only_within_the_rights() {
     let me = Caller::Outside(connect(&hub, rights(machine)).await);
     let new = || new_agent(machine, "helper");
     let far = NewAgent { repository: Some(RepositoryId::generate()), ..new() };
-    let free = Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: true };
+    let free =
+        Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: Browser::Own };
     for (wrong, expected) in [
         (new_agent(other, "helper"), "machine_not_allowed"),
         (NewAgent { harness: "codex".into(), ..new() }, "harness_not_allowed"),

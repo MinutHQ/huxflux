@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use url::Url;
+use url::{Host, Url};
 
 pub fn is_this_computer(address: &Url) -> bool {
     let host = address.host_str().unwrap_or_default().trim_matches(['[', ']']);
@@ -46,6 +46,24 @@ pub fn is_public(address: IpAddr) -> bool {
     }
 }
 
+/// The site of a web page on the internet, such as `https://example.com`. Its pages share what the user is signed in
+/// to. Anything in the user's own network has none, and neither does a name without a dot.
+pub fn public_site(address: &Url) -> Option<String> {
+    if !matches!(address.scheme(), "http" | "https") {
+        return None;
+    }
+    let is_outside = match address.host()? {
+        Host::Ipv4(v4) => is_public(v4.into()),
+        Host::Ipv6(v6) => is_public(v6.into()),
+        Host::Domain(name) => {
+            let name = name.trim_end_matches('.');
+            let last = name.rsplit_once('.').map(|(_, last)| last);
+            last.is_some_and(|last| !["localhost", "local", "internal", "lan", "arpa"].contains(&last))
+        }
+    };
+    is_outside.then(|| address.origin().ascii_serialization())
+}
+
 /// Some IPv6 addresses only carry an IPv4 one.
 fn embedded(address: IpAddr) -> IpAddr {
     let IpAddr::V6(v6) = address else { return address };
@@ -63,6 +81,33 @@ fn embedded(address: IpAddr) -> IpAddr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_site_is_on_the_internet_and_nothing_else_of_an_address_counts() {
+        for (address, site) in [
+            ("https://a.dev/x?y#z", Some("https://a.dev")),
+            ("https://a.dev:443", Some("https://a.dev")),
+            ("http://a.dev:8080/", Some("http://a.dev:8080")),
+            ("https://bank.com@evil.dev/", Some("https://evil.dev")),
+            ("https://bücher.example", Some("https://xn--bcher-kva.example")),
+            ("https://1.1.1.1", Some("https://1.1.1.1")),
+            ("http://localhost:3000", None),
+            ("http://app.localhost.", None),
+            ("http://router", None),
+            ("http://nas.local", None),
+            ("http://127.1", None),
+            ("http://192.168.1.1", None),
+            ("http://169.254.169.254", None),
+            ("http://[::1]", None),
+            ("http://[::ffff:10.0.0.1]", None),
+            ("ftp://a.dev", None),
+            ("chrome://settings", None),
+            ("javascript:alert(1)", None),
+            ("blob:https://a.dev/1", None),
+        ] {
+            assert_eq!(public_site(&address.parse().unwrap()).as_deref(), site, "{address}");
+        }
+    }
 
     #[test]
     fn only_this_computer_is_reached_without_encryption() {

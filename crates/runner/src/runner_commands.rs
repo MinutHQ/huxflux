@@ -4,6 +4,7 @@ use std::{
 };
 
 use anyhow::Context;
+use huxflux_chrome::Chrome;
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, FORGET_CREDENTIAL, Failure, FetchFile,
@@ -23,6 +24,7 @@ use crate::{
     runner_files::share,
     runner_harnesses::AddedHarnesses,
     runner_hux::prepare,
+    runner_pages::chrome,
     runner_processes::Processes,
     runner_remains::Remains,
     runner_setup::Setup,
@@ -53,6 +55,8 @@ pub(crate) struct Tools {
     /// The browsers of agents, as clients see them.
     pub(crate) screens: huxflux_live::Screens,
     pub(crate) shots: Shots,
+    /// The user's own, if this can be one of their computers.
+    chrome: Option<Chrome>,
     pub(crate) processes: Processes,
     pub(crate) remains: Remains,
     pub(crate) streams: Streams,
@@ -65,6 +69,11 @@ pub(crate) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Tools {
+    pub(crate) fn chrome(&self) -> Result<&Chrome> {
+        let why = "The user's Chrome can't be used from here.";
+        self.chrome.as_ref().ok_or_else(|| Error::conflict("chrome_missing", why))
+    }
+
     pub(crate) async fn reply(&self, command: CommandId, result: Result<impl Serialize>) -> Result<()> {
         let result = match result {
             Ok(value) => Ok(serde_json::to_value(value)?),
@@ -110,6 +119,7 @@ impl Runner {
         let known = service.workspaces()?;
         let harnesses = AddedHarnesses::open(&setup);
         let remains = Remains { runner: buffer.id(), workspaces: setup.home.join("workspaces") };
+        let chrome = chrome(&setup);
         let tools = Arc::new(Tools {
             processes: Processes::new(buffer.clone(), &setup),
             buffer,
@@ -119,6 +129,7 @@ impl Runner {
             harnesses,
             screens: huxflux_live::Screens::default(),
             shots: Shots::default(),
+            chrome,
             remains,
             streams: Streams::default(),
             working_on: Mutex::default(),

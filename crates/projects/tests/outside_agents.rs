@@ -9,12 +9,16 @@ use huxflux_profiles::Access;
 use huxflux_projects::{
     NewLeader, NewProject, ProjectLeader, ProjectState, create_project, move_project, set_leader,
 };
-use huxflux_protocol::{AccessLevel, RunsIn};
+use huxflux_protocol::{AccessLevel, Browser, RunsIn};
 use huxflux_testkit::Hub;
 use serde_json::json;
 
-const SANDBOX: Access =
-    Access { runs_in: RunsIn::LocalSandbox, level: AccessLevel::Limited, profile: None, browser: false };
+const SANDBOX: Access = Access {
+    runs_in: RunsIn::LocalSandbox,
+    level: AccessLevel::Limited,
+    profile: None,
+    browser: Browser::None,
+};
 
 fn rights(machine: MachineId, projects: bool) -> Rights {
     Rights {

@@ -9,7 +9,7 @@ use huxflux_profiles::{
     Access, CredentialContent, GivenTo, NewCredential, ProfileContent, SentAs, create_credential,
     create_profile, give_credential, set_access,
 };
-use huxflux_protocol::{AccessLevel, Network, RunsIn};
+use huxflux_protocol::{AccessLevel, Browser, Network, RunsIn};
 use huxflux_sandboxes::{Abilities, Kinds, NewSandbox, create_sandbox, sandboxes};
 use huxflux_testkit::Hub;
 use huxflux_tools::{Role, set_role};
@@ -20,7 +20,7 @@ use crate::{
 };
 
 const fn access(runs_in: RunsIn, level: AccessLevel, profile: Option<ProfileId>) -> Access {
-    Access { runs_in, level, profile, browser: false }
+    Access { runs_in, level, profile, browser: Browser::None }
 }
 
 const ALL: Access = access(RunsIn::Machine, AccessLevel::Full, None);

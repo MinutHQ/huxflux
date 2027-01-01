@@ -61,6 +61,7 @@ crates/
   workspaces/        Repositories and checkouts, as the hub sees them
   agents/            Agents, conversations, turns
   usage/             Tokens, cost and usage limits, as far as harnesses report them
+  sites/             Where an agent may act as the user, in the user's Chrome. See 009.
   workbench/         Files, terminals and the agent's browser, for the user
   previews/          Servers in workspaces, shown in the user's browser
   artifacts/         Things agents make for people, stored or live. See 005.
@@ -80,6 +81,7 @@ crates/
   harness/           Runs coding agents over ACP. Which ones there are is data. Used by the runner.
   sandbox/           Limits what a program can reach. See 008.
   pages/             The browser that agents test with. See 009.
+  chrome/            A tab in the user's own Chrome, with our extension for it. See 009.
   processes/         What runs because of Huxflux, and where it listens
   runner/            Runner process
   cli/               The `huxflux` binary
@@ -473,7 +475,7 @@ Projects need nothing from the other two tracks. They meet when a project publis
 | **Safe places to run** | Restricted process, credentials set up once, local sandbox with Docker. See [008](./008-access-and-sandboxes.md). |
 | **Working in a workspace** | File browser, terminal, running processes with their ports, setup script, app preview, buttons to commit, push and open a pull request |
 | **Tokens** | Tokens per turn with the part from the cache, sums and usage limits. What is possible depends on the harness, see [usage](../crates/usage/README.md). |
-| **Browser control** | Agents test in a browser on their machine, which every client can watch. See [009](./009-browser-control.md). |
+| **Browser control** | Agents test in a browser on their machine, which every client can watch. The user can also give one worker a tab in their own Chrome, where it asks for each site. See [009](./009-browser-control.md). |
 | **Artifacts** | Documents, web pages, comments and evidence for tasks. See [artifacts](../crates/artifacts/README.md). |
 | **Extension** | Plugins (server part built: tools, harnesses, notifications, code hosts), more code hosts, microVMs, cloud sandboxes, live artifacts, outside agents, Slack, agents that review pull requests |
 | **Cutover** | [Importer](../crates/importer/README.md) (server part and `huxflux import` built), mobile port. Then `apps/server` is deleted. |

@@ -29,6 +29,7 @@ const HUB_SIDE: &[&str] = &[
     "workspaces",
     "agents",
     "usage",
+    "sites",
     "workbench",
     "previews",
     "artifacts",
@@ -68,6 +69,7 @@ pub(crate) const FEATURES: &[&str] = &[
     "workspaces",
     "agents",
     "usage",
+    "sites",
     "workbench",
     "previews",
     "artifacts",
@@ -106,6 +108,7 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("harness", &["kernel", "protocol"]),
     ("sandbox", &["kernel", "protocol", "hux"]),
     ("pages", &["kernel", "protocol", "live", "hux", "sandbox"]),
+    ("chrome", &["kernel", "protocol", "hux", "pages"]),
     (
         "runner",
         &[
@@ -120,6 +123,7 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
             "hux",
             "sandbox",
             "pages",
+            "chrome",
         ],
     ),
 ];

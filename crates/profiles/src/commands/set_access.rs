@@ -12,6 +12,7 @@ pub fn set_access(tx: &mut Tx<'_>, caller: Caller, scope: Scope, access: Option<
 
 pub(crate) fn save(tx: &mut Tx<'_>, caller: Caller, scope: Scope, access: Option<Access>) -> Result<()> {
     if let Some(access) = access {
+        access.check_browser(caller, scope)?;
         profiles_queries::content(tx.connection(), access.profile)?;
     }
     if profiles_store::access(tx.connection(), scope)? == access {

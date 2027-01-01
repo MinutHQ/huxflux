@@ -6,7 +6,7 @@ use huxflux_access::rights;
 use huxflux_kernel::{AgentId, ConnectionId, MachineId, ProfileId, Supervisor};
 use huxflux_policy::Subject;
 use huxflux_profiles::{Access, access_of};
-use huxflux_protocol::{AccessLevel, Limits, RunsIn};
+use huxflux_protocol::{AccessLevel, Browser, Limits, RunsIn};
 use huxflux_sandboxes::sandboxes;
 use huxflux_store::{Migration, Store};
 use rusqlite::{Connection, params};
@@ -54,7 +54,7 @@ async fn open<T: Send + 'static>(
 fn earlier_rights(isolation: &str) -> String {
     json!({
         "repositories": [], "machines": [], "harnesses": [], "workers": 1, "tokens": 1,
-        "access": { "isolation": isolation, "profile": null, "browser": false },
+        "access": { "isolation": isolation, "profile": null, "browser": true },
     })
     .to_string()
 }
@@ -110,9 +110,9 @@ async fn nobody_has_more_access_after_the_upgrade() {
     let read = move |connection: &Connection| {
         for (((isolation, runs_in, level), agent), key) in CHOICES.into_iter().zip(agents).zip(keys) {
             let access = access_of(connection, Subject { agent, project: None })?;
-            assert_eq!(access, Access { runs_in, level, profile: Some(profile), browser: true });
+            assert_eq!(access, Access { runs_in, level, profile: Some(profile), browser: Browser::Own });
             let access = rights(connection, key)?.access;
-            assert_eq!(access, Access { runs_in, level, profile: None, browser: false });
+            assert_eq!(access, Access { runs_in, level, profile: None, browser: Browser::Own });
             let sql = "SELECT data FROM machines_commands WHERE id = ?1";
             let data: String = connection.query_row(sql, [isolation], |row| row.get(0))?;
             let data: Value = serde_json::from_str(&data)?;

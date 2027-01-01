@@ -5,7 +5,7 @@ use huxflux_policy::{Caller, Scope, Subject};
 use huxflux_profiles::{
     Access, CredentialContent, MIGRATIONS, NewCredential, ProfileContent, SentAs, create_profile, set_access,
 };
-use huxflux_protocol::{AccessLevel, Network, RunsIn};
+use huxflux_protocol::{AccessLevel, Browser, Network, RunsIn};
 use huxflux_store::{Replay, Store, Tx};
 use rusqlite::Connection;
 use tempfile::TempDir;
@@ -66,11 +66,11 @@ pub(crate) fn content(name: &str, read: &[&str], network: Network) -> ProfileCon
 }
 
 pub(crate) fn restricted(profile: Option<ProfileId>) -> Access {
-    Access { runs_in: RunsIn::Machine, level: AccessLevel::Limited, profile, browser: false }
+    Access { runs_in: RunsIn::Machine, level: AccessLevel::Limited, profile, browser: Browser::None }
 }
 
 pub(crate) const FULL: Access =
-    Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: false };
+    Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: Browser::None };
 
 pub(crate) fn someone(project: Option<ProjectId>) -> Subject {
     Subject { agent: AgentId::generate(), project }

@@ -280,6 +280,7 @@ fn own_tools(live: &Live, files: &Files, exchange: &Exchange) -> Vec<Box<dyn Too
     tools.extend(huxflux_exchange::tools(exchange));
     tools.extend(huxflux_projects::tools());
     tools.extend(huxflux_agents::tools());
+    tools.extend(huxflux_sites::tools());
     tools
 }
 

@@ -155,6 +155,17 @@ So you don't need to know the `kind`. Show `title`, `text` and a button for each
 
 If you don't know the `kind` of an input that is needed, leave out that answer.
 
+## Let a worker use the user's Chrome
+
+The user can let one worker use a tab of its own in the Chrome where they are signed in. [009](../../plans/009-browser-control.md#the-users-browser) has the rules.
+
+1. **Connect Chrome once** on a computer. `POST /v1/machines/{id}/chrome/code` returns a `code`, when it expires, and the folder `extension`. Tell the user to open `chrome://extensions`, turn on "Developer mode", choose "Load unpacked" with that folder, click the button of Huxflux and enter the code. `GET /v1/machines/{id}/chrome` says `connected` once that worked. No event tells it, so ask again while you show the code.
+2. **Choose it for the worker** with `POST /v1/access`, the worker as `scope`, and `"browser": "chrome"`. It needs `"runs_in": "machine"` and `"level": "limited"`, or the answer is `chrome_refused`.
+3. **Each new site is an approval** with the action `use_site`. Show its `summary` in full: it says that the worker acts in the user's name there.
+4. **Show what was allowed** with `GET /v1/agents/{id}/sites`, and take one back with `DELETE` and `?site=`.
+
+There is no live picture. The user sees the tab in their own window, where they can stop the worker or take over.
+
 ## Upload a file
 
 A file is known by the SHA-256 of its content. Say what you have, send what is missing, and then name it in a message:

@@ -1,6 +1,6 @@
 use huxflux_kernel::{AgentId, Result};
 use huxflux_policy::{Caller, Scope, Subject};
-use huxflux_protocol::AccessLevel;
+use huxflux_protocol::{AccessLevel, Browser};
 use huxflux_store::Tx;
 
 use crate::{
@@ -27,7 +27,8 @@ pub fn give_access(tx: &mut Tx<'_>, caller: Caller, to: Subject, wanted: Option<
     if wanted.is_some() {
         return Err(more_access(why));
     }
-    let in_same_place = Access { runs_in: has.runs_in, browser: has.browser && gets.browser, ..gets };
+    let has = Access { browser: has.browser.min(Browser::Own), ..has };
+    let in_same_place = Access { runs_in: has.runs_in, browser: has.browser.min(gets.browser), ..gets };
     let limited = Access { level: AccessLevel::Limited, browser: in_same_place.browser, ..gets };
     for less in [has, in_same_place, limited] {
         let limits = limits(tx.connection(), less)?;
@@ -38,8 +39,11 @@ pub fn give_access(tx: &mut Tx<'_>, caller: Caller, to: Subject, wanted: Option<
     Err(more_access(why))
 }
 
-/// For a copy of an agent, in the same project.
+/// For a copy of an agent, in the same project. The user's Chrome was given to one worker, and not to its copies.
 pub fn copy_access(tx: &mut Tx<'_>, caller: Caller, from: AgentId, to: AgentId) -> Result<()> {
-    let chosen = profiles_store::access(tx.connection(), Scope::Agent(from))?;
+    let mut chosen = profiles_store::access(tx.connection(), Scope::Agent(from))?;
+    if let Some(access) = &mut chosen {
+        access.browser = access.browser.min(Browser::Own);
+    }
     save(tx, caller, Scope::Agent(to), chosen)
 }

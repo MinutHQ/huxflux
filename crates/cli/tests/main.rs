@@ -18,6 +18,7 @@ mod away;
 mod browsers;
 mod budgets;
 mod changes;
+mod chrome;
 mod code_hosts;
 mod commands;
 mod files;

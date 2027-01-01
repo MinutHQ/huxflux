@@ -7,7 +7,7 @@ use huxflux_projects::{
     Attention, NewProject, ProjectChange, ProjectLeader, ProjectState, change_project, create_project,
     projects,
 };
-use huxflux_protocol::{AccessLevel, RunsIn};
+use huxflux_protocol::{AccessLevel, Browser, RunsIn};
 use huxflux_testkit::Hub;
 use huxflux_tools::{Role, members, role};
 use serde_json::json;
@@ -66,7 +66,8 @@ async fn a_leader_whose_workspace_is_gone_needs_the_user() -> Result<()> {
 
 #[tokio::test]
 async fn everyone_in_it_has_the_limits_of_the_project() {
-    let full = Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: false };
+    let full =
+        Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: Browser::None };
     let team = Team::with(|new| NewProject { access: Some(full), ..new }).await;
     assert!(team.call("start_worker", json!({ "message": "Go" })).await.starts_with("Started "));
     let id = team.id;
@@ -74,7 +75,7 @@ async fn everyone_in_it_has_the_limits_of_the_project() {
         runs_in: RunsIn::LocalSandbox,
         level: AccessLevel::Limited,
         profile: None,
-        browser: false,
+        browser: Browser::None,
     });
     run(&team.hub, move |tx| set_access(tx, User, Scope::Project(id), offline)).await.unwrap();
     let members = team.hub.read(move |connection| members(connection, id)).await;

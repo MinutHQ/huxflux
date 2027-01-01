@@ -11,7 +11,8 @@ use huxflux_profiles::{
     set_access, update_credential, update_profile,
 };
 use huxflux_protocol::{
-    AccessLevel, AccessWay, KnownAccess, Limits, MACHINE_ACCESS, Network, RunsIn, START_TURN, StartTurn,
+    AccessLevel, AccessWay, Browser, KnownAccess, Limits, MACHINE_ACCESS, Network, RunsIn, START_TURN,
+    StartTurn,
 };
 use huxflux_sandboxes::{
     Abilities, Blueprint, Found, Kinds, NewSandbox, SandboxKind, create_sandbox, sandboxes,
@@ -19,9 +20,13 @@ use huxflux_sandboxes::{
 use huxflux_testkit::Hub;
 
 const FULL: Access =
-    Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: false };
-const SANDBOX: Access =
-    Access { runs_in: RunsIn::LocalSandbox, level: AccessLevel::Limited, profile: None, browser: false };
+    Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: Browser::None };
+const SANDBOX: Access = Access {
+    runs_in: RunsIn::LocalSandbox,
+    level: AccessLevel::Limited,
+    profile: None,
+    browser: Browser::None,
+};
 
 async fn choose(hub: &Hub, scope: Scope, access: Access) {
     hub.write(move |tx| set_access(tx, Caller::User, scope, Some(access))).await.unwrap();
@@ -137,7 +142,7 @@ async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
             runs_in: RunsIn::Machine,
             level: AccessLevel::Limited,
             profile: Some(profile),
-            browser: false,
+            browser: Browser::None,
         },
     )
     .await;
@@ -169,7 +174,12 @@ async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
     choose(
         &hub,
         Scope::Agent(agent),
-        Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: Some(profile), browser: false },
+        Access {
+            runs_in: RunsIn::Machine,
+            level: AccessLevel::Full,
+            profile: Some(profile),
+            browser: Browser::None,
+        },
     )
     .await;
     assert_eq!(get(&token).await.0, 403);
@@ -198,7 +208,7 @@ async fn an_agent_works_in_a_sandbox_only_while_that_can_not_reach_more() {
         runs_in: RunsIn::LocalSandbox,
         level: AccessLevel::Limited,
         profile: Some(profile),
-        browser: false,
+        browser: Browser::None,
     };
     choose(&hub, Scope::Default, own).await;
     let agent = create(&hub, Caller::User, machine).await;

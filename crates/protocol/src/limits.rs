@@ -47,9 +47,46 @@ pub struct Limits {
     /// Secrets that its programs read from a variable, so it can read them too. They have nothing to do with its limits.
     #[serde(default)]
     pub readable: Vec<ReadableSecret>,
-    /// Whether it gets a browser on its machine. That one has the same network, and none of the credentials.
     #[serde(default)]
-    pub browser: bool,
+    pub browser: Browser,
+}
+
+/// Which browser an agent has for web pages. A later one can do more.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case", from = "Known")]
+pub enum Browser {
+    #[default]
+    None,
+    /// One of its own on its machine, to test what it builds. It has the network of the agent, and no logins.
+    Own,
+    /// A tab of its own in the user's Chrome on the same computer, where it acts as the user. The user allows each site.
+    Chrome,
+}
+
+/// What was saved before an update only says whether there is one.
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "expected none, own or chrome")]
+enum Known {
+    Whether(bool),
+    Which(Which),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Which {
+    None,
+    Own,
+    Chrome,
+}
+
+impl From<Known> for Browser {
+    fn from(known: Known) -> Self {
+        match known {
+            Known::Whether(false) | Known::Which(Which::None) => Self::None,
+            Known::Whether(true) | Known::Which(Which::Own) => Self::Own,
+            Known::Which(Which::Chrome) => Self::Chrome,
+        }
+    }
 }
 
 impl Limits {
@@ -87,4 +124,26 @@ pub struct AccessWay {
     pub level: AccessLevel,
     /// Why it doesn't work there, and what to do about that. Missing if it works.
     pub problem: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_saved_before_an_update_keeps_its_browser() {
+        for (known, browser) in [
+            ("true", Browser::Own),
+            ("false", Browser::None),
+            ("\"none\"", Browser::None),
+            ("\"own\"", Browser::Own),
+            ("\"chrome\"", Browser::Chrome),
+        ] {
+            assert_eq!(serde_json::from_str::<Browser>(known).unwrap(), browser);
+        }
+        assert!(
+            serde_json::from_str::<Browser>("\"safari\"").unwrap_err().to_string().contains("own or chrome")
+        );
+        assert_eq!(serde_json::to_string(&Browser::Chrome).unwrap(), "\"chrome\"");
+    }
 }

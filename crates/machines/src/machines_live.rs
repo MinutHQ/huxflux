@@ -19,7 +19,7 @@ use tokio::{
 const QUEUE: usize = 64;
 
 /// What machines answer with, so that clients get the same codes from every version of the runner.
-const FAILURES: [(ErrorKind, &str); 45] = [
+const FAILURES: [(ErrorKind, &str); 46] = [
     (ErrorKind::NotFound, "file_missing"),
     (ErrorKind::NotFound, "base_missing"),
     (ErrorKind::NotFound, "no_copy_on_machine"),
@@ -59,6 +59,7 @@ const FAILURES: [(ErrorKind, &str); 45] = [
     (ErrorKind::Conflict, "took_too_long"),
     (ErrorKind::Conflict, "work_not_saved"),
     (ErrorKind::Conflict, "not_in_control"),
+    (ErrorKind::Conflict, "chrome_missing"),
     (ErrorKind::Conflict, "screen_busy"),
     (ErrorKind::Conflict, "screen_not_ready"),
     (ErrorKind::Limited, "too_many_viewers"),

@@ -9,6 +9,7 @@
 
 mod api_client;
 mod certificate_issuer;
+mod chromium;
 mod database;
 mod fake_abilities;
 pub mod fake_agent;
@@ -28,9 +29,11 @@ mod secure_port;
 mod service;
 pub mod version_control;
 mod web_addresses;
+mod websites;
 
 pub use api_client::{Client, Events, Frame};
 pub use certificate_issuer::CertificateIssuer;
+pub use chromium::Chromium;
 pub use database::{copy_kept, keep, new_store};
 pub use hub::{Hub, hub, hub_with_clock, hub_with_files};
 pub use identity_provider::{Browser, IdentityProvider, RELAY_ID, RELAY_SECRET};
@@ -43,3 +46,4 @@ pub use runner::Runner;
 pub use secure_port::SecurePort;
 pub use service::Service;
 pub use web_addresses::WebAddresses;
+pub use websites::Websites;

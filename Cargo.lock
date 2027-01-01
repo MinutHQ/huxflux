@@ -1080,6 +1080,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-chrome"
+version = "0.0.0"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.22.1",
+ "huxflux-hux",
+ "huxflux-kernel",
+ "huxflux-pages",
+ "huxflux-protocol",
+ "huxflux-testkit",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "huxflux-cli"
 version = "0.0.0"
 dependencies = [
@@ -1425,6 +1443,7 @@ dependencies = [
  "huxflux-relay",
  "huxflux-remote",
  "huxflux-sandboxes",
+ "huxflux-sites",
  "huxflux-store",
  "huxflux-tasks",
  "huxflux-testkit",
@@ -2033,6 +2052,7 @@ dependencies = [
  "huxflux-access",
  "huxflux-agents",
  "huxflux-artifacts",
+ "huxflux-chrome",
  "huxflux-files",
  "huxflux-git",
  "huxflux-harness",
@@ -2149,6 +2169,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-sites"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-policy",
+ "huxflux-profiles",
+ "huxflux-protocol",
+ "huxflux-sandboxes",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
 name = "huxflux-store"
 version = "0.0.0"
 dependencies = [
@@ -2205,6 +2253,7 @@ dependencies = [
  "aws-lc-rs",
  "axum",
  "base64 0.22.1",
+ "futures-util",
  "huxflux-access",
  "huxflux-files",
  "huxflux-kernel",
@@ -2227,6 +2276,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-rustls",
+ "tokio-tungstenite",
  "tokio-util",
  "url",
  "x509-parser",

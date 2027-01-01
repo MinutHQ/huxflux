@@ -1,7 +1,7 @@
 use huxflux_kernel::{AgentId, ProfileId};
 use huxflux_policy::{Caller, Subject};
-use huxflux_protocol::{Limits, Network, RunsIn};
-use huxflux_sandboxes::{NewSandbox, check_fits, create_sandbox, is_sandbox};
+use huxflux_protocol::{Browser, Limits, Network, RunsIn};
+use huxflux_sandboxes::{NewSandbox, check_fits, create_sandbox, is_sandbox, reach_on};
 
 use crate::support::{World, new};
 
@@ -45,5 +45,19 @@ async fn an_agent_that_may_reach_less_can_not_work_there() {
             world.hub.read(move |connection| Ok(check_fits(connection, machine, &agent))).await
         };
         assert_eq!(checked.is_ok(), fits, "{agent:?}: {checked:?}");
+    }
+}
+
+#[tokio::test]
+async fn what_runs_there_never_has_the_users_chrome() {
+    let world = World::new();
+    world.create(None).await;
+    let machine = world.all().await[0].machine;
+    for (given, has) in
+        [(Browser::None, Browser::None), (Browser::Own, Browser::Own), (Browser::Chrome, Browser::Own)]
+    {
+        let own = Limits { browser: given, ..Limits::default() };
+        let limits = world.hub.read(move |connection| reach_on(connection, machine, own)).await;
+        assert_eq!(limits.browser, has);
     }
 }

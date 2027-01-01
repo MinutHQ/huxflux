@@ -31,7 +31,7 @@ async fn a_worker_tests_what_it_runs() {
     let _hub = computer.command(&["start"]).stdout(Stdio::null()).spawn().unwrap();
     let client = computer.client().await;
     let machine = machine(&client).await;
-    let access = json!({ "runs_in": "machine", "level": "limited", "browser": true });
+    let access = json!({ "runs_in": "machine", "level": "limited", "browser": "own" });
     client.post("/v1/access", &json!({ "scope": "default", "access": access })).await;
     let agent = agent(&client, &machine).await;
     say(&client, &agent, &SCRIPT.replace("HUB", &computer.address.to_string())).await;
@@ -123,7 +123,7 @@ async fn the_user_takes_over_from_a_phone_and_what_they_type_is_kept_nowhere() {
     let (_hub, client) = (start("hub"), computer.client().await);
     let mut runner = start("runner");
     let machine = machine(&client).await;
-    let access = json!({ "runs_in": "machine", "level": "limited", "browser": true });
+    let access = json!({ "runs_in": "machine", "level": "limited", "browser": "own" });
     client.post("/v1/access", &json!({ "scope": "default", "access": access })).await;
     let agent = agent(&client, &machine).await;
     say(&client, &agent, SIGN_IN).await;
@@ -185,7 +185,7 @@ async fn a_picture_of_the_page_counts_for_a_task() {
     let _hub = computer.command(&["start"]).stdout(Stdio::null()).spawn().unwrap();
     let client = computer.client().await;
     let machine = machine(&client).await;
-    let access = json!({ "runs_in": "machine", "level": "limited", "browser": true });
+    let access = json!({ "runs_in": "machine", "level": "limited", "browser": "own" });
     client.post("/v1/access", &json!({ "scope": "default", "access": access })).await;
     let page = SIGN_IN.replace(
         "say the end",

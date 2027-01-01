@@ -967,6 +967,85 @@
         }
       }
     },
+    "/v1/agents/{id}/sites": {
+      "get": {
+        "tags": [
+          "chrome"
+        ],
+        "summary": "List the sites where an agent may act as you, in your Chrome. Load it again after `site.allowed` and\n`site.forgotten` events.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_AllowedSite"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "chrome"
+        ],
+        "summary": "Take a site back. It counts from the agent's next command in the browser on.",
+        "operationId": "forget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "description": "Exactly as in the list, such as `https://example.com`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/stop": {
       "post": {
         "tags": [
@@ -4371,6 +4450,117 @@
         ],
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/chrome": {
+      "get": {
+        "tags": [
+          "chrome"
+        ],
+        "summary": "Get whether your Chrome on this computer is connected with Huxflux.",
+        "operationId": "get_state",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_ChromeInfo"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "chrome"
+        ],
+        "summary": "Disconnect your Chrome. The tabs of agents close, and it needs a new code to connect again.",
+        "operationId": "disconnect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/chrome/code": {
+      "post": {
+        "tags": [
+          "chrome"
+        ],
+        "summary": "Get a code that connects the extension in your Chrome with this computer. It works once, and for a few minutes.",
+        "description": "If a Chrome is connected already, it stays until the code was used.",
+        "operationId": "make_code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChromeCode"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -9196,8 +9386,8 @@
         ],
         "properties": {
           "browser": {
-            "type": "boolean",
-            "description": "Lets it open web pages in a browser on its machine, to test what it builds. Not the user's own browser."
+            "$ref": "#/components/schemas/Browser",
+            "description": "Only the user can choose `chrome`, for one agent with limited access to its machine."
           },
           "level": {
             "$ref": "#/components/schemas/AccessLevel"
@@ -9375,7 +9565,8 @@
           "create_sandbox",
           "push_artifact",
           "exceed_budget",
-          "use_plugin"
+          "use_plugin",
+          "use_site"
         ]
       },
       "Activity": {
@@ -10241,6 +10432,29 @@
               "type": "string"
             },
             "description": "In the harness's own words. Without it, all of them."
+          }
+        }
+      },
+      "AllowedSite": {
+        "type": "object",
+        "description": "A site where an agent may act as the user.",
+        "required": [
+          "site",
+          "machine",
+          "allowed_at_ms"
+        ],
+        "properties": {
+          "allowed_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId",
+            "description": "Only in the Chrome on this computer."
+          },
+          "site": {
+            "type": "string",
+            "description": "Such as `https://example.com`. Others with the same ending are not included."
           }
         }
       },
@@ -11962,6 +12176,15 @@
           }
         }
       },
+      "Browser": {
+        "type": "string",
+        "description": "Which browser an agent has for web pages. A later one can do more.",
+        "enum": [
+          "none",
+          "own",
+          "chrome"
+        ]
+      },
       "By": {
         "type": "object",
         "description": "Who did something. Set by the home, never by a client or page. If both are there, always show both.",
@@ -12488,6 +12711,49 @@
             "description": "The default or a project."
           }
         }
+      },
+      "ChromeCode": {
+        "type": "object",
+        "description": "What the user needs to connect the extension in their Chrome with this machine.",
+        "required": [
+          "code",
+          "expires_at_ms",
+          "extension"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "For the extension. It works once."
+          },
+          "expires_at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in milliseconds."
+          },
+          "extension": {
+            "type": "string",
+            "description": "Where the extension is on that machine, for \"Load unpacked\" in Chrome."
+          }
+        }
+      },
+      "ChromeInfo": {
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ChromeState"
+          }
+        }
+      },
+      "ChromeState": {
+        "type": "string",
+        "enum": [
+          "not_set_up",
+          "closed",
+          "connected"
+        ]
       },
       "Click": {
         "type": "object",
@@ -15463,6 +15729,12 @@
             "$ref": "#/components/schemas/SecretAskedEvent"
           },
           {
+            "$ref": "#/components/schemas/SiteAllowedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SiteForgottenEvent"
+          },
+          {
             "$ref": "#/components/schemas/TalkEndedEvent"
           },
           {
@@ -15679,6 +15951,8 @@
             "sandboxes.saving_changed": "#/components/schemas/SandboxesSavingChangedEvent",
             "secret.answered": "#/components/schemas/SecretAnsweredEvent",
             "secret.asked": "#/components/schemas/SecretAskedEvent",
+            "site.allowed": "#/components/schemas/SiteAllowedEvent",
+            "site.forgotten": "#/components/schemas/SiteForgottenEvent",
             "talk.ended": "#/components/schemas/TalkEndedEvent",
             "talk.held": "#/components/schemas/TalkHeldEvent",
             "talk.went_on": "#/components/schemas/TalkWentOnEvent",
@@ -24500,6 +24774,66 @@
           }
         }
       },
+      "SiteAllowedEvent": {
+        "type": "object",
+        "description": "The user lets this agent act as them on a site.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user lets this agent act as them on a site.",
+            "required": [
+              "site",
+              "machine"
+            ],
+            "properties": {
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              },
+              "site": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "site.allowed"
+            ]
+          }
+        }
+      },
+      "SiteForgottenEvent": {
+        "type": "object",
+        "description": "It may not any more.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It may not any more.",
+            "required": [
+              "site"
+            ],
+            "properties": {
+              "site": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "site.forgotten"
+            ]
+          }
+        }
+      },
       "Snapshot_AccessInfo": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -24901,6 +25235,33 @@
                 ],
                 "description": "Advice for leaders, such as \"Codex for backend, a cheap model for docs\". Nothing enforces it.",
                 "default": null
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_ChromeInfo": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/ChromeState"
               }
             }
           },
@@ -26163,6 +26524,48 @@
                 },
                 "path": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_AllowedSite": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A site where an agent may act as the user.",
+              "required": [
+                "site",
+                "machine",
+                "allowed_at_ms"
+              ],
+              "properties": {
+                "allowed_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "machine": {
+                  "$ref": "#/components/schemas/MachineId",
+                  "description": "Only in the Chrome on this computer."
+                },
+                "site": {
+                  "type": "string",
+                  "description": "Such as `https://example.com`. Others with the same ending are not included."
                 }
               }
             }

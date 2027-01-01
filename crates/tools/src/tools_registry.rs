@@ -18,6 +18,12 @@ use crate::{
 pub trait Tool: Send + Sync + 'static {
     fn definition(&self) -> Definition;
 
+    /// Whether agents are told about it. If not, it is for a program of Huxflux that asks as the agent, and agents who
+    /// call it themselves get no more than they would have got from that.
+    fn is_listed(&self) -> bool {
+        true
+    }
+
     /// Gets what the call needs from elsewhere, such as files from the agent's machine. What this returns replaces the
     /// arguments. Nothing may change here, because the token is checked again only for `call`.
     async fn before_call(&self, _store: &Store, _caller: Caller, arguments: Value) -> Result<Value> {
@@ -62,7 +68,8 @@ impl Tools {
 
     /// Always in the same order, or the agent's prompt cache would be lost.
     pub fn definitions(&self, role: Role) -> impl Iterator<Item = &Definition> {
-        self.own.values().map(|(definition, _)| definition).filter(move |tool| tool.roles.contains(&role))
+        let listed = self.own.values().filter(|(_, tool)| tool.is_listed()).map(|(definition, _)| definition);
+        listed.filter(move |tool| tool.roles.contains(&role))
     }
 
     pub(crate) fn has(&self, name: &str) -> bool {

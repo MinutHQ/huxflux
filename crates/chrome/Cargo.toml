@@ -1,0 +1,32 @@
+[package]
+name = "huxflux-chrome"
+description = "Lets an agent use a tab of its own in the user's Chrome, through a small extension"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+huxflux-hux.workspace = true
+huxflux-kernel.workspace = true
+huxflux-pages.workspace = true
+huxflux-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net"] }
+url.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+huxflux-testkit.workspace = true
+tempfile.workspace = true

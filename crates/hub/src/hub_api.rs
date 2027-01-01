@@ -69,6 +69,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_workspaces::routes())
         .merge(huxflux_agents::routes())
         .merge(huxflux_usage::routes())
+        .merge(huxflux_sites::routes())
         .merge(huxflux_workbench::routes())
         .merge(huxflux_previews::routes())
         .merge(huxflux_artifacts::routes().route_layer(from_fn(ask_home_first)))

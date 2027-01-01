@@ -9,7 +9,7 @@ use huxflux_kernel::AgentId;
 use huxflux_pages::{Driver, Programs};
 use huxflux_policy::{Caller::User, Scope};
 use huxflux_profiles::{Access, set_access};
-use huxflux_protocol::RunsIn;
+use huxflux_protocol::{Browser, RunsIn};
 use huxflux_runner::Setup;
 use tokio::time::{sleep, timeout};
 
@@ -39,11 +39,11 @@ fn with_browser(setup: &mut Setup) {
 }
 
 async fn turn_on(machine: &Machine, (runs_in, level): Choice) {
-    let access = Some(Access { runs_in, level, profile: None, browser: true });
+    let access = Some(Access { runs_in, level, profile: None, browser: Browser::Own });
     machine.hub.write(move |tx| set_access(tx, User, Scope::Default, access)).await.unwrap();
 }
 
-async fn notices(machine: &Machine, agent: AgentId) -> Vec<String> {
+pub(crate) async fn notices(machine: &Machine, agent: AgentId) -> Vec<String> {
     let sql =
         "SELECT json_extract(content, '$.text') FROM agents_entries WHERE agent = ?1 AND kind = 'notice'";
     let read = move |connection: &rusqlite::Connection| {

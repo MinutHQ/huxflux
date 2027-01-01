@@ -1,5 +1,6 @@
 //! The `hux` command. It knows no tools itself: it asks the runner on this machine, which knows who is asking.
 
+mod hux_chrome;
 mod hux_inside;
 mod hux_picture;
 mod hux_runner;
@@ -12,6 +13,7 @@ use std::{
 
 use serde_json::{Value, json};
 
+pub use crate::hux_chrome::{CHROME_SOCKET, is_from_chrome, run_for_chrome};
 pub use crate::hux_inside::{Answered, Asked, INSIDE, Inside, run_inside};
 use crate::{hux_runner::Runner, hux_tool::Tool};
 

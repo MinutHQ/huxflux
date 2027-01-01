@@ -1,6 +1,6 @@
 # pages
 
-The browser that an agent tests web pages with, as planned in [009](../../plans/009-browser-control.md). Not the user's own browser, and not what [`browser`](../browser) is: that one is Huxflux's code for web pages.
+The browser that an agent tests web pages with, as planned in [009](../../plans/009-browser-control.md). Not the user's own browser, which is [`chrome`](../chrome), and not what [`browser`](../browser) is: that one is Huxflux's code for web pages.
 
 **Public surface**
 
@@ -10,6 +10,7 @@ The browser that an agent tests web pages with, as planned in [009](../../plans/
 | `Pages::check` | Whether it works on this machine, or else what the user can do |
 | `Pages::lead_to` | Makes `localhost` in pages what runs in the agent's own restricted process |
 | `Pages::call` | Carries out one command, and returns text, a picture for the agent, or one that the user should be able to see later |
+| `understood`, `Step`, `Part`, `from_page`, `start_of` | The commands and answers, which are the same in the user's own browser |
 | `Driver` | The program that controls the browser, as data: [`driver.json`](./src/driver.json) |
 | `Programs` | Where that program and the browser are, if the user said so |
 

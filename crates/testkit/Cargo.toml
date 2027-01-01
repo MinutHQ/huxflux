@@ -14,6 +14,7 @@ workspace = true
 aws-lc-rs.workspace = true
 axum = { workspace = true, features = ["form"] }
 base64.workspace = true
+futures-util.workspace = true
 huxflux-access.workspace = true
 huxflux-files.workspace = true
 huxflux-kernel.workspace = true
@@ -34,8 +35,9 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["fs", "io-util", "net"] }
+tokio = { workspace = true, features = ["fs", "io-util", "net", "process"] }
 tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true
 tokio-util.workspace = true
 url.workspace = true
 x509-parser = { version = "0.18", default-features = false }

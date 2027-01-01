@@ -28,6 +28,8 @@ Implement `Tool` in the feature that has the command, and add it to `own_tools` 
 - **What takes time belongs in `before_call`,** such as getting files from the agent's machine. It runs before the transaction and changes nothing. Check what it returns again in `call`.
 - **Keep the text short.** Every conversation pays for it. A test in `hub` limits what all workers get to about 1,000 tokens.
 
+`is_listed` is for a tool that a program of Huxflux calls as the agent, such as `use_site` of [sites](../sites). Agents aren't told about it, but one can still call it, so it has the same rules as any other.
+
 ## Tools of plugins
 
 `add_tools` saves what a [plugin](../plugins/README.md) offers, and to whom. A call asks the user's rules about `use_plugin` first and then goes to `Outside`, after the transaction has ended. They come after the hub's own tools in every list, so adding one keeps the start of the list as it was.

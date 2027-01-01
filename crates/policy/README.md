@@ -23,4 +23,6 @@ Decides what agents may do. The rules are explained in [003](../../plans/003-pro
 
 Policy doesn't know which agents and projects exist, so a level can be set for an ID that is never used.
 
+**`use_site` is always asked,** or never allowed. It lets an agent act as the user in their [Chrome](../sites), so no level, preset or grant answers it in advance.
+
 Limits on workers and tokens are in [agents](../agents), which every start goes through.

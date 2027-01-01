@@ -14,6 +14,7 @@
 mod browse;
 mod browser;
 mod changes;
+mod chrome;
 mod collect;
 mod commands;
 mod commits;

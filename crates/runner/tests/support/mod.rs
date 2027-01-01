@@ -14,7 +14,7 @@ use huxflux_harness::{Harness, Harnesses, Questions, ToolsAs};
 use huxflux_kernel::{AgentId, EntryId, MachineId, RepositoryId, Result, Supervisor};
 use huxflux_policy::{Attempted, Caller, Scope};
 use huxflux_profiles::{Access, set_access};
-use huxflux_protocol::{AccessLevel, RunsIn};
+use huxflux_protocol::{AccessLevel, Browser, RunsIn};
 use huxflux_runner::{Channel, Ended, FileServer, Runner, Setup, Timing};
 use huxflux_tasks::TasksListener;
 use huxflux_testkit::{
@@ -252,7 +252,7 @@ pub(crate) const CLOUD: Choice = (RunsIn::CloudSandbox, AccessLevel::Limited);
 
 /// What all agents can access, unless a test says something else about one.
 pub(crate) async fn limit(hub: &Hub, (runs_in, level): Choice) {
-    let access = Some(Access { runs_in, level, profile: None, browser: false });
+    let access = Some(Access { runs_in, level, profile: None, browser: Browser::None });
     hub.write(move |tx| set_access(tx, Caller::User, Scope::Default, access)).await.unwrap();
 }
 

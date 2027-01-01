@@ -4,7 +4,7 @@ use huxflux_agents::{SecretAnswer, answer_secret, reach, waiting_messages, waiti
 use huxflux_kernel::{AgentId, CredentialId, RequestId};
 use huxflux_policy::{Caller, Scope};
 use huxflux_profiles::{Access, CredentialContent, NewCredential, SentAs, create_credential, set_access};
-use huxflux_protocol::{Ability, AccessLevel, RunsIn};
+use huxflux_protocol::{Ability, AccessLevel, Browser, RunsIn};
 use huxflux_sandboxes::{Abilities, Kinds, NewSandbox, create_sandbox, sandboxes};
 use huxflux_testkit::Hub;
 use huxflux_workspaces::remove_workspace;
@@ -40,7 +40,8 @@ fn hidden(to: &str) -> Value {
 }
 
 async fn full(hub: &Hub) {
-    let access = Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: false };
+    let access =
+        Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: Browser::None };
     hub.write(move |tx| set_access(tx, Caller::User, Scope::Default, Some(access))).await.unwrap();
 }
 
@@ -125,8 +126,12 @@ async fn in_a_sandbox_it_is_for_all_who_work_there() {
     let known = kinds.clone();
     hub.write(move |tx| create_sandbox(tx, Caller::User, &known, new)).await.unwrap();
     let machine = hub.read(sandboxes).await[0].machine;
-    let access =
-        Access { runs_in: RunsIn::LocalSandbox, level: AccessLevel::Limited, profile: None, browser: false };
+    let access = Access {
+        runs_in: RunsIn::LocalSandbox,
+        level: AccessLevel::Limited,
+        profile: None,
+        browser: Browser::None,
+    };
     hub.write(move |tx| set_access(tx, Caller::User, Scope::Default, Some(access))).await.unwrap();
     let agent = create(&hub, Caller::User, machine).await;
     let mut runner = hub.connect(machine).await;

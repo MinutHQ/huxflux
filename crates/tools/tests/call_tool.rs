@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
-use crate::support::{call, hub, knock, never, token_for};
-use huxflux_kernel::{AgentId, Token};
+use crate::support::{always, call, hub, knock, never, token_for};
+use huxflux_kernel::{AgentId, Result, Token};
 use huxflux_policy::{Answer, Attempted, Caller, Decision, answer_request};
+use huxflux_store::Tx;
 use huxflux_testkit::Knock;
-use huxflux_tools::{Role, Tool, Tools};
+use huxflux_tools::{Definition, Role, Tool, Tools};
+use serde_json::Value;
 
 #[tokio::test]
 async fn a_tool_acts_as_the_agent_of_the_token_and_only_with_permission() {
@@ -52,4 +54,32 @@ async fn a_token_ends_with_its_agent() {
     assert_eq!(call(&hub, &ended, &token, "a").await, Err("unknown_agent"));
     let unknown = Token::generate("agent").unwrap();
     assert_eq!(call(&hub, &knock(&[Role::Worker]), &unknown, "a").await, Err("unknown_agent"));
+}
+
+struct Hidden(Knock);
+
+impl Tool for Hidden {
+    fn definition(&self) -> Definition {
+        self.0.definition()
+    }
+
+    fn is_listed(&self) -> bool {
+        false
+    }
+
+    fn call(&self, tx: &mut Tx<'_>, caller: Caller, arguments: Value) -> Result<Attempted<String>> {
+        self.0.call(tx, caller, arguments)
+    }
+}
+
+#[tokio::test]
+async fn a_tool_that_agents_are_not_told_about_has_the_same_rules() {
+    let hub = hub();
+    let token = token_for(&hub, AgentId::generate()).await;
+    let hidden = Hidden(Knock { name: "knock", roles: vec![Role::Worker] });
+    let tools = Arc::new(Tools::new(vec![Box::new(hidden) as Box<dyn Tool>], always).unwrap());
+    assert_eq!(tools.definitions(Role::Worker).count(), 0);
+    assert!(matches!(call(&hub, &tools, &token, "a").await, Ok(Attempted::NotAllowed(_))));
+    let stranger = Token::generate("agent").unwrap();
+    assert!(call(&hub, &tools, &stranger, "a").await.is_err());
 }

@@ -30,12 +30,12 @@ The closest choice counts: the agent's own, or else its project's, or else the d
 **Two choices** say what an agent has, and all of the API writes them the same way:
 
 ```json
-{ "runs_in": "machine", "level": "limited", "profile": null, "browser": false }
+{ "runs_in": "machine", "level": "limited", "profile": null, "browser": "none" }
 ```
 
 - `runs_in` is `machine`, `local_sandbox` or `cloud_sandbox`.
 - `level` is `limited` or `full`. Full means everything in that place. `profile` says what limited allows, and has no effect on full access. Its folders count only on a machine.
-- `browser` is off until the user turns it on, for both levels.
+- `browser` is `none` until the user chooses `own`, a browser on the agent's machine, or `chrome`, a tab in the [user's Chrome](../sites). Chrome is only for a single agent with limited access on a machine, and only the user can give it. Its workers and copies never get it.
 
 **A leader gives no more than it has.** [The rule](../../plans/008-access-and-sandboxes.md#what-a-leader-can-give) is in `excess`, with all combinations written out in its test. [`agents`](../agents) checks again what both can really reach where they run.
 

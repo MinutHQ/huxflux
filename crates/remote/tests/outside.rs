@@ -13,7 +13,7 @@ use futures_util::{StreamExt, stream};
 use huxflux_access::{Rights, add_connection};
 use huxflux_kernel::Supervisor;
 use huxflux_profiles::Access;
-use huxflux_protocol::{AccessLevel, Event, RunsIn};
+use huxflux_protocol::{AccessLevel, Browser, Event, RunsIn};
 use huxflux_remote::{Admitted, Outside, OutsideState, Remote, outside, serve, set_outside, use_relay};
 use huxflux_store::{Clock, Replay, Store};
 use huxflux_testkit::{Client, Port, WebAddresses};
@@ -139,7 +139,7 @@ impl Hub {
                 runs_in: RunsIn::Machine,
                 level: AccessLevel::Limited,
                 profile: None,
-                browser: false,
+                browser: Browser::None,
             },
             workers: 1,
             tokens: 1,

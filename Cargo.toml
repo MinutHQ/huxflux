@@ -12,6 +12,7 @@ license-file = "README.md"
 
 [workspace.dependencies]
 huxflux-access = { path = "crates/access" }
+huxflux-chrome = { path = "crates/chrome" }
 huxflux-commonartifacts = { path = "crates/commonartifacts" }
 huxflux-connections = { path = "crates/connections" }
 huxflux-exchange = { path = "crates/exchange" }
@@ -52,6 +53,7 @@ huxflux-runner = { path = "crates/runner" }
 huxflux-sandbox = { path = "crates/sandbox" }
 huxflux-sandboxes = { path = "crates/sandboxes" }
 huxflux-sdk = { path = "crates/sdk" }
+huxflux-sites = { path = "crates/sites" }
 huxflux-store = { path = "crates/store" }
 huxflux-tasks = { path = "crates/tasks" }
 huxflux-testkit = { path = "crates/testkit" }

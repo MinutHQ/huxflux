@@ -30,6 +30,7 @@ pub(crate) fn migrations() -> Vec<Migration> {
         huxflux_plugins::MIGRATIONS,
         huxflux_agents::MIGRATIONS,
         huxflux_usage::MIGRATIONS,
+        huxflux_sites::MIGRATIONS,
         huxflux_artifacts::MIGRATIONS,
         huxflux_pulls::MIGRATIONS,
         huxflux_tasks::MIGRATIONS,

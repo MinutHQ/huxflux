@@ -65,7 +65,7 @@ pub(crate) fn access(connection: &Connection, scope: Scope) -> Result<Option<Acc
                 runs_in: serde_json::from_value(Value::String(row.get("runs_in")?)).map_err(broken)?,
                 level: serde_json::from_value(Value::String(row.get("level")?)).map_err(broken)?,
                 profile: profile.map(|id| id.parse()).transpose().map_err(broken)?,
-                browser: row.get("browser")?,
+                browser: serde_json::from_value(Value::String(row.get("browser")?)).map_err(broken)?,
             })
         })
         .optional()?;
@@ -82,7 +82,7 @@ pub(crate) fn save_access(connection: &Connection, scope: Scope, access: Option<
         "INSERT INTO profiles_access (scope, runs_in, level, profile, browser) VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT DO UPDATE SET runs_in = excluded.runs_in, level = excluded.level,
              profile = excluded.profile, browser = excluded.browser",
-        params![scope, named(runs_in)?, named(level)?, profile.map(|id| id.to_string()), browser],
+        params![scope, named(runs_in)?, named(level)?, profile.map(|id| id.to_string()), named(browser)?],
     )?;
     Ok(())
 }

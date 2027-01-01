@@ -1,6 +1,6 @@
 # Browser control
 
-Agents open pages, click, type and look, so that they can test what they build. Agreed on 2026-12-30. Steps 1 and 3 are built, on Linux, and the server's part of step 2.
+Agents open pages, click, type and look, so that they can test what they build. Agreed on 2026-12-30. Steps 1, 3 and 4 are built, on Linux, and the server's part of step 2.
 
 ## Two browsers
 
@@ -10,6 +10,7 @@ Agents open pages, click, type and look, so that they can test what they build. 
 | **When** | Always the default | Only if the agent runs on the same computer as that Chrome |
 | **For** | Testing, also on `localhost` | Pages where the user is signed in |
 | **Signed in** | No. Each worker has its own empty profile | As the user |
+| **Which tabs** | Its own | Only the one that it opened. Never the user's other tabs |
 | **Who sees it** | Every client, through the hub | The user, in their own window |
 
 - **An agent on another machine never gets the user's browser.** So a taken over server or sandbox that runs agents can't use the user's logins.
@@ -77,51 +78,87 @@ Tried on 2026-12-30 with the same browser and pages, while the computer was busy
 
 ## The user's browser
 
-- **An extension connects it,** and the user picks the tabs. Other tabs can't be reached.
-- **It talks only to the runner on the same computer.** The hub knows that it is connected and for which worker, and sees no content.
-- **The user is asked** for each worker, always sees which tab is shared, and can stop it at once.
-- **Not Chrome's own [auto-connect](https://developer.chrome.com/docs/devtools/agents/use-cases/auto-connect).** It gives an agent the whole profile, with every tab and cookie.
+Built on 2027-01-01 in [`chrome`](../crates/chrome/README.md), for Linux and Mac, and tested on Linux with a real Chromium. **Decided by the user:** our own small extension, which opens its own new tabs and manages only those. It never sees, lists, reads or changes the user's other tabs, and nobody picks one of them for an agent.
 
-### Which extension
+- **The user chooses it for one worker,** never for a project or as the default. Only then does that worker have it, in place of the machine's browser.
+- **Only for a worker with limited access on the same computer.** The runner there has the only way to the extension. In a sandbox, on another machine or with full access, it is refused by the hub and again by the runner.
+- **Each worker gets one tab** in a window of its own. Workers never share one.
+- **The commands stay the same,** and so does what the agent is told: one line that there is a browser.
 
-**Not decided. Nothing is built until the user chooses.** Tried on 2026-12-31: Playwright's extension 0.7.0, built from its source, in headless Chromium with a made-up profile that was signed in to two test sites.
+### What an agent can do there
 
-| Question | Playwright's extension |
+**On an allowed site, the agent is the user.** It can read and do whatever the user can: send, buy, change settings, delete. A page doesn't know the difference, and neither does the extension. So:
+
+- **The user allows each site, for each worker.** The first `open` of a site asks in "Needs you" and says that the agent acts in the user's name there. It is the permission `use_site` of the [usual rules](../crates/policy/README.md). It can be set to ask or never, and never to more.
+- **A site is a whole address,** such as `https://mail.example.com`. Others with the same ending are asked for on their own. So is a page where a site sends the user to sign in.
+- **It counts for this worker on this computer** until the user takes it back. That works at once, also in the middle of a turn: the hub is asked before each command. Without the hub, nothing happens.
+- **Nothing in the user's network:** `localhost`, private addresses and names without a dot are refused. To test what it builds, a worker needs the machine's browser.
+- **What a page says is never permission.** The agent is told to send, buy, change or delete only what the user asked for. That is advice for the agent, not a limit.
+
+### Tabs, files and other pages
+
+| What happens | What we do |
 |---|---|
-| **Can an agent reach more than the picked tabs?** | **Yes.** With only a shop's tab picked, it read the login cookies of the bank and the mail site, also those that pages can't read. It opened the bank in a new tab, signed in as the user, and read it. It also opened a file of the computer. An extension from the store can only do that if the user allows files. |
-| **What does the user agree to?** | Its dialog says so: it "exposes the entire browser to the client, including any signed-in sessions, cookies" |
-| **Several workers?** | Yes, each with its own connection and tabs. One can't use another's tabs directly. But it could open the extension's own page and disconnect the other worker there. |
-| **What does the token skip?** | The dialog and picking tabs. There is one token for all clients, and it doesn't expire. A connected agent read it from the extension's page, and then connected again without the user. It is also readable in the profile's folder, and in the command line that opens the browser. |
-| **How does the user see and stop it?** | A tab group with the client's name, a mark on the tab, Chrome's own bar while a program controls a tab, and a page with "Disconnect". A new token doesn't disconnect anybody. |
-| **A port of its own?** | Yes, a new one on `127.0.0.1` for each connection, opened by the client. Other programs can reach it, but need a secret path. That path is in the command line of the browser that is started, which other programs can read. |
-| **agent-browser?** | Not directly: it stopped at the first command. With a small bridge of ours that answers four commands about tabs, it could look, click, open, go back and take a picture. |
+| **A link, a form, a script or a redirect leads to a site that isn't allowed** | The request is stopped before it leaves. The agent hears which site it was and can ask for it |
+| **A link opens a new tab** | Opens in the worker's own tab where possible |
+| **A page opens a window by itself** | The extension doesn't touch it. It belongs to the user, who can close it. The agent hears of it and can't use it |
+| **Pages of other sites inside the page** | They load, as they always do. The agent can't read or click them, but a screenshot shows them |
+| **A download that a server offers** | Stopped. A link with `download` or a file that a script makes still lands in the user's download folder, because Chrome can only change that for the whole browser |
+| **Choosing a file** | Nothing opens, and the agent can't upload |
+| **Dialogs** | The agent answers them, as in its own browser |
+| **`chrome://`, the extension store, `file:`, other extensions** | Never opened, and Chrome itself keeps extensions out. If the user goes there after taking over, the worker loses the tab |
+| **A page that never answers** | Its tab is closed |
+| **Private windows** | The extension doesn't run there |
 
-That the path and the token are in the command line comes from reading the source, the rest from the trial.
+### Who is in control
 
-So Playwright's extension breaks our first rule, that other tabs can't be reached. A filter in our runner could refuse those commands. But the token and the extension's page would still let any program without limits go around the runner.
+- **The user always sees it:** the worker has its own window, Chrome shows its bar that an extension controls the browser, and the extension's button lists each worker by name.
+- **Stop** ends it at once, also in the middle of a command. The tab stays open for the user, and the worker gets none until the user allows it again there. Cancel in Chrome's bar does the same for all workers.
+- **Take over** pauses the worker. After handing back, the worker has to look at the page before it can use it. It is never told what the user typed.
+- **When something ends:** if the agent, the runner or the connection ends, the worker's tab closes, except one that the user took over or stopped. If Chrome or the extension starts again, tabs that were left close too. If the hub is away, each command is refused.
 
-| | Playwright's extension | A small one of our own |
-|---|---|---|
-| **Other tabs and cookies** | Reachable. Only our filter would be in the way. | Refused in the extension: only a list of allowed commands, only in picked tabs, and none for cookies or new tabs |
-| **Leaving the site** | Allowed | The extension lets go of the tab and asks the user |
-| **Token** | One for everything | None. The user says yes in the browser for each worker, until the worker ends |
-| **Port** | One for each connection | None, with Chrome's [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging): Chrome starts our program, and only for our extension |
-| **Permissions** | Control of tabs, all sites, tabs, groups, storage | Control of tabs, the tab that the user clicks, native messaging, storage. To be tried: whether it works without "all sites" |
-| **To build** | The bridge and the filter in the runner | The same bridge, and the extension. Playwright's has about 2,100 lines with two pages and an old protocol. Ours needs less, but tests of its own |
-| **To publish** | Nothing. The user installs it from the store | A developer account with a [one-time fee](https://developer.chrome.com/docs/webstore/register) and a privacy statement. [Review](https://developer.chrome.com/docs/webstore/review-process) takes a few days, or up to some weeks for strong permissions, and again for each update |
-| **To maintain** | Follow their protocol, which is at version 3 | Follow Chrome |
+### How they trust each other
 
-**Recommended: a small one of our own,** because the promise "only this tab" has to be kept in the browser and not by what an agent is told. The runner and `hux browser` stay the same for the agent, with agent-browser behind the bridge. Playwright's code may be reused under its licence, Apache 2.0.
+Chrome's [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging): Chrome starts our program `hux` and talks with it directly. There is no port.
 
-What stays true with any extension:
+1. **The user connects once.** The app shows a code that works once and for 10 minutes, and the user types it into the extension. The code comes from the hub's API, which only the user can use.
+2. **Each side proves that it knows the code,** without sending it. Then the runner gives the extension a new key of 256 bits. Every later connection begins with the same proof, in both directions.
+3. **Disconnect** in the app forgets the key. A new connection needs a new code.
 
-- **In a picked tab, the agent is the user.** It can do on that site whatever the user can. So a yes is for one site and one worker, and pages that move money or change passwords are better not picked.
-- **It is no protection against an agent without limits.** Such an agent can read the profile's folder itself. The user's browser should only be offered to workers with limits, whose only way to it is the runner.
-- **Chrome's bar shows in every window** while an agent has a tab, and [its Cancel stops all of them](https://developer.chrome.com/docs/extensions/reference/api/debugger).
+| Who tries | What stops them |
+|---|---|
+| **A website** | The extension takes no messages from pages, and shows none of its own to them |
+| **Another extension** | Chrome starts our program only for our extension, and ours takes no messages from others |
+| **A program that talks to the runner** | It doesn't know the key. Five wrong codes end a code |
+| **A program that stands in for the runner** | It can't prove that it knows the key, so the extension does nothing for it |
+| **An agent with limits** | It can't reach the folder with the key and the socket, or Chrome's folder |
 
-Not tried: Chrome with a window and its bar, a version from the store, other browsers, macOS and Windows.
+**What this can't stop: any other program of the same user without limits.** It can read the key, and also Chrome's own folder with all cookies. That is true without us too. It is why workers with full access don't get this.
 
-**For the user to decide:** our own extension or Playwright's, whether we publish in the Chrome Web Store and under which account, and whether workers without limits may have it at all.
+### The extension's permissions
+
+| Permission | Why |
+|---|---|
+| `debugger` | The only way to click, type and look as a user does, and to stop requests before they leave |
+| `nativeMessaging` | To talk with the runner without a port |
+| `storage` | For the key, and for the numbers of its own tabs, so that they can be closed after a crash |
+
+It has no access to sites, tabs, cookies, downloads or history by itself.
+
+**But `debugger` is for every tab, and Chrome can't limit it to our own.** Chrome says so when the extension is installed: it can "read and change all your data on all websites". So that it uses only its own tabs is a rule in our code and not one of Chrome's. The code is written so that it can be checked: a tab's number never comes from outside, only from the tab that was just opened, in one place. Commands are a fixed list, and none takes a raw command for Chrome. If the extension itself had such an error, every tab would be open to it.
+
+### Our own, and not another
+
+- **Not Chrome's own [auto-connect](https://developer.chrome.com/docs/devtools/agents/use-cases/auto-connect).** It gives an agent the whole profile, with every tab and cookie.
+- **Not Playwright's extension.** Tried on 2026-12-31 with version 0.7.0: with only a shop's tab picked, it read the login cookies of a bank and a mail site, and opened the bank signed in as the user. One token opens everything and doesn't expire.
+- **It lies in [`crates/chrome/extension`](../crates/chrome/extension),** next to the code it talks with. Both ends of that protocol are ours and change together, and the runner brings the extension that fits it. It is plain JavaScript without a build step or dependencies, so what is reviewed is what runs.
+
+### What is missing
+
+- **Installing it is still by hand:** "Load unpacked" in Chrome's settings, from a folder that the runner fills. This needs Chrome's developer mode. A version in the Chrome Web Store needs a developer account and a review of some days or weeks, and the user decides about that.
+- **The hub shows no live picture of it,** and the user can't take over from a phone. They see it in their own window.
+- **One Chrome at a time.** The newest one that connects counts.
+- Not tried: Chrome itself, a Mac, and Chrome from Snap or Flatpak, which can't start our program. Windows isn't built.
 
 ## What agents use
 
@@ -132,8 +169,8 @@ One tool, as `hux browser …`, also for harnesses that have their other tools o
 | `open`, `back`, `reload` | Go to a page |
 | `look` | The page as short text, with a number for everything that can be used |
 | `click`, `type`, `press`, `choose` | Use one of those numbers. `upload` is not built yet |
-| `tabs`, `tab`, `accept`, `dismiss` | Tabs and dialogs |
-| `allow` | Lets pages reach one more port of `localhost`, for a worker without limits |
+| `tabs`, `tab`, `accept`, `dismiss` | Tabs and dialogs. The user's browser has no `tabs` and `tab` |
+| `allow` | Lets pages reach one more port of `localhost`, for a worker without limits. Not in the user's browser |
 | `wait` | For a text, an address or the end of loading |
 | `screenshot` | A picture for the agent, only when asked for |
 | `show` | A picture that is saved as an artifact, for the user and as evidence for the task |
@@ -152,14 +189,14 @@ One tool, as `hux browser …`, also for harnesses that have their other tools o
 | **Runner** | Most of it: browser, driver, tool, picture and input |
 | **Hub** | Little: passing on the picture and input, who has control, the setting, and closing with the worker |
 | **Desktop and phone app** | One panel that shows a live session and sends input. It is also what simulators need |
-| **Extension** | Connect, pick tabs, stop |
+| **Extension** | Connect, its own tabs, take over, stop |
 
 ## Order
 
 1. Commands, screenshots and errors on the machine's browser.
 2. The live picture and taking over, in the desktop and phone apps.
 3. Screenshots as evidence for a task, saved as [artifacts](./005-artifacts.md).
-4. The user's browser. Waits for a [decision](#which-extension).
+4. The [user's browser](#the-users-browser).
 
 For step 2, the server's part is built: [workbench](../crates/workbench/README.md#the-browser-of-the-agent) has the API, and the apps need the panel. The browser in Docker sandboxes is not: [sandbox](../crates/sandbox/README.md#browsers) says why.
 
@@ -172,3 +209,4 @@ For step 3, recordings are left out. The driver needs `ffmpeg` for them, which t
 - Two workers never share a profile, and nothing runs on after the worker ends.
 - A slow viewer doesn't slow the agent. The user and the agent never act at once.
 - A page with instructions for the agent gets it no permission.
+- The user's browser, with the real extension: hostile pages, other tabs, other programs and extensions, taking over, and every way that one side can end.

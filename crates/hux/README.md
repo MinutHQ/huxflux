@@ -21,6 +21,8 @@ hux save_task --title "…"      calls it
 
 ## Options
 
+**Chrome starts it too.** With the address of our extension as its first argument, it is no command: it passes messages between the extension and the runner, and reads none of them. See [chrome](../chrome).
+
 A tool can take plain words in place of options, such as `hux browser click e7`. Its definition says so.
 
 

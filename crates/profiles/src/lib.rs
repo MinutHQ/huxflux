@@ -78,6 +78,11 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         version: 7,
         sql: include_str!("../migrations/0007_runs_in.sql"),
     },
+    huxflux_store::Migration {
+        feature: "profiles",
+        version: 8,
+        sql: include_str!("../migrations/0008_chrome.sql"),
+    },
 ];
 
 /// Deletes what can't be read anymore, for when the key of what is encrypted is lost.

@@ -9,7 +9,7 @@
       "name": "Helper",
       "rights": {
         "access": {
-          "browser": false,
+          "browser": "none",
           "level": "full",
           "profile": null,
           "runs_in": "machine"
@@ -51,7 +51,7 @@
       "name": "Planner",
       "rights": {
         "access": {
-          "browser": false,
+          "browser": "none",
           "level": "full",
           "profile": null,
           "runs_in": "machine"
@@ -71,5 +71,5 @@
       }
     }
   ],
-  "seq": 1470
+  "seq": 1471
 }

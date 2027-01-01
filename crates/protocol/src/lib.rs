@@ -9,6 +9,7 @@ mod known;
 mod limits;
 mod runner;
 mod runner_changes;
+mod runner_chrome;
 mod runner_gates;
 mod runner_harnesses;
 mod runner_live;
@@ -34,7 +35,7 @@ pub use known::{
     ContentBlock, Copied, ItemKind, KnownEntry, KnownQuestion, Notice, PermissionChoice, Plan, PlanStep,
     Said, SentMessage, StoredContent, ToolCall, ToolContent, ToolPlace, Words,
 };
-pub use limits::{AccessLevel, AccessWay, KnownAccess, Limits, MACHINE_ACCESS, Network, RunsIn};
+pub use limits::{AccessLevel, AccessWay, Browser, KnownAccess, Limits, MACHINE_ACCESS, Network, RunsIn};
 pub use runner::{
     COMMAND_DONE, COMMAND_FAILED, Hello, HubMessage, PROTOCOL_VERSION, RunnerCommand, RunnerEvent,
     RunnerMessage,
@@ -43,6 +44,7 @@ pub use runner_changes::{
     Change, ChangeKind, FOLLOW_CHANGES, FollowChanges, Lines, READ_CHANGES, ReadChanges, WORKSPACE_CHANGES,
     WorkspaceChanges,
 };
+pub use runner_chrome::{CHROME_STATE, CONNECT_CHROME, ChromeCode, ChromeState, FORGET_CHROME, USE_SITE};
 pub use runner_gates::{CommandGate, GateResult, GatesDone, RUN_GATES, RunGates, Unfit};
 pub use runner_harnesses::{SET_HARNESSES, SetHarnesses};
 pub use runner_live::{

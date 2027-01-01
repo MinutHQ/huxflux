@@ -2,12 +2,13 @@
 
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
-    CLOSE_STREAM, CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CONNECT_SERVER, CollectFiles, FIND_FILES,
-    FIND_IN_REPOSITORY, FIND_SERVER, FindFiles, LEAVE_SCREEN, LIST_FOLDER, LIST_PROCESSES, LIST_TERMINALS,
-    LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer, LiveQuestion, OPEN_TERMINAL, PUSH_WORK, PushedWork,
-    READ_FILE, READ_STREAM, READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, SAVE_WORK,
-    STOP_CHECKS, STOP_PROCESS, ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, USE_SCREEN,
-    WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
+    CHROME_STATE, CLOSE_STREAM, CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CONNECT_CHROME, CONNECT_SERVER,
+    CollectFiles, FIND_FILES, FIND_IN_REPOSITORY, FIND_SERVER, FORGET_CHROME, FindFiles, LEAVE_SCREEN,
+    LIST_FOLDER, LIST_PROCESSES, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer, LiveQuestion,
+    OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_STREAM, READ_TERMINAL, RESIZE_TERMINAL,
+    ReadTerminal, ResizeTerminal, SAVE_WORK, STOP_CHECKS, STOP_PROCESS, ServerStream, StillRunning,
+    TAKE_SCREEN, TerminalPlace, USE_SCREEN, WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath,
+    WorkspacePlace, WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -104,6 +105,9 @@ impl Runner {
                 Ok(Value::Null)
             }
             USE_SCREEN => answer(self.tools.screens.send(content(kind, data)?).await?),
+            CHROME_STATE => answer(self.tools.chrome()?.state().await?),
+            CONNECT_CHROME => answer(self.tools.chrome()?.connect().await?),
+            FORGET_CHROME => answer(self.tools.chrome()?.forget().await?),
             _ => self.look_at_processes(kind, data).await,
         }
     }

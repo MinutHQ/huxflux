@@ -1,6 +1,6 @@
 //! Says what limits mean, so that every app tells the user the same. Pure.
 
-use huxflux_protocol::{AccessLevel, Limits, Network, RunsIn};
+use huxflux_protocol::{AccessLevel, Browser, Limits, Network, RunsIn};
 
 /// Longer lists are shown shortened. The profile has all of it.
 const SHOWN: usize = 5;
@@ -13,11 +13,17 @@ pub(crate) fn meaning(limits: &Limits) -> Vec<String> {
             secret.name, secret.variable
         ));
     }
-    if limits.browser {
-        let text =
-            "It can open web pages in a browser of its own on its machine, without any of your logins.";
-        meaning.push(text.into());
-    }
+    meaning.extend(match limits.browser {
+        Browser::None => None,
+        Browser::Own => {
+            Some("It can open web pages in a browser of its own on its machine, without any of your logins.".into())
+        }
+        Browser::Chrome => Some(
+            "It can use a tab of its own in your Chrome. On the sites that you allow, it can do everything that you can \
+             do there, in your name."
+                .into(),
+        ),
+    });
     meaning
 }
 
@@ -117,7 +123,7 @@ mod tests {
             network,
             credentials,
             readable: Vec::new(),
-            browser: true,
+            browser: Browser::Own,
         };
         let text = meaning(&limits).join(" ");
         assert!(text.contains("change its workspace and ~/0 and ~/1."), "{text}");
@@ -125,6 +131,8 @@ mod tests {
         assert!(text.contains("harness and a.dev."), "{text}");
         assert!(text.contains("use Packages as you at b.dev, without"), "{text}");
         assert!(text.contains("a browser of its own"), "{text}");
+        let chrome = meaning(&Limits { browser: Browser::Chrome, ..limits }).concat();
+        assert!(chrome.contains("in your name") && !chrome.contains("browser of its own"), "{chrome}");
         let full = meaning(&Limits::full(RunsIn::Machine)).concat();
         assert!(full.contains("everything") && !full.contains("browser"));
         assert!(meaning(&Limits::default()).concat().contains("reach only"));

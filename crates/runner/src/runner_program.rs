@@ -13,9 +13,9 @@ use crate::{
     runner_commands::Tools,
     runner_credentials::readable,
     runner_files::files_folder,
-    runner_hux::{BROWSER_HINT, HINT, Socket},
+    runner_hux::{HINT, Socket},
     runner_limits::{Spot, replaced},
-    runner_pages::{Browser, pages},
+    runner_pages::{Browser, browser},
     runner_processes::Started,
     runner_starters::{Starter, Who},
     runner_tools::tool_server,
@@ -51,18 +51,14 @@ impl Program {
     pub(crate) async fn start(tools: &Tools, start: &StartTurn) -> Result<Self> {
         let mut harness = tools.harness(&start.harness).await?;
         let mut server = tool_server(tools, start).await?;
-        let (pages, mut notices) = match pages(tools, start).await {
-            Ok(pages) => (pages.map(Arc::new), Vec::new()),
+        let (browser, mut notices) = match browser(tools, start).await {
+            Ok(browser) => (browser, Vec::new()),
             Err(why) => (None, vec![format!("{} has no browser: {why}", harness.title)]),
         };
-        let browser = pages.clone().map(|pages| Browser {
-            pages,
-            shots: tools.shots.clone(),
-            workspace: start.workspace,
-        });
+        let browser_hint = browser.as_ref().map(Browser::hint);
         // Whether the program can use MCP is only known once it runs, and its environment can't change then.
-        let mut commands = (server.is_some() || pages.is_some())
-            .then(|| open_socket(tools, server.clone(), browser, &mut harness));
+        let mut commands = (server.is_some() || browser.is_some())
+            .then(|| open_socket(tools, server.clone(), browser.clone(), &mut harness));
         if harness.tools == ToolsAs::Commands {
             server = None;
         }
@@ -85,8 +81,8 @@ impl Program {
         let (mut launch, mut connections) = (None, None);
         if let Some(limited) = tools.limit_harness(&harness, &start.limits, place, server.clone()).await? {
             started.reached_by(limited.keep.back.clone());
-            if let (Some(pages), Some(back)) = (&pages, &limited.keep.back) {
-                pages.lead_to(back.clone());
+            if let (Some(browser), Some(back)) = (&browser, &limited.keep.back) {
+                browser.lead_to(back);
             }
             (launch, server, connections) = (Some(limited.launch), limited.tools, Some(limited.keep));
         }
@@ -103,10 +99,10 @@ impl Program {
             process,
         };
         let (session, outputs) = Session::start(&harness, options).await?;
-        let mut hint = if start.tools.is_empty() { BROWSER_HINT } else { HINT };
+        let mut hint = if start.tools.is_empty() { browser_hint } else { Some(HINT) };
         if gets_server && session.takes_tools() {
-            hint = BROWSER_HINT;
-            commands = commands.filter(|_| pages.is_some());
+            hint = browser_hint;
+            commands = commands.filter(|_| browser_hint.is_some());
         }
         let commands = commands.transpose().unwrap_or_else(|why| {
             notices.push(format!("{} can't use the tools of Huxflux: {why}", harness.title));
@@ -122,7 +118,7 @@ impl Program {
             notice: (!notices.is_empty()).then(|| notices.join(" ")),
             heard: Vec::new(),
             from_start: start.session.is_none(),
-            hint: commands.is_some().then_some(hint),
+            hint: hint.filter(|_| commands.is_some()),
             _commands: commands,
             limits: start.limits.clone(),
             connections,

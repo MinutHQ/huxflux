@@ -3,13 +3,13 @@
 use std::collections::HashSet;
 
 use huxflux_access::{CLIENT_REMOVED, clients};
-use huxflux_kernel::{PreviewId, Result, Service};
+use huxflux_kernel::{LocalhostId, PreviewId, Result, Service};
 use huxflux_store::{NewEvent, Store};
 use huxflux_workspaces::{WorkspaceState, workspace};
 use tokio::sync::broadcast::error::RecvError;
 use tokio_util::sync::CancellationToken;
 
-use crate::{previews_events::PreviewEvent, previews_state::Previews};
+use crate::{previews_events::PreviewEvent, previews_localhost_model::OffReason, previews_state::Previews};
 
 pub struct PreviewsService {
     pub store: Store,
@@ -48,7 +48,10 @@ impl PreviewsService {
 
 /// Closes what may not be open any more. All of them if that can't be known.
 pub(crate) async fn check(store: &Store, previews: &Previews) {
-    let open = previews.needs();
+    let needs = previews.needs().into_iter().map(|(id, place, device)| (Used::Preview(id), place, device));
+    let localhosts = previews.localhosts().needs().into_iter();
+    let needs = needs.chain(localhosts.map(|(id, place, device)| (Used::Localhost(id), place, device)));
+    let open: Vec<_> = needs.collect();
     if open.is_empty() {
         return;
     }
@@ -74,7 +77,22 @@ pub(crate) async fn check(store: &Store, previews: &Previews) {
             all
         }
     };
-    close_all(store, previews, gone).await;
+    let mut gone_previews = Vec::new();
+    for id in gone {
+        match id {
+            Used::Preview(id) => gone_previews.push(id),
+            Used::Localhost(id) => {
+                previews.localhosts().close(id, Some(OffReason::WorkspaceGone));
+            }
+        }
+    }
+    close_all(store, previews, gone_previews).await;
+}
+
+#[derive(Clone, Copy)]
+enum Used {
+    Preview(PreviewId),
+    Localhost(LocalhostId),
 }
 
 pub(crate) async fn close_all(store: &Store, previews: &Previews, gone: Vec<PreviewId>) {

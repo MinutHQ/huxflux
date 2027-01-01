@@ -1,17 +1,38 @@
 //! The way to a server that somebody started here. What proves whose it is, is checked for each connection.
 
-use std::sync::Arc;
+use std::{net::Ipv4Addr, sync::Arc, time::Duration};
 
-use huxflux_kernel::{Error, Result, WorkspaceId};
+use huxflux_kernel::{Error, Result, WorkspaceId, random};
 use huxflux_processes::{Identity, Reader, Way};
-use huxflux_protocol::{ConnectServer, FindServer, FoundServer};
+use huxflux_protocol::{ConnectServer, FindServer, FoundServer, ShownPlace};
 use huxflux_sandbox::{PROXY_PORT, Stream, TOOLS_PORT};
-use tokio::{net::TcpStream, task::spawn_blocking, time::timeout};
+use tokio::{
+    io::AsyncWriteExt,
+    net::{TcpListener, TcpStream},
+    task::spawn_blocking,
+    time::timeout,
+};
 
 use crate::{
     runner_processes::{PATIENCE, Processes, name_of},
     runner_starters::Starter,
 };
+
+/// An app looks at once, or is somewhere else.
+const SHOWN: Duration = Duration::from_secs(15);
+
+/// Nothing is read, and the word opens nothing. It only says where somebody is.
+pub(crate) async fn show_place() -> Result<ShownPlace> {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+    let word = format!("{:032x}", u128::from_be_bytes(random::<16>()?));
+    let place = ShownPlace { port: listener.local_addr()?.port(), word: word.clone() };
+    tokio::spawn(timeout(SHOWN, async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            stream.write_all(word.as_bytes()).await.ok();
+        }
+    }));
+    Ok(place)
+}
 
 impl Processes {
     pub(crate) async fn find_server(&self, wanted: FindServer) -> Result<FoundServer> {

@@ -78,7 +78,7 @@ pub use runner_send::{
 };
 pub use runner_servers::{
     CLOSE_STREAM, CONNECT_SERVER, ConnectServer, FIND_SERVER, FindServer, FoundServer, LARGEST_PART,
-    READ_STREAM, READ_WAIT_MS, ServerStream, StreamPart, WRITE_STREAM, WriteStream,
+    READ_STREAM, READ_WAIT_MS, SHOW_PLACE, ServerStream, ShownPlace, StreamPart, WRITE_STREAM, WriteStream,
 };
 pub use runner_setup::{RUN_SETUP, RunSetup, SetupDone};
 pub use runner_usage::{

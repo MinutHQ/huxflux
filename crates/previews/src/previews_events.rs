@@ -1,13 +1,13 @@
 //! What the log says about this feature, and so what apps and the description of the API get.
 
-use huxflux_kernel::PreviewId;
+use huxflux_kernel::{LocalhostId, PreviewId};
 use huxflux_store::Happened;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::previews_model::Preview;
+use crate::{previews_localhost_model::Localhost, previews_model::Preview};
 
-/// What happened with previews of running servers.
+/// What happened with previews of running servers, and with workspaces that are used as `localhost`.
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[serde(tag = "type", content = "data")]
 pub enum PreviewEvent {
@@ -17,6 +17,12 @@ pub enum PreviewEvent {
     /// Its address no longer works.
     #[serde(rename = "preview.closed")]
     Closed { id: PreviewId },
+    /// A device of the user has the ports of a workspace now.
+    #[serde(rename = "localhost.opened")]
+    LocalhostOpened(Localhost),
+    /// It doesn't have them any more.
+    #[serde(rename = "localhost.closed")]
+    LocalhostClosed { id: LocalhostId },
 }
 
 impl Happened for PreviewEvent {}

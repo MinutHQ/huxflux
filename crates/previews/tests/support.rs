@@ -17,7 +17,9 @@ use axum::{
 use futures_util::{StreamExt, stream};
 use huxflux_kernel::{Error, MachineId, Result, WorkspaceId};
 use huxflux_previews::{NewPreview, OpenedPreview, PreviewReach, Previews, Servers, Stream};
-use huxflux_protocol::{ConnectServer, FindServer, FoundServer};
+use huxflux_protocol::{
+    ConnectServer, FindServer, FoundServer, OpenPort, PortReach, RunningProcess, ShownPlace, StartedBy,
+};
 use huxflux_store::{Clock, Store};
 use huxflux_web::Web;
 use reqwest::{Method, RequestBuilder, redirect::Policy};
@@ -43,6 +45,33 @@ impl Servers for Ports {
     async fn connect(&self, _: MachineId, wanted: &ConnectServer) -> Result<Box<dyn Stream>> {
         self.is_of(wanted.port, &wanted.starter)?;
         Ok(Box::new(TcpStream::connect(("127.0.0.1", wanted.port)).await?))
+    }
+
+    async fn list(&self, _: MachineId, workspace: WorkspaceId) -> Result<Vec<RunningProcess>> {
+        let all = self.0.lock().unwrap();
+        Ok(all.iter().map(|(port, name)| process(name, *port, workspace)).collect())
+    }
+
+    async fn show_place(&self, _: MachineId) -> Result<ShownPlace> {
+        Ok(ShownPlace { port: 1, word: "here".into() })
+    }
+}
+
+/// Workspaces are all the same one here.
+fn process(name: &str, port: u16, workspace: WorkspaceId) -> RunningProcess {
+    RunningProcess {
+        id: name.into(),
+        workspace,
+        started_by: StartedBy::Agent,
+        terminal: None,
+        name: "server".into(),
+        command: "server".into(),
+        started_at_ms: 1,
+        memory: 1,
+        processes: 1,
+        ports: vec![OpenPort { port, reach: PortReach::ThisComputer }],
+        agent_idle_since_ms: None,
+        left_running: false,
     }
 }
 

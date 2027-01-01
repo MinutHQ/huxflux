@@ -6,9 +6,9 @@ use huxflux_protocol::{
     CollectFiles, FIND_FILES, FIND_IN_REPOSITORY, FIND_SERVER, FORGET_CHROME, FindFiles, LEAVE_SCREEN,
     LIST_FOLDER, LIST_PROCESSES, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer, LiveQuestion,
     OPEN_SIGN_IN, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_STREAM, READ_TERMINAL,
-    RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, SAVE_WORK, SIGN_OUT, STOP_CHECKS, STOP_PROCESS,
-    ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, USE_SCREEN, WATCH_SCREEN, WRITE_STREAM,
-    WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
+    RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, SAVE_WORK, SHOW_PLACE, SIGN_OUT, STOP_CHECKS,
+    STOP_PROCESS, ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, USE_SCREEN, WATCH_SCREEN,
+    WRITE_STREAM, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -19,6 +19,7 @@ use crate::{
     runner_collect::collect,
     runner_commands::{Runner, failure},
     runner_rescue::save_work,
+    runner_servers::show_place,
     runner_shots::send,
     runner_terminal::Job,
 };
@@ -124,6 +125,7 @@ impl Runner {
                 let server = processes.connect(content(kind, data)?).await?;
                 answer(streams.add(server)?)
             }
+            SHOW_PLACE => answer(show_place().await?),
             READ_STREAM => {
                 let ServerStream { stream } = content(kind, data)?;
                 answer(streams.read(stream).await?)

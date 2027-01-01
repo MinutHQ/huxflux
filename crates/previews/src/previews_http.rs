@@ -26,6 +26,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(link))
         .routes(routes!(close))
         .routes(routes!(connect))
+        .merge(crate::previews_localhost_http::routes())
 }
 
 /// List the previews that are open. `preview.opened` and `preview.closed` say when that changes.

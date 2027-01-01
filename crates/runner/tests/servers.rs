@@ -5,10 +5,14 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use huxflux_kernel::{AgentId, Result};
 use huxflux_protocol::{
     CLOSE_STREAM, CONNECT_SERVER, ConnectServer, FIND_SERVER, FindServer, FoundServer, READ_STREAM,
-    ServerStream, StreamPart, WRITE_STREAM, WriteStream,
+    SHOW_PLACE, ServerStream, ShownPlace, StreamPart, WRITE_STREAM, WriteStream,
 };
 use huxflux_testkit::Port;
-use tokio::time::{Duration, sleep, timeout};
+use tokio::{
+    io::AsyncReadExt,
+    net::TcpStream,
+    time::{Duration, sleep, timeout},
+};
 
 use crate::{
     limits::said,
@@ -31,7 +35,7 @@ async fn serve(place: &Place, agent: AgentId, word: &str, command: &str, port: u
 async fn word(place: &Place, wanted: &ConnectServer) -> Result<String> {
     let ServerStream { stream } = place.ask(CONNECT_SERVER, wanted).await?;
     let base64 = STANDARD.encode("GET /word HTTP/1.0\r\n\r\n");
-    place.ask::<()>(WRITE_STREAM, &WriteStream { stream, base64 }).await?;
+    place.ask::<()>(WRITE_STREAM, &WriteStream { stream, base64, end: false }).await?;
     let mut all = Vec::new();
     loop {
         let part: StreamPart = place.ask(READ_STREAM, &ServerStream { stream }).await?;
@@ -148,4 +152,16 @@ async fn streams_end_with_the_connection_of_the_machine() {
     };
     timeout(SOON, waiting).await.unwrap();
     assert_eq!(word(&place, &wanted).await.unwrap(), "one");
+}
+
+#[tokio::test]
+async fn whoever_is_on_the_same_computer_finds_a_word_there() {
+    let place = Place::new(FULL, |_| {}).await;
+    let shown: ShownPlace = place.ask(SHOW_PLACE, &()).await.unwrap();
+    let mut read = String::new();
+    let mut stream = TcpStream::connect(("127.0.0.1", shown.port)).await.unwrap();
+    stream.read_to_string(&mut read).await.unwrap();
+    assert!(read == shown.word && read.len() == 32, "{read}");
+    let again: ShownPlace = place.ask(SHOW_PLACE, &()).await.unwrap();
+    assert_ne!(again.word, shown.word, "nobody can know it before");
 }

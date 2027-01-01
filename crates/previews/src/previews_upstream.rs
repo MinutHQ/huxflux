@@ -1,4 +1,4 @@
-//! The way to the server, through the connection that its machine has to the hub.
+//! Connections to one server, with the encryption that it wants.
 
 use std::{
     io,
@@ -9,14 +9,9 @@ use std::{
 };
 
 use axum::http::Uri;
-use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::future::BoxFuture;
 use huxflux_kernel::{MachineId, Result};
-use huxflux_machines::Live;
-use huxflux_protocol::{
-    CLOSE_STREAM, CONNECT_SERVER, ConnectServer, FIND_SERVER, FindServer, FoundServer, LARGEST_PART,
-    READ_STREAM, READ_WAIT_MS, ServerStream, StreamPart, WRITE_STREAM, WriteStream,
-};
+use huxflux_protocol::ConnectServer;
 use hyper::rt::ReadBufCursor;
 use hyper_util::{
     client::legacy::connect::{Connected, Connection},
@@ -28,76 +23,13 @@ use rustls::{
     crypto::{CryptoProvider, aws_lc_rs},
     pki_types::{CertificateDer, ServerName, UnixTime},
 };
-use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, duplex, split},
-    select,
-    time::timeout,
-};
+use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
 
-/// For what a machine answers at once.
-const PATIENCE: Duration = Duration::from_secs(15);
-const READ_PATIENCE: Duration = Duration::from_millis(READ_WAIT_MS + 15_000);
-/// A server that takes nothing for so long hangs.
-const WRITE_PATIENCE: Duration = Duration::from_mins(2);
+use crate::previews_servers::{Servers, Stream};
+
 /// A server without encryption can wait for more instead of refusing.
 const HANDSHAKE: Duration = Duration::from_secs(2);
-
-pub trait Stream: AsyncRead + AsyncWrite + Send + Unpin {}
-
-impl<T: AsyncRead + AsyncWrite + Send + Unpin> Stream for T {}
-
-/// Where servers are found. Whoever has them proves for each connection that it is still one of the same starter.
-#[async_trait::async_trait]
-pub trait Servers: Send + Sync {
-    async fn find(&self, machine: MachineId, wanted: FindServer) -> Result<FoundServer>;
-    async fn connect(&self, machine: MachineId, wanted: &ConnectServer) -> Result<Box<dyn Stream>>;
-}
-
-pub struct OnMachines(pub Live);
-
-#[async_trait::async_trait]
-impl Servers for OnMachines {
-    async fn find(&self, machine: MachineId, wanted: FindServer) -> Result<FoundServer> {
-        self.0.ask(machine, FIND_SERVER, &wanted, PATIENCE).await
-    }
-
-    async fn connect(&self, machine: MachineId, wanted: &ConnectServer) -> Result<Box<dyn Stream>> {
-        let ServerStream { stream } = self.0.ask(machine, CONNECT_SERVER, wanted, PATIENCE).await?;
-        let (near, far) = duplex(LARGEST_PART);
-        tokio::spawn(carry(self.0.clone(), machine, stream, far));
-        Ok(Box::new(near))
-    }
-}
-
-/// Ends when either side does. Nothing piles up: the next part is asked for once there is room.
-async fn carry(live: Live, machine: MachineId, stream: u64, io: DuplexStream) {
-    let (mut from_browser, mut to_browser) = split(io);
-    let place = ServerStream { stream };
-    let reads = async {
-        loop {
-            let part = live.ask::<StreamPart>(machine, READ_STREAM, &place, READ_PATIENCE).await.ok()?;
-            to_browser.write_all(&STANDARD.decode(part.base64).ok()?).await.ok()?;
-            if part.end {
-                return Some(());
-            }
-        }
-    };
-    let writes = async {
-        let mut buffer = vec![0; LARGEST_PART];
-        loop {
-            let length = from_browser.read(&mut buffer).await.ok().filter(|length| *length > 0)?;
-            let part = WriteStream { stream, base64: STANDARD.encode(buffer.get(..length)?) };
-            live.ask::<()>(machine, WRITE_STREAM, &part, WRITE_PATIENCE).await.ok()?;
-        }
-    };
-    select! {
-        _ = reads => {}
-        None::<()> = writes => {}
-    }
-    // Fails if the machine is gone, and then the stream is too.
-    live.ask::<()>(machine, CLOSE_STREAM, &place, PATIENCE).await.ok();
-}
 
 /// Makes connections to one server, and finds out whether it wants encryption.
 #[derive(Clone)]

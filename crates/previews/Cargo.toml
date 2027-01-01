@@ -37,7 +37,7 @@ serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["io-util", "net"] }
 tokio-rustls.workspace = true
-tokio-util.workspace = true
+tokio-util = { workspace = true, features = ["io"] }
 tower-service = "0.3"
 tracing.workspace = true
 utoipa.workspace = true

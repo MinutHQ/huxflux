@@ -86,7 +86,7 @@ impl Streams {
         Ok(StreamPart { base64: STANDARD.encode(buffer.get(..length).unwrap_or_default()), end })
     }
 
-    pub(crate) async fn write(&self, WriteStream { stream, base64 }: WriteStream) -> Result<()> {
+    pub(crate) async fn write(&self, WriteStream { stream, base64, end }: WriteStream) -> Result<()> {
         let open = self.find(stream)?;
         let invalid = || Error::invalid("invalid_input", "This isn't a part of a stream.");
         if base64.len() > LARGEST_TEXT {
@@ -96,7 +96,7 @@ impl Streams {
         let mut to = open.to.lock().await;
         let writing = async {
             to.write_all(&bytes).await?;
-            to.flush().await
+            if end { to.shutdown().await } else { to.flush().await }
         };
         open.closed.run_until_cancelled(writing).await.ok_or_else(gone)?.map_err(|_| gone())
     }
@@ -135,7 +135,8 @@ mod tests {
     async fn both_directions_work_at_once_until_the_server_ends() {
         let streams = Streams::default();
         let (stream, mut far) = open(&streams);
-        let write = |text: &str| streams.write(WriteStream { stream, base64: STANDARD.encode(text) });
+        let write =
+            |text: &str| streams.write(WriteStream { stream, base64: STANDARD.encode(text), end: false });
         // The one that reads waits, and doesn't stop the other.
         let (read, ()) = tokio::join!(streams.read(stream), async {
             write("ping").await.unwrap();
@@ -154,6 +155,24 @@ mod tests {
         drop(far);
         assert!(streams.read(stream).await.unwrap().end);
         assert_eq!(write("late").await.unwrap_err().code(), "stream_closed");
+    }
+
+    #[tokio::test]
+    async fn a_server_can_answer_after_it_has_heard_everything() {
+        let streams = Streams::default();
+        let (stream, mut far) = open(&streams);
+        let server = async {
+            let mut heard = String::new();
+            far.read_to_string(&mut heard).await.unwrap();
+            far.write_all(heard.to_uppercase().as_bytes()).await.unwrap();
+        };
+        let client = async {
+            let last = WriteStream { stream, base64: STANDARD.encode("all"), end: true };
+            streams.write(last).await.unwrap();
+            streams.read(stream).await.unwrap()
+        };
+        let (answer, ()) = tokio::join!(client, server);
+        assert_eq!((text(&answer), answer.end), ("ALL".into(), false));
     }
 
     #[tokio::test]
@@ -184,7 +203,8 @@ mod tests {
         let (near, _far) = duplex(1);
         assert_eq!(streams.add(Box::new(near)).unwrap_err().code(), "too_many_streams");
         for base64 in ["?".to_owned(), "A".repeat(LARGEST_TEXT + 4)] {
-            let refused = streams.write(WriteStream { stream: all[0].0, base64 }).await.unwrap_err();
+            let refused =
+                streams.write(WriteStream { stream: all[0].0, base64, end: false }).await.unwrap_err();
             assert_eq!(refused.code(), "invalid_input");
         }
     }

@@ -45,7 +45,7 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 ## What runs
 
 - **Ask once, then on events.** `workspace.processes_changed` has the number of processes and the open ports, for a badge. Ask again for the names if they are shown, and when a machine connects.
-- **`missing` lists machines that couldn't answer:** not connected, too slow, or `not_supported`, as on macOS. Say so, instead of showing nothing.
+- **`missing` lists machines that couldn't answer:** not connected, too slow, or `not_supported`, as on Windows. Say so, instead of showing nothing.
 - **What was left running gets a quiet notice in the list.** `left_running` is true once a program has run for an hour while its agent was idle, and `agent_idle_since_ms` says since when. `workspace.processes_changed` comes at that moment, with a count as `left_running`. Nothing is stopped, and it is no push notification and not in "Needs you". The program of the agent stays as long, which can take 250 MB. The user can stop it as any other.
 - **`terminal` is there only while that terminal is open,** so it can be a link.
 - **`reach` says who can connect to a port:** `closed` (inside the limits or the sandbox), `this_computer` or `network`. A firewall can still stop others.

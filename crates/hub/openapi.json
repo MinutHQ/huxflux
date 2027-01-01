@@ -4449,6 +4449,206 @@
         }
       }
     },
+    "/v1/localhost": {
+      "get": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "List the devices that have the ports of a workspace at their own `localhost`. `localhost.opened` and\n`localhost.closed` say when that changes.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Localhost"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "Use the ports of a workspace as `localhost` on the caller's own device, while it reads the events of the answer:\n`on`, then `ports` at the start and after each change, and `off` at the end. Without `off`, ask again.",
+        "operationId": "turn_on",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLocalhost"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalhostNews"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/localhost/{id}": {
+      "delete": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "Stop using a workspace as `localhost`, on whichever device that is. The servers go on.",
+        "operationId": "turn_off",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LocalhostId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/localhost/{id}/ports/{port}/connections": {
+      "get": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "The same as a `WebSocket`, without HTTP/2. Binary messages of up to 256 KB carry the bytes. An empty one says that\nits side has sent everything. If the hub's never comes, the connection broke off.",
+        "operationId": "connect_socket",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LocalhostId"
+            }
+          },
+          {
+            "name": "port",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "101": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "previews"
+        ],
+        "summary": "Carry one connection to a port of the workspace, for the app that turned this on. The content is what the device\nsends, and the answer what it gets. Both go on at once, so this needs HTTP/2.",
+        "operationId": "connect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LocalhostId"
+            }
+          },
+          {
+            "name": "port",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/Binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/machines": {
       "get": {
         "tags": [
@@ -16645,6 +16845,12 @@
             "$ref": "#/components/schemas/ImportChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/LocalhostClosedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/LocalhostOpenedEvent"
+          },
+          {
             "$ref": "#/components/schemas/MachineAccessChangedEvent"
           },
           {
@@ -16988,6 +17194,8 @@
             "grant.recorded": "#/components/schemas/GrantRecordedEvent",
             "grant.revoked": "#/components/schemas/GrantRevokedEvent",
             "import.changed": "#/components/schemas/ImportChangedEvent",
+            "localhost.closed": "#/components/schemas/LocalhostClosedEvent",
+            "localhost.opened": "#/components/schemas/LocalhostOpenedEvent",
             "machine.access_changed": "#/components/schemas/MachineAccessChangedEvent",
             "machine.accounts_changed": "#/components/schemas/MachineAccountsChangedEvent",
             "machine.asleep": "#/components/schemas/MachineAsleepEvent",
@@ -17384,6 +17592,232 @@
             }
           }
         ]
+      },
+      "Localhost": {
+        "type": "object",
+        "description": "A device of the user that has the ports of a workspace at its own `localhost`. Ends when that device says so or goes\naway, when somebody closes it, and when the workspace or the app goes away.",
+        "required": [
+          "id",
+          "workspace",
+          "machine",
+          "client",
+          "opened_at_ms"
+        ],
+        "properties": {
+          "client": {
+            "type": "string",
+            "description": "The `id` of the app on that device, as in `/v1/clients`."
+          },
+          "id": {
+            "$ref": "#/components/schemas/LocalhostId"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "opened_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          }
+        }
+      },
+      "LocalhostClosedEvent": {
+        "type": "object",
+        "description": "It doesn't have them any more.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It doesn't have them any more.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/LocalhostId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "localhost.closed"
+            ]
+          }
+        }
+      },
+      "LocalhostId": {
+        "type": "string",
+        "pattern": "^lcl_[0-9a-f]{32}$"
+      },
+      "LocalhostNews": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The first one.",
+            "required": [
+              "data",
+              "type"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "The first one.",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/components/schemas/LocalhostId"
+                  },
+                  "place": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/ShownPlace",
+                        "description": "Listens for a few seconds. An app that reads this word there is on the same computer as the workspace."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "on"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "At the start, and after each change.",
+            "required": [
+              "data",
+              "type"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "At the start, and after each change.",
+                "required": [
+                  "ports"
+                ],
+                "properties": {
+                  "ports": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/LocalhostPort"
+                    },
+                    "description": "By number."
+                  },
+                  "problem": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Why `ports` can be old, such as `machine_not_connected`."
+                  }
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "ports"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The last one. Without it, the connection was only lost.",
+            "required": [
+              "data",
+              "type"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "The last one. Without it, the connection was only lost.",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "$ref": "#/components/schemas/OffReason"
+                  }
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "off"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What the answer to `POST /v1/localhost` tells, one after the other."
+      },
+      "LocalhostOpenedEvent": {
+        "type": "object",
+        "description": "A device of the user has the ports of a workspace now.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Localhost",
+            "description": "A device of the user has the ports of a workspace now."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "localhost.opened"
+            ]
+          }
+        }
+      },
+      "LocalhostPort": {
+        "type": "object",
+        "description": "A port of a workspace where a program listens.",
+        "required": [
+          "port",
+          "process",
+          "name",
+          "started_by",
+          "reach"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "npm run dev"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "process": {
+            "type": "string",
+            "description": "Of the program that has run longest, if several have this port."
+          },
+          "reach": {
+            "$ref": "#/components/schemas/PortReach",
+            "description": "Who can connect to it on its own machine."
+          },
+          "started_by": {
+            "$ref": "#/components/schemas/StartedBy"
+          }
+        }
       },
       "Looking": {
         "type": "object",
@@ -19347,6 +19781,17 @@
           }
         }
       },
+      "NewLocalhost": {
+        "type": "object",
+        "required": [
+          "workspace"
+        ],
+        "properties": {
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceId"
+          }
+        }
+      },
       "NewMerge": {
         "type": "object",
         "required": [
@@ -20114,6 +20559,14 @@
             "type": "string"
           }
         }
+      },
+      "OffReason": {
+        "type": "string",
+        "enum": [
+          "closed",
+          "replaced",
+          "workspace_gone"
+        ]
       },
       "OfferedCommand": {
         "type": "object",
@@ -25850,6 +26303,24 @@
           }
         ]
       },
+      "ShownPlace": {
+        "type": "object",
+        "description": "Whoever connects to this port of `127.0.0.1` and reads this word is on the machine, and in the same network there.",
+        "required": [
+          "port",
+          "word"
+        ],
+        "properties": {
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "word": {
+            "type": "string"
+          }
+        }
+      },
       "SignIn": {
         "type": "object",
         "required": [
@@ -28387,6 +28858,55 @@
                 "single": {
                   "type": "boolean",
                   "description": "Whether it is only that one file."
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Localhost": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A device of the user that has the ports of a workspace at its own `localhost`. Ends when that device says so or goes\naway, when somebody closes it, and when the workspace or the app goes away.",
+              "required": [
+                "id",
+                "workspace",
+                "machine",
+                "client",
+                "opened_at_ms"
+              ],
+              "properties": {
+                "client": {
+                  "type": "string",
+                  "description": "The `id` of the app on that device, as in `/v1/clients`."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/LocalhostId"
+                },
+                "machine": {
+                  "$ref": "#/components/schemas/MachineId"
+                },
+                "opened_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "workspace": {
+                  "$ref": "#/components/schemas/WorkspaceId"
                 }
               }
             }

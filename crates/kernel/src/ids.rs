@@ -94,6 +94,8 @@ ids! {
     ProfileId = "prf";
     /// A server in a workspace that the user looks at in a browser.
     PreviewId = "prv";
+    /// The ports of a workspace while a device of the user has them too.
+    LocalhostId = "lcl";
     /// The user's access to a service, which agents use without seeing it.
     CredentialId = "crd";
     MachineId = "mch";

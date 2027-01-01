@@ -19,10 +19,12 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     previews_door::{COOKIE, OPEN},
     previews_listener::serve,
+    previews_localhost::Localhosts,
     previews_model::{NewPreview, OpenedPreview, Preview, PreviewLink, PreviewReach},
     previews_network::{Address, listen},
     previews_proxy::Proxy,
-    previews_upstream::{Servers, Upstream},
+    previews_servers::Servers,
+    previews_upstream::Upstream,
 };
 
 const MOST: usize = 32;
@@ -41,6 +43,7 @@ struct Inner {
     all: Mutex<All>,
     /// Only one is opened at a time, so that asking twice gives the same one.
     opening: Turn<()>,
+    localhosts: Localhosts,
 }
 
 #[derive(Default)]
@@ -87,7 +90,20 @@ struct Browser {
 
 impl Previews {
     pub fn new(servers: Arc<dyn Servers>) -> Self {
-        Self(Arc::new(Inner { servers, all: Mutex::default(), opening: Turn::default() }))
+        Self(Arc::new(Inner {
+            servers,
+            all: Mutex::default(),
+            opening: Turn::default(),
+            localhosts: Localhosts::default(),
+        }))
+    }
+
+    pub(crate) fn servers(&self) -> &dyn Servers {
+        &*self.0.servers
+    }
+
+    pub(crate) fn localhosts(&self) -> &Localhosts {
+        &self.0.localhosts
     }
 
     /// `client` is the app that asks. What it opened closes for its browsers when it may not use the hub any more.

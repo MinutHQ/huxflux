@@ -2,6 +2,7 @@
 
 use std::{
     collections::BTreeSet,
+    fs::{self, File},
     io::{BufRead, BufReader},
     process::{Child, Command, Stdio},
     time::Duration,
@@ -76,10 +77,13 @@ async fn run_commands(example: &Example) {
     let mut shell = tokio::process::Command::new("bash");
     shell.args(["-euxo", "pipefail", "-c", &commands]).current_dir(folder.path());
     shell.envs(example.exports.iter().cloned()).env("NO_PROXY", "127.0.0.1").kill_on_drop(true);
+    // Not over a pipe. The command that follows events still has it until the hub ends, and this would wait for that.
+    let said = folder.path().join("said.txt");
+    let file = File::create(&said).unwrap();
+    let mut shell = shell.stdout(file.try_clone().unwrap()).stderr(file).spawn().unwrap();
     let done =
-        timeout(Duration::from_secs(20), shell.output()).await.expect("the commands should end").unwrap();
-    let (said, steps) = (String::from_utf8_lossy(&done.stdout), String::from_utf8_lossy(&done.stderr));
-    assert!(done.status.success(), "{said}\n{steps}");
+        timeout(Duration::from_secs(20), shell.wait()).await.expect("the commands should end").unwrap();
+    assert!(done.success(), "{}", fs::read_to_string(said).unwrap());
 }
 
 /// Keeps a chat up to date with nothing but the events, over a connection that breaks after each of them.

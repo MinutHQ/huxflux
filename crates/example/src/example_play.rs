@@ -4,6 +4,7 @@ use std::{net::SocketAddr, path::Path, time::Duration};
 
 use huxflux_store::Clock;
 use jiff::Timestamp;
+use tokio::signal::unix::{SignalKind, signal};
 
 use crate::{
     example_away,
@@ -68,8 +69,10 @@ pub(crate) async fn play(folder: &Folder, listen: SocketAddr, away: bool, empty:
         println!("export AWAY={}\nexport LINK='{link}'", phone.url);
     }
     println!("export MACHINE={}", example.machine);
+    // Before the line below: until someone listens, Ctrl+C ends the program and leaves the folder behind.
+    let mut ctrl_c = signal(SignalKind::interrupt())?;
     println!("\nEnd it with Ctrl+C.");
-    tokio::signal::ctrl_c().await?;
+    ctrl_c.recv().await;
     drop(away);
     example.stop().await
 }

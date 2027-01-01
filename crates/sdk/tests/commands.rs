@@ -52,7 +52,9 @@ async fn a_command_that_waits_holds_up_only_those_about_the_same() {
     let (hub, folder) = (ScriptedHub::start().await, tempfile::tempdir().unwrap());
     let (_sdk, this) = app(folder.path(), &keys(), &hub.url()).await;
     hub.now().stuck = Some("slow".into());
-    let (_first, second) = (send(&this, "slow").await, send(&this, "slow").await);
+    let _first = send(&this, "slow").await;
+    until("it arrives", || hub.now().tried == 1).await;
+    let second = send(&this, "slow").await;
     let other = send(&this, "other").await;
     assert!(this.outcome(other).await.is_ok());
     assert_eq!(hub.now().tried, 2);

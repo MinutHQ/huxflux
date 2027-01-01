@@ -14,7 +14,7 @@ use crate::{
     commands::{
         connect::connect,
         disconnect::disconnect,
-        receive_events::{CONNECTION_ENDED, receive_events, skip_event},
+        receive_events::{CONNECTION_ENDED, MACHINE_REMOVED, receive_events, skip_event},
     },
     machines_live::{Calls, Live},
     machines_store,
@@ -217,6 +217,7 @@ impl Session {
         match self.save(events).await {
             Ok(last_event) => Ok(self.send(HubMessage::Ack { last_event }).await),
             Err(error) if error.code() == CONNECTION_ENDED => Ok(Some(Ended::Replaced)),
+            Err(error) if error.code() == MACHINE_REMOVED => Ok(Some(Ended::Removed)),
             Err(error) => Err(error),
         }
     }
@@ -293,5 +294,5 @@ fn newer_than(event: &Event, connection: u64) -> bool {
 }
 
 fn can_skip(error: &Error) -> bool {
-    error.kind() != ErrorKind::Internal && error.code() != CONNECTION_ENDED
+    error.kind() != ErrorKind::Internal && ![CONNECTION_ENDED, MACHINE_REMOVED].contains(&error.code())
 }

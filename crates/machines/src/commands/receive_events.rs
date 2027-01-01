@@ -70,10 +70,14 @@ fn finish_command(tx: &Tx<'_>, machine: MachineId, event: &RunnerEvent) -> Resul
 }
 
 fn last_event(tx: &Tx<'_>, machine: MachineId, connection: u64) -> Result<u64> {
-    machines_store::link(tx.connection(), machine)?
-        .filter(|link| link.connected && link.connection == connection)
-        .map(|link| link.last_event)
-        .ok_or_else(|| Error::conflict(CONNECTION_ENDED, "Another connection took over."))
+    let Some(link) = machines_store::link(tx.connection(), machine)? else {
+        return Err(Error::conflict(MACHINE_REMOVED, "This machine was removed from the hub."));
+    };
+    if !link.connected || link.connection != connection {
+        return Err(Error::conflict(CONNECTION_ENDED, "Another connection took over."));
+    }
+    Ok(link.last_event)
 }
 
+pub(crate) const MACHINE_REMOVED: &str = "machine_removed";
 pub(crate) const CONNECTION_ENDED: &str = "connection_ended";

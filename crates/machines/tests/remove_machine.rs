@@ -58,6 +58,19 @@ async fn what_a_removed_machine_still_sends_is_not_saved() {
     assert_eq!(hub.seen().await, Vec::<u64>::new());
 }
 
+/// Its event can arrive before the news that it was removed. Here, that news never comes.
+#[tokio::test]
+async fn an_event_that_overtakes_the_news_does_not_look_like_a_new_connection() {
+    let hub = hub();
+    let (machine, _) = hub.pair("laptop").await;
+    let (link, _) = hub.connect(machine, SpoolId::generate(), 0).await;
+    let delete = "DELETE FROM machines WHERE id = ?1";
+    hub.write(move |tx| Ok(tx.connection().execute(delete, [machine.to_string()])?)).await.unwrap();
+    link.sender.try_send(event(1, "test.event")).unwrap();
+    assert_eq!(link.ended().await.unwrap(), Ended::Removed);
+    assert_eq!(hub.seen().await, Vec::<u64>::new());
+}
+
 #[tokio::test]
 async fn a_machine_that_reads_nothing_is_cut_off_at_once_too() {
     let mut hub = hub();

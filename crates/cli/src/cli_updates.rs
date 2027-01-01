@@ -107,8 +107,7 @@ impl RunnerUpdates {
     }
 
     async fn newest(&self) -> Result<huxflux_releases::Release> {
-        let channel = if running().pre.is_empty() { Channel::Stable } else { Channel::Beta };
-        let newest = self.source.newest(channel).await?;
+        let newest = self.source.newest(Channel::of(&running())).await?;
         Ok(newest.ok_or_else(|| Error::not_found("no_release", "There is no version to download."))?.0)
     }
 

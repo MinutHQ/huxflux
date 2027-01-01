@@ -84,7 +84,7 @@ impl Updates {
             return Err(Error::conflict("no_source", "This Huxflux has no place to look for updates."));
         };
         let _one = self.0.looking.lock().await;
-        let channel = store.read(choices).await?.channel();
+        let channel = store.read(choices).await?.channel(self.version());
         let newest = source.newest(channel).await;
         self.now().problem = newest.as_ref().err().map(|error| error.message().to_owned());
         let release = newest?.map(|(release, signed)| FoundRelease {

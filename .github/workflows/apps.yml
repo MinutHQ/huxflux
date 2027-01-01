@@ -152,7 +152,7 @@ jobs:
           cargo nextest run --locked -p huxflux-sandbox -p huxflux-processes -p huxflux-watcher -p huxflux-runner
           -p huxflux-harness -p huxflux-hux -p huxflux-store -p huxflux-git -p huxflux-vcs -p huxflux-sdk
           -p huxflux-previews -p huxflux-viewer -p huxflux-cli
-          -E 'not package(huxflux-cli) or test(/service|localhost_here/)'
+          -E 'not package(huxflux-cli) or test(/service|localhost_here|^install::/)'
 
       # With the Chrome of this computer, which has none of these limits around it. Browsers don't wait, they compute.
       - name: Test the browser for agents

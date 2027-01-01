@@ -9,7 +9,7 @@ use std::{
 use anyhow::Context;
 use clap::{Parser, Subcommand, ValueEnum};
 use huxflux_docker::Login;
-use huxflux_harness::Harnesses;
+use huxflux_harness::{Harness, Harnesses};
 use huxflux_hub::{Limits, Supplies};
 use huxflux_kernel::Token;
 use huxflux_pages::{Driver, Programs};
@@ -23,12 +23,14 @@ use url::Url;
 use crate::{
     cli_api::http_client,
     cli_import::ImportArguments,
+    cli_install::InstallArguments,
     cli_own_releases::{KEY, PLACE},
     cli_pairing::RunnerArguments,
     cli_plugins::PluginLimits,
     cli_sandboxes::{IN_SANDBOX, SHARED_LOGINS},
     cli_service::ServiceCommand,
     cli_settings_file::{OwnUpdates, SettingsFile},
+    cli_uninstall::UninstallArguments,
 };
 
 const DEFAULT_ADDRESS: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 4380);
@@ -72,6 +74,10 @@ impl Arguments {
 pub(crate) enum Command {
     /// Start the hub and a runner on this computer
     Start,
+    /// Set Huxflux up on this computer, or repair and update it
+    Install(InstallArguments),
+    /// Take Huxflux off this computer
+    Uninstall(UninstallArguments),
     /// Start only the hub
     Hub,
     /// Start only the runner, which runs agents on this computer
@@ -208,6 +214,11 @@ impl Settings {
         source.map_err(|error| anyhow::anyhow!("updates: {error}"))
     }
 
+    /// All known coding agents.
+    pub(crate) fn harnesses(&self) -> impl Iterator<Item = &Harness> {
+        self.harnesses.all()
+    }
+
     pub(crate) fn path(&self) -> &[PathBuf] {
         &self.path
     }
@@ -272,7 +283,7 @@ impl Settings {
 
     /// Of the coding agents that can share only their login.
     pub(crate) fn shared_logins(&self) -> Vec<Login> {
-        let login = |harness: &huxflux_harness::Harness| {
+        let login = |harness: &Harness| {
             let closed = harness.shared_login.as_ref()?.closed.clone();
             Some(Login { name: harness.name.clone(), closed })
         };

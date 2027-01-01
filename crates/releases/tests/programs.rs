@@ -141,3 +141,26 @@ async fn old_versions_are_cleared_away() {
     let there = ["1.0.0", "1.1.0", "1.2.0"].map(|one| world.programs.program(&version(one)).exists());
     assert_eq!(there, [false, true, true]);
 }
+
+#[tokio::test]
+async fn a_damaged_version_is_replaced() {
+    let world = World::new().await;
+    world.add("1.2.0").await.unwrap();
+    fs::write(world.programs.program(&version("1.2.0")), "").unwrap();
+    world.add_newest().await.unwrap();
+    assert_eq!(fs::read(world.programs.program(&version("1.2.0"))).unwrap(), says("1.2.0"));
+}
+
+#[tokio::test]
+async fn an_archive_that_is_here_must_be_what_was_released() {
+    let world = World::new().await;
+    let whole = archive(&[("huxflux", &says("1.2.0")), HUX]);
+    world.releases.announce("stable", &world.releases.describe("stable", "1.2.0", &whole));
+    let (here, release) = (world.home.path().join("here.tar.gz"), world.newest().await);
+    fs::write(&here, archive(&[("huxflux", &says("1.2.0"))])).unwrap();
+    let error = world.programs.add_archive(&here, &release).await.unwrap_err();
+    assert_eq!(error.code(), "update_damaged");
+    fs::write(&here, whole).unwrap();
+    world.programs.add_archive(&here, &release).await.unwrap();
+    assert_eq!(fs::read(world.programs.program(&version("1.2.0"))).unwrap(), says("1.2.0"));
+}

@@ -13,6 +13,8 @@ const PRODUCTS: &[&str] =
 const MAY_NAME_PRODUCTS: &[&str] = &[
     // The address where its own versions are.
     "crates/cli/src/cli_own_releases.rs",
+    // Tells the user what is installed.
+    "crates/cli/src/cli_found.rs",
     // Makes repositories for agents to work in.
     "crates/example/src/example_repositories.rs",
     "crates/git/",

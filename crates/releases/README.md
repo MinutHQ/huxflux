@@ -18,7 +18,7 @@ programs/
 | Item | What it does |
 |---|---|
 | `Source` | Finds the newest version of a channel, and checks its signature |
-| `Programs` | Adds a version, makes one current, deletes old ones, and keeps the notes about a change |
+| `Programs` | Adds a version from a source or an archive, replaces a damaged one, makes one current, deletes old ones, and keeps the notes about a change |
 | `Release` | What was signed: the version, what is new, and an archive for each kind of computer |
 | `Order` | What the hub asks the process that started it |
 | `running`, `running_program` | The version of this program, and where it is |

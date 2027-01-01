@@ -104,12 +104,13 @@ pub(crate) struct Choices {
 }
 
 impl Choices {
-    pub(crate) fn channel(self) -> Channel {
-        self.channel.unwrap_or_default()
+    /// Whoever installed a beta version gets the next one too.
+    pub(crate) fn channel(self, running: &Version) -> Channel {
+        self.channel.unwrap_or_else(|| Channel::of(running))
     }
 
-    pub(crate) fn automatic(self) -> Automatic {
-        self.automatic.unwrap_or(match self.channel() {
+    pub(crate) fn automatic(self, running: &Version) -> Automatic {
+        self.automatic.unwrap_or(match self.channel(running) {
             Channel::Stable => Automatic::Install,
             Channel::Beta => Automatic::Look,
         })
@@ -146,14 +147,17 @@ mod tests {
     #[test]
     fn only_stable_versions_are_installed_without_being_asked_for() {
         let (stable, beta) = (Some(Channel::Stable), Some(Channel::Beta));
-        for (channel, automatic, expected) in [
-            (None, None, Automatic::Install),
-            (stable, None, Automatic::Install),
-            (beta, None, Automatic::Look),
-            (beta, Some(Automatic::Install), Automatic::Install),
-            (stable, Some(Automatic::Nothing), Automatic::Nothing),
+        for (running, channel, automatic, expected) in [
+            ("1.0.0", None, None, Automatic::Install),
+            ("1.0.0-beta.1", None, None, Automatic::Look),
+            ("1.0.0-beta.1", stable, None, Automatic::Install),
+            ("1.0.0", beta, None, Automatic::Look),
+            ("1.0.0", beta, Some(Automatic::Install), Automatic::Install),
+            ("1.0.0", stable, Some(Automatic::Nothing), Automatic::Nothing),
         ] {
-            assert_eq!(Choices { channel, automatic }.automatic(), expected, "{channel:?} {automatic:?}");
+            let choices = Choices { channel, automatic };
+            let found = choices.automatic(&running.parse().unwrap());
+            assert_eq!(found, expected, "{running} {channel:?} {automatic:?}");
         }
     }
 }

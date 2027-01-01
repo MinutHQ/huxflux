@@ -19,7 +19,7 @@ use tokio::{
 use crate::support::{Computer, SOON, agent, machine, say, until, write_settings};
 
 /// Starts what the file says, with only the variables in there.
-const STAND_IN: &str = r#"#!/bin/sh
+pub(crate) const STAND_IN: &str = r#"#!/bin/sh
 PATH=/usr/bin:/bin
 unit="$HOME/.config/systemd/user/$3"
 process=$(cat "$HOME/process" 2>/dev/null)

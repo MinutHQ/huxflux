@@ -31,12 +31,20 @@ struct Installed {
     programs: Programs,
 }
 
-fn script(version: &str, quirk: &str) -> Vec<u8> {
+pub(crate) fn script(version: &str, quirk: &str) -> Vec<u8> {
     let real = env!("CARGO_BIN_EXE_huxflux");
     format!(
         "#!/bin/sh\n{quirk}\nexport HUXFLUX_TEST_VERSION={version} HUXFLUX_TEST_PROGRAM=\"$0\"\nexec {real} \"$@\"\n"
     )
     .into_bytes()
+}
+
+/// Releases a version that is this program with another number.
+pub(crate) fn publish(releases: &Releases, version: &str, quirk: &str) {
+    let hux = PathBuf::from(env!("CARGO_BIN_EXE_huxflux")).with_file_name("hux");
+    let hux = format!("#!/bin/sh\nexec {} \"$@\"\n", hux.display());
+    let programs = [("huxflux", &*script(version, quirk)), ("hux", hux.as_bytes())];
+    releases.publish("stable", version, &programs);
 }
 
 impl Installed {
@@ -62,10 +70,7 @@ impl Installed {
     }
 
     fn publish(&self, version: &str, quirk: &str) {
-        let hux = PathBuf::from(env!("CARGO_BIN_EXE_huxflux")).with_file_name("hux");
-        let hux = format!("#!/bin/sh\nexec {} \"$@\"\n", hux.display());
-        let programs = [("huxflux", &*script(version, quirk)), ("hux", hux.as_bytes())];
-        self.releases.publish("stable", version, &programs);
+        publish(&self.releases, version, quirk);
     }
 
     fn start(&self) -> Child {

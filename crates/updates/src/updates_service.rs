@@ -130,12 +130,12 @@ impl UpdatesService {
         let Saved { choices, found, .. } = self.saved().await?;
         let now = self.store.clock.now();
         if self.updates.0.ways.source.is_none()
-            || choices.automatic() == Automatic::Nothing
+            || choices.automatic(self.updates.version()) == Automatic::Nothing
             || now.as_millisecond() < self.not_before_ms
         {
             return Ok(false);
         }
-        let found = found.filter(|found| found.channel == choices.channel());
+        let found = found.filter(|found| found.channel == choices.channel(self.updates.version()));
         Ok(found.is_none_or(|found| passed(found.at_ms, now) >= LOOK_EVERY))
     }
 
@@ -179,7 +179,7 @@ impl UpdatesService {
             return Ok(None);
         }
         let Saved { choices, found, wanted, .. } = self.saved().await?;
-        let found = found.filter(|found| found.channel == choices.channel());
+        let found = found.filter(|found| found.channel == choices.channel(self.updates.version()));
         let newest = found.and_then(|found| found.release);
         let Some(newest) = newest.filter(|newest| newest.version > *self.updates.version()) else {
             return Ok(None);
@@ -194,8 +194,9 @@ impl UpdatesService {
             self.store.write(|tx| updates_store::forget_wanted(tx.connection())).await?;
         }
         let now_ms = self.store.clock.now().as_millisecond();
-        let by_itself =
-            choices.automatic() == Automatic::Install && failed_at.is_none() && now_ms >= self.not_before_ms;
+        let by_itself = choices.automatic(self.updates.version()) == Automatic::Install
+            && failed_at.is_none()
+            && now_ms >= self.not_before_ms;
         // Nobody should lose anything, but a hub where somebody always works has to change too.
         let waited = passed(newest.released_at_ms, self.store.clock.now()) >= LONGEST_WAIT;
         Ok(by_itself.then_some((newest, if waited { When::Now } else { When::Idle })))

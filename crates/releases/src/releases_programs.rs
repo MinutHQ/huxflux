@@ -8,13 +8,13 @@ use std::{
 };
 
 use futures_util::StreamExt;
-use huxflux_kernel::{Error, FileHasher, Result};
+use huxflux_kernel::{Error, FileHash, FileHasher, Result};
 use jiff::Timestamp;
 use semver::Version;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tokio::{
     fs,
-    io::AsyncWriteExt,
+    io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
     task::spawn_blocking,
     time::{sleep, timeout},
@@ -78,6 +78,13 @@ impl FromStr for Order {
             _ => Err(Error::invalid("unknown_order", "This isn't something the hub can ask for.")),
         }
     }
+}
+
+/// Where an archive comes from.
+#[derive(Clone, Copy)]
+enum Origin<'a> {
+    Source(&'a Source),
+    Archive(&'a Path),
 }
 
 /// The versions on this computer: a folder for each, and a link to the one that is used.
@@ -169,12 +176,29 @@ impl Programs {
         Ok(())
     }
 
-    /// Downloads it, checks it and puts it next to the others. Does nothing if it is there. `on_part` gets how many
-    /// bytes have come.
+    /// Downloads it, checks it and puts it next to the others. Does nothing if it is there and works. `on_part` gets
+    /// how many bytes have come.
     pub async fn add(&self, source: &Source, release: &Release, on_part: impl Fn(u64) + Send) -> Result<()> {
+        self.add_from(Origin::Source(source), release, on_part).await
+    }
+
+    /// The same with an archive that was downloaded before.
+    pub async fn add_archive(&self, archive: &Path, release: &Release) -> Result<()> {
+        self.add_from(Origin::Archive(archive), release, |_| ()).await
+    }
+
+    async fn add_from(
+        &self,
+        origin: Origin<'_>,
+        release: &Release,
+        on_part: impl Fn(u64) + Send,
+    ) -> Result<()> {
         let folder = self.version_folder(&release.version);
         if fs::try_exists(&folder).await? {
-            return Ok(());
+            if works(&folder.join("huxflux"), &release.version).await.is_ok() {
+                return Ok(());
+            }
+            remove_folder(&folder).await?;
         }
         let program = release.programs.get(&target()).ok_or_else(|| {
             let text = format!("There is no update for this kind of computer ({}).", target());
@@ -185,7 +209,7 @@ impl Programs {
         remove_folder(&unfinished).await?;
         fs::create_dir_all(&unfinished).await?;
         fs::create_dir_all(self.versions()).await?;
-        let added = self.prepare(source, release, program, &unfinished, on_part).await;
+        let added = self.prepare(origin, release, program, &unfinished, on_part).await;
         if added.is_ok() {
             fs::rename(unfinished.join("version"), &folder).await?;
         }
@@ -195,15 +219,26 @@ impl Programs {
 
     async fn prepare(
         &self,
-        source: &Source,
+        origin: Origin<'_>,
         release: &Release,
         program: &Program,
         unfinished: &Path,
         on_part: impl Fn(u64) + Send,
     ) -> Result<()> {
         let (archive, version) = (unfinished.join("archive"), unfinished.join("version"));
-        let url = source.place(release.channel)?.join(&program.url)?;
-        download(source, url, program, &archive, on_part).await?;
+        match origin {
+            Origin::Source(source) => {
+                let url = source.place(release.channel)?.join(&program.url)?;
+                download(source, url, program, &archive, on_part).await?;
+            }
+            Origin::Archive(here) => {
+                // Checked after it was copied, when nobody else can change it any more.
+                fs::copy(here, &archive).await?;
+                if hash(&archive).await? != program.sha256 {
+                    return Err(not_the_same());
+                }
+            }
+        }
         fs::create_dir(&version).await?;
         let to = version.clone();
         spawn_blocking(move || unpack(&archive, &to)).await??;
@@ -223,6 +258,18 @@ impl Programs {
             }
         }
         Ok(())
+    }
+}
+
+async fn hash(path: &Path) -> Result<FileHash> {
+    let (mut file, mut hasher) = (fs::File::open(path).await?, FileHasher::default());
+    let mut part = vec![0; 1 << 16];
+    loop {
+        let size = file.read(&mut part).await?;
+        if size == 0 {
+            return Ok(hasher.finish());
+        }
+        hasher.update(part.get(..size).unwrap_or_default());
     }
 }
 

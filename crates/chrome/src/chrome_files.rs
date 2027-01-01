@@ -100,6 +100,19 @@ pub(crate) async fn withdraw(place: &ChromePlace) -> io::Result<()> {
     Ok(())
 }
 
+/// For when Huxflux leaves this computer with its data in `home`. Notes of another installation stay.
+pub async fn forget_computer(user_home: &Path, home: &Path) -> io::Result<()> {
+    for note in DATA.map(|data| note(&user_home.join(data))) {
+        let Ok(text) = fs::read(&note).await else { continue };
+        let named = serde_json::from_slice::<serde_json::Value>(&text).ok();
+        let program = named.as_ref().and_then(|note| note.get("path")?.as_str());
+        if program.is_some_and(|program| Path::new(program).starts_with(home)) {
+            missing_is_fine(fs::remove_file(&note).await, ErrorKind::NotFound)?;
+        }
+    }
+    Ok(())
+}
+
 fn key(place: &ChromePlace) -> PathBuf {
     place.folder.join("key")
 }

@@ -8,11 +8,30 @@ The `huxflux` program, and [`hux`](../hux), which is only for agents. Keep both 
 | `huxflux hub` | Only the hub |
 | `huxflux runner --hub <URL> --code <code>` | Only the runner. The code is needed the first time. |
 | `huxflux service install`, `remove`, `status` | Runs it [in the background](#in-the-background), and starts it with the computer |
+| `huxflux install`, `huxflux uninstall` | [Sets Huxflux up](#installing) on this computer, or repairs and updates it, and takes it off again |
 | `huxflux pair machine`, `huxflux pair client` | Prints a code that adds a machine or an app |
 | `huxflux import` | Shows what would come here from the earlier version of Huxflux on this computer. With `--yes`, it [imports](../importer/README.md) that. |
 | `huxflux forget-secrets` | For when `hub.key` is lost. Deletes the saved [passwords and keys](../store/README.md#secrets), and nothing else. |
 | `huxflux diagnose [file]` | Saves one file with what is known about [crashes](#crashes) on this computer, also without a running hub. It says what is in the file. |
 | `huxflux openapi` | Prints the description of the API |
+
+## Installing
+
+```
+curl -fsSL https://github.com/MinutHQ/huxflux/releases/download/server-stable/install.sh | sh
+```
+
+[`install.sh`](install.sh) downloads one program, and that one does the rest with `huxflux install`. It needs no Node and no administrator.
+
+- **It shows what it found:** coding agents, Git, GitHub's command line, and an earlier Huxflux. It can't know whether an agent is signed in.
+- **It asks one question:** whether to start with the computer. Without a terminal it asks nothing and starts it. `--yes` and `--no-start` decide before, and `--beta` takes beta versions.
+- **It adds the command `huxflux`** as a link in `~/.local/bin`. If the terminal doesn't look there, its profile gets one marked line. Another program with that name is never replaced.
+- **A phone gets a QR code** if the hub has a [relay](../relay/README.md). An app on this computer needs nothing: it reads `hub/address` and `hub/local-token`.
+- **Running it again repairs and updates.** An update goes through the hub, as [below](#updates), so it can go back. That needs a hub that runs.
+- **Nothing is used that the makers didn't sign.** The script checks the hash, and the program the signature.
+- **`huxflux uninstall` asks whether to delete the data too,** and keeps it otherwise. `--keep-data` and `--delete-data` decide before. In the folder for data it deletes only what Huxflux made. Sandboxes in Docker or the cloud stay, so delete them in the app first.
+
+A new version comes from the workflow "Release new server" on GitHub, which somebody has to start by hand. Write what is new into `release-notes.json` first, as `[{ "title": "…", "text": "…" }]`.
 
 ## Settings
 

@@ -30,6 +30,7 @@ clap.workspace = true
 futures-util.workspace = true
 gethostname = "1"
 huxflux-blackbox.workspace = true
+huxflux-chrome.workspace = true
 huxflux-docker.workspace = true
 huxflux-harness.workspace = true
 huxflux-hub.workspace = true

@@ -1,6 +1,7 @@
 use std::{
     collections::HashMap,
     env::consts,
+    fmt::Display,
     sync::{Arc, Mutex},
 };
 
@@ -62,7 +63,7 @@ impl Releases {
     }
 
     /// Signs it, and makes it the newest of that channel.
-    pub fn announce(&self, channel: &str, release: &Value) {
+    pub fn announce(&self, channel: &str, release: &impl Display) {
         let content = release.to_string();
         // Wrapped, because what signs the real ones does so too.
         let signature = STANDARD.encode(self.sign(content.as_bytes()));

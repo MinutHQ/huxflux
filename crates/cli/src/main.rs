@@ -4,7 +4,9 @@ mod cli_api;
 mod cli_begin;
 mod cli_crashes;
 mod cli_diagnose;
+mod cli_found;
 mod cli_import;
+mod cli_install;
 mod cli_launchd;
 mod cli_link;
 mod cli_log;
@@ -20,6 +22,8 @@ mod cli_settings;
 mod cli_settings_file;
 mod cli_switch;
 mod cli_systemd;
+mod cli_terminal;
+mod cli_uninstall;
 mod cli_updates;
 
 use std::sync::Arc;
@@ -97,6 +101,8 @@ async fn run(arguments: Arguments, begun: Option<Arc<Begun>>) -> anyhow::Result<
 async fn carry_out(settings: Settings, arguments: Arguments) -> anyhow::Result<()> {
     match arguments.command.unwrap_or(Command::Start) {
         Command::Start | Command::Hub | Command::Runner(_) => Ok(()),
+        Command::Install(install) => cli_install::install(&settings, &install, arguments.listen).await,
+        Command::Uninstall(uninstall) => cli_uninstall::uninstall(&settings, &uninstall).await,
         Command::Service { command } => {
             let language = std::env::var_os("LANG").and_then(|language| language.into_string().ok());
             let given = Given { log: arguments.log, listen: arguments.listen, language };

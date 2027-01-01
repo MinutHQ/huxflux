@@ -22,6 +22,11 @@ pub enum Channel {
 }
 
 impl Channel {
+    /// The one that a version came from.
+    pub fn of(version: &Version) -> Self {
+        if version.pre.is_empty() { Self::Stable } else { Self::Beta }
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::Stable => "stable",

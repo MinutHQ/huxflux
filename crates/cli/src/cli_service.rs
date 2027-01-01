@@ -2,7 +2,7 @@
 //! administrator. It works the same with launchd on a Mac and with systemd on Linux.
 
 use std::{
-    env::{args_os, current_exe, home_dir, join_paths},
+    env::{args_os, home_dir, join_paths},
     ffi::OsString,
     io::ErrorKind,
     net::SocketAddr,
@@ -13,6 +13,7 @@ use std::{
 use anyhow::{Context, bail, ensure};
 use clap::Subcommand;
 use huxflux_kernel::FileHash;
+use huxflux_releases::running_program;
 use tokio::{
     fs,
     net::TcpStream,
@@ -53,7 +54,19 @@ pub(crate) enum ServiceCommand {
     Status,
 }
 
+/// How Huxflux runs on this computer now.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum State {
+    InBackground,
+    /// In a terminal, or something else has its address.
+    Elsewhere,
+    Off {
+        is_set_up: bool,
+    },
+}
+
 /// What was there when the user ran the command.
+#[derive(Default)]
 pub(crate) struct Given {
     pub(crate) log: String,
     pub(crate) listen: Option<SocketAddr>,
@@ -104,6 +117,22 @@ pub(crate) fn earlier_service() -> Option<PathBuf> {
     let files = ["Library/LaunchAgents/com.huxflux.server.plist", ".config/systemd/user/huxflux.service"];
     let home = home_dir()?;
     files.iter().map(|file| home.join(file)).find(|file| file.exists())
+}
+
+pub(crate) async fn state(settings: &Settings) -> anyhow::Result<State> {
+    let (manager, user_home) = (manager()?, home_dir().context("there is no home folder")?);
+    let plan = Plan::new(&*manager, settings, &user_home, Given::default())?;
+    Ok(if manager.is_running(&plan).await.unwrap_or(false) {
+        State::InBackground
+    } else if answers(settings, Duration::ZERO).await {
+        State::Elsewhere
+    } else {
+        State::Off { is_set_up: fs::try_exists(&plan.file).await? }
+    })
+}
+
+pub(crate) async fn remove(settings: &Settings) -> anyhow::Result<()> {
+    run(settings, ServiceCommand::Remove, Given::default()).await.map(drop)
 }
 
 pub(crate) async fn run(
@@ -195,7 +224,7 @@ impl Plan {
         let other = (settings.home != user_home.join(".huxflux"))
             .then(|| FileHash::of(home.as_bytes()).to_string().chars().take(12).collect::<String>());
         let name = manager.name(other.as_deref());
-        let program = stable(&current_exe()?, args_os().next(), settings.path());
+        let program = stable(&running_program()?, args_os().next(), settings.path());
         let program = program.to_str().context("the program needs a place with a name in plain text")?;
         let command = [program, "start", "--in-background", "--home", home, "--log", &given.log];
         // Only if it was asked for, because otherwise the settings say it.

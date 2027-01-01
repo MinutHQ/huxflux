@@ -1507,6 +1507,7 @@ dependencies = [
  "futures-util",
  "gethostname",
  "huxflux-blackbox",
+ "huxflux-chrome",
  "huxflux-docker",
  "huxflux-harness",
  "huxflux-hub",

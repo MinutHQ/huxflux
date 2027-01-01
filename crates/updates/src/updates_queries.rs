@@ -13,7 +13,7 @@ use crate::{
 /// `outcome` is what the process around the hub wrote down about the last change.
 pub fn state(connection: &Connection, updates: &Updates, outcome: Option<Outcome>) -> Result<UpdateState> {
     let (choices, found) = (choices(connection)?, found(connection)?);
-    let found = found.filter(|found| found.channel == choices.channel());
+    let found = found.filter(|found| found.channel == choices.channel(updates.version()));
     let now = updates.now().clone();
     let newest = found.as_ref().and_then(|found| found.release.as_ref());
     let newest = newest.filter(|newest| newest.version > *updates.version());
@@ -24,8 +24,8 @@ pub fn state(connection: &Connection, updates: &Updates, outcome: Option<Outcome
     Ok(UpdateState {
         version: updates.version().to_string(),
         cannot: updates.cannot().map(ToOwned::to_owned),
-        channel: choices.channel(),
-        automatic: choices.automatic(),
+        channel: choices.channel(updates.version()),
+        automatic: choices.automatic(updates.version()),
         checked_at_ms: found.as_ref().map(|found| found.at_ms),
         // It was checked when it was found.
         available: newest

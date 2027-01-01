@@ -26,6 +26,7 @@ mod commands;
 mod crashes;
 mod files;
 mod import;
+mod install;
 mod isolation;
 mod limits;
 mod localhost;

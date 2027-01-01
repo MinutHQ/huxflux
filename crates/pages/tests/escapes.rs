@@ -350,16 +350,38 @@ async fn after_a_killed_runner_the_browser_ends_and_the_next_start_cleans_up() {
     assert!(!scratch.exists());
 }
 
-/// Two things on a Mac that belong to the user and that no profile keeps apart.
+/// Chrome starts the mail program without asking, unless a page is there for it.
+#[tokio::test]
+#[ignore = "needs a browser"]
+async fn no_link_starts_the_mail_program() {
+    const MAIL: &str = "Mail.app/Contents/MacOS/Mail";
+    let before = running(MAIL).await;
+    let page = "<h1>Hello</h1><a href='mailto:a@a.dev'>Mail</a>";
+    let goes = "<h1>Hello</h1><script>location = 'mailto:a@a.dev'</script>";
+    let site = Site::new(&[("/", page), ("/goes", goes)]).await;
+    let world = at(&site).await;
+    for path in ["", "goes"] {
+        world.parts(&format!("open localhost:{}/{path}", site.port)).await.ok();
+        if path.is_empty() {
+            world.parts(&format!("click {}", world.number("Mail").await)).await.ok();
+        }
+        sleep(Duration::from_secs(1)).await;
+        let tabs = world.say("tabs").await;
+        assert!(tabs.contains("https://mail.invalid/"), "{path}: {tabs}");
+    }
+    assert_eq!(running(MAIL).await, before);
+}
+
+/// It belongs to the user, and no profile keeps it apart.
 #[cfg(target_os = "macos")]
 #[tokio::test]
 #[ignore = "needs a browser"]
-async fn the_clipboard_and_the_mail_program_stay_the_users() {
+async fn the_clipboard_stays_the_users() {
     let page = "<h1>Mac</h1><textarea id=t>from-a-page</textarea>
         <button onclick='navigator.clipboard.writeText(`from-a-page`).then(() => note(`w`), () => note(`x`))'>Write</button>
         <button onclick='t.select(); document.execCommand(`copy`); note(`c`)'>Copy</button>
         <button onclick='navigator.clipboard.readText().then(note, () => note(`x`))'>Read</button>
-        <a href='mailto:a@a.dev'>Mail</a> <p id=p></p><script>const note = text => p.textContent += `<${text}>`</script>";
+        <p id=p></p><script>const note = text => p.textContent += `<${text}>`</script>";
     let site = Site::new(&[("/", page)]).await;
     let mut copy = Command::new("pbcopy").stdin(Stdio::piped()).spawn().unwrap();
     tokio::io::AsyncWriteExt::write_all(&mut copy.stdin.take().unwrap(), SECRET.as_bytes()).await.unwrap();
@@ -373,7 +395,4 @@ async fn the_clipboard_and_the_mail_program_stay_the_users() {
     assert!(!page.contains(SECRET), "{page}");
     let kept = Command::new("pbpaste").output().await.unwrap();
     assert_eq!(String::from_utf8_lossy(&kept.stdout), SECRET);
-    world.parts(&format!("click {}", world.number("Mail").await)).await.ok();
-    sleep(Duration::from_secs(2)).await;
-    assert_eq!(running("Mail.app/Contents/MacOS/Mail").await, 0);
 }

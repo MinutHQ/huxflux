@@ -28,7 +28,7 @@ async fn running(what: &str) -> usize {
 
 #[tokio::test]
 async fn an_agent_with_limits_has_one_that_ends_with_the_runner() {
-    let machine = with_tools("", |setup| {
+    let mut machine = with_tools("", |setup| {
         hux(setup);
         limits(setup);
         #[expect(clippy::disallowed_methods, reason = "nothing runs yet")]
@@ -57,7 +57,7 @@ async fn an_agent_with_limits_has_one_that_ends_with_the_runner() {
     assert!(!all.join("left").exists(), "what a killed runner left is deleted");
     let own = all.canonicalize().unwrap().display().to_string();
     assert!(running(&own).await > 0);
-    drop(machine);
+    machine.shut_down().await;
     let ended = async {
         while running(&own).await > 0 {
             sleep(Duration::from_millis(50)).await;

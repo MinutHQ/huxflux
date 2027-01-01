@@ -31,8 +31,8 @@ const STARTING: Duration = Duration::from_secs(45);
 /// For the browser to end by itself after its connection closed.
 const ENDING: Duration = Duration::from_secs(3);
 const AT_ONCE: usize = 64;
-/// More than one would only make the newest one wait.
-const PICTURES: usize = 2;
+/// Never full, because a browser sends only two before one is confirmed.
+const PICTURES: usize = 16;
 
 /// The browser listens at 3 and answers at 4. Nothing else of it is heard, and it can't ask anyone.
 const START: &str = r#"exec "$0" "$@" 3<&0 4>&1 </dev/null >/dev/null"#;
@@ -48,7 +48,8 @@ const SWITCHES: [&str; 27] = [
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     "--disable-quic",
     // What it does for itself and not for a page. `MediaRouter` looks for televisions in the user's network.
-    "--disable-features=MediaRouter,DialMediaRouteProvider,HttpsUpgrades,OptimizationHints,Translate,\
+    "--disable-features=MediaRouter,DialMediaRouteProvider,HttpsUpgrades,HttpsFirstBalancedMode,\
+     HttpsFirstBalancedModeAutoEnable,OptimizationHints,Translate,\
      AutofillServerCommunication,NetworkTimeServiceQuerying,PreconnectToSearch",
     "--disable-background-networking",
     "--disable-breakpad",
@@ -100,11 +101,15 @@ fn preferences() -> Value {
     ];
     let closed: serde_json::Map<_, _> = closed.iter().map(|name| ((*name).into(), json!(2))).collect();
     // Chrome starts the mail program without asking. With a page of its own for that, it goes there instead.
-    let mail = json!({ "protocol": "mailto", "url": "https://mail.invalid/?%s", "default": true });
+    let other = ["mailto", "news"]
+        .map(|kind| json!({ "protocol": kind, "url": "https://mail.invalid/?%s", "default": true }));
     json!({
-        "custom_handlers": { "enabled": true, "registered_protocol_handlers": [mail] },
+        "custom_handlers": { "enabled": true, "registered_protocol_handlers": other },
         "dns_over_https": { "mode": "off" },
         "download_restrictions": 3,
+        // Or it asks before each page without encryption, and nobody could answer.
+        "https_first_balanced_mode_enabled": false,
+        "https_only_mode_enabled": false,
         "hardware": { "screen_capture_enabled": false },
         "net": { "network_prediction_options": 2 },
         "printing": { "enabled": false },

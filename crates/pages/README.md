@@ -57,6 +57,7 @@ macOS allows [no browser inside of our limits](../sandbox#a-browser-on-a-mac). S
 - **The proxy is its only way out,** with the sites of its agent. Switches close the ways around it: direct connections to `localhost`, WebRTC, QUIC, looking up names, and what Chrome does for itself. Each start tries two addresses that only the proxy can answer. If another proxy is set for this computer, as some companies do, there is no browser.
 - **`localhost` is the user's own there.** An agent with limits reaches only the ports in its access, in the browser as elsewhere, and `hux browser allow` is refused. An agent without limits names them itself, as on Linux.
 - **Only web pages open.** `file:`, `view-source:`, `chrome:` and `devtools:` don't, and a browser that shows one all the same is closed at once.
+- **No link starts another program** of the user's. Chrome would open Mail for a `mailto:` link without asking, so each profile sends those links to an address that doesn't exist.
 - **No files go in or out.** Uploads and downloads are refused, as is asking the user for a camera, a place, the clipboard or a passkey.
 
 What is weaker than on Linux:

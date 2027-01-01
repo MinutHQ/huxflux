@@ -1,6 +1,6 @@
 //! Shows a browser next to our limits to whoever watches, and passes on what the user does there.
 
-use std::time::Duration;
+use std::{collections::VecDeque, time::Duration};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -17,7 +17,7 @@ use crate::{
     pages_user::Steps,
 };
 
-/// At most 10 pictures a second, because the next one only comes after the last was confirmed.
+/// At most 10 pictures a second, because the next one only comes after an earlier one was confirmed.
 const BETWEEN: Duration = Duration::from_millis(100);
 const PAUSE: Duration = Duration::from_secs(1);
 
@@ -44,7 +44,7 @@ pub(crate) async fn show(steps: Steps, acts: Acts, mut taken: mpsc::Receiver<Tak
         tabs.mark_changed();
         let mut shown = Shown::default();
         let ended = pass_on(&steps, &acts, &mut taken, &mut tabs, &mut shown).await;
-        acts.line.ask(&shown.tab, "Page.stopScreencast", json!({})).await.ok();
+        stop(&acts, &shown.tab).await;
         if ended.is_err() {
             return;
         }
@@ -56,8 +56,27 @@ pub(crate) async fn show(steps: Steps, acts: Acts, mut taken: mpsc::Receiver<Tak
 struct Shown {
     tab: String,
     address: String,
-    /// What to confirm, and when.
-    last: Option<(Instant, String, u64)>,
+    unconfirmed: Unconfirmed,
+}
+
+/// The browser has up to two pictures under way, and counts. If one was never confirmed, it would soon send none.
+#[derive(Default)]
+struct Unconfirmed {
+    all: VecDeque<(String, u64)>,
+    due: Option<Instant>,
+}
+
+impl Unconfirmed {
+    fn add(&mut self, tab: String, number: u64) {
+        self.all.push_back((tab, number));
+        self.due.get_or_insert_with(|| Instant::now() + BETWEEN);
+    }
+
+    fn take(&mut self) -> Option<(String, u64)> {
+        let next = self.all.pop_front();
+        self.due = (!self.all.is_empty()).then(|| Instant::now() + BETWEEN);
+        next
+    }
 }
 
 async fn pass_on(
@@ -69,7 +88,7 @@ async fn pass_on(
 ) -> Result<(), Fault> {
     let session = &steps.session;
     loop {
-        let due = shown.last.as_ref().map(|(due, ..)| *due);
+        let due = shown.unconfirmed.due;
         tokio::select! {
             biased;
             Some(inputs) = session.next_inputs() => {
@@ -98,10 +117,10 @@ async fn pass_on(
                 if let Some(picture) = picture(data, &metadata).filter(|_| tab == shown.tab) {
                     session.shows(picture);
                 }
-                shown.last = Some((Instant::now() + BETWEEN, tab, session_id));
+                shown.unconfirmed.add(tab, session_id);
             }
             () = sleep_until(due.unwrap_or_else(Instant::now)), if due.is_some() => {
-                if let Some((_, tab, number)) = shown.last.take() {
+                if let Some((tab, number)) = shown.unconfirmed.take() {
                     let confirmed = json!({ "sessionId": number });
                     if acts.line.ask(&tab, "Page.screencastFrameAck", confirmed).await == Err(Fault::Gone) {
                         return Err(Fault::Gone);
@@ -110,6 +129,12 @@ async fn pass_on(
             }
             () = session.until_left() => return Ok(()),
         }
+    }
+}
+
+async fn stop(acts: &Acts, tab: &str) {
+    if !tab.is_empty() {
+        acts.line.ask(tab, "Page.stopScreencast", json!({})).await.ok();
     }
 }
 
@@ -130,12 +155,34 @@ async fn follow(
         shown.address = address;
     }
     if tab != shown.tab {
-        acts.line.ask(&shown.tab, "Page.stopScreencast", json!({})).await.ok();
+        stop(acts, &shown.tab).await;
+        shown.tab.clear();
         let wanted = json!({ "format": "jpeg", "quality": 50, "maxWidth": 1280, "maxHeight": 1280 });
-        if acts.line.ask(&tab, "Page.startScreencast", wanted).await == Err(Fault::Gone) {
-            return Err(Fault::Gone);
+        match acts.line.ask(&tab, "Page.startScreencast", wanted).await {
+            Err(Fault::Gone) => return Err(Fault::Gone),
+            // It can't while one page takes the place of another. That ends with a change, and then this tries again.
+            Err(Fault::Said(_)) => return Ok(()),
+            Ok(_) => {}
         }
-        (shown.tab, shown.last) = (tab, None);
+        (shown.tab, shown.unconfirmed) = (tab, Unconfirmed::default());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_picture_is_confirmed_and_no_two_at_once() {
+        let mut unconfirmed = Unconfirmed::default();
+        for _ in 0..2 {
+            unconfirmed.add("s1".into(), 7);
+        }
+        let first = unconfirmed.due.unwrap();
+        assert_eq!(unconfirmed.take(), Some(("s1".into(), 7)));
+        assert!(unconfirmed.due.unwrap() > first - BETWEEN / 2);
+        assert_eq!(unconfirmed.take(), Some(("s1".into(), 7)));
+        assert!(unconfirmed.due.is_none() && unconfirmed.take().is_none());
+    }
 }

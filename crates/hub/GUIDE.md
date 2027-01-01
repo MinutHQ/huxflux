@@ -68,7 +68,7 @@ An event tells what changed. Only the transcript can be kept up to date from eve
 
 | Event about `agent:…` | What to do |
 |---|---|
-| `entry.added` | Add `data`. Its `seq` and `at_ms` are those of the event |
+| `entry.added` | Add `data`, which is a whole entry |
 | `entry.changed` | Replace the `content` of the entry with this `id` |
 | `entry.text` | Put `text` at the end of `content.text` |
 | `agent.moved`, `agent.version_changed` | Load the transcript again |

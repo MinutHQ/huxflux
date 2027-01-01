@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 
 use crate::{
     agents_choices::Choices,
-    agents_model::{AgentFile, Message, MessageState, Question},
+    agents_model::{AgentFile, Entry, Message, MessageState, Question},
     agents_naming::{NameSource, Naming},
     agents_reading::Reading,
     agents_secrets::SecretState,
@@ -85,7 +85,7 @@ pub enum AgentEvent {
     TurnChanged { id: TurnId, state: TurnState, failure: Option<Failure> },
     /// A new entry at the end of its conversation. `KnownEntry` has the kinds.
     #[serde(rename = "entry.added")]
-    EntryAdded(TurnEntry),
+    EntryAdded(Entry),
     /// Replaces an entry that you have.
     #[serde(rename = "entry.changed")]
     EntryChanged(TurnEntry),

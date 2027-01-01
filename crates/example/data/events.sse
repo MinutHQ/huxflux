@@ -36,7 +36,7 @@ data: {"at_ms":1772442420000,"data":{"attention":["checks_failing"],"checks":"fa
 
 id: 162
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"about":"pull:pul_00000000000000000000000000000026","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"News about pull request #41 \"Add a dark mode\" (huxflux/dark-mode): https://code.example/lantern/lantern-app/pull/41\n- Check \"test\" failed on 00000000"},"id":"ent_00000000000000000000000000000034","kind":"message","turn":"trn_00000000000000000000000000000035"},"seq":162,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"about":"pull:pul_00000000000000000000000000000026","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"News about pull request #41 \"Add a dark mode\" (huxflux/dark-mode): https://code.example/lantern/lantern-app/pull/41\n- Check \"test\" failed on 00000000"},"id":"ent_00000000000000000000000000000034","kind":"message","position":48,"seq":162,"turn":"trn_00000000000000000000000000000035"},"seq":162,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
 
 id: 163
 event: message.changed
@@ -48,11 +48,11 @@ data: {"at_ms":1772442420000,"data":{"failure":null,"id":"trn_000000000000000000
 
 id: 165
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"text":"Pull request 41 has a failed check called test."},"id":"ent_00000000000000000000000000000037","kind":"thinking","turn":"trn_00000000000000000000000000000035"},"seq":165,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"text":"Pull request 41 has a failed check called test."},"id":"ent_00000000000000000000000000000037","kind":"thinking","position":49,"seq":165,"turn":"trn_00000000000000000000000000000035"},"seq":165,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
 
 id: 166
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"kind":"execute","rawInput":{"command":"echo \"test night ... FAILED: expected 97, got 85\" && exit 1"},"status":"in_progress","title":"echo \"test night ... FAILED: expected 97, got 85\" && exit 1","toolCallId":"call-36"},"id":"ent_00000000000000000000000000000038","kind":"tool_call","turn":"trn_00000000000000000000000000000035"},"seq":166,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"kind":"execute","rawInput":{"command":"echo \"test night ... FAILED: expected 97, got 85\" && exit 1"},"status":"in_progress","title":"echo \"test night ... FAILED: expected 97, got 85\" && exit 1","toolCallId":"call-36"},"id":"ent_00000000000000000000000000000038","kind":"tool_call","position":50,"seq":166,"turn":"trn_00000000000000000000000000000035"},"seq":166,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
 
 id: 167
 event: entry.changed
@@ -60,7 +60,7 @@ data: {"at_ms":1772442420000,"data":{"content":{"content":[{"content":{"text":"t
 
 id: 168
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"kind":"edit","rawInput":{"path":"src/night.rs"},"status":"in_progress","title":"Edit src/night.rs","toolCallId":"call-37"},"id":"ent_00000000000000000000000000000039","kind":"tool_call","turn":"trn_00000000000000000000000000000035"},"seq":168,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"kind":"edit","rawInput":{"path":"src/night.rs"},"status":"in_progress","title":"Edit src/night.rs","toolCallId":"call-37"},"id":"ent_00000000000000000000000000000039","kind":"tool_call","position":52,"seq":168,"turn":"trn_00000000000000000000000000000035"},"seq":168,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
 
 id: 169
 event: entry.changed
@@ -68,7 +68,7 @@ data: {"at_ms":1772442420000,"data":{"content":{"content":[{"newText":"/// Makes
 
 id: 170
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"kind":"execute","rawInput":{"command":"echo \"3 tests passed\""},"status":"in_progress","title":"echo \"3 tests passed\"","toolCallId":"call-38"},"id":"ent_0000000000000000000000000000003a","kind":"tool_call","turn":"trn_00000000000000000000000000000035"},"seq":170,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"kind":"execute","rawInput":{"command":"echo \"3 tests passed\""},"status":"in_progress","title":"echo \"3 tests passed\"","toolCallId":"call-38"},"id":"ent_0000000000000000000000000000003a","kind":"tool_call","position":54,"seq":170,"turn":"trn_00000000000000000000000000000035"},"seq":170,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
 
 id: 171
 event: entry.changed
@@ -76,7 +76,7 @@ data: {"at_ms":1772442420000,"data":{"content":{"content":[{"content":{"text":"3
 
 id: 172
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"kind":"execute","rawInput":{"command":"git add . && git commit --quiet --message \"Fix the color at night\""},"status":"in_progress","title":"git add . && git commit --quiet --message \"Fix the color at night\"","toolCallId":"call-39"},"id":"ent_0000000000000000000000000000003b","kind":"tool_call","turn":"trn_00000000000000000000000000000035"},"seq":172,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"kind":"execute","rawInput":{"command":"git add . && git commit --quiet --message \"Fix the color at night\""},"status":"in_progress","title":"git add . && git commit --quiet --message \"Fix the color at night\"","toolCallId":"call-39"},"id":"ent_0000000000000000000000000000003b","kind":"tool_call","position":56,"seq":172,"turn":"trn_00000000000000000000000000000035"},"seq":172,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
 
 id: 173
 event: entry.changed
@@ -88,7 +88,7 @@ data: {"at_ms":1772442420000,"data":{"cached":13500,"new":4500,"project":null,"t
 
 id: 175
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"text":"All tests pass now. A test still expected the earlier color."},"id":"ent_0000000000000000000000000000003c","kind":"text","turn":"trn_00000000000000000000000000000035"},"seq":175,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"text":"All tests pass now. A test still expected the earlier color."},"id":"ent_0000000000000000000000000000003c","kind":"text","position":58,"seq":175,"turn":"trn_00000000000000000000000000000035"},"seq":175,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
 
 id: 176
 event: agent.context_changed
@@ -128,7 +128,7 @@ data: {"at_ms":1772442420000,"data":{"added":[],"count":1,"removed":["trn_000000
 
 id: 185
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Try again, it also happens on the tablet."},"id":"ent_0000000000000000000000000000003d","kind":"message","turn":"trn_0000000000000000000000000000003e"},"seq":185,"topic":"agent:agt_00000000000000000000000000000027","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Try again, it also happens on the tablet."},"id":"ent_0000000000000000000000000000003d","kind":"message","position":59,"seq":185,"turn":"trn_0000000000000000000000000000003e"},"seq":185,"topic":"agent:agt_00000000000000000000000000000027","type":"entry.added"}
 
 id: 186
 event: message.changed
@@ -140,7 +140,7 @@ data: {"at_ms":1772442420000,"data":{"failure":null,"id":"trn_000000000000000000
 
 id: 188
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"kind":"read","rawInput":{"path":"src/sync.rs"},"status":"in_progress","title":"Read src/sync.rs","toolCallId":"call-5"},"id":"ent_00000000000000000000000000000040","kind":"tool_call","turn":"trn_0000000000000000000000000000003e"},"seq":188,"topic":"agent:agt_00000000000000000000000000000027","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"kind":"read","rawInput":{"path":"src/sync.rs"},"status":"in_progress","title":"Read src/sync.rs","toolCallId":"call-5"},"id":"ent_00000000000000000000000000000040","kind":"tool_call","position":60,"seq":188,"turn":"trn_0000000000000000000000000000003e"},"seq":188,"topic":"agent:agt_00000000000000000000000000000027","type":"entry.added"}
 
 id: 189
 event: entry.changed
@@ -148,7 +148,7 @@ data: {"at_ms":1772442420000,"data":{"content":{"content":[{"content":{"text":"f
 
 id: 190
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"content":{"text":"The app stops its sync when the battery is low, but never checks whether one is running. I have a fix, and would like to show it to you first."},"id":"ent_00000000000000000000000000000041","kind":"text","turn":"trn_0000000000000000000000000000003e"},"seq":190,"topic":"agent:agt_00000000000000000000000000000027","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"text":"The app stops its sync when the battery is low, but never checks whether one is running. I have a fix, and would like to show it to you first."},"id":"ent_00000000000000000000000000000041","kind":"text","position":62,"seq":190,"turn":"trn_0000000000000000000000000000003e"},"seq":190,"topic":"agent:agt_00000000000000000000000000000027","type":"entry.added"}
 
 id: 191
 event: turn.changed
@@ -192,7 +192,7 @@ data: {"at_ms":1772442540000,"data":{},"seq":200,"topic":"agent:agt_000000000000
 
 id: 201
 event: entry.added
-data: {"at_ms":1772442540000,"data":{"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Translate the welcome screen to Japanese and Arabic."},"id":"ent_00000000000000000000000000000045","kind":"message","turn":"trn_00000000000000000000000000000046"},"seq":201,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
+data: {"at_ms":1772442540000,"data":{"at_ms":1772442540000,"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Translate the welcome screen to Japanese and Arabic."},"id":"ent_00000000000000000000000000000045","kind":"message","position":63,"seq":201,"turn":"trn_00000000000000000000000000000046"},"seq":201,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
 
 id: 202
 event: message.changed
@@ -208,7 +208,7 @@ data: {"at_ms":1772442540000,"data":{"harness":"scripted"},"seq":204,"topic":"ag
 
 id: 205
 event: entry.added
-data: {"at_ms":1772442540000,"data":{"content":{"text":"Japanese has different levels of politeness."},"id":"ent_00000000000000000000000000000048","kind":"thinking","turn":"trn_00000000000000000000000000000046"},"seq":205,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
+data: {"at_ms":1772442540000,"data":{"at_ms":1772442540000,"content":{"text":"Japanese has different levels of politeness."},"id":"ent_00000000000000000000000000000048","kind":"thinking","position":64,"seq":205,"turn":"trn_00000000000000000000000000000046"},"seq":205,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
 
 id: 206
 event: question.asked
@@ -248,11 +248,11 @@ data: {"at_ms":1772442600000,"data":{"added":[],"count":1,"removed":["req_000000
 
 id: 215
 event: entry.added
-data: {"at_ms":1772442600000,"data":{"content":{"text":"Thanks. You answered: Formal."},"id":"ent_0000000000000000000000000000004b","kind":"text","turn":"trn_00000000000000000000000000000046"},"seq":215,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
+data: {"at_ms":1772442600000,"data":{"at_ms":1772442600000,"content":{"text":"Thanks. You answered: Formal."},"id":"ent_0000000000000000000000000000004b","kind":"text","position":65,"seq":215,"turn":"trn_00000000000000000000000000000046"},"seq":215,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
 
 id: 216
 event: entry.added
-data: {"at_ms":1772442600000,"data":{"content":{"kind":"edit","rawInput":{"path":"src/welcome.txt"},"status":"in_progress","title":"Edit src/welcome.txt","toolCallId":"call-3"},"id":"ent_0000000000000000000000000000004c","kind":"tool_call","turn":"trn_00000000000000000000000000000046"},"seq":216,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
+data: {"at_ms":1772442600000,"data":{"at_ms":1772442600000,"content":{"kind":"edit","rawInput":{"path":"src/welcome.txt"},"status":"in_progress","title":"Edit src/welcome.txt","toolCallId":"call-3"},"id":"ent_0000000000000000000000000000004c","kind":"tool_call","position":66,"seq":216,"turn":"trn_00000000000000000000000000000046"},"seq":216,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
 
 id: 217
 event: entry.changed
@@ -260,7 +260,7 @@ data: {"at_ms":1772442600000,"data":{"content":{"content":[{"newText":"ようこ
 
 id: 218
 event: entry.added
-data: {"at_ms":1772442600000,"data":{"content":{"text":"Both are done:\n\n> ようこそ。今日はどこへ歩きますか。\n\n> أهلًا بك! إلى أين تمشي اليوم؟"},"id":"ent_0000000000000000000000000000004d","kind":"text","turn":"trn_00000000000000000000000000000046"},"seq":218,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
+data: {"at_ms":1772442600000,"data":{"at_ms":1772442600000,"content":{"text":"Both are done:\n\n> ようこそ。今日はどこへ歩きますか。\n\n> أهلًا بك! إلى أين تمشي اليوم؟"},"id":"ent_0000000000000000000000000000004d","kind":"text","position":68,"seq":218,"turn":"trn_00000000000000000000000000000046"},"seq":218,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
 
 id: 219
 event: turn.changed
@@ -304,7 +304,7 @@ data: {"at_ms":1772442600000,"data":{},"seq":228,"topic":"agent:agt_000000000000
 
 id: 229
 event: entry.added
-data: {"at_ms":1772442600000,"data":{"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Delete accounts that nobody has used for two years."},"id":"ent_00000000000000000000000000000051","kind":"message","turn":"trn_00000000000000000000000000000052"},"seq":229,"topic":"agent:agt_0000000000000000000000000000004e","type":"entry.added"}
+data: {"at_ms":1772442600000,"data":{"at_ms":1772442600000,"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Delete accounts that nobody has used for two years."},"id":"ent_00000000000000000000000000000051","kind":"message","position":69,"seq":229,"turn":"trn_00000000000000000000000000000052"},"seq":229,"topic":"agent:agt_0000000000000000000000000000004e","type":"entry.added"}
 
 id: 230
 event: message.changed
@@ -320,7 +320,7 @@ data: {"at_ms":1772442600000,"data":{"harness":"scripted"},"seq":232,"topic":"ag
 
 id: 233
 event: entry.added
-data: {"at_ms":1772442600000,"data":{"content":{"kind":"execute","rawInput":{"command":"echo \"214 accounts\""},"status":"in_progress","title":"echo \"214 accounts\"","toolCallId":"call-1"},"id":"ent_00000000000000000000000000000054","kind":"tool_call","turn":"trn_00000000000000000000000000000052"},"seq":233,"topic":"agent:agt_0000000000000000000000000000004e","type":"entry.added"}
+data: {"at_ms":1772442600000,"data":{"at_ms":1772442600000,"content":{"kind":"execute","rawInput":{"command":"echo \"214 accounts\""},"status":"in_progress","title":"echo \"214 accounts\"","toolCallId":"call-1"},"id":"ent_00000000000000000000000000000054","kind":"tool_call","position":70,"seq":233,"turn":"trn_00000000000000000000000000000052"},"seq":233,"topic":"agent:agt_0000000000000000000000000000004e","type":"entry.added"}
 
 id: 234
 event: entry.changed
@@ -356,7 +356,7 @@ data: {"at_ms":1772442780000,"data":{"added":[],"count":1,"removed":["req_000000
 
 id: 242
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"text":"Thanks, I go on."},"id":"ent_00000000000000000000000000000057","kind":"text","turn":"trn_00000000000000000000000000000052"},"seq":242,"topic":"agent:agt_0000000000000000000000000000004e","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"text":"Thanks, I go on."},"id":"ent_00000000000000000000000000000057","kind":"text","position":72,"seq":242,"turn":"trn_00000000000000000000000000000052"},"seq":242,"topic":"agent:agt_0000000000000000000000000000004e","type":"entry.added"}
 
 id: 243
 event: entry.text
@@ -412,7 +412,7 @@ data: {"at_ms":1772442780000,"data":{},"seq":255,"topic":"agent:agt_000000000000
 
 id: 256
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"about":"project:prj_00000000000000000000000000000058","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running."},"id":"ent_0000000000000000000000000000005c","kind":"message","turn":"trn_0000000000000000000000000000005d"},"seq":256,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"project:prj_00000000000000000000000000000058","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running."},"id":"ent_0000000000000000000000000000005c","kind":"message","position":73,"seq":256,"turn":"trn_0000000000000000000000000000005d"},"seq":256,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 257
 event: message.changed
@@ -428,11 +428,11 @@ data: {"at_ms":1772442780000,"data":{"harness":"scripted"},"seq":259,"topic":"ag
 
 id: 260
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"text":"This needs three parts: saving tiles, keeping them up to date, and a screen for it."},"id":"ent_0000000000000000000000000000005f","kind":"thinking","turn":"trn_0000000000000000000000000000005d"},"seq":260,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"text":"This needs three parts: saving tiles, keeping them up to date, and a screen for it."},"id":"ent_0000000000000000000000000000005f","kind":"thinking","position":74,"seq":260,"turn":"trn_0000000000000000000000000000005d"},"seq":260,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 261
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"kind":"other","rawInput":{"text":"Keep the tiles of a region in a file.","title":"Save map tiles on the phone"},"status":"in_progress","title":"save_task","toolCallId":"call-2"},"id":"ent_00000000000000000000000000000060","kind":"tool_call","turn":"trn_0000000000000000000000000000005d"},"seq":261,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"kind":"other","rawInput":{"text":"Keep the tiles of a region in a file.","title":"Save map tiles on the phone"},"status":"in_progress","title":"save_task","toolCallId":"call-2"},"id":"ent_00000000000000000000000000000060","kind":"tool_call","position":75,"seq":261,"turn":"trn_0000000000000000000000000000005d"},"seq":261,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 262
 event: task.created
@@ -444,7 +444,7 @@ data: {"at_ms":1772442780000,"data":{"content":{"content":[{"content":{"text":"S
 
 id: 264
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"kind":"other","rawInput":{"text":"Only with Wi-Fi and while charging.","title":"Update saved maps at night"},"status":"in_progress","title":"save_task","toolCallId":"call-3"},"id":"ent_00000000000000000000000000000062","kind":"tool_call","turn":"trn_0000000000000000000000000000005d"},"seq":264,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"kind":"other","rawInput":{"text":"Only with Wi-Fi and while charging.","title":"Update saved maps at night"},"status":"in_progress","title":"save_task","toolCallId":"call-3"},"id":"ent_00000000000000000000000000000062","kind":"tool_call","position":77,"seq":264,"turn":"trn_0000000000000000000000000000005d"},"seq":264,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 265
 event: task.created
@@ -456,7 +456,7 @@ data: {"at_ms":1772442780000,"data":{"content":{"content":[{"content":{"text":"S
 
 id: 267
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"kind":"other","rawInput":{"after":[1],"text":"List them with their size, and let people delete them.","title":"Screen for saved maps"},"status":"in_progress","title":"save_task","toolCallId":"call-4"},"id":"ent_00000000000000000000000000000064","kind":"tool_call","turn":"trn_0000000000000000000000000000005d"},"seq":267,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"kind":"other","rawInput":{"after":[1],"text":"List them with their size, and let people delete them.","title":"Screen for saved maps"},"status":"in_progress","title":"save_task","toolCallId":"call-4"},"id":"ent_00000000000000000000000000000064","kind":"tool_call","position":79,"seq":267,"turn":"trn_0000000000000000000000000000005d"},"seq":267,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 268
 event: task.created
@@ -468,7 +468,7 @@ data: {"at_ms":1772442780000,"data":{"content":{"content":[{"content":{"text":"S
 
 id: 270
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"kind":"other","rawInput":{"task":1},"status":"in_progress","title":"start_worker","toolCallId":"call-5"},"id":"ent_00000000000000000000000000000066","kind":"tool_call","turn":"trn_0000000000000000000000000000005d"},"seq":270,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"kind":"other","rawInput":{"task":1},"status":"in_progress","title":"start_worker","toolCallId":"call-5"},"id":"ent_00000000000000000000000000000066","kind":"tool_call","position":81,"seq":270,"turn":"trn_0000000000000000000000000000005d"},"seq":270,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 271
 event: machine.command_queued
@@ -512,7 +512,7 @@ data: {"at_ms":1772442780000,"data":{},"seq":280,"topic":"agent:agt_000000000000
 
 id: 281
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"about":"task:tsk_00000000000000000000000000000061","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_0000000000000000000000000000006a","kind":"message","turn":"trn_0000000000000000000000000000006b"},"seq":281,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"task:tsk_00000000000000000000000000000061","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_0000000000000000000000000000006a","kind":"message","position":82,"seq":281,"turn":"trn_0000000000000000000000000000006b"},"seq":281,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
 
 id: 282
 event: message.changed
@@ -528,7 +528,7 @@ data: {"at_ms":1772442780000,"data":{"content":{"content":[{"content":{"text":"S
 
 id: 285
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"kind":"other","rawInput":{"task":2},"status":"in_progress","title":"start_worker","toolCallId":"call-6"},"id":"ent_0000000000000000000000000000006d","kind":"tool_call","turn":"trn_0000000000000000000000000000005d"},"seq":285,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"kind":"other","rawInput":{"task":2},"status":"in_progress","title":"start_worker","toolCallId":"call-6"},"id":"ent_0000000000000000000000000000006d","kind":"tool_call","position":84,"seq":285,"turn":"trn_0000000000000000000000000000005d"},"seq":285,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 286
 event: machine.command_queued
@@ -572,7 +572,7 @@ data: {"at_ms":1772442780000,"data":{},"seq":295,"topic":"agent:agt_000000000000
 
 id: 296
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"about":"task:tsk_00000000000000000000000000000063","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Update saved maps at night\n\nOnly with Wi-Fi and while charging.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_00000000000000000000000000000071","kind":"message","turn":"trn_00000000000000000000000000000072"},"seq":296,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"task:tsk_00000000000000000000000000000063","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Update saved maps at night\n\nOnly with Wi-Fi and while charging.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_00000000000000000000000000000071","kind":"message","position":85,"seq":296,"turn":"trn_00000000000000000000000000000072"},"seq":296,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
 
 id: 297
 event: message.changed
@@ -588,7 +588,7 @@ data: {"at_ms":1772442780000,"data":{"content":{"content":[{"content":{"text":"S
 
 id: 300
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"content":{"text":"Two workers have started. The screen waits until the tiles can be saved."},"id":"ent_00000000000000000000000000000074","kind":"text","turn":"trn_0000000000000000000000000000005d"},"seq":300,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"text":"Two workers have started. The screen waits until the tiles can be saved."},"id":"ent_00000000000000000000000000000074","kind":"text","position":87,"seq":300,"turn":"trn_0000000000000000000000000000005d"},"seq":300,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 301
 event: turn.changed
@@ -604,7 +604,7 @@ data: {"at_ms":1772442780000,"data":{"harness":"scripted"},"seq":303,"topic":"ag
 
 id: 304
 event: entry.added
-data: {"at_ms":1772442900000,"data":{"content":{"kind":"read","rawInput":{"path":"src/map.rs"},"status":"in_progress","title":"Read src/map.rs","toolCallId":"call-2"},"id":"ent_00000000000000000000000000000075","kind":"tool_call","turn":"trn_0000000000000000000000000000006b"},"seq":304,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
+data: {"at_ms":1772442900000,"data":{"at_ms":1772442900000,"content":{"kind":"read","rawInput":{"path":"src/map.rs"},"status":"in_progress","title":"Read src/map.rs","toolCallId":"call-2"},"id":"ent_00000000000000000000000000000075","kind":"tool_call","position":88,"seq":304,"turn":"trn_0000000000000000000000000000006b"},"seq":304,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
 
 id: 305
 event: entry.changed
@@ -612,7 +612,7 @@ data: {"at_ms":1772442900000,"data":{"content":{"content":[{"content":{"text":"f
 
 id: 306
 event: entry.added
-data: {"at_ms":1772442900000,"data":{"content":{"kind":"edit","rawInput":{"path":"src/tiles.rs"},"status":"in_progress","title":"Edit src/tiles.rs","toolCallId":"call-3"},"id":"ent_00000000000000000000000000000076","kind":"tool_call","turn":"trn_0000000000000000000000000000006b"},"seq":306,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
+data: {"at_ms":1772442900000,"data":{"at_ms":1772442900000,"content":{"kind":"edit","rawInput":{"path":"src/tiles.rs"},"status":"in_progress","title":"Edit src/tiles.rs","toolCallId":"call-3"},"id":"ent_00000000000000000000000000000076","kind":"tool_call","position":90,"seq":306,"turn":"trn_0000000000000000000000000000006b"},"seq":306,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
 
 id: 307
 event: entry.changed
@@ -620,7 +620,7 @@ data: {"at_ms":1772442900000,"data":{"content":{"content":[{"newText":"/// Saves
 
 id: 308
 event: entry.added
-data: {"at_ms":1772442900000,"data":{"content":{"kind":"execute","rawInput":{"command":"git add . && git commit --quiet --message \"Save map tiles\""},"status":"in_progress","title":"git add . && git commit --quiet --message \"Save map tiles\"","toolCallId":"call-4"},"id":"ent_00000000000000000000000000000077","kind":"tool_call","turn":"trn_0000000000000000000000000000006b"},"seq":308,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
+data: {"at_ms":1772442900000,"data":{"at_ms":1772442900000,"content":{"kind":"execute","rawInput":{"command":"git add . && git commit --quiet --message \"Save map tiles\""},"status":"in_progress","title":"git add . && git commit --quiet --message \"Save map tiles\"","toolCallId":"call-4"},"id":"ent_00000000000000000000000000000077","kind":"tool_call","position":92,"seq":308,"turn":"trn_0000000000000000000000000000006b"},"seq":308,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
 
 id: 309
 event: entry.changed
@@ -632,7 +632,7 @@ data: {"at_ms":1772442900000,"data":{"cached":9000,"new":22000,"project":"prj_00
 
 id: 311
 event: entry.added
-data: {"at_ms":1772442900000,"data":{"content":{"kind":"other","rawInput":{"comment":"Tiles are saved as one file for each region.","state":"finished"},"status":"in_progress","title":"save_task","toolCallId":"call-7"},"id":"ent_00000000000000000000000000000078","kind":"tool_call","turn":"trn_0000000000000000000000000000006b"},"seq":311,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
+data: {"at_ms":1772442900000,"data":{"at_ms":1772442900000,"content":{"kind":"other","rawInput":{"comment":"Tiles are saved as one file for each region.","state":"finished"},"status":"in_progress","title":"save_task","toolCallId":"call-7"},"id":"ent_00000000000000000000000000000078","kind":"tool_call","position":94,"seq":311,"turn":"trn_0000000000000000000000000000006b"},"seq":311,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
 
 id: 312
 event: machine.command_queued
@@ -664,7 +664,7 @@ data: {"at_ms":1772442900000,"data":{"content":{"content":[{"content":{"text":"S
 
 id: 319
 event: entry.added
-data: {"at_ms":1772442900000,"data":{"content":{"text":"Map tiles can be saved now."},"id":"ent_0000000000000000000000000000007b","kind":"text","turn":"trn_0000000000000000000000000000006b"},"seq":319,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
+data: {"at_ms":1772442900000,"data":{"at_ms":1772442900000,"content":{"text":"Map tiles can be saved now."},"id":"ent_0000000000000000000000000000007b","kind":"text","position":96,"seq":319,"turn":"trn_0000000000000000000000000000006b"},"seq":319,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
 
 id: 320
 event: agent.context_changed
@@ -680,7 +680,7 @@ data: {"at_ms":1772442900000,"data":{"failure":null,"id":"trn_000000000000000000
 
 id: 323
 event: entry.added
-data: {"at_ms":1772443260000,"data":{"content":{"kind":"read","rawInput":{"path":"src/sync.rs"},"status":"in_progress","title":"Read src/sync.rs","toolCallId":"call-2"},"id":"ent_0000000000000000000000000000007c","kind":"tool_call","turn":"trn_00000000000000000000000000000072"},"seq":323,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
+data: {"at_ms":1772443260000,"data":{"at_ms":1772443260000,"content":{"kind":"read","rawInput":{"path":"src/sync.rs"},"status":"in_progress","title":"Read src/sync.rs","toolCallId":"call-2"},"id":"ent_0000000000000000000000000000007c","kind":"tool_call","position":97,"seq":323,"turn":"trn_00000000000000000000000000000072"},"seq":323,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
 
 id: 324
 event: entry.changed
@@ -688,7 +688,7 @@ data: {"at_ms":1772443260000,"data":{"content":{"content":[{"content":{"text":"f
 
 id: 325
 event: entry.added
-data: {"at_ms":1772443260000,"data":{"content":{"kind":"other","rawInput":{"comment":"Which servers may the app use at night?","state":"blocked"},"status":"in_progress","title":"save_task","toolCallId":"call-3"},"id":"ent_0000000000000000000000000000007d","kind":"tool_call","turn":"trn_00000000000000000000000000000072"},"seq":325,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
+data: {"at_ms":1772443260000,"data":{"at_ms":1772443260000,"content":{"kind":"other","rawInput":{"comment":"Which servers may the app use at night?","state":"blocked"},"status":"in_progress","title":"save_task","toolCallId":"call-3"},"id":"ent_0000000000000000000000000000007d","kind":"tool_call","position":99,"seq":325,"turn":"trn_00000000000000000000000000000072"},"seq":325,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
 
 id: 326
 event: task.changed
@@ -712,7 +712,7 @@ data: {"at_ms":1772443260000,"data":{"failure":null,"id":"trn_000000000000000000
 
 id: 331
 event: entry.added
-data: {"at_ms":1772443260000,"data":{"content":{"about":"project:prj_00000000000000000000000000000058","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?"},"id":"ent_0000000000000000000000000000007e","kind":"message","turn":"trn_0000000000000000000000000000007f"},"seq":331,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772443260000,"data":{"at_ms":1772443260000,"content":{"about":"project:prj_00000000000000000000000000000058","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?"},"id":"ent_0000000000000000000000000000007e","kind":"message","position":100,"seq":331,"turn":"trn_0000000000000000000000000000007f"},"seq":331,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 332
 event: message.changed
@@ -724,7 +724,7 @@ data: {"at_ms":1772443260000,"data":{"failure":null,"id":"trn_000000000000000000
 
 id: 334
 event: entry.added
-data: {"at_ms":1772443260000,"data":{"content":{"kind":"read","rawInput":{"path":"src/sync.rs"},"status":"in_progress","title":"Read src/sync.rs","toolCallId":"call-9"},"id":"ent_00000000000000000000000000000081","kind":"tool_call","turn":"trn_0000000000000000000000000000007f"},"seq":334,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772443260000,"data":{"at_ms":1772443260000,"content":{"kind":"read","rawInput":{"path":"src/sync.rs"},"status":"in_progress","title":"Read src/sync.rs","toolCallId":"call-9"},"id":"ent_00000000000000000000000000000081","kind":"tool_call","position":101,"seq":334,"turn":"trn_0000000000000000000000000000007f"},"seq":334,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 335
 event: entry.changed
@@ -732,7 +732,7 @@ data: {"at_ms":1772443260000,"data":{"content":{"content":[{"content":{"text":"f
 
 id: 336
 event: entry.added
-data: {"at_ms":1772443260000,"data":{"content":{"kind":"other","rawInput":{"comment":"Which servers may the app use at night?","state":"blocked"},"status":"in_progress","title":"save_task","toolCallId":"call-10"},"id":"ent_00000000000000000000000000000082","kind":"tool_call","turn":"trn_0000000000000000000000000000007f"},"seq":336,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772443260000,"data":{"at_ms":1772443260000,"content":{"kind":"other","rawInput":{"comment":"Which servers may the app use at night?","state":"blocked"},"status":"in_progress","title":"save_task","toolCallId":"call-10"},"id":"ent_00000000000000000000000000000082","kind":"tool_call","position":103,"seq":336,"turn":"trn_0000000000000000000000000000007f"},"seq":336,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 337
 event: entry.changed
@@ -740,7 +740,7 @@ data: {"at_ms":1772443260000,"data":{"content":{"content":[{"content":{"text":"Y
 
 id: 338
 event: entry.added
-data: {"at_ms":1772443260000,"data":{"content":{"text":"I need to know which servers the app may use at night."},"id":"ent_00000000000000000000000000000083","kind":"text","turn":"trn_0000000000000000000000000000007f"},"seq":338,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772443260000,"data":{"at_ms":1772443260000,"content":{"text":"I need to know which servers the app may use at night."},"id":"ent_00000000000000000000000000000083","kind":"text","position":105,"seq":338,"turn":"trn_0000000000000000000000000000007f"},"seq":338,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 339
 event: turn.changed
@@ -752,7 +752,7 @@ data: {"at_ms":1772443260000,"data":{"content":{"content":[{"content":{"text":"S
 
 id: 341
 event: entry.added
-data: {"at_ms":1772443260000,"data":{"content":{"text":"I need to know which servers the app may use at night."},"id":"ent_00000000000000000000000000000084","kind":"text","turn":"trn_00000000000000000000000000000072"},"seq":341,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
+data: {"at_ms":1772443260000,"data":{"at_ms":1772443260000,"content":{"text":"I need to know which servers the app may use at night."},"id":"ent_00000000000000000000000000000084","kind":"text","position":107,"seq":341,"turn":"trn_00000000000000000000000000000072"},"seq":341,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
 
 id: 342
 event: turn.changed
@@ -796,7 +796,7 @@ data: {"at_ms":1772443860000,"data":{},"seq":351,"topic":"agent:agt_000000000000
 
 id: 352
 event: entry.added
-data: {"at_ms":1772443860000,"data":{"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Write the release notes for version 2.4."},"id":"ent_00000000000000000000000000000088","kind":"message","turn":"trn_00000000000000000000000000000089"},"seq":352,"topic":"agent:agt_00000000000000000000000000000085","type":"entry.added"}
+data: {"at_ms":1772443860000,"data":{"at_ms":1772443860000,"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Write the release notes for version 2.4."},"id":"ent_00000000000000000000000000000088","kind":"message","position":108,"seq":352,"turn":"trn_00000000000000000000000000000089"},"seq":352,"topic":"agent:agt_00000000000000000000000000000085","type":"entry.added"}
 
 id: 353
 event: message.changed
@@ -812,11 +812,11 @@ data: {"at_ms":1772443860000,"data":{"harness":"scripted"},"seq":355,"topic":"ag
 
 id: 356
 event: entry.added
-data: {"at_ms":1772443860000,"data":{"content":{"text":"Version 2.4 has the dark mode and the saved maps."},"id":"ent_0000000000000000000000000000008b","kind":"thinking","turn":"trn_00000000000000000000000000000089"},"seq":356,"topic":"agent:agt_00000000000000000000000000000085","type":"entry.added"}
+data: {"at_ms":1772443860000,"data":{"at_ms":1772443860000,"content":{"text":"Version 2.4 has the dark mode and the saved maps."},"id":"ent_0000000000000000000000000000008b","kind":"thinking","position":109,"seq":356,"turn":"trn_00000000000000000000000000000089"},"seq":356,"topic":"agent:agt_00000000000000000000000000000085","type":"entry.added"}
 
 id: 357
 event: entry.added
-data: {"at_ms":1772443860000,"data":{"content":{"text":"## Version 2.4\n\n"},"id":"ent_0000000000000000000000000000008c","kind":"text","turn":"trn_00000000000000000000000000000089"},"seq":357,"topic":"agent:agt_00000000000000000000000000000085","type":"entry.added"}
+data: {"at_ms":1772443860000,"data":{"at_ms":1772443860000,"content":{"text":"## Version 2.4\n\n"},"id":"ent_0000000000000000000000000000008c","kind":"text","position":110,"seq":357,"turn":"trn_00000000000000000000000000000089"},"seq":357,"topic":"agent:agt_00000000000000000000000000000085","type":"entry.added"}
 
 id: 358
 event: entry.text

@@ -6,7 +6,7 @@ use huxflux_kernel::{AgentId, EntryId, Error, Result, TurnId};
 use huxflux_machines::send_command;
 use huxflux_profiles::note_turn;
 use huxflux_protocol::{
-    Failure, Input, ItemKind, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn, TurnEntry,
+    Failure, Input, ItemKind, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn,
 };
 use huxflux_sandboxes::check_fits;
 use huxflux_store::{NewEvent, Tx, current_seq};
@@ -22,7 +22,7 @@ use crate::{
     agents_events::AgentEvent,
     agents_harness_store,
     agents_limits::is_held,
-    agents_model::{AgentRecord, Delivery, Entry, Message, MessageState, Turn, agent_not_found},
+    agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
     agents_naming_flow::{first_message, name_line, turn_ended},
     agents_reading_store,
     agents_sessions::{HarnessSession, TurnResult},
@@ -206,22 +206,21 @@ fn forget_session(tx: &Tx<'_>, turn: &Turn) -> Result<()> {
 }
 
 fn tell_user(tx: &mut Tx<'_>, turn: &Turn, text: &str) -> Result<()> {
-    let content = serde_json::json!({ "text": text });
-    let entry =
-        TurnEntry { turn: turn.id, id: EntryId::generate(), kind: ItemKind::Notice.as_str().into(), content };
-    let content = Some(&entry.content);
+    let (id, content) = (EntryId::generate(), serde_json::json!({ "text": text }));
     agents_entry_store::add_entry(
         tx.connection(),
         Some(tx.now().as_millisecond()),
         (turn.agent, turn.id),
-        entry.id,
-        &entry.kind,
-        content,
+        id,
+        ItemKind::Notice.as_str(),
+        Some(&content),
     )?;
-    publish_entry(tx, turn.agent, entry)
+    publish_entry(tx, turn.agent, id)
 }
 
-fn publish_entry(tx: &mut Tx<'_>, agent: AgentId, entry: TurnEntry) -> Result<()> {
+/// The same as in the transcript, so that apps can add it there as it is.
+pub(crate) fn publish_entry(tx: &mut Tx<'_>, agent: AgentId, id: EntryId) -> Result<()> {
+    let Some(entry) = agents_entry_store::entry(tx.connection(), id)? else { return Ok(()) };
     tx.publish(NewEvent::new(format!("agent:{agent}"), None, &AgentEvent::EntryAdded(entry))?)
 }
 
@@ -286,11 +285,7 @@ pub(crate) fn deliver(tx: &mut Tx<'_>, message: &Message, turn: TurnId) -> Resul
         ItemKind::Message.as_str(),
         None,
     )?;
-    if let Some(Entry { id, turn, kind, content, .. }) =
-        agents_entry_store::entry(tx.connection(), message.id)?
-    {
-        publish_entry(tx, message.agent, TurnEntry { turn, id, kind, content })?;
-    }
+    publish_entry(tx, message.agent, message.id)?;
     set_message_state(tx, message, MessageState::Delivered)
 }
 

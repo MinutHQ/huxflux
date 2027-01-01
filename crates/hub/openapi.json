@@ -13366,7 +13366,7 @@
         ],
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/TurnEntry",
+            "$ref": "#/components/schemas/Entry",
             "description": "A new entry at the end of its conversation. `KnownEntry` has the kinds."
           },
           "type": {

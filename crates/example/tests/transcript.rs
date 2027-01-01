@@ -2,14 +2,9 @@
 
 use serde_json::{Value, json};
 
-/// Oldest first, and without what only matters for loading older ones.
+/// Oldest first.
 pub(crate) fn entries(transcript: &Value) -> Vec<Value> {
-    let mut all = transcript.as_array().unwrap().clone();
-    all.reverse();
-    for entry in &mut all {
-        entry.as_object_mut().unwrap().remove("position");
-    }
-    all
+    transcript.as_array().unwrap().iter().rev().cloned().collect()
 }
 
 /// As the guide for app builders says it.
@@ -17,12 +12,7 @@ pub(crate) fn follow(entries: &mut Vec<Value>, event: &Value) {
     let data = &event["data"];
     let known = entries.iter_mut().find(|entry| entry["id"] == data["id"]);
     match (event["type"].as_str().unwrap(), known) {
-        ("entry.added", None) => {
-            let mut entry = data.clone();
-            entry["seq"] = event["seq"].clone();
-            entry["at_ms"] = event["at_ms"].clone();
-            entries.push(entry);
-        }
+        ("entry.added", None) => entries.push(data.clone()),
         ("entry.changed", Some(entry)) => entry["content"] = data["content"].clone(),
         ("entry.text", Some(entry)) => {
             let text = entry["content"]["text"].as_str().unwrap().to_owned();

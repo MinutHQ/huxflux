@@ -17,7 +17,7 @@ use crate::{
     agents_entry_store,
     agents_events::AgentEvent,
     agents_files::{fetched, store_images},
-    agents_flow::{change_turn, deliver, start_anew, start_next, workspace_changed},
+    agents_flow::{change_turn, deliver, publish_entry, start_anew, start_next, workspace_changed},
     agents_harness_store,
     agents_limits::Tokens,
     agents_limits_store,
@@ -118,28 +118,15 @@ fn started(tx: &mut Tx<'_>, turn: &Turn, started: &TurnStarted) -> Result<()> {
 fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: TurnEntry) -> Result<()> {
     let turn = active(tx, machine, entry.turn)?;
     store_images(tx, files, &mut entry.content, &entry.id.to_string())?;
-    let content = Some(&entry.content);
-    let happened: fn(_) -> _ = if agents_entry_store::add_entry(
-        tx.connection(),
-        Some(tx.now().as_millisecond()),
-        (turn.agent, turn.id),
-        entry.id,
-        &entry.kind,
-        content,
-    )? {
-        AgentEvent::EntryAdded
-    } else if agents_entry_store::replace_entry(
-        tx.connection(),
-        turn.id,
-        entry.id,
-        &entry.kind,
-        &entry.content,
-    )? {
-        AgentEvent::EntryChanged
-    } else {
+    let (connection, now_ms) = (tx.connection(), Some(tx.now().as_millisecond()));
+    let (place, content) = ((turn.agent, turn.id), Some(&entry.content));
+    if agents_entry_store::add_entry(connection, now_ms, place, entry.id, &entry.kind, content)? {
+        return publish_entry(tx, turn.agent, entry.id);
+    }
+    if !agents_entry_store::replace_entry(connection, turn.id, entry.id, &entry.kind, &entry.content)? {
         return Err(duplicate());
-    };
-    tx.publish(NewEvent::new(format!("agent:{}", turn.agent), None, &happened(entry))?)
+    }
+    tx.publish(NewEvent::new(format!("agent:{}", turn.agent), None, &AgentEvent::EntryChanged(entry))?)
 }
 
 fn add_text(tx: &mut Tx<'_>, machine: MachineId, more: TurnText) -> Result<()> {

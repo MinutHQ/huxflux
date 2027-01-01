@@ -9,6 +9,7 @@ mod workbench_send;
 mod workbench_setup;
 mod workbench_sign_in;
 mod workbench_terminals;
+mod workbench_update;
 
 use huxflux_web::Web;
 use utoipa_axum::router::OpenApiRouter;
@@ -24,4 +25,5 @@ pub fn routes() -> OpenApiRouter<Web> {
         .merge(workbench_setup::routes())
         .merge(workbench_sign_in::routes())
         .merge(workbench_terminals::routes())
+        .merge(workbench_update::routes())
 }

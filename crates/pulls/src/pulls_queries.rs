@@ -12,8 +12,8 @@ use crate::{
     pulls_model::{
         Held, HeldReason, HostState, Link, Pull, PullDetails, PullRecord, Trouble, pull_not_found,
     },
-    pulls_news::{From, news},
-    pulls_store,
+    pulls_news::{From, News, PullNews, news},
+    pulls_news_store, pulls_store,
 };
 
 /// Between the code host and the hub.
@@ -48,9 +48,13 @@ fn held(connection: &Connection, pull: &PullRecord) -> Result<Vec<Held>> {
     let links = pulls_store::links(connection, pull.id)?;
     let mut held = Vec::new();
     for (link, since_ms) in &links {
-        // Checks that are still awaited are never held, so the time doesn't matter.
+        // All of it, because the time only decides how long an agent waits for the other checks.
         for one in news(details, pull.commit_at_ms, *since_ms, i64::MAX) {
-            if let Some(reason) = held_because(connection, &links, one.from)?
+            let reason = match held_because(connection, &links, one.from)? {
+                None if is_turned_off(connection, pull.id, link.agent, &one)? => Some(HeldReason::TurnedOff),
+                reason => reason,
+            };
+            if let Some(reason) = reason
                 && !pulls_store::was_told(connection, pull.id, link.agent, &one.key)?
             {
                 held.push(Held { agent: link.agent, item: one.key, reason });
@@ -58,6 +62,21 @@ fn held(connection: &Connection, pull: &PullRecord) -> Result<Vec<Held>> {
         }
     }
     Ok(held)
+}
+
+pub fn pull_news(connection: &Connection) -> Result<PullNews> {
+    pulls_news_store::pull_news(connection)
+}
+
+/// Now, or when it came.
+pub(crate) fn is_turned_off(
+    connection: &Connection,
+    pull: PullId,
+    agent: AgentId,
+    news: &News,
+) -> Result<bool> {
+    Ok(!pull_news(connection)?.has(news.kind)
+        || pulls_news_store::is_not_told(connection, pull, agent, &news.key)?)
 }
 
 /// Agents use the user's account on the code host. What it wrote counts as the user's only if none of the pull

@@ -18,6 +18,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `remove_workspace` | Unsaved changes are kept unless the user discards them |
 | `rename_line` | Names the line after the work, once and only while it is unpublished |
 | `set_project_line`, `project_line`, `project_lines` | Where the finished work of a project comes together in each repository |
+| `set_source_control`, `source_control` | What the user prefers in every repository: get the newest work before new work starts, and merge or rebase when updating |
 | `merge_work`, `merges` | Put the work into another line, and how that ended |
 | `changed_files`, `read_changes` | The list as last reported, and asking the machine to read it again |
 | `set_setup_script`, `setup_script` | What makes new workspaces of a repository usable, such as installing packages |
@@ -33,11 +34,13 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `work_in` | Every line the work was on, everything that was published from it, and the saved files of unfinished work |
 | `workspaces_on` | Those with a folder on a machine |
 
-**Events:** `repository.added`, `repository.changed`, `repository.removed`, `repository.folder_set`, `repository.setup_script_changed`, `repository.run_script_changed`, `workspace.planned`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.browser_opened`, `workspace.browser_closed`, `workspace.processes_changed`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.saved`, `workspace.removing`, `workspace.removed`.
+**Events:** `repository.added`, `repository.changed`, `repository.removed`, `repository.folder_set`, `repository.setup_script_changed`, `repository.run_script_changed`, `source_control.changed`, `workspace.planned`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.browser_opened`, `workspace.browser_closed`, `workspace.processes_changed`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.saved`, `workspace.removing`, `workspace.removed`.
 
 **Changed files:** `workspace.changes` has only the difference: `files` to add or replace by path, and `gone`. `failure` means that the list is out of date, `delayed` that the machine looks only every few seconds. An app that goes away is remembered for ten seconds, so connecting again costs nothing. Those from before a restart of the hub are forgotten.
 
 **The base of a repository** is where new work starts if nothing else is asked for. In a project, the project's own line comes first. It doesn't count for a copy of another workspace or for work in the user's own folder. It can name another remote, such as `upstream/main`, which is then fetched too. That remote must exist in the folder on the machine: a copy that Huxflux downloaded has only `origin`, so there it fails with `base_missing`. Pushes still go to `origin`.
+
+**Getting the newest work first** is on by default, and `fetch_first` turns it off for a faster start or a slow connection. The newest work is then got only if the machine has no copy or not the base, or for work that goes on from elsewhere. Updating a workspace always gets it, see [workbench](../workbench/README.md).
 
 **The run script** is only the user's, as the setup script is. It runs in a terminal that the user opens for it, see [workbench](../workbench/README.md).
 

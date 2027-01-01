@@ -89,7 +89,8 @@ pub fn source(connection: &Connection, machine: MachineId, id: RepositoryId) -> 
         let text = "This repository has no address and no folder on this machine.";
         return Err(Error::conflict("repository_not_on_machine", text));
     }
-    Ok(RepositorySource { id, url: known.url, folder })
+    let without_fetch = !workspaces_queries::source_control(connection)?.fetch_first;
+    Ok(RepositorySource { id, url: known.url, folder, without_fetch })
 }
 
 fn folder_to_use(tx: &Tx<'_>, machine: MachineId, source: Option<&RepositorySource>) -> Result<String> {

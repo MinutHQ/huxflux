@@ -129,7 +129,8 @@ async fn what_runs_long_for_an_idle_agent_gets_a_notice_and_goes_on() {
     let place = Place::new(FULL, |setup| setup.notice = Duration::from_secs(1)).await;
     let agent = place.machine.agent().await;
     place.machine.say(agent, "leave exec sleep 3000\nwait").await;
-    let found = place.until(agent, |found| found.len() == 1).await;
+    // The first one can be a program of the shell that is gone at once.
+    place.until(agent, |found| found.len() == 1).await;
     // Longer than it takes to get a notice.
     sleep(Duration::from_secs(2)).await;
     let working = place.of(agent).await;
@@ -137,7 +138,7 @@ async fn what_runs_long_for_an_idle_agent_gets_a_notice_and_goes_on() {
     place.machine.send(agent, "go on", Delivery::ThisTurn).await;
     place.machine.until_activity(agent, Activity::Idle).await;
     let noticed = place.until(agent, |found| found[0].left_running).await;
-    assert_eq!(noticed[0].id, found[0].id);
+    assert_eq!(noticed[0].id, working[0].id);
     assert!(noticed[0].agent_idle_since_ms.unwrap() >= noticed[0].started_at_ms + 2000);
     place.stop(noticed[0].workspace, &noticed[0]).await.unwrap();
     assert_eq!(place.of(agent).await, []);

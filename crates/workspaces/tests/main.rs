@@ -22,4 +22,5 @@ mod set_project_line;
 mod set_repository_folder;
 mod set_run_script;
 mod set_setup_script;
+mod set_source_control;
 mod support;

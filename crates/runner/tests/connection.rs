@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::{sync::mpsc, task::JoinHandle, time::timeout};
 
-struct Link {
+pub(crate) struct Link {
     sender: mpsc::Sender<HubMessage>,
     receiver: mpsc::Receiver<RunnerMessage>,
     serving: JoinHandle<Result<Ended>>,
@@ -31,7 +31,7 @@ impl Link {
         Self { sender, receiver, serving }
     }
 
-    async fn greet(runner: &Runner, last_event: u64) -> (Self, Hello) {
+    pub(crate) async fn greet(runner: &Runner, last_event: u64) -> (Self, Hello) {
         let mut link = Self::open(runner, Timing::default());
         let RunnerMessage::Hello(hello) = link.hear().await else { panic!("hello comes first") };
         link.say(HubMessage::Welcome { last_event }).await;
@@ -54,7 +54,7 @@ impl Link {
     }
 
     /// The next event of this kind.
-    async fn next(&mut self, kind: &str) -> RunnerEvent {
+    pub(crate) async fn next(&mut self, kind: &str) -> RunnerEvent {
         loop {
             let event = self.event().await;
             if event.kind == kind {
@@ -63,7 +63,7 @@ impl Link {
         }
     }
 
-    async fn command(&self, id: CommandId, kind: &str, data: &impl Serialize) {
+    pub(crate) async fn command(&self, id: CommandId, kind: &str, data: &impl Serialize) {
         let data = serde_json::to_value(data).unwrap();
         self.say(HubMessage::Command(RunnerCommand { id, kind: kind.into(), data })).await;
     }
@@ -220,6 +220,7 @@ async fn a_repository_with_only_an_address_is_downloaded_once() {
         id,
         url: Some(origin.to_str().unwrap().into()),
         folder: Some("/not/on/this/machine".into()),
+        without_fetch: false,
     };
     let commands: Vec<_> = (0..3).map(|_| CommandId::generate()).collect();
     for (number, command) in commands.iter().enumerate() {
@@ -248,8 +249,12 @@ async fn a_line_is_told_again_only_if_it_changed() {
     let folder = repository(home.path().join("app")).await;
     let process = Process::start(setup(home.path(), ""));
     let (mut link, _) = Link::greet(&process.runner, 0).await;
-    let source =
-        RepositorySource { id: RepositoryId::generate(), url: None, folder: folder.to_str().map(Into::into) };
+    let source = RepositorySource {
+        id: RepositoryId::generate(),
+        url: None,
+        folder: folder.to_str().map(Into::into),
+        without_fetch: false,
+    };
     let (workspace, repository) = (WorkspaceId::generate(), Some(source));
     let prepare = PrepareWorkspace {
         workspace,

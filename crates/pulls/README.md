@@ -17,12 +17,13 @@ Pull requests, reviews and checks, for any code host.
 | `set_draft`, `ask_reviewers` | Ready for review or back to a draft, and asking for a review again |
 | `AfterMerge` | What else follows from a merge. The hub hands in the one of [tasks](../tasks) |
 | `link_pull`, `unlink_pull` | The user's own choice, which is kept |
+| `set_pull_news`, `pull_news` | Whether agents get reviews and comments, and failed checks, by themselves. Both are on by default. |
 | `pass_on_news` | Tells an agent what was held back |
 | `refresh_pull` | Reads one now, for when the user opens it |
 | `pull`, `pulls`, `pulls_of`, `pulls_in_project` | Reads, open ones first |
 | `signed_out` | Code hosts that the user must sign in to first |
 
-**Events:** `pull.changed`, `pull.read`, `pull.linked`, `pull.unlinked` and `pull.asked` about `pull:<id>`, and `code_host.changed` about `code-host:<id>`.
+**Events:** `pull.changed`, `pull.read`, `pull.linked`, `pull.unlinked` and `pull.asked` about `pull:<id>`, `code_host.changed` about `code-host:<id>`, and `pull_news.changed` about `pull-news`.
 
 ## Rules
 
@@ -30,6 +31,7 @@ Pull requests, reviews and checks, for any code host.
 - **An agent is told once.** Each item is marked as told in the transaction that saves the message. The same check that fails again on the same commit isn't news.
 - **Only people with a say are passed on.** On a public repository anyone can comment, also with instructions for an agent. Such comments are shown in apps but not sent to the agent.
 - **The user's own reviews and comments are passed on,** unless one of the pull request's agents was working when they were written. Agents use the same account, so those can be the agent's own.
+- **The user can turn off reviews or failed checks** for all agents. What comes while it is off is held back for good: turning it on again wakes nobody with old news.
 - **What was held back** is listed with the pull request, with the reason. The user can pass it on.
 - **One queue for each host, one request at a time.** What the user waits for goes first and doesn't count towards the background's share, a fifth of the host's limit.
 - **Opening one is asked at once,** next to the queue, because the user waits for it. It counts for the limit, and isn't tried while the host asked to wait. Work in a fork is opened where the fork came from. Repeating it returns the one that is there.

@@ -63,7 +63,7 @@ pub use runner_live::{
     StillRunning, Terminal, TerminalEnd, TerminalOutput, TerminalPlace, TerminalRuns, TerminalSize,
     WRITE_TERMINAL, WorkspacePath, WriteTerminal,
 };
-pub use runner_merge::{MERGE, Merge, MergeDone};
+pub use runner_merge::{MERGE, Merge, MergeDone, UPDATE_WORK, UpdateWith, UpdateWork, UpdatedWork};
 pub use runner_offers::{AGENT_COMMANDS, AgentCommands, CommandSource, OfferedCommand};
 pub use runner_processes::{
     LIST_PROCESSES, ListProcesses, OpenPort, PortReach, RunningProcess, STOP_PROCESS, StartedBy, StopProcess,

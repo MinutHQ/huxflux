@@ -13,7 +13,8 @@ use crate::{
     pulls_merged::{AfterMerge, settle},
     pulls_model::{PullRecord, Trouble, Wanted},
     pulls_news::{message, news},
-    pulls_queries::{held_because, view},
+    pulls_news_store::add_not_told,
+    pulls_queries::{held_because, is_turned_off, view},
     pulls_reactions::ask_soon,
     pulls_schedule::{MINUTE_MS, Situation, next_read},
     pulls_store::{self, Place},
@@ -228,9 +229,13 @@ fn tell(tx: &mut Tx<'_>, word: &str, pull: &PullRecord) -> Result<()> {
         }
         let mut new = Vec::new();
         for one in news(details, pull.commit_at_ms, *since_ms, tx.now().as_millisecond()) {
-            if held_because(tx.connection(), &links, one.from)?.is_none()
-                && pulls_store::add_told(tx.connection(), pull.id, link.agent, &one.key)?
-            {
+            if held_because(tx.connection(), &links, one.from)?.is_some() {
+                continue;
+            }
+            if is_turned_off(tx.connection(), pull.id, link.agent, &one)? {
+                // Turning it on again must not wake every agent with old news.
+                add_not_told(tx.connection(), pull.id, link.agent, &one.key)?;
+            } else if pulls_store::add_told(tx.connection(), pull.id, link.agent, &one.key)? {
                 new.push(one);
             }
         }

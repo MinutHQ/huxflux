@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{
     AgentAccess, Beginning, Capability, Change, CurrentLine, Description, Merge, Merged, Moment,
-    NewWorkspace, Published, Revision, State, Unsaved, VersionControl, Workspace,
+    NewWorkspace, Published, Revision, State, Unsaved, UpdateWith, UpdatedWork, VersionControl, Workspace,
 };
 use tokio::fs;
 
@@ -23,9 +23,10 @@ use crate::{
     git_published::{beginning, other_folders, published, published_files},
     git_rescue::{bring_back, pack, unsaved},
     git_saves::{restore, save},
-    git_send::{commit, prepare, push},
+    git_send::{commit_staged, prepare, push},
     git_starts::files_at_start,
-    git_workspace::{copy, create, remove, since_s, state, use_folder},
+    git_update::update,
+    git_workspace::{self, copy, create, remove, since_s, state, use_folder},
 };
 
 pub struct Git;
@@ -43,6 +44,7 @@ impl VersionControl for Git {
                 Capability::Commit,
                 Capability::Publish,
                 Capability::Merge,
+                Capability::Update,
                 Capability::Save,
             ],
         }
@@ -135,6 +137,15 @@ impl VersionControl for Git {
         merge(workspace, new).await
     }
 
+    async fn update(&self, workspace: &Workspace, with: UpdateWith) -> Result<UpdatedWork> {
+        self.check(workspace).await?;
+        update(self, workspace, with).await
+    }
+
+    async fn repository(&self, workspace: &Workspace) -> Result<PathBuf> {
+        git_workspace::repository(workspace).await
+    }
+
     async fn save(&self, workspace: &Workspace, name: &str) -> Result<()> {
         self.check(workspace).await?;
         save(workspace, name).await
@@ -183,7 +194,7 @@ impl VersionControl for Git {
 
     async fn commit_prepared(&self, workspace: &Workspace, message: &str) -> Result<Revision> {
         self.check(workspace).await?;
-        commit(&workspace.folder, message).await
+        commit_staged(&workspace.folder, message).await
     }
 
     async fn publish(&self, workspace: &Workspace) -> Result<Published> {

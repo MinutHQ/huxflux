@@ -6,10 +6,12 @@ use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{Published, Revision, Workspace};
 
 use crate::{
-    git_command::{Answer, IGNORE_NESTED, LOCAL, ask, git},
+    git_command::{Answer, IGNORE_NESTED, LOCAL, ask, commit, git},
     git_line::current_line,
+    git_merge::is_within,
     git_published::{Remote, remotes, without_password},
     git_stage::stage,
+    git_workspace::{Rewritten, rewritten},
 };
 
 /// Someone waits for it.
@@ -22,7 +24,7 @@ pub(crate) async fn prepare(folder: &Path) -> Result<()> {
 }
 
 /// What is in the index now, because checks may have added something to it.
-pub(crate) async fn commit(folder: &Path, message: &str) -> Result<Revision> {
+pub(crate) async fn commit_staged(folder: &Path, message: &str) -> Result<Revision> {
     check_finished(folder).await?;
     check_new(folder).await?;
     let done = ask(folder, &["commit", "--quiet", "--message", message], LOCAL).await?;
@@ -33,7 +35,7 @@ pub(crate) async fn commit(folder: &Path, message: &str) -> Result<Revision> {
     Ok(Revision(git(folder, &["rev-parse", "HEAD"], LOCAL).await?.text()))
 }
 
-async fn check_finished(folder: &Path) -> Result<()> {
+pub(crate) async fn check_finished(folder: &Path) -> Result<()> {
     if let Some(operation) = current_line(folder).await?.operation {
         let text = format!("A {operation} isn't finished here. Finish it or cancel it first.");
         return Err(Error::conflict("operation_unfinished", text));
@@ -53,7 +55,8 @@ async fn check_new(folder: &Path) -> Result<()> {
 }
 
 /// Never replaces what others have pushed.
-pub(crate) async fn push(Workspace { folder, .. }: &Workspace) -> Result<Published> {
+pub(crate) async fn push(workspace: &Workspace) -> Result<Published> {
+    let folder = &workspace.folder;
     let line = current_line(folder).await?;
     let Some(name) = line.name.filter(|_| line.operation.is_none()) else {
         let text = "The work isn't on a branch now, so there is nothing to push it to.";
@@ -62,13 +65,43 @@ pub(crate) async fn push(Workspace { folder, .. }: &Workspace) -> Result<Publish
     let remote = remote_to_push_to(folder).await?;
     let revision = git(folder, &["rev-parse", "HEAD"], LOCAL).await?.text();
     let what = format!("{revision}:refs/heads/{name}");
-    let answer =
-        ask(folder, &["push", "--porcelain", "--recurse-submodules=no", &remote.name, &what], PUSH).await?;
+    let push = ["push", "--porcelain", "--recurse-submodules=no"];
+    let mut answer = ask(folder, &[&push[..], &[&remote.name, &what]].concat(), PUSH).await?;
+    if is_behind(&answer)
+        && let Some(old) = replaceable(workspace, &remote, &name, &revision).await?
+    {
+        // Fails if someone has pushed since.
+        let only_that = format!("--force-with-lease=refs/heads/{name}:{old}");
+        answer = ask(folder, &[&push[..], &[&only_that, &remote.name, &what]].concat(), PUSH).await?;
+    }
     if answer.succeeded {
         let address = remote.address.clone();
         return Ok(Published { address, line: Some(name), revisions: vec![Revision(revision)] });
     }
     Err(refused(&answer))
+}
+
+/// What the remote has of this branch, if all of it was written anew into `revision`.
+async fn replaceable(
+    workspace: &Workspace,
+    remote: &Remote,
+    name: &str,
+    revision: &str,
+) -> Result<Option<String>> {
+    let folder = &workspace.folder;
+    let there = commit(folder, &format!("refs/remotes/{}/{name}", remote.name)).await?;
+    let (Some(there), Some(Rewritten { old, new })) = (there, rewritten(workspace).await?) else {
+        return Ok(None);
+    };
+    if !is_within(folder, &new, revision).await? {
+        return Ok(None);
+    }
+    for old in old {
+        if is_within(folder, &there, &old).await? {
+            return Ok(Some(there));
+        }
+    }
+    Ok(None)
 }
 
 async fn remote_to_push_to(folder: &Path) -> Result<Remote> {
@@ -80,10 +113,18 @@ async fn remote_to_push_to(folder: &Path) -> Result<Remote> {
     Ok(remotes.swap_remove(at))
 }
 
-fn refused(answer: &Answer) -> Error {
+fn reason(answer: &Answer) -> String {
     let output = answer.text();
-    let reason = output.lines().find(|line| line.starts_with('!')).unwrap_or_default();
-    if reason.contains("[rejected]") {
+    output.lines().find(|line| line.starts_with('!')).unwrap_or_default().to_owned()
+}
+
+fn is_behind(answer: &Answer) -> bool {
+    !answer.succeeded && reason(answer).contains("[rejected]")
+}
+
+fn refused(answer: &Answer) -> Error {
+    let reason = reason(answer);
+    if is_behind(answer) {
         let text = "This branch has commits elsewhere that aren't here. Get those first, then push again.";
         return Error::conflict("behind", text);
     }

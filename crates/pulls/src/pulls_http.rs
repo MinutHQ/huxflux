@@ -16,6 +16,7 @@ use crate::{
     pulls_host::PullState,
     pulls_merge::{MergeOutcome, MergePull, merge_options, merge_pull},
     pulls_model::{HostState, Pull, PullDetails},
+    pulls_news_http,
     pulls_open::{OpenPull, open_pull},
     pulls_queries,
     pulls_review::{ask_reviewers, set_draft},
@@ -34,6 +35,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(reviewers))
         .routes(routes!(options, merge))
         .routes(routes!(hosts))
+        .merge(pulls_news_http::routes())
 }
 
 #[derive(Clone, Debug, Deserialize, utoipa::IntoParams)]

@@ -43,7 +43,7 @@ cargo run -p huxflux-sdk --example follow -- 'huxflux://pair?…' slow
 - **`is_fresh` is false** for the local copy, and from the moment the connection is lost or the app is put away. An update with nothing else in it says so. It is true again once everything that was missed has arrived.
 - **`seq`** is the last event in the data. When the user sees the end of a chat, send it to `/v1/agents/{id}/read`. The number of the last entry isn't enough, because the end of a turn is an event without an entry.
 
-Only the transcript of a chat is kept up to date from events alone. Everything else is asked for again after an event with one of its `topics`, 100 ms later, so that many events cause one request. A topic is `machine`, `machine:mch_…` or the event itself, such as `machine.connected`. Name the events if only some matter: each message to an agent is a `machine.command_queued` too.
+Only the transcript of a chat is kept up to date from events alone. Everything else is asked for again after an event with one of its `topics`, 100 ms later, so that many events cause one request. A topic is `machine`, `machine:mch_…` or the event itself, such as `machine.connected`. Name the events if only some matter: each message to an agent is a `machine.command_queued` too. To know which machines can be reached, name `machine.connected`, `machine.disconnected` and `machine.removed`: a removed one doesn't disconnect first.
 
 **Without a window,** after `set_active(false)`, only what `follow_in_background` began goes on, and the hub sends only the events for that. Use it for the little that the user should hear of then, such as `/v1/needs-you` with the topic `needs-you`. With events instead of topics, the hub sends all but the words of agents. On a phone the system stops the app soon, so use notifications there.
 
@@ -64,7 +64,7 @@ The app shows [artifact-editor](../../packages/artifact-editor/README.md) in a w
 - **Home first, then the relay.** An app that was paired at home learns where the relay is, and works elsewhere from then on.
 - **A command is carried out once.** It is saved before it is sent, and sent with the same key until the hub answers, also after the app was killed. Commands with the same path stay in order. The hub remembers a key for a day, so after 22 hours without an answer the outcome is `outcome_unknown`, and it isn't sent again.
 - **A fast agent can't flood the app.** There are at most 30 updates a second for each `follow`, and they wait until the app asks. A chat keeps at most 1,000 entries more than the app has loaded.
-- **The local copy can be lost, never wrong.** Each file is encrypted with a key from the keychain, and checked when it is read. A damaged one is deleted and loaded again. Copies older than 60 days, or beyond 200 MB, are deleted.
+- **The local copy can be lost, never wrong.** Each file is encrypted with a key from the keychain, and checked when it is read. A damaged one is deleted and loaded again. It is kept when the app is updated, so it can lack a field that is new in the API. If your model can't read it, show nothing and wait for the fresh data. Copies older than 60 days, or beyond 200 MB, are deleted.
 - **Without room on the disk** there is no copy, and a command could be lost if the app ends before it is sent. Everything else works.
 - **It never blocks the calling thread.** It has two threads of its own. Only `open_notification` waits for the keychain.
 - **A panic is an error with the code `internal`,** and the connection starts again.

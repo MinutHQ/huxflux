@@ -82,7 +82,12 @@ async fn files_are_found_before_there_is_a_workspace() {
     git(&folder, &["checkout", "--quiet", "main"]).await;
     fs::write(folder.join("unsaved.txt"), "x").await.unwrap();
 
-    let own = RepositorySource { id, url: None, folder: Some(folder.to_str().unwrap().into()) };
+    let own = RepositorySource {
+        id,
+        url: None,
+        folder: Some(folder.to_str().unwrap().into()),
+        without_fetch: false,
+    };
     assert_eq!(
         before(&machine, own.clone(), None).await.unwrap(),
         ["a.txt"],
@@ -92,7 +97,12 @@ async fn files_are_found_before_there_is_a_workspace() {
     let missing = before(&machine, own, Some("nothing")).await;
     assert_eq!(missing.unwrap_err().code(), "base_missing");
 
-    let elsewhere = RepositorySource { id, url: Some("https://example.com/app.git".into()), folder: None };
+    let elsewhere = RepositorySource {
+        id,
+        url: Some("https://example.com/app.git".into()),
+        folder: None,
+        without_fetch: false,
+    };
     let none = before(&machine, elsewhere.clone(), None).await;
     assert_eq!(none.unwrap_err().code(), "no_copy_on_machine");
     downloaded(&machine, id, &folder).await;

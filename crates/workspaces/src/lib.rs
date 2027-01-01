@@ -21,6 +21,7 @@ mod commands {
     pub(crate) mod set_repository_folder;
     pub(crate) mod set_run_script;
     pub(crate) mod set_setup_script;
+    pub(crate) mod set_source_control;
 }
 mod workspaces_changes;
 mod workspaces_earlier_store;
@@ -36,6 +37,9 @@ mod workspaces_rescue;
 mod workspaces_saved_store;
 mod workspaces_setup;
 mod workspaces_setup_store;
+mod workspaces_source_control;
+mod workspaces_source_control_http;
+mod workspaces_source_control_store;
 mod workspaces_store;
 mod workspaces_viewers;
 
@@ -58,6 +62,7 @@ pub use commands::{
     set_repository_folder::set_repository_folder,
     set_run_script::set_run_script,
     set_setup_script::set_setup_script,
+    set_source_control::set_source_control,
 };
 pub use workspaces_changes::{ChangedFiles, Reading};
 pub use workspaces_events::WorkspaceEvent;
@@ -69,12 +74,13 @@ pub use workspaces_model::{
 };
 pub use workspaces_queries::{
     changed_files, folder_is_used, merges, project_line, project_lines, repositories, repository,
-    repository_in, run_script, run_script_in, setup, setup_script, shown_workspaces, waits_for_setup,
-    work_in, workspace, workspaces, workspaces_on,
+    repository_in, run_script, run_script_in, setup, setup_script, shown_workspaces, source_control,
+    waits_for_setup, work_in, workspace, workspaces, workspaces_on,
 };
 pub use workspaces_reactions::react;
 pub use workspaces_rescue::{Rescue, UnsavedWork};
 pub use workspaces_setup::{Setup, SetupScript, SetupState};
+pub use workspaces_source_control::SourceControl;
 pub use workspaces_viewers::{Showing, Viewers};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -142,5 +148,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "workspaces",
         version: 13,
         sql: include_str!("../migrations/0013_removed_repositories.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 14,
+        sql: include_str!("../migrations/0014_source_control.sql"),
     },
 ];

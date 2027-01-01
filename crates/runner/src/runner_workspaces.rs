@@ -9,7 +9,7 @@ use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
     CommitWork, CommittedWork, CopyFiles, FindInRepository, FollowChanges, FoundFiles, GatesDone, Merge,
     MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace, RenameLine, RepositorySource, Restore,
-    RunGates, WorkspacePlace, WorkspacePrepared,
+    RunGates, UpdateWork, UpdatedWork, WorkspacePlace, WorkspacePrepared,
 };
 use huxflux_vcs::{self as vcs, Capability, Merged, NewWorkspace, Revision, VersionControl, Workspace};
 use tokio::fs;
@@ -125,7 +125,8 @@ impl Workspaces {
         let workspace =
             Workspace { folder: self.home("workspaces").join(id.to_string()), notes: self.notes(id) };
         fs::create_dir_all(self.home("workspaces")).await?;
-        let repository = if let Some(source) = repository {
+        let repository = if let Some(mut source) = repository {
+            source.without_fetch &= from.is_none() && restore.is_none();
             self.repository(source, base.as_deref()).await?
         } else {
             // Copying an empty folder makes the workspace ours, so it is deleted with the worker.
@@ -236,6 +237,13 @@ impl Workspaces {
         })
     }
 
+    pub(crate) async fn update(&self, UpdateWork { workspace: id, with }: UpdateWork) -> Result<UpdatedWork> {
+        let Followed { system, workspace, .. } = self.tools.open(id).await?;
+        let in_use = self.lock_for(&system.repository(&workspace).await?);
+        let _turn = in_use.lock().await;
+        system.update(&workspace, with).await
+    }
+
     pub(crate) async fn run_gates(&self, run: RunGates) -> Result<GatesDone> {
         self.gates.run(&self.tools, &self.tools.open(run.workspace).await?, &run.gates, &run.limits).await
     }
@@ -261,6 +269,9 @@ impl Workspaces {
     /// The user's own copy if there is one, or else ours.
     async fn repository(&self, source: RepositorySource, base: Option<&str>) -> Result<PathBuf> {
         let folder = self.place(&source).await?;
+        if source.without_fetch && self.has(&folder, base).await? {
+            return Ok(folder);
+        }
         if source.folder.is_some_and(|own| Path::new(&own) == folder) {
             let system = self.tools.systems.detect(&folder).await?;
             if system.can(Capability::Download) {
@@ -275,6 +286,15 @@ impl Workspaces {
             Error::invalid("invalid_repository", "The repository has no address and no folder.")
         })?;
         self.download(&folder, &url, base).await
+    }
+
+    /// Whether work can start from `base` with what is here.
+    async fn has(&self, folder: &Path, base: Option<&str>) -> Result<bool> {
+        if !fs::try_exists(folder).await? {
+            return Ok(false);
+        }
+        let system = self.tools.systems.detect(folder).await?;
+        Ok(system.repository_files(folder, base, 1).await.is_ok())
     }
 
     /// Where it is, or will be once it is downloaded.

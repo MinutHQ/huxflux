@@ -1,6 +1,6 @@
 # workbench
 
-What the user does by hand in a workspace, next to its agent: look at files, use terminals and the agent's browser, see and stop what runs, run the setup script again, commit and push. Agents can't use any of it.
+What the user does by hand in a workspace, next to its agent: look at files, use terminals and the agent's browser, see and stop what runs, run the setup script again, commit, push and update. Agents can't use any of it.
 
 **Owns:** no data. The machine of the workspace answers while somebody waits, through `Live` of [machines](../machines/README.md), so nothing here works while it is away (`machine_not_connected`).
 
@@ -30,6 +30,7 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 | `POST commit` | Commits everything that isn't ignored, with a `message`, after the repository's checks. `"without_checks": true` leaves them out. |
 | `DELETE commit` | Stops these checks. The commit then fails with `checks_stopped`. |
 | `POST push` | Sends the line to where the repository came from. Then [`POST /v1/pulls`](../pulls/README.md) opens a pull request. |
+| `POST update` | Brings the newest work of the line where the workspace began into it. `with` is `merge` or `rebase`, and by default what the user chose in [`/v1/source-control`](../workspaces/README.md). |
 | `POST setup/run` | Runs the setup script of the repository again. [workspaces](../workspaces/README.md) has its state. |
 
 - Links in a workspace are followed only if they stay in it. Others are shown as `closed`.
@@ -39,6 +40,8 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 - **Checks may take 5 minutes.** Then they end with everything that they started, as when the user stops them or removes the workspace. They go on if only the app goes away. The codes are `checks_failed`, `checks_took_too_long`, `checks_stopped`, `commit_running`, and `limits_unavailable` if the access doesn't work there. The message has the last 4000 bytes that they printed. Show it, and offer to commit without them.
 - **A hook out of the agent's reach fails** and says so, such as one in the user's home for all repositories. It is never left out without a word.
 - A push never replaces the work of others. The codes that a button can explain are `nothing_to_commit`, `conflicts`, `operation_unfinished`, `commit_failed`, `behind`, `no_line`, `no_address` and `push_failed`.
+- **An update changes nothing if there are conflicts,** and answers `conflicts` with the files, so that an app can offer to ask the agent. Otherwise it answers `updated` or `up_to_date`. The codes that a button can explain are `agent_working`, `unsaved_changes`, `operation_unfinished`, `no_base`, `repository_unreachable`, `too_many_commits` for a long rebase, and `nothing_in_common`.
+- **A push after a rebase replaces the line elsewhere,** if everything there was part of that rebase. Otherwise it stays `behind`.
 - Requests and Server-Sent Events also work through the relay, where a WebSocket would not.
 - Input isn't repeated by itself: a client sends the next piece when the last one was accepted. If a request fails, nobody knows whether the text arrived, so show that instead of sending it again.
 - The hub asks for the next piece of output only after the client took the last one, so it keeps nothing in memory.

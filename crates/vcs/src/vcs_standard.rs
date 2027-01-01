@@ -5,7 +5,7 @@ use std::{
 
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
-use huxflux_protocol::{Change, Moment};
+use huxflux_protocol::{Change, Moment, UpdateWith, UpdatedWork};
 use serde::{Deserialize, Serialize};
 
 /// A system for version control. Every system must pass the suite in `testkit::version_control`.
@@ -71,6 +71,17 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Merge))
     }
 
+    /// Brings the newest work of the line where a workspace began into its own, also from where the repository came from.
+    /// All of it must be saved first. Conflicts change nothing, and no file is ever half done.
+    async fn update(&self, _workspace: &Workspace, _with: UpdateWith) -> Result<UpdatedWork> {
+        Err(self.missing(Capability::Update))
+    }
+
+    /// The same for all workspaces that share their lines, so that two of them aren't updated at once.
+    async fn repository(&self, workspace: &Workspace) -> Result<PathBuf> {
+        Ok(workspace.folder.clone())
+    }
+
     /// Puts everything that isn't ignored into the next revision. Fails with `nothing_to_commit` if there is nothing new.
     /// Returns the repository's checks, if any, for `sh`. Only run them with the limits of the agent: it can have written them.
     async fn prepare_commit(&self, _workspace: &Workspace) -> Result<Option<String>> {
@@ -89,7 +100,7 @@ pub trait VersionControl: Send + Sync + 'static {
     }
 
     /// Sends the current line to where the repository came from. Never replaces the work of others there: that fails
-    /// with `behind`. If everything is there already, it succeeds.
+    /// with `behind`. It does replace what `update` has written anew. If everything is there already, it succeeds.
     async fn publish(&self, _workspace: &Workspace) -> Result<Published> {
         Err(self.missing(Capability::Publish))
     }
@@ -237,6 +248,8 @@ pub enum Capability {
     Publish,
     /// Work on one line can be put into another.
     Merge,
+    /// The newest work of the line where it began can be brought in.
+    Update,
     /// The files can be kept as they are at one moment, and go back to that.
     Save,
 }
@@ -354,47 +367,4 @@ pub struct Beginning {
     pub at_ms: i64,
     /// It is inside the workspace, or started from work that was made there.
     pub from_here: bool,
-}
-
-/// `None` if it isn't text.
-pub fn count_lines(content: &[u8]) -> Option<u64> {
-    if content.iter().take(8000).any(|byte| *byte == 0) {
-        return None;
-    }
-    if content.is_empty() {
-        return Some(0);
-    }
-    let lines = content.strip_suffix(b"\n").unwrap_or(content).split(|byte| *byte == b'\n').count();
-    u64::try_from(lines).ok()
-}
-
-/// Is `path` one of these files, or inside one of these folders?
-pub fn is_within(path: &str, places: &[String]) -> bool {
-    places.iter().any(|place| {
-        path.strip_prefix(place.trim_end_matches('/'))
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lines_are_counted_like_an_editor_shows_them() {
-        for (content, lines) in [("", 0), ("a", 1), ("a\n", 1), ("a\nb", 2), ("\n\n", 2)] {
-            assert_eq!(count_lines(content.as_bytes()), Some(lines), "{content:?}");
-        }
-        assert_eq!(count_lines(b"PNG\0\n"), None);
-    }
-
-    #[test]
-    fn a_folder_contains_only_what_is_in_it() {
-        let places = ["src/".to_owned(), "a.txt".to_owned()];
-        for (path, expected) in
-            [("src/x", true), ("src", true), ("src2/x", false), ("a.txt", true), ("a.txt2", false)]
-        {
-            assert_eq!(is_within(path, &places), expected, "{path}");
-        }
-    }
 }

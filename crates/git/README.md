@@ -16,6 +16,8 @@ Git, following the standard in [`vcs`](../vcs). It uses the `git` program, so th
 - `rename_line` leaves a branch alone if any work was pushed from the workspace, if it follows a remote branch, or if someone renamed or left it.
 - A merge is made without any folder, with `git merge-tree`, which needs Git 2.38. Moving the branch is the last step and the only one that others see. If the branch has nothing of its own, it just moves forward.
 - Merges are made in the name that is set in Git, or as Huxflux if there is none. Hooks and signing don't apply to them.
+- `update` fetches, and brings the base branch into the workspace's own. The result is made completely before the folder changes, so a conflict leaves nothing half done. A rebase makes up to 300 commits again, and leaves out merges and what the base has already. Like `git merge`, it replaces an ignored file that the base has too.
+- After such a rebase, `publish` replaces the pushed branch, but only if each commit there was part of the rebase. Commits that anyone else pushed, or that were rewritten in another way, are never replaced (`behind`).
 - The current branch comes from `HEAD`, which every way of renaming or switching replaces. During a rebase it is the branch that Git will return to.
 - What was pushed comes from the logs of the remotes' branches, where Git notes every push, whichever program did it. A push belongs to the worktree where the commit was made, or that has the branch checked out.
 

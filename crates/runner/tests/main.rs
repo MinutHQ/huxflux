@@ -22,6 +22,7 @@ mod commands;
 mod commits;
 mod connection;
 mod copies;
+mod fetching;
 mod files;
 mod gates;
 mod go_back;

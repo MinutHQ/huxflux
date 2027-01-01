@@ -8,8 +8,14 @@ use crate::{
     workspaces_model::{ProjectLine, Repository, Work, Workspace, check_folder, repository_not_found},
     workspaces_repositories_store, workspaces_saved_store,
     workspaces_setup::{Setup, SetupScript, SetupState},
-    workspaces_setup_store, workspaces_store,
+    workspaces_setup_store,
+    workspaces_source_control::SourceControl,
+    workspaces_source_control_store, workspaces_store,
 };
+
+pub fn source_control(connection: &Connection) -> Result<SourceControl> {
+    workspaces_source_control_store::source_control(connection)
+}
 
 pub fn repositories(connection: &Connection) -> Result<Vec<Repository>> {
     workspaces_repositories_store::repositories(connection)

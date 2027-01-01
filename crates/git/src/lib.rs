@@ -15,6 +15,7 @@ mod git_send;
 mod git_stage;
 mod git_starts;
 mod git_system;
+mod git_update;
 mod git_workspace;
 
 pub use git_system::Git;

@@ -19,11 +19,13 @@ use crate::{
     workspaces_queries, workspaces_repositories_http,
     workspaces_rescue::{UnsavedWork, unsaved_in},
     workspaces_setup::Setup,
+    workspaces_source_control_http,
 };
 
 pub fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new()
         .merge(workspaces_repositories_http::routes())
+        .merge(workspaces_source_control_http::routes())
         .routes(routes!(get_setup))
         .routes(routes!(list))
         .routes(routes!(get))

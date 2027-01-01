@@ -52,7 +52,7 @@ pub struct PullDetails {
 #[schema(as = HeldNews)]
 pub struct Held {
     pub agent: AgentId,
-    /// `review:` or `comment:` and its ID.
+    /// `review:` or `comment:` and its ID, or `check:` with the commit and its name.
     pub item: String,
     pub reason: HeldReason,
 }
@@ -65,6 +65,8 @@ pub enum HeldReason {
     MaybeOwn,
     /// The author has no rights in the repository.
     Stranger,
+    /// It came while the user had such news turned off.
+    TurnedOff,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]

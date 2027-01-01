@@ -16,6 +16,7 @@
 mod accounts;
 mod artifacts;
 mod away;
+mod branch_updates;
 mod browsers;
 mod budgets;
 mod changes;

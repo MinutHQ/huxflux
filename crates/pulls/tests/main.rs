@@ -13,5 +13,6 @@ mod pass_on_news;
 mod refresh_pull;
 mod review;
 mod service;
+mod set_pull_news;
 mod support;
 mod unlink_pull;

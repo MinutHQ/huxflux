@@ -3,12 +3,14 @@
 mod vcs_folder;
 mod vcs_standard;
 mod vcs_systems;
+mod vcs_text;
 mod vcs_tree;
 
-pub use huxflux_protocol::{Change, ChangeKind, Lines, Moment};
+pub use huxflux_protocol::{Change, ChangeKind, Lines, Moment, UpdateWith, UpdatedWork};
 pub use vcs_folder::PlainFolder;
 pub use vcs_standard::{
     AgentAccess, Beginning, Capability, CurrentLine, Description, Locked, Merge, Merged, NewWorkspace,
-    Published, Revision, State, Unsaved, VersionControl, Workspace, count_lines, is_within,
+    Published, Revision, State, Unsaved, VersionControl, Workspace,
 };
 pub use vcs_systems::Systems;
+pub use vcs_text::{count_lines, is_within};

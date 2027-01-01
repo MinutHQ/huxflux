@@ -26,7 +26,12 @@ pub fn adopt_workspace(
     let id = WorkspaceId::generate();
     let prepare = PrepareWorkspace {
         workspace: id,
-        repository: Some(RepositorySource { id: repository, url: None, folder: Some(folder.clone()) }),
+        repository: Some(RepositorySource {
+            id: repository,
+            url: None,
+            folder: Some(folder.clone()),
+            without_fetch: false,
+        }),
         line: None,
         base: base.clone(),
         from: None,

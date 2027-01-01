@@ -70,16 +70,31 @@ async fn work(workspace: &Workspace, wanted: Option<&Revision>) -> Result<String
 }
 
 /// Does `newer` have everything that `older` has?
-async fn is_within(folder: &Path, older: &str, newer: &str) -> Result<bool> {
+pub(crate) async fn is_within(folder: &Path, older: &str, newer: &str) -> Result<bool> {
     Ok(ask(folder, &["merge-base", "--is-ancestor", older, newer], LOCAL).await?.succeeded)
 }
 
 /// The new commit, or the paths that need a decision.
-async fn combine(
+pub(crate) async fn combine(
     folder: &Path,
     current: &str,
     work: &str,
     message: &str,
+) -> Result<Result<String, Vec<String>>> {
+    let tree = match combined_files(folder, current, work).await? {
+        Ok(tree) => tree,
+        Err(paths) => return Ok(Err(paths)),
+    };
+    let mut save = author(folder).await?;
+    save.extend(["commit-tree", &tree, "-p", current, "-p", work, "-m", message].map(ToOwned::to_owned));
+    Ok(Ok(git(folder, &save, LOCAL).await?.text()))
+}
+
+/// The tree with the work of both, or the paths that need a decision.
+pub(crate) async fn combined_files(
+    folder: &Path,
+    current: &str,
+    work: &str,
 ) -> Result<Result<String, Vec<String>>> {
     let arguments = [
         "merge-tree",
@@ -96,21 +111,24 @@ async fn combine(
     let mut parts = output.split_terminator('\0');
     // When it couldn't even start, there is no output.
     let tree = parts.next().ok_or_else(|| failed(&answer))?;
-    if !answer.succeeded {
-        let mut paths: Vec<String> = parts.map(ToOwned::to_owned).collect();
-        paths.sort_unstable();
-        paths.dedup();
-        return Ok(Err(paths));
+    if answer.succeeded {
+        return Ok(Ok(tree.to_owned()));
     }
-    let mut save = Vec::new();
-    // Git refuses to commit for someone without a name, and a server often has none.
+    let mut paths: Vec<String> = parts.map(ToOwned::to_owned).collect();
+    paths.sort_unstable();
+    paths.dedup();
+    Ok(Err(paths))
+}
+
+/// Git refuses to commit for someone without a name, and a server often has none.
+pub(crate) async fn author(folder: &Path) -> Result<Vec<String>> {
+    let mut options = Vec::new();
     for (setting, own) in [("user.name", "Huxflux"), ("user.email", "huxflux@localhost")] {
         if ask(folder, &["config", "--get", setting], LOCAL).await?.text().is_empty() {
-            save.extend(["-c".to_owned(), format!("{setting}={own}")]);
+            options.extend(["-c".to_owned(), format!("{setting}={own}")]);
         }
     }
-    save.extend(["commit-tree", tree, "-p", current, "-p", work, "-m", message].map(ToOwned::to_owned));
-    Ok(Ok(git(folder, &save, LOCAL).await?.text()))
+    Ok(options)
 }
 
 /// Moving a branch under an open folder would make its files look changed.

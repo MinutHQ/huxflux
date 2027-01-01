@@ -35,6 +35,16 @@ struct Notes {
     /// Work from before this belongs to someone else.
     #[serde(default)]
     since_s: u64,
+    /// If the work was written anew on a newer base.
+    #[serde(default)]
+    rewritten: Option<Rewritten>,
+}
+
+/// Everything in the old commits is also in the new one, so a push may replace them.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Rewritten {
+    pub(crate) old: Vec<String>,
+    pub(crate) new: String,
 }
 
 impl Notes {
@@ -64,6 +74,7 @@ pub(crate) async fn create(workspace: &Workspace, new: &NewWorkspace) -> Result<
         made_from,
         ready: false,
         since_s: now_s(),
+        rewritten: None,
     };
     add(workspace, &notes).await?;
     save_notes(workspace, &Notes { ready: true, ..notes }).await
@@ -82,6 +93,7 @@ pub(crate) async fn create_with(workspace: &Workspace, new: &NewWorkspace, was: 
         made_from: Some(was.revision.clone()),
         ready: false,
         since_s: now_s(),
+        rewritten: None,
     };
     add(workspace, &notes).await?;
     finish(workspace, notes, None, &format!("{}^{{tree}}", was.files)).await
@@ -107,8 +119,15 @@ pub(crate) async fn copy(from: &Workspace, saved: &str, to: &Workspace, line: Op
         Some(line) => Some(free_line(&source.repository, line).await?),
         None => None,
     };
-    let notes =
-        Notes { own: true, line, made_from: Some(saved.commit), ready: false, since_s: now_s(), ..source };
+    let notes = Notes {
+        own: true,
+        line,
+        made_from: Some(saved.commit),
+        ready: false,
+        since_s: now_s(),
+        rewritten: None,
+        ..source
+    };
     add(to, &notes).await?;
     finish(to, notes, Some(from), &saved.tree).await
 }
@@ -174,6 +193,7 @@ pub(crate) async fn use_folder(workspace: &Workspace, base: Option<&str>) -> Res
         made_from: None,
         ready: true,
         since_s: now_s(),
+        rewritten: None,
     };
     save_notes(workspace, &notes).await
 }
@@ -232,6 +252,20 @@ pub(crate) async fn save_own_line(workspace: &Workspace, line: &str) -> Result<(
 /// The branch it is compared with, such as `refs/heads/main`.
 pub(crate) async fn started_from(workspace: &Workspace) -> Result<Option<String>> {
     Ok(read_notes(workspace).await?.and_then(|notes| notes.start.branch))
+}
+
+pub(crate) async fn save_start(workspace: &Workspace, start: Start) -> Result<()> {
+    let Some(notes) = read_notes(workspace).await? else { return Ok(()) };
+    save_notes(workspace, &Notes { start, ..notes }).await
+}
+
+pub(crate) async fn rewritten(workspace: &Workspace) -> Result<Option<Rewritten>> {
+    Ok(read_notes(workspace).await?.and_then(|notes| notes.rewritten))
+}
+
+pub(crate) async fn save_rewritten(workspace: &Workspace, rewritten: Rewritten) -> Result<()> {
+    let Some(notes) = read_notes(workspace).await? else { return Ok(()) };
+    save_notes(workspace, &Notes { rewritten: Some(rewritten), ..notes }).await
 }
 
 /// Where its lines are.

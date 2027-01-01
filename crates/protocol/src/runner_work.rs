@@ -86,6 +86,9 @@ pub struct RepositorySource {
     pub id: RepositoryId,
     pub url: Option<String>,
     pub folder: Option<String>,
+    /// Start from what the machine has already, if that has the base. It is always fetched for earlier work.
+    #[serde(default)]
+    pub without_fetch: bool,
 }
 
 /// Content of `command.done` for `prepare_workspace`.

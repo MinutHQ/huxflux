@@ -7191,6 +7191,67 @@
         }
       }
     },
+    "/v1/pull-news": {
+      "get": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Get which news about their pull requests agents get by themselves.",
+        "operationId": "get_news",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_PullNews"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Choose which news about their pull requests agents get by themselves. What you leave out is on.",
+        "description": "What comes while it is off stays in the `held` of the pull request, and you can pass it on.",
+        "operationId": "change_news",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PullNews"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/pulls": {
       "get": {
         "tags": [
@@ -8788,6 +8849,66 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SecretAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/source-control": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Get how new work starts and how work is updated, in every repository.",
+        "operationId": "get_source_control",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_SourceControl"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Choose how new work starts and how work is updated. What you leave out gets its default.",
+        "operationId": "change_source_control",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceControl"
               }
             }
           },
@@ -10669,6 +10790,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UnsavedWork"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/workspaces/{id}/update": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Bring the newest work of the line where a workspace began into it, as the user.",
+        "description": "Conflicts change nothing. Everything must be committed, and the agent must not be working. It is safe to repeat.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatedWork"
                 }
               }
             }
@@ -17290,7 +17462,7 @@
           },
           "item": {
             "type": "string",
-            "description": "`review:` or `comment:` and its ID."
+            "description": "`review:` or `comment:` and its ID, or `check:` with the commit and its name."
           },
           "reason": {
             "$ref": "#/components/schemas/HeldNewsReason"
@@ -17301,7 +17473,8 @@
         "type": "string",
         "enum": [
           "maybe_own",
-          "stranger"
+          "stranger",
+          "turned_off"
         ]
       },
       "Host": {
@@ -18008,6 +18181,9 @@
             "$ref": "#/components/schemas/PullUnlinkedEvent"
           },
           {
+            "$ref": "#/components/schemas/PullNewsChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/QuestionAnsweredEvent"
           },
           {
@@ -18099,6 +18275,9 @@
           },
           {
             "$ref": "#/components/schemas/SiteForgottenEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SourceControlChangedEvent"
           },
           {
             "$ref": "#/components/schemas/TalkEndedEvent"
@@ -18306,6 +18485,7 @@
             "pull.linked": "#/components/schemas/PullLinkedEvent",
             "pull.read": "#/components/schemas/PullReadEvent",
             "pull.unlinked": "#/components/schemas/PullUnlinkedEvent",
+            "pull_news.changed": "#/components/schemas/PullNewsChangedEvent",
             "question.answered": "#/components/schemas/QuestionAnsweredEvent",
             "question.asked": "#/components/schemas/QuestionAskedEvent",
             "question.withdrawn": "#/components/schemas/QuestionWithdrawnEvent",
@@ -18337,6 +18517,7 @@
             "secret.asked": "#/components/schemas/SecretAskedEvent",
             "site.allowed": "#/components/schemas/SiteAllowedEvent",
             "site.forgotten": "#/components/schemas/SiteForgottenEvent",
+            "source_control.changed": "#/components/schemas/SourceControlChangedEvent",
             "talk.ended": "#/components/schemas/TalkEndedEvent",
             "talk.held": "#/components/schemas/TalkHeldEvent",
             "talk.went_on": "#/components/schemas/TalkWentOnEvent",
@@ -21389,6 +21570,22 @@
           },
           "size": {
             "$ref": "#/components/schemas/TerminalSize"
+          }
+        }
+      },
+      "NewUpdate": {
+        "type": "object",
+        "properties": {
+          "with": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateWith",
+                "description": "Without it, what the user chose in `/v1/source-control`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -24658,6 +24855,42 @@
           },
           "progress": {
             "$ref": "#/components/schemas/PullMergeProgress"
+          }
+        }
+      },
+      "PullNews": {
+        "type": "object",
+        "description": "Which news about its pull requests an agent gets by itself. What is left out is on.",
+        "properties": {
+          "checks": {
+            "type": "boolean",
+            "description": "Failed checks.",
+            "default": true
+          },
+          "reviews": {
+            "type": "boolean",
+            "description": "Reviews and comments.",
+            "default": true
+          }
+        }
+      },
+      "PullNewsChangedEvent": {
+        "type": "object",
+        "description": "Which news agents get by themselves.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PullNews",
+            "description": "Which news agents get by themselves."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "pull_news.changed"
+            ]
           }
         }
       },
@@ -29103,6 +29336,38 @@
           }
         }
       },
+      "Snapshot_PullNews": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Which news about its pull requests an agent gets by itself. What is left out is on.",
+            "properties": {
+              "checks": {
+                "type": "boolean",
+                "description": "Failed checks.",
+                "default": true
+              },
+              "reviews": {
+                "type": "boolean",
+                "description": "Reviews and comments.",
+                "default": true
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Remote": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -29242,6 +29507,38 @@
               "offered_to_another": {
                 "type": "boolean",
                 "description": "The agent hasn't started yet, so `offered` is from another agent with the same harness and machine."
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_SourceControl": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What the user prefers for every repository. What is left out has its default.",
+            "properties": {
+              "fetch_first": {
+                "type": "boolean",
+                "description": "Get the newest work of a repository before new work starts in it. That takes a moment and needs a connection.\nWithout it, new work starts from what the machine has, if the base is there.",
+                "default": true
+              },
+              "update_with": {
+                "$ref": "#/components/schemas/UpdateWith",
+                "description": "How a workspace gets the newest work of the line where it began, if the request doesn't say.",
+                "default": "merge"
               }
             }
           },
@@ -32365,6 +32662,42 @@
           }
         }
       },
+      "SourceControl": {
+        "type": "object",
+        "description": "What the user prefers for every repository. What is left out has its default.",
+        "properties": {
+          "fetch_first": {
+            "type": "boolean",
+            "description": "Get the newest work of a repository before new work starts in it. That takes a moment and needs a connection.\nWithout it, new work starts from what the machine has, if the base is there.",
+            "default": true
+          },
+          "update_with": {
+            "$ref": "#/components/schemas/UpdateWith",
+            "description": "How a workspace gets the newest work of the line where it began, if the request doesn't say.",
+            "default": "merge"
+          }
+        }
+      },
+      "SourceControlChangedEvent": {
+        "type": "object",
+        "description": "How new work starts and how work is updated, in every repository.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SourceControl",
+            "description": "How new work starts and how work is updated, in every repository."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "source_control.changed"
+            ]
+          }
+        }
+      },
       "Space": {
         "type": "object",
         "required": [
@@ -33815,6 +34148,77 @@
             "description": "New files and folders that would be lost and that can't be saved either, such as very large ones."
           }
         }
+      },
+      "UpdateWith": {
+        "type": "string",
+        "enum": [
+          "merge",
+          "rebase"
+        ]
+      },
+      "UpdatedWork": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "It has everything now.",
+            "required": [
+              "commit",
+              "result"
+            ],
+            "properties": {
+              "commit": {
+                "type": "string"
+              },
+              "result": {
+                "type": "string",
+                "enum": [
+                  "updated"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "There was nothing new.",
+            "required": [
+              "commit",
+              "result"
+            ],
+            "properties": {
+              "commit": {
+                "type": "string"
+              },
+              "result": {
+                "type": "string",
+                "enum": [
+                  "up_to_date"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Nothing changed. These files were changed on both sides.",
+            "required": [
+              "paths",
+              "result"
+            ],
+            "properties": {
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "result": {
+                "type": "string",
+                "enum": [
+                  "conflicts"
+                ]
+              }
+            }
+          }
+        ]
       },
       "Upload": {
         "type": "object",

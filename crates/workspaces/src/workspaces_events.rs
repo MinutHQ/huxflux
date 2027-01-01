@@ -11,6 +11,7 @@ use crate::{
     workspaces_merges::Merge,
     workspaces_model::{Repository, SavedCopy, Work, Workspace},
     workspaces_setup::{Setup, SetupScript},
+    workspaces_source_control::SourceControl,
 };
 
 /// What happened with repositories and the places where agents work.
@@ -35,6 +36,9 @@ pub enum WorkspaceEvent {
     /// What starts the program in a workspace.
     #[serde(rename = "repository.run_script_changed")]
     RunScriptChanged(Option<String>),
+    /// How new work starts and how work is updated, in every repository.
+    #[serde(rename = "source_control.changed")]
+    SourceControlChanged(SourceControl),
     /// There is a workspace, and its files come when they are needed.
     #[serde(rename = "workspace.planned")]
     Planned(Workspace),

@@ -1,5 +1,8 @@
 //! What a worker has to know about its pull request, and how it is told.
 
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
 use crate::{
     pulls_host::{Author, Check, CheckState, Comment, Details, ReviewState, Thread},
     pulls_schedule::MINUTE_MS,
@@ -11,10 +14,42 @@ const WAIT_FOR_CHECKS_MS: i64 = 5 * MINUTE_MS;
 const LONGEST_TEXT: usize = 2000;
 const MOST_ITEMS: usize = 20;
 
+/// Which news about its pull requests an agent gets by itself. What is left out is on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(default)]
+pub struct PullNews {
+    /// Reviews and comments.
+    pub reviews: bool,
+    /// Failed checks.
+    pub checks: bool,
+}
+
+impl Default for PullNews {
+    fn default() -> Self {
+        Self { reviews: true, checks: true }
+    }
+}
+
+impl PullNews {
+    pub(crate) const fn has(&self, kind: Kind) -> bool {
+        match kind {
+            Kind::Review => self.reviews,
+            Kind::Check => self.checks,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Review,
+    Check,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct News {
     /// The same for the same news, however often it is read.
     pub(crate) key: String,
+    pub(crate) kind: Kind,
     text: String,
     pub(crate) from: From,
 }
@@ -55,7 +90,7 @@ pub(crate) fn news(details: &Details, commit_at_ms: i64, since_ms: i64, now_ms: 
         };
         let text = with_quote(&format!("{} {what}", review.author.name), &review.text, &review.url);
         let from = From::of(&review.author, review.at_ms);
-        all.push(News { key: format!("review:{}", review.id), text, from });
+        all.push(News { key: format!("review:{}", review.id), kind: Kind::Review, text, from });
     }
     let in_threads = details.threads.iter().filter(|thread| !thread.is_resolved);
     let in_threads =
@@ -82,14 +117,24 @@ fn failed_checks(details: &Details, commit_at_ms: i64, now_ms: i64) -> Vec<News>
         let short: String = commit.chars().take(8).collect();
         let url = check.url.as_ref().map(|url| format!(": {url}")).unwrap_or_default();
         let key = format!("check:{commit}:{}", check.name);
-        News { key, text: format!("Check \"{}\" failed on {short}{url}", check.name), from: From::Trusted }
+        News {
+            key,
+            kind: Kind::Check,
+            text: format!("Check \"{}\" failed on {short}{url}", check.name),
+            from: From::Trusted,
+        }
     };
     failed.map(tell).collect()
 }
 
 fn commented(comment: &Comment, place: &str) -> News {
     let text = with_quote(&format!("{} commented{place}", comment.author.name), &comment.text, &comment.url);
-    News { key: format!("comment:{}", comment.id), text, from: From::of(&comment.author, comment.at_ms) }
+    News {
+        key: format!("comment:{}", comment.id),
+        kind: Kind::Review,
+        text,
+        from: From::of(&comment.author, comment.at_ms),
+    }
 }
 
 fn place(thread: &Thread) -> String {

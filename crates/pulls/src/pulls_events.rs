@@ -5,7 +5,10 @@ use huxflux_store::Happened;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::pulls_model::{Pull, Trouble};
+use crate::{
+    pulls_model::{Pull, Trouble},
+    pulls_news::PullNews,
+};
 
 /// What happened with pull requests.
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -26,6 +29,9 @@ pub enum PullEvent {
     /// It no longer belongs to this agent's work.
     #[serde(rename = "pull.unlinked")]
     Unlinked { agent: AgentId },
+    /// Which news agents get by themselves.
+    #[serde(rename = "pull_news.changed")]
+    NewsChanged(PullNews),
     /// The hub can't read from this service as usual, or can again.
     #[serde(rename = "code_host.changed")]
     HostChanged { problem: Option<Trouble>, waits_until_ms: Option<i64> },

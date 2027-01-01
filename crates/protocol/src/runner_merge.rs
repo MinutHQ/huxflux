@@ -1,4 +1,4 @@
-//! Putting the work of one workspace into another line of its repository.
+//! Putting the work of one workspace into another line of its repository, and the other way around.
 
 use huxflux_kernel::WorkspaceId;
 use serde::{Deserialize, Serialize};
@@ -27,6 +27,36 @@ pub enum MergeDone {
         /// What the line points to now.
         revision: String,
     },
+    /// Nothing changed. These files were changed on both sides.
+    Conflicts { paths: Vec<String> },
+}
+
+/// Brings the newest work of the line where the workspace began into it. Answered with an `UpdatedWork`.
+pub const UPDATE_WORK: &str = "update_work";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateWork {
+    pub workspace: WorkspaceId,
+    pub with: UpdateWith,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateWith {
+    /// Adds one commit that joins both sides. Commits that others have already stay as they are.
+    #[default]
+    Merge,
+    /// Makes the commits of the workspace again on top of the newest work, for a history in one line.
+    Rebase,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(tag = "result", rename_all = "snake_case")]
+pub enum UpdatedWork {
+    /// It has everything now.
+    Updated { commit: String },
+    /// There was nothing new.
+    UpToDate { commit: String },
     /// Nothing changed. These files were changed on both sides.
     Conflicts { paths: Vec<String> },
 }

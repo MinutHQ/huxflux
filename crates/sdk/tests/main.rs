@@ -12,5 +12,6 @@ mod commands;
 mod copies;
 mod files;
 mod following;
+mod page;
 mod states;
 mod support;

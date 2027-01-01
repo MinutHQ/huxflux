@@ -13,6 +13,7 @@ What every app needs to talk to a hub: the Mac, iOS and Android apps [through Sw
 | `Hub::upload`, `download` | Files that go on after a lost connection |
 | `Hub::register_phone`, `open_notification` | Notifications on a phone |
 | `Hub::preview` | A server of an agent on this device, through the [viewer](../viewer/README.md) |
+| `Hub::page_data` | What the page of an artifact saves, and whether the user lets it. See the [guide](../hub/GUIDE.md#pages-that-save-something) |
 | `Sdk::sign_in` | For a relay that asks who the user is |
 | `Sdk::network_changed`, `set_active` | What only the system can tell the app. Call both |
 | `Keys` | The app's part: one secret in the system's keychain |

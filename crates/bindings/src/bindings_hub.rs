@@ -27,8 +27,35 @@ pub struct Transfer(sdk::Transfer);
 #[derive(uniffi::Object)]
 pub struct Preview(sdk::Preview);
 
+/// Answers one open page of an artifact. Nothing is saved before `decide(true)`.
+#[derive(uniffi::Object)]
+pub struct PageData(sdk::PageData);
+
+#[uniffi::export]
+impl PageData {
+    /// `asked` is what comes behind the address `ask`. The answer is for the page, also if something went wrong.
+    pub async fn answer(&self, asked: String) -> String {
+        self.0.answer(&asked).await
+    }
+
+    /// Waits until the page wants to save something for the first time. Ask the user then.
+    pub async fn wants_to_save(&self) -> Result<()> {
+        Ok(self.0.wants_to_save().await?)
+    }
+
+    /// What the user said. A no counts until the page is opened again.
+    pub fn decide(&self, agrees: bool) {
+        self.0.decide(agrees);
+    }
+}
+
 #[uniffi::export]
 impl Hub {
+    /// For a page that has `data`. `agreed` is whether the user has said yes for this artifact before.
+    pub fn page_data(&self, artifact: &str, agreed: bool) -> Arc<PageData> {
+        Arc::new(PageData(self.0.page_data(artifact, agreed)))
+    }
+
     pub fn id(&self) -> String {
         self.0.id().to_owned()
     }

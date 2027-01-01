@@ -76,6 +76,8 @@ impl ScriptedHub {
             .route("/v1/uploads/{hash}", put(send_part))
             .route("/v1/files/{hash}", get(file))
             .route("/v1/do/{*what}", post(command))
+            // Says what the page asked.
+            .route("/v1/artifacts/a/data", post(async |asked: String| format!("{{\"result\":{asked}}}")))
             .layer(from_fn_with_state(Arc::clone(&hub), count))
             .with_state(Arc::clone(&hub));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -1,7 +1,7 @@
 use huxflux_kernel::{MachineId, Result};
 use huxflux_store::{NewEvent, Tx};
 
-use crate::machines_store;
+use crate::{machines_events::MachineEvent, machines_store};
 
 pub(crate) fn disconnect(tx: &mut Tx<'_>, machine: MachineId, connection: u64) -> Result<()> {
     match machines_store::link(tx.connection(), machine)? {
@@ -22,10 +22,5 @@ pub fn disconnect_all(tx: &mut Tx<'_>) -> Result<()> {
 
 fn mark_disconnected(tx: &mut Tx<'_>, machine: MachineId) -> Result<()> {
     machines_store::save_disconnected(tx.connection(), machine, tx.now())?;
-    tx.publish(NewEvent {
-        topic: format!("machine:{machine}"),
-        kind: "machine.disconnected",
-        actor: None,
-        data: serde_json::json!({}),
-    })
+    tx.publish(NewEvent::new(format!("machine:{machine}"), None, &MachineEvent::Disconnected {})?)
 }

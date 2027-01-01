@@ -1,5 +1,6 @@
 //! Decides what the user's devices are told, and when. How it gets there is up to each `Way`.
 
+mod notifications_events;
 mod commands {
     pub(crate) mod add_device;
     pub(crate) mod choose;
@@ -22,6 +23,7 @@ pub use commands::{
     test_device::test_device,
 };
 pub use notifications_courier::{Courier, NotificationsService, Step};
+pub use notifications_events::NotificationEvent;
 pub use notifications_http::routes;
 pub use notifications_model::{Choice, Device, NewDevice, Overview};
 pub use notifications_notice::{Content, MAX_BYTES, News, Notice, Topic};

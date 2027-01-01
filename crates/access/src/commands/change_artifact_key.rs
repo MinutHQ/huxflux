@@ -5,6 +5,7 @@ use huxflux_store::{NewEvent, Tx};
 use crate::{
     access_artifact_keys_model::{ArtifactKey, KeyContent},
     access_artifact_keys_store as store,
+    access_events::AccessEvent,
 };
 
 /// Each action reads what the key may do, so this counts from now on.
@@ -20,12 +21,11 @@ pub fn change_artifact_key(
     let KeyContent { name, reach, can } = new;
     let one = ArtifactKey { name: check_name(&name)?.to_owned(), reach, can, ..one };
     store::save(tx.connection(), &one)?;
-    tx.publish(NewEvent {
-        topic: format!("artifact-key:{id}"),
-        kind: "artifact_key.changed",
-        actor: Some(caller.name()),
-        data: serde_json::to_value(&one)?,
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact-key:{id}"),
+        Some(caller.name()),
+        &AccessEvent::ArtifactKeyChanged(one),
+    )?)
 }
 
 pub(crate) fn key_not_found() -> Error {

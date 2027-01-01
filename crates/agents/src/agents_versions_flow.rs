@@ -7,9 +7,9 @@ use huxflux_machines::{machines, send_command};
 use huxflux_policy::Caller;
 use huxflux_protocol::{COMMAND_DONE, Failure, RESTORE_FILES, RestoreFiles, RunnerEvent};
 use huxflux_store::{NewEvent, Tx};
-use serde_json::{Value, json};
 
 use crate::{
+    agents_events::AgentEvent,
     agents_flow::start_next,
     agents_harness_store,
     agents_model::agent_not_found,
@@ -46,7 +46,7 @@ pub(crate) fn go_to(
     let restore = RestoreFiles { workspace: agent.workspace, saved, keep_as: new.version.to_string() };
     let command = send_command(tx, agent.machine, RESTORE_FILES, serde_json::to_value(restore)?)?;
     agents_versions_store::add_move(tx.connection(), &new, command)?;
-    publish(tx, id, "agent.going_back", Some(caller), json!({ "version": new.version }))?;
+    publish(tx, id, Some(caller), &AgentEvent::GoingBack { version: new.version })?;
     Ok(Some(new.version))
 }
 
@@ -95,8 +95,7 @@ pub(crate) fn files_changed(
         return Ok(true);
     }
     let failure: Failure = event.content()?;
-    let data = json!({ "version": waiting.version, "failure": failure });
-    publish(tx, waiting.agent, "agent.going_back_failed", None, data)?;
+    publish(tx, waiting.agent, None, &AgentEvent::GoingBackFailed { version: waiting.version, failure })?;
     // It may have reset in the meantime.
     if let Some(limit) = agents_usage_store::limit(tx.connection(), waiting.agent)? {
         agents_usage_flow::save(tx, waiting.agent, &limit)?;
@@ -141,19 +140,13 @@ fn arrive(
     agents_versions_store::show_only(tx.connection(), agent, &next)?;
     // The user chose this moment, and what was new may no longer be in the conversation.
     read_up_to(tx, agent, u64::MAX)?;
-    publish(tx, agent, "agent.version_changed", by, json!({ "left": left, "files": saved }))?;
+    publish(tx, agent, by, &AgentEvent::VersionChanged { left, files: saved })?;
     // What it interrupted is no longer part of the conversation.
     agents_usage_flow::close(tx, agent)?;
     start_next(tx, agent)?;
     Ok(left)
 }
 
-fn publish(
-    tx: &mut Tx<'_>,
-    agent: AgentId,
-    kind: &'static str,
-    by: Option<Caller>,
-    data: Value,
-) -> Result<()> {
-    tx.publish(NewEvent { topic: format!("agent:{agent}"), kind, actor: by.map(Caller::name), data })
+fn publish(tx: &mut Tx<'_>, agent: AgentId, by: Option<Caller>, happened: &AgentEvent) -> Result<()> {
+    tx.publish(NewEvent::new(format!("agent:{agent}"), by.map(Caller::name), happened)?)
 }

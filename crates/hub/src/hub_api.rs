@@ -35,7 +35,7 @@ use utoipa::{
 };
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{hub_artifact_keys::keep_to_artifacts, hub_events};
+use crate::{hub_artifact_keys::keep_to_artifacts, hub_described, hub_events};
 
 /// A message to an agent can hold a long text, such as a log.
 const MAX_BODY: usize = 8 * 1024 * 1024;
@@ -91,6 +91,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .routes(routes!(health))
         .split_for_parts();
     let mut api = closed_api.merge_from(open_api);
+    hub_described::describe(api.components.get_or_insert_default());
     add_errors(&mut api);
     (closed, open, api)
 }

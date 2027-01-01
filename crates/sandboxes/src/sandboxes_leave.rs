@@ -7,6 +7,7 @@ use huxflux_store::Store;
 
 use crate::{
     commands::remove_sandbox::let_go,
+    sandboxes_events::SandboxEvent,
     sandboxes_kind::{FILES_LOST, Surroundings},
     sandboxes_model::{Sandbox, Stage},
     sandboxes_queries::save,
@@ -33,7 +34,7 @@ impl Work {
                 return let_go(tx, one).map(|()| true);
             }
             let stage = if one.is_wanted { Stage::Usual } else { Stage::Over };
-            save(tx, "sandbox.checked", None, &Sandbox { stage, at_risk: why, ..one }).map(|()| false)
+            save(tx, SandboxEvent::Checked, None, &Sandbox { stage, at_risk: why, ..one }).map(|()| false)
         };
         self.store.write(decide).await
     }
@@ -113,7 +114,7 @@ impl Work {
         let write = move |tx: &mut huxflux_store::Tx<'_>| {
             let Some(one) = sandboxes_store::find(tx.connection(), id)? else { return Ok(()) };
             let changed = change(one.clone());
-            if changed == one { Ok(()) } else { save(tx, "sandbox.checked", None, &changed) }
+            if changed == one { Ok(()) } else { save(tx, SandboxEvent::Checked, None, &changed) }
         };
         self.store.write(write).await
     }

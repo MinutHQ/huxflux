@@ -1,10 +1,10 @@
 use huxflux_kernel::{DeviceId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
-use serde_json::json;
 
 use crate::{
     commands::add_device::device_not_found,
+    notifications_events::NotificationEvent,
     notifications_plan::{TEST, add, publish},
     notifications_store,
 };
@@ -15,5 +15,5 @@ pub fn test_device(tx: &mut Tx<'_>, caller: Caller, id: DeviceId) -> Result<()> 
     notifications_store::find_device(tx.connection(), id)?.ok_or_else(device_not_found)?;
     let message = add(tx, id, tx.now().as_millisecond())?;
     notifications_store::add_about(tx.connection(), message, TEST)?;
-    publish(tx, id, "notification_device.tested", json!({}))
+    publish(tx, id, &NotificationEvent::DeviceTested {})
 }

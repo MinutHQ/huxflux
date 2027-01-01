@@ -1,0 +1,118 @@
+//! What the log says about this feature, and so what apps and the description of the API get.
+
+use huxflux_kernel::{
+    AgentId, ConnectionId, EntryId, MachineId, ProjectId, RepositoryId, RequestId, TurnId, VersionId,
+    WorkspaceId,
+};
+use huxflux_protocol::{Failure, TurnEntry, TurnText};
+use huxflux_store::Happened;
+use serde::Serialize;
+use utoipa::ToSchema;
+
+use crate::{
+    agents_choices::Choices,
+    agents_model::{AgentFile, Message, MessageState, Question},
+    agents_naming::{NameSource, Naming},
+    agents_reading::Reading,
+    agents_secrets::SecretState,
+    agents_turn::TurnState,
+    agents_usage::UsageLimit,
+};
+
+/// What happened with agents and in their conversations.
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[serde(tag = "type", content = "data")]
+pub enum AgentEvent {
+    /// There is a new agent.
+    #[serde(rename = "agent.created")]
+    Created {
+        name: String,
+        name_source: NameSource,
+        started_by: Option<AgentId>,
+        connection: Option<ConnectionId>,
+        copy_of: Option<AgentId>,
+    },
+    /// An agent has another name.
+    #[serde(rename = "agent.renamed")]
+    Renamed { name: String, name_source: NameSource },
+    /// Its list of commands changed. Load it again if you show it.
+    #[serde(rename = "agent.commands_changed")]
+    CommandsChanged { harness: String },
+    /// Its settings changed, such as its model. Load them again if you show them.
+    #[serde(rename = "agent.settings_changed")]
+    SettingsChanged {},
+    /// A file that the user asked for has arrived, or could not.
+    #[serde(rename = "agent.file_changed")]
+    FileChanged(AgentFile),
+    /// It used this many more tokens.
+    #[serde(rename = "agent.tokens_used")]
+    TokensUsed { turn: TurnId, project: Option<ProjectId>, new: u64, cached: u64 },
+    /// How full its memory is.
+    #[serde(rename = "agent.context_changed")]
+    ContextChanged { harness: String, tokens: u64, size: Option<u64> },
+    /// The user has read more of it, or marked it as unread.
+    #[serde(rename = "agent.reading_changed")]
+    ReadingChanged(Reading),
+    /// Its usage limit was reached, chosen for or is over.
+    #[serde(rename = "agent.limit_changed")]
+    LimitChanged { usage_limit: Option<UsageLimit> },
+    /// It goes on with another coding agent.
+    #[serde(rename = "agent.harness_changed")]
+    HarnessChanged { harness: String },
+    /// It works in another place. Load its conversation again. What stays the same is missing.
+    #[serde(rename = "agent.moved")]
+    Moved { workspace: WorkspaceId, repository: Option<RepositoryId>, machine: Option<MachineId> },
+    /// Its files change back to an earlier moment.
+    #[serde(rename = "agent.going_back")]
+    GoingBack { version: VersionId },
+    /// Its files could not change back, so the conversation stays as it was.
+    #[serde(rename = "agent.going_back_failed")]
+    GoingBackFailed { version: VersionId, failure: Failure },
+    /// It shows another version of the conversation. Load that again. `left` is the one it showed before, if that was kept.
+    #[serde(rename = "agent.version_changed")]
+    VersionChanged { left: Option<VersionId>, files: bool },
+    /// The user leaves a failed turn as it is.
+    #[serde(rename = "agent.failure_dismissed")]
+    FailureDismissed { turn: TurnId },
+    /// There is a new message in its queue.
+    #[serde(rename = "message.sent")]
+    MessageSent(Message),
+    /// A message was delivered, cancelled or lost.
+    #[serde(rename = "message.changed")]
+    MessageChanged { id: EntryId, state: MessageState },
+    /// A turn began, waits, or ended.
+    #[serde(rename = "turn.changed")]
+    TurnChanged { id: TurnId, state: TurnState, failure: Option<Failure> },
+    /// A new entry at the end of its conversation. `KnownEntry` has the kinds.
+    #[serde(rename = "entry.added")]
+    EntryAdded(TurnEntry),
+    /// Replaces an entry that you have.
+    #[serde(rename = "entry.changed")]
+    EntryChanged(TurnEntry),
+    /// More text at the end of an entry.
+    #[serde(rename = "entry.text")]
+    EntryText(TurnText),
+    /// It asks the user something, and waits. `KnownQuestion` has the kinds.
+    #[serde(rename = "question.asked")]
+    QuestionAsked(Question),
+    /// A question has its answer.
+    #[serde(rename = "question.answered")]
+    QuestionAnswered { id: RequestId },
+    /// It no longer needs the answer.
+    #[serde(rename = "question.withdrawn")]
+    QuestionWithdrawn { id: RequestId },
+    /// It needs something secret.
+    #[serde(rename = "secret.asked")]
+    SecretAsked { id: RequestId },
+    /// The user gave something secret, or not.
+    #[serde(rename = "secret.answered")]
+    SecretAnswered { id: RequestId, state: SecretState },
+    /// What leaders can choose for their workers, in a project or everywhere.
+    #[serde(rename = "choices.changed")]
+    ChoicesChanged(Choices),
+    /// How agents get their names.
+    #[serde(rename = "naming.changed")]
+    NamingChanged(Naming),
+}
+
+impl Happened for AgentEvent {}

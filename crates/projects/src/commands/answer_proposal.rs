@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
 use crate::{
+    projects_events::ProjectEvent,
     projects_flow::{advice, find, save, set_rules},
     projects_model::{ProjectChange, ProjectRecord, ProjectState, check_content},
     projects_proposal::{Proposal, ProposalAnswer},
@@ -46,5 +47,5 @@ pub fn answer_proposal(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, answer: P
         }
     };
     projects_store::add_news(tx.connection(), id, "proposal", &text, Urgency::Now)?;
-    save(tx, caller, &project, "project.changed")
+    save(tx, caller, &project, ProjectEvent::Changed)
 }

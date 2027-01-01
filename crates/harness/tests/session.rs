@@ -66,7 +66,9 @@ impl Talk {
         let mut said = String::new();
         loop {
             match self.next().await {
-                Output::Entry { kind: "text", content, .. } => said += content["text"].as_str().unwrap(),
+                Output::Entry { kind: huxflux_protocol::ItemKind::Text, content, .. } => {
+                    said += content["text"].as_str().unwrap();
+                }
                 Output::Text { text, .. } => said += &text,
                 Output::Added { .. } => {}
                 Output::Ended(ended) => return (said, ended),

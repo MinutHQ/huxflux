@@ -9,6 +9,7 @@ use huxflux_tools::{Role, role, roles};
 use rusqlite::Connection;
 
 use crate::{
+    agents_events::AgentEvent,
     agents_model::agent_not_found,
     agents_reading::{Marks, Reading},
     agents_reading_store,
@@ -50,7 +51,7 @@ pub(crate) fn read_up_to(tx: &Tx<'_>, id: AgentId, to: u64) -> Result<bool> {
 }
 
 pub(crate) fn publish_reading(tx: &mut Tx<'_>, id: AgentId, by: Caller) -> Result<()> {
-    let data = serde_json::to_value(reading(tx.connection(), id)?)?;
+    let reading = reading(tx.connection(), id)?;
     let topic = format!("agent:{id}");
-    tx.publish(NewEvent { topic, kind: "agent.reading_changed", actor: Some(by.name()), data })
+    tx.publish(NewEvent::new(topic, Some(by.name()), &AgentEvent::ReadingChanged(reading))?)
 }

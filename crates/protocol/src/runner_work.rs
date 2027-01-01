@@ -279,16 +279,17 @@ pub struct StopTurn {
 }
 
 /// An item for the transcript. One with a known ID replaces that one.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct TurnEntry {
     pub turn: TurnId,
     pub id: EntryId,
+    /// `KnownEntry` has the kinds and what each has as `content`. Ignore those that you don't know.
     pub kind: String,
     pub content: Value,
 }
 
 /// More text at the end of the `text` in an item.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct TurnText {
     pub turn: TurnId,
     pub id: EntryId,
@@ -330,7 +331,7 @@ pub enum Outcome {
 }
 
 /// Content of `runner.harnesses`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct KnownHarnesses {
     pub harnesses: Vec<KnownHarness>,
 }

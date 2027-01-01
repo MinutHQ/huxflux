@@ -1,5 +1,6 @@
 //! Makes the hub reachable from anywhere through a relay that can read nothing.
 
+mod remote_events;
 mod commands {
     pub(crate) mod add_key;
     pub(crate) mod create_link;
@@ -28,6 +29,7 @@ pub use commands::{
     add_key::add_key, create_link::create_link, pair_app::pair_app, set_outside::set_outside,
     sign_in::sign_in, use_relay::use_relay,
 };
+pub use remote_events::RemoteEvent;
 pub use remote_http::routes;
 pub use remote_model::{Admitted, Overview, Relay, Remote, State};
 pub use remote_outside_model::{Certificate, Outside, OutsideState};

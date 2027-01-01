@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
 use crate::{
+    notifications_events::NotificationEvent,
     notifications_model::{Device, NewDevice},
     notifications_plan::publish,
     notifications_store,
@@ -36,8 +37,9 @@ pub fn add_device(
         added_at_ms: tx.now().as_millisecond(),
     };
     notifications_store::save_device(tx.connection(), &device, &address.saved)?;
-    let kind = if known.is_some() { "notification_device.changed" } else { "notification_device.added" };
-    publish(tx, id, kind, serde_json::to_value(&device)?)?;
+    let happened =
+        if known.is_some() { NotificationEvent::DeviceChanged } else { NotificationEvent::DeviceAdded };
+    publish(tx, id, &happened(device))?;
     Ok((id, address.secret))
 }
 

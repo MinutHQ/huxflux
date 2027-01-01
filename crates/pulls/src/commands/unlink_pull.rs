@@ -2,7 +2,7 @@ use huxflux_kernel::{AgentId, PullId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
-use crate::{pulls_answers::publish_link, pulls_model::pull_not_found, pulls_store};
+use crate::{pulls_answers::publish_link, pulls_events::PullEvent, pulls_model::pull_not_found, pulls_store};
 
 /// The agent hears nothing more about it, and it isn't found again.
 pub fn unlink_pull(tx: &mut Tx<'_>, caller: Caller, pull: PullId, agent: AgentId) -> Result<()> {
@@ -13,5 +13,5 @@ pub fn unlink_pull(tx: &mut Tx<'_>, caller: Caller, pull: PullId, agent: AgentId
         return Ok(());
     }
     pulls_store::choose_link(tx.connection(), pull, agent, false, tx.now().as_millisecond())?;
-    publish_link(tx, pull, agent, "pull.unlinked", Some(caller.name()))
+    publish_link(tx, pull, &PullEvent::Unlinked { agent }, Some(caller.name()))
 }

@@ -2,7 +2,9 @@ use huxflux_kernel::{MachineId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
-use crate::{sandboxes_model::Stage, sandboxes_queries::save, sandboxes_store};
+use crate::{
+    sandboxes_events::SandboxEvent, sandboxes_model::Stage, sandboxes_queries::save, sandboxes_store,
+};
 
 /// Starts the sandbox that is this machine if it was paused. Returns whether it is on its way. One that the user
 /// stopped stays stopped.
@@ -11,7 +13,7 @@ pub fn wake_sandbox(tx: &mut Tx<'_>, caller: Caller, machine: MachineId) -> Resu
     let Some(one) = sandboxes_store::on_machine(tx.connection(), machine)? else { return Ok(false) };
     match one.stage {
         Stage::Paused => {
-            save(tx, "sandbox.waking", Some(caller.name()), &one.waking().with_full_time())?;
+            save(tx, SandboxEvent::Waking, Some(caller.name()), &one.waking().with_full_time())?;
             Ok(true)
         }
         Stage::Waking => Ok(true),
@@ -27,5 +29,5 @@ pub fn note_user(tx: &mut Tx<'_>, machine: MachineId) -> Result<()> {
     if !matches!(one.stage, Stage::Paused | Stage::Waking) || full == one {
         return Ok(());
     }
-    save(tx, "sandbox.changed", Some(Caller::User.name()), &full)
+    save(tx, SandboxEvent::Changed, Some(Caller::User.name()), &full)
 }

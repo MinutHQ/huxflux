@@ -58,7 +58,7 @@ pub enum Network {
 }
 
 /// Content of `runner.isolation`.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct KnownIsolation {
     pub ways: Vec<IsolationWay>,
 }

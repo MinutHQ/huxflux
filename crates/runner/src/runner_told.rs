@@ -2,8 +2,8 @@
 
 use huxflux_kernel::{AgentId, EntryId, Result, TurnId};
 use huxflux_protocol::{
-    AGENT_COMMANDS, AGENT_SETTINGS, AGENT_TITLE, AgentCommands, AgentSettings, AgentTitle, OfferedCommand,
-    TURN_ENTRY, TurnEntry,
+    AGENT_COMMANDS, AGENT_SETTINGS, AGENT_TITLE, AgentCommands, AgentSettings, AgentTitle, ItemKind,
+    OfferedCommand, TURN_ENTRY, TurnEntry,
 };
 use serde_json::{Value, json};
 
@@ -54,7 +54,7 @@ pub(crate) async fn tell_title(tools: &Tools, agent: AgentId, title: String) -> 
 pub(crate) async fn tell_notice(tools: &Tools, turn: TurnId, open: &mut Program) -> Result<()> {
     let Some(text) = open.notice.take() else { return Ok(()) };
     let content = json!({ "text": text });
-    let entry = TurnEntry { turn, id: EntryId::generate(), kind: "notice".into(), content };
+    let entry = TurnEntry { turn, id: EntryId::generate(), kind: ItemKind::Notice.as_str().into(), content };
     let data = serde_json::to_value(entry)?;
     tools.buffer.add(Write::Event { kind: TURN_ENTRY, data }).await
 }

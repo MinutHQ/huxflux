@@ -7,6 +7,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     importer_copy::{EarlierDatabase, remove_copies},
     importer_earlier_store as earlier,
+    importer_events::ImportEvent,
     importer_folder::check_folder,
     importer_http::Copies,
     importer_model::{Import, ImportState, Kind, NewImport, Odd, is_news, shortened},
@@ -44,8 +45,8 @@ pub struct ImporterService {
 }
 
 pub(crate) fn tell(tx: &mut Tx<'_>, actor: Option<String>) -> Result<()> {
-    let data = serde_json::to_value(importer_store::import(tx.connection())?)?;
-    tx.publish(NewEvent { topic: TOPIC.into(), kind: "import.changed", actor, data })
+    let now = importer_store::import(tx.connection())?;
+    tx.publish(NewEvent::new(TOPIC, actor, &ImportEvent::Changed(now))?)
 }
 
 #[async_trait::async_trait]

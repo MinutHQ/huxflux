@@ -4,9 +4,10 @@ use huxflux_kernel::{ConnectionId, Error, ErrorKind, OutsideRequestId, Result};
 use huxflux_protocol::Event;
 use huxflux_store::{Replay, current_seq, events_about};
 use rusqlite::Connection;
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::{connections_mcp_tasks::time, connections_queries::find};
+use crate::{connections_mcp_tasks::time, connections_queries::find, connections_told::TOLD};
 
 /// What one look reads from the hub's log. A client that is further behind asks again.
 const PAGES: usize = 20;
@@ -109,6 +110,19 @@ pub(crate) fn topic_of(connection: ConnectionId) -> String {
     format!("connection:{connection}")
 }
 
+/// What was told, as its own event. In the hub's log these have a name of their own, because apps follow that too and
+/// know some of the same names for other things.
+pub(crate) fn as_told(event: Event) -> Option<Event> {
+    let Told { name: kind, data } = serde_json::from_value(event.data).ok().filter(|_| event.kind == TOLD)?;
+    Some(Event { kind, data, ..event })
+}
+
+#[derive(Deserialize)]
+struct Told {
+    name: String,
+    data: Value,
+}
+
 /// As it is told, without the cursor.
 pub(crate) fn described(event: &Event) -> Value {
     json!({
@@ -174,9 +188,7 @@ pub(crate) fn batch(
         let is_all = events.len() < PAGE as usize;
         for event in events {
             batch.cursor = event.seq;
-            if !interest.includes(&event) {
-                continue;
-            }
+            let Some(event) = as_told(event).filter(|event| interest.includes(event)) else { continue };
             if since_ms.is_some_and(|since_ms| event.at_ms < since_ms) && batch.events.is_empty() {
                 (batch.start, batch.truncated) = (event.seq, true);
                 continue;
@@ -221,6 +233,14 @@ mod tests {
         let told = known("pull_request.opened").unwrap().told(&event(me, "pull_request.opened", data));
         assert_eq!(told, json!({ "request": "r" }), "the schema promises a text");
         assert!(known("request.changed").is_none() && known("connection.changed").is_none());
+    }
+
+    #[test]
+    fn only_what_was_told_is_read_from_the_log() {
+        let (me, data) = (ConnectionId::generate(), json!({ "request": "r" }));
+        let told = as_told(event(me, TOLD, json!({ "name": "message.sent", "data": data }))).unwrap();
+        assert_eq!((told.kind.as_str(), told.data), ("message.sent", data.clone()));
+        assert!(as_told(event(me, "message.sent", data)).is_none(), "that is about an agent");
     }
 
     #[test]

@@ -2,10 +2,10 @@
 
 use huxflux_kernel::{AgentId, Error, PullId, Result};
 use huxflux_store::{NewEvent, Tx};
-use serde_json::Value;
 
 use crate::{
     pulls_answers::publish_by,
+    pulls_events::PullEvent,
     pulls_host::{PullState, Summary},
     pulls_merge::{MergeProgress, UserMerge, busy_until_ms},
     pulls_merges_store::{delete_merge, merge, save_merge},
@@ -57,7 +57,7 @@ pub(crate) fn read_soon(tx: &mut Tx<'_>, id: PullId, by: Option<&str>) -> Result
     pull.wanted = Wanted::ByUser;
     pulls_store::save_pull(tx.connection(), &pull)?;
     let topic = format!("pull:{id}");
-    tx.publish(NewEvent { topic, kind: "pull.asked", actor: by.map(Into::into), data: Value::Null })
+    tx.publish(NewEvent::new(topic, by.map(Into::into), &PullEvent::Asked {})?)
 }
 
 /// The host said that it is merged. Everything that depends on it changes now, not when it is read again.

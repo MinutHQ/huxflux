@@ -3,6 +3,7 @@ use huxflux_protocol::Hello;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    machines_events::MachineEvent,
     machines_model::{check_protocol, resume},
     machines_store::{self, Link},
 };
@@ -22,11 +23,10 @@ pub(crate) fn connect(tx: &mut Tx<'_>, machine: MachineId, hello: &Hello) -> Res
     let now = tx.now();
     let link = Link { connected: true, connection, spool: Some(hello.spool), last_event: resume.last_event };
     machines_store::save_connected(tx.connection(), machine, &link, &hello.version, now)?;
-    tx.publish(NewEvent {
-        topic: format!("machine:{machine}"),
-        kind: "machine.connected",
-        actor: None,
-        data: serde_json::json!({ "connection": connection, "events_lost": resume.events_lost }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("machine:{machine}"),
+        None,
+        &MachineEvent::Connected { connection, events_lost: resume.events_lost },
+    )?)?;
     Ok(Opened { connection, last_event: resume.last_event })
 }

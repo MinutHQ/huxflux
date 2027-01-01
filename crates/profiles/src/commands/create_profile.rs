@@ -3,12 +3,13 @@ use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
-    profiles_model::ProfileContent, profiles_queries::used, profiles_standard::NAME, profiles_store,
+    profiles_events::ProfileEvent, profiles_model::ProfileContent, profiles_queries::used,
+    profiles_standard::NAME, profiles_store,
 };
 
 pub fn create_profile(tx: &mut Tx<'_>, caller: Caller, content: ProfileContent) -> Result<ProfileId> {
     let id = ProfileId::generate();
-    save(tx, caller, id, content, "profile.created")?;
+    save(tx, caller, id, content, |id, content| ProfileEvent::ProfileCreated { id, content })?;
     Ok(id)
 }
 
@@ -17,7 +18,7 @@ pub(crate) fn save(
     caller: Caller,
     id: ProfileId,
     content: ProfileContent,
-    kind: &'static str,
+    happened: fn(ProfileId, ProfileContent) -> ProfileEvent,
 ) -> Result<()> {
     caller.require_user()?;
     let content = content.checked()?;
@@ -29,6 +30,5 @@ pub(crate) fn save(
         return Err(Error::conflict("name_taken", text));
     }
     profiles_store::save_profile(tx.connection(), id, &content)?;
-    let data = serde_json::json!({ "id": id, "content": content });
-    tx.publish(NewEvent { topic: "profiles".into(), kind, actor: Some(caller.name()), data })
+    tx.publish(NewEvent::new("profiles", Some(caller.name()), &happened(id, content))?)
 }

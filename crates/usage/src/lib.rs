@@ -1,5 +1,6 @@
 //! What agents use: tokens, cost, and the usage limits of accounts. Only what harnesses report, never a guess.
 
+mod usage_events;
 mod usage_http;
 mod usage_limits;
 mod usage_limits_store;
@@ -8,6 +9,7 @@ mod usage_queries;
 mod usage_reactions;
 mod usage_store;
 
+pub use usage_events::UsageEvent;
 pub use usage_http::routes;
 pub use usage_limits::AccountLimits;
 pub use usage_model::{AgentSum, AgentUsage, Day, HarnessSum, Period, ProjectUsage, Sum, TurnUsage};

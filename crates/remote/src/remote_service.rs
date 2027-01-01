@@ -26,6 +26,7 @@ use crate::{
     commands::use_relay::RELAY_SET,
     remote_connection::serve_app,
     remote_ended::{end_all, keep_ending},
+    remote_events::RemoteEvent,
     remote_model::{Admitted, Relay, Remote, State},
     remote_outside_model::WebAddress,
     remote_outside_service::Certificates,
@@ -252,8 +253,7 @@ impl Host {
             {
                 remote_store::set_signed_out(tx.connection(), relay, state == State::SignedOut)?;
             }
-            let data = serde_json::to_value(&state)?;
-            tx.publish(NewEvent { topic: "remote".into(), kind: "remote.changed", actor: None, data })
+            tx.publish(NewEvent::new("remote", None, &RemoteEvent::Changed(state))?)
         });
         if let Err(error) = told.await {
             tracing::error!("telling apps about the relay failed: {error}");

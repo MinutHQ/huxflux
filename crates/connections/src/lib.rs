@@ -1,5 +1,6 @@
 //! Work that agent systems outside Huxflux ask for, over standard protocols.
 
+mod connections_told;
 mod commands {
     pub(crate) mod add_callback;
     pub(crate) mod add_words;
@@ -68,6 +69,7 @@ pub use connections_model::{Kind, NewRequest, Progress, Question, Request, State
 pub use connections_outbound::{Names, Outbound};
 pub use connections_queries::progress;
 pub use connections_service::ConnectionsService;
+pub use connections_told::ConnectionEvent;
 pub use connections_webhooks_model::{Delivery, Lifetime, NewWebhook, Secret};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[

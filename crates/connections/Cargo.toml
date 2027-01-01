@@ -47,6 +47,7 @@ tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 url.workspace = true
+utoipa.workspace = true
 
 [dev-dependencies]
 boon.workspace = true

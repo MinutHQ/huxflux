@@ -5,6 +5,7 @@ use huxflux_sandboxes::{Kinds, check_credential, note_user};
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    agents_events::AgentEvent,
     agents_model::{AgentRecord, agent_not_found},
     agents_queries::is_active,
     agents_secrets::{SecretAnswer, SecretFor, SecretRequest, SecretState, ready},
@@ -57,12 +58,11 @@ pub fn answer_secret(
         }
     };
     agents_secrets_store::answer(tx.connection(), id, state, given)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", request.agent),
-        kind: "secret.answered",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "id": id, "state": state }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{}", request.agent),
+        Some(caller.name()),
+        &AgentEvent::SecretAnswered { id, state },
+    )?)?;
     tell_agent(tx, request.agent, format!("secret:{id}"), text)?;
     note_user(tx, agent.machine)
 }

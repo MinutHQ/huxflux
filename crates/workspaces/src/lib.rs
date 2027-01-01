@@ -1,5 +1,6 @@
 //! Repositories, and the folders agents work in, as the hub sees them.
 
+mod workspaces_events;
 mod commands {
     pub(crate) mod add_repository;
     pub(crate) mod adopt_workspace;
@@ -51,6 +52,7 @@ pub use commands::{
     set_setup_script::set_setup_script,
 };
 pub use workspaces_changes::{ChangedFiles, Reading};
+pub use workspaces_events::WorkspaceEvent;
 pub use workspaces_http::routes;
 pub use workspaces_merges::{Merge, MergeState, NewMerge};
 pub use workspaces_model::{

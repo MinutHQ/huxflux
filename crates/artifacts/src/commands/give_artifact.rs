@@ -3,10 +3,12 @@ use huxflux_kernel::{AgentId, ArtifactId, Error, ProjectId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use utoipa::ToSchema;
 
-use crate::{artifacts_access::Given, artifacts_queries::find, artifacts_sharing_store};
+use crate::{
+    artifacts_access::Given, artifacts_events::ArtifactEvent, artifacts_queries::find,
+    artifacts_sharing_store,
+};
 
 /// Who gets something that no agent of this hub made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -59,10 +61,9 @@ pub fn give_artifact(
         Gift::Write => Some(Given::Write),
     };
     artifacts_sharing_store::give(tx.connection(), id, &to, given)?;
-    tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
-        kind: "artifact.given",
-        actor: Some(caller.name()),
-        data: json!({ "id": id, "receiver": receiver, "gift": gift }),
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact:{id}"),
+        Some(caller.name()),
+        &ArtifactEvent::Given { id, receiver, gift },
+    )?)
 }

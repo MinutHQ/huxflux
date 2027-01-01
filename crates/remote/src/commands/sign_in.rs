@@ -2,9 +2,8 @@ use huxflux_kernel::Result;
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tunnel::SignedIn;
-use serde_json::json;
 
-use crate::{commands::use_relay::RELAY_SET, remote_model::Relay, remote_store};
+use crate::{remote_events::RemoteEvent, remote_model::Relay, remote_store};
 
 /// Keeps the hub signed in to its relay. `to` is the relay for which the sign-in started.
 /// Returns false if another one was chosen since. Then the new sign-in ends.
@@ -19,11 +18,10 @@ pub fn sign_in(tx: &mut Tx<'_>, caller: Caller, to: &Relay, signed_in: SignedIn)
         remote_store::end_sign_in(tx.connection(), &relay.url, &before.refresh, tx.now())?;
     }
     remote_store::save_relay(tx.connection(), Some(&relay))?;
-    tx.publish(NewEvent {
-        topic: "remote".into(),
-        kind: RELAY_SET,
-        actor: Some(caller.name()),
-        data: json!({ "relay": relay.url }),
-    })?;
+    tx.publish(NewEvent::new(
+        "remote",
+        Some(caller.name()),
+        &RemoteEvent::RelaySet { relay: Some(relay.url.to_string()) },
+    )?)?;
     Ok(true)
 }

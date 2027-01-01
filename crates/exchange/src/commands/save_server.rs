@@ -4,8 +4,8 @@ use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::turn_tools;
 
 use crate::{
-    exchange_credentials::Credentials, exchange_model::Server, exchange_store as store,
-    exchange_tools::PUSH_ARTIFACT,
+    exchange_credentials::Credentials, exchange_events::ExchangeEvent, exchange_model::Server,
+    exchange_store as store, exchange_tools::PUSH_ARTIFACT,
 };
 
 /// The token is checked already. The same person on the same server again only gets the new token.
@@ -19,11 +19,10 @@ pub(crate) fn save_server(
     let id = store::save_server(tx.connection(), &new, credentials)?;
     // Until now, no agent has heard that there are other servers.
     turn_tools(tx, &[PUSH_ARTIFACT], true)?;
-    tx.publish(NewEvent {
-        topic: format!("artifact-server:{id}"),
-        kind: "artifact_server.connected",
-        actor: Some(caller.name()),
-        data: serde_json::to_value(&Server { id, ..new })?,
-    })?;
+    tx.publish(NewEvent::new(
+        format!("artifact-server:{id}"),
+        Some(caller.name()),
+        &ExchangeEvent::Connected(Server { id, ..new }),
+    )?)?;
     Ok(id)
 }

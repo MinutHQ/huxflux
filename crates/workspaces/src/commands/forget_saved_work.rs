@@ -2,9 +2,8 @@ use huxflux_files::stop_using;
 use huxflux_kernel::{Result, WorkspaceId};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
-use crate::{commands::keep_saved_work::user_of, workspaces_saved_store};
+use crate::{commands::keep_saved_work::user_of, workspaces_events::WorkspaceEvent, workspaces_saved_store};
 
 /// The user doesn't need this copy of unfinished work any more. Succeeds if it is gone already.
 pub fn delete_saved_work(tx: &mut Tx<'_>, caller: Caller, id: i64) -> Result<()> {
@@ -42,6 +41,6 @@ fn forget(tx: &mut Tx<'_>, actor: Option<String>, workspace: WorkspaceId, id: i6
     }
     workspaces_saved_store::remove(tx.connection(), id)?;
     stop_using(tx, &user_of(id))?;
-    let (topic, data) = (format!("workspace:{workspace}"), json!({ "id": id }));
-    tx.publish(NewEvent { topic, kind: "workspace.saved_removed", actor, data })
+    let topic = format!("workspace:{workspace}");
+    tx.publish(NewEvent::new(topic, actor, &WorkspaceEvent::SavedRemoved { id })?)
 }

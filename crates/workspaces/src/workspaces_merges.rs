@@ -6,7 +6,7 @@ use huxflux_store::{NewEvent, Tx};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{workspaces_lines_store, workspaces_store};
+use crate::{workspaces_events::WorkspaceEvent, workspaces_lines_store, workspaces_store};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct NewMerge {
@@ -83,12 +83,11 @@ pub(crate) fn merge_ended(tx: &mut Tx<'_>, merge: Merge, event: &RunnerEvent) ->
 }
 
 pub(crate) fn publish(tx: &mut Tx<'_>, merge: &Merge, actor: Option<String>) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("workspace:{}", merge.workspace),
-        kind: "workspace.merge_changed",
+    tx.publish(NewEvent::new(
+        format!("workspace:{}", merge.workspace),
         actor,
-        data: serde_json::to_value(merge)?,
-    })
+        &WorkspaceEvent::MergeChanged(merge.clone()),
+    )?)
 }
 
 pub(crate) fn check_line(line: &str) -> Result<String> {

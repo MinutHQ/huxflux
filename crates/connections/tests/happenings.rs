@@ -9,7 +9,7 @@ use huxflux_files::{Who, save_file};
 use huxflux_kernel::{AgentId, ArtifactId, PullId};
 use huxflux_policy::{Caller, Subject};
 use huxflux_pulls::{Check, CheckState, Details, Merge, Mergeable, PullState, Summary};
-use huxflux_store::{NewEvent, Replay, Tx};
+use huxflux_store::{NewEvent, Tx};
 use rusqlite::params;
 use serde_json::{Value, json};
 
@@ -18,12 +18,9 @@ const URL: &str = "https://code.example.com/a/b/pull/7";
 /// What the outside agent has heard, apart from how its requests stand.
 async fn heard(world: &World) -> Vec<(String, Value)> {
     world.catch_up().await;
-    let Replay::Events(events) = world.hub.store.events_after(0, 10_000).await.unwrap() else { panic!() };
-    let topic = format!("connection:{}", world.me);
     let about_others = ["message.", "pull_request.", "artifact."];
     let is_it = |kind: &str| about_others.iter().any(|start| kind.starts_with(start));
-    let events = events.into_iter().filter(|event| event.topic == topic && is_it(&event.kind));
-    events.map(|event| (event.kind, event.data)).collect()
+    world.told().await.into_iter().filter(|(name, _)| is_it(name)).collect()
 }
 
 async fn kinds(world: &World) -> Vec<String> {
@@ -58,7 +55,7 @@ fn details(state: PullState, commit: &str, checks: &[CheckState]) -> Details {
 }
 
 fn say(tx: &mut Tx<'_>, pull: PullId, kind: &'static str, data: Value) -> huxflux_kernel::Result<()> {
-    tx.publish(NewEvent { topic: format!("pull:{pull}"), kind, actor: None, data })
+    tx.publish(NewEvent { topic: format!("pull:{pull}"), kind: kind.into(), actor: None, data })
 }
 
 /// As the hub saves it once the code host has answered.

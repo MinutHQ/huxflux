@@ -14,7 +14,7 @@ use huxflux_store::{NewEvent, Tx};
 /// Stands for the features that go on after a merge.
 fn note(tx: &mut Tx<'_>, agent: AgentId, commits: &[String]) -> Result<()> {
     let (topic, data) = (format!("agent:{agent}"), serde_json::json!(commits));
-    tx.publish(NewEvent { topic, kind: "test.all_merged", actor: None, data })
+    tx.publish(NewEvent { topic, kind: "test.all_merged".into(), actor: None, data })
 }
 
 fn hosts(world: &World) -> CodeHosts {

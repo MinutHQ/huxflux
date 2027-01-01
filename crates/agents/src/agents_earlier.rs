@@ -1,6 +1,7 @@
 //! A conversation that did not happen in this hub, such as one from an earlier version of this program.
 
 use huxflux_kernel::{AgentId, EntryId, MachineId, RepositoryId, Result, TurnId};
+use huxflux_protocol::ItemKind;
 use huxflux_store::Tx;
 use serde_json::{Value, json};
 
@@ -112,7 +113,7 @@ fn save_message(
         Some(message.sent_at_ms),
         (agent, turn),
         id,
-        "message",
+        ItemKind::Message.as_str(),
         None,
     )
     .map(drop)

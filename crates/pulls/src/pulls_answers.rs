@@ -4,10 +4,10 @@ use huxflux_agents::{agent_in, is_active, tell_agent};
 use huxflux_kernel::{AgentId, PullId, Result};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_workspaces::work_in;
-use serde_json::json;
 
 use crate::{
     pulls_code_hosts::PullAddress,
+    pulls_events::PullEvent,
     pulls_host::{Changes, CheckState, Description, Details, FoundRepository, Summary},
     pulls_match::{Published, waiting_since, worked_on_since},
     pulls_merged::{AfterMerge, settle},
@@ -133,7 +133,7 @@ fn add_links(tx: &mut Tx<'_>, pull: &PullRecord, found: &[(AgentId, i64)]) -> Re
     for (agent, since_ms) in found {
         if pulls_store::add_found_link(tx.connection(), pull.id, *agent, *since_ms)? {
             is_new = true;
-            publish_link(tx, pull.id, *agent, "pull.linked", None)?;
+            publish_link(tx, pull.id, &PullEvent::Linked { agent: *agent }, None)?;
         }
     }
     Ok(is_new)
@@ -260,16 +260,15 @@ pub(crate) fn publish_by(tx: &mut Tx<'_>, pull: PullRecord, actor: Option<String
     let topic = format!("pull:{}", pull.id);
     // As saved, because closed ones are read without their details.
     let pull = pulls_store::pull(tx.connection(), pull.id)?.unwrap_or(pull);
-    let data = serde_json::to_value(view(tx.connection(), pull)?.pull)?;
-    tx.publish(NewEvent { topic, kind: "pull.changed", actor, data })
+    let pull = view(tx.connection(), pull)?.pull;
+    tx.publish(NewEvent::new(topic, actor, &PullEvent::Changed(Box::new(pull)))?)
 }
 
 pub(crate) fn publish_link(
     tx: &mut Tx<'_>,
     pull: PullId,
-    agent: AgentId,
-    kind: &'static str,
+    happened: &PullEvent,
     actor: Option<String>,
 ) -> Result<()> {
-    tx.publish(NewEvent { topic: format!("pull:{pull}"), kind, actor, data: json!({ "agent": agent }) })
+    tx.publish(NewEvent::new(format!("pull:{pull}"), actor, happened)?)
 }

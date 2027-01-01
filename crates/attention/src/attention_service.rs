@@ -12,6 +12,7 @@ use tokio::sync::broadcast::{
 use tokio_util::sync::CancellationToken;
 
 use crate::{
+    attention_events::AttentionEvent,
     attention_model::{Need, change},
     attention_queries::needs,
 };
@@ -81,8 +82,15 @@ impl AttentionService {
     async fn compare(&self, before: Option<&[Need]>) -> Result<Vec<Need>> {
         let now = self.store.read(needs).await?;
         if let Some(change) = change(before, &now) {
-            let data = serde_json::to_value(change)?;
-            let event = NewEvent { topic: "needs-you".into(), kind: CHANGED, actor: None, data };
+            let event = NewEvent::new(
+                "needs-you",
+                None,
+                &AttentionEvent::Changed {
+                    added: change.added,
+                    removed: change.removed,
+                    count: change.count,
+                },
+            )?;
             self.store.write(move |tx| tx.publish(event)).await?;
         }
         Ok(now)

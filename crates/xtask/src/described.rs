@@ -15,7 +15,29 @@ pub(crate) fn check(root: &Path) -> anyhow::Result<Vec<String>> {
         }
         Ok(())
     })?;
-    Ok(twins(&files))
+    Ok(twins(&files).into_iter().chain(unknown_events(&files)).collect())
+}
+
+/// Where the hub lists the events of all features.
+const EVENTS: &str = "crates/hub/src/hub_described.rs";
+
+/// An app can't know of events whose type isn't in the description.
+fn unknown_events(files: &[(String, String)]) -> Vec<String> {
+    let all = files.iter().find(|(path, _)| path == EVENTS).map_or("", |(_, text)| text);
+    let mut problems = Vec::new();
+    for (path, text) in files {
+        let text = text.split("#[cfg(test)]").next().unwrap_or_default();
+        let is_made_up = ["crates/store/", "crates/testkit/"].iter().any(|one| path.starts_with(one));
+        if text.contains("NewEvent { ") && !is_made_up {
+            problems.push(format!("{path}: make events with `NewEvent::new`, so that they are described"));
+        }
+        for name in text.lines().filter_map(|line| line.strip_prefix("impl Happened for ")).map(first_word) {
+            if !all.contains(&format!("add_events::<{name}>")) {
+                problems.push(format!("{path}: add `{name}` to {EVENTS}"));
+            }
+        }
+    }
+    problems
 }
 
 fn twins(files: &[(String, String)]) -> Vec<String> {
@@ -82,6 +104,17 @@ mod tests {
         assert_eq!(found(ONE), 1);
         assert_eq!(found("#[derive(\n    ToSchema,\n)]\n#[serde(untagged)]\nenum Reading {"), 1);
         assert_eq!(found("#[derive(ToSchema)]\n#[schema(as = Reading)]\nstruct Other;"), 1);
+    }
+
+    #[test]
+    fn events_without_a_description_are_found() {
+        let found = |all: &str, text: &str| {
+            unknown_events(&[(EVENTS.into(), all.into()), ("a.rs".into(), text.into())]).len()
+        };
+        assert_eq!(found("", "impl Happened for TaskEvent {}"), 1);
+        assert_eq!(found("events.add_events::<TaskEvent>();", "impl Happened for TaskEvent {}"), 0);
+        assert_eq!(found("", "tx.publish(NewEvent { topic })"), 1);
+        assert_eq!(found("", "#[cfg(test)]\nmod tests { NewEvent { topic } }"), 0);
     }
 
     #[test]

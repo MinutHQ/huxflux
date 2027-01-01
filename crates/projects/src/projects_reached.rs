@@ -8,6 +8,7 @@ use huxflux_tasks::{Filter, has_finished_work, tasks};
 use rusqlite::Connection;
 
 use crate::{
+    projects_events::ProjectEvent,
     projects_flow::publish,
     projects_model::{ProjectRecord, ProjectState},
     projects_store,
@@ -58,7 +59,7 @@ fn save(tx: &mut Tx<'_>, project: &ProjectRecord, reached: Option<Reached>) -> R
     }
     let project = ProjectRecord { reached, ..project.clone() };
     projects_store::save_project(tx.connection(), &project)?;
-    publish(tx, None, &project, "project.changed")
+    publish(tx, None, &project, ProjectEvent::Changed)
 }
 
 fn look(connection: &Connection, project: &ProjectRecord) -> Result<Now> {

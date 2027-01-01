@@ -1,5 +1,6 @@
 //! Projects: a goal, its limits, its leader and how finished work comes together.
 
+mod projects_events;
 mod commands {
     pub(crate) mod answer_proposal;
     pub(crate) mod change_project;
@@ -34,6 +35,7 @@ pub use commands::{
     start_project::start_project,
 };
 pub use projects_attention::Attention;
+pub use projects_events::ProjectEvent;
 pub use projects_http::routes;
 pub use projects_merging::may_start;
 pub use projects_model::{

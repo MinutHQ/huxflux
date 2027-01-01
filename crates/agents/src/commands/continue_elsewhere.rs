@@ -5,8 +5,8 @@ use huxflux_store::{NewEvent, Tx};
 use huxflux_workspaces::{WorkspaceState, begin_workspace, workspace};
 
 use crate::{
-    agents_copies::let_read, agents_flow::go_on, agents_model::agent_not_found, agents_moving::move_to,
-    agents_store, agents_versions_flow::check_not_moving,
+    agents_copies::let_read, agents_events::AgentEvent, agents_flow::go_on, agents_model::agent_not_found,
+    agents_moving::move_to, agents_store, agents_versions_flow::check_not_moving,
 };
 
 /// For an agent whose machine or workspace is gone. It gets a new workspace on a machine that can get its repository,
@@ -33,11 +33,10 @@ pub fn continue_elsewhere(tx: &mut Tx<'_>, caller: Caller, id: AgentId, machine:
     let_read(tx, id, machine)?;
     // At once, because the user wants to see whether it works.
     begin_workspace(tx, agent.workspace)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{id}"),
-        kind: "agent.moved",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "workspace": agent.workspace, "machine": machine }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{id}"),
+        Some(caller.name()),
+        &AgentEvent::Moved { workspace: agent.workspace, repository: None, machine: Some(machine) },
+    )?)?;
     go_on(tx, id)
 }

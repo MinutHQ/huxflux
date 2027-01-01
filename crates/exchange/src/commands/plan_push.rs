@@ -3,9 +3,9 @@ use huxflux_commonartifacts::Description;
 use huxflux_kernel::{ArtifactId, Error, Result, Token};
 use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, authorize};
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
 use crate::{
+    exchange_events::ExchangeEvent,
     exchange_model::{NewHome, no_home, server_not_found},
     exchange_pushes_model::Push,
     exchange_pushes_store as pushes,
@@ -85,12 +85,11 @@ pub(crate) fn plan_push(
     let due_at_ms = agent.map(|_| tx.now().as_millisecond());
     pushes::add(tx.connection(), &new, due_at_ms)?;
     if agent.is_some() {
-        tx.publish(NewEvent {
-            topic: format!("artifact:{id}"),
-            kind: PUSH_PLANNED,
-            actor: Some(caller.name()),
-            data: json!({ "id": id, "server": server, "version": version }),
-        })?;
+        tx.publish(NewEvent::new(
+            format!("artifact:{id}"),
+            Some(caller.name()),
+            &ExchangeEvent::PushPlanned { id, server, version },
+        )?)?;
     }
     Ok(Attempted::Done(new))
 }

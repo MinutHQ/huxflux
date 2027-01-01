@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    workspaces_events::WorkspaceEvent,
     workspaces_setup::{SetupScript, checked},
     workspaces_setup_store, workspaces_store,
 };
@@ -20,10 +21,9 @@ pub fn set_setup_script(
         return Err(Error::not_found("repository_not_found", "There is no such repository."));
     }
     workspaces_setup_store::save_script(tx.connection(), repository, script.as_ref())?;
-    tx.publish(NewEvent {
-        topic: format!("repository:{repository}"),
-        kind: "repository.setup_script_changed",
-        actor: Some(caller.name()),
-        data: serde_json::to_value(script)?,
-    })
+    tx.publish(NewEvent::new(
+        format!("repository:{repository}"),
+        Some(caller.name()),
+        &WorkspaceEvent::SetupScriptChanged(script),
+    )?)
 }

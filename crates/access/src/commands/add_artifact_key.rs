@@ -6,6 +6,7 @@ use crate::{
     access_artifact_keys_model::{ArtifactKey, KeyContent},
     access_artifact_keys_queries::KIND,
     access_artifact_keys_store as store,
+    access_events::AccessEvent,
 };
 
 /// Returns the key too. Only its hash is saved, so it can't be shown again.
@@ -18,11 +19,10 @@ pub fn add_artifact_key(tx: &mut Tx<'_>, caller: Caller, new: KeyContent) -> Res
     let one = ArtifactKey { id, name, reach, can, created_at_ms, last_used_at_ms: None };
     let token = Token::generate(KIND)?;
     store::add(tx.connection(), &one, &token.hash())?;
-    tx.publish(NewEvent {
-        topic: format!("artifact-key:{id}"),
-        kind: "artifact_key.added",
-        actor: Some(caller.name()),
-        data: serde_json::to_value(&one)?,
-    })?;
+    tx.publish(NewEvent::new(
+        format!("artifact-key:{id}"),
+        Some(caller.name()),
+        &AccessEvent::ArtifactKeyAdded(one),
+    )?)?;
     Ok((id, token.reveal().to_owned()))
 }

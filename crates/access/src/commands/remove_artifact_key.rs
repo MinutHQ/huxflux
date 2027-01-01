@@ -2,7 +2,10 @@ use huxflux_kernel::{ArtifactKeyId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
-use crate::{access_artifact_keys_store as store, commands::change_artifact_key::key_not_found};
+use crate::{
+    access_artifact_keys_store as store, access_events::AccessEvent,
+    commands::change_artifact_key::key_not_found,
+};
 
 pub(crate) const ARTIFACT_KEY_REMOVED: &str = "artifact_key.removed";
 
@@ -12,10 +15,9 @@ pub fn remove_artifact_key(tx: &mut Tx<'_>, caller: Caller, id: ArtifactKeyId) -
     if !store::remove(tx.connection(), id)? {
         return Err(key_not_found());
     }
-    tx.publish(NewEvent {
-        topic: format!("artifact-key:{id}"),
-        kind: ARTIFACT_KEY_REMOVED,
-        actor: Some(caller.name()),
-        data: serde_json::json!({}),
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact-key:{id}"),
+        Some(caller.name()),
+        &AccessEvent::ArtifactKeyRemoved {},
+    )?)
 }

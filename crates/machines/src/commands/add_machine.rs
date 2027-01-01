@@ -3,7 +3,7 @@ use huxflux_kernel::{Error, MachineId, Result, Token, check_name};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
-use crate::machines_store;
+use crate::{machines_events::MachineEvent, machines_store};
 
 /// A new machine elsewhere first has to download what it starts from.
 const CODE_LIFETIME_MS: i64 = 30 * 60 * 1000;
@@ -15,12 +15,11 @@ pub fn add_machine(tx: &mut Tx<'_>, caller: Caller, name: &str) -> Result<Machin
     let (id, name) = (MachineId::generate(), check_name(name)?);
     let unknown = Token::from(new_token(Device::Machine)?);
     machines_store::add_machine(tx.connection(), id, name, &unknown.hash(), tx.now())?;
-    tx.publish(NewEvent {
-        topic: format!("machine:{id}"),
-        kind: "machine.paired",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "name": name }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("machine:{id}"),
+        Some(caller.name()),
+        &MachineEvent::Paired { name: name.into() },
+    )?)?;
     Ok(id)
 }
 

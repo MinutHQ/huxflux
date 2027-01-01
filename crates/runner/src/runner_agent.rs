@@ -273,7 +273,7 @@ impl Agent {
         let write = match output {
             Output::Text { id, text } => Write::Text(TurnText { turn, id, text }),
             Output::Entry { id, kind, content } => {
-                let data = serde_json::to_value(TurnEntry { turn, id, kind: kind.into(), content })?;
+                let data = serde_json::to_value(TurnEntry { turn, id, kind: kind.as_str().into(), content })?;
                 Write::Event { kind: TURN_ENTRY, data }
             }
             Output::Added { command } => {

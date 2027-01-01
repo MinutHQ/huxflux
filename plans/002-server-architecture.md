@@ -116,6 +116,7 @@ Rules that keep the split useful:
 | Commands, queries, types and events may be public. The store, SQL and table names may not. | `cargo xtask` for the store, review for the rest |
 | Name a product, such as Git, only in its adapter and in the runner's list of built-in systems. Tests may. | `cargo xtask` |
 | Don't pass on another feature's items with `pub use`. Import them from their owner. | `cargo xtask` |
+| Every event is a variant of its feature's `…Event` enum, and the hub lists that enum for the description of the API. So apps know what comes. | `cargo xtask` |
 | No `use something::*` | Clippy |
 | IDs come from `kernel` and public message types from `protocol`, so two features can share them without depending on each other | Review |
 

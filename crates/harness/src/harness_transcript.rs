@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use huxflux_kernel::{CommandId, EntryId, Error, RequestId};
-use huxflux_protocol::{LimitPool, TokenUse};
+use huxflux_protocol::{ItemKind, LimitPool, TokenUse};
 use serde_json::{Map, Value, json};
 
 use crate::harness_usage::{Context, TOKEN_USAGE, context, tokens};
@@ -11,9 +11,7 @@ use crate::harness_usage::{Context, TOKEN_USAGE, context, tokens};
 #[derive(Debug)]
 pub enum Output {
     /// An item for the transcript. An item with a known ID replaces that one.
-    ///
-    /// The kinds are `text`, `thinking`, `tool_call`, `plan`, `notice` and `content`, such as an image.
-    Entry { id: EntryId, kind: &'static str, content: Value },
+    Entry { id: EntryId, kind: ItemKind, content: Value },
     /// More text at the end of a `text` or `thinking` item.
     Text { id: EntryId, text: String },
     /// A `permission` to give or a `form` to fill in. The agent waits for `Session::answer`.
@@ -62,7 +60,7 @@ pub(crate) struct Transcript {
 #[derive(Debug)]
 struct OpenText {
     id: EntryId,
-    kind: &'static str,
+    kind: ItemKind,
     /// Two messages in a row can only be told apart by this.
     message: Option<String>,
 }
@@ -89,16 +87,16 @@ impl Transcript {
             self.cursor = None;
         }
         match kind.as_str() {
-            "agent_message_chunk" => self.chunk("text", &mut update),
-            "agent_thought_chunk" => self.chunk("thinking", &mut update),
+            "agent_message_chunk" => self.chunk(ItemKind::Text, &mut update),
+            "agent_thought_chunk" => self.chunk(ItemKind::Thinking, &mut update),
             "tool_call" | "tool_call_update" => self.tool_call(update),
             "plan" => {
                 let id = *self.plan.get_or_insert_with(EntryId::generate);
-                Some(Output::Entry { id, kind: "plan", content: update })
+                Some(Output::Entry { id, kind: ItemKind::Plan, content: update })
             }
             "notice" => {
                 self.text = None;
-                Some(Output::Entry { id: EntryId::generate(), kind: "notice", content: update })
+                Some(Output::Entry { id: EntryId::generate(), kind: ItemKind::Notice, content: update })
             }
             "usage_update" => context(&update).map(Output::Context),
             TOKEN_USAGE => tokens(update.get("usage")?).map(Output::Tokens),
@@ -110,12 +108,12 @@ impl Transcript {
         }
     }
 
-    fn chunk(&mut self, kind: &'static str, update: &mut Value) -> Option<Output> {
+    fn chunk(&mut self, kind: ItemKind, update: &mut Value) -> Option<Output> {
         let message = update.get("messageId").and_then(Value::as_str).map(ToOwned::to_owned);
         let content = update.get_mut("content")?.take();
         let Some(text) = content.get("text").and_then(Value::as_str) else {
             self.text = None;
-            return Some(Output::Entry { id: EntryId::generate(), kind: "content", content });
+            return Some(Output::Entry { id: EntryId::generate(), kind: ItemKind::Content, content });
         };
         if let Some(open) = &self.text
             && open.kind == kind
@@ -137,7 +135,7 @@ impl Transcript {
             (EntryId::generate(), Map::new())
         });
         known.extend(update.into_iter().filter(|(_, value)| !value.is_null()));
-        Some(Output::Entry { id: *id, kind: "tool_call", content: Value::Object(known.clone()) })
+        Some(Output::Entry { id: *id, kind: ItemKind::ToolCall, content: Value::Object(known.clone()) })
     }
 
     pub(crate) fn message_added(&mut self) {
@@ -154,9 +152,9 @@ impl Transcript {
 mod tests {
     use super::*;
 
-    fn play(updates: impl IntoIterator<Item = Value>) -> Vec<(EntryId, &'static str, Value)> {
+    fn play(updates: impl IntoIterator<Item = Value>) -> Vec<(EntryId, ItemKind, Value)> {
         let mut transcript = Transcript::default();
-        let mut entries: Vec<(EntryId, &'static str, Value)> = Vec::new();
+        let mut entries: Vec<(EntryId, ItemKind, Value)> = Vec::new();
         for output in updates.into_iter().filter_map(|update| transcript.read(update)) {
             match output {
                 Output::Entry { id, kind, content } => match entries.iter_mut().find(|known| known.0 == id) {
@@ -193,11 +191,11 @@ mod tests {
         let shown: Vec<_> =
             entries.iter().map(|(_, kind, content)| (*kind, content["text"].as_str())).collect();
         let expected = [
-            ("thinking", Some("Hmm.")),
-            ("text", Some("I will look.")),
-            ("tool_call", None),
-            ("text", Some("Done.")),
-            ("text", Some("Bye.")),
+            (ItemKind::Thinking, Some("Hmm.")),
+            (ItemKind::Text, Some("I will look.")),
+            (ItemKind::ToolCall, None),
+            (ItemKind::Text, Some("Done.")),
+            (ItemKind::Text, Some("Bye.")),
         ];
         assert_eq!(shown, expected);
     }
@@ -259,6 +257,9 @@ mod tests {
             json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "image", "data": "x" } });
         let entries =
             play([chunk("agent_message_chunk", None, "a"), image, chunk("agent_message_chunk", None, "b")]);
-        assert_eq!(entries.iter().map(|entry| entry.1).collect::<Vec<_>>(), ["text", "content", "text"]);
+        assert_eq!(
+            entries.iter().map(|entry| entry.1).collect::<Vec<_>>(),
+            [ItemKind::Text, ItemKind::Content, ItemKind::Text]
+        );
     }
 }

@@ -3,9 +3,9 @@ use huxflux_artifacts::set_home_rights;
 use huxflux_commonartifacts::Rights;
 use huxflux_kernel::Result;
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
 use crate::{
+    exchange_events::ExchangeEvent,
     exchange_model::Link,
     exchange_pushes_model::{Push, wait_ms},
     exchange_pushes_store as pushes, exchange_store as store,
@@ -38,12 +38,11 @@ pub(crate) fn finish_push(tx: &mut Tx<'_>, push: &Push, result: Pushed) -> Resul
                     set => set?,
                 }
             }
-            tx.publish(NewEvent {
-                topic: topic.clone(),
-                kind: "artifact.pushed",
-                actor: Some(push.agent.map_or_else(|| "user".into(), |agent| agent.to_string())),
-                data: json!({ "id": push.artifact, "server": push.server, "version": push.version }),
-            })?;
+            tx.publish(NewEvent::new(
+                topic.clone(),
+                Some(push.agent.map_or_else(|| "user".into(), |agent| agent.to_string())),
+                &ExchangeEvent::Pushed { id: push.artifact, server: push.server, version: push.version },
+            )?)?;
             format!("Version {} of your artifact has arrived on the other server.", push.version)
         }
         Pushed::NotYet => {

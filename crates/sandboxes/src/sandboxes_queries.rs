@@ -5,6 +5,7 @@ use huxflux_store::{NewEvent, Tx};
 use rusqlite::Connection;
 
 use crate::{
+    sandboxes_events::SandboxEvent,
     sandboxes_kind::{Blueprint, Kinds, SandboxKind},
     sandboxes_model::{Sandbox, Stage, Unknown},
     sandboxes_store, sandboxes_unknown_store,
@@ -92,7 +93,12 @@ pub(crate) fn blueprint(
 }
 
 /// Saves it and tells everyone who follows.
-pub(crate) fn save(tx: &mut Tx<'_>, kind: &'static str, actor: Option<String>, one: &Sandbox) -> Result<()> {
+pub(crate) fn save(
+    tx: &mut Tx<'_>,
+    happened: fn(Sandbox) -> SandboxEvent,
+    actor: Option<String>,
+    one: &Sandbox,
+) -> Result<()> {
     sandboxes_store::save(tx.connection(), one)?;
-    tx.publish(NewEvent { topic: crate::TOPIC.into(), kind, actor, data: serde_json::to_value(one)? })
+    tx.publish(NewEvent::new(crate::TOPIC, actor, &happened(one.clone()))?)
 }

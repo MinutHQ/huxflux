@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    workspaces_events::WorkspaceEvent,
     workspaces_model::{Repository, check_url},
     workspaces_store,
 };
@@ -24,11 +25,10 @@ pub fn add_repository(
     }
     let repository = Repository { id: RepositoryId::generate(), name, url };
     workspaces_store::add_repository(tx.connection(), &repository)?;
-    tx.publish(NewEvent {
-        topic: format!("repository:{}", repository.id),
-        kind: "repository.added",
-        actor: Some(caller.name()),
-        data: serde_json::to_value(&repository)?,
-    })?;
+    tx.publish(NewEvent::new(
+        format!("repository:{}", repository.id),
+        Some(caller.name()),
+        &WorkspaceEvent::RepositoryAdded(repository.clone()),
+    )?)?;
     Ok(repository.id)
 }

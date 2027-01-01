@@ -6,7 +6,7 @@ use huxflux_kernel::{AgentId, EntryId, Error, Result, TurnId};
 use huxflux_machines::send_command;
 use huxflux_profiles::note_turn;
 use huxflux_protocol::{
-    Failure, Input, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn, TurnEntry,
+    Failure, Input, ItemKind, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn, TurnEntry,
 };
 use huxflux_sandboxes::check_fits;
 use huxflux_store::{NewEvent, Tx, current_seq};
@@ -18,7 +18,9 @@ use huxflux_workspaces::{
 use crate::{
     agents_access::reach,
     agents_commands::too_early,
-    agents_entry_store, agents_harness_store,
+    agents_entry_store,
+    agents_events::AgentEvent,
+    agents_harness_store,
     agents_limits::is_held,
     agents_model::{AgentRecord, Delivery, Entry, Message, MessageState, Turn, agent_not_found},
     agents_naming_flow::{first_message, name_line, turn_ended},
@@ -42,12 +44,11 @@ pub(crate) fn add_message(
     key: Option<&str>,
 ) -> Result<()> {
     agents_store::add_message(tx.connection(), message, key)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", agent.id),
-        kind: "message.sent",
+    tx.publish(NewEvent::new(
+        format!("agent:{}", agent.id),
         actor,
-        data: serde_json::to_value(message)?,
-    })?;
+        &AgentEvent::MessageSent(message.clone()),
+    )?)?;
     first_message(tx, agent, message)?;
     // Agents don't look for commands in what comes into a turn.
     if delivery == Delivery::ThisTurn && !message.command {
@@ -206,7 +207,8 @@ fn forget_session(tx: &Tx<'_>, turn: &Turn) -> Result<()> {
 
 fn tell_user(tx: &mut Tx<'_>, turn: &Turn, text: &str) -> Result<()> {
     let content = serde_json::json!({ "text": text });
-    let entry = TurnEntry { turn: turn.id, id: EntryId::generate(), kind: "notice".into(), content };
+    let entry =
+        TurnEntry { turn: turn.id, id: EntryId::generate(), kind: ItemKind::Notice.as_str().into(), content };
     let content = Some(&entry.content);
     agents_entry_store::add_entry(
         tx.connection(),
@@ -216,16 +218,11 @@ fn tell_user(tx: &mut Tx<'_>, turn: &Turn, text: &str) -> Result<()> {
         &entry.kind,
         content,
     )?;
-    publish_entry(tx, turn.agent, &entry)
+    publish_entry(tx, turn.agent, entry)
 }
 
-fn publish_entry(tx: &mut Tx<'_>, agent: AgentId, entry: &TurnEntry) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("agent:{agent}"),
-        kind: "entry.added",
-        actor: None,
-        data: serde_json::to_value(entry)?,
-    })
+fn publish_entry(tx: &mut Tx<'_>, agent: AgentId, entry: TurnEntry) -> Result<()> {
+    tx.publish(NewEvent::new(format!("agent:{agent}"), None, &AgentEvent::EntryAdded(entry))?)
 }
 
 fn send_start(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn, folder: String) -> Result<Turn> {
@@ -286,13 +283,13 @@ pub(crate) fn deliver(tx: &mut Tx<'_>, message: &Message, turn: TurnId) -> Resul
         Some(tx.now().as_millisecond()),
         (message.agent, turn),
         message.id,
-        "message",
+        ItemKind::Message.as_str(),
         None,
     )?;
     if let Some(Entry { id, turn, kind, content, .. }) =
         agents_entry_store::entry(tx.connection(), message.id)?
     {
-        publish_entry(tx, message.agent, &TurnEntry { turn, id, kind, content })?;
+        publish_entry(tx, message.agent, TurnEntry { turn, id, kind, content })?;
     }
     set_message_state(tx, message, MessageState::Delivered)
 }
@@ -302,12 +299,11 @@ pub(crate) fn set_message_state(tx: &mut Tx<'_>, message: &Message, state: Messa
     if state == MessageState::Cancelled {
         stop_using(tx, &message.id.to_string())?;
     }
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", message.agent),
-        kind: "message.changed",
-        actor: None,
-        data: serde_json::json!({ "id": message.id, "state": state }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{}", message.agent),
+        None,
+        &AgentEvent::MessageChanged { id: message.id, state },
+    )?)
 }
 
 fn apply(tx: &mut Tx<'_>, turn: &Turn, change: Change, failure: Option<Failure>) -> Result<Turn> {
@@ -378,10 +374,9 @@ fn save_and_publish(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
 }
 
 fn publish(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", turn.agent),
-        kind: "turn.changed",
-        actor: None,
-        data: serde_json::json!({ "id": turn.id, "state": turn.state, "failure": turn.failure }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{}", turn.agent),
+        None,
+        &AgentEvent::TurnChanged { id: turn.id, state: turn.state, failure: turn.failure.clone() },
+    )?)
 }

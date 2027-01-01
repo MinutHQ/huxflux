@@ -1,5 +1,6 @@
 //! Pull requests, reviews and checks, for any code host.
 
+mod pulls_events;
 mod commands {
     pub(crate) mod add_opened;
     pub(crate) mod link_pull;
@@ -34,6 +35,7 @@ pub use commands::{
 pub use pulls_blockers::{Blocker, MergeMethod, MergeOptions, MergeOrder, MergeState, Merging, Requirement};
 pub use pulls_checks::ChecksState;
 pub use pulls_code_hosts::{CodeHosts, PullAddress};
+pub use pulls_events::PullEvent;
 pub use pulls_host::{
     Answer, Author, Changes, Check, CheckState, CodeHost, Comment, Description, Details, FoundRepository,
     HostCapability, HostError, HostErrorKind, Merge, Mergeable, NewPull, PullState, Reason, Request, Review,

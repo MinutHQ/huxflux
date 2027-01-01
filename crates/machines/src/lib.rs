@@ -1,5 +1,6 @@
 //! Runners: pairing, their connection, and the commands and events that travel over it.
 
+mod machines_events;
 mod commands {
     pub(crate) mod add_machine;
     pub(crate) mod connect;
@@ -32,6 +33,7 @@ pub use commands::{
     withdraw_command::withdraw_command,
 };
 pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};
+pub use machines_events::MachineEvent;
 pub use machines_http::{open_routes, routes, runner_routes};
 pub use machines_live::Live;
 pub use machines_model::Machine;

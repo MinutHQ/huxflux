@@ -1,5 +1,6 @@
 //! Installs plugins and runs them as programs of their own, which talk to the hub over their input and output.
 
+mod plugins_events;
 mod commands {
     pub(crate) mod add_plugin;
     pub(crate) mod approve_plugin;
@@ -30,6 +31,7 @@ pub use commands::{
 pub use plugins_check::{Check, check_plugin};
 pub use plugins_code_host::{CodeHostEntry, HostAddress};
 pub use plugins_connection::Fault;
+pub use plugins_events::PluginEvent;
 pub use plugins_http::routes;
 pub use plugins_id::PluginId;
 pub use plugins_manifest::{Manifest, Notifications, PROTOCOL, Permissions, SandboxesEntry, Server};

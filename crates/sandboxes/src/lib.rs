@@ -1,5 +1,6 @@
 //! Machines that the hub makes for agents, with only what the user puts into them. How is up to each `SandboxKind`.
 
+mod sandboxes_events;
 mod commands {
     pub(crate) mod create_sandbox;
     pub(crate) mod decide_unknown;
@@ -34,6 +35,7 @@ pub use commands::{
     set_saving::{set_saving, set_saving_for_all},
     wake_sandbox::{note_user, wake_sandbox},
 };
+pub use sandboxes_events::SandboxEvent;
 pub use sandboxes_http::routes;
 pub use sandboxes_kind::{
     Abilities, Blueprint, Door, FILES_LOST, Found, Kinds, SandboxKind, Surroundings, WayHome,

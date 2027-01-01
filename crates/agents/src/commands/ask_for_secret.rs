@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    agents_events::AgentEvent,
     agents_secrets::{Asked, SecretRequest, SecretState},
     agents_secrets_store,
 };
@@ -42,11 +43,10 @@ pub(crate) fn ask_for_secret(tx: &mut Tx<'_>, caller: Caller, asked: Asked) -> R
         asked_at_ms: tx.now().as_millisecond(),
     };
     agents_secrets_store::add(tx.connection(), &request)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", request.agent),
-        kind: "secret.asked",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "id": request.id }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{}", request.agent),
+        Some(caller.name()),
+        &AgentEvent::SecretAsked { id: request.id },
+    )?)?;
     Ok(request.id)
 }

@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    tasks_events::TaskEvent,
     tasks_flow::{find, who},
     tasks_store,
 };
@@ -18,10 +19,5 @@ pub fn order_task(tx: &mut Tx<'_>, caller: Caller, id: TaskId, before: Option<Ta
         return Ok(());
     }
     tasks_store::move_before(tx.connection(), id, before)?;
-    tx.publish(NewEvent {
-        topic: format!("task:{id}"),
-        kind: "task.moved",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "id": id, "before": before }),
-    })
+    tx.publish(NewEvent::new(format!("task:{id}"), Some(caller.name()), &TaskEvent::Moved { id, before })?)
 }

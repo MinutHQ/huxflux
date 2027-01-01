@@ -2,7 +2,9 @@ use huxflux_kernel::{Error, Result, SandboxId};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
-use crate::{sandboxes_kind::Kinds, sandboxes_model::Sandbox, sandboxes_queries};
+use crate::{
+    sandboxes_events::SandboxEvent, sandboxes_kind::Kinds, sandboxes_model::Sandbox, sandboxes_queries,
+};
 
 /// After how many minutes without any work it is paused. Without a number, never.
 pub fn set_pause(
@@ -20,5 +22,5 @@ pub fn set_pause(
         return Err(Error::conflict("cannot_pause", text));
     }
     let changed = Sandbox { pause_minutes: abilities.pause(minutes)?, ..sandbox };
-    sandboxes_queries::save(tx, "sandbox.checked", Some(caller.name()), &changed)
+    sandboxes_queries::save(tx, SandboxEvent::Checked, Some(caller.name()), &changed)
 }

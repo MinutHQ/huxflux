@@ -17,6 +17,7 @@ use crate::{
     connections_callbacks_store,
     connections_happenings::{is_late, pass_on},
     connections_store,
+    connections_told::TOLD,
 };
 
 /// Events read from the database at once.
@@ -73,9 +74,11 @@ enum News {
 
 impl News {
     fn of(event: &Event) -> Self {
-        if event.kind.starts_with("connection.") || is_late(&event.kind) {
+        if event.kind == TOLD {
+            Self::Never
+        } else if event.kind.starts_with("connection.") || is_late(&event.kind) {
             Self::Always
-        } else if event.kind.starts_with("entry.") || event.topic.starts_with("connection:") {
+        } else if event.kind.starts_with("entry.") {
             Self::Never
         } else {
             Self::WithWork
@@ -170,7 +173,7 @@ mod tests {
             News::of(&Event { seq: 1, at_ms: 0, topic, kind, actor: None, data: Value::Null })
         };
         assert_eq!(news("agent:x", "entry.text"), News::Never);
-        assert_eq!(news("connection:x", "request.changed"), News::Never);
+        assert_eq!(news("connection:x", "connection.told"), News::Never);
         assert_eq!(news("connection:x", "connection.changed"), News::Always);
         assert_eq!(news("agent:x", "turn.changed"), News::WithWork);
         assert_eq!(news("pull:x", "pull.changed"), News::Always, "merged after the work has ended");

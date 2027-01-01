@@ -5,6 +5,7 @@ use huxflux_store::Tx;
 
 use crate::{
     commands::decide_unknown::decide,
+    sandboxes_events::SandboxEvent,
     sandboxes_model::{Fate, Sandbox, Stage},
     sandboxes_queries::save,
     sandboxes_saving::saving,
@@ -22,7 +23,7 @@ pub fn remove_sandbox(tx: &mut Tx<'_>, caller: Caller, id: SandboxId, discard_wo
         return let_go(tx, sandbox);
     }
     let leaving = Sandbox { stage: Stage::Leaving, problem: None, at_risk: None, ..sandbox };
-    save(tx, "sandbox.leaving", Some(caller.name()), &leaving)
+    save(tx, SandboxEvent::Leaving, Some(caller.name()), &leaving)
 }
 
 /// With its machine at once. It stays in the list until the service has deleted what is left of it, because until then
@@ -35,7 +36,7 @@ pub(crate) fn let_go(tx: &mut Tx<'_>, sandbox: Sandbox) -> Result<()> {
     }
     let removed =
         Sandbox { is_wanted: false, stage: Stage::Removed, problem: None, at_risk: None, ..sandbox };
-    save(tx, "sandbox.removing", Some(Caller::User.name()), &removed)
+    save(tx, SandboxEvent::Removing, Some(Caller::User.name()), &removed)
 }
 
 /// Its runner knows another hub, or none, so nothing in it can be saved from here.

@@ -4,6 +4,7 @@ use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    artifacts_events::ArtifactEvent,
     artifacts_model::{Comment, MAX_COMMENTS, NewComment, Origin, Place, version_not_found},
     artifacts_protocol::comment_info,
     artifacts_queries::find,
@@ -57,12 +58,11 @@ fn empty(tx: &Tx<'_>) -> Comment {
 
 fn save(tx: &mut Tx<'_>, id: ArtifactId, comment: &Comment, key: Option<&Key>) -> Result<()> {
     artifacts_store::add_comment(tx.connection(), id, comment, key)?;
-    tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
-        kind: "artifact.commented",
-        actor: comment.by.is_none().then(|| Caller::User.name()),
-        data: serde_json::to_value(comment)?,
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact:{id}"),
+        comment.by.is_none().then(|| Caller::User.name()),
+        &ArtifactEvent::Commented(comment.clone()),
+    )?)
 }
 
 fn from_elsewhere(place: huxflux_commonartifacts::Place) -> Place {

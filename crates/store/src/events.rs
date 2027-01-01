@@ -2,14 +2,35 @@ use huxflux_kernel::{Error, Result};
 use huxflux_protocol::Event;
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// What can happen in one feature: an enum with the name of each event as `type` and its content as `data`.
+///
+/// The hub puts all of them into the description of its API, which the apps are made from.
+pub trait Happened: Serialize {}
+
+/// Only tests write one out. Everything else uses `new`, so that apps know what comes.
 #[derive(Clone, Debug)]
 pub struct NewEvent {
     pub topic: String,
-    pub kind: &'static str,
+    pub kind: String,
     pub actor: Option<String>,
     pub data: Value,
+}
+
+impl NewEvent {
+    pub fn new(topic: impl Into<String>, actor: Option<String>, happened: &impl Happened) -> Result<Self> {
+        let Tagged { kind, data } = serde_json::from_value(serde_json::to_value(happened)?)?;
+        Ok(Self { topic: topic.into(), kind, actor, data })
+    }
+}
+
+#[derive(Deserialize)]
+struct Tagged {
+    #[serde(rename = "type")]
+    kind: String,
+    data: Value,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -28,7 +49,7 @@ pub(crate) fn insert(connection: &Connection, now: Timestamp, new: NewEvent) -> 
         .prepare_cached("INSERT INTO events (at_ms, topic, kind, actor, data) VALUES (?1, ?2, ?3, ?4, ?5)")?
         .insert(params![at_ms, topic, kind, actor, data.to_string()])?;
     let seq = u64::try_from(seq).map_err(Error::internal)?;
-    Ok(Event { seq, at_ms, topic, kind: kind.to_owned(), actor, data })
+    Ok(Event { seq, at_ms, topic, kind, actor, data })
 }
 
 /// The number of the newest event in this snapshot, even if that event has been pruned.

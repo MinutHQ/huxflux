@@ -5,6 +5,7 @@ use huxflux_profiles::limits_of_sandbox;
 use huxflux_store::Tx;
 
 use crate::{
+    sandboxes_events::SandboxEvent,
     sandboxes_kind::Kinds,
     sandboxes_model::{NewSandbox, Sandbox, Stage},
     sandboxes_queries::save,
@@ -41,6 +42,6 @@ pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSa
         at_risk: None,
         saving: SavingChoice::default(),
     };
-    save(tx, "sandbox.created", Some(caller.name()), &one)?;
+    save(tx, SandboxEvent::Created, Some(caller.name()), &one)?;
     Ok(id)
 }

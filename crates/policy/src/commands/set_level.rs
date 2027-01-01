@@ -3,6 +3,7 @@ use huxflux_store::{NewEvent, Tx};
 
 use crate::{
     commands::revoke_grant::end_and_publish,
+    policy_events::PolicyEvent,
     policy_levels::{Action, Level, Scope},
     policy_model::{Caller, Subject},
     policy_queries::level_for,
@@ -43,8 +44,11 @@ pub(crate) fn save(
         Scope::Project(project) => format!("project:{project}"),
         Scope::Agent(agent) => format!("agent:{agent}"),
     };
-    let data = serde_json::json!({ "scope": scope, "action": action, "level": level });
-    tx.publish(NewEvent { topic, kind: "policy.changed", actor: Some(caller.name()), data })?;
+    tx.publish(NewEvent::new(
+        topic,
+        Some(caller.name()),
+        &PolicyEvent::PolicyChanged { scope: scope.to_string(), action, level },
+    )?)?;
     end_grants_without_if_told(tx, caller, action)
 }
 

@@ -255,8 +255,7 @@ pub struct LastTurn {
 pub struct Question {
     pub id: RequestId,
     pub turn: TurnId,
-    /// Its `kind` says what the user sees. A `permission` has a `tool_call` and `choices`, each with an `optionId`, a
-    /// `name` and a `kind` such as `allow_once`. A `form` has a `message` and a JSON Schema for its fields, `schema`.
+    /// One of `KnownQuestion`. Its `kind` says which. Newer hubs can have more.
     pub content: Value,
     pub answer: Option<Value>,
 }
@@ -272,8 +271,7 @@ pub struct Entry {
     pub turn: TurnId,
     /// When it began. Missing for what an earlier version of the hub saved.
     pub at_ms: Option<i64>,
-    /// `message` for a message to the agent, or `copied` where the conversation of another agent ends, or one from
-    /// an earlier version, which has no `from`. Other kinds come from the harness.
+    /// `KnownEntry` has the kinds and what each has as `content`. Ignore those that you don't know.
     pub kind: String,
     pub content: Value,
 }

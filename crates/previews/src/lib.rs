@@ -2,6 +2,7 @@
 
 mod previews_carried;
 mod previews_door;
+mod previews_events;
 mod previews_headers;
 mod previews_http;
 mod previews_links;
@@ -13,6 +14,7 @@ mod previews_service;
 mod previews_state;
 mod previews_upstream;
 
+pub use previews_events::PreviewEvent;
 pub use previews_http::routes;
 pub use previews_model::{NewPreview, OpenedPreview, Preview, PreviewLink, PreviewReach};
 pub use previews_service::PreviewsService;

@@ -7,10 +7,10 @@ use huxflux_machines::send_command;
 use huxflux_protocol::{Change, FOLLOW_CHANGES, Failure, FollowChanges, WorkspaceChanges};
 use huxflux_store::{NewEvent, Tx};
 use serde::Serialize;
-use serde_json::json;
 use utoipa::ToSchema;
 
 use crate::{
+    workspaces_events::WorkspaceEvent,
     workspaces_model::{Workspace, WorkspaceState},
     workspaces_store,
 };
@@ -38,8 +38,10 @@ pub struct Reading {
 }
 
 /// Content of a `workspace.changes` event. Apply it to the list you have.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct News {
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = ChangesNews)]
+pub struct News {
+    /// New ones, and those that changed again.
     files: Vec<Change>,
     /// Paths that are no longer changed.
     gone: Vec<String>,
@@ -67,12 +69,7 @@ pub(crate) fn changes_reported(
         if all { compare(workspaces_store::changes(tx.connection(), id)?, files) } else { (files, gone) };
     workspaces_store::save_changes(tx.connection(), id, &files, &gone, &reading)?;
     let news = News { files, gone, reading };
-    tx.publish(NewEvent {
-        topic: format!("workspace:{id}"),
-        kind: "workspace.changes",
-        actor: None,
-        data: serde_json::to_value(news)?,
-    })
+    tx.publish(NewEvent::new(format!("workspace:{id}"), None, &WorkspaceEvent::Changes(news))?)
 }
 
 /// What clients don't have yet, and what they must remove.
@@ -89,12 +86,7 @@ pub(crate) fn set_shown(tx: &mut Tx<'_>, id: WorkspaceId, shown: bool) -> Result
         return Ok(());
     }
     workspaces_store::save_shown(tx.connection(), id, shown)?;
-    tx.publish(NewEvent {
-        topic: format!("workspace:{id}"),
-        kind: "workspace.shown",
-        actor: None,
-        data: json!({ "shown": shown }),
-    })?;
+    tx.publish(NewEvent::new(format!("workspace:{id}"), None, &WorkspaceEvent::Shown { shown })?)?;
     match workspaces_store::workspace(tx.connection(), id)? {
         Some(workspace) if workspace.state == WorkspaceState::Ready => tell_machine(tx, &workspace, shown),
         // When it gets ready, `prepared` does it.

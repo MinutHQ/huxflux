@@ -5,6 +5,7 @@ use huxflux_store::{NewEvent, Tx};
 use crate::{
     access_connections_model::{OutsideAgent, Rights},
     access_connections_store,
+    access_events::AccessEvent,
 };
 
 /// Returns its key. Only the hash is saved, so it can't be shown again.
@@ -20,11 +21,10 @@ pub fn add_connection(
     let one = OutsideAgent { id, name, rights, created_at_ms: tx.now().as_millisecond() };
     let key = Token::generate("connection")?;
     access_connections_store::add(tx.connection(), &one, &key.hash())?;
-    tx.publish(NewEvent {
-        topic: format!("connection:{id}"),
-        kind: "connection.added",
-        actor: Some(caller.name()),
-        data: serde_json::to_value(&one)?,
-    })?;
+    tx.publish(NewEvent::new(
+        format!("connection:{id}"),
+        Some(caller.name()),
+        &AccessEvent::ConnectionAdded(one),
+    )?)?;
     Ok((id, key.reveal().to_owned()))
 }

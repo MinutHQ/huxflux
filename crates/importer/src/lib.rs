@@ -1,5 +1,6 @@
 //! Moves what matters from the earlier version of Huxflux to this hub. It only reads the earlier one's data.
 
+mod importer_events;
 mod commands {
     pub(crate) mod start_import;
 }
@@ -19,6 +20,7 @@ mod importer_talk;
 mod importer_tasks;
 
 pub use commands::start_import::start_import;
+pub use importer_events::ImportEvent;
 pub use importer_http::{Copies, routes};
 pub use importer_model::{Counts, Import, ImportState, Kind, LeftOut, NewImport, Odd, Preview};
 pub use importer_preview::preview;

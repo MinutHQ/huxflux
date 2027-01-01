@@ -5,7 +5,6 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use huxflux_kernel::{Limit, Result, Service, Used, wait_after};
 use huxflux_store::{NewEvent, Store, Tx};
 use rusqlite::Connection;
-use serde_json::json;
 use tokio::{
     sync::broadcast::{Receiver, error::RecvError},
     task::{AbortHandle, JoinSet},
@@ -16,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     pulls_answers::{changed, detailed, found_repository, next_time, publish},
     pulls_code_hosts::CodeHosts,
+    pulls_events::PullEvent,
     pulls_host::{
         Answer, Changes, CodeHost, Description, Details, FoundRepository, HostError, HostErrorKind, Request,
     },
@@ -323,9 +323,12 @@ fn set_account(
     }
     let account = pulls_store::Account { wait_until_ms, failures, problem };
     pulls_store::save_account(tx.connection(), host, &account)?;
-    let waits = Some(wait_until_ms).filter(|until| *until > 0);
-    let data = json!({ "problem": account.problem, "waits_until_ms": waits });
-    tx.publish(NewEvent { topic: format!("code-host:{host}"), kind: "code_host.changed", actor: None, data })
+    let until = Some(wait_until_ms).filter(|until| *until > 0);
+    tx.publish(NewEvent::new(
+        format!("code-host:{host}"),
+        None,
+        &PullEvent::HostChanged { problem: account.problem, waits_until_ms: until },
+    )?)
 }
 
 /// Runs a queue for each code host.

@@ -7,8 +7,8 @@ use huxflux_store::{NewEvent, Tx};
 use serde_json::Value;
 
 use crate::{
-    agents_callers::is_started_by, agents_connections::check_answer, agents_flow::change_turn,
-    agents_model::agent_not_found, agents_store, agents_turn::Change,
+    agents_callers::is_started_by, agents_connections::check_answer, agents_events::AgentEvent,
+    agents_flow::change_turn, agents_model::agent_not_found, agents_store, agents_turn::Change,
 };
 
 /// The user can answer everything. An outside agent answers for its own workers, and allows something only if it may.
@@ -33,12 +33,11 @@ pub fn answer_question(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: V
     agents_store::save_answer(tx.connection(), id, &answer)?;
     let give = GiveAnswer { turn: turn.id, question: id, answer };
     send_command(tx, agent.machine, ANSWER, serde_json::to_value(give)?)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", agent.id),
-        kind: "question.answered",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "id": id }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{}", agent.id),
+        Some(caller.name()),
+        &AgentEvent::QuestionAnswered { id },
+    )?)?;
     let more_open = !agents_store::open_questions(tx.connection(), turn.id)?.is_empty();
     change_turn(tx, &turn, Change::Answered { more_open }, None)
 }

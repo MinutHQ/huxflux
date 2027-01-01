@@ -15,6 +15,7 @@ use huxflux_tools::{role, save_token};
 use crate::{
     agents_commands::listed,
     agents_entry_store,
+    agents_events::AgentEvent,
     agents_files::{fetched, store_images},
     agents_flow::{change_turn, deliver, start_anew, start_next, workspace_changed},
     agents_harness_store,
@@ -51,7 +52,7 @@ impl Listener for AgentsListener {
         match (event.kind.as_str(), event.command) {
             (COMMAND_DONE | COMMAND_FAILED, Some(command)) => command_ended(tx, machine, command, event),
             (TURN_ENTRY, _) => add_entry(tx, machine, &self.files, event.content()?),
-            (TURN_TEXT, _) => add_text(tx, machine, &event.content()?),
+            (TURN_TEXT, _) => add_text(tx, machine, event.content()?),
             (TURN_WITHDRAWN, _) => withdrawn(tx, machine, &event.content()?),
             (TURN_ASKED, _) => asked(tx, machine, event.content()?),
             (TURN_TOKENS, _) => tokens_used(tx, machine, &event.content()?),
@@ -118,7 +119,7 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
     let turn = active(tx, machine, entry.turn)?;
     store_images(tx, files, &mut entry.content, &entry.id.to_string())?;
     let content = Some(&entry.content);
-    let kind = if agents_entry_store::add_entry(
+    let happened: fn(_) -> _ = if agents_entry_store::add_entry(
         tx.connection(),
         Some(tx.now().as_millisecond()),
         (turn.agent, turn.id),
@@ -126,7 +127,7 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
         &entry.kind,
         content,
     )? {
-        "entry.added"
+        AgentEvent::EntryAdded
     } else if agents_entry_store::replace_entry(
         tx.connection(),
         turn.id,
@@ -134,29 +135,19 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
         &entry.kind,
         &entry.content,
     )? {
-        "entry.changed"
+        AgentEvent::EntryChanged
     } else {
         return Err(duplicate());
     };
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", turn.agent),
-        kind,
-        actor: None,
-        data: serde_json::to_value(entry)?,
-    })
+    tx.publish(NewEvent::new(format!("agent:{}", turn.agent), None, &happened(entry))?)
 }
 
-fn add_text(tx: &mut Tx<'_>, machine: MachineId, more: &TurnText) -> Result<()> {
+fn add_text(tx: &mut Tx<'_>, machine: MachineId, more: TurnText) -> Result<()> {
     let turn = active(tx, machine, more.turn)?;
     if !agents_entry_store::add_text(tx.connection(), turn.id, more.id, &more.text)? {
         return Err(Error::not_found("entry_not_found", "This turn has no such text."));
     }
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", turn.agent),
-        kind: "entry.text",
-        actor: None,
-        data: serde_json::to_value(more)?,
-    })
+    tx.publish(NewEvent::new(format!("agent:{}", turn.agent), None, &AgentEvent::EntryText(more))?)
 }
 
 fn withdrawn(tx: &mut Tx<'_>, machine: MachineId, withdrawn: &TurnWithdrawn) -> Result<()> {
@@ -166,12 +157,11 @@ fn withdrawn(tx: &mut Tx<'_>, machine: MachineId, withdrawn: &TurnWithdrawn) -> 
         return Ok(());
     }
     agents_store::save_answer(tx.connection(), withdrawn.question, &serde_json::Value::Null)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", turn.agent),
-        kind: "question.withdrawn",
-        actor: None,
-        data: serde_json::json!({ "id": withdrawn.question }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{}", turn.agent),
+        None,
+        &AgentEvent::QuestionWithdrawn { id: withdrawn.question },
+    )?)?;
     if turn.state != TurnState::WaitingForUser {
         return Ok(());
     }
@@ -185,12 +175,7 @@ fn asked(tx: &mut Tx<'_>, machine: MachineId, asked: TurnAsked) -> Result<()> {
     if !agents_store::add_question(tx.connection(), &question)? {
         return Err(duplicate());
     }
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", turn.agent),
-        kind: "question.asked",
-        actor: None,
-        data: serde_json::to_value(&question)?,
-    })?;
+    tx.publish(NewEvent::new(format!("agent:{}", turn.agent), None, &AgentEvent::QuestionAsked(question))?)?;
     change_turn(tx, &turn, Change::Asked, None)
 }
 
@@ -200,12 +185,11 @@ fn tokens_used(tx: &mut Tx<'_>, machine: MachineId, more: &TurnTokens) -> Result
     let (_, project) = role(tx.connection(), turn.agent)?;
     let used = Tokens { new: more.used.new_tokens(), cached: more.used.cache_read.unwrap_or(0) };
     agents_limits_store::add_tokens(tx.connection(), turn.agent, project, used)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", turn.agent),
-        kind: "agent.tokens_used",
-        actor: None,
-        data: serde_json::json!({ "turn": turn.id, "project": project, "new": used.new, "cached": used.cached }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{}", turn.agent),
+        None,
+        &AgentEvent::TokensUsed { turn: turn.id, project, new: used.new, cached: used.cached },
+    )?)
 }
 
 fn ended(tx: &mut Tx<'_>, machine: MachineId, ended: TurnEnded) -> Result<()> {
@@ -232,12 +216,11 @@ fn context(tx: &mut Tx<'_>, machine: MachineId, now: &TurnContext) -> Result<()>
     let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
     let known = HarnessSession { tokens: Some(now.tokens), size: now.size, ..known };
     agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &known)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", turn.agent),
-        kind: "agent.context_changed",
-        actor: None,
-        data: serde_json::json!({ "harness": turn.harness, "tokens": now.tokens, "size": now.size }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{}", turn.agent),
+        None,
+        &AgentEvent::ContextChanged { harness: turn.harness, tokens: now.tokens, size: now.size },
+    )?)
 }
 
 fn saved(tx: &mut Tx<'_>, machine: MachineId, TurnSaved { turn }: TurnSaved) -> Result<()> {
@@ -261,12 +244,11 @@ fn token(tx: &mut Tx<'_>, machine: MachineId, token: &AgentToken) -> Result<()> 
 
 /// Clients load the settings again. The list can be long, so it isn't in the event.
 pub(crate) fn settings_changed(tx: &mut Tx<'_>, agent: AgentId, by: Option<Caller>) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("agent:{agent}"),
-        kind: "agent.settings_changed",
-        actor: by.map(Caller::name),
-        data: serde_json::json!({}),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{agent}"),
+        by.map(Caller::name),
+        &AgentEvent::SettingsChanged {},
+    )?)
 }
 
 /// The machine lists what is running. A turn it hasn't confirmed yet may still be on its way there.

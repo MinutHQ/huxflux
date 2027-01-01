@@ -14,6 +14,7 @@ mod agents_copies_store;
 mod agents_earlier;
 mod agents_earlier_store;
 mod agents_entry_store;
+mod agents_events;
 mod agents_files;
 mod agents_files_store;
 mod agents_flow;
@@ -93,6 +94,7 @@ pub use agents_commands::{AsCommand, Commands, CommandsFrom, commands};
 pub use agents_connections::{agents_of, go_on_for, tokens_of_connection};
 pub use agents_copies::NewCopy;
 pub use agents_earlier::{EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened};
+pub use agents_events::AgentEvent;
 pub use agents_http::{machine_routes, routes};
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{

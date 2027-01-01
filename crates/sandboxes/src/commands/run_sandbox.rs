@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
 use crate::{
+    sandboxes_events::SandboxEvent,
     sandboxes_model::{Sandbox, Stage},
     sandboxes_queries,
 };
@@ -21,5 +22,5 @@ pub fn run_sandbox(tx: &mut Tx<'_>, caller: Caller, id: SandboxId, is_wanted: bo
         at_risk: None,
         ..sandbox
     };
-    sandboxes_queries::save(tx, "sandbox.changed", Some(caller.name()), &changed)
+    sandboxes_queries::save(tx, SandboxEvent::Changed, Some(caller.name()), &changed)
 }

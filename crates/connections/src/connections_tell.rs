@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use crate::{
     connections_events::{described, known, topic_of},
+    connections_told::ConnectionEvent,
     connections_webhooks_model::Message,
     connections_webhooks_store as webhooks,
 };
@@ -25,7 +26,7 @@ pub(crate) fn tell(tx: &mut Tx<'_>, owner: ConnectionId, kind: &'static str, dat
             queue(tx, &webhook, &event)?;
         }
     }
-    tx.publish(NewEvent { topic: topic_of(owner), kind, actor: None, data })
+    tx.publish(NewEvent::new(topic_of(owner), None, &ConnectionEvent::Told { name: kind.into(), data })?)
 }
 
 pub(crate) fn queue(tx: &Tx<'_>, webhook: &str, event: &Event) -> Result<()> {

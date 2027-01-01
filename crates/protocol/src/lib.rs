@@ -4,6 +4,7 @@ mod ability;
 mod credentials;
 mod event;
 mod host;
+mod known;
 mod limits;
 mod runner;
 mod runner_changes;
@@ -27,6 +28,10 @@ pub use credentials::{
 };
 pub use event::Event;
 pub use host::{Host, plain_name};
+pub use known::{
+    ContentBlock, Copied, ItemKind, KnownEntry, KnownQuestion, Notice, PermissionChoice, Plan, PlanStep,
+    SentMessage, StoredContent, ToolCall, ToolContent, ToolPlace, Words,
+};
 pub use limits::{ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network};
 pub use runner::{
     COMMAND_DONE, COMMAND_FAILED, Hello, HubMessage, PROTOCOL_VERSION, RunnerCommand, RunnerEvent,

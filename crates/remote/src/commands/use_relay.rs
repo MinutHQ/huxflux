@@ -1,9 +1,9 @@
 use huxflux_kernel::{Result, Token};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
 use crate::{
+    remote_events::RemoteEvent,
     remote_model::{Relay, check_url},
     remote_outside_store::forget_outside,
     remote_store,
@@ -29,10 +29,9 @@ pub fn use_relay(tx: &mut Tx<'_>, caller: Caller, url: Option<&str>) -> Result<(
     };
     remote_store::save_relay(tx.connection(), relay.as_ref())?;
     forget_outside(tx.connection())?;
-    tx.publish(NewEvent {
-        topic: "remote".into(),
-        kind: RELAY_SET,
-        actor: Some(caller.name()),
-        data: json!({ "relay": relay.map(|relay| relay.url) }),
-    })
+    tx.publish(NewEvent::new(
+        "remote",
+        Some(caller.name()),
+        &RemoteEvent::RelaySet { relay: relay.map(|relay| relay.url.to_string()) },
+    )?)
 }

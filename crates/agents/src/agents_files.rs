@@ -8,6 +8,7 @@ use huxflux_store::{NewEvent, Tx};
 use serde_json::{Value, json};
 
 use crate::{
+    agents_events::AgentEvent,
     agents_files_store,
     agents_model::{AgentFile, MAX_FILES, NewAttachment, check_file_name},
 };
@@ -82,10 +83,5 @@ pub(crate) fn fetched(
 }
 
 pub(crate) fn publish(tx: &mut Tx<'_>, file: &AgentFile, actor: Option<String>) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", file.agent),
-        kind: "agent.file_changed",
-        actor,
-        data: serde_json::to_value(file)?,
-    })
+    tx.publish(NewEvent::new(format!("agent:{}", file.agent), actor, &AgentEvent::FileChanged(file.clone()))?)
 }

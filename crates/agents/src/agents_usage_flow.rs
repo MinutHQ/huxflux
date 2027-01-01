@@ -6,6 +6,7 @@ use huxflux_store::{NewEvent, Tx};
 
 use crate::{
     agents_entry_store,
+    agents_events::AgentEvent,
     agents_flow::{change_turn, set_message_state, start_turn},
     agents_model::{Message, MessageState, Turn, agent_not_found},
     agents_store,
@@ -90,12 +91,7 @@ fn go_on_message(tx: &mut Tx<'_>, agent: AgentId) -> Result<Message> {
         turn: None,
     };
     agents_store::add_message(tx.connection(), &message, None)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{agent}"),
-        kind: "message.sent",
-        actor: None,
-        data: serde_json::to_value(&message)?,
-    })?;
+    tx.publish(NewEvent::new(format!("agent:{agent}"), None, &AgentEvent::MessageSent(message.clone()))?)?;
     Ok(message)
 }
 
@@ -114,10 +110,9 @@ pub(crate) fn continue_due(tx: &mut Tx<'_>) -> Result<Option<i64>> {
 }
 
 fn publish(tx: &mut Tx<'_>, agent: AgentId, limit: Option<&UsageLimit>) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("agent:{agent}"),
-        kind: "agent.limit_changed",
-        actor: None,
-        data: serde_json::json!({ "usage_limit": limit }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{agent}"),
+        None,
+        &AgentEvent::LimitChanged { usage_limit: limit.cloned() },
+    )?)
 }

@@ -1,10 +1,10 @@
 use huxflux_kernel::{Error, Result, is_protected};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 use url::Url;
 
 use crate::{
+    remote_events::RemoteEvent,
     remote_outside_model::{Setting, USUAL_ISSUER},
     remote_outside_store as outside, remote_store,
 };
@@ -32,10 +32,5 @@ pub fn set_outside(tx: &mut Tx<'_>, caller: Caller, is_on: bool, issuer: Option<
     let (account, failures) = same.map(|before| (before.account, before.failures)).unwrap_or_default();
     let setting = Setting { is_on, issuer, account, failures, problem: None, again_at_ms: None };
     outside::save_setting(tx.connection(), &setting)?;
-    tx.publish(NewEvent {
-        topic: "remote".into(),
-        kind: OUTSIDE_SET,
-        actor: Some(caller.name()),
-        data: json!({ "on": is_on }),
-    })
+    tx.publish(NewEvent::new("remote", Some(caller.name()), &RemoteEvent::OutsideSet { on: is_on })?)
 }

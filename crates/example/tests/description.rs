@@ -1,6 +1,6 @@
 //! Whether the example data is as the API describes itself. Apps make their types from that description.
 
-use std::{fs, path::PathBuf};
+use std::{collections::BTreeSet, fs, path::PathBuf};
 
 use boon::{Compiler, Schemas};
 use serde_json::{Value, json};
@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use crate::transcript::{entries, follow};
 
 const DESCRIPTION: &str = include_str!("../../hub/openapi.json");
+const KNOWN_ENTRY: &str = "/components/schemas/KnownEntry";
 
 fn data(file: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data").join(file);
@@ -63,6 +64,32 @@ fn every_answer_is_as_described() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// What stays open in the answers themselves, because newer hubs have more.
+#[test]
+fn every_entry_and_question_is_as_described() {
+    let api: Value = serde_json::from_str(DESCRIPTION).unwrap();
+    let index = read("index.json");
+    let files: Vec<_> = index.as_array().unwrap().iter().map(|one| one["file"].as_str().unwrap()).collect();
+    let (mut all, mut kinds) = (Vec::new(), BTreeSet::new());
+    for file in files {
+        let place = match file.rsplit('/').next().unwrap() {
+            "transcript.json" => KNOWN_ENTRY,
+            "questions.json" => "/components/schemas/KnownQuestion",
+            _ => continue,
+        };
+        for one in read(file)["data"].as_array().unwrap() {
+            let one = if place == KNOWN_ENTRY { one } else { &one["content"] };
+            kinds.insert(one["kind"].as_str().unwrap().to_owned());
+            all.push((place.to_owned(), file, one.clone()));
+        }
+    }
+    let wrong = wrong(&api, all);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    for kind in ["message", "text", "thinking", "tool_call", "plan", "content", "permission", "form"] {
+        assert!(kinds.contains(kind), "{kind} is missing in the example data");
+    }
+}
+
 #[test]
 fn every_kind_of_need_is_in_the_example_data() {
     let api: Value = serde_json::from_str(DESCRIPTION).unwrap();
@@ -86,9 +113,14 @@ fn the_recorded_events_come_in_order() {
         assert_eq!((&event["seq"], &event["type"]), (&json!(id.parse::<u64>().unwrap()), &json!(kind)));
         assert!(event["seq"].as_u64().unwrap() > last, "{frame}");
         last = event["seq"].as_u64().unwrap();
-        events.push(("/components/schemas/Event".to_owned(), "events.sse", event));
+        for schema in ["Event", "KnownEvent"] {
+            events.push((format!("/components/schemas/{schema}"), "events.sse", event.clone()));
+        }
+        if kind == "entry.added" || kind == "entry.changed" {
+            events.push((KNOWN_ENTRY.to_owned(), "events.sse", event["data"].clone()));
+        }
     }
-    assert!(events.len() > 150);
+    assert!(events.len() > 300);
     let wrong = wrong(&api, events);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

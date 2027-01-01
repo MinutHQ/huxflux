@@ -5,6 +5,7 @@ use huxflux_store::{NewEvent, Tx};
 use crate::{
     commands::{save_harnesses::save_harnesses, save_isolation::save_isolation},
     machines_connection::Listener,
+    machines_events::MachineEvent,
     machines_store,
 };
 
@@ -51,12 +52,11 @@ pub(crate) fn skip_event(
     }
     finish_command(tx, machine, event)?;
     machines_store::save_last_event(tx.connection(), machine, event.seq)?;
-    tx.publish(NewEvent {
-        topic: format!("machine:{machine}"),
-        kind: "machine.event_skipped",
-        actor: None,
-        data: serde_json::json!({ "seq": event.seq, "kind": event.kind, "reason": reason }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("machine:{machine}"),
+        None,
+        &MachineEvent::EventSkipped { seq: event.seq, kind: event.kind.clone(), reason: reason.into() },
+    )?)?;
     Ok(event.seq)
 }
 

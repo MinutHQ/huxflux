@@ -8,6 +8,7 @@ use huxflux_workspaces::{
 };
 
 use crate::{
+    agents_events::AgentEvent,
     agents_model::agent_not_found,
     agents_store,
     agents_turn::TurnState,
@@ -52,12 +53,11 @@ pub fn change_repository(
     if old.is_some_and(|old| old.state != WorkspaceState::Removed) {
         remove_workspace(tx, caller, agent.workspace, false)?;
     }
-    tx.publish(NewEvent {
-        topic: format!("agent:{id}"),
-        kind: "agent.moved",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "workspace": new, "repository": repository }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{id}"),
+        Some(caller.name()),
+        &AgentEvent::Moved { workspace: new, repository: Some(repository), machine: None },
+    )?)?;
     if agents_store::has_worked(tx.connection(), id)? {
         let name = name.unwrap_or_default();
         let text = format!(

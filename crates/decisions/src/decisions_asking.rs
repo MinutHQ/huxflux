@@ -3,11 +3,11 @@ use std::time::Duration;
 use huxflux_kernel::Result;
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Store, Tx};
-use serde_json::json;
 use tokio::time::timeout;
 
 use crate::{
     decisions_decider::Deciders,
+    decisions_events::DeciderEvent,
     decisions_model::{Choice, Overview, Question, Saved, UNSURE, Verdict, check_question, judge},
     decisions_store,
 };
@@ -60,11 +60,9 @@ fn save_problem(tx: &mut Tx<'_>, asked: &Saved, problem: Option<String>) -> Resu
 }
 
 pub(crate) fn publish(tx: &mut Tx<'_>, by: Option<Caller>, saved: Option<Saved>) -> Result<()> {
-    let data = json!({ "connection": saved.map(Saved::shown) });
-    tx.publish(NewEvent {
-        topic: "decider".into(),
-        kind: "decider.changed",
-        actor: by.map(Caller::name),
-        data,
-    })
+    tx.publish(NewEvent::new(
+        "decider",
+        by.map(Caller::name),
+        &DeciderEvent::Changed { connection: saved.map(Saved::shown) },
+    )?)
 }

@@ -2,6 +2,7 @@ use huxflux_kernel::{Error, GrantId, Result};
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    policy_events::PolicyEvent,
     policy_model::{Caller, Grant},
     policy_store,
 };
@@ -23,10 +24,9 @@ pub fn revoke_grant(tx: &mut Tx<'_>, caller: Caller, id: GrantId) -> Result<()> 
 pub(crate) fn end_and_publish(tx: &mut Tx<'_>, caller: Caller, grant: &Grant) -> Result<()> {
     let now = tx.now();
     policy_store::end_grant(tx.connection(), grant.id, policy_store::End::TakenBack, now)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", grant.agent),
-        kind: "grant.revoked",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "id": grant.id, "action": grant.action }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{}", grant.agent),
+        Some(caller.name()),
+        &PolicyEvent::GrantRevoked { id: grant.id, action: grant.action },
+    )?)
 }

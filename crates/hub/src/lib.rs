@@ -5,6 +5,7 @@ mod hub_artifact_keys;
 mod hub_code_hosts;
 mod hub_database;
 mod hub_deciders;
+mod hub_described;
 mod hub_events;
 mod hub_home;
 mod hub_plugin_host;

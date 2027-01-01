@@ -1,5 +1,6 @@
 //! What agents may do: levels, grants from conversation and questions to the user.
 
+mod policy_events;
 mod commands {
     pub(crate) mod answer_request;
     pub(crate) mod apply_preset;
@@ -19,6 +20,7 @@ pub use commands::{
     answer_request::answer_request, apply_preset::apply_preset, authorize::authorize,
     copy_levels::copy_levels, record_grant::record_grant, revoke_grant::revoke_grant, set_level::set_level,
 };
+pub use policy_events::PolicyEvent;
 pub use policy_http::routes;
 pub use policy_levels::{Action, Level, Preset, Scope};
 pub use policy_model::{

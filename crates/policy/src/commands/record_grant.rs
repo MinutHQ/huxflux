@@ -2,6 +2,7 @@ use huxflux_kernel::{Error, GrantId, Result};
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    policy_events::PolicyEvent,
     policy_levels::Action,
     policy_model::{Evidence, Grant, Subject, Terms, check_evidence},
     policy_queries::level_for,
@@ -41,11 +42,10 @@ pub fn record_grant(
         ended_at_ms: None,
     };
     policy_store::insert_grant(tx.connection(), &grant)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", subject.agent),
-        kind: "grant.recorded",
-        actor: Some(subject.agent.to_string()),
-        data: serde_json::to_value(&grant)?,
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{}", subject.agent),
+        Some(subject.agent.to_string()),
+        &PolicyEvent::GrantRecorded(grant.clone()),
+    )?)?;
     Ok(grant)
 }

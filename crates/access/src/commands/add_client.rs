@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    access_events::AccessEvent,
     access_model::{Client, Device},
     access_secrets::{hash_token, new_token},
     access_store,
@@ -19,11 +20,10 @@ pub(crate) fn save(tx: &mut Tx<'_>, name: &str) -> Result<(ClientId, String)> {
     let client = Client { id: ClientId::generate(), name: check_name(name)?.to_owned(), created_at_ms };
     let token = new_token(Device::Client)?;
     access_store::add_client(tx.connection(), &client, &hash_token(&token))?;
-    tx.publish(NewEvent {
-        topic: format!("client:{}", client.id),
-        kind: "client.added",
-        actor: None,
-        data: serde_json::to_value(&client)?,
-    })?;
+    tx.publish(NewEvent::new(
+        format!("client:{}", client.id),
+        None,
+        &AccessEvent::ClientAdded(client.clone()),
+    )?)?;
     Ok((client.id, token))
 }

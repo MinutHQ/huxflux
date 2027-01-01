@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    tasks_events::TaskEvent,
     tasks_flow::{find, who},
     tasks_model::{Comment, check_remark},
     tasks_store,
@@ -23,11 +24,10 @@ pub fn comment_as(tx: &mut Tx<'_>, id: TaskId, author: String, text: &str) -> Re
         created_at_ms: tx.now().as_millisecond(),
     };
     tasks_store::add_comment(tx.connection(), id, &comment)?;
-    tx.publish(NewEvent {
-        topic: format!("task:{id}"),
-        kind: "task.comment_added",
-        actor: Some(comment.author.clone()),
-        data: serde_json::to_value(&comment)?,
-    })?;
+    tx.publish(NewEvent::new(
+        format!("task:{id}"),
+        Some(comment.author.clone()),
+        &TaskEvent::CommentAdded(comment.clone()),
+    )?)?;
     Ok(comment.id)
 }

@@ -319,7 +319,7 @@ impl World {
     pub(crate) async fn look(&self) {
         let event = |tx: &mut Tx<'_>| {
             let (topic, data) = ("sandboxes".into(), serde_json::json!({}));
-            tx.publish(NewEvent { topic, kind: "sandbox.changed", actor: None, data })
+            tx.publish(NewEvent { topic, kind: "sandbox.changed".into(), actor: None, data })
         };
         self.hub.write(event).await.unwrap();
     }

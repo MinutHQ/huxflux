@@ -3,14 +3,13 @@
 use std::collections::HashSet;
 
 use huxflux_access::{CLIENT_REMOVED, clients};
-use huxflux_kernel::{PreviewId, Service};
+use huxflux_kernel::{PreviewId, Result, Service};
 use huxflux_store::{NewEvent, Store};
 use huxflux_workspaces::{WorkspaceState, workspace};
-use serde_json::json;
 use tokio::sync::broadcast::error::RecvError;
 use tokio_util::sync::CancellationToken;
 
-use crate::previews_state::Previews;
+use crate::{previews_events::PreviewEvent, previews_state::Previews};
 
 pub struct PreviewsService {
     pub store: Store,
@@ -80,16 +79,11 @@ pub(crate) async fn check(store: &Store, previews: &Previews) {
 
 pub(crate) async fn close_all(store: &Store, previews: &Previews, gone: Vec<PreviewId>) {
     for id in gone.into_iter().filter(|id| previews.close(*id)) {
-        let told = store.write(move |tx| tx.publish(closed(id, None))).await;
+        let told = store.write(move |tx| tx.publish(closed(id, None)?)).await;
         told.unwrap_or_else(|error| tracing::warn!(%error, "can't tell that a preview is closed"));
     }
 }
 
-pub(crate) fn closed(id: PreviewId, actor: Option<&str>) -> NewEvent {
-    NewEvent {
-        topic: format!("preview:{id}"),
-        kind: "preview.closed",
-        actor: actor.map(Into::into),
-        data: json!({ "id": id }),
-    }
+pub(crate) fn closed(id: PreviewId, actor: Option<&str>) -> Result<NewEvent> {
+    NewEvent::new(format!("preview:{id}"), actor.map(Into::into), &PreviewEvent::Closed { id })
 }

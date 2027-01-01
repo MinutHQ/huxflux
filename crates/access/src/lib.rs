@@ -9,6 +9,7 @@ mod access_connections_http;
 mod access_connections_model;
 mod access_connections_queries;
 mod access_connections_store;
+mod access_events;
 mod access_follow;
 mod access_http;
 mod access_model;
@@ -34,6 +35,7 @@ pub use access_artifact_keys_queries::{artifact_key, artifact_keys, is_artifact_
 pub use access_attempts::Attempts;
 pub use access_connections_model::{OutsideAgent, Rights};
 pub use access_connections_queries::{authenticate_connection, connection_name, connections, rights};
+pub use access_events::AccessEvent;
 pub use access_follow::{until_key_removed, until_removed};
 pub use access_http::{bearer, open_routes, require_client, routes};
 pub use access_model::{Client, Device, PairingCode};

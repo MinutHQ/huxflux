@@ -1,5 +1,7 @@
 use huxflux_kernel::{Error, MachineId, ProjectId, RepositoryId, Result, WorkspaceId};
 
+use crate::workspaces_events::WorkspaceEvent;
+
 use huxflux_protocol::{CopyFiles, Failure, SavedFile};
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -38,14 +40,14 @@ impl WorkspaceState {
         }
     }
 
-    pub(crate) const fn event(self) -> &'static str {
+    pub(crate) const fn event(self) -> fn(Workspace) -> WorkspaceEvent {
         match self {
-            Self::Planned => "workspace.planned",
-            Self::Preparing => "workspace.created",
-            Self::Ready => "workspace.ready",
-            Self::Failed => "workspace.failed",
-            Self::Removing => "workspace.removing",
-            Self::Removed => "workspace.removed",
+            Self::Planned => WorkspaceEvent::Planned,
+            Self::Preparing => WorkspaceEvent::Preparing,
+            Self::Ready => WorkspaceEvent::Ready,
+            Self::Failed => WorkspaceEvent::Failed,
+            Self::Removing => WorkspaceEvent::Removing,
+            Self::Removed => WorkspaceEvent::Removed,
         }
     }
 }

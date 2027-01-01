@@ -78,7 +78,7 @@ mod tests {
         let files = Files::open(&folder.path().join("files"), Limits::default()).unwrap();
         tokio::spawn(Supervisor::new(Duration::from_secs(1)).with(service).run(std::future::pending()));
         let event =
-            || NewEvent { topic: "a:1".into(), kind: "a", actor: None, data: serde_json::Value::Null };
+            || NewEvent { topic: "a:1".into(), kind: "a".into(), actor: None, data: serde_json::Value::Null };
         store.write(move |tx| tx.publish(event())).await.unwrap();
         let storage = files.clone();
         let save = move |tx: &mut huxflux_store::Tx<'_>| {

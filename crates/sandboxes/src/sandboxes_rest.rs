@@ -11,6 +11,7 @@ use huxflux_store::{Store, Tx};
 use rusqlite::Connection;
 
 use crate::{
+    sandboxes_events::SandboxEvent,
     sandboxes_kind::{SandboxKind, Surroundings},
     sandboxes_model::{MINUTE, Sandbox, Stage},
     sandboxes_queries::{sandboxes, save},
@@ -42,17 +43,18 @@ impl Rest {
             if then == one {
                 continue;
             }
-            let kind = if then.stage == Stage::Over { "sandbox.ended" } else { "sandbox.ending" };
+            let is_over = then.stage == Stage::Over;
+            let happened = if is_over { SandboxEvent::Ended } else { SandboxEvent::Ending };
             let changed = self.store.write(move |tx| {
                 let current = sandboxes_store::find(tx.connection(), one.id)?;
                 // The user may have given it more time since.
                 if current.as_ref() == Some(&one) {
-                    save(tx, kind, None, &then).map(|()| true)
+                    save(tx, happened, None, &then).map(|()| true)
                 } else {
                     Ok(false)
                 }
             });
-            if changed.await? && kind == "sandbox.ending" {
+            if changed.await? && !is_over {
                 tracing::info!("the time of a sandbox is almost over");
             }
         }
@@ -93,7 +95,7 @@ impl Rest {
             if !keeps {
                 around.leave(tx, one.machine, now)?;
             }
-            save(tx, "sandbox.paused", None, &one.paused(now)).map(|()| true)
+            save(tx, SandboxEvent::Paused, None, &one.paused(now)).map(|()| true)
         };
         self.store.write(write).await
     }
@@ -116,7 +118,7 @@ pub(crate) async fn look_at_sleepers(store: &Store) -> Result<()> {
     }
     let write = |tx: &mut Tx<'_>| {
         for one in changes(tx.connection())? {
-            let kind = if one.stage == Stage::Waking { "sandbox.waking" } else { "sandbox.awake" };
+            let kind = if one.stage == Stage::Waking { SandboxEvent::Waking } else { SandboxEvent::Awake };
             save(tx, kind, None, &one)?;
         }
         Ok(())

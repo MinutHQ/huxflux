@@ -2,6 +2,7 @@ use huxflux_kernel::{RequestId, Result};
 use huxflux_store::{NewEvent, Tx, next_seq};
 
 use crate::{
+    policy_events::PolicyEvent,
     policy_levels::Action,
     policy_model::{Attempt, Caller, Decision, Request, RequestState, Subject, Verdict, decide},
     policy_queries::level_for,
@@ -44,12 +45,11 @@ pub fn authorize(tx: &mut Tx<'_>, caller: Caller, attempt: Attempt) -> Result<De
     if let Some(request) = request {
         policy_store::save_request_state(tx.connection(), request.id, RequestState::Closed)?;
         if request.state == RequestState::Waiting {
-            tx.publish(NewEvent {
-                topic: format!("agent:{}", subject.agent),
-                kind: "approval.closed",
-                actor: None,
-                data: serde_json::json!({ "id": request.id }),
-            })?;
+            tx.publish(NewEvent::new(
+                format!("agent:{}", subject.agent),
+                None,
+                &PolicyEvent::ApprovalClosed { id: request.id },
+            )?)?;
         }
     }
     Ok(decision)
@@ -78,11 +78,10 @@ fn ask(tx: &mut Tx<'_>, subject: Subject, attempt: Attempt) -> Result<RequestId>
         seq: next_seq(tx.connection())?,
     };
     policy_store::insert_request(tx.connection(), &request)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", subject.agent),
-        kind: "approval.requested",
-        actor: Some(subject.agent.to_string()),
-        data: serde_json::to_value(&request)?,
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{}", subject.agent),
+        Some(subject.agent.to_string()),
+        &PolicyEvent::ApprovalRequested(request.clone()),
+    )?)?;
     Ok(request.id)
 }

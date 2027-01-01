@@ -2,11 +2,10 @@ use huxflux_commonartifacts::Right;
 use huxflux_files::stop_using;
 use huxflux_kernel::{ArtifactId, Error, Result};
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
 use crate::{
-    artifacts_model::version_not_found, artifacts_protocol::newest, artifacts_store,
-    artifacts_visitor::Visitor, commands::publish_artifact::user_of,
+    artifacts_events::ArtifactEvent, artifacts_model::version_not_found, artifacts_protocol::newest,
+    artifacts_store, artifacts_visitor::Visitor, commands::publish_artifact::user_of,
 };
 
 /// For something that should never have been there, such as a password. Its place in the history stays.
@@ -29,10 +28,9 @@ pub fn delete_version(tx: &mut Tx<'_>, visitor: &Visitor, id: ArtifactId, hash: 
         stop_using(tx, &user_of(id, version.number))?;
     }
     artifacts_store::delete_version(tx.connection(), id, hash)?;
-    tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
-        kind: "artifact.version_deleted",
-        actor: None,
-        data: json!({ "id": id, "hash": hash }),
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact:{id}"),
+        None,
+        &ArtifactEvent::VersionDeleted { id, hash: hash.to_string() },
+    )?)
 }

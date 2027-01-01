@@ -3,6 +3,7 @@ use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
 use crate::{
+    projects_events::ProjectEvent,
     projects_flow::{find, save, set_rules},
     projects_model::{ProjectChange, check_content},
     projects_store::{self, Urgency},
@@ -33,5 +34,5 @@ pub fn change_project(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, change: &P
         projects_store::add_news(tx.connection(), id, "choices", text, Urgency::WithOthers)?;
     }
     set_rules(tx, caller, id, change)?;
-    save(tx, caller, &project, "project.changed")
+    save(tx, caller, &project, ProjectEvent::Changed)
 }

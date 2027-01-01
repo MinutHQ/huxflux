@@ -1,5 +1,6 @@
 //! What agents can reach: named limits, and who has which.
 
+mod profiles_events;
 mod commands {
     pub(crate) mod create_credential;
     pub(crate) mod create_profile;
@@ -32,6 +33,7 @@ pub use commands::{
     update_profile::update_profile,
 };
 pub use profiles_credentials::{Credential, CredentialContent, NewCredential, SentAs};
+pub use profiles_events::ProfileEvent;
 pub use profiles_given::GivenTo;
 pub use profiles_http::routes;
 pub use profiles_model::{Access, AccessInfo, Profile, ProfileContent};

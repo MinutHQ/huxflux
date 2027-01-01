@@ -1,9 +1,9 @@
 use huxflux_commonartifacts::{CommentChange, CommentInfo, Right};
 use huxflux_kernel::{ArtifactId, CommentId, Error, Result};
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
 use crate::{
+    artifacts_events::ArtifactEvent,
     artifacts_model::{Comment, check_comment},
     artifacts_protocol::comment_info,
     artifacts_store,
@@ -52,12 +52,11 @@ pub fn change_comment(
         comment.resolved = resolved;
     }
     artifacts_store::change_comment(tx.connection(), &comment)?;
-    tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
-        kind: "artifact.comment_changed",
-        actor: None,
-        data: serde_json::to_value(&comment)?,
-    })?;
+    tx.publish(NewEvent::new(
+        format!("artifact:{id}"),
+        None,
+        &ArtifactEvent::CommentChanged(comment.clone()),
+    )?)?;
     comment_info(tx.connection(), id, comment)
 }
 
@@ -67,10 +66,9 @@ pub fn delete_comment(tx: &mut Tx<'_>, visitor: &Visitor, id: ArtifactId, commen
     let comment = found(tx, id, comment)?;
     wrote_or_manages(visitor, &allowed, &comment)?;
     artifacts_store::remove_comment(tx.connection(), comment.id)?;
-    tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
-        kind: "artifact.comment_removed",
-        actor: None,
-        data: json!({ "id": comment.id }),
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact:{id}"),
+        None,
+        &ArtifactEvent::CommentRemoved { id: comment.id },
+    )?)
 }

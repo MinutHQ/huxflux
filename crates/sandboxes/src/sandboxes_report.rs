@@ -6,6 +6,7 @@ use huxflux_kernel::Result;
 use huxflux_store::{Store, Tx};
 
 use crate::{
+    sandboxes_events::SandboxEvent,
     sandboxes_kind::SandboxKind,
     sandboxes_model::Sandbox,
     sandboxes_queries::{sandboxes, save},
@@ -63,7 +64,7 @@ pub(crate) async fn report(store: &Store, before: Sandbox, seen: Seen, since_ms:
             since_ms: since_ms.or(since).filter(|_| seen.is_running),
             ..now.clone()
         };
-        if changed == now { Ok(()) } else { save(tx, "sandbox.checked", None, &changed) }
+        if changed == now { Ok(()) } else { save(tx, SandboxEvent::Checked, None, &changed) }
     };
     store.write(work).await
 }

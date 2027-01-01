@@ -9,11 +9,11 @@ use huxflux_policy::Caller;
 use huxflux_store::NewEvent;
 use huxflux_web::{Binary, Body, Failed, Id, Sender, Web};
 use huxflux_workbench::Place;
-use serde_json::json;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     previews_carried::carry,
+    previews_events::PreviewEvent,
     previews_model::{NewPreview, OpenedPreview, Preview, PreviewLink},
     previews_service::{check, close_all, closed},
     previews_state::{Previews, missing},
@@ -54,12 +54,11 @@ async fn open(
     let place = Place::find(&web, live, caller, wanted.workspace).await?;
     place.wake(&web).await?;
     let opened = previews.open(&web, &client, place.machine, wanted).await?;
-    let event = NewEvent {
-        topic: format!("preview:{}", opened.preview.id),
-        kind: "preview.opened",
-        actor: Some("user".into()),
-        data: json!(opened.preview),
-    };
+    let event = NewEvent::new(
+        format!("preview:{}", opened.preview.id),
+        Some("user".into()),
+        &PreviewEvent::Opened(opened.preview.clone()),
+    )?;
     web.store.write(move |tx| tx.publish(event)).await?;
     close_all(&web.store, &previews, previews.replaced_by(opened.preview.id)).await;
     // The workspace or the app could have been removed in between.
@@ -118,6 +117,6 @@ async fn close(
     if !previews.close(id) {
         return Err(missing().into());
     }
-    web.store.write(move |tx| tx.publish(closed(id, Some("user")))).await?;
+    web.store.write(move |tx| tx.publish(closed(id, Some("user"))?)).await?;
     Ok(StatusCode::NO_CONTENT)
 }

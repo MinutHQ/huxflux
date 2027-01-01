@@ -14,6 +14,7 @@ use tokio::{
 
 use crate::{
     commands::set_outside::OUTSIDE_SET,
+    remote_events::RemoteEvent,
     remote_issuer::{Refused, account, order, serve_with},
     remote_outside_model::{Doorway, Issued, Setting, WebAddress, wait_after},
     remote_outside_store as saved,
@@ -153,13 +154,7 @@ impl Certificates<'_> {
                 if !doorway.is_news(&outside) {
                     return Ok(());
                 }
-                let data = serde_json::to_value(outside)?;
-                tx.publish(NewEvent {
-                    topic: "remote".into(),
-                    kind: "remote.outside_changed",
-                    actor: None,
-                    data,
-                })
+                tx.publish(NewEvent::new("remote", None, &RemoteEvent::OutsideChanged(outside))?)
             })
             .await
     }

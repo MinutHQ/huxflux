@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use huxflux_files::{Who, use_file};
 use huxflux_kernel::{AgentId, EntryId, ErrorKind, FileHash, MachineId, Result, TurnId};
-use huxflux_protocol::Attachment;
+use huxflux_protocol::{Attachment, ItemKind};
 use huxflux_store::Tx;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// Tells the agent and the user that the conversation before it was copied.
-pub(crate) const COPIED: &str = "copied";
+pub(crate) const COPIED: &str = ItemKind::Copied.as_str();
 
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 pub struct NewCopy {
@@ -56,7 +56,7 @@ pub(crate) fn copy_conversation(
     }
     for entry in agents_entry_store::entries_since(tx.connection(), from.id, 0, None)? {
         let Some(turn) = turns.get(&entry.turn) else { continue };
-        let is_message = entry.kind == "message";
+        let is_message = entry.kind == ItemKind::Message.as_str();
         let id = if is_message { messages.get(&entry.id).copied() } else { Some(EntryId::generate()) };
         let Some(id) = id else { continue };
         let content = (!is_message).then_some(&entry.content);
@@ -118,7 +118,9 @@ pub(crate) fn let_read(tx: &mut Tx<'_>, agent: AgentId, machine: MachineId) -> R
         }
     }
     for entry in agents_entry_store::entries_since(tx.connection(), agent, 0, None)? {
-        for hash in shown_files(&entry.content).into_iter().filter(|_| entry.kind != "message") {
+        for hash in
+            shown_files(&entry.content).into_iter().filter(|_| entry.kind != ItemKind::Message.as_str())
+        {
             keep(tx, hash, &[machine], entry.id)?;
         }
     }

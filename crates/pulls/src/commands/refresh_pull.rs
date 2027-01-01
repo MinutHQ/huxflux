@@ -1,9 +1,9 @@
 use huxflux_kernel::{PullId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
-use serde_json::Value;
 
 use crate::{
+    pulls_events::PullEvent,
     pulls_model::{Wanted, pull_not_found},
     pulls_schedule::SECOND_MS,
     pulls_store,
@@ -23,10 +23,5 @@ pub fn refresh_pull(tx: &mut Tx<'_>, caller: Caller, id: PullId) -> Result<()> {
     }
     pull.wanted = Wanted::ByUser;
     pulls_store::save_pull(tx.connection(), &pull)?;
-    tx.publish(NewEvent {
-        topic: format!("pull:{id}"),
-        kind: "pull.asked",
-        actor: Some(caller.name()),
-        data: Value::Null,
-    })
+    tx.publish(NewEvent::new(format!("pull:{id}"), Some(caller.name()), &PullEvent::Asked {})?)
 }

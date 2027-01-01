@@ -3,11 +3,11 @@ use huxflux_files::stop_using;
 use huxflux_kernel::{ArtifactId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
 use crate::{
-    artifacts_model::Artifact, artifacts_queries::find, artifacts_sharing_store, artifacts_store,
-    artifacts_visitor::Visitor, commands::publish_artifact::user_of,
+    artifacts_events::ArtifactEvent, artifacts_model::Artifact, artifacts_queries::find,
+    artifacts_sharing_store, artifacts_store, artifacts_visitor::Visitor,
+    commands::publish_artifact::user_of,
 };
 
 /// With all versions and comments. Its files go a day later, if nothing else uses them.
@@ -37,10 +37,9 @@ pub(crate) fn remove(tx: &mut Tx<'_>, caller: Caller, artifact: &Artifact, by_ag
     let first = versions.iter().min_by_key(|version| version.number).and_then(|first| first.by.as_ref());
     let agents = by_agent || first.is_some_and(|by| by.agent.is_some());
     artifacts_sharing_store::remove(tx.connection(), id, agents, tx.now().as_millisecond())?;
-    tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
-        kind: "artifact.removed",
-        actor: Some(caller.name()),
-        data: json!({ "id": id, "agent": artifact.agent }),
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact:{id}"),
+        Some(caller.name()),
+        &ArtifactEvent::Removed { id, agent: artifact.agent },
+    )?)
 }

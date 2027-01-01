@@ -1,6 +1,7 @@
 //! Exchanging artifacts with other systems over an open protocol. This hub is the home of its own artifacts there,
 //! and a client for artifacts whose home is elsewhere.
 
+mod exchange_events;
 mod commands {
     pub(crate) mod disconnect_server;
     pub(crate) mod finish_push;
@@ -32,6 +33,7 @@ mod exchange_there_http;
 mod exchange_tools;
 mod exchange_trouble;
 
+pub use exchange_events::ExchangeEvent;
 pub use exchange_home_http::{API, home_routes};
 pub use exchange_http::{ask_home_first, routes};
 pub use exchange_model::Server;

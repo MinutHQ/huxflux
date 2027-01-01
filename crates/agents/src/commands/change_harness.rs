@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::{
     agents_choices_store::save_reason,
+    agents_events::AgentEvent,
     agents_harness_store,
     agents_model::{AgentRecord, agent_not_found},
     agents_store,
@@ -52,10 +53,9 @@ pub(crate) fn switch_harness(
         return Err(Error::conflict("harness_missing", text));
     }
     agents_harness_store::switch(tx.connection(), agent.id, harness)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", agent.id),
-        kind: "agent.harness_changed",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "harness": harness }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{}", agent.id),
+        Some(caller.name()),
+        &AgentEvent::HarnessChanged { harness: harness.into() },
+    )?)
 }

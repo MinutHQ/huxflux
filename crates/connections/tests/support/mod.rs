@@ -200,8 +200,16 @@ impl World {
 
     /// The news about this connection, without its own changes.
     pub(crate) async fn news(&self) -> Vec<String> {
-        let news = self.hub.events_about(&format!("connection:{}", self.me)).await;
-        news.into_iter().filter(|kind| !kind.starts_with("connection.")).collect()
+        self.told().await.into_iter().map(|(name, _)| name).collect()
+    }
+
+    /// Everything that the outside agent was told, by name.
+    pub(crate) async fn told(&self) -> Vec<(String, Value)> {
+        let Replay::Events(events) = self.hub.store.events_after(0, 10_000).await.unwrap() else { panic!() };
+        let topic = format!("connection:{}", self.me);
+        let mine = events.into_iter().filter(|event| event.topic == topic && event.kind == "connection.told");
+        mine.map(|event| (event.data["name"].as_str().unwrap().to_owned(), event.data["data"].clone()))
+            .collect()
     }
 
     pub(crate) async fn serve(&self) -> Client {

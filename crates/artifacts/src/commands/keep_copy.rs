@@ -5,9 +5,9 @@ use huxflux_files::{Who, stop_using};
 use huxflux_kernel::{ArtifactId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
 use crate::{
+    artifacts_events::ArtifactEvent,
     artifacts_model::{Artifact, Origin, Published, artifact_not_found, clean_title},
     artifacts_protocol::newest,
     artifacts_queries::manifest,
@@ -64,12 +64,11 @@ pub fn set_home_rights(tx: &mut Tx<'_>, id: ArtifactId, agents: &Rights) -> Resu
         return Ok(());
     }
     artifacts_sharing_store::set_home_agents(tx.connection(), id, agents)?;
-    tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
-        kind: "artifact.access_changed",
-        actor: None,
-        data: json!({ "id": id, "home_agents": agents }),
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact:{id}"),
+        None,
+        &ArtifactEvent::AccessChanged { id, agents: None, home_agents: Some(agents.clone()) },
+    )?)
 }
 
 /// Deletes what is only a copy of what another home has, such as when the user lost access there. What was made
@@ -98,11 +97,6 @@ pub fn drop_copy(tx: &mut Tx<'_>, id: ArtifactId) -> Result<bool> {
         };
         artifacts_store::set_newest(tx.connection(), &artifact)?;
     }
-    tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
-        kind: "artifact.copy_dropped",
-        actor: None,
-        data: json!({ "id": id }),
-    })?;
+    tx.publish(NewEvent::new(format!("artifact:{id}"), None, &ArtifactEvent::CopyDropped { id })?)?;
     Ok(true)
 }

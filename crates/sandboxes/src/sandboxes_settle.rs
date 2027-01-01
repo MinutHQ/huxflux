@@ -12,6 +12,7 @@ use huxflux_store::{NewEvent, Store, Tx};
 use rusqlite::Connection;
 
 use crate::{
+    sandboxes_events::SandboxEvent,
     sandboxes_kind::{Blueprint, Door, Found, SandboxKind, Surroundings, WayHome},
     sandboxes_leave::Work,
     sandboxes_model::{MINUTE, Sandbox, Stage},
@@ -211,13 +212,7 @@ impl Settling {
             .write(move |tx| {
                 sandboxes_store::remove(tx.connection(), id)?;
                 remember_deleted(tx, id, kind)?;
-                let data = serde_json::json!({ "id": id });
-                tx.publish(NewEvent {
-                    topic: crate::TOPIC.into(),
-                    kind: "sandbox.removed",
-                    actor: None,
-                    data,
-                })
+                tx.publish(NewEvent::new(crate::TOPIC, None, &SandboxEvent::Removed { id })?)
             })
             .await
     }
@@ -370,7 +365,7 @@ fn allow(
     };
     let one = Sandbox { is_saved: false, ..one.with_end(now) };
     if one != *seen {
-        save(tx, "sandbox.checked", None, &one)?;
+        save(tx, SandboxEvent::Checked, None, &one)?;
     }
     let ends_at_ms = one.ends_at_ms;
     let Some(hub) = door else {

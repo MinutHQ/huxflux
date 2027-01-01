@@ -3,9 +3,11 @@ use huxflux_kernel::{Result, ServerId};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::turn_tools;
-use serde_json::json;
 
-use crate::{exchange_model::server_not_found, exchange_store as store, exchange_tools::PUSH_ARTIFACT};
+use crate::{
+    exchange_events::ExchangeEvent, exchange_model::server_not_found, exchange_store as store,
+    exchange_tools::PUSH_ARTIFACT,
+};
 
 /// Deletes the token, and everything that came from there. What was made here stays.
 pub(crate) fn disconnect_server(tx: &mut Tx<'_>, caller: Caller, id: ServerId) -> Result<()> {
@@ -21,10 +23,9 @@ pub(crate) fn disconnect_server(tx: &mut Tx<'_>, caller: Caller, id: ServerId) -
     if store::servers(tx.connection())?.is_empty() {
         turn_tools(tx, &[PUSH_ARTIFACT], false)?;
     }
-    tx.publish(NewEvent {
-        topic: format!("artifact-server:{id}"),
-        kind: "artifact_server.disconnected",
-        actor: Some(caller.name()),
-        data: json!({ "id": id }),
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact-server:{id}"),
+        Some(caller.name()),
+        &ExchangeEvent::Disconnected { id },
+    )?)
 }

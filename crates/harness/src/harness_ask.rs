@@ -1,6 +1,7 @@
 //! One question to a model, away from every conversation.
 
 use huxflux_kernel::{Error, Result, find_setting};
+use huxflux_protocol::ItemKind;
 use serde_json::Value;
 
 use crate::{
@@ -40,7 +41,7 @@ pub async fn ask(harness: &Harness, start: Start, model: Option<&str>, question:
     let (mut last, mut counted) = (None, 0);
     while let Some(output) = outputs.recv().await {
         match output {
-            Output::Entry { id, kind: "text", content } => {
+            Output::Entry { id, kind: ItemKind::Text, content } => {
                 last = Some(id);
                 let text = content.get("text").and_then(Value::as_str).unwrap_or_default();
                 // What it said before was on the way to the answer.

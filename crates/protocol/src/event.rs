@@ -10,7 +10,8 @@ pub struct Event {
     pub at_ms: i64,
     /// What it is about, such as `agent:agt_…`. Clients filter on this.
     pub topic: String,
-    /// What happened, such as `turn.finished`. Clients must ignore types they don't know.
+    /// What happened, such as `turn.changed`. `KnownEvent` has the types and what each has as `data`. Clients must ignore
+    /// types they don't know, because newer hubs have more.
     #[serde(rename = "type")]
     pub kind: String,
     /// Who caused it. Missing when it was the hub itself.

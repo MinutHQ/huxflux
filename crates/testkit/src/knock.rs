@@ -33,7 +33,7 @@ impl Tool for Knock {
             return Ok(Attempted::NotAllowed(decision));
         }
         let actor = Some(caller.name());
-        tx.publish(NewEvent { topic: "door".into(), kind: "door.knocked", actor, data: json!(at) })?;
+        tx.publish(NewEvent { topic: "door".into(), kind: "door.knocked".into(), actor, data: json!(at) })?;
         if at == "broken" {
             return Err(Error::conflict("door_broken", "The door is broken."));
         }

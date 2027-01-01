@@ -9,6 +9,7 @@ use huxflux_tools::{Role, role, set_role};
 use rusqlite::Connection;
 
 use crate::{
+    projects_events::{ProjectEvent, ProjectNews},
     projects_merging::go_on_merging,
     projects_model::{ProjectChange, ProjectRecord, ProjectState, project_not_found},
     projects_store,
@@ -33,20 +34,16 @@ pub(crate) fn publish(
     tx: &mut Tx<'_>,
     by: Option<Caller>,
     project: &ProjectRecord,
-    kind: &'static str,
+    happened: fn(ProjectNews) -> ProjectEvent,
 ) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("project:{}", project.id),
-        kind,
-        actor: by.map(Caller::name),
-        data: serde_json::json!({
-            "id": project.id,
-            "name": project.name,
-            "state": project.state,
-            "leader": project.leader,
-            "has_proposal": project.proposal.is_some(),
-        }),
-    })
+    let news = ProjectNews {
+        id: project.id,
+        name: project.name.clone(),
+        state: project.state,
+        leader: project.leader,
+        has_proposal: project.proposal.is_some(),
+    };
+    tx.publish(NewEvent::new(format!("project:{}", project.id), by.map(Caller::name), &happened(news))?)
 }
 
 /// The only way that someone changes a project. Its agents feel new limits at once.
@@ -54,10 +51,10 @@ pub(crate) fn save(
     tx: &mut Tx<'_>,
     caller: Caller,
     project: &ProjectRecord,
-    kind: &'static str,
+    happened: fn(ProjectNews) -> ProjectEvent,
 ) -> Result<()> {
     projects_store::save_project(tx.connection(), project)?;
-    publish(tx, Some(caller), project, kind)?;
+    publish(tx, Some(caller), project, happened)?;
     let limits = Limits {
         workers: if project.state == ProjectState::Draft { Some(0) } else { project.workers },
         tokens: project.tokens,

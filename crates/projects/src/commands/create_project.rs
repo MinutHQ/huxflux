@@ -6,6 +6,7 @@ use huxflux_profiles::set_access;
 use huxflux_store::Tx;
 
 use crate::{
+    projects_events::ProjectEvent,
     projects_flow::{advice, appoint, save, set_rules},
     projects_model::{
         NewLeader, NewProject, ProjectChange, ProjectLeader, ProjectRecord, ProjectState, check_content,
@@ -119,6 +120,6 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, mut new: NewProject) -> R
     let text = format!("You lead the project \"{}\" now.\n\n{}\n\n{next}{note}", project.name, project.goal);
     projects_store::save_project(tx.connection(), &project)?;
     projects_store::add_news(tx.connection(), id, "project", &text, Urgency::Now)?;
-    save(tx, caller, &project, "project.created")?;
+    save(tx, caller, &project, ProjectEvent::Created)?;
     Ok(id)
 }

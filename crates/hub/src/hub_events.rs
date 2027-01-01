@@ -224,7 +224,8 @@ mod tests {
         tokio::spawn(Supervisor::new(Duration::from_secs(1)).with(service).run(std::future::pending()));
         let publish = |count: u64| {
             store.write(move |tx| {
-                let event = || NewEvent { topic: "a:1".into(), kind: "a", actor: None, data: Value::Null };
+                let event =
+                    || NewEvent { topic: "a:1".into(), kind: "a".into(), actor: None, data: Value::Null };
                 (0..count).try_for_each(|_| tx.publish(event()))
             })
         };

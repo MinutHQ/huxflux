@@ -12,7 +12,7 @@ data: {"at_ms":1772442240000,"data":{"delayed":null,"failure":null,"files":[{"ki
 
 id: 151
 event: pull.asked
-data: {"actor":"user","at_ms":1772442240000,"data":null,"seq":151,"topic":"pull:pul_00000000000000000000000000000026","type":"pull.asked"}
+data: {"actor":"user","at_ms":1772442240000,"data":{},"seq":151,"topic":"pull:pul_00000000000000000000000000000026","type":"pull.asked"}
 
 id: 152
 event: message.sent
@@ -108,7 +108,7 @@ data: {"at_ms":1772442240000,"data":{"delayed":null,"failure":null,"files":[{"ki
 
 id: 175
 event: pull.asked
-data: {"actor":"user","at_ms":1772442420000,"data":null,"seq":175,"topic":"pull:pul_00000000000000000000000000000026","type":"pull.asked"}
+data: {"actor":"user","at_ms":1772442420000,"data":{},"seq":175,"topic":"pull:pul_00000000000000000000000000000026","type":"pull.asked"}
 
 id: 176
 event: pull.changed

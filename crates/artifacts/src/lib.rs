@@ -2,6 +2,7 @@
 
 mod artifacts_access;
 mod artifacts_app_http;
+mod artifacts_events;
 mod artifacts_export_http;
 mod artifacts_http;
 mod artifacts_kinds;
@@ -38,6 +39,7 @@ mod commands {
     pub(crate) mod set_artifact_settings;
 }
 
+pub use artifacts_events::ArtifactEvent;
 pub use artifacts_http::routes;
 pub use artifacts_kinds::{Form, Kind, kind_named, kinds};
 pub use artifacts_model::{

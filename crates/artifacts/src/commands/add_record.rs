@@ -1,9 +1,10 @@
 use huxflux_commonartifacts::{Limits, Record, Sees, sha256};
 use huxflux_kernel::{ArtifactId, Error, RecordId, Result};
 use huxflux_store::{NewEvent, Tx};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::{
+    artifacts_events::ArtifactEvent,
     artifacts_records_queries::{rules, shown},
     artifacts_records_store::{self as store, Saved},
     artifacts_store::{Key, key_reused},
@@ -21,12 +22,11 @@ pub(crate) fn check_value(value: &Value) -> Result<()> {
 
 /// Says that something changed, but not what. Not everyone who hears it may see it.
 pub(crate) fn tell(tx: &mut Tx<'_>, id: ArtifactId, collection: &str) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("artifact:{id}"),
-        kind: "artifact.data_changed",
-        actor: None,
-        data: json!({ "collection": collection }),
-    })
+    tx.publish(NewEvent::new(
+        format!("artifact:{id}"),
+        None,
+        &ArtifactEvent::DataChanged { collection: collection.into() },
+    )?)
 }
 
 /// Also says whether it is new. The same `key` again returns the same record.

@@ -13,7 +13,9 @@ use utoipa::ToSchema;
 
 use crate::{
     agents_commands_store::{self, Place, Seen},
-    agents_entry_store, agents_harness_store,
+    agents_entry_store,
+    agents_events::AgentEvent,
+    agents_harness_store,
     agents_model::{AgentRecord, Message, NewMessage, agent_not_found},
     agents_store, agents_usage_store,
 };
@@ -100,12 +102,11 @@ pub(crate) fn listed(tx: &mut Tx<'_>, machine: huxflux_kernel::MachineId, now: &
         return Ok(());
     }
     // The list can be long, so apps load it when they need it.
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", agent.id),
-        kind: "agent.commands_changed",
-        actor: None,
-        data: serde_json::json!({ "harness": now.harness }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{}", agent.id),
+        None,
+        &AgentEvent::CommandsChanged { harness: now.harness.clone() },
+    )?)
 }
 
 /// Decides once, when the message is sent, so that nothing which happens later can turn a text into a command.

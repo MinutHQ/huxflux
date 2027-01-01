@@ -8,6 +8,7 @@ use rusqlite::Connection;
 use serde_json::Map;
 
 use crate::{
+    artifacts_events::ArtifactEvent,
     artifacts_kinds::{guess, kind_named},
     artifacts_model::{
         Artifact, MAX_FILES, MAX_PER_AGENT, MAX_VERSIONS, NewVersion, Origin, Published, Version, check_text,
@@ -140,12 +141,8 @@ pub(crate) fn save(tx: &mut Tx<'_>, artifact: Artifact, new: Fresh, key: Option<
         created_at_ms: now,
     };
     artifacts_store::add_version(tx.connection(), artifact.id, &version, &sealed.json)?;
-    tx.publish(NewEvent {
-        topic: format!("artifact:{}", artifact.id),
-        kind: if is_first { "artifact.created" } else { "artifact.versioned" },
-        actor,
-        data: serde_json::to_value(&artifact)?,
-    })?;
+    let happened = if is_first { ArtifactEvent::Created } else { ArtifactEvent::Versioned };
+    tx.publish(NewEvent::new(format!("artifact:{}", artifact.id), actor, &happened(artifact.clone()))?)?;
     Ok(artifact)
 }
 

@@ -7,13 +7,13 @@ use huxflux_sandboxes::check_fits;
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{Role, role, set_role};
 use huxflux_workspaces::{NewWorkspace, create_workspace};
-use serde_json::json;
 
 use crate::{
     agents_choices::{Choice, category_of},
     agents_commands::{as_words, expected, is_command},
     agents_commands_store::Place,
     agents_connections::{check_new, works_for},
+    agents_events::AgentEvent,
     agents_harness_store::offered_to_others,
     agents_limits::check_room,
     agents_model::{AgentRecord, NewAgent, check_content},
@@ -143,12 +143,17 @@ pub(crate) fn add(
 ) -> Result<()> {
     agents_store::add_agent(tx.connection(), tx.now().as_millisecond(), agent)?;
     let AgentRecord { name, name_source, started_by, connection, .. } = agent;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", agent.id),
-        kind: "agent.created",
-        actor: Some(caller.name()),
-        data: json!({ "name": name, "name_source": name_source, "started_by": started_by, "connection": connection, "copy_of": copy_of }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{}", agent.id),
+        Some(caller.name()),
+        &AgentEvent::Created {
+            name: name.clone(),
+            name_source: *name_source,
+            started_by: *started_by,
+            connection: *connection,
+            copy_of,
+        },
+    )?)?;
     if project.is_some() {
         set_role(tx, agent.id, Role::Worker, project)?;
     }

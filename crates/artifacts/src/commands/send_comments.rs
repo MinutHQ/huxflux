@@ -4,9 +4,9 @@ use huxflux_agents::tell_agent;
 use huxflux_kernel::{ArtifactId, EntryId, Error, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
 use crate::{
+    artifacts_events::ArtifactEvent,
     artifacts_model::{Artifact, Comment, Place},
     artifacts_queries::find,
     artifacts_store,
@@ -38,12 +38,11 @@ pub fn send_comments(tx: &mut Tx<'_>, caller: Caller, id: ArtifactId) -> Result<
     })?;
     let now = tx.now().as_millisecond();
     artifacts_store::mark_sent(tx.connection(), &comments, now)?;
-    tx.publish(NewEvent {
+    tx.publish(NewEvent::new(
         topic,
-        kind: "artifact.comments_sent",
-        actor: Some(caller.name()),
-        data: json!({ "message": sent, "sent_at_ms": now }),
-    })?;
+        Some(caller.name()),
+        &ArtifactEvent::CommentsSent { message: sent, sent_at_ms: now },
+    )?)?;
     Ok(sent)
 }
 

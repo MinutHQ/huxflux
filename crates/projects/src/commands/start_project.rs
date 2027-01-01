@@ -5,6 +5,7 @@ use huxflux_store::Tx;
 use huxflux_tools::role;
 
 use crate::{
+    projects_events::ProjectEvent,
     projects_flow::{appoint, save},
     projects_model::{ProjectRecord, ProjectState},
     projects_proposal::{Proposal, check_proposal},
@@ -30,7 +31,7 @@ pub fn start_project(
             return Err(Error::conflict("project_closed", "The user has closed the project."));
         }
         let project = ProjectRecord { proposal: Some(proposal), proposed_at_ms: Some(now), ..project };
-        save(tx, caller, &project, "project.changed")?;
+        save(tx, caller, &project, ProjectEvent::Changed)?;
         return Ok(Attempted::Done((project.id, project.state)));
     }
     if role(tx.connection(), subject.agent)?.1.is_some() {
@@ -66,6 +67,6 @@ pub fn start_project(
             format!("The project is approved. Limits: {}. You can start workers now.", project.limits());
         projects_store::add_news(tx.connection(), project.id, "proposal", &text, Urgency::Now)?;
     }
-    save(tx, caller, &project, "project.created")?;
+    save(tx, caller, &project, ProjectEvent::Created)?;
     Ok(Attempted::Done((project.id, project.state)))
 }

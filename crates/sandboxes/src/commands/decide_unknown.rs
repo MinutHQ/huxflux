@@ -3,8 +3,9 @@ use huxflux_policy::Caller;
 use huxflux_store::Tx;
 
 use crate::{
+    sandboxes_events::SandboxEvent,
     sandboxes_model::{Fate, Unknown},
-    sandboxes_unknown::{UNKNOWN, save_unknown},
+    sandboxes_unknown::save_unknown,
     sandboxes_unknown_store,
 };
 
@@ -21,8 +22,8 @@ pub fn keep_unknown(tx: &mut Tx<'_>, caller: Caller, id: SandboxId) -> Result<()
 pub(crate) fn decide(tx: &mut Tx<'_>, id: SandboxId, fate: Fate) -> Result<bool> {
     let Some(one) = sandboxes_unknown_store::find(tx.connection(), id)? else { return Ok(false) };
     if one.fate != Fate::Deleted {
-        let kind = if fate == Fate::Deleted { "sandbox.unwanted" } else { UNKNOWN };
-        save_unknown(tx, kind, &Unknown { fate, ..one })?;
+        let happened = if fate == Fate::Deleted { SandboxEvent::Unwanted } else { SandboxEvent::Unknown };
+        save_unknown(tx, happened, &Unknown { fate, ..one })?;
     }
     Ok(true)
 }

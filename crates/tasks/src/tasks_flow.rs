@@ -14,6 +14,7 @@ use serde_json::Map;
 use crate::{
     tasks_access::Who,
     tasks_checks::CheckState,
+    tasks_events::{TaskEvent, TaskNews},
     tasks_history::difference,
     tasks_model::{Fields, TaskEdit, TaskRecord, task_not_found},
     tasks_state::{Stage, Step, next, state},
@@ -74,10 +75,10 @@ pub(crate) fn change(tx: &mut Tx<'_>, by: &str, task: &TaskRecord, fields: Field
     if was == Stage::Checking && is != Stage::Checking {
         stop_check(tx, task.id)?;
     }
-    publish(tx, &changed, "task.changed", Some(by), &names)?;
+    publish(tx, &changed, TaskEvent::Changed, Some(by), &names)?;
     if (was == Stage::Done) != (is == Stage::Done) || is == Stage::Closed {
         for dependent in tasks_store::dependents(tx.connection(), task.id)? {
-            publish(tx, &dependent, "task.changed", None, &[])?;
+            publish(tx, &dependent, TaskEvent::Changed, None, &[])?;
         }
     }
     Ok(changed)
@@ -93,7 +94,7 @@ pub(crate) fn created(tx: &mut Tx<'_>, task: &TaskRecord) -> Result<()> {
         at_ms: task.created_at_ms,
     };
     tasks_store::add_change(tx.connection(), task.id, &edit)?;
-    publish(tx, task, "task.created", Some(&task.created_by), &[])
+    publish(tx, task, TaskEvent::Created, Some(&task.created_by), &[])
 }
 
 /// A result that is still on its way must not move the task any more.
@@ -109,37 +110,36 @@ fn stop_check(tx: &mut Tx<'_>, task: TaskId) -> Result<()> {
 
 pub(crate) fn save_check(tx: &mut Tx<'_>, record: &CheckRecord) -> Result<()> {
     tasks_store::save_check(tx.connection(), record)?;
-    tx.publish(NewEvent {
-        topic: format!("task:{}", record.task),
-        kind: "task.check_changed",
-        actor: None,
-        data: serde_json::to_value(&record.check)?,
-    })
+    tx.publish(NewEvent::new(
+        format!("task:{}", record.task),
+        None,
+        &TaskEvent::CheckChanged(record.check.clone()),
+    )?)
 }
 
 /// Without the text, which can be long. `changed` says whether it is worth loading again.
 pub(crate) fn publish(
     tx: &mut Tx<'_>,
     task: &TaskRecord,
-    kind: &'static str,
+    happened: fn(TaskNews) -> TaskEvent,
     by: Option<&str>,
     changed: &[String],
 ) -> Result<()> {
     let waits = !tasks_store::waits_for(tx.connection(), task.id)?.is_empty();
-    tx.publish(NewEvent {
-        topic: format!("task:{}", task.id),
-        kind,
-        actor: by.filter(|by| *by != HUB).map(Into::into),
-        data: serde_json::json!({
-            "id": task.id,
-            "number": task.number,
-            "title": task.fields.title,
-            "project": task.project,
-            "state": state(task.fields.stage, waits),
-            "worker": task.fields.worker,
-            "changed": changed,
-        }),
-    })
+    let news = TaskNews {
+        id: task.id,
+        number: task.number,
+        title: task.fields.title.clone(),
+        project: task.project,
+        state: state(task.fields.stage, waits),
+        worker: task.fields.worker,
+        changed: changed.to_vec(),
+    };
+    tx.publish(NewEvent::new(
+        format!("task:{}", task.id),
+        by.filter(|by| *by != HUB).map(Into::into),
+        &happened(news),
+    )?)
 }
 
 /// A worker that is gone isn't told anything. The board shows that it is gone.

@@ -5,17 +5,19 @@ use huxflux_kernel::{Result, SandboxId};
 use huxflux_store::{NewEvent, Store, Tx};
 
 use crate::{
+    sandboxes_events::SandboxEvent,
     sandboxes_kind::{Found, SandboxKind},
     sandboxes_model::{Fate, Unknown},
     sandboxes_unknown_store,
 };
 
-pub(crate) const UNKNOWN: &str = "sandbox.unknown";
-
-pub(crate) fn save_unknown(tx: &mut Tx<'_>, kind: &'static str, one: &Unknown) -> Result<()> {
+pub(crate) fn save_unknown(
+    tx: &mut Tx<'_>,
+    happened: fn(Unknown) -> SandboxEvent,
+    one: &Unknown,
+) -> Result<()> {
     sandboxes_unknown_store::save(tx.connection(), one)?;
-    let data = serde_json::to_value(one)?;
-    tx.publish(NewEvent { topic: crate::TOPIC.into(), kind, actor: None, data })
+    tx.publish(NewEvent::new(crate::TOPIC, None, &happened(one.clone()))?)
 }
 
 /// Notes those in `found`, and deletes what the user deleted before. A service can list that for a while.
@@ -27,7 +29,7 @@ pub(crate) async fn settle_unknown(store: &Store, kind: &dyn SandboxKind, found:
         let problem = removed.as_ref().err().map(|error| format!("Deleting it failed. {}", error.message()));
         let now = Unknown { problem, is_there: removed.is_err(), ..one.clone() };
         if now != one {
-            store.write(move |tx| save_unknown(tx, UNKNOWN, &now)).await?;
+            store.write(move |tx| save_unknown(tx, SandboxEvent::Unknown, &now)).await?;
         }
     }
     Ok(())
@@ -39,7 +41,7 @@ fn note(tx: &mut Tx<'_>, kind: &str, found: &[Found]) -> Result<Vec<Unknown>> {
         if !found.iter().any(|found| found.id == one.id) {
             save_unknown(
                 tx,
-                UNKNOWN,
+                SandboxEvent::Unknown,
                 &Unknown { is_there: false, is_running: false, problem: None, ..one.clone() },
             )?;
         }
@@ -55,7 +57,7 @@ fn note(tx: &mut Tx<'_>, kind: &str, found: &[Found]) -> Result<Vec<Unknown>> {
         let now =
             Unknown { id, kind: kind.into(), fate, is_there: true, is_running, since_ms, problem: None };
         if known != Some(&now) {
-            save_unknown(tx, UNKNOWN, &now)?;
+            save_unknown(tx, SandboxEvent::Unknown, &now)?;
         }
     }
     Ok(to_delete)

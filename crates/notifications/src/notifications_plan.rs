@@ -6,9 +6,10 @@ use huxflux_access::clients;
 use huxflux_kernel::{DeviceId, NotificationId, Result};
 use huxflux_store::{NewEvent, Tx};
 use rusqlite::Connection;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::{
+    notifications_events::NotificationEvent,
     notifications_model::{
         Device, MAX_ATTEMPTS, Message, MessageState, TOGETHER_MS, is_wanted, next_attempt,
     },
@@ -193,7 +194,10 @@ pub(crate) fn settle(tx: &mut Tx<'_>, id: NotificationId, result: Result<(), Fai
         }
     };
     if notifications_store::save_problem(tx.connection(), message.device, problem.as_deref())? {
-        publish(tx, message.device, "notification_device.changed", json!({ "problem": problem }))?;
+        let devices = notifications_store::devices(tx.connection())?;
+        if let Some(device) = devices.into_iter().find(|device| device.id == message.device) {
+            publish(tx, message.device, &NotificationEvent::DeviceChanged(device))?;
+        }
     }
     Ok(())
 }
@@ -201,11 +205,11 @@ pub(crate) fn settle(tx: &mut Tx<'_>, id: NotificationId, result: Result<(), Fai
 /// It gets nothing more, also not what was planned already.
 pub(crate) fn remove(tx: &mut Tx<'_>, id: DeviceId) -> Result<()> {
     if notifications_store::remove_device(tx.connection(), id)? {
-        publish(tx, id, "notification_device.removed", json!({}))?;
+        publish(tx, id, &NotificationEvent::DeviceRemoved {})?;
     }
     Ok(())
 }
 
-pub(crate) fn publish(tx: &mut Tx<'_>, id: DeviceId, kind: &'static str, data: Value) -> Result<()> {
-    tx.publish(NewEvent { topic: format!("notification-device:{id}"), kind, actor: None, data })
+pub(crate) fn publish(tx: &mut Tx<'_>, id: DeviceId, happened: &NotificationEvent) -> Result<()> {
+    tx.publish(NewEvent::new(format!("notification-device:{id}"), None, happened)?)
 }

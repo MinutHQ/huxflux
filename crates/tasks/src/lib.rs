@@ -1,5 +1,6 @@
 //! Tasks, their gates and the board.
 
+mod tasks_events;
 mod commands {
     pub(crate) mod accept_merged;
     pub(crate) mod assign_task;
@@ -56,6 +57,7 @@ pub use commands::{
 pub use tasks_attention::Attention;
 pub use tasks_checks::{Check, CheckState, Evidence};
 pub use tasks_choice::{Confirmed, RepositoryChoice, RepositoryOption, Undecided};
+pub use tasks_events::TaskEvent;
 pub use tasks_http::routes;
 pub use tasks_model::{
     ArtifactGate, Assignee, Blocked, Comment, Gate, NewTask, NewWorker, Review, Task, TaskChange,

@@ -2,7 +2,7 @@ use huxflux_kernel::Result;
 use huxflux_policy::{Caller, Scope};
 use huxflux_store::{NewEvent, Tx};
 
-use crate::{profiles_model::Access, profiles_queries, profiles_store};
+use crate::{profiles_events::ProfileEvent, profiles_model::Access, profiles_queries, profiles_store};
 
 /// Applies from the next turn on. `None` removes what was chosen in this scope.
 pub fn set_access(tx: &mut Tx<'_>, caller: Caller, scope: Scope, access: Option<Access>) -> Result<()> {
@@ -23,6 +23,9 @@ pub(crate) fn save(tx: &mut Tx<'_>, caller: Caller, scope: Scope, access: Option
         Scope::Project(project) => format!("project:{project}"),
         Scope::Agent(agent) => format!("agent:{agent}"),
     };
-    let data = serde_json::json!({ "scope": scope, "access": access });
-    tx.publish(NewEvent { topic, kind: "access.changed", actor: Some(caller.name()), data })
+    tx.publish(NewEvent::new(
+        topic,
+        Some(caller.name()),
+        &ProfileEvent::AccessChanged { scope: scope.to_string(), access },
+    )?)
 }

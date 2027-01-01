@@ -5,13 +5,14 @@ use huxflux_store::{NewEvent, Tx};
 use crate::{
     profiles_credentials::{CredentialContent, NewCredential, check_secret},
     profiles_credentials_store::{add, change, credentials},
+    profiles_events::ProfileEvent,
 };
 
 pub fn create_credential(tx: &mut Tx<'_>, caller: Caller, new: NewCredential) -> Result<CredentialId> {
     let id = CredentialId::generate();
     let content = allowed(tx, caller, id, new.content)?;
     add(tx.connection(), id, &content, check_secret(new.secret.as_deref().unwrap_or_default())?)?;
-    tell(tx, caller, "credential.created", id, &content)?;
+    tell(tx, caller, &ProfileEvent::CredentialCreated { id, content })?;
     Ok(id)
 }
 
@@ -24,7 +25,7 @@ pub fn update_credential(
 ) -> Result<()> {
     let content = allowed(tx, caller, id, new.content)?;
     change(tx.connection(), id, &content, new.secret.as_deref().map(check_secret).transpose()?)?;
-    tell(tx, caller, "credential.changed", id, &content)
+    tell(tx, caller, &ProfileEvent::CredentialChanged { id, content })
 }
 
 fn allowed(
@@ -42,13 +43,6 @@ fn allowed(
     Ok(content)
 }
 
-fn tell(
-    tx: &mut Tx<'_>,
-    caller: Caller,
-    kind: &'static str,
-    id: CredentialId,
-    content: &CredentialContent,
-) -> Result<()> {
-    let data = serde_json::json!({ "id": id, "content": content });
-    tx.publish(NewEvent { topic: "profiles".into(), kind, actor: Some(caller.name()), data })
+fn tell(tx: &mut Tx<'_>, caller: Caller, happened: &ProfileEvent) -> Result<()> {
+    tx.publish(NewEvent::new("profiles", Some(caller.name()), happened)?)
 }

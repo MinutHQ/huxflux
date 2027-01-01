@@ -8,6 +8,7 @@ use huxflux_store::{NewEvent, Tx};
 
 use crate::{
     workspaces_changes::{changes_reported, prepared},
+    workspaces_events::WorkspaceEvent,
     workspaces_merges::merge_ended,
     workspaces_model::{Reply, Workspace, WorkspaceState, after_reply},
     workspaces_queries::work_in,
@@ -80,31 +81,29 @@ fn line_reported(tx: &mut Tx<'_>, machine: MachineId, reported: WorkspaceLine) -
     }
     let workspace = Workspace { line, operation, ..known };
     workspaces_store::save_line(tx.connection(), &workspace)?;
-    publish(tx, &workspace, "workspace.line_changed")
+    publish(tx, &workspace, WorkspaceEvent::LineChanged)
 }
 
 /// Only for clients that want to show it. What is true now is what the machine says when they look.
 fn browser_reported(tx: &mut Tx<'_>, machine: MachineId, reported: WorkspaceBrowser) -> Result<()> {
     let id = on_machine(tx, machine, reported.workspace)?.id;
-    let kind = if reported.is_open { "workspace.browser_opened" } else { "workspace.browser_closed" };
-    tx.publish(NewEvent {
-        topic: format!("workspace:{id}"),
-        kind,
-        actor: None,
-        data: serde_json::json!({ "id": id }),
-    })
+    let happened = if reported.is_open {
+        WorkspaceEvent::BrowserOpened { id }
+    } else {
+        WorkspaceEvent::BrowserClosed { id }
+    };
+    tx.publish(NewEvent::new(format!("workspace:{id}"), None, &happened)?)
 }
 
 /// Like the browser, only a sign to look. Names and commands can be private, so they are in no event.
 fn processes_reported(tx: &mut Tx<'_>, machine: MachineId, reported: WorkspaceProcesses) -> Result<()> {
     let WorkspaceProcesses { workspace, running, ports, left_running } = reported;
     let id = on_machine(tx, machine, workspace)?.id;
-    tx.publish(NewEvent {
-        topic: format!("workspace:{id}"),
-        kind: "workspace.processes_changed",
-        actor: None,
-        data: serde_json::json!({ "id": id, "running": running, "ports": ports, "left_running": left_running }),
-    })
+    tx.publish(NewEvent::new(
+        format!("workspace:{id}"),
+        None,
+        &WorkspaceEvent::ProcessesChanged { id, running, ports, left_running },
+    )?)
 }
 
 /// The machine repeats everything it knows of, so most of it isn't new.
@@ -124,12 +123,8 @@ fn published(tx: &mut Tx<'_>, machine: MachineId, reported: &WorkspacePublished)
     if !is_new {
         return Ok(());
     }
-    tx.publish(NewEvent {
-        topic: format!("workspace:{id}"),
-        kind: "workspace.published",
-        actor: None,
-        data: serde_json::to_value(work_in(tx.connection(), id)?)?,
-    })
+    let work = work_in(tx.connection(), id)?;
+    tx.publish(NewEvent::new(format!("workspace:{id}"), None, &WorkspaceEvent::Published(work))?)
 }
 
 /// Without this check, a machine could report about work on another one.
@@ -148,11 +143,6 @@ pub(crate) fn save_and_publish(
     publish(tx, workspace, workspace.state.event())
 }
 
-fn publish(tx: &mut Tx<'_>, workspace: &Workspace, kind: &'static str) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("workspace:{}", workspace.id),
-        kind,
-        actor: None,
-        data: serde_json::to_value(workspace)?,
-    })
+fn publish(tx: &mut Tx<'_>, workspace: &Workspace, happened: fn(Workspace) -> WorkspaceEvent) -> Result<()> {
+    tx.publish(NewEvent::new(format!("workspace:{}", workspace.id), None, &happened(workspace.clone()))?)
 }

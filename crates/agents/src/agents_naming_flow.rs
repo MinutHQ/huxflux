@@ -12,6 +12,7 @@ use huxflux_workspaces::rename_line;
 use crate::{
     agents_access::reach,
     agents_commands::{as_words, is_bare},
+    agents_events::AgentEvent,
     agents_model::{AgentRecord, Message, Turn, agent_not_found},
     agents_names::{line_name, name_of},
     agents_naming::{NameSource, NamedBy, Suggestion, may_ask, question, suggestion},
@@ -134,12 +135,11 @@ pub(crate) fn rename(
         return Ok(());
     }
     agents_naming_store::save_name(tx.connection(), agent.id, &name, name_source)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", agent.id),
-        kind: "agent.renamed",
-        actor: by.map(Caller::name),
-        data: serde_json::json!({ "name": name, "name_source": name_source }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{}", agent.id),
+        by.map(Caller::name),
+        &AgentEvent::Renamed { name: name.clone(), name_source },
+    )?)?;
     name_line(tx, &AgentRecord { name, name_source, ..agent })
 }
 

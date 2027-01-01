@@ -30,7 +30,7 @@ fn start(directory: &Path) -> Running {
 fn add(tx: &mut Tx<'_>, text: &str) -> Result<()> {
     tx.connection().execute("INSERT INTO notes (text) VALUES (?1)", [text])?;
     let data = serde_json::json!({ "text": text });
-    tx.publish(NewEvent { topic: "notes".into(), kind: "note.added", actor: None, data })
+    tx.publish(NewEvent { topic: "notes".into(), kind: "note.added".into(), actor: None, data })
 }
 
 async fn notes(store: &Store) -> Vec<String> {
@@ -151,7 +151,8 @@ async fn events_about_one_thing_have_the_same_numbers_and_the_same_limits() {
     let directory = TempDir::new().unwrap();
     let Running { store, .. } = start(directory.path());
     for topic in ["a", "b", "a", "b", "a"] {
-        let new = NewEvent { topic: topic.into(), kind: "x", actor: None, data: serde_json::Value::Null };
+        let new =
+            NewEvent { topic: topic.into(), kind: "x".into(), actor: None, data: serde_json::Value::Null };
         store.write(move |tx| tx.publish(new)).await.unwrap();
     }
     let about = async |seen, limit| store.read(move |tx| events_about(tx, "a", seen, limit)).await.unwrap();

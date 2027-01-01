@@ -5,9 +5,9 @@ use huxflux_protocol::{
     COMMAND_DONE, HARNESS_LIMITS, HarnessLimits, RunnerEvent, TURN_COST, TURN_TOKENS, TurnCost, TurnTokens,
 };
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
 use crate::{
+    usage_events::UsageEvent,
     usage_limits_store,
     usage_model::{HOUR_MS, spent},
     usage_store::{self, Slot},
@@ -54,12 +54,11 @@ fn cost(tx: &mut Tx<'_>, machine: MachineId, now: &TurnCost) -> Result<()> {
     let before = usage_store::swap_session_cost(tx.connection(), &place, &now.session, &now.sum)?;
     let Some(new) = spent(before.as_ref(), &now.sum, now.from_start) else { return Ok(()) };
     usage_store::add_cost(tx.connection(), now.turn, &slot, &new)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", place.agent),
-        kind: "usage.cost_added",
-        actor: None,
-        data: json!({ "turn": now.turn, "cost": new }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{}", place.agent),
+        None,
+        &UsageEvent::CostAdded { turn: now.turn, cost: new },
+    )?)
 }
 
 fn limits(tx: &mut Tx<'_>, machine: MachineId, now: &HarnessLimits) -> Result<()> {
@@ -67,10 +66,9 @@ fn limits(tx: &mut Tx<'_>, machine: MachineId, now: &HarnessLimits) -> Result<()
     if !usage_limits_store::save(tx.connection(), machine, &now.harness, &now.pools, at)? {
         return Ok(());
     }
-    tx.publish(NewEvent {
-        topic: format!("machine:{machine}"),
-        kind: "usage.limits_changed",
-        actor: None,
-        data: json!({ "harness": now.harness }),
-    })
+    tx.publish(NewEvent::new(
+        format!("machine:{machine}"),
+        None,
+        &UsageEvent::LimitsChanged { harness: now.harness.clone() },
+    )?)
 }

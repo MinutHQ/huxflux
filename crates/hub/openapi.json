@@ -8758,6 +8758,44 @@
         },
         "additionalProperties": false
       },
+      "AccessChangedEvent": {
+        "type": "object",
+        "description": "Which profile counts. The scope is `default` or the ID of a project or an agent.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Which profile counts. The scope is `default` or the ID of a project or an agent.",
+            "required": [
+              "scope"
+            ],
+            "properties": {
+              "access": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Access"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scope": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "access.changed"
+            ]
+          }
+        }
+      },
       "AccessInfo": {
         "type": "object",
         "description": "What applies in a scope, and where that comes from.",
@@ -9088,6 +9126,166 @@
           }
         }
       },
+      "AgentCommandsChangedEvent": {
+        "type": "object",
+        "description": "Its list of commands changed. Load it again if you show it.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Its list of commands changed. Load it again if you show it.",
+            "required": [
+              "harness"
+            ],
+            "properties": {
+              "harness": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.commands_changed"
+            ]
+          }
+        }
+      },
+      "AgentContextChangedEvent": {
+        "type": "object",
+        "description": "How full its memory is.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "How full its memory is.",
+            "required": [
+              "harness",
+              "tokens"
+            ],
+            "properties": {
+              "harness": {
+                "type": "string"
+              },
+              "size": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "minimum": 0
+              },
+              "tokens": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.context_changed"
+            ]
+          }
+        }
+      },
+      "AgentCreatedEvent": {
+        "type": "object",
+        "description": "There is a new agent.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "There is a new agent.",
+            "required": [
+              "name",
+              "name_source"
+            ],
+            "properties": {
+              "connection": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ConnectionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "copy_of": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "name_source": {
+                "$ref": "#/components/schemas/NameSource"
+              },
+              "started_by": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.created"
+            ]
+          }
+        }
+      },
+      "AgentFailureDismissedEvent": {
+        "type": "object",
+        "description": "The user leaves a failed turn as it is.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user leaves a failed turn as it is.",
+            "required": [
+              "turn"
+            ],
+            "properties": {
+              "turn": {
+                "$ref": "#/components/schemas/TurnId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.failure_dismissed"
+            ]
+          }
+        }
+      },
       "AgentFile": {
         "type": "object",
         "description": "A file from the agent's machine. It is still on its way if it has neither a `file` nor a `failure`.",
@@ -9128,9 +9326,269 @@
           }
         }
       },
+      "AgentFileChangedEvent": {
+        "type": "object",
+        "description": "A file that the user asked for has arrived, or could not.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AgentFile",
+            "description": "A file that the user asked for has arrived, or could not."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.file_changed"
+            ]
+          }
+        }
+      },
+      "AgentGoingBackEvent": {
+        "type": "object",
+        "description": "Its files change back to an earlier moment.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Its files change back to an earlier moment.",
+            "required": [
+              "version"
+            ],
+            "properties": {
+              "version": {
+                "$ref": "#/components/schemas/VersionId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.going_back"
+            ]
+          }
+        }
+      },
+      "AgentGoingBackFailedEvent": {
+        "type": "object",
+        "description": "Its files could not change back, so the conversation stays as it was.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Its files could not change back, so the conversation stays as it was.",
+            "required": [
+              "version",
+              "failure"
+            ],
+            "properties": {
+              "failure": {
+                "$ref": "#/components/schemas/Failure"
+              },
+              "version": {
+                "$ref": "#/components/schemas/VersionId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.going_back_failed"
+            ]
+          }
+        }
+      },
+      "AgentHarnessChangedEvent": {
+        "type": "object",
+        "description": "It goes on with another coding agent.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It goes on with another coding agent.",
+            "required": [
+              "harness"
+            ],
+            "properties": {
+              "harness": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.harness_changed"
+            ]
+          }
+        }
+      },
       "AgentId": {
         "type": "string",
         "pattern": "^agt_[0-9a-f]{32}$"
+      },
+      "AgentLimitChangedEvent": {
+        "type": "object",
+        "description": "Its usage limit was reached, chosen for or is over.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Its usage limit was reached, chosen for or is over.",
+            "properties": {
+              "usage_limit": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UsageLimit"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.limit_changed"
+            ]
+          }
+        }
+      },
+      "AgentMovedEvent": {
+        "type": "object",
+        "description": "It works in another place. Load its conversation again. What stays the same is missing.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It works in another place. Load its conversation again. What stays the same is missing.",
+            "required": [
+              "workspace"
+            ],
+            "properties": {
+              "machine": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MachineId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "repository": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RepositoryId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "workspace": {
+                "$ref": "#/components/schemas/WorkspaceId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.moved"
+            ]
+          }
+        }
+      },
+      "AgentReadingChangedEvent": {
+        "type": "object",
+        "description": "The user has read more of it, or marked it as unread.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ChatReading",
+            "description": "The user has read more of it, or marked it as unread."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.reading_changed"
+            ]
+          }
+        }
+      },
+      "AgentRenamedEvent": {
+        "type": "object",
+        "description": "An agent has another name.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "An agent has another name.",
+            "required": [
+              "name",
+              "name_source"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "name_source": {
+                "$ref": "#/components/schemas/NameSource"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.renamed"
+            ]
+          }
+        }
+      },
+      "AgentSettingsChangedEvent": {
+        "type": "object",
+        "description": "Its settings changed, such as its model. Load them again if you show them.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Its settings changed, such as its model. Load them again if you show them."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.settings_changed"
+            ]
+          }
+        }
       },
       "AgentSum": {
         "allOf": [
@@ -9149,6 +9607,56 @@
             }
           }
         ]
+      },
+      "AgentTokensUsedEvent": {
+        "type": "object",
+        "description": "It used this many more tokens.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It used this many more tokens.",
+            "required": [
+              "turn",
+              "new",
+              "cached"
+            ],
+            "properties": {
+              "cached": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "new": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "project": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "turn": {
+                "$ref": "#/components/schemas/TurnId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.tokens_used"
+            ]
+          }
+        }
       },
       "AgentUsage": {
         "allOf": [
@@ -9172,6 +9680,44 @@
             }
           }
         ]
+      },
+      "AgentVersionChangedEvent": {
+        "type": "object",
+        "description": "It shows another version of the conversation. Load that again. `left` is the one it showed before, if that was kept.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It shows another version of the conversation. Load that again. `left` is the one it showed before, if that was kept.",
+            "required": [
+              "files"
+            ],
+            "properties": {
+              "files": {
+                "type": "boolean"
+              },
+              "left": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/VersionId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.version_changed"
+            ]
+          }
+        }
       },
       "Allowed": {
         "type": "object",
@@ -9337,6 +9883,86 @@
         },
         "additionalProperties": false
       },
+      "ApprovalAnsweredEvent": {
+        "type": "object",
+        "description": "The user has decided.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user has decided.",
+            "required": [
+              "id",
+              "answer"
+            ],
+            "properties": {
+              "answer": {
+                "$ref": "#/components/schemas/Answer"
+              },
+              "id": {
+                "$ref": "#/components/schemas/RequestId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "approval.answered"
+            ]
+          }
+        }
+      },
+      "ApprovalClosedEvent": {
+        "type": "object",
+        "description": "The agent has used this permission, so it is over.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The agent has used this permission, so it is over.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/RequestId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "approval.closed"
+            ]
+          }
+        }
+      },
+      "ApprovalRequestedEvent": {
+        "type": "object",
+        "description": "An agent needs the user's permission.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Request",
+            "description": "An agent needs the user's permission."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "approval.requested"
+            ]
+          }
+        }
+      },
       "Artifact": {
         "type": "object",
         "description": "Something that an agent made for people to look at.",
@@ -9434,6 +10060,54 @@
           }
         }
       },
+      "ArtifactAccessChangedEvent": {
+        "type": "object",
+        "description": "What agents may do with it. What didn't change is missing.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What agents may do with it. What didn't change is missing.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "agents": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CommonRights"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "home_agents": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CommonRights"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "$ref": "#/components/schemas/ArtifactId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.access_changed"
+            ]
+          }
+        }
+      },
       "ArtifactComment": {
         "type": "object",
         "required": [
@@ -9500,6 +10174,183 @@
           }
         }
       },
+      "ArtifactCommentChangedEvent": {
+        "type": "object",
+        "description": "A comment was edited or resolved.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ArtifactComment",
+            "description": "A comment was edited or resolved."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.comment_changed"
+            ]
+          }
+        }
+      },
+      "ArtifactCommentRemovedEvent": {
+        "type": "object",
+        "description": "A comment is gone.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A comment is gone.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/CommentId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.comment_removed"
+            ]
+          }
+        }
+      },
+      "ArtifactCommentedEvent": {
+        "type": "object",
+        "description": "There is a new comment.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ArtifactComment",
+            "description": "There is a new comment."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.commented"
+            ]
+          }
+        }
+      },
+      "ArtifactCommentsSentEvent": {
+        "type": "object",
+        "description": "The user's comments went to the agent that made it.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user's comments went to the agent that made it.",
+            "required": [
+              "message",
+              "sent_at_ms"
+            ],
+            "properties": {
+              "message": {
+                "$ref": "#/components/schemas/EntryId"
+              },
+              "sent_at_ms": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.comments_sent"
+            ]
+          }
+        }
+      },
+      "ArtifactCopyDroppedEvent": {
+        "type": "object",
+        "description": "What was only a copy from another server is gone. Load it again.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What was only a copy from another server is gone. Load it again.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ArtifactId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.copy_dropped"
+            ]
+          }
+        }
+      },
+      "ArtifactCreatedEvent": {
+        "type": "object",
+        "description": "There is a new artifact.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Artifact",
+            "description": "There is a new artifact."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.created"
+            ]
+          }
+        }
+      },
+      "ArtifactDataChangedEvent": {
+        "type": "object",
+        "description": "Something was saved in one of its collections.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Something was saved in one of its collections.",
+            "required": [
+              "collection"
+            ],
+            "properties": {
+              "collection": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.data_changed"
+            ]
+          }
+        }
+      },
       "ArtifactDetails": {
         "allOf": [
           {
@@ -9554,6 +10405,42 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "ArtifactGivenEvent": {
+        "type": "object",
+        "description": "The user gave it to an agent or a project, or took it back.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user gave it to an agent or a project, or took it back.",
+            "required": [
+              "id",
+              "receiver",
+              "gift"
+            ],
+            "properties": {
+              "gift": {
+                "$ref": "#/components/schemas/Gift"
+              },
+              "id": {
+                "$ref": "#/components/schemas/ArtifactId"
+              },
+              "receiver": {
+                "$ref": "#/components/schemas/Receiver"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.given"
+            ]
           }
         }
       },
@@ -9674,9 +10561,69 @@
           }
         }
       },
+      "ArtifactKeyAddedEvent": {
+        "type": "object",
+        "description": "There is a new key for artifacts.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ArtifactKey",
+            "description": "There is a new key for artifacts."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact_key.added"
+            ]
+          }
+        }
+      },
+      "ArtifactKeyChangedEvent": {
+        "type": "object",
+        "description": "What a key for artifacts opens has changed, or its name.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ArtifactKey",
+            "description": "What a key for artifacts opens has changed, or its name."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact_key.changed"
+            ]
+          }
+        }
+      },
       "ArtifactKeyId": {
         "type": "string",
         "pattern": "^key_[0-9a-f]{32}$"
+      },
+      "ArtifactKeyRemovedEvent": {
+        "type": "object",
+        "description": "A key for artifacts no longer works.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A key for artifacts no longer works."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact_key.removed"
+            ]
+          }
+        }
       },
       "ArtifactPlace": {
         "oneOf": [
@@ -9736,6 +10683,168 @@
           }
         ],
         "description": "What a comment is about."
+      },
+      "ArtifactPushPlannedEvent": {
+        "type": "object",
+        "description": "An agent sends a version to another server.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "An agent sends a version to another server.",
+            "required": [
+              "id",
+              "server",
+              "version"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ArtifactId"
+              },
+              "server": {
+                "$ref": "#/components/schemas/ServerId"
+              },
+              "version": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.push_planned"
+            ]
+          }
+        }
+      },
+      "ArtifactPushedEvent": {
+        "type": "object",
+        "description": "A version has arrived on another server.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A version has arrived on another server.",
+            "required": [
+              "id",
+              "server",
+              "version"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ArtifactId"
+              },
+              "server": {
+                "$ref": "#/components/schemas/ServerId"
+              },
+              "version": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.pushed"
+            ]
+          }
+        }
+      },
+      "ArtifactRemovedEvent": {
+        "type": "object",
+        "description": "An artifact is gone.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "An artifact is gone.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "agent": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "$ref": "#/components/schemas/ArtifactId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.removed"
+            ]
+          }
+        }
+      },
+      "ArtifactServerConnectedEvent": {
+        "type": "object",
+        "description": "Artifacts can go to this server.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Server",
+            "description": "Artifacts can go to this server."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact_server.connected"
+            ]
+          }
+        }
+      },
+      "ArtifactServerDisconnectedEvent": {
+        "type": "object",
+        "description": "Artifacts no longer go to this server.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Artifacts no longer go to this server.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ServerId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact_server.disconnected"
+            ]
+          }
+        }
       },
       "ArtifactSettings": {
         "type": "object",
@@ -9827,6 +10936,58 @@
             "format": "int64",
             "description": "Of all files, in bytes.",
             "minimum": 0
+          }
+        }
+      },
+      "ArtifactVersionDeletedEvent": {
+        "type": "object",
+        "description": "The content of one version is gone.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The content of one version is gone.",
+            "required": [
+              "id",
+              "hash"
+            ],
+            "properties": {
+              "hash": {
+                "type": "string"
+              },
+              "id": {
+                "$ref": "#/components/schemas/ArtifactId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.version_deleted"
+            ]
+          }
+        }
+      },
+      "ArtifactVersionedEvent": {
+        "type": "object",
+        "description": "An artifact has a new version.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Artifact",
+            "description": "An artifact has a new version."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "artifact.versioned"
+            ]
           }
         }
       },
@@ -10258,6 +11419,37 @@
           "all"
         ]
       },
+      "ChangesNews": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ChangesReading"
+          },
+          {
+            "type": "object",
+            "required": [
+              "files",
+              "gone"
+            ],
+            "properties": {
+              "files": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Change"
+                },
+                "description": "New ones, and those that changed again."
+              },
+              "gone": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Paths that are no longer changed."
+              }
+            }
+          }
+        ],
+        "description": "Content of a `workspace.changes` event. Apply it to the list you have."
+      },
       "ChangesReading": {
         "type": "object",
         "description": "How far the list can be trusted.",
@@ -10457,6 +11649,26 @@
           }
         }
       },
+      "ChoicesChangedEvent": {
+        "type": "object",
+        "description": "What leaders can choose for their workers, in a project or everywhere.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Choices",
+            "description": "What leaders can choose for their workers, in a project or everywhere."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "choices.changed"
+            ]
+          }
+        }
+      },
       "Choose": {
         "type": "object",
         "required": [
@@ -10574,9 +11786,49 @@
           }
         }
       },
+      "ClientAddedEvent": {
+        "type": "object",
+        "description": "An app was paired.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Client",
+            "description": "An app was paired."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "client.added"
+            ]
+          }
+        }
+      },
       "ClientId": {
         "type": "string",
         "pattern": "^cln_[0-9a-f]{32}$"
+      },
+      "ClientRemovedEvent": {
+        "type": "object",
+        "description": "This app may not connect any more.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "This app may not connect any more."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "client.removed"
+            ]
+          }
+        }
       },
       "CodeHost": {
         "allOf": [
@@ -10633,6 +11885,45 @@
           "merge_past_requirements",
           "delete_line"
         ]
+      },
+      "CodeHostChangedEvent": {
+        "type": "object",
+        "description": "The hub can't read from this service as usual, or can again.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The hub can't read from this service as usual, or can again.",
+            "properties": {
+              "problem": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CodeHostTrouble"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "waits_until_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "code_host.changed"
+            ]
+          }
+        }
       },
       "CodeHostDescription": {
         "type": "object",
@@ -10722,6 +12013,10 @@
             "minimum": 0
           }
         }
+      },
+      "CommandId": {
+        "type": "string",
+        "pattern": "^cmd_[0-9a-f]{32}$"
       },
       "CommandSource": {
         "type": "string",
@@ -10988,6 +12283,46 @@
         },
         "description": "One that a newer server invented is left out when it is read, because nobody here can know what it allows."
       },
+      "ConnectionAddedEvent": {
+        "type": "object",
+        "description": "An outside agent may connect.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OutsideAgent",
+            "description": "An outside agent may connect."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "connection.added"
+            ]
+          }
+        }
+      },
+      "ConnectionChangedEvent": {
+        "type": "object",
+        "description": "What an outside agent may do has changed, or its name.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OutsideAgent",
+            "description": "What an outside agent may do has changed, or its name."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "connection.changed"
+            ]
+          }
+        }
+      },
       "ConnectionContent": {
         "type": "object",
         "description": "Its name, and all of its rights.",
@@ -11007,6 +12342,123 @@
       "ConnectionId": {
         "type": "string",
         "pattern": "^con_[0-9a-f]{32}$"
+      },
+      "ConnectionRemovedEvent": {
+        "type": "object",
+        "description": "An outside agent may not connect any more.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "An outside agent may not connect any more."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "connection.removed"
+            ]
+          }
+        }
+      },
+      "ConnectionToldEvent": {
+        "type": "object",
+        "description": "An outside agent was told this about its own work. The names are those that it subscribes to.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "An outside agent was told this about its own work. The names are those that it subscribes to.",
+            "required": [
+              "name",
+              "data"
+            ],
+            "properties": {
+              "data": {},
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "connection.told"
+            ]
+          }
+        }
+      },
+      "ContentBlock": {
+        "type": "object",
+        "description": "A piece of content, by its `type`: `text` has `text`, and an `image` has a `file` to load from `/v1/files/{hash}`.\nThere can be new ones.",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "file": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StoredContent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mimeType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Of a `resource_link`."
+          }
+        }
+      },
+      "ContentEntry": {
+        "type": "object",
+        "description": "Something other than text, such as an image.",
+        "required": [
+          "content",
+          "kind"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/ContentBlock",
+            "description": "Something other than text, such as an image."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "content"
+            ]
+          }
+        }
       },
       "Context": {
         "type": "object",
@@ -11050,6 +12502,56 @@
           "you",
           "another_client"
         ]
+      },
+      "Copied": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether its files were copied too."
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where that one worked."
+          },
+          "from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId",
+                "description": "The agent whose conversation it was. Missing if it is from an earlier version of Huxflux."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CopiedEntry": {
+        "type": "object",
+        "description": "Everything before this was copied from another conversation.",
+        "required": [
+          "content",
+          "kind"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Copied",
+            "description": "Everything before this was copied from another conversation."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "copied"
+            ]
+          }
+        }
       },
       "Cost": {
         "type": "object",
@@ -11310,6 +12812,38 @@
         ],
         "description": "Its secret is never shown again."
       },
+      "CredentialChangedEvent": {
+        "type": "object",
+        "description": "A credential has changed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A credential has changed.",
+            "required": [
+              "id",
+              "content"
+            ],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/CredentialContent"
+              },
+              "id": {
+                "$ref": "#/components/schemas/CredentialId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "credential.changed"
+            ]
+          }
+        }
+      },
       "CredentialContent": {
         "type": "object",
         "required": [
@@ -11341,9 +12875,133 @@
           }
         }
       },
+      "CredentialCreatedEvent": {
+        "type": "object",
+        "description": "There is a new credential.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "There is a new credential.",
+            "required": [
+              "id",
+              "content"
+            ],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/CredentialContent"
+              },
+              "id": {
+                "$ref": "#/components/schemas/CredentialId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "credential.created"
+            ]
+          }
+        }
+      },
+      "CredentialGivenEvent": {
+        "type": "object",
+        "description": "This agent or project can use it.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "This agent or project can use it.",
+            "required": [
+              "id",
+              "who"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/CredentialId"
+              },
+              "who": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "credential.given"
+            ]
+          }
+        }
+      },
       "CredentialId": {
         "type": "string",
         "pattern": "^crd_[0-9a-f]{32}$"
+      },
+      "CredentialRemovedEvent": {
+        "type": "object",
+        "description": "A credential is gone.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A credential is gone.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/CredentialId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "credential.removed"
+            ]
+          }
+        }
+      },
+      "CredentialTakenBackEvent": {
+        "type": "object",
+        "description": "This agent or project can't use it any more.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "This agent or project can't use it any more.",
+            "required": [
+              "id",
+              "who"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/CredentialId"
+              },
+              "who": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "credential.taken_back"
+            ]
+          }
+        }
       },
       "CredentialUse": {
         "allOf": [
@@ -11399,6 +13057,38 @@
             "items": {
               "$ref": "#/components/schemas/HarnessSum"
             }
+          }
+        }
+      },
+      "DeciderChangedEvent": {
+        "type": "object",
+        "description": "It was connected, changed or removed, or it has a problem.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It was connected, changed or removed, or it has a problem.",
+            "properties": {
+              "connection": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DeciderConnection"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "decider.changed"
+            ]
           }
         }
       },
@@ -11582,7 +13272,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`message` for a message to the agent, or `copied` where the conversation of another agent ends, or one from\nan earlier version, which has no `from`. Other kinds come from the harness."
+            "description": "`KnownEntry` has the kinds and what each has as `content`. Ignore those that you don't know."
           },
           "position": {
             "type": "integer",
@@ -11601,9 +13291,69 @@
           }
         }
       },
+      "EntryAddedEvent": {
+        "type": "object",
+        "description": "A new entry at the end of its conversation. `KnownEntry` has the kinds.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TurnEntry",
+            "description": "A new entry at the end of its conversation. `KnownEntry` has the kinds."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "entry.added"
+            ]
+          }
+        }
+      },
+      "EntryChangedEvent": {
+        "type": "object",
+        "description": "Replaces an entry that you have.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TurnEntry",
+            "description": "Replaces an entry that you have."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "entry.changed"
+            ]
+          }
+        }
+      },
       "EntryId": {
         "type": "string",
         "pattern": "^ent_[0-9a-f]{32}$"
+      },
+      "EntryTextEvent": {
+        "type": "object",
+        "description": "More text at the end of an entry.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TurnText",
+            "description": "More text at the end of an entry."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "entry.text"
+            ]
+          }
+        }
       },
       "Event": {
         "type": "object",
@@ -11641,7 +13391,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What happened, such as `turn.finished`. Clients must ignore types they don't know."
+            "description": "What happened, such as `turn.changed`. `KnownEvent` has the types and what each has as `data`. Clients must ignore\ntypes they don't know, because newer hubs have more."
           }
         }
       },
@@ -11822,6 +13572,31 @@
         "enum": [
           "stored"
         ]
+      },
+      "FormQuestion": {
+        "type": "object",
+        "description": "Answer with `{\"content\": {…}}` and a value for each field, or with `{\"content\": null}` to decline.",
+        "required": [
+          "schema",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "form"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "schema": {
+            "description": "A JSON Schema for an object with the fields. Each is a text, a number, a boolean or a list of choices."
+          }
+        }
       },
       "FoundFiles": {
         "type": "object",
@@ -12072,6 +13847,58 @@
         "type": "string",
         "pattern": "^grt_[0-9a-f]{32}$"
       },
+      "GrantRecordedEvent": {
+        "type": "object",
+        "description": "An agent noted that the user told it to do something.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Grant",
+            "description": "An agent noted that the user told it to do something."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "grant.recorded"
+            ]
+          }
+        }
+      },
+      "GrantRevokedEvent": {
+        "type": "object",
+        "description": "This no longer counts.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "This no longer counts.",
+            "required": [
+              "id",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "$ref": "#/components/schemas/Action"
+              },
+              "id": {
+                "$ref": "#/components/schemas/GrantId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "grant.revoked"
+            ]
+          }
+        }
+      },
       "HarnessSum": {
         "allOf": [
           {
@@ -12201,6 +14028,33 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "ImportChangedEvent": {
+        "type": "object",
+        "description": "It began, got further or ended.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Import",
+                "description": "It began, got further or ended."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "import.changed"
+            ]
           }
         }
       },
@@ -12444,6 +14298,622 @@
           }
         }
       },
+      "KnownEntry": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ContentEntry"
+          },
+          {
+            "$ref": "#/components/schemas/CopiedEntry"
+          },
+          {
+            "$ref": "#/components/schemas/MessageEntry"
+          },
+          {
+            "$ref": "#/components/schemas/NoticeEntry"
+          },
+          {
+            "$ref": "#/components/schemas/PlanEntry"
+          },
+          {
+            "$ref": "#/components/schemas/TextEntry"
+          },
+          {
+            "$ref": "#/components/schemas/ThinkingEntry"
+          },
+          {
+            "$ref": "#/components/schemas/ToolCallEntry"
+          }
+        ],
+        "description": "What an entry has in `content`, by its `kind`. Read each as an `Entry` first, or as the `data` of an event. If its `kind` is here, it fits this too. Show nothing for others, because newer hubs have more.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "content": "#/components/schemas/ContentEntry",
+            "copied": "#/components/schemas/CopiedEntry",
+            "message": "#/components/schemas/MessageEntry",
+            "notice": "#/components/schemas/NoticeEntry",
+            "plan": "#/components/schemas/PlanEntry",
+            "text": "#/components/schemas/TextEntry",
+            "thinking": "#/components/schemas/ThinkingEntry",
+            "tool_call": "#/components/schemas/ToolCallEntry"
+          }
+        }
+      },
+      "KnownEvent": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AccessChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentCommandsChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentContextChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentFailureDismissedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentFileChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentGoingBackEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentGoingBackFailedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentHarnessChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentLimitChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentMovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentReadingChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentRenamedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentSettingsChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentTokensUsedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentVersionChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ApprovalAnsweredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ApprovalClosedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ApprovalRequestedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactAccessChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactCommentChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactCommentRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactCommentedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactCommentsSentEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactCopyDroppedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactDataChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactGivenEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactPushPlannedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactPushedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactVersionDeletedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactVersionedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactKeyAddedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactKeyChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactKeyRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactServerConnectedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ArtifactServerDisconnectedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ChoicesChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ClientAddedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ClientRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CodeHostChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectionAddedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectionChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectionRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectionToldEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CredentialChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CredentialCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CredentialGivenEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CredentialRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CredentialTakenBackEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DeciderChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/EntryAddedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/EntryChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/EntryTextEvent"
+          },
+          {
+            "$ref": "#/components/schemas/GrantRecordedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/GrantRevokedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ImportChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachineAsleepEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachineCommandQueuedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachineConnectedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachineDisconnectedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachineEventSkippedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachineHarnessesChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachineIsolationChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachinePairedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachineRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MessageChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MessageSentEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NamingChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NeedsYouChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NotificationDeviceAddedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NotificationDeviceChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NotificationDeviceRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NotificationDeviceTestedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NotificationsChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PluginChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PluginRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PolicyChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PreviewClosedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PreviewOpenedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ProfileChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ProfileCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ProfileRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ProjectChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ProjectCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PullAskedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PullChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PullLinkedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/PullUnlinkedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/QuestionAnsweredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/QuestionAskedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/QuestionWithdrawnEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RemoteChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RemoteOutsideChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RemoteOutsideSetEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RemoteRelaySetEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RepositoryAddedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RepositoryFolderSetEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RepositorySetupScriptChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxAwakeEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxCheckedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxEndedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxEndingEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxLeavingEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxPausedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxRemovingEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxUnknownEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxUnwantedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxWakingEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SandboxesSavingChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SecretAnsweredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/SecretAskedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TaskChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TaskCheckChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TaskCommentAddedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TaskCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TaskMovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TurnChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/UsageCostAddedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/UsageLimitsChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceBrowserClosedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceBrowserOpenedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceChangesEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceFailedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceLineChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceMergeChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspacePlannedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceProcessesChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspacePublishedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceReadyEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceRemovingEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceSavedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceSavedRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceSetupChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WorkspaceShownEvent"
+          }
+        ],
+        "description": "What an event has in `data`, by its `type`. Read each as an `Event` first. If its `type` is here, it fits this too. Ignore all others, because newer hubs have more.",
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "access.changed": "#/components/schemas/AccessChangedEvent",
+            "agent.commands_changed": "#/components/schemas/AgentCommandsChangedEvent",
+            "agent.context_changed": "#/components/schemas/AgentContextChangedEvent",
+            "agent.created": "#/components/schemas/AgentCreatedEvent",
+            "agent.failure_dismissed": "#/components/schemas/AgentFailureDismissedEvent",
+            "agent.file_changed": "#/components/schemas/AgentFileChangedEvent",
+            "agent.going_back": "#/components/schemas/AgentGoingBackEvent",
+            "agent.going_back_failed": "#/components/schemas/AgentGoingBackFailedEvent",
+            "agent.harness_changed": "#/components/schemas/AgentHarnessChangedEvent",
+            "agent.limit_changed": "#/components/schemas/AgentLimitChangedEvent",
+            "agent.moved": "#/components/schemas/AgentMovedEvent",
+            "agent.reading_changed": "#/components/schemas/AgentReadingChangedEvent",
+            "agent.renamed": "#/components/schemas/AgentRenamedEvent",
+            "agent.settings_changed": "#/components/schemas/AgentSettingsChangedEvent",
+            "agent.tokens_used": "#/components/schemas/AgentTokensUsedEvent",
+            "agent.version_changed": "#/components/schemas/AgentVersionChangedEvent",
+            "approval.answered": "#/components/schemas/ApprovalAnsweredEvent",
+            "approval.closed": "#/components/schemas/ApprovalClosedEvent",
+            "approval.requested": "#/components/schemas/ApprovalRequestedEvent",
+            "artifact.access_changed": "#/components/schemas/ArtifactAccessChangedEvent",
+            "artifact.comment_changed": "#/components/schemas/ArtifactCommentChangedEvent",
+            "artifact.comment_removed": "#/components/schemas/ArtifactCommentRemovedEvent",
+            "artifact.commented": "#/components/schemas/ArtifactCommentedEvent",
+            "artifact.comments_sent": "#/components/schemas/ArtifactCommentsSentEvent",
+            "artifact.copy_dropped": "#/components/schemas/ArtifactCopyDroppedEvent",
+            "artifact.created": "#/components/schemas/ArtifactCreatedEvent",
+            "artifact.data_changed": "#/components/schemas/ArtifactDataChangedEvent",
+            "artifact.given": "#/components/schemas/ArtifactGivenEvent",
+            "artifact.push_planned": "#/components/schemas/ArtifactPushPlannedEvent",
+            "artifact.pushed": "#/components/schemas/ArtifactPushedEvent",
+            "artifact.removed": "#/components/schemas/ArtifactRemovedEvent",
+            "artifact.version_deleted": "#/components/schemas/ArtifactVersionDeletedEvent",
+            "artifact.versioned": "#/components/schemas/ArtifactVersionedEvent",
+            "artifact_key.added": "#/components/schemas/ArtifactKeyAddedEvent",
+            "artifact_key.changed": "#/components/schemas/ArtifactKeyChangedEvent",
+            "artifact_key.removed": "#/components/schemas/ArtifactKeyRemovedEvent",
+            "artifact_server.connected": "#/components/schemas/ArtifactServerConnectedEvent",
+            "artifact_server.disconnected": "#/components/schemas/ArtifactServerDisconnectedEvent",
+            "choices.changed": "#/components/schemas/ChoicesChangedEvent",
+            "client.added": "#/components/schemas/ClientAddedEvent",
+            "client.removed": "#/components/schemas/ClientRemovedEvent",
+            "code_host.changed": "#/components/schemas/CodeHostChangedEvent",
+            "connection.added": "#/components/schemas/ConnectionAddedEvent",
+            "connection.changed": "#/components/schemas/ConnectionChangedEvent",
+            "connection.removed": "#/components/schemas/ConnectionRemovedEvent",
+            "connection.told": "#/components/schemas/ConnectionToldEvent",
+            "credential.changed": "#/components/schemas/CredentialChangedEvent",
+            "credential.created": "#/components/schemas/CredentialCreatedEvent",
+            "credential.given": "#/components/schemas/CredentialGivenEvent",
+            "credential.removed": "#/components/schemas/CredentialRemovedEvent",
+            "credential.taken_back": "#/components/schemas/CredentialTakenBackEvent",
+            "decider.changed": "#/components/schemas/DeciderChangedEvent",
+            "entry.added": "#/components/schemas/EntryAddedEvent",
+            "entry.changed": "#/components/schemas/EntryChangedEvent",
+            "entry.text": "#/components/schemas/EntryTextEvent",
+            "grant.recorded": "#/components/schemas/GrantRecordedEvent",
+            "grant.revoked": "#/components/schemas/GrantRevokedEvent",
+            "import.changed": "#/components/schemas/ImportChangedEvent",
+            "machine.asleep": "#/components/schemas/MachineAsleepEvent",
+            "machine.command_queued": "#/components/schemas/MachineCommandQueuedEvent",
+            "machine.connected": "#/components/schemas/MachineConnectedEvent",
+            "machine.disconnected": "#/components/schemas/MachineDisconnectedEvent",
+            "machine.event_skipped": "#/components/schemas/MachineEventSkippedEvent",
+            "machine.harnesses_changed": "#/components/schemas/MachineHarnessesChangedEvent",
+            "machine.isolation_changed": "#/components/schemas/MachineIsolationChangedEvent",
+            "machine.paired": "#/components/schemas/MachinePairedEvent",
+            "machine.removed": "#/components/schemas/MachineRemovedEvent",
+            "message.changed": "#/components/schemas/MessageChangedEvent",
+            "message.sent": "#/components/schemas/MessageSentEvent",
+            "naming.changed": "#/components/schemas/NamingChangedEvent",
+            "needs_you.changed": "#/components/schemas/NeedsYouChangedEvent",
+            "notification_device.added": "#/components/schemas/NotificationDeviceAddedEvent",
+            "notification_device.changed": "#/components/schemas/NotificationDeviceChangedEvent",
+            "notification_device.removed": "#/components/schemas/NotificationDeviceRemovedEvent",
+            "notification_device.tested": "#/components/schemas/NotificationDeviceTestedEvent",
+            "notifications.changed": "#/components/schemas/NotificationsChangedEvent",
+            "plugin.changed": "#/components/schemas/PluginChangedEvent",
+            "plugin.removed": "#/components/schemas/PluginRemovedEvent",
+            "policy.changed": "#/components/schemas/PolicyChangedEvent",
+            "preview.closed": "#/components/schemas/PreviewClosedEvent",
+            "preview.opened": "#/components/schemas/PreviewOpenedEvent",
+            "profile.changed": "#/components/schemas/ProfileChangedEvent",
+            "profile.created": "#/components/schemas/ProfileCreatedEvent",
+            "profile.removed": "#/components/schemas/ProfileRemovedEvent",
+            "project.changed": "#/components/schemas/ProjectChangedEvent",
+            "project.created": "#/components/schemas/ProjectCreatedEvent",
+            "pull.asked": "#/components/schemas/PullAskedEvent",
+            "pull.changed": "#/components/schemas/PullChangedEvent",
+            "pull.linked": "#/components/schemas/PullLinkedEvent",
+            "pull.unlinked": "#/components/schemas/PullUnlinkedEvent",
+            "question.answered": "#/components/schemas/QuestionAnsweredEvent",
+            "question.asked": "#/components/schemas/QuestionAskedEvent",
+            "question.withdrawn": "#/components/schemas/QuestionWithdrawnEvent",
+            "remote.changed": "#/components/schemas/RemoteChangedEvent",
+            "remote.outside_changed": "#/components/schemas/RemoteOutsideChangedEvent",
+            "remote.outside_set": "#/components/schemas/RemoteOutsideSetEvent",
+            "remote.relay_set": "#/components/schemas/RemoteRelaySetEvent",
+            "repository.added": "#/components/schemas/RepositoryAddedEvent",
+            "repository.folder_set": "#/components/schemas/RepositoryFolderSetEvent",
+            "repository.setup_script_changed": "#/components/schemas/RepositorySetupScriptChangedEvent",
+            "sandbox.awake": "#/components/schemas/SandboxAwakeEvent",
+            "sandbox.changed": "#/components/schemas/SandboxChangedEvent",
+            "sandbox.checked": "#/components/schemas/SandboxCheckedEvent",
+            "sandbox.created": "#/components/schemas/SandboxCreatedEvent",
+            "sandbox.ended": "#/components/schemas/SandboxEndedEvent",
+            "sandbox.ending": "#/components/schemas/SandboxEndingEvent",
+            "sandbox.leaving": "#/components/schemas/SandboxLeavingEvent",
+            "sandbox.paused": "#/components/schemas/SandboxPausedEvent",
+            "sandbox.removed": "#/components/schemas/SandboxRemovedEvent",
+            "sandbox.removing": "#/components/schemas/SandboxRemovingEvent",
+            "sandbox.unknown": "#/components/schemas/SandboxUnknownEvent",
+            "sandbox.unwanted": "#/components/schemas/SandboxUnwantedEvent",
+            "sandbox.waking": "#/components/schemas/SandboxWakingEvent",
+            "sandboxes.saving_changed": "#/components/schemas/SandboxesSavingChangedEvent",
+            "secret.answered": "#/components/schemas/SecretAnsweredEvent",
+            "secret.asked": "#/components/schemas/SecretAskedEvent",
+            "task.changed": "#/components/schemas/TaskChangedEvent",
+            "task.check_changed": "#/components/schemas/TaskCheckChangedEvent",
+            "task.comment_added": "#/components/schemas/TaskCommentAddedEvent",
+            "task.created": "#/components/schemas/TaskCreatedEvent",
+            "task.moved": "#/components/schemas/TaskMovedEvent",
+            "turn.changed": "#/components/schemas/TurnChangedEvent",
+            "usage.cost_added": "#/components/schemas/UsageCostAddedEvent",
+            "usage.limits_changed": "#/components/schemas/UsageLimitsChangedEvent",
+            "workspace.browser_closed": "#/components/schemas/WorkspaceBrowserClosedEvent",
+            "workspace.browser_opened": "#/components/schemas/WorkspaceBrowserOpenedEvent",
+            "workspace.changes": "#/components/schemas/WorkspaceChangesEvent",
+            "workspace.created": "#/components/schemas/WorkspaceCreatedEvent",
+            "workspace.failed": "#/components/schemas/WorkspaceFailedEvent",
+            "workspace.line_changed": "#/components/schemas/WorkspaceLineChangedEvent",
+            "workspace.merge_changed": "#/components/schemas/WorkspaceMergeChangedEvent",
+            "workspace.planned": "#/components/schemas/WorkspacePlannedEvent",
+            "workspace.processes_changed": "#/components/schemas/WorkspaceProcessesChangedEvent",
+            "workspace.published": "#/components/schemas/WorkspacePublishedEvent",
+            "workspace.ready": "#/components/schemas/WorkspaceReadyEvent",
+            "workspace.removed": "#/components/schemas/WorkspaceRemovedEvent",
+            "workspace.removing": "#/components/schemas/WorkspaceRemovingEvent",
+            "workspace.saved": "#/components/schemas/WorkspaceSavedEvent",
+            "workspace.saved_removed": "#/components/schemas/WorkspaceSavedRemovedEvent",
+            "workspace.setup_changed": "#/components/schemas/WorkspaceSetupChangedEvent",
+            "workspace.shown": "#/components/schemas/WorkspaceShownEvent"
+          }
+        }
+      },
       "KnownHarness": {
         "type": "object",
         "required": [
@@ -12473,6 +14943,54 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "KnownHarnesses": {
+        "type": "object",
+        "description": "Content of `runner.harnesses`.",
+        "required": [
+          "harnesses"
+        ],
+        "properties": {
+          "harnesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnownHarness"
+            }
+          }
+        }
+      },
+      "KnownIsolation": {
+        "type": "object",
+        "description": "Content of `runner.isolation`.",
+        "required": [
+          "ways"
+        ],
+        "properties": {
+          "ways": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IsolationWay"
+            }
+          }
+        }
+      },
+      "KnownQuestion": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/FormQuestion"
+          },
+          {
+            "$ref": "#/components/schemas/PermissionQuestion"
+          }
+        ],
+        "description": "What a question has in `content`, by its `kind`. Newer hubs can have more. Say then that the user must update the app.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "form": "#/components/schemas/FormQuestion",
+            "permission": "#/components/schemas/PermissionQuestion"
           }
         }
       },
@@ -12785,9 +15303,241 @@
           }
         }
       },
+      "MachineAsleepEvent": {
+        "type": "object",
+        "description": "A machine sleeps, and wakes when it is needed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A machine sleeps, and wakes when it is needed."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.asleep"
+            ]
+          }
+        }
+      },
+      "MachineCommandQueuedEvent": {
+        "type": "object",
+        "description": "For the hub itself. A machine has something to do.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "For the hub itself. A machine has something to do.",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/CommandId"
+              },
+              "kind": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.command_queued"
+            ]
+          }
+        }
+      },
+      "MachineConnectedEvent": {
+        "type": "object",
+        "description": "A machine is there.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A machine is there.",
+            "required": [
+              "connection",
+              "events_lost"
+            ],
+            "properties": {
+              "connection": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "events_lost": {
+                "type": "boolean"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.connected"
+            ]
+          }
+        }
+      },
+      "MachineDisconnectedEvent": {
+        "type": "object",
+        "description": "A machine can't be reached.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A machine can't be reached."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.disconnected"
+            ]
+          }
+        }
+      },
+      "MachineEventSkippedEvent": {
+        "type": "object",
+        "description": "For finding mistakes. The hub couldn't use something that a machine reported.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "For finding mistakes. The hub couldn't use something that a machine reported.",
+            "required": [
+              "seq",
+              "kind",
+              "reason"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "seq": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.event_skipped"
+            ]
+          }
+        }
+      },
+      "MachineHarnessesChangedEvent": {
+        "type": "object",
+        "description": "Which coding agents it has.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/KnownHarnesses",
+            "description": "Which coding agents it has."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.harnesses_changed"
+            ]
+          }
+        }
+      },
       "MachineId": {
         "type": "string",
         "pattern": "^mch_[0-9a-f]{32}$"
+      },
+      "MachineIsolationChangedEvent": {
+        "type": "object",
+        "description": "How it can keep agents away from the rest of it.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/KnownIsolation",
+            "description": "How it can keep agents away from the rest of it."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.isolation_changed"
+            ]
+          }
+        }
+      },
+      "MachinePairedEvent": {
+        "type": "object",
+        "description": "There is a new machine.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "There is a new machine.",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.paired"
+            ]
+          }
+        }
+      },
+      "MachineRemovedEvent": {
+        "type": "object",
+        "description": "A machine doesn't belong to the hub any more.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A machine doesn't belong to the hub any more."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.removed"
+            ]
+          }
+        }
       },
       "Maker": {
         "type": "object",
@@ -13115,6 +15865,78 @@
           }
         }
       },
+      "MessageChangedEvent": {
+        "type": "object",
+        "description": "A message was delivered, cancelled or lost.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A message was delivered, cancelled or lost.",
+            "required": [
+              "id",
+              "state"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/EntryId"
+              },
+              "state": {
+                "$ref": "#/components/schemas/MessageState"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "message.changed"
+            ]
+          }
+        }
+      },
+      "MessageEntry": {
+        "type": "object",
+        "description": "A message to the agent, once the agent has it.",
+        "required": [
+          "content",
+          "kind"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/SentMessage",
+            "description": "A message to the agent, once the agent has it."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "message"
+            ]
+          }
+        }
+      },
+      "MessageSentEvent": {
+        "type": "object",
+        "description": "There is a new message in its queue.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Message",
+            "description": "There is a new message in its queue."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "message.sent"
+            ]
+          }
+        }
+      },
       "MessageState": {
         "type": "string",
         "enum": [
@@ -13400,6 +16222,26 @@
           }
         }
       },
+      "NamingChangedEvent": {
+        "type": "object",
+        "description": "How agents get their names.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Naming",
+            "description": "How agents get their names."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "naming.changed"
+            ]
+          }
+        }
+      },
       "NamingUse": {
         "type": "object",
         "description": "What naming an agent took. None of it is part of the agent's own conversation.",
@@ -13539,6 +16381,49 @@
           "pull_request",
           "goal_reached"
         ]
+      },
+      "NeedsYouChangedEvent": {
+        "type": "object",
+        "description": "Load the list again. It has the keys of what came and went, and how many there are now.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Load the list again. It has the keys of what came and went, and how many there are now.",
+            "required": [
+              "added",
+              "removed",
+              "count"
+            ],
+            "properties": {
+              "added": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "removed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "needs_you.changed"
+            ]
+          }
+        }
       },
       "Network": {
         "oneOf": [
@@ -14366,6 +17251,38 @@
           }
         }
       },
+      "Notice": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Missing if the harness says it in a way that the hub doesn't know."
+          }
+        }
+      },
+      "NoticeEntry": {
+        "type": "object",
+        "description": "Something that the user should know, from the harness or from Huxflux.",
+        "required": [
+          "content",
+          "kind"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Notice",
+            "description": "Something that the user should know, from the harness or from Huxflux."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "notice"
+            ]
+          }
+        }
+      },
       "NotificationChoice": {
         "type": "object",
         "description": "Whether the user wants to hear about something.",
@@ -14441,6 +17358,86 @@
           }
         }
       },
+      "NotificationDeviceAddedEvent": {
+        "type": "object",
+        "description": "A device gets notifications.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/NotificationDevice",
+            "description": "A device gets notifications."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "notification_device.added"
+            ]
+          }
+        }
+      },
+      "NotificationDeviceChangedEvent": {
+        "type": "object",
+        "description": "A device was added again, or has a problem.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/NotificationDevice",
+            "description": "A device was added again, or has a problem."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "notification_device.changed"
+            ]
+          }
+        }
+      },
+      "NotificationDeviceRemovedEvent": {
+        "type": "object",
+        "description": "A device gets no more notifications.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A device gets no more notifications."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "notification_device.removed"
+            ]
+          }
+        }
+      },
+      "NotificationDeviceTestedEvent": {
+        "type": "object",
+        "description": "The user sent a notification to try it.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user sent a notification to try it."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "notification_device.tested"
+            ]
+          }
+        }
+      },
       "NotificationNews": {
         "type": "string",
         "description": "Something that happened and that the user doesn't have to do anything about.",
@@ -14512,6 +17509,26 @@
             "items": {
               "$ref": "#/components/schemas/NotificationWay"
             }
+          }
+        }
+      },
+      "NotificationsChangedEvent": {
+        "type": "object",
+        "description": "The user's choices or quiet hours changed. Load them again.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user's choices or quiet hours changed. Load them again."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "notifications.changed"
+            ]
           }
         }
       },
@@ -15140,6 +18157,60 @@
           }
         }
       },
+      "PermissionChoice": {
+        "type": "object",
+        "required": [
+          "optionId",
+          "name"
+        ],
+        "properties": {
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`allow_once`, `allow_always`, `reject_once` or `reject_always`. For an icon. There can be new ones."
+          },
+          "name": {
+            "type": "string"
+          },
+          "optionId": {
+            "type": "string"
+          }
+        }
+      },
+      "PermissionQuestion": {
+        "type": "object",
+        "description": "The harness wants to do something. Answer with `{\"choice\": \"…\"}` and the `optionId` of one of the choices.",
+        "required": [
+          "choices",
+          "kind"
+        ],
+        "properties": {
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionChoice"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "permission"
+            ]
+          },
+          "tool_call": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ToolCall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "Person": {
         "type": "object",
         "required": [
@@ -15214,6 +18285,65 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "Plan": {
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanStep"
+            }
+          }
+        }
+      },
+      "PlanEntry": {
+        "type": "object",
+        "description": "What the agent plans to do. A turn has one, which changes.",
+        "required": [
+          "content",
+          "kind"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Plan",
+            "description": "What the agent plans to do. A turn has one, which changes."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "plan"
+            ]
+          }
+        }
+      },
+      "PlanStep": {
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`high`, `medium` or `low`."
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`pending`, `in_progress` or `completed`."
           }
         }
       },
@@ -15466,6 +18596,44 @@
         },
         "additionalProperties": false
       },
+      "PluginChangedEvent": {
+        "type": "object",
+        "description": "A plugin was added or changed, or runs differently.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A plugin was added or changed, or runs differently.",
+            "required": [
+              "is_on",
+              "is_running"
+            ],
+            "properties": {
+              "is_on": {
+                "type": "boolean"
+              },
+              "is_running": {
+                "type": "boolean"
+              },
+              "problem": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "plugin.changed"
+            ]
+          }
+        }
+      },
       "PluginCodeHost": {
         "type": "object",
         "description": "The code host that a plugin adds.",
@@ -15485,6 +18653,26 @@
           "self_hosted": {
             "type": "boolean",
             "description": "The user can say where their own one is."
+          }
+        }
+      },
+      "PluginRemovedEvent": {
+        "type": "object",
+        "description": "A plugin is gone.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A plugin is gone."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "plugin.removed"
+            ]
           }
         }
       },
@@ -15546,6 +18734,48 @@
           },
           "turn": {
             "$ref": "#/components/schemas/TurnId"
+          }
+        }
+      },
+      "PolicyChangedEvent": {
+        "type": "object",
+        "description": "What agents may do. The scope is `default` or the ID of a project or an agent.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What agents may do. The scope is `default` or the ID of a project or an agent.",
+            "required": [
+              "scope",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "$ref": "#/components/schemas/Action"
+              },
+              "level": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Level"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "scope": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "policy.changed"
+            ]
           }
         }
       },
@@ -15612,6 +18842,34 @@
           }
         }
       },
+      "PreviewClosedEvent": {
+        "type": "object",
+        "description": "Its address no longer works.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Its address no longer works.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/PreviewId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "preview.closed"
+            ]
+          }
+        }
+      },
       "PreviewId": {
         "type": "string",
         "pattern": "^prv_[0-9a-f]{32}$"
@@ -15631,6 +18889,26 @@
           "url": {
             "type": "string",
             "description": "Works once. Whoever opens it can use the preview until it closes."
+          }
+        }
+      },
+      "PreviewOpenedEvent": {
+        "type": "object",
+        "description": "A port of a running process can be opened in a browser.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Preview",
+            "description": "A port of a running process can be opened in a browser."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "preview.opened"
+            ]
           }
         }
       },
@@ -15728,6 +19006,38 @@
           }
         ]
       },
+      "ProfileChangedEvent": {
+        "type": "object",
+        "description": "A profile has changed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A profile has changed.",
+            "required": [
+              "id",
+              "content"
+            ],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/ProfileContent"
+              },
+              "id": {
+                "$ref": "#/components/schemas/ProfileId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile.changed"
+            ]
+          }
+        }
+      },
       "ProfileContent": {
         "type": "object",
         "required": [
@@ -15765,9 +19075,69 @@
         },
         "additionalProperties": false
       },
+      "ProfileCreatedEvent": {
+        "type": "object",
+        "description": "There is a new profile.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "There is a new profile.",
+            "required": [
+              "id",
+              "content"
+            ],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/ProfileContent"
+              },
+              "id": {
+                "$ref": "#/components/schemas/ProfileId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile.created"
+            ]
+          }
+        }
+      },
       "ProfileId": {
         "type": "string",
         "pattern": "^prf_[0-9a-f]{32}$"
+      },
+      "ProfileRemovedEvent": {
+        "type": "object",
+        "description": "A profile is gone.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A profile is gone.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ProfileId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "profile.removed"
+            ]
+          }
+        }
       },
       "Project": {
         "type": "object",
@@ -16019,6 +19389,46 @@
           }
         }
       },
+      "ProjectChangedEvent": {
+        "type": "object",
+        "description": "A project has changed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProjectNews",
+            "description": "A project has changed."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "project.changed"
+            ]
+          }
+        }
+      },
+      "ProjectCreatedEvent": {
+        "type": "object",
+        "description": "There is a new project.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ProjectNews",
+            "description": "There is a new project."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "project.created"
+            ]
+          }
+        }
+      },
       "ProjectId": {
         "type": "string",
         "pattern": "^prj_[0-9a-f]{32}$"
@@ -16158,6 +19568,34 @@
           "to": {
             "$ref": "#/components/schemas/ProjectState",
             "description": "`active` starts it, goes on after a pause or opens it again. It can't become a draft."
+          }
+        }
+      },
+      "ProjectNews": {
+        "type": "object",
+        "description": "Load the project for everything else.",
+        "required": [
+          "id",
+          "name",
+          "state",
+          "leader",
+          "has_proposal"
+        ],
+        "properties": {
+          "has_proposal": {
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "leader": {
+            "$ref": "#/components/schemas/AgentId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProjectState"
           }
         }
       },
@@ -16414,6 +19852,26 @@
           }
         }
       },
+      "PullAskedEvent": {
+        "type": "object",
+        "description": "Someone wants its newest state, which comes with `pull.changed`.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Someone wants its newest state, which comes with `pull.changed`."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "pull.asked"
+            ]
+          }
+        }
+      },
       "PullAuthor": {
         "type": "object",
         "required": [
@@ -16432,6 +19890,26 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "PullChangedEvent": {
+        "type": "object",
+        "description": "A pull request has changed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Pull",
+            "description": "A pull request has changed."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "pull.changed"
+            ]
           }
         }
       },
@@ -16592,6 +20070,34 @@
           "is_by_user": {
             "type": "boolean",
             "description": "Otherwise it was found from what the agent published."
+          }
+        }
+      },
+      "PullLinkedEvent": {
+        "type": "object",
+        "description": "It belongs to this agent's work.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It belongs to this agent's work.",
+            "required": [
+              "agent"
+            ],
+            "properties": {
+              "agent": {
+                "$ref": "#/components/schemas/AgentId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "pull.linked"
+            ]
           }
         }
       },
@@ -16929,6 +20435,34 @@
           }
         }
       },
+      "PullUnlinkedEvent": {
+        "type": "object",
+        "description": "It no longer belongs to this agent's work.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It no longer belongs to this agent's work.",
+            "required": [
+              "agent"
+            ],
+            "properties": {
+              "agent": {
+                "$ref": "#/components/schemas/AgentId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "pull.unlinked"
+            ]
+          }
+        }
+      },
       "PushedWork": {
         "type": "object",
         "required": [
@@ -16959,13 +20493,89 @@
         "properties": {
           "answer": {},
           "content": {
-            "description": "Its `kind` says what the user sees. A `permission` has a `tool_call` and `choices`, each with an `optionId`, a\n`name` and a `kind` such as `allow_once`. A `form` has a `message` and a JSON Schema for its fields, `schema`."
+            "description": "One of `KnownQuestion`. Its `kind` says which. Newer hubs can have more."
           },
           "id": {
             "$ref": "#/components/schemas/RequestId"
           },
           "turn": {
             "$ref": "#/components/schemas/TurnId"
+          }
+        }
+      },
+      "QuestionAnsweredEvent": {
+        "type": "object",
+        "description": "A question has its answer.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A question has its answer.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/RequestId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "question.answered"
+            ]
+          }
+        }
+      },
+      "QuestionAskedEvent": {
+        "type": "object",
+        "description": "It asks the user something, and waits. `KnownQuestion` has the kinds.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Question",
+            "description": "It asks the user something, and waits. `KnownQuestion` has the kinds."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "question.asked"
+            ]
+          }
+        }
+      },
+      "QuestionWithdrawnEvent": {
+        "type": "object",
+        "description": "It no longer needs the answer.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It no longer needs the answer.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/RequestId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "question.withdrawn"
+            ]
           }
         }
       },
@@ -17108,6 +20718,102 @@
           }
         ]
       },
+      "RemoteChangedEvent": {
+        "type": "object",
+        "description": "Whether the hub can be reached through its relay.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RemoteState",
+            "description": "Whether the hub can be reached through its relay."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "remote.changed"
+            ]
+          }
+        }
+      },
+      "RemoteOutsideChangedEvent": {
+        "type": "object",
+        "description": "The address for everyone has changed, or how it is going.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Outside",
+            "description": "The address for everyone has changed, or how it is going."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "remote.outside_changed"
+            ]
+          }
+        }
+      },
+      "RemoteOutsideSetEvent": {
+        "type": "object",
+        "description": "The user turned the address for everyone on or off.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user turned the address for everyone on or off.",
+            "required": [
+              "on"
+            ],
+            "properties": {
+              "on": {
+                "type": "boolean"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "remote.outside_set"
+            ]
+          }
+        }
+      },
+      "RemoteRelaySetEvent": {
+        "type": "object",
+        "description": "The user chose a relay, or none.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user chose a relay, or none.",
+            "properties": {
+              "relay": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "remote.relay_set"
+            ]
+          }
+        }
+      },
       "RemoteState": {
         "oneOf": [
           {
@@ -17219,6 +20925,26 @@
           }
         }
       },
+      "RepositoryAddedEvent": {
+        "type": "object",
+        "description": "There is a new repository.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Repository",
+            "description": "There is a new repository."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "repository.added"
+            ]
+          }
+        }
+      },
       "RepositoryChoice": {
         "oneOf": [
           {
@@ -17320,6 +21046,38 @@
           }
         ]
       },
+      "RepositoryFolderSetEvent": {
+        "type": "object",
+        "description": "Where a machine has this repository.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Where a machine has this repository.",
+            "required": [
+              "machine",
+              "folder"
+            ],
+            "properties": {
+              "folder": {
+                "type": "string"
+              },
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "repository.folder_set"
+            ]
+          }
+        }
+      },
       "RepositoryId": {
         "type": "string",
         "pattern": "^rep_[0-9a-f]{32}$"
@@ -17341,6 +21099,33 @@
           },
           "repository": {
             "$ref": "#/components/schemas/RepositoryId"
+          }
+        }
+      },
+      "RepositorySetupScriptChangedEvent": {
+        "type": "object",
+        "description": "What runs in each new workspace.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SetupScript",
+                "description": "What runs in each new workspace."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "repository.setup_script_changed"
+            ]
           }
         }
       },
@@ -17720,6 +21505,126 @@
           "shared_logins"
         ]
       },
+      "SandboxAwakeEvent": {
+        "type": "object",
+        "description": "It runs again.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "It runs again."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.awake"
+            ]
+          }
+        }
+      },
+      "SandboxChangedEvent": {
+        "type": "object",
+        "description": "The user changed how long it runs.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "The user changed how long it runs."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.changed"
+            ]
+          }
+        }
+      },
+      "SandboxCheckedEvent": {
+        "type": "object",
+        "description": "It is in another state than before.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "It is in another state than before."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.checked"
+            ]
+          }
+        }
+      },
+      "SandboxCreatedEvent": {
+        "type": "object",
+        "description": "There is a new sandbox.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "There is a new sandbox."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.created"
+            ]
+          }
+        }
+      },
+      "SandboxEndedEvent": {
+        "type": "object",
+        "description": "Its time is over.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "Its time is over."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.ended"
+            ]
+          }
+        }
+      },
+      "SandboxEndingEvent": {
+        "type": "object",
+        "description": "It stops soon.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "It stops soon."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.ending"
+            ]
+          }
+        }
+      },
       "SandboxId": {
         "type": "string",
         "pattern": "^sbx_[0-9a-f]{32}$"
@@ -17772,6 +21677,94 @@
           }
         }
       },
+      "SandboxLeavingEvent": {
+        "type": "object",
+        "description": "Its work is saved, and then it is deleted.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "Its work is saved, and then it is deleted."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.leaving"
+            ]
+          }
+        }
+      },
+      "SandboxPausedEvent": {
+        "type": "object",
+        "description": "It sleeps, and keeps its files.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "It sleeps, and keeps its files."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.paused"
+            ]
+          }
+        }
+      },
+      "SandboxRemovedEvent": {
+        "type": "object",
+        "description": "It is gone.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It is gone.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/SandboxId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.removed"
+            ]
+          }
+        }
+      },
+      "SandboxRemovingEvent": {
+        "type": "object",
+        "description": "It is being deleted.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "It is being deleted."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.removing"
+            ]
+          }
+        }
+      },
       "SandboxSaving": {
         "type": "object",
         "required": [
@@ -17821,6 +21814,66 @@
           "removed"
         ]
       },
+      "SandboxUnknownEvent": {
+        "type": "object",
+        "description": "The service lists a sandbox that this hub doesn't know.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UnknownSandbox",
+            "description": "The service lists a sandbox that this hub doesn't know."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.unknown"
+            ]
+          }
+        }
+      },
+      "SandboxUnwantedEvent": {
+        "type": "object",
+        "description": "The user wants such a sandbox deleted.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UnknownSandbox",
+            "description": "The user wants such a sandbox deleted."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.unwanted"
+            ]
+          }
+        }
+      },
+      "SandboxWakingEvent": {
+        "type": "object",
+        "description": "It starts again.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Sandbox",
+            "description": "It starts again."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandbox.waking"
+            ]
+          }
+        }
+      },
       "Sandboxes": {
         "type": "object",
         "required": [
@@ -17852,6 +21905,26 @@
               "$ref": "#/components/schemas/UnknownSandbox"
             },
             "description": "Those that this hub finds but doesn't know. They can hold work and cost money."
+          }
+        }
+      },
+      "SandboxesSavingChangedEvent": {
+        "type": "object",
+        "description": "What happens to unfinished work in sandboxes.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SandboxSaving",
+            "description": "What happens to unfinished work in sandboxes."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "sandboxes.saving_changed"
+            ]
           }
         }
       },
@@ -18367,6 +22440,66 @@
         ],
         "description": "Has no `Debug`, because of what is in it."
       },
+      "SecretAnsweredEvent": {
+        "type": "object",
+        "description": "The user gave something secret, or not.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user gave something secret, or not.",
+            "required": [
+              "id",
+              "state"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/RequestId"
+              },
+              "state": {
+                "$ref": "#/components/schemas/SecretState"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "secret.answered"
+            ]
+          }
+        }
+      },
+      "SecretAskedEvent": {
+        "type": "object",
+        "description": "It needs something secret.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It needs something secret.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/RequestId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "secret.asked"
+            ]
+          }
+        }
+      },
       "SecretFor": {
         "type": "string",
         "description": "Who can use it from then on.",
@@ -18509,6 +22642,69 @@
           }
         ],
         "description": "What the service expects."
+      },
+      "SentMessage": {
+        "type": "object",
+        "required": [
+          "text",
+          "files",
+          "command"
+        ],
+        "properties": {
+          "about": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hub wrote it, and this is why, such as `task:tsk_…`."
+          },
+          "approval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestId",
+                "description": "The hub wrote it, because the user answered this request."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId",
+                "description": "The agent that wrote it. Without this and the next three, it is from the user."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command": {
+            "type": "boolean",
+            "description": "It was a command of the harness."
+          },
+          "connection": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionId",
+                "description": "The outside agent that wrote it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
+          },
+          "text": {
+            "type": "string"
+          }
+        }
       },
       "Server": {
         "type": "object",
@@ -20906,7 +25102,7 @@
                 },
                 "kind": {
                   "type": "string",
-                  "description": "`message` for a message to the agent, or `copied` where the conversation of another agent ends, or one from\nan earlier version, which has no `from`. Other kinds come from the harness."
+                  "description": "`KnownEntry` has the kinds and what each has as `content`. Ignore those that you don't know."
                 },
                 "position": {
                   "type": "integer",
@@ -21970,7 +26166,7 @@
               "properties": {
                 "answer": {},
                 "content": {
-                  "description": "Its `kind` says what the user sees. A `permission` has a `tool_call` and `choices`, each with an `optionId`, a\n`name` and a `kind` such as `allow_once`. A `form` has a `message` and a JSON Schema for its fields, `schema`."
+                  "description": "One of `KnownQuestion`. Its `kind` says which. Newer hubs can have more."
                 },
                 "id": {
                   "$ref": "#/components/schemas/RequestId"
@@ -22702,6 +26898,27 @@
           "setup"
         ]
       },
+      "StoredContent": {
+        "type": "object",
+        "required": [
+          "hash",
+          "size",
+          "media_type"
+        ],
+        "properties": {
+          "hash": {
+            "$ref": "#/components/schemas/FileHash"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "Sum": {
         "type": "object",
         "required": [
@@ -22997,6 +27214,46 @@
           }
         }
       },
+      "TaskChangedEvent": {
+        "type": "object",
+        "description": "A task has changed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TaskNews",
+            "description": "A task has changed."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "task.changed"
+            ]
+          }
+        }
+      },
+      "TaskCheckChangedEvent": {
+        "type": "object",
+        "description": "How the check of its result is going.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Check",
+            "description": "How the check of its result is going."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "task.check_changed"
+            ]
+          }
+        }
+      },
       "TaskComment": {
         "type": "object",
         "required": [
@@ -23019,6 +27276,46 @@
           },
           "text": {
             "type": "string"
+          }
+        }
+      },
+      "TaskCommentAddedEvent": {
+        "type": "object",
+        "description": "There is a new comment.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TaskComment",
+            "description": "There is a new comment."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "task.comment_added"
+            ]
+          }
+        }
+      },
+      "TaskCreatedEvent": {
+        "type": "object",
+        "description": "There is a new task.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TaskNews",
+            "description": "There is a new task."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "task.created"
+            ]
           }
         }
       },
@@ -23093,6 +27390,98 @@
       "TaskId": {
         "type": "string",
         "pattern": "^tsk_[0-9a-f]{32}$"
+      },
+      "TaskMovedEvent": {
+        "type": "object",
+        "description": "A task is right before this one on the board now, or at the end.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A task is right before this one on the board now, or at the end.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "before": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TaskId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "$ref": "#/components/schemas/TaskId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "task.moved"
+            ]
+          }
+        }
+      },
+      "TaskNews": {
+        "type": "object",
+        "description": "Without its text, which can be long.",
+        "required": [
+          "id",
+          "number",
+          "title",
+          "state",
+          "changed"
+        ],
+        "properties": {
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the fields that changed. Empty if that is something else, such as what it waits for."
+          },
+          "id": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/TaskState"
+          },
+          "title": {
+            "type": "string"
+          },
+          "worker": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "TaskState": {
         "type": "string",
@@ -23248,6 +27637,46 @@
           }
         }
       },
+      "TextEntry": {
+        "type": "object",
+        "description": "What the agent says, as Markdown.",
+        "required": [
+          "content",
+          "kind"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Words",
+            "description": "What the agent says, as Markdown."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text"
+            ]
+          }
+        }
+      },
+      "ThinkingEntry": {
+        "type": "object",
+        "description": "What the agent thinks, as Markdown.",
+        "required": [
+          "content",
+          "kind"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Words",
+            "description": "What the agent thinks, as Markdown."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "thinking"
+            ]
+          }
+        }
+      },
       "TokenUse": {
         "type": "object",
         "description": "The parts don't overlap. If they are less than `total`, the harness didn't say what the rest was.",
@@ -23339,6 +27768,143 @@
         },
         "additionalProperties": false
       },
+      "ToolCall": {
+        "type": "object",
+        "description": "As the harness reports it, so it can have more fields than these.",
+        "properties": {
+          "content": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ToolContent"
+            }
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What sort of tool it is, such as `read`, `edit`, `execute` or `search`. For an icon. There can be new ones."
+          },
+          "locations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ToolPlace"
+            },
+            "description": "The files that it is about."
+          },
+          "rawInput": {
+            "description": "What the tool got. Each tool has its own form."
+          },
+          "rawOutput": {
+            "description": "What the tool gave back. Each tool has its own form."
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`pending`, `in_progress`, `completed` or `failed`."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toolCallId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ToolCallEntry": {
+        "type": "object",
+        "description": "The agent uses a tool. The entry changes while that goes on.",
+        "required": [
+          "content",
+          "kind"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/ToolCall",
+            "description": "The agent uses a tool. The entry changes while that goes on."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tool_call"
+            ]
+          }
+        }
+      },
+      "ToolContent": {
+        "type": "object",
+        "description": "What a tool call shows. Its `type` says which fields it has: `content` has `content`, and `diff` has `path`,\n`oldText` and `newText`. There can be new ones.",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "content": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ContentBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "newText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "oldText": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Missing if the file is new."
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ToolPlace": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
       "TouchPhase": {
         "type": "string",
         "enum": [
@@ -23348,9 +27914,107 @@
           "cancel"
         ]
       },
+      "TurnChangedEvent": {
+        "type": "object",
+        "description": "A turn began, waits, or ended.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A turn began, waits, or ended.",
+            "required": [
+              "id",
+              "state"
+            ],
+            "properties": {
+              "failure": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Failure"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "$ref": "#/components/schemas/TurnId"
+              },
+              "state": {
+                "$ref": "#/components/schemas/TurnState"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "turn.changed"
+            ]
+          }
+        }
+      },
+      "TurnEntry": {
+        "type": "object",
+        "description": "An item for the transcript. One with a known ID replaces that one.",
+        "required": [
+          "turn",
+          "id",
+          "kind",
+          "content"
+        ],
+        "properties": {
+          "content": {},
+          "id": {
+            "$ref": "#/components/schemas/EntryId"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`KnownEntry` has the kinds and what each has as `content`. Ignore those that you don't know."
+          },
+          "turn": {
+            "$ref": "#/components/schemas/TurnId"
+          }
+        }
+      },
       "TurnId": {
         "type": "string",
         "pattern": "^trn_[0-9a-f]{32}$"
+      },
+      "TurnState": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "starting",
+          "working",
+          "waiting_for_user",
+          "stopping",
+          "finished",
+          "failed",
+          "stopped"
+        ]
+      },
+      "TurnText": {
+        "type": "object",
+        "description": "More text at the end of the `text` in an item.",
+        "required": [
+          "turn",
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/EntryId"
+          },
+          "text": {
+            "type": "string"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/TurnId"
+          }
+        }
       },
       "TurnUsage": {
         "type": "object",
@@ -23533,6 +28197,38 @@
           }
         }
       },
+      "UsageCostAddedEvent": {
+        "type": "object",
+        "description": "A turn cost this much more.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A turn cost this much more.",
+            "required": [
+              "turn",
+              "cost"
+            ],
+            "properties": {
+              "cost": {
+                "$ref": "#/components/schemas/Cost"
+              },
+              "turn": {
+                "$ref": "#/components/schemas/TurnId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "usage.cost_added"
+            ]
+          }
+        }
+      },
       "UsageLimit": {
         "type": "object",
         "description": "Messages stay in the queue until it is over.",
@@ -23560,6 +28256,34 @@
           "waiting": {
             "type": "boolean",
             "description": "The user chose to wait. Otherwise the user is asked."
+          }
+        }
+      },
+      "UsageLimitsChangedEvent": {
+        "type": "object",
+        "description": "How much of the user's plan is left. Load it again if you show it.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "How much of the user's plan is left. Load it again if you show it.",
+            "required": [
+              "harness"
+            ],
+            "properties": {
+              "harness": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "usage.limits_changed"
+            ]
           }
         }
       },
@@ -23664,6 +28388,17 @@
             "format": "int32",
             "description": "The newest one if it is missing.",
             "minimum": 0
+          }
+        }
+      },
+      "Words": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -23809,9 +28544,407 @@
           }
         }
       },
+      "WorkspaceBrowserClosedEvent": {
+        "type": "object",
+        "description": "The browser of its agent is closed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The browser of its agent is closed.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/WorkspaceId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.browser_closed"
+            ]
+          }
+        }
+      },
+      "WorkspaceBrowserOpenedEvent": {
+        "type": "object",
+        "description": "Its agent uses a browser.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Its agent uses a browser.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/WorkspaceId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.browser_opened"
+            ]
+          }
+        }
+      },
+      "WorkspaceChangesEvent": {
+        "type": "object",
+        "description": "Its changed files. Apply this to the list you have.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ChangesNews",
+            "description": "Its changed files. Apply this to the list you have."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.changes"
+            ]
+          }
+        }
+      },
+      "WorkspaceCreatedEvent": {
+        "type": "object",
+        "description": "Its files are being prepared.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Workspace",
+            "description": "Its files are being prepared."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.created"
+            ]
+          }
+        }
+      },
+      "WorkspaceFailedEvent": {
+        "type": "object",
+        "description": "It could not be prepared.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Workspace",
+            "description": "It could not be prepared."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.failed"
+            ]
+          }
+        }
+      },
       "WorkspaceId": {
         "type": "string",
         "pattern": "^wsp_[0-9a-f]{32}$"
+      },
+      "WorkspaceLineChangedEvent": {
+        "type": "object",
+        "description": "It is on another line, such as a branch.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Workspace",
+            "description": "It is on another line, such as a branch."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.line_changed"
+            ]
+          }
+        }
+      },
+      "WorkspaceMergeChangedEvent": {
+        "type": "object",
+        "description": "How a merge into another line is going.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Merge",
+            "description": "How a merge into another line is going."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.merge_changed"
+            ]
+          }
+        }
+      },
+      "WorkspacePlannedEvent": {
+        "type": "object",
+        "description": "There is a workspace, and its files come when they are needed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Workspace",
+            "description": "There is a workspace, and its files come when they are needed."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.planned"
+            ]
+          }
+        }
+      },
+      "WorkspaceProcessesChangedEvent": {
+        "type": "object",
+        "description": "What runs in it. Load the list if you show it.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What runs in it. Load the list if you show it.",
+            "required": [
+              "id",
+              "running",
+              "ports",
+              "left_running"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/WorkspaceId"
+              },
+              "left_running": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ports": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OpenPort"
+                }
+              },
+              "running": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.processes_changed"
+            ]
+          }
+        }
+      },
+      "WorkspacePublishedEvent": {
+        "type": "object",
+        "description": "Work of it can be found elsewhere.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Work",
+            "description": "Work of it can be found elsewhere."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.published"
+            ]
+          }
+        }
+      },
+      "WorkspaceReadyEvent": {
+        "type": "object",
+        "description": "Agents can work in it.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Workspace",
+            "description": "Agents can work in it."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.ready"
+            ]
+          }
+        }
+      },
+      "WorkspaceRemovedEvent": {
+        "type": "object",
+        "description": "It is gone.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Workspace",
+            "description": "It is gone."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.removed"
+            ]
+          }
+        }
+      },
+      "WorkspaceRemovingEvent": {
+        "type": "object",
+        "description": "It is being deleted.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Workspace",
+            "description": "It is being deleted."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.removing"
+            ]
+          }
+        }
+      },
+      "WorkspaceSavedEvent": {
+        "type": "object",
+        "description": "Unfinished work was saved on the hub.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SavedCopy",
+            "description": "Unfinished work was saved on the hub."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.saved"
+            ]
+          }
+        }
+      },
+      "WorkspaceSavedRemovedEvent": {
+        "type": "object",
+        "description": "Saved work is gone.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Saved work is gone.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.saved_removed"
+            ]
+          }
+        }
+      },
+      "WorkspaceSetupChangedEvent": {
+        "type": "object",
+        "description": "How its setup script is going.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Setup",
+            "description": "How its setup script is going."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.setup_changed"
+            ]
+          }
+        }
+      },
+      "WorkspaceShownEvent": {
+        "type": "object",
+        "description": "Whether an app shows its changed files.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Whether an app shows its changed files.",
+            "required": [
+              "shown"
+            ],
+            "properties": {
+              "shown": {
+                "type": "boolean"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "workspace.shown"
+            ]
+          }
+        }
       },
       "WorkspaceState": {
         "type": "string",

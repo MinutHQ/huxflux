@@ -6,7 +6,7 @@ use huxflux_store::{NewEvent, Tx};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::workspaces_setup_store;
+use crate::{workspaces_events::WorkspaceEvent, workspaces_setup_store};
 
 const LONGEST: usize = 64 * 1024;
 
@@ -77,10 +77,5 @@ pub(crate) fn ended(tx: &mut Tx<'_>, id: WorkspaceId, setup: Setup, event: &Runn
 }
 
 pub(crate) fn publish(tx: &mut Tx<'_>, id: WorkspaceId, setup: &Setup) -> Result<()> {
-    tx.publish(NewEvent {
-        topic: format!("workspace:{id}"),
-        kind: "workspace.setup_changed",
-        actor: None,
-        data: serde_json::to_value(setup)?,
-    })
+    tx.publish(NewEvent::new(format!("workspace:{id}"), None, &WorkspaceEvent::SetupChanged(setup.clone()))?)
 }

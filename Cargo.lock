@@ -1057,6 +1057,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "url",
+ "utoipa",
 ]
 
 [[package]]
@@ -1960,6 +1961,7 @@ dependencies = [
  "huxflux-protocol",
  "jiff",
  "rusqlite",
+ "serde",
  "serde_json",
  "sha2",
  "tempfile",

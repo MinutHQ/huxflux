@@ -6,6 +6,7 @@ use huxflux_tasks::task_of;
 use huxflux_tools::{Role, set_role};
 
 use crate::{
+    projects_events::ProjectEvent,
     projects_flow::{appoint, find, save},
     projects_model::{ProjectRecord, ProjectState},
     projects_store::{self, Urgency},
@@ -35,5 +36,5 @@ pub fn set_leader(tx: &mut Tx<'_>, caller: Caller, id: ProjectId, agent: AgentId
         project.name, project.goal
     );
     projects_store::add_news(tx.connection(), id, "project", &text, Urgency::Now)?;
-    save(tx, caller, &ProjectRecord { leader: agent, ..project }, "project.changed")
+    save(tx, caller, &ProjectRecord { leader: agent, ..project }, ProjectEvent::Changed)
 }

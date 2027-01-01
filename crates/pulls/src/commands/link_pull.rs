@@ -6,6 +6,7 @@ use huxflux_store::Tx;
 use crate::{
     pulls_answers::publish_link,
     pulls_code_hosts::PullAddress,
+    pulls_events::PullEvent,
     pulls_model::{PullRecord, Wanted},
     pulls_reactions::ask_soon,
     pulls_store,
@@ -25,6 +26,6 @@ pub fn link_pull(tx: &mut Tx<'_>, caller: Caller, id: AgentId, address: PullAddr
     pulls_store::save_pull(tx.connection(), &pull)?;
     pulls_store::choose_link(tx.connection(), pull.id, id, true, tx.now().as_millisecond())?;
     ask_soon(tx, &pull.host, &pull.repository)?;
-    publish_link(tx, pull.id, id, "pull.linked", Some(caller.name()))?;
+    publish_link(tx, pull.id, &PullEvent::Linked { agent: id }, Some(caller.name()))?;
     Ok(pull.id)
 }

@@ -2,6 +2,7 @@ use huxflux_kernel::{Error, RequestId, Result};
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    policy_events::PolicyEvent,
     policy_model::{Answer, Caller, Request, RequestState},
     policy_store,
 };
@@ -28,11 +29,10 @@ pub fn answer_request(
         return Err(Error::conflict("already_answered", "This question was already answered."));
     }
     policy_store::save_request_state(tx.connection(), id, state)?;
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", request.agent),
-        kind: "approval.answered",
-        actor: Some(caller.name()),
-        data: serde_json::json!({ "id": id, "answer": answer }),
-    })?;
+    tx.publish(NewEvent::new(
+        format!("agent:{}", request.agent),
+        Some(caller.name()),
+        &PolicyEvent::ApprovalAnswered { id, answer },
+    )?)?;
     Ok(Some(Request { state, ..request }))
 }

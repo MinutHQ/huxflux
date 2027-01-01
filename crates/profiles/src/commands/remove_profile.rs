@@ -2,7 +2,7 @@ use huxflux_kernel::{Error, ProfileId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
-use crate::profiles_store;
+use crate::{profiles_events::ProfileEvent, profiles_store};
 
 pub fn remove_profile(tx: &mut Tx<'_>, caller: Caller, id: ProfileId) -> Result<()> {
     caller.require_user()?;
@@ -17,6 +17,5 @@ pub fn remove_profile(tx: &mut Tx<'_>, caller: Caller, id: ProfileId) -> Result<
         ));
     }
     profiles_store::remove_profile(tx.connection(), id)?;
-    let (topic, data) = ("profiles".into(), serde_json::json!({ "id": id }));
-    tx.publish(NewEvent { topic, kind: "profile.removed", actor: Some(caller.name()), data })
+    tx.publish(NewEvent::new("profiles", Some(caller.name()), &ProfileEvent::ProfileRemoved { id })?)
 }

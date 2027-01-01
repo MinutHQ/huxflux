@@ -4,6 +4,7 @@ use huxflux_protocol::SavedWork;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
+    workspaces_events::WorkspaceEvent,
     workspaces_model::SavedCopy,
     workspaces_queries::workspace,
     workspaces_saved_store::{self, NewCopy},
@@ -46,6 +47,6 @@ pub(crate) fn need_spares(tx: &mut Tx<'_>, id: WorkspaceId) -> Result<()> {
 }
 
 fn tell(tx: &mut Tx<'_>, id: WorkspaceId, copy: SavedCopy) -> Result<()> {
-    let (topic, data) = (format!("workspace:{id}"), serde_json::to_value(copy)?);
-    tx.publish(NewEvent { topic, kind: "workspace.saved", actor: None, data })
+    let topic = format!("workspace:{id}");
+    tx.publish(NewEvent::new(topic, None, &WorkspaceEvent::Saved(copy))?)
 }

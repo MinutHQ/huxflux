@@ -1,9 +1,11 @@
 use huxflux_kernel::{Error, Result, TurnId};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
-use serde_json::json;
 
-use crate::{agents_reading_store, agents_store, agents_turn::TurnState, agents_usage::USAGE_LIMIT};
+use crate::{
+    agents_events::AgentEvent, agents_reading_store, agents_store, agents_turn::TurnState,
+    agents_usage::USAGE_LIMIT,
+};
 
 /// The user has seen that this turn failed, and leaves it like that. The next failure is another turn.
 pub fn dismiss_failure(tx: &mut Tx<'_>, caller: Caller, id: TurnId) -> Result<()> {
@@ -18,10 +20,9 @@ pub fn dismiss_failure(tx: &mut Tx<'_>, caller: Caller, id: TurnId) -> Result<()
     if !agents_reading_store::dismiss(tx.connection(), id)? {
         return Ok(());
     }
-    tx.publish(NewEvent {
-        topic: format!("agent:{}", turn.agent),
-        kind: "agent.failure_dismissed",
-        actor: Some(caller.name()),
-        data: json!({ "turn": id }),
-    })
+    tx.publish(NewEvent::new(
+        format!("agent:{}", turn.agent),
+        Some(caller.name()),
+        &AgentEvent::FailureDismissed { turn: id },
+    )?)
 }

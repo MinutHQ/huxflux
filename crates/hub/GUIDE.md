@@ -61,7 +61,7 @@ grep -m1 '"question.asked"' < <(ask -N "$HUB/v1/events?after=$SEQ&topics=agent:$
 - **Remember the last `id`.** After a lost connection, ask again with it as `after`. The hub sends what you missed. If nothing comes for 30 seconds, not even an empty comment, the connection is dead.
 - **If you loaded several things,** follow from the smallest `seq`, and skip events for data that has a larger one.
 - **After `reset`** the hub can't say what you missed, such as after a week. Load everything again. This event has no `id`.
-- **Ignore events that you don't know.** New ones come with each version.
+- **Ignore events that you don't know.** New ones come with each version. `KnownEvent` in openapi.json lists those of today, and what each has as `data`.
 - **Wait a little longer after each failed try,** up to 30 seconds, and try at once when the network is back.
 
 An event tells what changed. Only the transcript can be kept up to date from events alone, because it changes many times a second:
@@ -198,7 +198,8 @@ Any other message gets a short answer.
 - **Nobody uses the API yet, so until the first release anything may change.** The example data then changes in the same commit, so its history shows what apps have to follow.
 - **After that, `/v1` only grows.** Ignore fields, events and kinds that you don't know, and have a plain way to show an entry whose `kind` is new.
 - **IDs are text.** Don't read anything out of them.
-- `content` of entries and questions isn't described in openapi.json. Tool calls and plans are as in the [Agent Client Protocol](https://agentclientprotocol.com).
+- **Some parts stay open for more:** the `data` of events, and the `content` of entries and questions. In openapi.json, `KnownEvent`, `KnownEntry` and `KnownQuestion` have each kind that this hub sends, with a type of its own. Read the whole as `Event`, `Entry` or `Question` first. Then look at its `type` or `kind`: if you know it, read the rest too, and otherwise skip it. Never let one that you don't know stop the list.
+- Tool calls and plans come from the [Agent Client Protocol](https://agentclientprotocol.com), so they can have more fields than described.
 
 ## What the SDK will do
 

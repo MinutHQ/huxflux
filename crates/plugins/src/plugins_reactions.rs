@@ -2,7 +2,10 @@ use huxflux_kernel::{Error, Result};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::add_tools;
 
-use crate::{plugins_id::PluginId, plugins_manifest::Manifest, plugins_model::Record, plugins_store};
+use crate::{
+    plugins_events::PluginEvent, plugins_id::PluginId, plugins_manifest::Manifest, plugins_model::Record,
+    plugins_store,
+};
 
 /// Events about any plugin start with this.
 pub const TOPIC: &str = "plugin:";
@@ -20,10 +23,9 @@ pub(crate) fn apply(tx: &mut Tx<'_>, plugin: &Record) -> Result<()> {
     let tools = on.as_ref().map(|manifest| manifest.tools.as_slice()).unwrap_or_default();
     add_tools(tx, plugin.id.as_str(), tools, plugin.audience)?;
     plugins_store::save(tx.connection(), plugin)?;
-    let data = serde_json::json!({
-        "is_on": plugin.is_on, "is_running": plugin.is_running, "problem": plugin.problem,
-    });
-    tx.publish(NewEvent { topic: topic(&plugin.id), kind: "plugin.changed", actor: None, data })
+    let Record { is_on, is_running, ref problem, .. } = *plugin;
+    let happened = PluginEvent::Changed { is_on, is_running, problem: problem.clone() };
+    tx.publish(NewEvent::new(topic(&plugin.id), None, &happened)?)
 }
 
 /// Two plugins can't answer for the same code host or add an agent with the same name.

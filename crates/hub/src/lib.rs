@@ -23,7 +23,7 @@ pub use hub_code_hosts::built_in_code_hosts;
 pub use hub_crashes::tell_that_the_hub_cannot_start;
 pub use hub_database::forget_secrets;
 pub use hub_deciders::built_in_deciders;
-pub use hub_home::local_token_file;
+pub use hub_home::{address_file, local_token_file};
 pub use hub_plugin_host::PluginHost;
 pub use hub_plugin_sandbox::Supplies;
 pub use hub_process::{Hub, Settings};

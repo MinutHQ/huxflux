@@ -34,7 +34,7 @@ To build an app with it, start with [GUIDE.md](./GUIDE.md).
 
 ## Files
 
-`Settings::home` holds `hub.db`, `hub.lock`, `files/`, and `local-token`: access for programs of the same user on this computer. That is how the first pairing code is made.
+`Settings::home` holds `hub.db`, `hub.lock`, `files/`, and `local-token`: access for programs of the same user on this computer. That is how the first pairing code is made. While the hub runs, `address` says where, such as `http://127.0.0.1:4380`. After a hub that was killed it can be out of date, so ask `/v1/health` first.
 
 `alarm.sealed` and `alarm.key` have what the main program needs to [tell the user](../cli/README.md#crashes) that the hub can't start. The hub writes them again after each change of the notifications.
 

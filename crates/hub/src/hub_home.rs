@@ -1,6 +1,7 @@
 use std::{
     fs::{DirBuilder, File, OpenOptions},
     io::ErrorKind,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -20,6 +21,22 @@ const LEFTOVER: Duration = Duration::from_millis(500);
 /// Holds the token that programs of the same user on this computer use.
 pub fn local_token_file(home: &Path) -> PathBuf {
     home.join("local-token")
+}
+
+/// Says where the hub of this folder listens, for programs on this computer. It is there only while the hub runs, or
+/// after one that was killed.
+pub fn address_file(home: &Path) -> PathBuf {
+    home.join("address")
+}
+
+pub(crate) async fn tell_address(home: &Path, mut at: SocketAddr) -> anyhow::Result<()> {
+    // A hub that listens everywhere has no address that a program could open.
+    match at.ip() {
+        IpAddr::V4(ip) if ip.is_unspecified() => at.set_ip(Ipv4Addr::LOCALHOST.into()),
+        IpAddr::V6(ip) if ip.is_unspecified() => at.set_ip(Ipv6Addr::LOCALHOST.into()),
+        _ => {}
+    }
+    write_secret(&address_file(home), format!("http://{at}").as_bytes()).await
 }
 
 /// Creates the hub's folder and makes sure that no other hub uses it. Keep the file open.
@@ -101,6 +118,20 @@ mod tests {
         let _hub = next.unwrap();
         let error = claim(home.path()).await.unwrap_err();
         assert!(error.to_string().contains("another hub"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn the_address_can_be_opened_on_this_computer() {
+        let home = tempfile::tempdir().unwrap();
+        for (listens, told) in [
+            ("127.0.0.1:4380", "http://127.0.0.1:4380"),
+            ("0.0.0.0:5000", "http://127.0.0.1:5000"),
+            ("[::]:5000", "http://[::1]:5000"),
+            ("192.168.1.5:80", "http://192.168.1.5:80"),
+        ] {
+            tell_address(home.path(), listens.parse().unwrap()).await.unwrap();
+            assert_eq!(tokio::fs::read_to_string(address_file(home.path())).await.unwrap(), told);
+        }
     }
 
     /// An app that starts together with its hub reads the file as soon as it is there.

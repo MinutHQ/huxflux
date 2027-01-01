@@ -319,6 +319,8 @@ impl Service for Api {
         web.store.write(disconnect_all).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         web.store.write(Viewers::start).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         hub_home::allow_this_computer(&web.store, &home).await?;
+        // After the token, because a program that finds the address needs both.
+        hub_home::tell_address(&home, listener.local_addr()?).await?;
         let heard = PullsListener { first: AgentsListener::new(files.clone()), hosts: parts.hosts.clone() };
         let heard = CrashesListener { first: UsageListener(TasksListener(heard)), here: parts.here.clone() };
         let remote = parts.remote.clone();
@@ -342,6 +344,7 @@ impl Service for Api {
             result = serving => result?,
             () = too_long => tracing::warn!("some clients did not read their last replies"),
         }
+        tokio::fs::remove_file(hub_home::address_file(&home)).await.ok();
         tasks.close();
         tasks.wait().await;
         Ok(())

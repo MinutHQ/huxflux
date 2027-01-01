@@ -25,7 +25,7 @@ TOKEN=$(curl -sS --fail-with-body "$HUB/v1/clients/pair" \
 ask() { curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" "$@"; }
 ```
 
-An app on the same computer as the hub needs no code: the token is in the file `local-token` in the hub's folder.
+An app on the same computer as the hub needs no code: the token is in the file `local-token` in the hub's folder, usually `~/.huxflux/hub`. The file `address` next to it says where the hub listens. It is there only while the hub runs. If nothing answers there, the hub was killed.
 
 ## Load a list
 

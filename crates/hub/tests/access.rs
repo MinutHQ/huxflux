@@ -110,6 +110,19 @@ async fn the_token_for_this_computer_is_private_kept_and_replaced_when_lost() {
 }
 
 #[tokio::test]
+async fn a_program_on_this_computer_finds_the_hub_while_it_runs() {
+    let home = hub().await;
+    let file = huxflux_hub::address_file(home.folder.path());
+    assert_eq!(tokio::fs::read_to_string(&file).await.unwrap(), home.hub.url);
+    home.hub.end().await;
+    assert!(!file.exists());
+
+    let hub = start(home.folder.path().into()).await;
+    local_client(&hub, &home.folder).await.get("/v1/clients").await;
+    assert_eq!(tokio::fs::read_to_string(&file).await.unwrap(), hub.url);
+}
+
+#[tokio::test]
 async fn two_hubs_cannot_share_a_folder() {
     let home = hub().await;
     let settings = huxflux_hub::Settings {

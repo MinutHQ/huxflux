@@ -196,11 +196,19 @@ async fn a_website_and_its_api_work_as_on_the_workers_computer() {
     assert_eq!(get(site, "/who").await, "second");
     assert!(!echoes(&mut live).await, "it was connected to the old one");
 
+    // Nothing else tells this app that ports close and open later.
+    say(&place.client, &place.worker, "shell kill $(cat pid); rm pid\nsay stopped").await;
+    until_state(&used, |state| state.ports.is_empty()).await;
+    assert!(try_get(site, "/").await.is_err());
+    place.serve("third").await;
+    place.until_forwarded(&used).await;
+    assert_eq!(get(site, "/who").await, "third");
+
     used.choose(Chosen::Only(BTreeSet::from([api, 9]))).await.unwrap();
     let state = until_state(&used, |state| ports(state).contains(&(9, PortState::Waiting))).await;
     assert!(ports(&state).contains(&(site, PortState::NotChosen)), "{state:?}");
     assert!(try_get(site, "/").await.is_err());
-    assert_eq!(get(api, "/who").await, "second");
+    assert_eq!(get(api, "/who").await, "third");
     drop(used);
     until(&place.client, "/v1/localhost", |list| *list == json!([])).await;
     assert!(try_get(api, "/").await.is_err());

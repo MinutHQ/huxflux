@@ -50,7 +50,7 @@ struct TcpFile {
     _version_6: [i32; 3],
     state: i32,
     /// Other kinds of sockets need more.
-    _more: [[u64; 28]; 2],
+    _more: [[u64; 11]; 5],
 }
 
 impl PIDFDInfo for TcpFile {
@@ -110,10 +110,11 @@ pub(crate) fn talks_with(parent: u32, child: Identity) -> bool {
                         files.iter().filter(|file| matches!(file.proc_fdtype.into(), ProcFDType::Pipe));
                     pipes
                         .filter_map(|file| pipe(parent, file.proc_fd))
-                        .map(|pipe| pipe.this_end)
+                        .flat_map(|pipe| [pipe.this_end, pipe.other_end])
                         .collect::<HashSet<_>>()
                 });
-                ends.contains(&pipe_of_child.other_end)
+                // A shell that is kept open passes on its own end.
+                ends.contains(&pipe_of_child.this_end)
             }
             _ => false,
         }

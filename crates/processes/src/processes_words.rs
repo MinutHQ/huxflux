@@ -82,7 +82,8 @@ fn name(words: &[String]) -> String {
         return program.clone();
     }
     let mut called = base(program);
-    if INTERPRETERS.contains(&called) {
+    // On a Mac, that of Python has a capital.
+    if INTERPRETERS.contains(&called.to_ascii_lowercase().as_str()) {
         let mut waiting = rest;
         while let Some((word, more)) = waiting.split_first() {
             if word == "-m" || !word.starts_with('-') {
@@ -263,6 +264,7 @@ mod tests {
             (&["node", "/w/node_modules/.bin/vite", "--port", "3000"], "vite"),
             (&["/usr/bin/python3", "-u", "-m", "http.server", "8000"], "http.server 8000"),
             (&["python3", "app/main.py"], "main.py"),
+            (&["/Python.app/Contents/MacOS/Python", "-m", "http.server", "80"], "http.server 80"),
             (&["/bin/sh", "-c", "cargo run --release"], "cargo run"),
             (&["bash", "-lc", "make dev"], "make dev"),
             (&["/usr/bin/env", "node", "server.js"], "node server.js"),

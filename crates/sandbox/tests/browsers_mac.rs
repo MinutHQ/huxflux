@@ -3,7 +3,7 @@
 use std::{path::Path, process::Stdio, time::Duration};
 
 use tempfile::TempDir;
-use tokio::{process::Command, time::timeout};
+use tokio::{io::AsyncReadExt, process::Command, time::timeout};
 
 /// As open as Seatbelt can be.
 const OPEN: [&str; 3] = ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)"];
@@ -22,8 +22,8 @@ async fn nothing_in_a_sandbox_can_make_another() {
     assert!(!is_done && problem.contains("sandbox_apply: Operation not permitted"), "{problem}");
 }
 
-/// Makes a picture of a page without a network, with a new profile and its own sandbox.
-async fn makes_a_picture(around: &[&str]) -> bool {
+/// Whether it can make a picture of a page, and what it says. Without a network, with a new profile and its own sandbox.
+async fn makes_a_picture(around: &[&str]) -> (bool, String) {
     let folder = TempDir::new().unwrap();
     let picture = folder.path().join("picture.png");
     let own = format!("--user-data-dir={}", folder.path().join("profile").display());
@@ -32,15 +32,24 @@ async fn makes_a_picture(around: &[&str]) -> bool {
     let words =
         [around, &[CHROME, "--headless", "--no-first-run", "--use-mock-keychain", &own, &to, page]].concat();
     let mut command = Command::new(words[0]);
-    command.args(&words[1..]).stdin(Stdio::null()).stdout(Stdio::null()).kill_on_drop(true);
-    let mut browser = command.spawn().unwrap();
-    _ = timeout(Duration::from_secs(8), browser.wait()).await;
-    picture.exists()
+    command.args(&words[1..]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    let mut browser = command.kill_on_drop(true).spawn().unwrap();
+    let (mut problems, mut said) = (browser.stderr.take().unwrap(), Vec::new());
+    let reading =
+        async { while !picture.exists() && matches!(problems.read_buf(&mut said).await, Ok(1..)) {} };
+    _ = timeout(Duration::from_secs(25), reading).await;
+    (picture.exists(), String::from_utf8_lossy(&said).into_owned())
 }
 
 #[tokio::test]
-async fn chrome_works_only_outside_of_a_sandbox() {
+async fn chrome_works_outside_of_a_sandbox() {
     assert!(Path::new(CHROME).exists(), "Chrome is missing, which is not a pass");
-    assert!(makes_a_picture(&[]).await, "without limits");
-    assert!(!makes_a_picture(&OPEN).await, "with limits that forbid nothing, except for another sandbox");
+    let (is_made, said) = makes_a_picture(&[]).await;
+    assert!(is_made, "{said}");
+}
+
+#[tokio::test]
+async fn chrome_can_not_protect_itself_inside_of_another_sandbox() {
+    let (is_made, said) = makes_a_picture(&OPEN).await;
+    assert!(!is_made && said.to_lowercase().contains("sandbox"), "{is_made}: {said}");
 }

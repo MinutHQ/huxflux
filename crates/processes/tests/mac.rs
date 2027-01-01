@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use huxflux_processes::{Hidden, Root, stop};
+use huxflux_processes::{Hidden, Program, Reader, Root, stop};
 
 use crate::support::{Place, id, until_ended};
 
@@ -36,8 +36,12 @@ async fn what_stays_in_a_terminal_belongs_to_its_shell() {
     let code = "import subprocess; os.setsid(); subprocess.run(['/bin/sh', '-c', '(/bin/sleep 300 &)'])";
     let shell = place.serve("a", "", code);
     let roots = [Root { hidden: Hidden::Program, ..place.root("a", &shell) }];
-    let found = place.until(&roots, |found| found.len() == 1).await;
-    assert_eq!(place.reader.describe(&found[0]).unwrap().command, "/bin/sleep 300");
+    // The shell in between shows up too if somebody looks early enough.
+    let is_alone = |found: &[Program]| {
+        found.len() == 1
+            && Reader::default().describe(&found[0]).is_some_and(|one| one.command == "/bin/sleep 300")
+    };
+    let found = place.until(&roots, is_alone).await;
     assert!(stop(roots[0].process, Duration::ZERO).await.unwrap());
     until_ended(found[0].top).await;
     assert_eq!(roots[0].process.pid, id(&shell));

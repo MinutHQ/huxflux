@@ -72,7 +72,7 @@ impl Place {
             }
         };
         let result = timeout(SOON, waiting).await;
-        assert!(result.is_ok(), "{last:?}");
+        assert!(result.is_ok(), "{last:?}\n{}", last.iter().map(what_it_does).collect::<String>());
         last
     }
 
@@ -101,6 +101,18 @@ impl Place {
     }
 }
 
+/// What holds a program up can only be seen where the test runs.
+fn what_it_does(one: &RunningProcess) -> String {
+    let pid = u32::from_str_radix(one.id.split_once('-').unwrap().1, 16).unwrap();
+    let script = format!(
+        "ps -o pid,ppid,pgid,tpgid,stat,time,command -p {pid}; ls -l /proc/{pid}/fd || lsof -nP -p {pid} | tail -12
+         sample {pid} 1 -mayDie | grep -A 40 'Call graph'"
+    );
+    #[expect(clippy::disallowed_methods, reason = "a test may wait for it")]
+    let shown = std::process::Command::new("sh").args(["-c", &script]).output().unwrap();
+    String::from_utf8_lossy(&shown.stdout).into_owned()
+}
+
 fn serves(one: &RunningProcess, port: u16) -> bool {
     one.ports.iter().any(|open| open.port == port)
 }
@@ -118,9 +130,10 @@ pub(crate) fn runs(pid: &str) -> bool {
     state(pid).1
 }
 
-/// Lets go of everything that leads back to who started it, except for its variables.
+/// Lets go of everything that leads back to who started it, except for its variables. The first process waits for that,
+/// because a terminal that closes ends what it still has.
 fn detached(command: &str) -> String {
-    format!("perl -MPOSIX=setsid -e 'fork && exit; setsid; exec @ARGV' {command}")
+    format!("perl -MPOSIX=setsid -e 'if (fork) {{ sleep 1; exit }} setsid; exec @ARGV' {command}")
 }
 
 /// The agent's own program, as the computer sees it.

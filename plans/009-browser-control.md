@@ -58,7 +58,7 @@ Tested from inside, by a page and by a program that stands for a browser that a 
 | **The cloud's metadata addresses, and the user's network** | No | No |
 | **The user's files, and other processes** | No | No |
 
-**Where it works:** on Linux, if programs may make namespaces inside of others. Ubuntu 24.04 and later needs [a rule](../crates/sandbox/README.md#browsers) for that. It doesn't work in our containers. On a Mac it can't, because macOS allows no sandbox inside of another: [sandbox](../crates/sandbox/README.md#a-browser-on-a-mac) has the options. There, the user is told so and the agent has no browser. A browser is never started with less.
+**Where it works:** on Linux, if programs may make namespaces inside of others. Ubuntu 24.04 and later needs [a rule](../crates/sandbox/README.md#browsers) for that. It doesn't work in our containers. On a Mac it can't, because macOS allows no sandbox inside of another. There, Chrome runs next to our limits, with only its own sandbox and our proxy as its way out. [How, and what is weaker](../crates/pages/README.md#on-a-mac). A browser is never started without its own sandbox.
 
 ### The driver
 

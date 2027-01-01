@@ -1,4 +1,5 @@
-//! Why agents have no browser on a Mac. If one of these fails, macOS has changed, and it's worth another look.
+//! Why an agent's browser on a Mac runs next to our limits and not inside of them. If one of these fails, macOS has
+//! changed, and it's worth another look.
 
 use std::{path::Path, process::Stdio, time::Duration};
 

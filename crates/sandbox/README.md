@@ -12,6 +12,7 @@ Limits what a program on this machine can reach, as described in [008](../../pla
 | `Rules` | Which hosts can be reached |
 | `Credential` | What to add to requests for some hosts, outside of the program |
 | `Back`, `Localhost` | Which programs on `localhost` can be reached from another restricted process |
+| `Outlet` | The proxy with `Rules` for a program without our limits, which has to use it by itself. `trials` and `is_used` tell whether it does. |
 | `Exit` | The ways out of a whole sandbox, for its hub: the proxy with `Rules`, and one to the hub itself |
 | `chosen_folder` | Checks a folder that the user named |
 
@@ -55,7 +56,7 @@ The tests run on GitHub's Macs, with the same attacks as on Linux. Seatbelt can 
   - An agent can end the guard. Then its programs go on, with the same limits, and the list of running programs still shows them.
   - A program that starts new ones without a break can get one past the guard, because the guard has one try.
   - On Linux, everything ends together with the first program. Here it ends a moment later, when the runner lets go of the pipe.
-- **There is no browser,** because [it can't have the same safety](#a-browser-on-a-mac).
+- **An agent's browser runs next to the limits,** because [it can't run inside](#a-browser-on-a-mac). That is less safe than on Linux.
 - Programs inside can't open ports, so there is no `Restricted::back` either.
 
 ## Browsers
@@ -79,13 +80,13 @@ profile bwrap /usr/bin/bwrap flags=(unconfined) {
 
 macOS doesn't let a program in a Seatbelt sandbox make another one, also if the outer one forbids nothing. Chrome protects each page with one of its own, so inside of our limits it doesn't start, except with `--no-sandbox`. That is out of the question. The tests in `browsers_mac.rs` show all of this with the Chrome of GitHub's Macs, so a change in macOS would be noticed.
 
-What could work, none of it built:
+So there, Chrome runs next to our limits: an ordinary program with a new profile and its own sandbox. `Outlet` is its only way out, and [`pages`](../pages#on-a-mac) has the rest.
 
-| | How | What is different from Linux |
-|---|---|---|
-| **The user's own Chrome** | Exists already: the user gives the worker a [tab](../chrome) | It acts as the user, who allows each site |
-| **Chrome next to our limits** | It runs as an ordinary program with a new profile, its own sandbox, and our proxy as its only way out. What controls it stays inside. | One layer less. Whoever breaks out of Chrome's own sandbox has all files of the user. That the proxy is the only way out would depend on Chrome's settings and not on the system. |
-| **A small Linux inside of the Mac** | Apple's virtual machines, with the same limits as on Linux | As safe or safer. It needs a Linux system to download and keep up to date, and some memory. |
+| | What is different from Linux |
+|---|---|
+| **Chrome next to our limits** | Built. One layer less: whoever breaks out of Chrome's own sandbox has all files of the user. That the proxy is the only way out depends on Chrome's settings and not on macOS. |
+| **The user's own Chrome** | Built: the user gives the worker a [tab](../chrome). It acts as the user, who allows each site. |
+| **A small Linux inside of the Mac** | Not built, and the safer way for later: Apple's virtual machines, with the same limits as on Linux. It needs a Linux system to download and keep up to date, and some memory. |
 
 ## Tests
 

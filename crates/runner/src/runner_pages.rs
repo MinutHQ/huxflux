@@ -1,12 +1,12 @@
 //! Gives an agent a browser on this machine, if the user turned it on. The hub has no part in what happens there.
 
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use huxflux_chrome::{Chrome, ChromePlace, Tab};
-use huxflux_kernel::{Clock, Error, Result, WorkspaceId};
+use huxflux_kernel::{Clock, CommandId, Error, Result, WorkspaceId};
 use huxflux_live::Screens;
-use huxflux_pages::{Driver, Pages, Part, Place};
+use huxflux_pages::{Driver, Pages, Part, Place, Way, clear_left};
 use huxflux_protocol::{RunsIn, StartTurn, WorkspaceBrowser};
 use huxflux_sandbox::{Back, Rules};
 use serde_json::{Value, json};
@@ -21,6 +21,21 @@ use crate::{
 };
 
 pub(crate) const BROWSER: &str = "browser";
+
+/// On a Mac, a browser can't protect this computer inside of our limits.
+const BESIDE: bool = cfg!(target_os = "macos");
+
+/// Where browsers that run next to our limits keep their profiles until they end. What an earlier run left, because it
+/// was killed, is deleted.
+pub(crate) fn profiles(setup: &Setup) -> PathBuf {
+    let all = setup.home.join("browsers");
+    let own = all.join(CommandId::generate().to_string());
+    if BESIDE {
+        let own = own.clone();
+        tokio::spawn(async move { clear_left(&all, &own).await });
+    }
+    own
+}
 
 /// `None` if it is turned off. An error says why it doesn't work here.
 pub(crate) async fn browser(tools: &Tools, start: &StartTurn) -> Result<Option<Browser>> {
@@ -70,8 +85,9 @@ async fn pages(tools: &Tools, start: &StartTurn) -> Result<Pages> {
         programs: setup.browser.clone(),
         path: setup.path.clone(),
         home: setup.user_home.clone(),
-        scratch: setup.home.join("restricted"),
+        scratch: if BESIDE { tools.profiles.clone() } else { setup.home.join("restricted") },
         idle: setup.idle,
+        way: if BESIDE { Way::Beside { is_limited: !limits.is_unlimited() } } else { Way::Inside },
     };
     // Without the user's own network, whatever the agent has, because the pages are not the agent.
     let network = limits.network.clone();

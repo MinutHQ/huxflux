@@ -14,6 +14,7 @@
 mod accounts;
 mod browse;
 mod browser;
+mod browsers_mac;
 mod changes;
 mod chrome;
 mod collect;

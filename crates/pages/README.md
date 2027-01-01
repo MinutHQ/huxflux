@@ -11,6 +11,8 @@ The browser that an agent tests web pages with, as planned in [009](../../plans/
 | `Pages::lead_to` | Makes `localhost` in pages what runs in the agent's own restricted process |
 | `Pages::call` | Carries out one command, and returns text, a picture for the agent, or one that the user should be able to see later |
 | `understood`, `Step`, `Part`, `from_page`, `start_of` | The commands and answers, which are the same in the user's own browser |
+| `Place::way` | `Way::Inside` a restricted process, or `Way::Beside` our limits [on a Mac](#on-a-mac) |
+| `clear_left` | Deletes the profiles that a killed runner left on a Mac |
 | `Driver` | The program that controls the browser, as data: [`driver.json`](./src/driver.json) |
 | `Programs` | Where that program and the browser are, if the user said so |
 
@@ -18,7 +20,7 @@ The [runner](../runner) offers it to agents as the tool `browser`, so an agent r
 
 ## What has to be installed
 
-Nothing is bundled. On Linux, the user installs:
+Nothing is bundled. On a Mac, Google Chrome is enough. On Linux, the user installs:
 
 - [agent-browser](https://github.com/vercel-labs/agent-browser): `npm install -g agent-browser`. One program, which doesn't need Node to run.
 - Chrome or Chromium, if there is none: `agent-browser install`.
@@ -34,6 +36,8 @@ Other places, or another driver, go into `settings.json`:
 
 ## Rules
 
+[On a Mac](#on-a-mac), the first three are different.
+
 - **The browser runs in a restricted process of its own.** A bad page has to get out of the browser's sandbox and then out of ours. It finds none of the agent's files, no login, and no other process there.
 - **It never runs with `--no-sandbox`.** Each start checks this and closes a browser that does. Where its sandbox can't work, there is no browser.
 - **The driver runs in there too,** because it reads what pages send. The runner passes it words and gets text back, and opens no file or port of it.
@@ -42,6 +46,26 @@ Other places, or another driver, go into `settings.json`:
 - **What a page says is marked** as information and not instructions. That is a reminder for the agent. The limits are what protects.
 - **A long page comes in parts** of 8,000 characters.
 - **Its profile is deleted with it.** Two agents never share one.
+
+## On a Mac
+
+macOS allows [no browser inside of our limits](../sandbox#a-browser-on-a-mac). So Chrome runs next to them, as a program with the user's rights, and all of this is there to keep it from becoming the agent's way out. Commands, live view and take-over are the same.
+
+- **Only the runner controls it.** It starts Chrome itself and talks to it over a pipe, so there is no port that someone else could use. There is no driver. The agent sends words, and the runner makes them into a few fixed commands. `pages_line.rs` lists the only ones that ever go through, and checks the addresses in them. The agent can't choose a switch, a profile, an extension or a program.
+- **Chrome's own sandbox stays on.** A test forbids switches that weaken it.
+- **Each browser has a new profile** that only the user can read, without their logins, and with a stand-in for the Keychain. It is deleted at the end. After a crash, Chrome ends by itself because the pipe closes, and the next start of the runner deletes what is left.
+- **The proxy is its only way out,** with the sites of its agent. Switches close the ways around it: direct connections to `localhost`, WebRTC, QUIC, looking up names, and what Chrome does for itself. Each start tries two addresses that only the proxy can answer. If another proxy is set for this computer, as some companies do, there is no browser.
+- **`localhost` is the user's own there.** An agent with limits reaches only the ports in its access, in the browser as elsewhere, and `hux browser allow` is refused. An agent without limits names them itself, as on Linux.
+- **Only web pages open.** `file:`, `view-source:`, `chrome:` and `devtools:` don't, and a browser that shows one all the same is closed at once.
+- **No files go in or out.** Uploads and downloads are refused, as is asking the user for a camera, a place, the clipboard or a passkey.
+
+What is weaker than on Linux:
+
+- **Whoever breaks out of Chrome's own sandbox has all files of the user.** On Linux, our limits would still be around them. So keep Chrome up to date, and give an agent only sites that you would open yourself.
+- **That the proxy is the only way out depends on Chrome's settings** and not on the system. A mistake in Chrome, or a new feature in it, could open another one.
+- **The runner reads what Chrome says.** On Linux, only the driver does, inside of the limits.
+- **Chrome isn't pinned.** It is the one that the user has, and it updates itself.
+- Pages of other sites in a frame are only visible in a screenshot, and can't be used by number.
 
 ## What the user sees and does
 
@@ -74,5 +98,7 @@ Those with a real browser are asked for by name, because not every computer has 
 ```
 cargo nextest run --workspace --run-ignored only -E 'package(huxflux-pages) or test(/^browsers?::/)'
 ```
+
+`both` has what works the same inside of our limits and next to them, and runs for both on Linux. `escapes.rs` tries to get out of the browser next to them, and also runs on GitHub's Macs.
 
 `live.rs` signs in as the user and hands back. `limits.rs` has a page that tries to reach what it may not, and programs that do so without the browser, as one that broke out would.

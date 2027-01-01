@@ -46,7 +46,7 @@ jobs:
           }
           apps='sdk|bindings|viewer|tunnel|example'
           uses kotlin "$apps"
-          uses mac "$apps|sandbox|processes|watcher|runner|harness|hux|store|git|vcs|testkit|cli"
+          uses mac "$apps|sandbox|pages|processes|watcher|runner|harness|hux|store|git|vcs|testkit|cli"
 
   kotlin:
     name: Kotlin
@@ -152,6 +152,11 @@ jobs:
           cargo nextest run --locked -p huxflux-sandbox -p huxflux-processes -p huxflux-watcher -p huxflux-runner
           -p huxflux-harness -p huxflux-hux -p huxflux-store -p huxflux-git -p huxflux-vcs -p huxflux-sdk
           -p huxflux-cli -E 'not package(huxflux-cli) or test(/service/)'
+
+      # With the Chrome of this computer, which has none of these limits around it. Browsers don't wait, they compute.
+      - name: Test the browser for agents
+        if: success() || failure()
+        run: cargo nextest run --locked -p huxflux-pages --run-ignored all --test-threads 2
 
       - name: Make the Swift package
         if: success() || failure()

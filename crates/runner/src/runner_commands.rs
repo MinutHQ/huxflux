@@ -1,5 +1,6 @@
 use std::{
     collections::HashSet,
+    path::PathBuf,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
@@ -24,7 +25,7 @@ use crate::{
     runner_files::share,
     runner_harnesses::AddedHarnesses,
     runner_hux::prepare,
-    runner_pages::chrome,
+    runner_pages::{chrome, profiles},
     runner_processes::Processes,
     runner_remains::Remains,
     runner_setup::Setup,
@@ -57,6 +58,8 @@ pub(crate) struct Tools {
     pub(crate) shots: Shots,
     /// The user's own, if this can be one of their computers.
     chrome: Option<Chrome>,
+    /// For agents' browsers that run next to our limits.
+    pub(crate) profiles: PathBuf,
     pub(crate) processes: Processes,
     pub(crate) remains: Remains,
     pub(crate) streams: Streams,
@@ -120,6 +123,7 @@ impl Runner {
         let harnesses = AddedHarnesses::open(&setup);
         let remains = Remains { runner: buffer.id(), workspaces: setup.home.join("workspaces") };
         let chrome = chrome(&setup);
+        let profiles = profiles(&setup);
         let tools = Arc::new(Tools {
             processes: Processes::new(buffer.clone(), &setup),
             buffer,
@@ -130,6 +134,7 @@ impl Runner {
             screens: huxflux_live::Screens::default(),
             shots: Shots::default(),
             chrome,
+            profiles,
             remains,
             streams: Streams::default(),
             working_on: Mutex::default(),

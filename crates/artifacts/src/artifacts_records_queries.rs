@@ -10,9 +10,6 @@ use crate::{
     artifacts_visitor::{Allowed, Visitor},
 };
 
-/// The most in one answer.
-const MOST: usize = 200;
-
 pub(crate) fn when(at_ms: i64) -> String {
     Timestamp::from_millisecond(at_ms).unwrap_or_default().to_string()
 }
@@ -49,7 +46,7 @@ fn number(cursor: &str) -> Result<i64> {
     cursor.parse().map_err(|_| Error::invalid("invalid_cursor", "This isn't from an earlier answer."))
 }
 
-/// The oldest first, as many as fit into one answer.
+/// The oldest first, as many as fit into one answer. An empty one is the end.
 pub fn records(
     connection: &Connection,
     visitor: &Visitor,
@@ -58,15 +55,21 @@ pub fn records(
     cursor: Option<&str>,
 ) -> Result<Page<Record>> {
     let (rules, allowed) = asked(connection, visitor, id, collection)?;
-    let after = cursor.map(number).transpose()?;
-    let found = store::records(connection, id, collection, after.unwrap_or(0), MOST)?;
-    let next = (found.len() == MOST).then(|| found.last().map(|last| last.number.to_string())).flatten();
-    let items = found.into_iter().filter(|one| rules.may_see(allowed.actor(), one.kept())).map(shown);
     let newest = store::changes(connection, id)?.0;
-    Ok(Page { items: items.collect(), next, after: after.is_none().then(|| newest.to_string()) })
+    let after = cursor.is_none().then(|| newest.to_string());
+    let mut from = cursor.map(number).transpose()?.unwrap_or(0);
+    loop {
+        let (found, can_be_more) = store::records(connection, id, collection, from)?;
+        from = found.last().map_or(from, |last| last.number);
+        let visible = found.into_iter().filter(|one| rules.may_see(allowed.actor(), one.kept()));
+        let items: Vec<_> = visible.map(shown).collect();
+        if !items.is_empty() || !can_be_more {
+            return Ok(Page { items, next: can_be_more.then(|| from.to_string()), after });
+        }
+    }
 }
 
-/// What changed since `after`, which is from an earlier answer.
+/// What changed since `after`, which is from an earlier answer. If nothing did, there is no more for now.
 pub fn record_changes(
     connection: &Connection,
     visitor: &Visitor,
@@ -75,18 +78,22 @@ pub fn record_changes(
     after: &str,
 ) -> Result<RecordChanges> {
     let (rules, allowed) = asked(connection, visitor, id, collection)?;
-    let after = number(after)?;
+    let mut after = number(after)?;
     let (newest, oldest) = store::changes(connection, id)?;
     if !(oldest..=newest).contains(&after) {
         return Err(Error::not_found("changes_forgotten", "Load the records again."));
     }
-    let found = store::changed(connection, id, collection, after, MOST)?;
-    let until = if found.len() == MOST { found.last().map_or(newest, |last| last.change) } else { newest };
-    let visible = found.into_iter().filter(|one| rules.may_see(allowed.actor(), one.kept()));
-    let (changed, removed): (Vec<_>, Vec<_>) = visible.partition(|one| one.value.is_some());
-    Ok(RecordChanges {
-        changed: changed.into_iter().map(shown).collect(),
-        removed: removed.into_iter().map(|one| one.id.to_string()).collect(),
-        after: until.to_string(),
-    })
+    loop {
+        let (found, can_be_more) = store::changed(connection, id, collection, after)?;
+        after = found.last().filter(|_| can_be_more).map_or(newest, |last| last.change);
+        let visible = found.into_iter().filter(|one| rules.may_see(allowed.actor(), one.kept()));
+        let (changed, removed): (Vec<_>, Vec<_>) = visible.partition(|one| one.value.is_some());
+        if !changed.is_empty() || !removed.is_empty() || !can_be_more {
+            return Ok(RecordChanges {
+                changed: changed.into_iter().map(shown).collect(),
+                removed: removed.into_iter().map(|one| one.id.to_string()).collect(),
+                after: after.to_string(),
+            });
+        }
+    }
 }

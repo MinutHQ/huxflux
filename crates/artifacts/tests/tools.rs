@@ -198,3 +198,30 @@ async fn the_machine_hears_which_hidden_files_the_user_allows() {
     let asked = player.asked.lock().unwrap();
     assert_eq!((&asked[0].hidden, &asked[1].hidden), (&vec![], &hidden));
 }
+
+#[tokio::test]
+async fn an_agent_hears_how_its_page_saves_something_until_the_page_does() {
+    let hub = hub();
+    let one = player(&hub, None).await;
+    one.has(&hub, &[("index.html", b"<b>1</b>")]).await;
+    let new = json!({ "files": ["a"], "title": "Vote", "text": "a", "data": { "votes": { "onePerPerson": true } } });
+    let told = one.publish(&hub, new.clone()).await.unwrap();
+    assert!(told.contains("artifacts/start") && told.contains("artifacts/data/add"), "{told}");
+    let shown = one.read(&hub, json!({ "artifact": 1 })).await.unwrap();
+    assert!(shown.ends_with("index.html (8 bytes)\nsaves votes"), "{shown}");
+
+    // Its next version keeps them, and the script can be in another file.
+    one.has(&hub, &[("index.html", b"<b>2</b>"), ("a.js", b"call('artifacts/start')")]).await;
+    let next = json!({ "files": ["a"], "artifact": 1, "base": 1 });
+    assert_eq!(one.publish(&hub, next).await.unwrap(), "Published as artifact 1, version 2.");
+    assert!(one.read(&hub, json!({ "artifact": 1 })).await.unwrap().ends_with("saves votes"));
+    let without = json!({ "files": ["a"], "artifact": 1, "base": 2, "data": {} });
+    one.publish(&hub, without).await.unwrap();
+    assert!(!one.read(&hub, json!({ "artifact": 1 })).await.unwrap().contains("saves"));
+
+    let mut wrong = new;
+    for data in [json!({ "no/name": {} }), json!({ "votes": { "see": "nobody" } }), json!(["votes"])] {
+        wrong["data"] = data;
+        one.publish(&hub, wrong.clone()).await.unwrap_err();
+    }
+}

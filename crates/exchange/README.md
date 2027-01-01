@@ -10,9 +10,9 @@ Artifacts that this hub exchanges with other systems over [Common Artifacts](../
 |---|---|
 | `home_routes` | The protocol's API, for other systems of the user |
 | `Exchange` | Everything that asks other servers |
-| `routes` | `/v1/artifact-servers` and `/v1/artifacts/{id}/home`, for the user's apps |
+| `routes` | `/v1/artifact-servers`, `/v1/artifacts/{id}/home` and `/v1/artifacts/{id}/data`, for the user's apps |
 | `ask_home_first` | Around the routes of `artifacts`: asks the home before something is shown |
-| `tools`, `with_homes` | `push_artifact` for agents, and the same question before they read |
+| `tools`, `with_homes` | `push_artifact` and `artifact_data` for agents, and the same question before they read |
 | `ExchangeService` | Sends what agents push |
 
 Events: `artifact_server.connected` and `disconnected` about `artifact-server:{id}`, and `artifact.push_planned` and `pushed` about `artifact:{id}`.
@@ -26,6 +26,7 @@ Events: `artifact_server.connected` and `disconnected` about `artifact-server:{i
 - An app of this hub gets in too, as the user.
 - **The user and their agents get different answers.** Agents elsewhere see only what their own system pushed, until the user decides for an artifact (`PUT /v1/artifacts/{id}/agents`). Whoever doesn't say for whom they ask counts as an agent.
 - Files are only sent as downloads that can't run. Pages are shown with a view address, as before.
+- **Waiting for changes costs no questions to the database.** Requests wait for an event about their artifact, and then look once. They end after 50 seconds, and when the key is taken back.
 - An app of this hub uses this API for comments on artifacts that have their home here.
 
 ## This hub as a client
@@ -35,6 +36,7 @@ Events: `artifact_server.connected` and `disconnected` about `artifact-server:{i
 | **Connect** | With a pasted token, or by signing in. The hub asks `/me` and shows as whom. |
 | **Show** | `POST /v1/artifact-servers/{id}/artifacts` makes a copy here. Each time it is shown, its home is asked first. |
 | **Push** | `POST /v1/artifacts/{id}/home`. The same key is used until the answer is known, so a lost answer never makes two. |
+| **Save** | `POST /v1/artifacts/{id}/data` passes on what a page asks, to this hub or to the home elsewhere, with the access that the user has there. Agents use `artifact_data`. Nothing is kept here. |
 | **Comment** | Under `/v1/artifacts/{id}/home/…`. The hub only passes it on, and keeps nothing. |
 
 ## Rules
@@ -45,6 +47,9 @@ Events: `artifact_server.connected` and `disconnected` about `artifact-server:{i
 - **An agent gets something made elsewhere only if its home allows agents and the user gave it to them.** The home is asked once for the person and once for the agent, and only the second answer counts for agents. If the home has a newer version that agents can't see, they see none.
 - **Access that is gone** deletes the copy at once, and what was made here stays. A home that can't be reached deletes nothing.
 - **An agent's push asks the user,** with the files and the place. An agent can't push what came from elsewhere.
+- **A page can flood its home,** so an artifact can send 200 changes at once, and then five a second.
+- **The hub doesn't know whether the user was asked** before a page saved something. The app is responsible, see the [guide](../hub/GUIDE.md#pages-that-save-something).
+- **What an agent saves elsewhere is sent before its token is checked the last time,** because nothing can be sent while the database is changed. If it ends in that moment, the record stays there.
 - **If both sides have a new version, nothing is replaced.** The user takes theirs, or makes a copy and pushes that.
 
 ## Signing in
@@ -53,4 +58,4 @@ OAuth 2.1 with PKCE, as MCP does it. The app listens at `http://127.0.0.1:{port}
 
 ## Not here yet
 
-What pages save (`data`): the commands are in `artifacts`, and the addresses come back once an app passes a page's requests on. Other systems reach this API at home or through the user's own network, not through the relay. Links for publishing.
+Other systems reach this API at home or through the user's own network, not through the relay. Links for publishing.

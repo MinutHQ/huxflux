@@ -15,7 +15,7 @@ use huxflux_web::{Failed, Web};
 use jiff::Timestamp;
 
 use crate::{
-    artifacts_policy::{outer_headers, outer_page, page_headers, typed},
+    artifacts_policy::{outer_page, page_headers, typed},
     artifacts_queries::manifest,
     artifacts_view::{View, Views, ended},
 };
@@ -45,8 +45,9 @@ async fn show(
 ) -> Result<Response, Failed> {
     let manifest = opened(&web, &views, &secret).await?;
     let own = own_place(&headers, &secret)?;
-    let mut response = Html(outer_page(&manifest)).into_response();
-    response.headers_mut().extend(outer_headers(&own, &manifest)?);
+    let (html, headers) = outer_page(&own, &manifest)?;
+    let mut response = Html(html).into_response();
+    response.headers_mut().extend(headers);
     Ok(response)
 }
 

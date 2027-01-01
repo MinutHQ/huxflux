@@ -6,6 +6,6 @@ export default defineConfig({
     environment: "node",
     pool: "forks",
     globals: false,
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "hub/**/*.test.ts"],
   },
 })

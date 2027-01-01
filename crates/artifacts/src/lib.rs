@@ -2,6 +2,7 @@
 
 mod artifacts_access;
 mod artifacts_app_http;
+mod artifacts_app_page;
 mod artifacts_events;
 mod artifacts_export_http;
 mod artifacts_http;
@@ -20,6 +21,7 @@ mod artifacts_tools;
 mod artifacts_view;
 mod artifacts_view_http;
 mod artifacts_visitor;
+mod artifacts_worker;
 mod commands {
     pub(crate) mod add_record;
     pub(crate) mod allow_agents;
@@ -58,7 +60,8 @@ pub use artifacts_records_queries::{record_changes, records};
 pub use artifacts_tools::{TOOL_NAMES, tools};
 pub use artifacts_view::Views;
 pub use artifacts_view_http::view_routes;
-pub use artifacts_visitor::{Visitor, space_not_found, user_here, user_name};
+pub use artifacts_visitor::{Visitor, rights_of, space_not_found, user_here, user_name};
+pub use artifacts_worker::{DATA_TOOL, offer_data_tool, worker_asks};
 pub use commands::{
     add_record::add_record,
     allow_agents::allow_agents,

@@ -18,6 +18,7 @@ use crate::{
     artifacts_queries::{find, manifest, reach, settings},
     artifacts_records_store::{keep_own, start_again},
     artifacts_store::{self, Key},
+    artifacts_worker::offer_data_tool,
 };
 
 /// Under which name `files` knows that this version needs a file.
@@ -141,6 +142,7 @@ pub(crate) fn save(tx: &mut Tx<'_>, artifact: Artifact, new: Fresh, key: Option<
         created_at_ms: now,
     };
     artifacts_store::add_version(tx.connection(), artifact.id, &version, &sealed.json)?;
+    offer_data_tool(tx)?;
     let happened = if is_first { ArtifactEvent::Created } else { ArtifactEvent::Versioned };
     tx.publish(NewEvent::new(format!("artifact:{}", artifact.id), actor, &happened(artifact.clone()))?)?;
     Ok(artifact)

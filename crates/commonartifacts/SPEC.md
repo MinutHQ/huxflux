@@ -2,7 +2,7 @@
 
 How a system lists, returns and accepts artifacts, so that another system can show, copy and push them. This is what a server and a client have to do. Why it is made this way is in the [plan](../../plans/007-common-artifacts-protocol.md).
 
-**State:** only the [package](#1-package) is built. The name isn't final. **Must** marks what a test suite will check.
+**State:** built, with comments and saved data, in the TypeScript package and in the new Huxflux server. Each is tested against the other. The spec is still a draft. The name isn't final. **Must** marks what a test suite will check.
 
 ## In short
 

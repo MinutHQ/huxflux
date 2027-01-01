@@ -19,24 +19,29 @@ const RELAY: &str = "addEventListener('message',e=>{let p=document.querySelector
 
 const RELAY_HASH: &str = "36HFkgyDwjWv4abP/NvgaCG3opnVrfhgxpSASg7eUaQ=";
 
-/// `own` is the folder with the files of this version, as policies write it.
-pub(crate) fn outer_headers(own: &str, manifest: &Manifest) -> Result<HeaderMap> {
+/// The outer page in a browser.
+pub(crate) fn outer_page(own: &str, manifest: &Manifest) -> Result<(String, HeaderMap)> {
+    if manifest.data.is_none() {
+        return Ok((outer_html(manifest, ""), outer_headers(own, None)?));
+    }
     // Exactly this script, and only for pages that need it.
-    let script = match manifest.data {
-        Some(_) => format!("script-src 'sha256-{RELAY_HASH}'; "),
-        None => String::new(),
-    };
+    let headers = outer_headers(own, Some(&format!("script-src 'sha256-{RELAY_HASH}'")))?;
+    Ok((outer_html(manifest, &format!("<script>{RELAY}</script>")), headers))
+}
+
+/// `own` is the folder with the files of this version, as policies write it. `rules` are for our own script.
+pub(crate) fn outer_headers(own: &str, rules: Option<&str>) -> Result<HeaderMap> {
+    let rules = rules.map(|rules| format!("{rules}; ")).unwrap_or_default();
     headers(&format!(
-        "default-src 'none'; {script}style-src 'unsafe-inline'; frame-src {own}; base-uri 'none'; \
+        "default-src 'none'; {rules}style-src 'unsafe-inline'; frame-src {own}; base-uri 'none'; \
          form-action 'none'; sandbox allow-scripts"
     ))
 }
 
-pub(crate) fn outer_page(manifest: &Manifest) -> String {
-    let script = manifest.data.as_ref().map(|_| format!("<script>{RELAY}</script>")).unwrap_or_default();
+pub(crate) fn outer_html(manifest: &Manifest, scripts: &str) -> String {
     format!(
         "<!doctype html><title>Artifact</title><style>html,body,iframe{{margin:0;border:0;padding:0;width:100%;\
-         height:100%;display:block}}</style><iframe sandbox=\"allow-scripts\" src=\"c/{}\"></iframe>{script}",
+         height:100%;display:block}}</style><iframe sandbox=\"allow-scripts\" src=\"c/{}\"></iframe>{scripts}",
         encoded(&manifest.entry)
     )
 }
@@ -111,9 +116,9 @@ mod tests {
                 "a".repeat(64)
             );
             let (manifest, _) = Manifest::receive(&json).unwrap();
-            let policy = outer_headers("h/c/", &manifest).unwrap();
-            let policy = policy[header::CONTENT_SECURITY_POLICY].to_str().unwrap().to_owned();
-            (outer_page(&manifest).contains("<script"), policy.contains("script-src"))
+            let (html, headers) = outer_page("h/c/", &manifest).unwrap();
+            let policy = headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+            (html.contains("<script"), policy.contains("script-src"))
         };
         assert_eq!(with(""), (false, false));
         assert_eq!(with(r#","data":{"votes":{}}"#), (true, true));

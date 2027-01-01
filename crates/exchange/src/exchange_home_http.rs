@@ -24,7 +24,7 @@ use rusqlite::Connection;
 use serde::{Deserialize, de::DeserializeOwned};
 
 use crate::{
-    exchange_home_comments_http,
+    exchange_home_comments_http, exchange_home_data_http,
     exchange_home_visitor::{Asking, sign_in},
     exchange_refused::{Answer, Refused, in_form},
     exchange_spaces::{project_for, project_of, spaces},
@@ -48,6 +48,7 @@ pub fn home_routes(web: &Web) -> Router<Web> {
         .route("/artifacts/{id}/missing", post(missing_for))
         .route("/artifacts/{id}/files/{hash}", get(file).put(send_file_for))
         .merge(exchange_home_comments_http::routes())
+        .merge(exchange_home_data_http::routes())
         .fallback(nothing)
         .method_not_allowed_fallback(nothing)
         .layer(from_fn_with_state(web.clone(), sign_in))
@@ -95,7 +96,7 @@ async fn describe(State(web): State<Web>) -> Answer<Json<Description>> {
         name: "Huxflux".into(),
         // The hub doesn't know under which address others reach it.
         api: API.into(),
-        features: [Description::PUSH, Description::COMMENTS].map(Into::into).into(),
+        features: [Description::PUSH, Description::COMMENTS, Description::DATA].map(Into::into).into(),
         auth: vec!["token".into()],
         limits,
     }))

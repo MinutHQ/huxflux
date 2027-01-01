@@ -165,6 +165,42 @@ The user can let one worker use a tab of its own in the Chrome where they are si
 
 There is no live picture. The user sees the tab in their own window, where they can stop the worker or take over.
 
+## Pages that save something
+
+Some artifacts are pages with votes, forms or lists. The page inside never gets a token or an address of the hub. It asks your app, and your app asks the hub, which enforces who may see and change what. This works the same through the relay, and for an artifact whose home is another server.
+
+**Your app decides whether a page may save.** The hub can't know whether the user was asked, and it doesn't believe a page that says so. Refuse every `add`, `change` and `remove` until the user has said yes for this artifact. Tell them what others will see: their name and what the page saves. Remember a yes for the artifact. After a no, don't ask again until the page is opened again.
+
+**In a web view of your own** (Swift, Kotlin, Rust):
+
+1. Show the page as [described](../artifacts/README.md#in-an-app), from `GET /v1/artifacts/{id}/page`. Add `agreed=true` if the user has said yes before. If the page saves something, the answer has `data` with `ask` and `headers`.
+2. The web view then requests addresses that start with `ask`. Answer each yourself with status 200 and **all** of `data.headers`. What comes behind `ask` is the question: JSON in base64url, without `=`.
+3. Pass the question on, and give the answer back as it is. The SDK does this, with the question about the user:
+
+```rust
+let page = hub.page_data(artifact, has_agreed);
+let answer = page.answer(behind_ask).await;  // for each request
+page.wants_to_save().await?;                 // somewhere else: then ask the user
+page.decide(true);
+```
+
+Without the SDK, these are the questions. Send the decoded JSON as the body of `POST /v1/artifacts/{id}/data`, except for `ask`:
+
+| `do` | Your app |
+|---|---|
+| `start`, `list`, `changes` | Passes it on. `changes` waits up to 20 seconds, so answer others meanwhile. |
+| `ask` | Shows the question to the user, once. Answers at once with `{"result": null}` while they decide, and then with `true` or `false`. The page asks again each second. |
+| `add`, `change`, `remove` | Passes it on after a yes. Otherwise: `{"error": {"code": "declined", "message": "…"}}` |
+| Anything else | `{"error": {"code": "invalid", "message": "…"}}` |
+
+If the hub can't be reached, answer with the code `unavailable`. Close the web view and the questions that wait together.
+
+**Use only the artifact that you opened** for the address, never one from the page. `ask` is new each time and a secret of our part of the page, so don't log it.
+
+**In an app that is a web page itself,** use `answerPage` from the [package](../../packages/common-artifacts/README.md). Its `data` sends the same questions to the hub.
+
+**Comments** on any artifact with a home, here or elsewhere, are at `/v1/artifacts/{id}/home/comments`. If there is `next`, ask again with it as `cursor`.
+
 ## Upload a file
 
 A file is known by the SHA-256 of its content. Say what you have, send what is missing, and then name it in a message:

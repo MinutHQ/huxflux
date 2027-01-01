@@ -6,7 +6,7 @@ use huxflux_store::{NewEvent, Tx};
 
 use crate::{
     artifacts_events::ArtifactEvent, artifacts_model::Artifact, artifacts_queries::find,
-    artifacts_sharing_store, artifacts_store, artifacts_visitor::Visitor,
+    artifacts_sharing_store, artifacts_store, artifacts_visitor::Visitor, artifacts_worker::offer_data_tool,
     commands::publish_artifact::user_of,
 };
 
@@ -37,6 +37,7 @@ pub(crate) fn remove(tx: &mut Tx<'_>, caller: Caller, artifact: &Artifact, by_ag
     let first = versions.iter().min_by_key(|version| version.number).and_then(|first| first.by.as_ref());
     let agents = by_agent || first.is_some_and(|by| by.agent.is_some());
     artifacts_sharing_store::remove(tx.connection(), id, agents, tx.now().as_millisecond())?;
+    offer_data_tool(tx)?;
     tx.publish(NewEvent::new(
         format!("artifact:{id}"),
         Some(caller.name()),

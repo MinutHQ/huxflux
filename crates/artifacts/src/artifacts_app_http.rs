@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    artifacts_policy::{outer_headers, outer_page, page_headers, typed},
+    artifacts_app_page::{answer_headers, outer},
+    artifacts_policy::{page_headers, typed},
     artifacts_queries::page,
 };
 
@@ -47,6 +48,9 @@ pub(crate) struct Asked {
     version: Option<u32>,
     #[param(inline)]
     scheme: Scheme,
+    /// The user has let this artifact save something before. Only for a page that saves something.
+    #[serde(default)]
+    agreed: bool,
 }
 
 /// A page that the app shows, with every address that exists for it.
@@ -62,6 +66,18 @@ pub(crate) struct AppPage {
     files: Vec<AppFile>,
     /// For each of the files, besides its own type.
     file_headers: BTreeMap<String, String>,
+    /// Only if the page saves something.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    data: Option<AppData>,
+}
+
+/// How the page asks the app. What it asks is for `POST /v1/artifacts/{id}/data`, and the answer is for the page.
+#[derive(Debug, Serialize, ToSchema)]
+struct AppData {
+    /// Behind this is what the page asks: JSON in base64url. The app answers, always with the status 200.
+    ask: String,
+    /// For each of these answers.
+    headers: BTreeMap<&'static str, &'static str>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -91,7 +107,7 @@ pub(crate) async fn app_page(
     State(web): State<Web>,
     Extension(caller): Extension<Caller>,
     Id(id): Id<ArtifactId>,
-    Query(Asked { version, scheme }): Query<Asked>,
+    Query(Asked { version, scheme, agreed }): Query<Asked>,
 ) -> Result<Json<AppPage>, Failed> {
     let (version, manifest) = web.store.read(move |connection| page(connection, caller, id, version)).await?;
     let address = scheme.address()?;
@@ -102,10 +118,12 @@ pub(crate) async fn app_page(
         hash: file.sha256.clone(),
         size: file.size,
     });
+    let outer = outer(&address, &folder, &manifest, agreed)?;
     Ok(Json(AppPage {
         version,
-        html: outer_page(&manifest),
-        headers: plain(&outer_headers(&folder, &manifest)?)?,
+        html: outer.html,
+        headers: plain(&outer.headers)?,
+        data: outer.ask.map(|ask| AppData { ask, headers: answer_headers() }),
         files: files.collect(),
         file_headers: plain(&page_headers(&folder)?)?,
         address,

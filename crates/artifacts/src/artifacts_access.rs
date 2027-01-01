@@ -47,12 +47,13 @@ impl Reach {
     }
 }
 
-/// What every home that a foreign version came from allows agents.
-fn allowed_by_homes(artifact: &Artifact) -> Rights {
+/// What every home that a version came from allows agents.
+pub(crate) fn allowed_by_homes(artifact: &Artifact) -> Rights {
     let other = artifact.home_agents.clone();
     let allowed = match artifact.origin {
         Origin::Received => artifact.agents.and(&other.unwrap_or_else(Rights::all)),
-        Origin::Here | Origin::Elsewhere => other.unwrap_or_default(),
+        Origin::Here => other.unwrap_or_else(Rights::all),
+        Origin::Elsewhere => other.unwrap_or_default(),
     };
     allowed.usable()
 }

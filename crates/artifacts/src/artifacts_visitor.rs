@@ -4,12 +4,14 @@ use huxflux_commonartifacts::{
 };
 use huxflux_files::Who;
 use huxflux_kernel::{ArtifactId, ArtifactKeyId, Error, ProjectId, Result};
+use huxflux_policy::Subject;
 use rusqlite::Connection;
 
 use crate::{
-    artifacts_access::rights,
+    artifacts_access::{allowed_by_homes, rights},
     artifacts_model::{Artifact, Origin, artifact_not_found},
     artifacts_sharing_store, artifacts_store,
+    artifacts_worker::worker_rights,
 };
 
 /// The only one that a hub has. Its ID in an artifact is made from this.
@@ -23,6 +25,8 @@ pub struct Visitor {
     pub system: Option<ArtifactKeyId>,
     /// The name is what the other system says.
     pub agent: Option<Agent>,
+    /// For an agent of this hub, which reaches what it reaches with its tools.
+    pub worker: Option<Subject>,
 }
 
 /// What someone may do, as the rules of the protocol need it.
@@ -63,7 +67,7 @@ pub fn space_not_found() -> Error {
 
 impl Visitor {
     /// Without a system, such as for this hub itself.
-    pub const USER: Self = Self { system: None, agent: None };
+    pub const USER: Self = Self { system: None, agent: None, worker: None };
 
     pub fn is_agent(&self) -> bool {
         self.agent.is_some()
@@ -102,6 +106,15 @@ impl Visitor {
 
     /// An artifact whose home is this hub, if this visitor may read it. A copy of another one doesn't exist here.
     pub(crate) fn find(&self, connection: &Connection, id: ArtifactId) -> Result<(Artifact, Allowed)> {
+        if let Some(subject) = self.worker {
+            let (artifact, rights) = worker_rights(connection, subject, id)?;
+            let rights = rights.and(&allowed_by_homes(&artifact));
+            let allowed = Allowed { key: rights.clone(), rights, is_agent: true };
+            if artifact.origin == Origin::Elsewhere || !allowed.rights.has(Right::Read) {
+                return Err(artifact_not_found());
+            }
+            return Ok((artifact, allowed));
+        }
         let key = self.key(connection)?;
         let Some(artifact) = artifacts_store::artifact(connection, id)? else {
             let hears = artifacts_sharing_store::deleted(connection, id)?.is_some_and(|deleted| {
@@ -137,6 +150,11 @@ impl Visitor {
     pub(crate) fn by(&self, connection: &Connection, id: ArtifactId) -> Result<By> {
         Ok(By { person: Some(user_here(connection, id)?), agent: self.agent.clone() })
     }
+}
+
+/// What they may do with an artifact whose home is this hub.
+pub fn rights_of(connection: &Connection, visitor: &Visitor, id: ArtifactId) -> Result<Rights> {
+    Ok(visitor.find(connection, id)?.1.rights)
 }
 
 /// How others see the user in this artifact.

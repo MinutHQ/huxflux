@@ -266,6 +266,15 @@ pub(crate) fn is_deleted(connection: &Connection, id: ArtifactId, hash: &str) ->
     Ok(connection.prepare_cached(sql)?.query_row([id.to_string(), hash.into()], |row| row.get(0))?)
 }
 
+/// Whether the newest version of any artifact has a page that saves something.
+pub(crate) fn any_saves(connection: &Connection) -> Result<bool> {
+    // Most don't, and looking for a text is much faster than reading it all.
+    let sql = "SELECT EXISTS (SELECT 1 FROM artifacts a
+        JOIN artifacts_versions v ON v.artifact = a.id AND v.number = a.version
+        WHERE instr(v.manifest, '\"data\":') > 0 AND json_extract(v.manifest, '$.data') IS NOT NULL)";
+    Ok(connection.prepare_cached(sql)?.query_row([], |row| row.get(0))?)
+}
+
 /// Those whose manifest has this text in it.
 pub(crate) fn naming(connection: &Connection, id: ArtifactId, text: &str) -> Result<Vec<u32>> {
     let sql = "SELECT number FROM artifacts_versions WHERE artifact = ?1 AND instr(manifest, ?2) > 0";

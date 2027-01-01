@@ -12,6 +12,7 @@ use crate::{
     artifacts_protocol::newest,
     artifacts_queries::manifest,
     artifacts_sharing_store, artifacts_store,
+    artifacts_worker::offer_data_tool,
     commands::{
         publish_artifact::{Author, Fresh, user_of},
         receive_version::{check_not_deleted, fresh, keep, received, unchanged},
@@ -96,6 +97,7 @@ pub fn drop_copy(tx: &mut Tx<'_>, id: ArtifactId) -> Result<bool> {
             ..artifact
         };
         artifacts_store::set_newest(tx.connection(), &artifact)?;
+        offer_data_tool(tx)?;
     }
     tx.publish(NewEvent::new(format!("artifact:{id}"), None, &ArtifactEvent::CopyDropped { id })?)?;
     Ok(true)

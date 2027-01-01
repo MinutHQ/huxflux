@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use huxflux_artifacts::offer_data_tool;
 use huxflux_kernel::Service;
 use huxflux_tools::turn_tools;
 use tokio::{sync::broadcast::error::RecvError, time::sleep};
@@ -29,7 +30,8 @@ impl Service for ExchangeService {
         // Without another server, no agent hears of this.
         let offer = store.write(|tx| {
             let is_connected = !servers(tx.connection())?.is_empty();
-            turn_tools(tx, &[PUSH_ARTIFACT], is_connected)
+            turn_tools(tx, &[PUSH_ARTIFACT], is_connected)?;
+            offer_data_tool(tx)
         });
         offer.await.map_err(|error| anyhow::anyhow!("{error}"))?;
         loop {

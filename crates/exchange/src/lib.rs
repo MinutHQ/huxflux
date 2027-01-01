@@ -11,17 +11,23 @@ mod commands {
     pub(crate) mod save_server;
 }
 mod exchange_credentials;
+mod exchange_data_tool;
 mod exchange_files;
 mod exchange_home_comments_http;
+mod exchange_home_data_http;
 mod exchange_home_http;
 mod exchange_home_visitor;
 mod exchange_homes;
 mod exchange_http;
 mod exchange_model;
 mod exchange_network;
+mod exchange_news;
 mod exchange_oauth;
+mod exchange_pace;
+mod exchange_page_http;
 mod exchange_pushes_model;
 mod exchange_pushes_store;
+mod exchange_records;
 mod exchange_refused;
 mod exchange_remote;
 mod exchange_sending;

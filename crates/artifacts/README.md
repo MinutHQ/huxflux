@@ -22,6 +22,7 @@ Something that an agent makes for people to look at, use or review: a document, 
 | `artifacts`, `artifact`, `artifact_with_number`, `manifest`, `made_since` | Reads |
 | `kinds`, `kind_named` | What an artifact can be, and how each kind is shown |
 | `tools`, `TOOL_NAMES` | `publish_artifact` and `read_artifact`, for agents |
+| `DATA_TOOL`, `offer_data_tool`, `worker_asks` | For the tool of [`exchange`](../exchange) with which agents see and save records. It is off while no page saves anything, so it costs nothing |
 | `routes`, `view_routes`, `Views` | The API for clients, and pages in a browser or in an app |
 
 Events have the topic `artifact:{id}`: `artifact.created`, `versioned`, `commented`, `comment_removed`, `comments_sent`, `access_changed`, `data_changed` and `removed`. `data_changed` only names the collection, because not everyone may see each record.
@@ -75,7 +76,8 @@ A frame can't use the encrypted connection of the [relay](../relay), so an app s
 4. Check the SHA-256 of what it got before it shows it. Answer requests for a part of a file (`Range`), which videos need.
 5. Refuse every navigation of the whole web view away from `address`, every new window, download, dialog, and request for the camera, microphone or location.
 6. Throw the web view away when the artifact is closed.
-7. Before a release, **open the hostile page in it** (`crates/cli/tests/pages/hostile.html`, filled in as `isolation.rs` does), on each platform. If the web view ignores a header, this shows it.
+7. If the answer has `data`, the page saves something. Answer what it asks at `data.ask`, as the [guide](../hub/GUIDE.md#pages-that-save-something) says.
+8. Before a release, **open the hostile page in it** (`crates/cli/tests/pages/hostile.html`, filled in as `isolation.rs` does), on each platform. If the web view ignores a header, this shows it.
 
 **What each web view can do.** Only Chromium itself was tried, versions 153 and 159, with its requests answered like this. Without `Connection-Allowlist` in the answers, WebRTC data did get out there. The rest is from documentation, and has to be tried by whoever builds the app.
 
@@ -102,7 +104,10 @@ Built-in kinds are declared in the way that plugins will declare theirs. Add one
 
 ## What a page saves
 
-The manifest names collections and their rules, and the protocol's library decides by them. A record that only its person could see stays that way if a new version changes the rules. Removed records are remembered for a week, so that a page that was away hears of it. **Nothing offers this yet:** no app passes a page's requests on, so the [protocol's API](../exchange) and the agents' tools don't mention it.
+The manifest names collections and their rules, and the protocol's library decides by them. A record that only its person could see stays that way if a new version changes the rules. Removed records are remembered for a week, so that a page that was away hears of it. Requests come through [`exchange`](../exchange), because the home can be another server.
+
+- **Agents:** one that may make a new version may also save records, without a question to the user for each. One that can only read sees them. With `see: own`, it sees only what agents entered, never what the user did.
+- **Our script in the outer page** passes questions on. `outer.js` is made from the TypeScript package by `node packages/common-artifacts/hub/build.mjs`, and a test of the package fails if it is old. Its policy allows this one script by its hash, and requests only to a secret address. The page inside keeps its own policy, which allows neither.
 
 ## Not here yet
 

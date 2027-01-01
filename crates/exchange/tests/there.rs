@@ -3,7 +3,10 @@
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use crate::support::{apps::app, home, ok};
+use crate::support::{
+    apps::{app, fake},
+    home, ok,
+};
 
 #[tokio::test]
 async fn comments_are_written_at_the_home() {
@@ -20,6 +23,19 @@ async fn comments_are_written_at_the_home() {
     assert_eq!(changed["text"], "Nicer");
     ok(app.ask(Method::DELETE, &one)).await;
     assert_eq!(app.get(&path).await["items"], json!([]));
+}
+
+#[tokio::test]
+async fn many_comments_come_in_parts() {
+    let (app, fake) = (app().await, fake().await);
+    let server = app.connect(&fake.url, "token").await;
+    let id = app.open(&server, &fake.has("1")).await;
+    let comments = "/api/artifacts/page/comments";
+    fake.says(comments, &json!({ "items": [], "next": "a b" }));
+    fake.says(&format!("{comments}?cursor=a+b"), &json!({ "items": [], "next": "c" }));
+    let path = format!("/v1/artifacts/{id}/home/comments");
+    assert_eq!(app.get(&path).await["next"], "a b");
+    assert_eq!(app.get(&format!("{path}?cursor=a%20b")).await["next"], "c");
 }
 
 #[tokio::test]

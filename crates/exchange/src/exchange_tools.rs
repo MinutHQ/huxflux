@@ -16,6 +16,7 @@ use tokio::time::timeout;
 
 use crate::{
     commands::plan_push::plan_push,
+    exchange_data_tool::ArtifactData,
     exchange_model::NewHome,
     exchange_remote::For,
     exchange_servers::{Exchange, plain},
@@ -24,12 +25,13 @@ use crate::{
 
 pub(crate) const PUSH_ARTIFACT: &str = "push_artifact";
 /// For all servers together, so that an agent isn't held up for long.
-const PATIENCE: Duration = Duration::from_secs(15);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(15);
 /// That are asked about at once.
 const MOST: usize = 20;
 
 pub fn tools(exchange: &Exchange) -> Vec<Box<dyn Tool>> {
-    vec![Box::new(PushArtifact(exchange.clone()))]
+    let data = with_homes(Box::new(ArtifactData(exchange.clone())), exchange);
+    vec![Box::new(PushArtifact(exchange.clone())), data]
 }
 
 /// Lets a tool that reads artifacts first ask their homes whether agents may still have them.

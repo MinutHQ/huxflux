@@ -57,6 +57,38 @@ async fn an_app_gets_the_same_rules_as_a_browser() {
     }
 }
 
+#[tokio::test]
+async fn a_page_that_saves_something_can_ask_the_app_and_nobody_else() {
+    let server = serve().await;
+    let maker = maker(&server.hub).await;
+    let made = maker.page(&server.hub, "plain").await;
+    assert!(page(&server, made.id, "scheme=own").await.get("data").is_none());
+
+    let files = maker.send(&server.hub, &[("index.html", b"1")]).await;
+    let data = serde_json::from_value(json!({ "votes": {} })).unwrap();
+    let new = NewVersion { files, data: Some(data), ..titled("Vote") };
+    let made = maker.publish(&server.hub, new).await.unwrap();
+    let (first, second) = (
+        page(&server, made.id, "scheme=https").await,
+        page(&server, made.id, "scheme=https&agreed=true").await,
+    );
+    let ask = first["data"]["ask"].as_str().unwrap();
+    assert!(ask.starts_with(&format!("{}ask/", first["address"].as_str().unwrap())));
+    let secret = ask.trim_end_matches('/').rsplit('/').next().unwrap();
+    assert!(secret.len() == 32 && !second["data"]["ask"].as_str().unwrap().contains(secret));
+    let policy = |headers: &Value| headers["content-security-policy"].as_str().unwrap().to_owned();
+    assert!(policy(&first["headers"]).contains(&format!("connect-src {ask};")));
+    // The page inside can neither find the address nor use it.
+    assert!(
+        !first["file_headers"].to_string().contains(secret) && !first["files"].to_string().contains(secret)
+    );
+    assert!(!policy(&first["file_headers"]).contains("/ask"));
+    for (page, agreed) in [(&first, "\"agreed\":false"), (&second, "\"agreed\":true")] {
+        assert!(page["html"].as_str().unwrap().contains(agreed));
+    }
+    assert_eq!(first["data"]["headers"]["access-control-allow-origin"], "*");
+}
+
 /// `/view/{secret}/` of anything behind it.
 fn path(of: &str) -> String {
     of.split_inclusive('/').take(3).collect()

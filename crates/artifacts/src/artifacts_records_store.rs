@@ -8,6 +8,11 @@ use serde_json::Value;
 
 use crate::artifacts_store::Key;
 
+/// The most in one answer.
+const MOST: usize = 200;
+/// The values of one answer, or a page could ask for a lot of memory with each request.
+const MOST_BYTES: u64 = 1024 * 1024;
+
 /// What a page saved, or what is left of it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Saved {
@@ -164,17 +169,19 @@ pub(crate) fn count(connection: &Connection, artifact: ArtifactId) -> Result<u32
     Ok(connection.prepare_cached(sql)?.query_row([artifact.to_string()], |row| row.get(0))?)
 }
 
+/// As many as fit into one answer, and whether there can be more.
+pub(crate) type Part = (Vec<Saved>, bool);
+
 /// The oldest first.
 pub(crate) fn records(
     connection: &Connection,
     artifact: ArtifactId,
     collection: &str,
     after: i64,
-    limit: usize,
-) -> Result<Vec<Saved>> {
-    let sql = "SELECT * FROM artifacts_records WHERE artifact = ?1 AND collection = ?2 AND number > ?3
-               AND value IS NOT NULL ORDER BY number LIMIT ?4";
-    many(connection, sql, artifact, collection, after, limit)
+) -> Result<Part> {
+    let sql = "SELECT *, length(value) AS size FROM artifacts_records WHERE artifact = ?1 AND collection = ?2
+               AND number > ?3 AND value IS NOT NULL ORDER BY number LIMIT ?4";
+    part(connection, sql, artifact, collection, after)
 }
 
 /// In the order in which they changed, also what was removed.
@@ -183,25 +190,31 @@ pub(crate) fn changed(
     artifact: ArtifactId,
     collection: &str,
     after: i64,
-    limit: usize,
-) -> Result<Vec<Saved>> {
-    let sql = "SELECT * FROM artifacts_records WHERE artifact = ?1 AND collection = ?2 AND change > ?3
-               ORDER BY change LIMIT ?4";
-    many(connection, sql, artifact, collection, after, limit)
+) -> Result<Part> {
+    let sql = "SELECT *, length(value) AS size FROM artifacts_records WHERE artifact = ?1 AND collection = ?2
+               AND change > ?3 ORDER BY change LIMIT ?4";
+    part(connection, sql, artifact, collection, after)
 }
 
-fn many(
+fn part(
     connection: &Connection,
     sql: &str,
     artifact: ArtifactId,
     collection: &str,
     after: i64,
-    limit: usize,
-) -> Result<Vec<Saved>> {
-    let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+) -> Result<Part> {
     let mut select = connection.prepare_cached(sql)?;
-    let rows = select.query_map(params![artifact.to_string(), collection, after, limit], saved)?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    let mut rows = select.query(params![artifact.to_string(), collection, after, MOST])?;
+    let (mut found, mut bytes) = (Vec::new(), 0);
+    while let Some(row) = rows.next()? {
+        found.push(saved(row)?);
+        bytes += row.get::<_, Option<u64>>("size")?.unwrap_or_default();
+        if bytes >= MOST_BYTES {
+            return Ok((found, true));
+        }
+    }
+    let can_be_more = found.len() == MOST;
+    Ok((found, can_be_more))
 }
 
 /// What is there now stays with whoever added it, whatever later versions say.

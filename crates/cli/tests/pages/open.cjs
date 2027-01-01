@@ -4,14 +4,35 @@ const { chromium } = require("playwright")
 
 const [address, how] = process.argv.slice(2)
 
+/** What the page asked the app. */
+const heard = []
+
 // Answers for the hub, as an app with a web view of its own does. Everything else goes to the network.
 async function answerAsApp(context) {
   const get = (path) => fetch(new URL(path, address), { headers: { authorization: `Bearer ${process.env.TOKEN}` } })
   const shown = await (await get(address)).json()
   const files = new Map()
   for (const file of shown.files) files.set(file.path, { file, body: await (await get(`/v1/files/${file.hash}`)).arrayBuffer() })
-  await context.route("**/*", (route) => {
+  const answer = { body: "null", ...(shown.data && { headers: shown.data.headers }) }
+  let decided = null
+  await context.route("**/*", async (route) => {
     const url = route.request().url()
+    if (shown.data && url.startsWith(shown.data.ask)) {
+      const asked = Buffer.from(url.slice(shown.data.ask.length), "base64url").toString()
+      const wants = JSON.parse(asked).do
+      heard.push(wants)
+      if (wants === "ask") {
+        const body = JSON.stringify({ result: decided })
+        // The person takes a while.
+        setTimeout(() => (decided = process.env.AGREES === "yes"), 500)
+        return route.fulfill({ ...answer, body })
+      }
+      const data = address.replace(/page\?.*$/, "data")
+      const headers = { authorization: `Bearer ${process.env.TOKEN}`, "content-type": "application/json" }
+      const said = await fetch(data, { method: "POST", headers, body: asked })
+      // A page that is gone doesn't wait for it.
+      return route.fulfill({ ...answer, body: await said.text() }).catch(() => {})
+    }
     if (url === shown.address) {
       return route.fulfill({ body: shown.html, contentType: "text/html; charset=utf-8", headers: shown.headers })
     }
@@ -47,9 +68,11 @@ async function main() {
   const found = await said
   await page.waitForTimeout(3000)
   const stayed = page.url() === start && context.pages().length === 1
-  process.stdout.write(JSON.stringify({ found: JSON.parse(found), stayed }))
+  const all = JSON.stringify({ found: JSON.parse(found), stayed, heard })
   await browser.close()
   app.close()
+  // A page that follows changes still waits for an answer.
+  process.stdout.write(all, () => process.exit())
 }
 
 void main()

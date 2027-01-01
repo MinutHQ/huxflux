@@ -243,13 +243,19 @@ impl Worker {
     }
 
     pub(crate) async fn page(self, hub: &Hub, html: &'static str) -> ArtifactId {
+        self.saving_page(hub, html, Value::Null).await
+    }
+
+    /// One that saves something.
+    pub(crate) async fn saving_page(self, hub: &Hub, html: &'static str, data: Value) -> ArtifactId {
+        let data = serde_json::from_value(data).unwrap();
         let files = hub.files.clone();
         let made: Result<Published> = hub
             .write(move |tx| {
                 let hash = save(tx, &files, html, Who::Machine(self.machine))?;
                 let files = vec![ReceivedFile { path: "index.html".into(), hash }];
                 let title = Some("Sales".into());
-                let new = NewVersion { title, text: Some("a".into()), files, ..NewVersion::default() };
+                let new = NewVersion { title, text: Some("a".into()), files, data, ..NewVersion::default() };
                 publish_artifact(tx, self.caller(), &new)
             })
             .await;

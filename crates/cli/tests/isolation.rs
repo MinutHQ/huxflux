@@ -19,6 +19,7 @@ use tokio::{
 use crate::support::{Computer, agent, machine, say, until};
 
 const HOSTILE: &str = include_str!("pages/hostile.html");
+const SAVING: &str = include_str!("pages/saving.html");
 
 /// Someone who waits for the page to send them something.
 struct Listener {
@@ -65,9 +66,15 @@ impl Listener {
 }
 
 async fn open(address: &str, how: &str, token: &str) -> Value {
+    open_as(address, how, token, "no").await
+}
+
+/// `agrees` is what the person says when a page wants to save something.
+async fn open_as(address: &str, how: &str, token: &str, agrees: &str) -> Value {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pages/open.cjs");
-    let opened =
-        Command::new("node").arg(script).args([address, how]).env("TOKEN", token).kill_on_drop(true).output();
+    let mut node = Command::new("node");
+    node.arg(script).args([address, how]).env("TOKEN", token).env("AGREES", agrees);
+    let opened = node.kill_on_drop(true).output();
     let opened = timeout(Duration::from_secs(60), opened)
         .await
         .unwrap_or_else(|_| panic!("{address} should load {how}"))
@@ -133,4 +140,50 @@ async fn a_hostile_page_reaches_nothing_but_its_own_files() {
     for expected in ["udp", "/fetch", "/beacon", "/image", "/socket", "/frame", "/popup"] {
         assert!(heard.contains(expected), "{expected} is missing in {heard}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a browser"]
+async fn a_page_in_an_app_saves_only_what_its_user_allows() {
+    let computer = Computer::new().await;
+    let _all = computer.command(&["start"]).spawn().unwrap();
+    let client = computer.client().await;
+    let agent = agent(&client, &machine(&client).await).await;
+    let folder = tempfile::tempdir().unwrap();
+    tokio::fs::write(folder.path().join("index.html"), SAVING).await.unwrap();
+    let call = json!({ "files": ["out"], "title": "Vote", "text": "x", "data": { "votes": {} } });
+    let copy = format!("shell rm -rf out; cp -r {} out", folder.path().display());
+    say(&client, &agent, &format!("{copy}\ntool publish_artifact {call}")).await;
+    let made = until(&client, "/v1/artifacts", |all| all[0]["title"] == "Vote").await;
+    let id = made[0]["id"].as_str().unwrap().to_owned();
+    let token = tokio::fs::read_to_string(computer.home.path().join("hub/local-token")).await.unwrap();
+    let address = format!("{}/v1/artifacts/{id}/page?scheme=https", client.url());
+    let saved = async || {
+        let list = json!({ "do": "list", "collection": "votes" });
+        client.post(&format!("/v1/artifacts/{id}/data"), &list).await["result"]["items"].clone()
+    };
+
+    let refused = open_as(&address, "app", token.trim(), "no").await;
+    let found = &refused["found"];
+    assert_eq!((&found["guessed"], &found["outside"]), (&json!("TypeError"), &json!("TypeError")));
+    assert_eq!((&found["early"], &found["other"]), (&json!("invalid"), &json!("not_found")));
+    assert_eq!(found["start"]["can"], json!(["read", "use", "comment", "write"]), "{refused}");
+    assert!(found["start"]["me"].get("name").is_none(), "the person hasn't agreed to tell it");
+    assert_eq!((&found["list"]["items"], &found["follow"]), (&json!([]), &json!({})));
+    assert_eq!((&found["claimed"], &found["added"]), (&json!("invalid"), &json!("declined")));
+    assert_eq!(found["flood"], json!(["ok", "rate_limited"]));
+    let heard = refused["heard"].as_array().unwrap();
+    assert!(heard.contains(&json!("ask")) && !heard.contains(&json!("add")), "{refused}");
+    assert_eq!(saved().await, json!([]));
+
+    let agreed = open_as(&address, "app", token.trim(), "yes").await;
+    let found = &agreed["found"];
+    assert_eq!(found["added"]["value"]["text"], "\u{1f33b} å + / ?", "{agreed}");
+    assert_eq!(found["large"], "too_large");
+    assert_eq!(found["news"][0]["params"]["changed"], json!([found["added"]]));
+    assert_eq!(saved().await.as_array().unwrap().len(), 1);
+
+    let again = open(&format!("{address}&agreed=true"), "app", token.trim()).await;
+    assert!(again["found"]["start"]["me"]["name"].is_string(), "{again}");
+    assert!(!again["heard"].as_array().unwrap().contains(&json!("ask")));
 }

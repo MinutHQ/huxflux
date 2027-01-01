@@ -19,6 +19,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     commands::disconnect_server::disconnect_server,
     exchange_model::{AtHome, NewHome, Server},
+    exchange_page_http,
     exchange_remote::{Extra, For},
     exchange_servers::Exchange,
     exchange_store as store, exchange_there_http,
@@ -36,6 +37,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(home, push))
         .routes(routes!(get_newest))
         .merge(exchange_there_http::routes())
+        .merge(exchange_page_http::routes())
 }
 
 /// List the servers that the user connected.

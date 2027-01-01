@@ -144,8 +144,10 @@ async fn reply(State(fake): State<Fake>, uri: Uri, headers: HeaderMap, body: Byt
     };
     fake.seen.lock().unwrap().push(seen);
     let answers = fake.answers.lock().unwrap();
+    // With what follows a question mark, if a test says so.
+    let exact = uri.query().and_then(|_| answers.get(&uri.to_string()));
     let special = (text("common-artifacts-for") == "agent").then(|| answers.get(&format!("agent {path}")));
-    let found = special.flatten().or_else(|| answers.get(&path)).cloned();
+    let found = exact.or(special.flatten()).or_else(|| answers.get(&path)).cloned();
     let found = found.unwrap_or(Answer { status: 404, ..Answer::default() });
     let status = StatusCode::from_u16(found.status).unwrap();
     (status, [("location", found.location)], found.body).into_response()

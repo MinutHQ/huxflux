@@ -322,6 +322,9 @@ jobs:
       - name: Test the hub as a home for artifacts
         run: node scripts/check-artifacts-home.mjs
 
+      - name: Test the hub with an artifact that lives elsewhere
+        run: node scripts/check-artifacts-there.mjs
+
       # Uses the browser from above.
       - name: Test that pages of agents reach nothing
         env:

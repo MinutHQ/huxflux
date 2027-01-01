@@ -49,7 +49,7 @@ pub(crate) async fn sign_in(State(web): State<Web>, request: Request, next: Next
 
 fn asked(mut request: Request, system: Option<ArtifactKeyId>, name: &str) -> Answer<Request> {
     let agent = agent(request.headers(), name)?;
-    request.extensions_mut().insert(Asking { visitor: Visitor { system, agent } });
+    request.extensions_mut().insert(Asking { visitor: Visitor { system, agent, worker: None } });
     Ok(request)
 }
 

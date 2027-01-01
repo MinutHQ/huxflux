@@ -4,7 +4,7 @@ use huxflux_commonartifacts::{
     AGENT_HEADER, Audience, Code, Description, Refusal, VERSION, WELL_KNOWN, api_address,
 };
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
-use reqwest::{Method, RequestBuilder, Response};
+use reqwest::{Method, RequestBuilder, Response, header::IF_MATCH};
 use serde::{Serialize, de::DeserializeOwned};
 use url::Url;
 
@@ -40,6 +40,10 @@ pub(crate) struct Remote {
 pub(crate) struct Extra {
     pub(crate) query: Vec<(&'static str, String)>,
     pub(crate) key: Option<String>,
+    /// The state that is changed.
+    pub(crate) rev: Option<u64>,
+    /// How long the other server takes on purpose.
+    pub(crate) wait: Duration,
 }
 
 pub(crate) async fn describe(network: &Network, server: &Url) -> Outcome<(Description, Url)> {
@@ -108,12 +112,15 @@ impl Remote {
         if !extra.query.is_empty() {
             address.query_pairs_mut().extend_pairs(&extra.query);
         }
-        let mut request = self.request(method, address, who).timeout(LONGEST);
+        let mut request = self.request(method, address, who).timeout(LONGEST + extra.wait);
         if let Some(content) = content {
             request = request.json(content);
         }
         if let Some(key) = extra.key {
             request = request.header("Idempotency-Key", key);
+        }
+        if let Some(rev) = extra.rev {
+            request = request.header(IF_MATCH, format!("\"{rev}\""));
         }
         answer(request).await
     }

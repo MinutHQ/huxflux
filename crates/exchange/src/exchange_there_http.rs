@@ -8,10 +8,10 @@ use axum::{
 };
 use huxflux_commonartifacts::{CommentChange, CommentInfo, Description, NewComment, Page};
 use huxflux_kernel::{ArtifactId, Error, Result};
-use huxflux_web::{Body, Failed, Web};
+use huxflux_web::{Body, Failed, Query, Web};
 use reqwest::Method;
 use serde::{
-    Serialize,
+    Deserialize, Serialize,
     de::{DeserializeOwned, IgnoredAny},
 };
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -57,14 +57,23 @@ fn keyed(headers: &HeaderMap) -> Result<Extra, Failed> {
 type One = Path<ArtifactId>;
 type Two = Path<(ArtifactId, String)>;
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Part {
+    /// `next` of an earlier answer.
+    cursor: Option<String>,
+}
+
 /// List the comments at the artifact's home.
 #[utoipa::path(get, path = "/v1/artifacts/{id}/home/comments", tag = "artifact servers",
-    params(("id" = ArtifactId, Path)), responses((status = 200, body = Page<CommentInfo>)))]
+    params(("id" = ArtifactId, Path), Part), responses((status = 200, body = Page<CommentInfo>)))]
 async fn comments(
     Extension(exchange): Extension<Exchange>,
     Path(id): One,
+    Query(Part { cursor }): Query<Part>,
 ) -> Result<Json<Page<CommentInfo>>, Failed> {
-    exchange.pass_on(id, Method::GET, &["comments"], NOTHING, Extra::default()).await
+    let query = cursor.map(|cursor| ("cursor", cursor)).into_iter().collect();
+    exchange.pass_on(id, Method::GET, &["comments"], NOTHING, Extra { query, ..Extra::default() }).await
 }
 
 /// Comment at the artifact's home, where others see it. Needs an `Idempotency-Key`.

@@ -1,9 +1,10 @@
 //! What agents can do with artifacts. The commands decide what is allowed, not these.
 
-use std::{fmt::Write as _, time::Duration};
+use std::{collections::BTreeMap, fmt::Write as _, time::Duration};
 
 use async_trait::async_trait;
 use huxflux_agents::agent;
+use huxflux_commonartifacts::Collection;
 use huxflux_files::Files;
 use huxflux_kernel::{Error, FileHash, Result};
 use huxflux_machines::Live;
@@ -30,6 +31,16 @@ const LISTED: u32 = 50;
 const MOST_LETTERS: usize = 40_000;
 /// Where a page names what it loads.
 const START_OF_PAGE: u64 = 1024 * 1024;
+/// Only for an agent whose page doesn't do it yet.
+const HOW_TO_SAVE: &str = "\nNothing in the page saves its data yet. It asks the app around it with \
+    parent.postMessage({jsonrpc:\"2.0\",id,method,params},\"*\") and gets {jsonrpc,id,result} or {…,error} as a \
+    message from `parent`. First `artifacts/start` {versions:[1]} gives me.id and can. Without an answer in two \
+    seconds, go on without data. Then `artifacts/data/list` {collection,cursor} gives items [{id,value,by,rev}] and \
+    next, `artifacts/data/add` {collection,value,key} with a new key each time, `artifacts/data/change` \
+    {collection,id,rev,value}, `artifacts/data/remove` {collection,id}, and `artifacts/data/follow` {collection}, \
+    after which `artifacts/data/changed` {collection,changed,removed} and `artifacts/data/reload` {collection} \
+    arrive as messages without an id. Show by.agent.name and by.person.name, if they are there.";
+
 /// The tools for artifacts, for every role.
 pub fn tools(live: &Live, files: &Files) -> Vec<Box<dyn Tool>> {
     vec![
@@ -53,6 +64,7 @@ struct Wanted<F> {
     kind: Option<String>,
     artifact: Option<u32>,
     base: Option<u32>,
+    data: Option<BTreeMap<String, Collection>>,
 }
 
 impl<F> Wanted<F> {
@@ -65,7 +77,7 @@ impl<F> Wanted<F> {
             text: self.text.clone(),
             kind: self.kind.clone(),
             files: Vec::new(),
-            data: None,
+            data: self.data.clone(),
         })
     }
 }
@@ -93,14 +105,20 @@ impl Tool for PublishArtifact {
                 "kind": { "enum": ["markdown", "html", "image", "file"] },
                 "artifact": { "type": "integer", "description": "Number, to make a new version of it" },
                 "base": { "type": "integer", "description": "With `artifact`: the version you changed" },
+                "data": {
+                    "type": "object",
+                    "description": "What a page saves for all who open it, by name: {\"votes\": {\"see\": \
+                                    \"all\" or \"own\", \"change\": \"own\" or \"all\", \"onePerPerson\": true}}",
+                },
             }}),
             roles: Role::ALL.into(),
         }
     }
 
     async fn before_call(&self, store: &Store, caller: Caller, arguments: Value) -> Result<Value> {
-        let Wanted { files, title, text, kind, artifact, base } = read::<Wanted<String>>(arguments)?;
-        let mut wanted = Wanted::<ReceivedFile> { files: Vec::new(), title, text, kind, artifact, base };
+        let Wanted { files, title, text, kind, artifact, base, data } = read::<Wanted<String>>(arguments)?;
+        let mut wanted =
+            Wanted::<ReceivedFile> { files: Vec::new(), title, text, kind, artifact, base, data };
         let Caller::Agent(maker) = caller else {
             return Err(Error::denied("agents_only", "Only agents make artifacts."));
         };
@@ -142,9 +160,21 @@ impl Tool for PublishArtifact {
             for problem in problems(&page, &entry.path, |path| manifest.file(path).is_some()) {
                 write!(text, "\n{problem}").ok();
             }
+            let is_told = manifest.files.iter().filter(|file| is_script(&file.path)).any(|file| {
+                let start =
+                    parsed(&file.sha256).and_then(|hash| Ok(self.files.start_of(hash, START_OF_PAGE)?));
+                start.is_ok_and(|start| String::from_utf8_lossy(&start).contains("artifacts/start"))
+            });
+            if manifest.data.is_some() && !is_told {
+                text.push_str(HOW_TO_SAVE);
+            }
         }
         Ok(Attempted::Done(text))
     }
+}
+
+fn is_script(path: &str) -> bool {
+    [".html", ".htm", ".js", ".mjs"].iter().any(|ending| path.to_ascii_lowercase().ends_with(ending))
 }
 
 fn parsed(hash: &str) -> Result<FileHash> {
@@ -194,6 +224,9 @@ impl Tool for ReadArtifact {
         let mut text = format!("{}\nVersion {version}: {}\n", line(&artifact), manifest.text);
         for file in &manifest.files {
             write!(text, "\n{} ({} bytes)", file.path, file.size).ok();
+        }
+        for name in manifest.data.iter().flatten().map(|(name, _)| name) {
+            write!(text, "\nsaves {name}").ok();
         }
         Ok(Attempted::Done(text))
     }

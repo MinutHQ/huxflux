@@ -16,6 +16,7 @@ use crate::{
     exchange_model::{Server, server_not_found},
     exchange_network::Network,
     exchange_oauth::{self as oauth, CLIENT_ID, Started},
+    exchange_pace::Pace,
     exchange_remote::{For, Remote, describe},
     exchange_store as store,
     exchange_trouble::{Outcome, Trouble},
@@ -36,6 +37,7 @@ pub struct Exchange {
     sign_ins: Arc<Mutex<Vec<(Instant, Started)>>>,
     /// One at a time: many servers end a sign-in when the same refresh token comes twice.
     renewing: Arc<Mutex<()>>,
+    pub(crate) pace: Pace,
 }
 
 fn signed_out() -> Trouble {
@@ -44,9 +46,9 @@ fn signed_out() -> Trouble {
 
 impl Exchange {
     pub fn new(web: Web, files: Files) -> Result<Self> {
-        let (sign_ins, renewing) = (Arc::default(), Arc::default());
+        let (sign_ins, renewing, pace) = (Arc::default(), Arc::default(), Pace::default());
         let client_page = CLIENT_ID.parse().map_err(Error::internal)?;
-        Ok(Self { web, files, network: Network::new()?, client_page, sign_ins, renewing })
+        Ok(Self { web, files, network: Network::new()?, client_page, sign_ins, renewing, pace })
     }
 
     /// Looks for that page somewhere else, such as in a test.

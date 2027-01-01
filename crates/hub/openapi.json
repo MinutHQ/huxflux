@@ -2401,6 +2401,57 @@
         }
       }
     },
+    "/v1/artifacts/{id}/data": {
+      "post": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Answer what the page of an artifact asks, here or at its home elsewhere.",
+        "description": "Before the first change, the app asks the user. Read \"Pages that save something\" in the guide first.",
+        "operationId": "page_asks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageAsks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/artifacts/{id}/export": {
       "get": {
         "tags": [
@@ -2591,6 +2642,15 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/ArtifactId"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next` of an earlier answer.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2822,6 +2882,15 @@
                 "own",
                 "https"
               ]
+            }
+          },
+          {
+            "name": "agreed",
+            "in": "query",
+            "description": "The user has let this artifact save something before. Only for a page that saves something.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -10180,6 +10249,30 @@
         "format": "password",
         "description": "A key that the user gave the hub for a service. It can't be serialized, so no answer or event can have it."
       },
+      "AppData": {
+        "type": "object",
+        "description": "How the page asks the app. What it asks is for `POST /v1/artifacts/{id}/data`, and the answer is for the page.",
+        "required": [
+          "ask",
+          "headers"
+        ],
+        "properties": {
+          "ask": {
+            "type": "string",
+            "description": "Behind this is what the page asks: JSON in base64url. The app answers, always with the status 200."
+          },
+          "headers": {
+            "type": "object",
+            "description": "For each of these answers.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "AppFile": {
         "type": "object",
         "required": [
@@ -10224,6 +10317,17 @@
           "address": {
             "type": "string",
             "description": "To open in a web view that has nothing else in it. The app answers here with `html` and `headers`."
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppData",
+                "description": "Only if the page saves something."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "file_headers": {
             "type": "object",
@@ -18824,6 +18928,187 @@
             "minimum": 0
           },
           "type": {
+            "type": "string"
+          }
+        }
+      },
+      "PageAnswer": {
+        "type": "object",
+        "description": "For the page, as it is. Has one of both.",
+        "properties": {
+          "error": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {}
+        }
+      },
+      "PageAsks": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "What the user may do, and the ID that they have in this artifact.",
+            "required": [
+              "do"
+            ],
+            "properties": {
+              "do": {
+                "type": "string",
+                "enum": [
+                  "start"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "collection",
+              "do"
+            ],
+            "properties": {
+              "collection": {
+                "type": "string"
+              },
+              "cursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "do": {
+                "type": "string",
+                "enum": [
+                  "list"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Everything since `after`. It waits up to 20 seconds for something.",
+            "required": [
+              "collection",
+              "after",
+              "do"
+            ],
+            "properties": {
+              "after": {
+                "type": "string"
+              },
+              "collection": {
+                "type": "string"
+              },
+              "do": {
+                "type": "string",
+                "enum": [
+                  "changes"
+                ]
+              },
+              "wait": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "collection",
+              "key",
+              "value",
+              "do"
+            ],
+            "properties": {
+              "collection": {
+                "type": "string"
+              },
+              "do": {
+                "type": "string",
+                "enum": [
+                  "add"
+                ]
+              },
+              "key": {
+                "type": "string"
+              },
+              "value": {}
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "collection",
+              "id",
+              "rev",
+              "value",
+              "do"
+            ],
+            "properties": {
+              "collection": {
+                "type": "string"
+              },
+              "do": {
+                "type": "string",
+                "enum": [
+                  "change"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "rev": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "value": {}
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "collection",
+              "id",
+              "do"
+            ],
+            "properties": {
+              "collection": {
+                "type": "string"
+              },
+              "do": {
+                "type": "string",
+                "enum": [
+                  "remove"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "What the page asks. Nothing in it says which artifact it is for, or that the user agrees: the app knows that."
+      },
+      "PageError": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "One of the protocol, or `unavailable`."
+          },
+          "message": {
             "type": "string"
           }
         }

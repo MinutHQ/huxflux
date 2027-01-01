@@ -11,7 +11,7 @@ use crate::support::{created, header, home, ok, problem, refused};
 async fn everyone_learns_what_it_can_and_nothing_else() {
     let home = home().await;
     let about = ok(home.plain(Method::GET, "/.well-known/common-artifacts")).await;
-    assert_eq!((&about["versions"], &about["features"]), (&json!([1]), &json!(["push", "comments"])));
+    assert_eq!((&about["versions"], &about["features"]), (&json!([1]), &json!(["push", "comments", "data"])));
     let api = about["api"].as_str().unwrap().to_owned();
     for path in ["/me", "/spaces", "/artifacts"] {
         let request = home.plain(Method::GET, &format!("{api}{path}"));
@@ -180,14 +180,4 @@ async fn what_can_not_be_a_file_is_wrong_wherever_it_is_asked_for() {
     let made = home.push("1", Value::Null).await;
     let path = format!("/artifacts/{}/files/unknown", made["id"].as_str().unwrap());
     assert_eq!(refused(home.ask(Method::GET, &path)).await, (400, "invalid".into()));
-}
-
-#[tokio::test]
-async fn it_keeps_what_a_page_would_save_in_its_manifest_but_offers_no_data() {
-    let home = home().await;
-    let made = home.push("1", json!({ "votes": {} })).await;
-    let path = format!("/artifacts/{}/data/votes", made["id"].as_str().unwrap());
-    assert_eq!(refused(home.ask(Method::GET, &path)).await, (404, "not_found".into()));
-    let add = home.ask(Method::POST, &path).header("idempotency-key", "a").json(&json!({ "value": 1 }));
-    assert_eq!(refused(add).await, (404, "not_found".into()));
 }

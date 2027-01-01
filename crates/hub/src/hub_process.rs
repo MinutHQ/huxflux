@@ -338,12 +338,20 @@ mod tests {
         tools.definitions(role).map(|tool| tool.described().to_string()).collect()
     }
 
+    /// They are off until another server is connected, and until a page saves something.
+    const WHEN_NEEDED: [&str; 2] = [r#""name":"push_artifact""#, r#""name":"artifact_data""#];
+
     /// Every conversation of every worker pays for these. A token is about four characters.
     #[test]
     fn the_tools_of_every_worker_cost_less_than_a_thousand_tokens() {
         for (role, most) in [(Role::Worker, 4000), (Role::Leader, 8000)] {
-            let size: usize = described(role).iter().map(String::len).sum();
-            assert!(size < most, "{role:?}: {size} characters");
+            let (optional, always): (Vec<_>, Vec<_>) = described(role)
+                .into_iter()
+                .partition(|tool| WHEN_NEEDED.iter().any(|name| tool.contains(name)));
+            assert_eq!(optional.len(), WHEN_NEEDED.len());
+            let size = |tools: &[String]| tools.iter().map(String::len).sum::<usize>();
+            assert!(size(&always) < most, "{role:?}: {} characters", size(&always));
+            assert!(size(&optional) < 1000, "{role:?}: {} characters more", size(&optional));
         }
     }
 

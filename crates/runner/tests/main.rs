@@ -26,6 +26,7 @@ mod go_back;
 mod handover;
 mod harnesses;
 mod hux;
+mod keychain;
 mod left_running;
 mod limits;
 mod lines;
@@ -52,4 +53,10 @@ huxflux_testkit::fake_agent!();
 #[test]
 fn inside() {
     limits::hux_if_asked();
+}
+
+/// What an agent starts as `security`.
+#[test]
+fn stand_in() {
+    keychain::stand_in_if_asked();
 }

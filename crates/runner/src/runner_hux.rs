@@ -1,14 +1,15 @@
-//! Gives an agent the hub's tools as the `hux` command. The command has no token: it asks here, through a socket
-//! that belongs to one agent's program, and this passes the question on.
+//! Gives an agent the hub's tools as the `hux` command, and the stand-in for the Keychain. Neither has a token: they
+//! ask through a socket that belongs to one agent's program.
 
 use std::{
+    collections::BTreeMap,
     env::{join_paths, split_paths},
     io,
     path::{Path, PathBuf},
 };
 
 use huxflux_harness::{Harness, ToolServer};
-use huxflux_hux::SOCKET;
+use huxflux_hux::{KEYCHAIN_SOCKET, SOCKET};
 use huxflux_kernel::Result;
 use reqwest::Client;
 
@@ -28,16 +29,27 @@ fn folder(home: &Path) -> PathBuf {
     home.join("bin")
 }
 
+/// Has only `security`. It is on the path of harnesses with limits whose login is in the Keychain.
+pub(crate) fn stand_in(home: &Path) -> PathBuf {
+    home.join("keychain/security")
+}
+
 fn sockets(home: &Path) -> PathBuf {
     home.join("sockets")
 }
 
 /// Lets the program find `hux` and the socket.
 fn tell(harness: &mut Harness, home: &Path, socket: &Path) -> Result<()> {
-    let known = harness.environment.get("PATH").cloned().unwrap_or_default();
-    let path = join_paths([folder(home)].into_iter().chain(split_paths(&known)))?;
-    harness.environment.insert("PATH".into(), path.to_string_lossy().into_owned());
+    find_first(&mut harness.environment, &folder(home))?;
     harness.environment.insert(SOCKET.into(), socket.to_string_lossy().into_owned());
+    Ok(())
+}
+
+/// Puts a folder before all others where programs are looked up.
+fn find_first(environment: &mut BTreeMap<String, String>, folder: &Path) -> Result<()> {
+    let known = environment.get("PATH").cloned().unwrap_or_default();
+    let path = join_paths([folder.to_owned()].into_iter().chain(split_paths(&known)))?;
+    environment.insert("PATH".into(), path.to_string_lossy().into_owned());
     Ok(())
 }
 
@@ -61,8 +73,14 @@ mod unix {
         time::{sleep, timeout},
     };
 
-    use super::{Client, Harness, Hux, Path, Result, ToolServer, folder, io, sockets, tell};
-    use crate::runner_pages::{BROWSER, Browser, Called, Kind, called, wanted};
+    use super::{
+        BTreeMap, Client, Harness, Hux, KEYCHAIN_SOCKET, Path, PathBuf, Result, ToolServer, find_first,
+        folder, io, sockets, stand_in, tell,
+    };
+    use crate::{
+        runner_keychain::{Keychain, MAX_ASKED},
+        runner_pages::{BROWSER, Browser, Called, Kind, called, wanted},
+    };
 
     const AT_ONCE: usize = 16;
     /// The hub accepts no more than this either.
@@ -72,7 +90,9 @@ mod unix {
     /// Once, when the runner starts. Sockets that are still there belong to programs that have ended.
     #[expect(clippy::disallowed_methods, reason = "nothing else runs yet")]
     pub(crate) fn prepare(home: &Path, hux: &Hux) -> io::Result<()> {
-        for old in [sockets(home), folder(home)] {
+        let keychain = stand_in(home);
+        let keychain_folder = keychain.parent().unwrap_or(home);
+        for old in [&sockets(home), &folder(home), keychain_folder] {
             match std::fs::remove_dir_all(old) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
                 _ => {}
@@ -81,6 +101,8 @@ mod unix {
         // Other users of this machine must not reach them.
         std::fs::DirBuilder::new().mode(0o700).create(sockets(home))?;
         std::fs::DirBuilder::new().create(folder(home))?;
+        std::fs::DirBuilder::new().create(keychain_folder)?;
+        std::os::unix::fs::symlink(&hux.program, keychain)?;
         std::os::unix::fs::symlink(&hux.program, folder(home).join("hux"))
     }
 
@@ -105,22 +127,57 @@ mod unix {
             browser: Option<Browser>,
             harness: &mut Harness,
         ) -> Result<Self> {
-            let file = tempfile::Builder::new()
-                .prefix("")
-                .make_in(sockets(home), |path| UnixListener::bind(path))?;
-            let (listener, path) = file.into_parts();
+            let (listener, path) = listen(home)?;
             tell(harness, home, &path)?;
-            let relay = Relay { http: hux.http.clone(), hub, browser };
-            Ok(Self { server: tokio::spawn(serve(listener, Arc::new(relay))), _path: path })
+            let relay = Arc::new(Relay { http: hux.http.clone(), hub, browser });
+            let answer = move |stream| Arc::clone(&relay).answer(stream);
+            Ok(Self { server: tokio::spawn(serve(listener, answer)), _path: path })
+        }
+
+        /// For one program with limits. Gives the path of the socket.
+        pub(crate) fn to_keychain(
+            home: &Path,
+            keychain: Keychain,
+            environment: &mut BTreeMap<String, String>,
+        ) -> Result<(Self, PathBuf)> {
+            let (listener, path) = listen(home)?;
+            let at = path.to_path_buf();
+            find_first(environment, stand_in(home).parent().unwrap_or(home))?;
+            environment.insert(KEYCHAIN_SOCKET.into(), at.to_string_lossy().into_owned());
+            let keychain = Arc::new(keychain);
+            let answer = move |stream| pass_login(Arc::clone(&keychain), stream);
+            Ok((Self { server: tokio::spawn(serve(listener, answer)), _path: path }, at))
         }
     }
 
-    async fn serve(listener: UnixListener, relay: Arc<Relay>) {
+    /// Nothing that fails here is logged or reported.
+    async fn pass_login(keychain: Arc<Keychain>, stream: UnixStream) {
+        let (input, mut output) = stream.into_split();
+        let mut line = Vec::new();
+        let mut input = BufReader::new(input.take(MAX_ASKED));
+        if let Ok(Ok(_)) = timeout(PATIENCE, input.read_until(b'\n', &mut line)).await
+            && let Ok(mut answer) = serde_json::to_vec(&keychain.answer(&line).await)
+        {
+            answer.push(b'\n');
+            output.write_all(&answer).await.ok();
+        }
+    }
+
+    fn listen(home: &Path) -> io::Result<(UnixListener, TempPath)> {
+        let file =
+            tempfile::Builder::new().prefix("").make_in(sockets(home), |path| UnixListener::bind(path))?;
+        Ok(file.into_parts())
+    }
+
+    async fn serve<F>(listener: UnixListener, answer: impl Fn(UnixStream) -> F)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
         let mut open = JoinSet::new();
         loop {
             tokio::select! {
                 accepted = listener.accept(), if open.len() < AT_ONCE => match accepted {
-                    Ok((stream, _)) => _ = open.spawn(Arc::clone(&relay).answer(stream)),
+                    Ok((stream, _)) => _ = open.spawn(answer(stream)),
                     // Such as too many open files, which can pass.
                     Err(_) => sleep(Duration::from_millis(100)).await,
                 },
@@ -260,7 +317,8 @@ pub(crate) use other::{Socket, prepare};
 
 #[cfg(not(unix))]
 mod other {
-    use super::{Harness, Hux, Path, Result, ToolServer, io, tell};
+    use super::{BTreeMap, Harness, Hux, Path, PathBuf, Result, ToolServer, io, tell};
+    use crate::runner_keychain::Keychain;
 
     pub(crate) fn prepare(_: &Path, _: &Hux) -> io::Result<()> {
         Ok(())
@@ -278,6 +336,14 @@ mod other {
         ) -> Result<Self> {
             tell(harness, home, home)?;
             Err(io::Error::other("this system isn't supported yet").into())
+        }
+
+        pub(crate) fn to_keychain(
+            _: &Path,
+            _: Keychain,
+            _: &mut BTreeMap<String, String>,
+        ) -> Result<(Self, PathBuf)> {
+            Err(io::Error::other("only a Mac has a Keychain").into())
         }
     }
 }

@@ -43,6 +43,7 @@ pub(crate) struct Program {
     limits: Limits,
     /// What a program with limits reaches outside. It ends with the program.
     connections: Option<Ready>,
+    _login: Option<Socket>,
     /// Tells what the agent starts apart from the agent itself.
     pub(crate) started: Started,
 }
@@ -78,13 +79,14 @@ impl Program {
         let started = tools.processes.starting(Starter { workspace: start.workspace, who }, is_limited);
         harness.environment.extend(readable(&tools.setup, &start.limits).await?);
         harness.environment.extend([started.mark.clone()].map(|(name, value)| (name.into(), value)));
-        let (mut launch, mut connections) = (None, None);
+        let (mut launch, mut connections, mut login) = (None, None, None);
         if let Some(limited) = tools.limit_harness(&harness, &start.limits, place, server.clone()).await? {
             started.reached_by(limited.keep.back.clone());
             if let (Some(browser), Some(back)) = (&browser, &limited.keep.back) {
                 browser.lead_to(back);
             }
             (launch, server, connections) = (Some(limited.launch), limited.tools, Some(limited.keep));
+            login = limited.login;
         }
         let more_folders = vec![files];
         let process = Some(Arc::clone(&started.process));
@@ -122,6 +124,7 @@ impl Program {
             _commands: commands,
             limits: start.limits.clone(),
             connections,
+            _login: login,
             started,
         })
     }

@@ -67,20 +67,25 @@ pub(crate) async fn keep_apart(needs: &Needs, apart: &Apart, user: &Path, own: &
 
 /// What the user has to know before an agent with limits starts on a Mac.
 pub(crate) fn warning<'a>(installed: impl Iterator<Item = &'a Harness>) -> Option<String> {
-    let is_open = |needs: &Needs| {
-        needs.apart.is_none() && needs.folders.values().any(|folder| !folder.private.is_empty())
-    };
-    let open: Vec<_> = installed
-        .filter(|harness| harness.needs.as_ref().is_some_and(is_open))
-        .map(|harness| harness.title.as_str())
-        .collect();
-    (!open.is_empty()).then(|| {
-        format!(
+    let (mut open, mut warnings) = (Vec::new(), Vec::new());
+    for harness in installed {
+        let Some(needs) = &harness.needs else { continue };
+        if needs.apart.is_none() && needs.folders.values().any(|folder| !folder.private.is_empty()) {
+            open.push(harness.title.as_str());
+        }
+        if let Some(login) = &needs.closed_login {
+            warnings.push(format!("With limits on a Mac, {} can't use {login}.", harness.title));
+        }
+    }
+    if !open.is_empty() {
+        let text = format!(
             "On a Mac, conversations with {} aren't kept apart. An agent with limits can read and change earlier ones \
              with the same coding agent, also yours.",
             open.join(" and ")
-        )
-    })
+        );
+        warnings.insert(0, text);
+    }
+    (!warnings.is_empty()).then(|| warnings.join(" "))
 }
 
 /// Makes the folder. An earlier agent may not have left a link in its place, because files are put in there.
@@ -213,7 +218,11 @@ mod tests {
     fn the_user_hears_which_ones_are_not_apart() {
         let harnesses = Harnesses::built_in().unwrap();
         let of = |names: &[&str]| warning(harnesses.all().filter(|one| names.contains(&one.name.as_str())));
-        assert_eq!(of(&["claude", "gemini", "pi", "antigravity"]), None);
+        assert_eq!(of(&["claude", "pi", "antigravity"]), None);
+        assert_eq!(
+            of(&["gemini"]).unwrap(),
+            "With limits on a Mac, Gemini can't use an API key that it saved in the Keychain."
+        );
         assert!(of(&["claude", "codex"]).unwrap().contains("conversations with Codex aren't kept apart"));
     }
 }

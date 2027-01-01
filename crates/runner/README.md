@@ -65,7 +65,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **A failed read is reported and the list stays.** The next successful one reads everything.
 - **Checks before a commit of the user** run as gates do, with the access of the agent in that workspace. If it doesn't work here, nothing is committed.
 - **Limited access covers the whole program:** the harness, its adapter and everything that it starts, also gates and questions. If it doesn't work here, or this is another kind of place than the one that was chosen, nothing starts. A change of limits starts a new program.
-- **With limits, a harness gets its own folders in the user's home,** as its `needs` say: its login is shared, its conversations are separate for each workspace, and settings that could run something later are closed. On a Mac, [not every harness](../harness#conversations-on-a-mac) can keep conversations apart, and the access of the machine says which. The runner never opens the files in there.
+- **With limits, a harness gets its own folders in the user's home,** as its `needs` say: its login is shared, its conversations are separate for each workspace, and settings that could run something later are closed. On a Mac, [not every harness](../harness#conversations-on-a-mac) can keep conversations apart, and the access of the machine says which. The runner never opens the files in there, and passes on only [a login in the Keychain](#the-login-in-the-keychain).
 - **An agent with limits is stopped if the user replaces a file that is closed to it,** such as the settings of a repository that it works in directly. It goes on with the next message.
 - **Adapters are installed in a folder that no agent can change,** because `npx` would run what an agent left in its cache.
 - **Gates run in the worker's folder,** one check at a time. A command ends with everything it started, at the latest after its time limit. The result names the revision, or says why it can't.
@@ -83,6 +83,16 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Closing a terminal ends its shell** and tells the rest. With limits, everything ends. Without, a program that ignores this goes on, as in any terminal. All are closed before the workspace is removed.
 - Terminals don't work on Windows yet (`not_supported`).
 - The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
+
+## The login in the Keychain
+
+Only for harnesses with limits on a Mac whose entry has `keychain`. [Why, and for which ones](../harness/README.md#a-login-in-the-keychain).
+
+- **The program can't choose the entry.** It sends a name, and the runner looks it up in a fixed list for this harness. It uses its own account name. There is no way to list, delete or make entries, or to name another Keychain.
+- **The login passes through memory only.** It is never saved, logged or sent to the hub, and it is in no error. The new value goes to `/usr/bin/security` over its input. That takes only 4,096 characters in one line, and a longer one is refused, because a command line can be seen by other programs.
+- **Only a login that is still there is replaced,** so an agent can't bring back one that the user signed out of.
+- **Each program has a socket of its own,** and the limits close all others. The stand-in is in a folder that no agent can change.
+- If the runner or the Keychain doesn't answer, the harness hears that the Keychain is locked, so it tries again later and keeps its login.
 
 ## Files
 

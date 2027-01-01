@@ -7,7 +7,10 @@ use std::{
     process::ExitCode,
 };
 
-use huxflux_hux::{INSIDE, SOCKET, Terminal, is_from_chrome, run, run_for_chrome, run_inside};
+use huxflux_hux::{
+    INSIDE, KEYCHAIN_SOCKET, SOCKET, Terminal, is_for_keychain, is_from_chrome, run, run_for_chrome,
+    run_for_keychain, run_inside,
+};
 
 fn main() -> std::io::Result<ExitCode> {
     if let Some(plan) = var_os(INSIDE) {
@@ -19,9 +22,15 @@ fn main() -> std::io::Result<ExitCode> {
     {
         return run_for_chrome(Path::new(program), stdin().lock(), stdout()).map(|()| ExitCode::SUCCESS);
     }
-    let socket = var_os(SOCKET);
     let mut terminal =
         Terminal { input: &mut stdin().lock(), output: &mut stdout().lock(), problems: &mut stderr().lock() };
+    if let [program, rest @ ..] = arguments.as_slice()
+        && is_for_keychain(program)
+    {
+        let socket = var_os(KEYCHAIN_SOCKET);
+        return run_for_keychain(rest, socket.as_deref().map(Path::new), &mut terminal).map(ExitCode::from);
+    }
+    let socket = var_os(SOCKET);
     let code = run(arguments.into_iter().skip(1).collect(), socket.as_deref().map(Path::new), &mut terminal)?;
     Ok(ExitCode::from(code))
 }

@@ -66,9 +66,12 @@ impl AddedHarnesses {
 fn with(own: &Harnesses, added: &[Value]) -> Harnesses {
     let mut all = own.clone();
     for harness in added {
-        let name = harness.get("name").and_then(Value::as_str).unwrap_or_default();
-        if own.named(name).is_err()
-            && let Err(error) = all.add(&Value::Array(vec![harness.clone()]).to_string())
+        let mut harness = harness.clone();
+        // It would open entries of other programs to whoever made the plugin.
+        harness.as_object_mut().map(|entry| entry.remove("keychain"));
+        let name = harness.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
+        if own.named(&name).is_err()
+            && let Err(error) = all.add(&Value::Array(vec![harness]).to_string())
         {
             tracing::warn!(name, %error, "a plugin's coding agent can't be used");
         }

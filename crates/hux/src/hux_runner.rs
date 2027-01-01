@@ -29,7 +29,7 @@ impl<'a> Runner<'a> {
 }
 
 #[cfg(unix)]
-fn exchange(socket: &Path, line: &str) -> std::io::Result<String> {
+pub(crate) fn exchange(socket: &Path, line: &str) -> std::io::Result<String> {
     use std::{
         io::{BufRead, BufReader, Write},
         os::unix::net::UnixStream,
@@ -45,6 +45,6 @@ fn exchange(socket: &Path, line: &str) -> std::io::Result<String> {
 }
 
 #[cfg(not(unix))]
-fn exchange(_: &Path, _: &str) -> std::io::Result<String> {
+pub(crate) fn exchange(_: &Path, _: &str) -> std::io::Result<String> {
     Err(std::io::Error::other("this system isn't supported yet"))
 }

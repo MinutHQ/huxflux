@@ -12,6 +12,15 @@
         "plugins"
       ]
     },
+    "keychain": {
+      "entries": [
+        "Claude Code-credentials{folder}",
+        "Claude Code-credentials{folder}-overflow-a",
+        "Claude Code-credentials{folder}-overflow-b",
+        "Claude Code{folder}"
+      ],
+      "folder": "CLAUDE_SECURESTORAGE_CONFIG_DIR"
+    },
     "uses": {
       "program": "claude",
       "variable": "CLAUDE_CODE_EXECUTABLE"
@@ -176,7 +185,8 @@
         "chatgpt.com",
         "auth.openai.com",
         "api.openai.com"
-      ]
+      ],
+      "closed_login": "a login that its settings keep in the Keychain"
     }
   },
   {
@@ -336,7 +346,8 @@
           ".gemini/antigravity",
           ".gemini/antigravity-cli"
         ]
-      }
+      },
+      "closed_login": "an API key that it saved in the Keychain"
     }
   }
 ]

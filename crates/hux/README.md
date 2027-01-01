@@ -19,6 +19,10 @@ hux save_task --title "…"      calls it
 
 - **A picture is saved by `hux`,** as a new file in the temporary folder. So it is only where the agent can write, and never over another file.
 
+## In place of `security`
+
+Started under the name `security`, it stands in for the Mac's own program: for a harness with limits that looks up [its login in the Keychain](../harness/README.md#a-login-in-the-keychain). It understands only reading one entry and replacing one, and refuses every other word. The runner decides.
+
 ## Options
 
 **Chrome starts it too.** With the address of our extension as its first argument, it is no command: it passes messages between the extension and the runner, and reads none of them. See [chrome](../chrome).

@@ -19,6 +19,8 @@ mod runner_follow;
 mod runner_gates;
 mod runner_harnesses;
 mod runner_hux;
+mod runner_keychain;
+mod runner_limited;
 mod runner_limits;
 mod runner_lines;
 mod runner_listings;

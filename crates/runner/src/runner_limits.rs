@@ -5,8 +5,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use huxflux_harness::{Harness, Launch, OwnFolder, ToolServer};
-use huxflux_hux::SOCKET;
 use huxflux_kernel::{Error, Result};
 use huxflux_protocol::{AccessLevel, AccessWay, Host, Limits, RunsIn};
 use huxflux_sandbox::{
@@ -17,13 +15,8 @@ use tokio::fs;
 use url::Url;
 
 use crate::{
-    runner_adapters::{adapter, program_folder},
-    runner_apart::{keep_apart, warning},
-    runner_commands::Tools,
-    runner_credentials::credentials,
-    runner_setup::Setup,
-    runner_systems::built_in,
-    runner_terminals::SURROUNDINGS,
+    runner_apart::warning, runner_commands::Tools, runner_credentials::credentials, runner_setup::Setup,
+    runner_systems::built_in, runner_terminals::SURROUNDINGS,
 };
 
 /// What gets limited, and where it works.
@@ -40,13 +33,6 @@ pub(crate) struct Command {
     pub(crate) program: String,
     pub(crate) arguments: Vec<String>,
     pub(crate) environment: BTreeMap<String, String>,
-}
-
-/// A harness with limits. The process keeps its connections while this is kept.
-pub(crate) struct Limited {
-    pub(crate) launch: Launch,
-    pub(crate) tools: Option<ToolServer>,
-    pub(crate) keep: Ready,
 }
 
 impl Tools {
@@ -70,7 +56,7 @@ impl Tools {
     }
 
     /// Whether nothing has to be added here. An error if this isn't the place that was chosen.
-    fn needs_no_limits(&self, limits: &Limits) -> Result<bool> {
+    pub(crate) fn needs_no_limits(&self, limits: &Limits) -> Result<bool> {
         // In a sandbox, full access to a machine is less than what was chosen.
         if limits.is_unlimited() {
             return Ok(true);
@@ -83,7 +69,7 @@ impl Tools {
     }
 
     /// `None` if it has no limits. Never something weaker than what was asked for.
-    async fn restrict(
+    pub(crate) async fn restrict(
         &self,
         limits: &Limits,
         place: Spot<'_>,
@@ -178,120 +164,6 @@ impl Tools {
         Ok(places)
     }
 
-    pub(crate) async fn limit_harness(
-        &self,
-        harness: &Harness,
-        limits: &Limits,
-        place: Spot<'_>,
-        tools: Option<ToolServer>,
-    ) -> Result<Option<Limited>> {
-        if self.needs_no_limits(limits)? {
-            return Ok(None);
-        }
-        let needs = harness.needs.as_ref().ok_or_else(|| {
-            let text = format!(
-                "Huxflux doesn't know what {} needs to run with limits. Add `needs` to it in the settings of this \
-                 machine, or let it run without limits.",
-                harness.title
-            );
-            Error::conflict("limits_unavailable", text)
-        })?;
-        let harness = adapter(&self.setup, harness).await?;
-        let hosts = needs.hosts.clone();
-        let mut extra = Extra { hosts, back: true, ..Extra::default() };
-        let mut environment = harness.environment.clone();
-        for program in
-            [Some(&harness.program), harness.uses.as_ref().and_then(|uses| environment.get(&uses.variable))]
-                .into_iter()
-                .flatten()
-        {
-            extra.read.extend(program_folder(program, &self.setup.user_home).await);
-        }
-        // Not the link to it, because that can't be seen inside.
-        if let Some(uses) = &harness.uses
-            && let Some(agent) = environment.get_mut(&uses.variable)
-            && let Ok(real) = fs::canonicalize(&agent).await
-        {
-            *agent = real.to_string_lossy().into_owned();
-        }
-        let program = fs::canonicalize(&harness.program).await;
-        let program = program.map_or(harness.program, |real| real.to_string_lossy().into_owned());
-        // Scripts look for their interpreter there.
-        for name in ["node", "bun"] {
-            if let Some(found) =
-                self.setup.path.iter().map(|folder| folder.join(name)).find(|path| path.is_file())
-            {
-                extra.read.extend(program_folder(&found.to_string_lossy(), &self.setup.user_home).await);
-                if let Some(folder) = fs::canonicalize(&found).await?.parent() {
-                    let path = environment.entry("PATH".into()).or_default();
-                    *path = format!("{path}:{}", folder.display());
-                }
-            }
-        }
-        let apart = needs.apart.as_ref().filter(|_| NEEDS_APART);
-        for (folder, own) in &needs.folders {
-            if apart.is_none_or(|apart| !apart.moved.contains(folder)) {
-                self.own_folder(&mut extra, folder, own, &format!("{}/{}", place.name, harness.name)).await?;
-            }
-        }
-        if let Some(apart) = apart {
-            let own = self.setup.home.join("private").join(place.name).join(&harness.name);
-            let kept = keep_apart(needs, apart, &self.setup.user_home, &own).await?;
-            extra.change.extend(kept.change);
-            extra.protect.extend(kept.protect);
-            extra.links.extend(kept.links);
-            extra.on_mac = kept.on_mac;
-            environment.extend(kept.environment);
-        }
-        if let Some(socket) = environment.get(SOCKET) {
-            extra.sockets.push(socket.into());
-            if let Some(hux) = &self.setup.hux {
-                let at = self.setup.home.join("bin/hux");
-                extra.instead.push(Instead { at, source: hux.program.clone(), change: false });
-            }
-        }
-        extra.tools = tools.as_ref().map(|server| server.url.clone());
-        let command = Command { program, arguments: harness.arguments, environment };
-        let Some(ready) = self.restrict(limits, place, command, extra).await? else { return Ok(None) };
-        let launch = Launch {
-            program: ready.program.clone(),
-            arguments: ready.arguments.clone(),
-            environment: ready.environment.clone(),
-        };
-        let tools = tools.map(|server| {
-            let url = ready.tools_url.clone().unwrap_or_default();
-            ToolServer { url, ..server }
-        });
-        Ok(Some(Limited { launch, tools, keep: ready }))
-    }
-
-    /// One of the harness's folders in the user's home. Nobody here opens what is in it.
-    async fn own_folder(&self, extra: &mut Extra, folder: &str, own: &OwnFolder, name: &str) -> Result<()> {
-        let at = self.setup.user_home.join(folder);
-        // Without it, the user has not signed in yet, and the harness says so.
-        let Ok(real) = fs::canonicalize(&at).await else { return Ok(()) };
-        extra.change.push(real.clone());
-        if real != at {
-            extra.links.push((at, real.clone()));
-        }
-        let mine = self.setup.home.join("private").join(name).join(folder);
-        for entry in &own.private {
-            let source = Protected::named(&mine, entry);
-            source.make().await?;
-            extra.instead.push(Instead { at: real.join(trimmed(entry)), source: source.path, change: true });
-        }
-        extra.protect.extend(own.protect.iter().map(|entry| Protected::named(&real, entry)));
-        let mut entries = fs::read_dir(&real).await?;
-        while let Some(entry) = entries.next_entry().await? {
-            let found = entry.file_name().to_string_lossy().into_owned();
-            let is_listed = own.changes.iter().chain(&own.private).any(|listed| fits(listed, &found));
-            if !is_listed {
-                extra.protect.push(Protected { path: entry.path(), content: Some(""), matters: false });
-            }
-        }
-        Ok(())
-    }
-
     /// A command that checks the work of an agent, with the same limits.
     pub(crate) async fn limit_command(
         &self,
@@ -323,22 +195,22 @@ impl Tools {
 
 /// What a harness needs on top of what the user allows.
 #[derive(Default)]
-struct Extra {
-    read: Vec<PathBuf>,
-    change: Vec<PathBuf>,
-    protect: Vec<Protected>,
-    instead: Vec<Instead>,
-    links: Vec<(PathBuf, PathBuf)>,
-    on_mac: OnMac,
-    sockets: Vec<PathBuf>,
-    hosts: Vec<Host>,
-    tools: Option<String>,
-    terminal: bool,
-    back: bool,
+pub(crate) struct Extra {
+    pub(crate) read: Vec<PathBuf>,
+    pub(crate) change: Vec<PathBuf>,
+    pub(crate) protect: Vec<Protected>,
+    pub(crate) instead: Vec<Instead>,
+    pub(crate) links: Vec<(PathBuf, PathBuf)>,
+    pub(crate) on_mac: OnMac,
+    pub(crate) sockets: Vec<PathBuf>,
+    pub(crate) hosts: Vec<Host>,
+    pub(crate) tools: Option<String>,
+    pub(crate) terminal: bool,
+    pub(crate) back: bool,
 }
 
 /// Whether the sandbox here can't show a folder in place of another.
-const NEEDS_APART: bool = cfg!(target_os = "macos");
+pub(crate) const NEEDS_APART: bool = cfg!(target_os = "macos");
 
 /// Why a program with limits had to end.
 pub(crate) fn replaced(path: &Path) -> Error {
@@ -375,15 +247,4 @@ pub(crate) fn hub_of(setup: &Setup) -> Option<(String, u16)> {
 
 fn place_of(url: &Url) -> Option<(String, u16)> {
     Some((url.host_str()?.to_owned(), url.port_or_known_default()?))
-}
-
-fn trimmed(entry: &str) -> String {
-    entry.trim_end_matches('/').to_owned()
-}
-
-fn fits(listed: &str, name: &str) -> bool {
-    match listed.strip_suffix('*') {
-        Some(start) => name.starts_with(start),
-        None => trimmed(listed) == name,
-    }
 }

@@ -9,7 +9,7 @@ use huxflux_protocol::Host;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{harness_apart::Apart, harness_usage::AnswerTokens};
+use crate::{harness_apart::Apart, harness_keychain::Keychain, harness_usage::AnswerTokens};
 
 /// How to start a program that speaks ACP. Plugins and the user's settings use the same format.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +43,9 @@ pub struct Harness {
     /// runs commands from its login file, or whose settings can't stay apart.
     #[serde(default)]
     pub shared_login: Option<SharedLogin>,
+    /// Its login in the Keychain of a Mac, for agents with limits.
+    #[serde(default)]
+    pub keychain: Option<Keychain>,
     /// How to read tokens from its answer, if it doesn't report each call to a model.
     #[serde(default)]
     pub answer_tokens: Option<AnswerTokens>,
@@ -83,6 +86,10 @@ pub struct Needs {
     /// Without this, its agents with limits on a Mac can open each other's conversations, and the user is told.
     #[serde(default)]
     pub apart: Option<Apart>,
+    /// A way to sign in that its agents with limits on a Mac can't use, such as "an API key that it saved". The user
+    /// is told.
+    #[serde(default)]
+    pub closed_login: Option<String>,
 }
 
 /// Names in one of its folders. One that ends with `/` is a folder. What isn't listed can only be read.
@@ -206,6 +213,9 @@ impl Harnesses {
             }
             let needs = harness.needs.as_ref();
             if let Some(why) = needs.and_then(|needs| needs.apart.as_ref()?.problem(needs)) {
+                return Err(Error::invalid("invalid_harness", format!("{}: {why}", harness.name)));
+            }
+            if let Some(why) = harness.keychain.as_ref().and_then(Keychain::problem) {
                 return Err(Error::invalid("invalid_harness", format!("{}: {why}", harness.name)));
             }
             self.0.insert(harness.name.clone(), harness);

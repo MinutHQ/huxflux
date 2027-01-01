@@ -22,6 +22,8 @@ pub struct Setup {
     pub logins: Option<PathBuf>,
     /// What limits agents on this machine.
     pub restricted: Option<Tool>,
+    /// The program of the system for the Keychain, by its full path. Only a Mac has one.
+    pub keychain: Option<PathBuf>,
     /// Where the browser for agents is, if it isn't in one of the usual places.
     pub browser: huxflux_pages::Programs,
     /// What controls that browser, instead of the built-in choice.
@@ -63,6 +65,7 @@ impl Setup {
             sandbox: None,
             logins: None,
             restricted: None,
+            keychain: cfg!(target_os = "macos").then(|| "/usr/bin/security".into()),
             browser: huxflux_pages::Programs::default(),
             driver: None,
             shell: "/bin/sh".into(),

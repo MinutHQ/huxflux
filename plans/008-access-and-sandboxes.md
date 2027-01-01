@@ -74,9 +74,9 @@ Folders and hosts are compared by name. The same folder name on another machine 
 - Huxflux connects the folder and never reads it. Copies would get out of step when a login is renewed.
 - The agent can read its own login, so the list of hosts matters.
 - **Only the login is shared,** never settings, hooks, plugins or conversations, because an agent in one sandbox could then run code in another. [How each harness does it](../crates/docker/README.md#signing-in-once), and what an agent can still do to the others.
-- **On a Mac, limited access closes the Keychain,** where Claude keeps its login by default. So a limited agent doesn't find that one. How it can sign in there is open.
+- **On a Mac, limited access closes the Keychain,** where Claude keeps its login by default. Another sign-in there would be annoying, so the user approved one narrow exception: when a limited harness asks for its own login, Huxflux passes that entry on, and its renewal back. It reads no other entry and keeps nothing. [How](../crates/harness/README.md#a-login-in-the-keychain).
 - **To test:** several running agents that share one folder.
-- **To ask Anthropic before release,** together with the question about subscriptions.
+- **To ask Anthropic before release,** also about passing on the login in the Keychain, together with the question about subscriptions.
 
 **Agents ask for what is missing. Built.** For plain information, such as an email address, an agent asks a normal question. For a secret, it says what it needs, for which host and why. This appears in "Needs you", and the user answers in a form. The secret goes from there to the hub and is added from outside. The agent hears only that it is ready. The user decides about the hosts and who can use it: this worker, its project or everything. In a sandbox, it is everyone who works there.
 

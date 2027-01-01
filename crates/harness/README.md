@@ -2,7 +2,7 @@
 
 Runs coding agents. Every harness is a program that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) version 1 over its input and output. Nothing else in Huxflux knows which one is in use.
 
-**Public surface:** `Harness`, `Uses`, `SharedLogin`, `LoginAt`, `Needs`, `OwnFolder`, `Apart`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`, `ask`, `Answer`, `Questions`.
+**Public surface:** `Harness`, `Uses`, `SharedLogin`, `LoginAt`, `Needs`, `OwnFolder`, `Apart`, `Keychain`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`, `ask`, `Answer`, `Questions`.
 
 ## Add a harness
 
@@ -18,7 +18,7 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 
 - Huxflux ships no agents. `install` is the official command, and runs only when the user asks. `Harnesses::installed` finds those on the machine or in the sandbox, and only they are offered. `Harnesses::set_program` is for one that is somewhere else.
 - A translator is downloaded when its agent is first used, without the copy of the agent it normally brings.
-- The agent signs in with its own command (`sign_in`) and keeps its own credentials. Huxflux never reads, copies or stores them, and needs no API key.
+- The agent signs in with its own command (`sign_in`) and keeps its own credentials. Huxflux never reads, copies or stores them, and needs no API key. There is [one exception](#a-login-in-the-keychain).
 
 - `shared_login` says how sandboxes can share its login, and only that. Leave it out if the agent would run anything from its login file, or can't keep its settings apart. [What was checked](../docker/README.md#signing-in-once).
 
@@ -36,10 +36,27 @@ With limited access, an agent must not open the conversations of the user or of 
 
 - **Checked** with the published programs of Claude 2.1.358, Pi 1.12.0 and Gemini 0.74.1, on Linux with the same variables and a made-up login: each opened a new conversation and an earlier one, and left the real place alone. Codex was read in its source (December 2026). None has run on a Mac with a real login.
 - The second variable of Claude is [not documented](https://github.com/anthropics/claude-code/issues/79223). If it stops working, Claude asks for a sign-in.
-- **A login in the Keychain isn't found with limits,** whether conversations are apart or not, because the sandbox closes it. Claude and Gemini keep their login there by default, and Codex can.
 - A conversation that began before this, or without limits, is handed over to a new one.
 - With Gemini, logins for the user's own MCP servers that are in a file aren't found.
 - Like on Linux, they are apart for each workspace. Without limits, nothing is.
+
+## A login in the Keychain
+
+On a Mac, limited access closes the Keychain. Huxflux never reads a harness's login, with this one exception that the user approved: **if a harness with limits asks for its own login, the runner gets that entry from the Keychain and gives it to that program, or replaces it when the harness renews it.** It works only for the entries that `keychain` names in the harness's entry. This comes from Huxflux or the user's settings. A plugin can't set it.
+
+- **How:** the harness has to start the system's `security` program through its path. With limits, [`hux`](../hux) is there in its place, and asks the runner through a socket that only this program reaches. [What the runner does](../runner/README.md#the-login-in-the-keychain).
+- **The agent can see its own login,** because it runs in the same limits as its harness. That is so on Linux too. Limit the hosts if that matters.
+- It can also replace its login, as it can on Linux. It can't delete it or make a new one.
+
+| Agent | Default on a Mac | With limits | Not with limits |
+|---|---|---|---|
+| Claude | Keychain, through `security` | Works, also an API key | A change of more than about 2,000 characters, such as with many MCP logins |
+| Codex | File | Works | Its option to use the Keychain |
+| Gemini | File for a Google account | Works | An API key that it saved, which is in the Keychain |
+| Pi | File | Works | |
+
+- Codex and Gemini open the Keychain with a library of their own, so nothing can stand in. `closed_login` in their `needs` is told to the user with the machine's access.
+- **Checked** in the published programs for the Mac: Claude 2.1.330, 2.1.337 and 2.1.358, Codex 0.180.0, Gemini 0.74.1 and Pi 1.12.0. The names of Claude's entries are not documented. If they change, it asks for a sign-in. Nothing was tried with a real login.
 
 ## Tools as commands
 

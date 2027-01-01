@@ -1,6 +1,6 @@
 //! What an outside agent's work may use. Checked where agents start, so also what its agents start stays within it.
 
-use huxflux_access::rights;
+use huxflux_access::{check_not_muted, rights};
 use huxflux_kernel::{AgentId, ConnectionId, Error, Result};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
@@ -36,6 +36,9 @@ pub(crate) fn check_new(
     let rights = rights(connection, id)?;
     rights.check_repository(new.repository)?;
     rights.check_place(new.machine, &new.harness)?;
+    if caller == Caller::Outside(id) {
+        check_not_muted(connection, id, None)?;
+    }
     if matches!(caller, Caller::Outside(_)) && (new.access.is_some() || new.project.is_some()) {
         let text = "You can't choose what a worker can reach, or put it into a project.";
         return Err(Error::denied("not_yours_to_choose", text));

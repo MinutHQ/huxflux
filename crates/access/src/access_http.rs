@@ -17,7 +17,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     access_artifact_keys_http,
     access_attempts::Attempts,
-    access_connections_http,
+    access_bots_http, access_connections_http,
     access_model::{Client, Device, PairingCode},
     access_queries,
     commands::{
@@ -55,6 +55,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(list))
         .routes(routes!(remove))
         .merge(access_connections_http::routes())
+        .merge(access_bots_http::routes())
         .merge(access_artifact_keys_http::routes())
 }
 

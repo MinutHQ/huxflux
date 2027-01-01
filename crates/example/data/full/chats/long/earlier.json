@@ -1496,9 +1496,10 @@
       "content": {
         "about": null,
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "user"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "Go through all files and clean up the old sync code."
       },

@@ -4,7 +4,7 @@ use huxflux_kernel::{AgentId, MachineId, RequestId};
 use huxflux_policy::{
     Action, Answer, Attempted, Caller, Decision, Level, Scope, set_level, waiting_requests,
 };
-use huxflux_protocol::{Outcome, REMOVE_WORKSPACE, SEND_INPUT, SendInput};
+use huxflux_protocol::{Author, Outcome, REMOVE_WORKSPACE, SEND_INPUT, SendInput};
 use huxflux_testkit::Hub;
 use huxflux_tools::{Role, set_role};
 use huxflux_workspaces::remove_workspace;
@@ -60,7 +60,11 @@ async fn an_agent_that_is_idle_gets_a_turn_with_the_answer() {
     let id = ask(&hub, agent, "helper").await;
     assert_eq!(answer(&hub, Caller::User, id, Answer::Decline).await, Ok(()));
     let told = hub.read(move |connection| waiting_messages(connection, agent)).await;
-    assert_eq!((told[0].author, told[0].approval), (None, Some(id)), "not taken for the user's own words");
+    assert_eq!(
+        (told[0].author.clone(), told[0].approval),
+        (Author::Huxflux {}, Some(id)),
+        "not taken for the user's own words"
+    );
     let (_, start) = next_start(&mut runner).await;
     assert!(start.message.text.starts_with("The user said no to this:"), "{}", start.message.text);
     let machine = load(&hub, agent).await.machine;
@@ -94,7 +98,6 @@ async fn a_message_from_the_user_does_not_look_like_an_answer() {
     let content = hub.read(read).await[0].content.clone();
     assert_eq!(
         content,
-        json!({ "text": "hello", "files": [], "author": null, "approval": null, "about": null, "command": false,
-            "connection": null })
+        json!({ "text": "hello", "files": [], "author": { "kind": "user" }, "approval": null, "about": null, "command": false })
     );
 }

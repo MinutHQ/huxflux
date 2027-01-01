@@ -929,6 +929,7 @@ dependencies = [
  "huxflux-kernel",
  "huxflux-policy",
  "huxflux-profiles",
+ "huxflux-protocol",
  "huxflux-store",
  "huxflux-web",
  "jiff",

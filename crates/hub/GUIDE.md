@@ -90,6 +90,20 @@ Save the command with its key before you send it, and delete it when an answer c
 
 The message waits in `…/queue` until the agent takes it. Then `entry.added` puts it into the transcript, with the same ID.
 
+### Who wrote a message
+
+Each message has an `author`. Its `kind` says how to show it:
+
+| `kind` | Who | How to show it |
+|---|---|---|
+| `user` | The user. Nobody else ever gets this. | As today |
+| `worker` | Another worker, in `agent` | With the name of that worker |
+| `huxflux` | Huxflux, with news or an answer | As a note from Huxflux |
+| `bot` | An agent of another system | With its `name` and `picture`, and always that it is a bot and its `system` |
+| `guest` | A person without an account here, who writes `through` a bot | "Kim, through Helper", with the picture of the bot |
+
+Load a `picture` from `/v1/files/{hash}`. The hub has checked and saved it, so your app never asks the other system. Show a `kind` that you don't know like a bot, and never like the user.
+
 ## Answer what an agent asks
 
 Everything that waits for the user is in one list, with `answers` that are ready to send. Each has a `label` for a button, and the `method`, `address` and `body` of a request:

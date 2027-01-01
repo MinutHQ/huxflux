@@ -1,7 +1,7 @@
 //! Interrupts work at a usage limit, and continues it exactly once.
 
 use huxflux_kernel::{AgentId, EntryId, Result};
-use huxflux_protocol::Failure;
+use huxflux_protocol::{Author, Failure};
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
@@ -79,8 +79,7 @@ fn go_on_message(tx: &mut Tx<'_>, agent: AgentId) -> Result<Message> {
     let message = Message {
         id: EntryId::generate(),
         agent,
-        author: None,
-        connection: None,
+        author: Author::Huxflux {},
         approval: None,
         about: Some(USAGE_LIMIT.into()),
         text: "Continue.".into(),

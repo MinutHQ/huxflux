@@ -1,4 +1,4 @@
-use huxflux_access::rights;
+use huxflux_access::{check_not_muted, rights};
 use huxflux_kernel::{Error, RequestId, Result};
 use huxflux_machines::send_command;
 use huxflux_policy::Caller;
@@ -19,6 +19,7 @@ pub fn answer_question(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: V
     let agent = agents_store::agent(tx.connection(), turn.agent)?.ok_or_else(agent_not_found)?;
     match caller {
         Caller::Outside(id) if is_started_by(&agent, id) => {
+            check_not_muted(tx.connection(), id, Some(agent.id))?;
             check_answer(&question.content, &answer, rights(tx.connection(), id)?.answers_permissions)?;
         }
         // As if it didn't exist, so that nothing is given away.

@@ -23,11 +23,14 @@ pub fn change_connection(
     let one = access_connections_store::find(tx.connection(), id)?.ok_or_else(connection_not_found)?;
     let one = OutsideAgent { name: check_name(name)?.to_owned(), rights, ..one };
     access_connections_store::save(tx.connection(), id, &one.name, &one.rights)?;
-    tx.publish(NewEvent::new(
-        format!("connection:{id}"),
-        Some(caller.name()),
-        &AccessEvent::ConnectionChanged(one),
-    )?)
+    announce_change(tx, caller, id)
+}
+
+/// An error if it has no key any more.
+pub(crate) fn announce_change(tx: &mut Tx<'_>, caller: Caller, id: ConnectionId) -> Result<()> {
+    let one = access_connections_store::find(tx.connection(), id)?.ok_or_else(connection_not_found)?;
+    let happened = AccessEvent::ConnectionChanged(one);
+    tx.publish(NewEvent::new(format!("connection:{id}"), Some(caller.name()), &happened)?)
 }
 
 pub(crate) fn connection_not_found() -> Error {

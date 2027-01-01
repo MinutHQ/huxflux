@@ -1,6 +1,7 @@
 //! Agents, their turns, queued messages and questions.
 
 mod agents_access;
+mod agents_authors;
 mod agents_callers;
 mod agents_choices;
 mod agents_choices_http;
@@ -233,5 +234,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 20,
         sql: include_str!("../migrations/0020_times.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 21,
+        sql: include_str!("../migrations/0021_authors.sql"),
     },
 ];

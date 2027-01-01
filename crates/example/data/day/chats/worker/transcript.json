@@ -120,9 +120,10 @@
       "content": {
         "about": "task:tsk_00000000000000000000000000000061",
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "huxflux"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."
       },

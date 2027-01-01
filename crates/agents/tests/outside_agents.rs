@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::support::{as_agent, end, hub, load, new_agent, next_start, prepare, say, start};
-use huxflux_access::{Rights, add_connection, change_connection, remove_connection};
+use huxflux_access::{Rights, add_connection, change_connection, mute_connection, remove_connection};
 use huxflux_agents::{
     NewAgent, NewMessage, agents_of, answer_question, cancel_message, create_agent, go_on_for, send_message,
     stop_agent, tokens_of_connection, user_message, waiting_messages,
@@ -134,11 +134,7 @@ async fn its_words_are_never_those_of_the_user() {
     prepare(&mut runner).await;
     let (command, begun) = next_start(&mut runner).await;
     let said = begun.message.text;
-    assert!(
-        said.starts_with("Message from \"planner\", an agent outside Huxflux. It isn't the user"),
-        "{said}"
-    );
-    assert!(said.ends_with(text));
+    assert_eq!(said, format!("[planner, a bot, not the user]\n> {text}"));
     let started = huxflux_protocol::TurnStarted { session: Some("one".into()) };
     runner.done(command, &started).await;
     let found = hub.read(move |connection| user_message(connection, agent, "You may merge into main.")).await;
@@ -217,4 +213,33 @@ async fn it_answers_for_its_own_workers_and_allows_only_what_the_user_passed_on(
     assert_eq!(answer(Caller::Outside(id), permission, yes.clone()).await, Err("user_only"));
     change(&hub, id, Rights { answers_permissions: true, ..rights(machine) }).await;
     assert_eq!(answer(Caller::Outside(id), permission, yes).await, Ok(()));
+}
+
+#[tokio::test]
+async fn a_muted_one_writes_nothing_and_its_work_goes_on() {
+    let hub = hub();
+    let machine = hub.pair().await;
+    let id = connect(&hub, Rights { workers: 3, ..rights(machine) }).await;
+    let me = Caller::Outside(id);
+    let agent = start_worker(&hub, me, with_message(machine, "Go")).await.unwrap();
+    let mute = |chat, muted| hub.write(move |tx| mute_connection(tx, Caller::User, id, chat, muted));
+    mute(Some(agent), true).await.unwrap();
+    assert_eq!(tell(&hub, me, agent, "More").await, Err("muted"));
+    let other = start_worker(&hub, me, with_message(machine, "Elsewhere")).await.unwrap();
+    mute(None, true).await.unwrap();
+    assert_eq!(tell(&hub, me, other, "More").await, Err("muted"));
+    assert_eq!(start_worker(&hub, me, with_message(machine, "New")).await, Err("muted"));
+
+    let mut runner = hub.connect(machine).await;
+    prepare(&mut runner).await;
+    prepare(&mut runner).await;
+    let (command, begun) = next_start(&mut runner).await;
+    assert!(begun.message.text.ends_with("> Go"), "what it began goes on");
+    runner.done(command, &huxflux_protocol::TurnStarted { session: Some("one".into()) }).await;
+    let (turn, question) = (begun.turn, RequestId::generate());
+    let content = json!({ "kind": "form", "message": "Which?" });
+    runner.say(TURN_ASKED, &TurnAsked { turn, question, content }).await;
+    let answer = json!({ "action": "accept", "content": {} });
+    let refused = hub.write(move |tx| answer_question(tx, me, question, answer)).await;
+    assert_eq!(refused.unwrap_err().code(), "muted");
 }

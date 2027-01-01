@@ -185,7 +185,8 @@ pub fn said_last(connection: &Connection, agent: AgentId) -> Result<Option<Strin
 /// Of the newest turn.
 pub fn turn_result(connection: &Connection, agent: AgentId) -> Result<Option<TurnResult>> {
     let Some(turn) = agents_store::newest_turn(connection, agent)? else { return Ok(None) };
-    let asked_by = agents_store::message(connection, turn.message)?.and_then(|message| message.author);
+    let asked_by =
+        agents_store::message(connection, turn.message)?.and_then(|message| message.author.worker());
     let reply = agents_naming_store::reply_in(connection, turn.id)?;
     Ok(Some(TurnResult { state: turn.state, failure: turn.failure, asked_by, reply }))
 }

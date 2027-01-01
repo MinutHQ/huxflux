@@ -1,11 +1,11 @@
 //! What a conversation consists of. Newer harnesses and hubs add more, so readers skip what they don't know.
 
-use huxflux_kernel::{AgentId, ConnectionId, FileHash, RequestId};
+use huxflux_kernel::{AgentId, FileHash, RequestId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::Attachment;
+use crate::{Attachment, Author};
 
 /// Everything that is ever added to a conversation has one of these. `KnownEntry` has what belongs to each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,10 +81,7 @@ pub struct Words {
 pub struct SentMessage {
     pub text: String,
     pub files: Vec<Attachment>,
-    /// The agent that wrote it. Without this and the next three, it is from the user.
-    pub author: Option<AgentId>,
-    /// The outside agent that wrote it.
-    pub connection: Option<ConnectionId>,
+    pub author: Author,
     /// The hub wrote it, because the user answered this request.
     pub approval: Option<RequestId>,
     /// The hub wrote it, and this is why, such as `task:tsk_…`.
@@ -218,7 +215,10 @@ mod tests {
         let words = || Words { text: "Hi".into() };
         match kind {
             ItemKind::Message => KnownEntry::Message(
-                serde_json::from_value(json!({ "text": "Hi", "files": [], "command": false })).unwrap(),
+                serde_json::from_value(
+                    json!({ "text": "Hi", "files": [], "author": { "kind": "user" }, "command": false }),
+                )
+                .unwrap(),
             ),
             ItemKind::Text => KnownEntry::Text(words()),
             ItemKind::Thinking => KnownEntry::Thinking(words()),

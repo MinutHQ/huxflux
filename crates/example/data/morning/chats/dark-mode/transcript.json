@@ -42,9 +42,10 @@
       "content": {
         "about": null,
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "user"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "Looks good. Push it and open a pull request."
       },
@@ -70,9 +71,10 @@
       "content": {
         "about": null,
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "user"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "Which colors did you choose, and why?"
       },
@@ -151,9 +153,10 @@
       "content": {
         "about": null,
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "user"
+        },
         "command": false,
-        "connection": null,
         "files": [
           {
             "hash": "10a12b45a73d989d3ec4ff1b60886cfd3957c37476b9468a58a7f44b57b1770f",
@@ -311,9 +314,10 @@
       "content": {
         "about": null,
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "user"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "Can the map get darker at night too?"
       },
@@ -479,9 +483,10 @@
       "content": {
         "about": null,
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "user"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "Add a dark mode to the settings page. Follow the system by default."
       },

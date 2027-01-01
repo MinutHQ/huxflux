@@ -1,4 +1,5 @@
 use huxflux_kernel::{AgentId, EntryId, Result};
+use huxflux_protocol::Author;
 use huxflux_store::Tx;
 
 use crate::{
@@ -18,8 +19,7 @@ pub fn tell_agent(tx: &mut Tx<'_>, agent: AgentId, about: String, text: String) 
     let message = Message {
         id: EntryId::generate(),
         agent: agent.id,
-        author: None,
-        connection: None,
+        author: Author::Huxflux {},
         approval: None,
         about: Some(about),
         text,

@@ -10,6 +10,7 @@ mod answer_question;
 mod answer_secret;
 mod any_order;
 mod ask_for_secret;
+mod authors;
 mod cancel_message;
 mod change_harness;
 mod change_repository;

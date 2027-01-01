@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
+use huxflux_access::Person;
 use huxflux_kernel::{
     AgentId, ConnectionId, EntryId, Error, FetchId, FileHash, MachineId, ProjectId, RepositoryId, RequestId,
     Result, TurnId, WorkspaceId,
 };
 use huxflux_profiles::Access;
-use huxflux_protocol::{Attachment, Failure};
+use huxflux_protocol::{Attachment, Author, Failure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -168,6 +169,9 @@ pub struct NewMessage {
     /// Sending again with the same key does nothing. Over HTTP, `Idempotency-Key` does this for every command.
     #[serde(skip)]
     pub key: Option<String>,
+    /// Who wrote it, if an outside agent passes on the words of someone other than the user.
+    #[serde(skip)]
+    pub guest: Option<Person>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, ToSchema)]
@@ -214,10 +218,7 @@ impl MessageState {
 pub struct Message {
     pub id: EntryId,
     pub agent: AgentId,
-    /// Missing when it is from the user, or from the hub itself.
-    pub author: Option<AgentId>,
-    /// The outside agent that wrote it. These are not the user's own words.
-    pub connection: Option<ConnectionId>,
+    pub author: Author,
     /// Set when the hub wrote this, to pass on your answer to that request. These are not the user's own words.
     pub approval: Option<RequestId>,
     /// Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request.
@@ -235,8 +236,8 @@ pub struct Message {
 
 impl Message {
     /// These are the user's own words.
-    pub(crate) fn is_from_user(&self) -> bool {
-        self.author.is_none() && self.connection.is_none() && self.approval.is_none() && self.about.is_none()
+    pub(crate) const fn is_from_user(&self) -> bool {
+        self.author.is_user()
     }
 }
 

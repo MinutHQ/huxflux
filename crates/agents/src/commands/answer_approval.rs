@@ -1,5 +1,6 @@
 use huxflux_kernel::{EntryId, RequestId, Result};
 use huxflux_policy::{Answer, Caller, answer_request};
+use huxflux_protocol::Author;
 use huxflux_sandboxes::note_user;
 use huxflux_store::Tx;
 
@@ -24,8 +25,7 @@ pub fn answer_approval(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: A
     let message = Message {
         id: EntryId::generate(),
         agent: agent.id,
-        author: None,
-        connection: None,
+        author: Author::Huxflux {},
         approval: Some(id),
         about: None,
         text,

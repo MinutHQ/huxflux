@@ -1,6 +1,7 @@
 //! Public message types. No logic and no I/O, so any client could be generated from this crate.
 
 mod ability;
+mod author;
 mod credentials;
 mod event;
 mod host;
@@ -23,6 +24,7 @@ mod runner_usage;
 mod runner_work;
 
 pub use ability::Ability;
+pub use author::{Author, BotAuthor};
 pub use credentials::{
     CredentialHeader, FORGET_CREDENTIAL, ForgetCredential, NO_SECRET, ReadableSecret, UsedCredential,
 };

@@ -242,20 +242,21 @@ pub(crate) fn set_stop_command(connection: &Connection, turn: TurnId, command: C
 pub(crate) fn add_message(connection: &Connection, message: &Message, key: Option<&str>) -> Result<()> {
     connection.execute(
         "INSERT INTO agents_messages (id, agent, author, approval, about, text, files, send_key, sent_at_ms, connection,
-             is_command)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+             is_command, sender)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             message.id.to_string(),
             message.agent.to_string(),
-            message.author.map(|id| id.to_string()),
+            message.author.worker().map(|id| id.to_string()),
             message.approval.map(|id| id.to_string()),
             message.about,
             message.text,
             serde_json::to_string(&message.files)?,
             key,
             message.sent_at_ms,
-            message.connection.map(|id| id.to_string()),
+            message.author.bot().map(|bot| bot.id.to_string()),
             message.command,
+            serde_json::to_string(&message.author)?,
         ],
     )?;
     Ok(())
@@ -290,8 +291,8 @@ pub(crate) fn waiting_messages(connection: &Connection, agent: AgentId) -> Resul
 }
 
 pub(crate) fn user_message(connection: &Connection, agent: AgentId, words: &str) -> Result<Option<Message>> {
-    let sql = "SELECT * FROM agents_messages WHERE agent = ?1 AND instr(text, ?2) > 0 AND author IS NULL
-               AND approval IS NULL AND about IS NULL AND connection IS NULL AND state = 'delivered'
+    let sql = "SELECT * FROM agents_messages WHERE agent = ?1 AND instr(text, ?2) > 0
+               AND sender ->> '$.kind' = 'user' AND author IS NULL AND approval IS NULL AND about IS NULL AND connection IS NULL AND state = 'delivered'
                AND turn NOT IN (SELECT id FROM agents_turns WHERE agent = ?1 AND (hidden = 1 OR copied = 1))
                ORDER BY position DESC LIMIT 1";
     one(connection, sql, [&agent.to_string(), words], message_row)

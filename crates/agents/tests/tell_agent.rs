@@ -2,7 +2,7 @@ use crate::support::{end, hub, load, next_start, ready_agent, start, working_age
 use huxflux_agents::{tell_agent, transcript, waiting_messages};
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
-use huxflux_protocol::Outcome;
+use huxflux_protocol::{Author, Outcome};
 use huxflux_testkit::Hub;
 use huxflux_workspaces::remove_workspace;
 use serde_json::json;
@@ -18,13 +18,16 @@ async fn news_waits_for_the_turn_and_is_not_from_the_user() {
     assert!(tell(&hub, agent, "news").await);
     assert_eq!(runner.pending().await, []);
     let waiting = hub.read(move |connection| waiting_messages(connection, agent)).await;
-    assert_eq!((waiting[0].author, waiting[0].about.as_deref()), (None, Some("thing:1")));
+    assert_eq!(
+        (waiting[0].author.clone(), waiting[0].about.as_deref()),
+        (Author::Huxflux {}, Some("thing:1"))
+    );
 
     end(&mut runner, turn, Outcome::Finished).await;
     start(&mut runner, "news").await;
     let entries = hub.read(move |connection| transcript(connection, agent, None, 1)).await;
-    let content = json!({ "text": "news", "files": [], "author": null, "approval": null, "about": "thing:1",
-            "connection": null, "command": false });
+    let content = json!({ "text": "news", "files": [], "author": { "kind": "huxflux" }, "approval": null, "about": "thing:1",
+            "command": false });
     assert_eq!(entries[0].content, content);
 }
 

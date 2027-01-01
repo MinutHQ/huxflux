@@ -31,9 +31,10 @@
       "content": {
         "about": null,
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "user"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "Delete the demo data, we don't need it any more."
       },

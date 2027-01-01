@@ -1,4 +1,5 @@
 use huxflux_kernel::{AgentId, EntryId, Result, TurnId};
+use huxflux_protocol::Author;
 use rusqlite::{Connection, params};
 
 use crate::{agents_earlier::EarlierMessage, agents_model::AgentRecord, agents_rows::id, agents_store::one};
@@ -29,8 +30,9 @@ pub(crate) fn add_message(
     message: EntryId,
     earlier: &EarlierMessage,
 ) -> Result<()> {
-    let sql = "INSERT INTO agents_messages (id, agent, about, text, state, sent_at_ms, turn)
-               VALUES (?1, ?2, ?3, ?4, 'delivered', ?5, ?6)";
+    let sql = "INSERT INTO agents_messages (id, agent, about, text, state, sent_at_ms, turn, sender)
+               VALUES (?1, ?2, ?3, ?4, 'delivered', ?5, ?6, ?7)";
+    let author = if earlier.sender.is_some() { Author::Huxflux {} } else { Author::User {} };
     connection.prepare_cached(sql)?.execute(params![
         message.to_string(),
         agent.to_string(),
@@ -38,6 +40,7 @@ pub(crate) fn add_message(
         earlier.text,
         earlier.sent_at_ms,
         turn.to_string(),
+        serde_json::to_string(&author)?,
     ])?;
     Ok(())
 }

@@ -78,8 +78,8 @@ const ENTRY: &str =
             json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))
          FROM agents_entry_text t WHERE t.entry = e.id HAVING count(*) > 0),
         e.content,
-        json_object('text', m.text, 'files', json(m.files), 'author', m.author,
-            'approval', m.approval, 'about', m.about, 'connection', m.connection,
+        json_object('text', m.text, 'files', json(m.files), 'author',
+            json(coalesce(m.sender, json_object('kind', 'huxflux'))), 'approval', m.approval, 'about', m.about,
             'command', json(iif(m.is_command, 'true', 'false')))
     ) AS content
     FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id";

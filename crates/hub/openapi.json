@@ -3221,6 +3221,92 @@
         }
       }
     },
+    "/v1/connections/{id}/mute": {
+      "put": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Mute an outside agent, or let it write again.",
+        "description": "A muted one can't write. Work that it started goes on.",
+        "operationId": "mute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConnectionId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Mute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/connections/{id}/writers": {
+      "put": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Choose whose words a bot may bring here.",
+        "description": "It counts at once. Show the user first what this bot may do, because these people can then do it too.",
+        "operationId": "choose_writers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConnectionId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Writers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/credentials": {
       "get": {
         "tags": [
@@ -11250,6 +11336,110 @@
           "repository"
         ]
       },
+      "Author": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "user"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Another worker, such as the leader of its project.",
+            "required": [
+              "agent",
+              "kind"
+            ],
+            "properties": {
+              "agent": {
+                "$ref": "#/components/schemas/AgentId"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "worker"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Huxflux itself, to pass on news or an answer.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "huxflux"
+                ]
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BotAuthor",
+                "description": "An agent of another system. Always show that it is a bot, and its `system`."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "bot"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "An agent of another system. Always show that it is a bot, and its `system`."
+          },
+          {
+            "type": "object",
+            "description": "A person without an account here, who writes through a bot. Show this as \"Kim, through Helper\".",
+            "required": [
+              "id",
+              "name",
+              "through",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Their ID in the system of the bot, because names can be the same."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "guest"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "through": {
+                "$ref": "#/components/schemas/BotAuthor"
+              }
+            }
+          }
+        ],
+        "description": "Only `user` has the user's own words."
+      },
       "Binary": {
         "type": "string",
         "format": "binary"
@@ -11272,6 +11462,77 @@
           "waits_for": {
             "$ref": "#/components/schemas/Unblocker",
             "description": "Who can let it go on."
+          }
+        }
+      },
+      "Bot": {
+        "type": "object",
+        "description": "What an outside agent has that came with a link.",
+        "required": [
+          "link",
+          "system",
+          "description",
+          "writers"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/LinkId"
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FileHash",
+                "description": "Load it from `/v1/files/{hash}`. The hub has fetched it once and keeps it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "system": {
+            "type": "string",
+            "description": "The name of the system where it lives. Always show it with the bot."
+          },
+          "writers": {
+            "$ref": "#/components/schemas/Writers"
+          }
+        }
+      },
+      "BotAuthor": {
+        "type": "object",
+        "description": "As it was when it wrote.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ConnectionId",
+            "description": "Names can be the same, and this can't."
+          },
+          "name": {
+            "type": "string"
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FileHash",
+                "description": "Load it from `/v1/files/{hash}`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "system": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it lives. Missing if the user only gave it a key."
           }
         }
       },
@@ -14571,6 +14832,12 @@
             "$ref": "#/components/schemas/ImportChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/LinkAddedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/LinkRemovedEvent"
+          },
+          {
             "$ref": "#/components/schemas/MachineAccessChangedEvent"
           },
           {
@@ -14885,6 +15152,8 @@
             "grant.recorded": "#/components/schemas/GrantRecordedEvent",
             "grant.revoked": "#/components/schemas/GrantRevokedEvent",
             "import.changed": "#/components/schemas/ImportChangedEvent",
+            "link.added": "#/components/schemas/LinkAddedEvent",
+            "link.removed": "#/components/schemas/LinkRemovedEvent",
             "machine.access_changed": "#/components/schemas/MachineAccessChangedEvent",
             "machine.asleep": "#/components/schemas/MachineAsleepEvent",
             "machine.command_queued": "#/components/schemas/MachineCommandQueuedEvent",
@@ -15221,6 +15490,30 @@
           }
         }
       },
+      "LinkAddedEvent": {
+        "type": "object",
+        "description": "The user has linked another system.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SystemLink",
+            "description": "The user has linked another system."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "link.added"
+            ]
+          }
+        }
+      },
+      "LinkId": {
+        "type": "string",
+        "pattern": "^lnk_[0-9a-f]{32}$"
+      },
       "LinkKind": {
         "type": "string",
         "description": "Where it leads, so that apps can choose an icon.",
@@ -15230,6 +15523,26 @@
           "github",
           "other"
         ]
+      },
+      "LinkRemovedEvent": {
+        "type": "object",
+        "description": "This system isn't linked any more, and its bots may not connect.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "This system isn't linked any more, and its bots may not connect."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "link.removed"
+            ]
+          }
+        }
       },
       "ListedProcess": {
         "allOf": [
@@ -15822,6 +16135,7 @@
         "required": [
           "id",
           "agent",
+          "author",
           "text",
           "command",
           "files",
@@ -15851,30 +16165,11 @@
             ]
           },
           "author": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/AgentId",
-                "description": "Missing when it is from the user, or from the hub itself."
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/Author"
           },
           "command": {
             "type": "boolean",
             "description": "The text runs a command of the harness, such as `/review`."
-          },
-          "connection": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ConnectionId",
-                "description": "The outside agent that wrote it. These are not the user's own words."
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "files": {
             "type": "array",
@@ -16204,6 +16499,28 @@
         "properties": {
           "repository": {
             "$ref": "#/components/schemas/RepositoryId"
+          }
+        }
+      },
+      "Mute": {
+        "type": "object",
+        "required": [
+          "muted"
+        ],
+        "properties": {
+          "chat": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId",
+                "description": "Only in this chat. Without one, everywhere."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "muted": {
+            "type": "boolean"
           }
         }
       },
@@ -18096,16 +18413,40 @@
         "required": [
           "id",
           "name",
+          "muted",
+          "muted_in",
           "rights",
           "created_at_ms"
         ],
         "properties": {
+          "bot": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Bot",
+                "description": "What it has if it came with a link. Missing if the user gave it a key themselves."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at_ms": {
             "type": "integer",
             "format": "int64"
           },
           "id": {
             "$ref": "#/components/schemas/ConnectionId"
+          },
+          "muted": {
+            "type": "boolean",
+            "description": "It can't write anywhere. Work that it started goes on."
+          },
+          "muted_in": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentId"
+            },
+            "description": "The chats where it can't write."
           },
           "name": {
             "type": "string"
@@ -18133,6 +18474,23 @@
             "format": "int64"
           },
           "serial": {
+            "type": "string"
+          }
+        }
+      },
+      "OutsidePerson": {
+        "type": "object",
+        "description": "Someone in another system, as that system names them. They have no account here.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names can be the same, and this can't."
+          },
+          "name": {
             "type": "string"
           }
         }
@@ -23028,6 +23386,7 @@
         "required": [
           "text",
           "files",
+          "author",
           "command"
         ],
         "properties": {
@@ -23050,30 +23409,11 @@
             ]
           },
           "author": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/AgentId",
-                "description": "The agent that wrote it. Without this and the next three, it is from the user."
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/Author"
           },
           "command": {
             "type": "boolean",
             "description": "It was a command of the harness."
-          },
-          "connection": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ConnectionId",
-                "description": "The outside agent that wrote it."
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "files": {
             "type": "array",
@@ -25847,6 +26187,7 @@
               "required": [
                 "id",
                 "agent",
+                "author",
                 "text",
                 "command",
                 "files",
@@ -25876,30 +26217,11 @@
                   ]
                 },
                 "author": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/AgentId",
-                      "description": "Missing when it is from the user, or from the hub itself."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/Author"
                 },
                 "command": {
                   "type": "boolean",
                   "description": "The text runs a command of the harness, such as `/review`."
-                },
-                "connection": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/ConnectionId",
-                      "description": "The outside agent that wrote it. These are not the user's own words."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
                 },
                 "files": {
                   "type": "array",
@@ -26133,16 +26455,40 @@
               "required": [
                 "id",
                 "name",
+                "muted",
+                "muted_in",
                 "rights",
                 "created_at_ms"
               ],
               "properties": {
+                "bot": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Bot",
+                      "description": "What it has if it came with a link. Missing if the user gave it a key themselves."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "created_at_ms": {
                   "type": "integer",
                   "format": "int64"
                 },
                 "id": {
                   "$ref": "#/components/schemas/ConnectionId"
+                },
+                "muted": {
+                  "type": "boolean",
+                  "description": "It can't write anywhere. Work that it started goes on."
+                },
+                "muted_in": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentId"
+                  },
+                  "description": "The chats where it can't write."
                 },
                 "name": {
                   "type": "string"
@@ -27611,6 +27957,33 @@
             "propertyNames": {
               "type": "string"
             }
+          }
+        }
+      },
+      "SystemLink": {
+        "type": "object",
+        "description": "Another system that the user has signed in to.",
+        "required": [
+          "id",
+          "system",
+          "person",
+          "created_at_ms"
+        ],
+        "properties": {
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/LinkId"
+          },
+          "person": {
+            "$ref": "#/components/schemas/OutsidePerson",
+            "description": "Who the user is there."
+          },
+          "system": {
+            "type": "string",
+            "description": "Its name."
           }
         }
       },
@@ -29569,6 +29942,69 @@
           "removing",
           "removed"
         ]
+      },
+      "Writers": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Only the user.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "me"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "These as well.",
+            "required": [
+              "people",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "people"
+                ]
+              },
+              "people": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OutsidePerson"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Everyone whom its own system lets use it, also people added later. They can have workers run code on the user's\nmachines, use up the user's subscription and read what workers answer. Tell the user before they choose this.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "except": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OutsidePerson"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "everyone"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Whose words a bot may bring here. Everyone but the user stays a guest: they can't approve anything, change settings\nor invite others."
       }
     },
     "securitySchemes": {

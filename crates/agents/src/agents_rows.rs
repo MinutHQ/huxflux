@@ -3,7 +3,7 @@
 use std::str::FromStr;
 
 use huxflux_kernel::AgentId;
-use huxflux_protocol::Failure;
+use huxflux_protocol::{Author, Failure};
 use rusqlite::{Row, types::Type};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -93,8 +93,7 @@ pub(crate) fn message_row(row: &Row<'_>) -> rusqlite::Result<Message> {
     Ok(Message {
         id: id(row, "id")?,
         agent: id(row, "agent")?,
-        author: optional_id(row, "author")?,
-        connection: optional_id(row, "connection")?,
+        author: parsed(row, "sender")?.unwrap_or(Author::Huxflux {}),
         approval: optional_id(row, "approval")?,
         about: row.get("about")?,
         text: row.get("text")?,

@@ -84,7 +84,15 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - `Caller::Outside` starts workers within the [rights](../access) of its connection, and reaches only those that it started itself.
 - **An agent keeps the connection that it was started for, and passes it on to those that it starts.** So a leader can't use a machine, a harness or a repository that the outside agent wasn't given. Workers and tokens of all of them count together.
 - When the tokens are used up, no turn starts, whoever asks. The user can give more.
-- Its messages say who wrote them, to the agent too. `user_message` never finds them, so they can't be the reason for a permission.
+- `user_message` never finds its messages, so they can't be the reason for a permission.
+- One that the user has muted, in a chat or everywhere, can't write, answer or start anything there. Its work goes on.
+
+### Who wrote a message
+
+- **Each message has an `author`:** `user`, `worker`, `huxflux`, `bot` or `guest`. The hub sets it from the key that was used, and never from what a message says. A bot has its name, system and picture with it, as they were when it wrote.
+- **The agent is told in one short line before the text:** `[Helper, a bot in Northwind, not the user]`. It is part of the new message, so what the agent read before stays the same and its prompt cache keeps working.
+- **Every line of a bot or guest starts with `>`,** in a new message and in a handover. So no line in it can look like the start of a message of the user or of Huxflux. Apps get the text as it was written.
+- An author that this hub can't read counts as Huxflux, and never as the user.
 - It answers the forms of its own workers. It allows something only if the user passed that on, and only once at a time.
 
 ## Conversations from an earlier version

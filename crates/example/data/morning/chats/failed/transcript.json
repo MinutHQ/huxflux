@@ -68,9 +68,10 @@
       "content": {
         "about": null,
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "user"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "The app crashes when the battery is below 5 %. Find out why."
       },

@@ -16,9 +16,10 @@
       "content": {
         "about": "pull:pul_0000000000000000000000000000009b",
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "huxflux"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "News about pull request #42 \"Move the account settings to their own page\" (settings/account): https://code.example/lantern/lantern-app/pull/42\n- kim approved it: https://code.example/lantern/lantern-app/pull/42#kim\n  > Nice and small."
       },
@@ -146,9 +147,10 @@
       "content": {
         "about": null,
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "user"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "Split the settings page into three pull requests."
       },

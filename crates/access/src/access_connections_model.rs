@@ -2,11 +2,13 @@
 
 use std::collections::BTreeSet;
 
-use huxflux_kernel::{ConnectionId, Error, MachineId, RepositoryId, Result};
+use huxflux_kernel::{AgentId, ConnectionId, Error, MachineId, RepositoryId, Result};
 use huxflux_profiles::Access;
 use serde::{Deserialize, Serialize};
 use url::Url;
 use utoipa::ToSchema;
+
+use crate::access_bots_model::Bot;
 
 const MOST_CALLBACKS: usize = 20;
 
@@ -41,6 +43,12 @@ pub struct Rights {
 pub struct OutsideAgent {
     pub id: ConnectionId,
     pub name: String,
+    /// What it has if it came with a link. Missing if the user gave it a key themselves.
+    pub bot: Option<Bot>,
+    /// It can't write anywhere. Work that it started goes on.
+    pub muted: bool,
+    /// The chats where it can't write.
+    pub muted_in: Vec<AgentId>,
     pub rights: Rights,
     pub created_at_ms: i64,
 }

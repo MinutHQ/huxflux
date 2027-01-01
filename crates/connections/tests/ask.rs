@@ -18,7 +18,7 @@ async fn a_worker_does_the_work_and_its_last_words_are_the_result() {
     world.prepare().await;
     let start = world.started().await;
     let said = format!("{start:?}");
-    assert!(said.contains("Fix the export") && said.contains("isn't the user"), "{said}");
+    assert!(said.contains("Fix the export") && said.contains("a bot, not the user"), "{said}");
     assert_eq!(world.load(id).await.told.waits_for, None);
     world.finish(start.turn, "It works again.").await;
     let done = world.load(id).await;
@@ -29,7 +29,7 @@ async fn a_worker_does_the_work_and_its_last_words_are_the_result() {
     assert_eq!((known.name.as_str(), known.connection), ("helper", Some(me)));
     let first = world.hub.read(move |connection| transcript(connection, worker, None, 10)).await;
     let message = first.iter().find(|entry| entry.kind == "message").unwrap();
-    assert_eq!(message.content["connection"], serde_json::json!(me), "the history says who wrote it");
+    assert_eq!(message.content["author"]["id"], serde_json::json!(me), "the history says who wrote it");
 }
 
 #[tokio::test]

@@ -69,9 +69,10 @@
       "content": {
         "about": "project:prj_00000000000000000000000000000058",
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "huxflux"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?"
       },
@@ -244,9 +245,10 @@
       "content": {
         "about": "project:prj_00000000000000000000000000000058",
         "approval": null,
-        "author": null,
+        "author": {
+          "kind": "huxflux"
+        },
         "command": false,
-        "connection": null,
         "files": [],
         "text": "You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running."
       },

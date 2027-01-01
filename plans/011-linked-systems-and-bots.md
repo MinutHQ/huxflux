@@ -1,6 +1,6 @@
 # Linked systems and bots in chats
 
-Another agent system can have many people with roles, and bots that work for them, such as one that looks after a person's email and tasks. Its user also uses Huxflux. **Agreed in outline, not built.** Today, such a system can give work to a hub over MCP and A2A with a key. It shows up under the name of the key.
+Another agent system can have many people with roles, and bots that work for them, such as one that looks after a person's email and tasks. Its user also uses Huxflux. **Agreed. Being built, see [Built so far](#built-so-far).** Without a link, such a system can give work to a hub over MCP and A2A with a key. It shows up under the name of the key.
 
 ## Linking a person
 
@@ -77,3 +77,8 @@ A bot can be shared in its own system. The user decides for each bot whose words
 4. Linking by signing in.
 
 The extension for the sender and tags is written down like Common Artifacts, so any agent system can use it.
+
+## Built so far
+
+- **Authors.** Every message says who wrote it: the user, a worker, Huxflux, a bot with its system, or a guest through a bot. Workers are told too, in one short line of the new message, so nothing earlier changes and the prompt cache keeps working. Every line of a bot is quoted, and its name can't be "you" or "Huxflux".
+- **Bots as connections.** Each bot of a link has its own key and rights, so a key proves which bot writes. The user chooses who may write through it, and can mute it in one chat or everywhere.

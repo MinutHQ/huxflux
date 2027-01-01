@@ -16,7 +16,7 @@ data: {"at_ms":1772442420000,"data":{"attention":[],"checks":"running","host":"c
 
 id: 157
 event: message.sent
-data: {"at_ms":1772442420000,"data":{"about":"pull:pul_00000000000000000000000000000026","agent":"agt_00000000000000000000000000000005","approval":null,"author":null,"command":false,"connection":null,"files":[],"id":"ent_00000000000000000000000000000034","sent_at_ms":1772442420000,"state":"waiting","text":"News about pull request #41 \"Add a dark mode\" (huxflux/dark-mode): https://code.example/lantern/lantern-app/pull/41\n- Check \"test\" failed on 00000000","turn":null},"seq":157,"topic":"agent:agt_00000000000000000000000000000005","type":"message.sent"}
+data: {"at_ms":1772442420000,"data":{"about":"pull:pul_00000000000000000000000000000026","agent":"agt_00000000000000000000000000000005","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"id":"ent_00000000000000000000000000000034","sent_at_ms":1772442420000,"state":"waiting","text":"News about pull request #41 \"Add a dark mode\" (huxflux/dark-mode): https://code.example/lantern/lantern-app/pull/41\n- Check \"test\" failed on 00000000","turn":null},"seq":157,"topic":"agent:agt_00000000000000000000000000000005","type":"message.sent"}
 
 id: 158
 event: turn.changed
@@ -36,7 +36,7 @@ data: {"at_ms":1772442420000,"data":{"attention":["checks_failing"],"checks":"fa
 
 id: 162
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"about":"pull:pul_00000000000000000000000000000026","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"News about pull request #41 \"Add a dark mode\" (huxflux/dark-mode): https://code.example/lantern/lantern-app/pull/41\n- Check \"test\" failed on 00000000"},"id":"ent_00000000000000000000000000000034","kind":"message","position":48,"seq":162,"turn":"trn_00000000000000000000000000000035"},"seq":162,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"about":"pull:pul_00000000000000000000000000000026","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"text":"News about pull request #41 \"Add a dark mode\" (huxflux/dark-mode): https://code.example/lantern/lantern-app/pull/41\n- Check \"test\" failed on 00000000"},"id":"ent_00000000000000000000000000000034","kind":"message","position":48,"seq":162,"turn":"trn_00000000000000000000000000000035"},"seq":162,"topic":"agent:agt_00000000000000000000000000000005","type":"entry.added"}
 
 id: 163
 event: message.changed
@@ -108,7 +108,7 @@ data: {"at_ms":1772442420000,"data":{"delayed":null,"failure":null,"files":[{"ki
 
 id: 180
 event: message.sent
-data: {"actor":"user","at_ms":1772442420000,"data":{"about":null,"agent":"agt_00000000000000000000000000000027","approval":null,"author":null,"command":false,"connection":null,"files":[],"id":"ent_0000000000000000000000000000003d","sent_at_ms":1772442420000,"state":"waiting","text":"Try again, it also happens on the tablet.","turn":null},"seq":180,"topic":"agent:agt_00000000000000000000000000000027","type":"message.sent"}
+data: {"actor":"user","at_ms":1772442420000,"data":{"about":null,"agent":"agt_00000000000000000000000000000027","approval":null,"author":{"kind":"user"},"command":false,"files":[],"id":"ent_0000000000000000000000000000003d","sent_at_ms":1772442420000,"state":"waiting","text":"Try again, it also happens on the tablet.","turn":null},"seq":180,"topic":"agent:agt_00000000000000000000000000000027","type":"message.sent"}
 
 id: 181
 event: turn.changed
@@ -128,7 +128,7 @@ data: {"at_ms":1772442420000,"data":{"added":[],"count":1,"removed":["trn_000000
 
 id: 185
 event: entry.added
-data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Try again, it also happens on the tablet."},"id":"ent_0000000000000000000000000000003d","kind":"message","position":59,"seq":185,"turn":"trn_0000000000000000000000000000003e"},"seq":185,"topic":"agent:agt_00000000000000000000000000000027","type":"entry.added"}
+data: {"at_ms":1772442420000,"data":{"at_ms":1772442420000,"content":{"about":null,"approval":null,"author":{"kind":"user"},"command":false,"files":[],"text":"Try again, it also happens on the tablet."},"id":"ent_0000000000000000000000000000003d","kind":"message","position":59,"seq":185,"turn":"trn_0000000000000000000000000000003e"},"seq":185,"topic":"agent:agt_00000000000000000000000000000027","type":"entry.added"}
 
 id: 186
 event: message.changed
@@ -168,7 +168,7 @@ data: {"actor":"user","at_ms":1772442540000,"data":{"connection":null,"copy_of":
 
 id: 195
 event: message.sent
-data: {"actor":"user","at_ms":1772442540000,"data":{"about":null,"agent":"agt_00000000000000000000000000000042","approval":null,"author":null,"command":false,"connection":null,"files":[],"id":"ent_00000000000000000000000000000045","sent_at_ms":1772442540000,"state":"waiting","text":"Translate the welcome screen to Japanese and Arabic.","turn":null},"seq":195,"topic":"agent:agt_00000000000000000000000000000042","type":"message.sent"}
+data: {"actor":"user","at_ms":1772442540000,"data":{"about":null,"agent":"agt_00000000000000000000000000000042","approval":null,"author":{"kind":"user"},"command":false,"files":[],"id":"ent_00000000000000000000000000000045","sent_at_ms":1772442540000,"state":"waiting","text":"Translate the welcome screen to Japanese and Arabic.","turn":null},"seq":195,"topic":"agent:agt_00000000000000000000000000000042","type":"message.sent"}
 
 id: 196
 event: turn.changed
@@ -192,7 +192,7 @@ data: {"at_ms":1772442540000,"data":{},"seq":200,"topic":"agent:agt_000000000000
 
 id: 201
 event: entry.added
-data: {"at_ms":1772442540000,"data":{"at_ms":1772442540000,"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Translate the welcome screen to Japanese and Arabic."},"id":"ent_00000000000000000000000000000045","kind":"message","position":63,"seq":201,"turn":"trn_00000000000000000000000000000046"},"seq":201,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
+data: {"at_ms":1772442540000,"data":{"at_ms":1772442540000,"content":{"about":null,"approval":null,"author":{"kind":"user"},"command":false,"files":[],"text":"Translate the welcome screen to Japanese and Arabic."},"id":"ent_00000000000000000000000000000045","kind":"message","position":63,"seq":201,"turn":"trn_00000000000000000000000000000046"},"seq":201,"topic":"agent:agt_00000000000000000000000000000042","type":"entry.added"}
 
 id: 202
 event: message.changed
@@ -280,7 +280,7 @@ data: {"actor":"user","at_ms":1772442600000,"data":{"connection":null,"copy_of":
 
 id: 223
 event: message.sent
-data: {"actor":"user","at_ms":1772442600000,"data":{"about":null,"agent":"agt_0000000000000000000000000000004e","approval":null,"author":null,"command":false,"connection":null,"files":[],"id":"ent_00000000000000000000000000000051","sent_at_ms":1772442600000,"state":"waiting","text":"Delete accounts that nobody has used for two years.","turn":null},"seq":223,"topic":"agent:agt_0000000000000000000000000000004e","type":"message.sent"}
+data: {"actor":"user","at_ms":1772442600000,"data":{"about":null,"agent":"agt_0000000000000000000000000000004e","approval":null,"author":{"kind":"user"},"command":false,"files":[],"id":"ent_00000000000000000000000000000051","sent_at_ms":1772442600000,"state":"waiting","text":"Delete accounts that nobody has used for two years.","turn":null},"seq":223,"topic":"agent:agt_0000000000000000000000000000004e","type":"message.sent"}
 
 id: 224
 event: turn.changed
@@ -304,7 +304,7 @@ data: {"at_ms":1772442600000,"data":{},"seq":228,"topic":"agent:agt_000000000000
 
 id: 229
 event: entry.added
-data: {"at_ms":1772442600000,"data":{"at_ms":1772442600000,"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Delete accounts that nobody has used for two years."},"id":"ent_00000000000000000000000000000051","kind":"message","position":69,"seq":229,"turn":"trn_00000000000000000000000000000052"},"seq":229,"topic":"agent:agt_0000000000000000000000000000004e","type":"entry.added"}
+data: {"at_ms":1772442600000,"data":{"at_ms":1772442600000,"content":{"about":null,"approval":null,"author":{"kind":"user"},"command":false,"files":[],"text":"Delete accounts that nobody has used for two years."},"id":"ent_00000000000000000000000000000051","kind":"message","position":69,"seq":229,"turn":"trn_00000000000000000000000000000052"},"seq":229,"topic":"agent:agt_0000000000000000000000000000004e","type":"entry.added"}
 
 id: 230
 event: message.changed
@@ -388,7 +388,7 @@ data: {"actor":"user","at_ms":1772442780000,"data":{"has_proposal":false,"id":"p
 
 id: 250
 event: message.sent
-data: {"at_ms":1772442780000,"data":{"about":"project:prj_00000000000000000000000000000058","agent":"agt_00000000000000000000000000000059","approval":null,"author":null,"command":false,"connection":null,"files":[],"id":"ent_0000000000000000000000000000005c","sent_at_ms":1772442780000,"state":"waiting","text":"You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running.","turn":null},"seq":250,"topic":"agent:agt_00000000000000000000000000000059","type":"message.sent"}
+data: {"at_ms":1772442780000,"data":{"about":"project:prj_00000000000000000000000000000058","agent":"agt_00000000000000000000000000000059","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"id":"ent_0000000000000000000000000000005c","sent_at_ms":1772442780000,"state":"waiting","text":"You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running.","turn":null},"seq":250,"topic":"agent:agt_00000000000000000000000000000059","type":"message.sent"}
 
 id: 251
 event: turn.changed
@@ -412,7 +412,7 @@ data: {"at_ms":1772442780000,"data":{},"seq":255,"topic":"agent:agt_000000000000
 
 id: 256
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"project:prj_00000000000000000000000000000058","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running."},"id":"ent_0000000000000000000000000000005c","kind":"message","position":73,"seq":256,"turn":"trn_0000000000000000000000000000005d"},"seq":256,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"project:prj_00000000000000000000000000000058","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"text":"You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running."},"id":"ent_0000000000000000000000000000005c","kind":"message","position":73,"seq":256,"turn":"trn_0000000000000000000000000000005d"},"seq":256,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 257
 event: message.changed
@@ -488,7 +488,7 @@ data: {"actor":"agt_00000000000000000000000000000059","at_ms":1772442780000,"dat
 
 id: 275
 event: message.sent
-data: {"at_ms":1772442780000,"data":{"about":"task:tsk_00000000000000000000000000000061","agent":"agt_00000000000000000000000000000067","approval":null,"author":null,"command":false,"connection":null,"files":[],"id":"ent_0000000000000000000000000000006a","sent_at_ms":1772442780000,"state":"waiting","text":"Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`.","turn":null},"seq":275,"topic":"agent:agt_00000000000000000000000000000067","type":"message.sent"}
+data: {"at_ms":1772442780000,"data":{"about":"task:tsk_00000000000000000000000000000061","agent":"agt_00000000000000000000000000000067","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"id":"ent_0000000000000000000000000000006a","sent_at_ms":1772442780000,"state":"waiting","text":"Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`.","turn":null},"seq":275,"topic":"agent:agt_00000000000000000000000000000067","type":"message.sent"}
 
 id: 276
 event: turn.changed
@@ -512,7 +512,7 @@ data: {"at_ms":1772442780000,"data":{},"seq":280,"topic":"agent:agt_000000000000
 
 id: 281
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"task:tsk_00000000000000000000000000000061","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_0000000000000000000000000000006a","kind":"message","position":82,"seq":281,"turn":"trn_0000000000000000000000000000006b"},"seq":281,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"task:tsk_00000000000000000000000000000061","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"text":"Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_0000000000000000000000000000006a","kind":"message","position":82,"seq":281,"turn":"trn_0000000000000000000000000000006b"},"seq":281,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
 
 id: 282
 event: message.changed
@@ -548,7 +548,7 @@ data: {"actor":"agt_00000000000000000000000000000059","at_ms":1772442780000,"dat
 
 id: 290
 event: message.sent
-data: {"at_ms":1772442780000,"data":{"about":"task:tsk_00000000000000000000000000000063","agent":"agt_0000000000000000000000000000006e","approval":null,"author":null,"command":false,"connection":null,"files":[],"id":"ent_00000000000000000000000000000071","sent_at_ms":1772442780000,"state":"waiting","text":"Update saved maps at night\n\nOnly with Wi-Fi and while charging.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`.","turn":null},"seq":290,"topic":"agent:agt_0000000000000000000000000000006e","type":"message.sent"}
+data: {"at_ms":1772442780000,"data":{"about":"task:tsk_00000000000000000000000000000063","agent":"agt_0000000000000000000000000000006e","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"id":"ent_00000000000000000000000000000071","sent_at_ms":1772442780000,"state":"waiting","text":"Update saved maps at night\n\nOnly with Wi-Fi and while charging.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`.","turn":null},"seq":290,"topic":"agent:agt_0000000000000000000000000000006e","type":"message.sent"}
 
 id: 291
 event: turn.changed
@@ -572,7 +572,7 @@ data: {"at_ms":1772442780000,"data":{},"seq":295,"topic":"agent:agt_000000000000
 
 id: 296
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"task:tsk_00000000000000000000000000000063","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Update saved maps at night\n\nOnly with Wi-Fi and while charging.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_00000000000000000000000000000071","kind":"message","position":85,"seq":296,"turn":"trn_00000000000000000000000000000072"},"seq":296,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"task:tsk_00000000000000000000000000000063","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"text":"Update saved maps at night\n\nOnly with Wi-Fi and while charging.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_00000000000000000000000000000071","kind":"message","position":85,"seq":296,"turn":"trn_00000000000000000000000000000072"},"seq":296,"topic":"agent:agt_0000000000000000000000000000006e","type":"entry.added"}
 
 id: 297
 event: message.changed
@@ -696,7 +696,7 @@ data: {"actor":"agt_0000000000000000000000000000006e","at_ms":1772443260000,"dat
 
 id: 327
 event: message.sent
-data: {"at_ms":1772443260000,"data":{"about":"project:prj_00000000000000000000000000000058","agent":"agt_00000000000000000000000000000059","approval":null,"author":null,"command":false,"connection":null,"files":[],"id":"ent_0000000000000000000000000000007e","sent_at_ms":1772443260000,"state":"waiting","text":"#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?","turn":null},"seq":327,"topic":"agent:agt_00000000000000000000000000000059","type":"message.sent"}
+data: {"at_ms":1772443260000,"data":{"about":"project:prj_00000000000000000000000000000058","agent":"agt_00000000000000000000000000000059","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"id":"ent_0000000000000000000000000000007e","sent_at_ms":1772443260000,"state":"waiting","text":"#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?","turn":null},"seq":327,"topic":"agent:agt_00000000000000000000000000000059","type":"message.sent"}
 
 id: 328
 event: turn.changed
@@ -712,7 +712,7 @@ data: {"at_ms":1772443260000,"data":{"failure":null,"id":"trn_000000000000000000
 
 id: 331
 event: entry.added
-data: {"at_ms":1772443260000,"data":{"at_ms":1772443260000,"content":{"about":"project:prj_00000000000000000000000000000058","approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?"},"id":"ent_0000000000000000000000000000007e","kind":"message","position":100,"seq":331,"turn":"trn_0000000000000000000000000000007f"},"seq":331,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+data: {"at_ms":1772443260000,"data":{"at_ms":1772443260000,"content":{"about":"project:prj_00000000000000000000000000000058","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"text":"#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?"},"id":"ent_0000000000000000000000000000007e","kind":"message","position":100,"seq":331,"turn":"trn_0000000000000000000000000000007f"},"seq":331,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 332
 event: message.changed
@@ -772,7 +772,7 @@ data: {"actor":"user","at_ms":1772443860000,"data":{"connection":null,"copy_of":
 
 id: 346
 event: message.sent
-data: {"actor":"user","at_ms":1772443860000,"data":{"about":null,"agent":"agt_00000000000000000000000000000085","approval":null,"author":null,"command":false,"connection":null,"files":[],"id":"ent_00000000000000000000000000000088","sent_at_ms":1772443860000,"state":"waiting","text":"Write the release notes for version 2.4.","turn":null},"seq":346,"topic":"agent:agt_00000000000000000000000000000085","type":"message.sent"}
+data: {"actor":"user","at_ms":1772443860000,"data":{"about":null,"agent":"agt_00000000000000000000000000000085","approval":null,"author":{"kind":"user"},"command":false,"files":[],"id":"ent_00000000000000000000000000000088","sent_at_ms":1772443860000,"state":"waiting","text":"Write the release notes for version 2.4.","turn":null},"seq":346,"topic":"agent:agt_00000000000000000000000000000085","type":"message.sent"}
 
 id: 347
 event: turn.changed
@@ -796,7 +796,7 @@ data: {"at_ms":1772443860000,"data":{},"seq":351,"topic":"agent:agt_000000000000
 
 id: 352
 event: entry.added
-data: {"at_ms":1772443860000,"data":{"at_ms":1772443860000,"content":{"about":null,"approval":null,"author":null,"command":false,"connection":null,"files":[],"text":"Write the release notes for version 2.4."},"id":"ent_00000000000000000000000000000088","kind":"message","position":108,"seq":352,"turn":"trn_00000000000000000000000000000089"},"seq":352,"topic":"agent:agt_00000000000000000000000000000085","type":"entry.added"}
+data: {"at_ms":1772443860000,"data":{"at_ms":1772443860000,"content":{"about":null,"approval":null,"author":{"kind":"user"},"command":false,"files":[],"text":"Write the release notes for version 2.4."},"id":"ent_00000000000000000000000000000088","kind":"message","position":108,"seq":352,"turn":"trn_00000000000000000000000000000089"},"seq":352,"topic":"agent:agt_00000000000000000000000000000085","type":"entry.added"}
 
 id: 353
 event: message.changed

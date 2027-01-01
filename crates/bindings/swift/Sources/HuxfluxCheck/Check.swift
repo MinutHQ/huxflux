@@ -57,6 +57,67 @@ func wait(_ following: Following, for text: String) async throws -> Int {
     return 0
 }
 
+/// `waits` never ends by itself. Once its task is cancelled, it has to stop, although nothing new comes.
+func checkStops(_ what: String, _ waits: @escaping () async throws -> Void) async throws {
+    let waiting = Task { while true { try await waits() } }
+    try await Task.sleep(nanoseconds: 300_000_000)
+    let begun = Date()
+    waiting.cancel()
+    let ended = await waiting.result
+    try expect(Date().timeIntervalSince(begun) < 1, "\(what) stops late")
+    guard case .failure(let error) = ended, error is CancellationError else {
+        throw Wrong(what: "\(what) ended with \(ended)")
+    }
+}
+
+/// The texts of a chat, as an app puts them together.
+struct Chat {
+    private var texts: [String: String] = [:]
+
+    mutating func add(_ update: Update) throws {
+        switch update {
+        case .whole(let json, _):
+            texts = [:]
+            let all = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]]
+            all?.forEach { put($0) }
+        case .changed(_, let items, let more, _):
+            for item in items {
+                try (JSONSerialization.jsonObject(with: Data(item.utf8)) as? [String: Any]).map { put($0) }
+            }
+            for one in more { texts[one.id, default: ""] += one.text }
+        case .refused(_, let text): throw Wrong(what: text)
+        }
+    }
+
+    private mutating func put(_ entry: [String: Any]) {
+        guard let id = entry["id"] as? String, let content = entry["content"] as? [String: Any] else { return }
+        texts[id] = content["text"] as? String ?? ""
+    }
+
+    func has(_ text: String) -> Bool { texts.values.contains { $0.contains(text) && !$0.hasPrefix("steps") } }
+}
+
+/// Cancels all the time while an agent writes. Each word has to arrive once, whoever waited for it.
+func checkNothingIsLost(_ hub: Hub, _ chat: String) async throws {
+    let following = hub.follow(path: "\(chat)/transcript", topics: [])
+    let words = (1...200).map { "word\($0)" }.joined(separator: " ")
+    let message = #"{"text": "steps\nslow 10 \#(words) done"}"#
+    _ = try await hub.outcome(key: hub.send(method: "POST", path: "\(chat)/messages", body: message))
+    var (seen, cancelled) = (Chat(), 0)
+    while !seen.has("\(words) done") {
+        let waiting = Task { try await following.next() }
+        try await Task.sleep(nanoseconds: UInt64.random(in: 0...45_000_000))
+        waiting.cancel()
+        do {
+            try seen.add(await waiting.value)
+        } catch is CancellationError {
+            cancelled += 1
+        }
+    }
+    try expect(cancelled > 0, "nothing was cancelled")
+    print("Nothing was lost when waiting was cancelled \(cancelled) times.")
+}
+
 func check(in folder: URL) async throws {
     let keys = Memory()
     let (path, place) = (folder.path, folder.appendingPathComponent("sent"))
@@ -76,18 +137,24 @@ func check(in folder: URL) async throws {
     let following: Following? = hub!.follow(path: transcript, topics: [])
     print("It followed the chat with \(try await wait(following!, for: words)) updates.")
 
-    // A screen that is closed while it waits. Its task ends with the next update.
+    // A screen that is closed while it waits.
     var other: Following? = hub!.follow(path: transcript, topics: [])
     _ = try await wait(other!, for: words)
-    let waiting = Task { [other] in _ = try await other!.next() }
+    weak var closed = other
+    try await checkStops("a chat") { [other] in _ = try await other!.next() }
     other = nil
-    try await Task.sleep(nanoseconds: 200_000_000)
-    waiting.cancel()
+    for _ in 1...20 where closed != nil { try await Task.sleep(nanoseconds: 50_000_000) }
+    try expect(closed == nil, "the closed screen keeps its chat")
+    try await checkStops("the same chat") { _ = try await following!.next() }
+    try await checkStops("the state") { _ = try await states!.next() }
+    let page = hub!.pageData(artifact: "art_nobody", agreed: false)
+    try await checkStops("a page") { try await page.wantsToSave() }
     let more = #"{"text": "steps\ntell Still here."}"#
     _ = try await hub!.outcome(key: hub!.send(method: "POST", path: "/v1/agents/\(id)/messages", body: more))
     _ = try await wait(following!, for: "Still here.")
     try expect(try await !following!.loadOlder(), "there is nothing older")
-    print("It goes on after waiting was cancelled.")
+    print("Waiting stops at once when it is cancelled, and can begin again.")
+    try await checkNothingIsLost(hub!, "/v1/agents/\(id)")
 
     let crashes = try await hub!.get(path: "/v1/crashes")
     try expect(crashes.contains("\"data\":["), crashes)
@@ -114,6 +181,7 @@ func check(in folder: URL) async throws {
     let heard = try await editing.next()
     try expect(heard.contains(#""offline""#), heard)
     try expect(hub!.unsentEdits().isEmpty, "nothing was written")
+    try await checkStops("an editor") { _ = try await editing.next() }
     print("An editor hears from the hub.")
 
     try Data(repeating: 7, count: 3_000_000).write(to: place)
@@ -127,14 +195,16 @@ func check(in folder: URL) async throws {
     while try await localhost!.next().status != .on {}
     try await localhost!.choose(ports: [9])
     while try await !localhost!.next().ports.contains(where: { $0.port == 9 && $0.state == .waiting }) {}
+    try await checkStops("localhost") { [localhost] in _ = try await localhost!.next() }
     localhost = nil
     print("It used a workspace as localhost.")
 
     sdk!.setActive(isActive: false)
     try await Task.sleep(nanoseconds: 300_000_000)
-    _ = try? await waiting.value
-    // The editor is still there, as a screen can be.
-    await sdk!.end()
+    // The editor is still there, as a screen can be. What can't fail goes on in a cancelled task too.
+    let ending = Task { await sdk!.end() }
+    ending.cancel()
+    await ending.value
     try await openAgain(path, transcript, keys)
 }
 
@@ -155,7 +225,7 @@ struct Check {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let limit = Task {
-            try await Task.sleep(nanoseconds: 60_000_000_000)
+            try await Task.sleep(nanoseconds: 120_000_000_000)
             print("It takes too long.")
             exit(1)
         }

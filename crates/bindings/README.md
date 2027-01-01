@@ -12,7 +12,9 @@ The [SDK](../sdk/README.md) for Swift and Kotlin. [UniFFI](https://github.com/mo
 | `Hub::edit` | `hub.edit(artifact)`. Call `next()` again and again, and `hear` for each message of the editor |
 | Dropping a value | Swift does it by itself. In Kotlin, call `close()` on everything that you got. The folder is free again once nothing is left, or after `await sdk.end()` |
 
-Waiting is `async` in Swift and `suspend` in Kotlin. A cancelled task in Kotlin stops waiting at once. In Swift it waits until the next value, so drop what it waits for.
+Waiting is `async` in Swift and `suspend` in Kotlin. **When its task is cancelled, it stops at once,** with `CancellationError` or `CancellationException`. Nothing is lost: what comes later is for the next call, and a command that was begun goes on. Only `sdk.end()` and `page.answer(…)` go on in Swift until they are done, because they can't fail.
+
+UniFFI can't cancel from Swift yet, so our [generator](src/bin/huxflux-bindgen.rs) adds that to the one function through which every call goes. It stops with an error if a new version of UniFFI writes something else there.
 
 ## Swift
 

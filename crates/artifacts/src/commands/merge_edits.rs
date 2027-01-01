@@ -1,5 +1,5 @@
 use huxflux_agents::agent;
-use huxflux_documents::{LARGEST, merged};
+use huxflux_documents::{Kind, LARGEST, merged};
 use huxflux_files::{Files, StoredFile, Who, file_for, save_file, stop_using};
 use huxflux_kernel::{Error, Result};
 use huxflux_policy::{Caller, Subject};
@@ -16,18 +16,22 @@ use crate::{
 };
 
 /// Kinds of which two changes can be put together.
-const MERGED: [&str; 1] = ["markdown"];
+const MERGED: [(&str, Kind); 2] = [("markdown", Kind::Markdown), ("html", Kind::Html)];
 const USER: &str = "merging";
 
 /// Whether an agent that changed this version can still publish: people only edited it since, and both fit together.
 pub(crate) fn can_merge(connection: &Connection, artifact: &Artifact, base: u32) -> Result<bool> {
-    if !MERGED.contains(&artifact.kind.as_str()) {
+    if merged_as(artifact).is_none() {
         return Ok(false);
     }
     let versions = artifacts_store::versions(connection, artifact.id)?;
     let is_there = versions.iter().any(|version| version.number == base && !version.deleted);
     let mut later = versions.iter().filter(|version| version.number > base);
     Ok(is_there && later.all(|version| !version.edited_by.is_empty() && !version.deleted))
+}
+
+fn merged_as(artifact: &Artifact) -> Option<Kind> {
+    MERGED.into_iter().find(|(kind, _)| *kind == artifact.kind).map(|(_, kind)| kind)
 }
 
 /// Puts what people edited since `base` into what the agent wants to publish. Returns whether it did.
@@ -52,7 +56,8 @@ pub(crate) fn merge_edits(
     if theirs.len() > LARGEST {
         return Ok(false);
     }
-    let together = merged(&old, &edited, &theirs);
+    let Some(kind) = merged_as(&artifact) else { return Ok(false) };
+    let Some(together) = merged(kind, &old, &edited, &theirs) else { return Ok(false) };
     file.hash = save_file(tx, files, together.as_bytes(), owner, USER)?.hash;
     // The version that is saved right after this needs it.
     stop_using(tx, USER)?;

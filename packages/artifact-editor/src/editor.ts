@@ -1,13 +1,25 @@
+import type { LoroEventBatch } from "loro-crdt"
+
+import { PageView } from "./page/pageView"
 import { MarkdownView } from "./markdown/markdownView"
 import { colors } from "./markdown/theme"
-import type { Command, Report } from "./messages"
+import type { Action, Command, PageSelection, Person, Report, TextSelection } from "./messages"
 import { colorOf, nameOf } from "./people"
 import { Session } from "./session"
+
+interface View {
+  act(action: Action): void
+  changed(event: LoroEventBatch): void
+  showPeople(people: Person[]): void
+  lock(isLocked: boolean): void
+  measure(): void
+  end(): void
+}
 
 /** The editor inside an element. It never connects to anything: whoever owns it carries the messages. */
 export class ArtifactEditor {
   private session: Session
-  private view: MarkdownView | null = null
+  private view: View | null = null
   private box: HTMLElement
   private isReadOnly = false
   private isClosed = false
@@ -60,6 +72,7 @@ export class ArtifactEditor {
     else if (command.type === "answer") this.session.answer(command.id, command.code)
     else if (command.type === "do") this.view?.act(command.action)
     else if (command.type === "look") this.look(command)
+    else if (command.type === "loaded" && this.view instanceof PageView) this.view.loaded(command.path, command.url)
     this.tell()
   }
 
@@ -73,15 +86,14 @@ export class ArtifactEditor {
 
   private begin(session: Session): void {
     this.view?.end()
-    this.view = new MarkdownView(
-      this.box,
-      session,
-      {
-        selected: (selection) => this.report({ type: "selection", selection }),
-        follow: (url) => this.report({ type: "follow", url }),
-      },
-      this.isReadOnly,
-    )
+    this.box.replaceChildren()
+    const selected = (selection: TextSelection | PageSelection) => this.report({ type: "selection", selection })
+    const follow = (url: string) => this.report({ type: "follow", url })
+    if (session.kind === "html") {
+      const load = (path: string) => this.report({ type: "load", path })
+      const opened = (page: { hasScripts: boolean; isEmpty: boolean }) => this.report({ type: "page", ...page })
+      this.view = new PageView(this.box, session, { selected, follow, load, opened }, this.isReadOnly)
+    } else this.view = new MarkdownView(this.box, session, { selected, follow }, this.isReadOnly)
   }
 
   private look({ dark, readOnly, textSize }: { dark?: boolean; readOnly?: boolean; textSize?: number }): void {

@@ -75,13 +75,26 @@ async fn what_another_agent_made_meanwhile_is_never_merged() {
 }
 
 #[tokio::test]
-async fn a_page_is_not_merged_as_if_it_was_text() {
+async fn a_page_is_merged_by_its_parts() {
     let hub = hub();
     let maker = maker(&hub).await;
-    let id = made(&hub, maker, "index.html", "<b>one</b>").await;
-    edit(&hub, id, 1, "<b>two</b>").await;
-    edit(&hub, id, 2, "<b>three</b>").await;
-    let answer = publish(&hub, maker, id, 1, &[("index.html", b"<i>one</i>")]).await;
+    let old = "<section><p>One</p>\n<p>Two</p></section><footer></footer>";
+    let id = made(&hub, maker, "index.html", old).await;
+    edit(&hub, id, 1, "<section><p>One</p></section><footer>\n<p>Two</p></footer>").await;
+    let new = old.replace("Two", "Two and three").replace("<p>One", "<p class=big>One");
+    publish(&hub, maker, id, 1, &[("index.html", new.as_bytes())]).await.unwrap();
+    let expected = "<section><p class=big>One</p></section><footer>\n<p>Two and three</p></footer>";
+    assert_eq!(text(&hub, id, 3).await, expected);
+}
+
+#[tokio::test]
+async fn other_files_are_never_merged() {
+    let hub = hub();
+    let maker = maker(&hub).await;
+    let id = made(&hub, maker, "a.csv", "one").await;
+    edit(&hub, id, 1, "two").await;
+    edit(&hub, id, 2, "two and a half").await;
+    let answer = publish(&hub, maker, id, 1, &[("a.csv", b"three")]).await;
     assert_eq!(answer, Err("artifact_changed"));
 }
 

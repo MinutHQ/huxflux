@@ -1,6 +1,7 @@
 import { Drafts, type DraftStorage } from "./drafts"
 import type { ArtifactEditor } from "./editor"
 import { eventsOf } from "./events"
+import { ArtifactFiles } from "./files"
 import type { News, Opened, Report, Unsent } from "./messages"
 
 export interface HubAddress {
@@ -23,12 +24,15 @@ export class HubConnection {
   private stream: AbortController | null = null
   private isEnded = false
   private drafts: Drafts | null
+  private files: ArtifactFiles
+  private version = 0
 
   constructor(
     private hub: HubAddress,
     private editor: () => ArtifactEditor,
   ) {
     this.drafts = hub.storage ? new Drafts(hub.storage, hub.url) : null
+    this.files = new ArtifactFiles(hub.url.replace(/\/editing$/, ""), (url) => this.fetch(url, { headers: hub.headers }))
   }
 
   /** Give it every report of the editor. */
@@ -38,6 +42,7 @@ export class HubConnection {
     if (this.isEnded) return
     if (report.type === "connect") void this.open(report.query)
     else if (report.type === "send") void this.send(report.id, report.to, report.body)
+    else if (report.type === "load") void this.load(report.path)
     else if (report.type === "closed") this.stream?.abort()
   }
 
@@ -94,9 +99,21 @@ export class HubConnection {
     }
   }
 
+  private async load(path: string): Promise<void> {
+    const url = await this.files.load(this.version, path).catch(() => null)
+    if (!this.isEnded) this.editor().do({ type: "loaded", path, url })
+  }
+
   private pass(name: string, data: string): void {
-    if (name === "open") this.editor().do({ type: "open", data: JSON.parse(data) as Opened })
-    else if (name === "news") this.editor().do({ type: "news", data: JSON.parse(data) as News })
+    if (name === "open") {
+      const opened = JSON.parse(data) as Opened
+      this.version = opened.version
+      this.editor().do({ type: "open", data: opened })
+    } else if (name === "news") {
+      const news = JSON.parse(data) as News
+      if (news.type === "saved") this.version = news.version
+      this.editor().do({ type: "news", data: news })
+    }
   }
 
   private async send(id: number, to: string, body: unknown): Promise<void> {

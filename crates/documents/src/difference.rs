@@ -9,7 +9,7 @@ use std::{
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
 
 /// After this, the rest of a very different text counts as replaced.
-const PATIENCE: Duration = Duration::from_millis(200);
+pub(crate) const PATIENCE: Duration = Duration::from_millis(200);
 
 /// Pairs of lines in one change. Larger ones are compared word by word without looking for pairs.
 const MOST_COMPARED: usize = 10_000;
@@ -53,7 +53,7 @@ pub(crate) fn edits(base: &str, ours: &str, theirs: &str) -> Vec<Edit> {
 }
 
 /// `ours` with what changed from `base` to `theirs`.
-pub fn merged(base: &str, ours: &str, theirs: &str) -> String {
+pub(crate) fn merged(base: &str, ours: &str, theirs: &str) -> String {
     let mut letters: Vec<char> = ours.chars().collect();
     for Edit { at, text } in edits(base, ours, theirs) {
         letters.splice(at, text.chars());
@@ -114,7 +114,7 @@ fn add_lines(found: &mut Vec<Edit>, mut place: usize, (old, new): (&[&str], &[&s
 }
 
 /// Which lines are mostly the same, in order. The best ones together, not one after the other.
-fn alike(old: &[&str], new: &[&str]) -> Vec<(usize, usize)> {
+pub(crate) fn alike(old: &[&str], new: &[&str]) -> Vec<(usize, usize)> {
     if old.len() * new.len() > MOST_COMPARED {
         return Vec::new();
     }

@@ -1,6 +1,6 @@
 # editing
 
-People and agents edit an artifact at the same time, and everybody sees it as it happens. Markdown today, pages next. See [plan 012](../../plans/012-editing-artifacts.md), and for the editor itself [artifact-editor](../../packages/artifact-editor/README.md).
+People and agents edit an artifact at the same time, and everybody sees it as it happens. Markdown and HTML pages. See [plan 012](../../plans/012-editing-artifacts.md), and for the editor itself [artifact-editor](../../packages/artifact-editor/README.md).
 
 **Owns:** what is being edited, its steps, and who took part. Tables start with `editing`. Versions belong to [`artifacts`](../artifacts), and merging to [`documents`](../documents).
 

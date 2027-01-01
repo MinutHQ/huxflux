@@ -7,7 +7,10 @@ use loro::{
     VersionVector,
 };
 
-use crate::document::{Peer, TEXT};
+use crate::{
+    document::{Kind, Peer, TEXT},
+    page_checking::{Made, check as check_page},
+};
 
 /// The most that one message with changes can have, in bytes.
 pub const MOST_AT_ONCE: usize = 4 * 1024 * 1024;
@@ -25,7 +28,7 @@ fn missing() -> Error {
 }
 
 /// Returns what the peer has done after these changes.
-pub(crate) fn check(doc: &LoroDoc, json: &str, peer: Peer) -> Result<(JsonSchema, i32)> {
+pub(crate) fn check(doc: &LoroDoc, kind: Kind, json: &str, peer: Peer) -> Result<(JsonSchema, i32)> {
     if json.len() > MOST_AT_ONCE {
         return Err(Error::invalid("too_large", "Send less at once."));
     }
@@ -38,6 +41,7 @@ pub(crate) fn check(doc: &LoroDoc, json: &str, peer: Peer) -> Result<(JsonSchema
     }
     let mut known = doc.oplog_vv();
     let mut next = counted(&known, peer);
+    let mut made = Made::default();
     let mut lamports: Vec<(i32, u32)> = Vec::with_capacity(sent.changes.len());
     for (place, change) in sent.changes.iter().enumerate() {
         if change.id.peer != peer {
@@ -48,7 +52,7 @@ pub(crate) fn check(doc: &LoroDoc, json: &str, peer: Peer) -> Result<(JsonSchema
         if !is_next || change.id.counter < 0 {
             return Err(missing());
         }
-        let end = check_operations(change)?;
+        let end = check_operations(doc, kind, &mut made, change)?;
         check_order(doc, &known, &lamports, change)?;
         lamports.push((change.id.counter, change.lamport));
         next = if place == 0 { end.max(next) } else { end };
@@ -96,13 +100,16 @@ fn includes(doc: &LoroDoc, deps: &[ID], earlier: ID) -> bool {
     version.is_some_and(|version| counted(&version, earlier.peer) > earlier.counter)
 }
 
-fn check_operations(change: &JsonChange) -> Result<i32> {
+fn check_operations(doc: &LoroDoc, kind: Kind, made: &mut Made, change: &JsonChange) -> Result<i32> {
     let mut next = change.id.counter;
     for operation in &change.ops {
         if operation.counter != next {
             return Err(broken("its parts aren't in order"));
         }
-        let length = check_operation(operation)?;
+        let length = match kind {
+            Kind::Markdown => check_operation(operation)?,
+            Kind::Html => check_page(doc, made, change.id.peer, operation)?,
+        };
         next = i32::try_from(length)
             .ok()
             .and_then(|length| next.checked_add(length))
@@ -121,11 +128,19 @@ fn check_operation(JsonOp { content, container, .. }: &JsonOp) -> Result<usize> 
         return Err(broken("it is about something that a document doesn't have"));
     }
     match content {
-        JsonOpContent::Text(JsonTextOp::Insert { text, .. }) if !text.is_empty() && !text.contains('\0') => {
+        JsonOpContent::Text(operation) => check_text(operation),
+        _ => Err(broken("an editor doesn't do this")),
+    }
+}
+
+/// Returns how much it counts.
+pub(crate) fn check_text(operation: &JsonTextOp) -> Result<usize> {
+    match operation {
+        JsonTextOp::Insert { text, .. } if !text.is_empty() && !text.contains('\0') => {
             Ok(text.chars().count())
         }
         // One that goes backwards has a negative length.
-        JsonOpContent::Text(JsonTextOp::Delete { pos, len, start_id }) if *len != 0 && *pos >= 0 => {
+        JsonTextOp::Delete { pos, len, start_id } if *len != 0 && *pos >= 0 => {
             let length = i32::try_from(len.unsigned_abs()).map_err(|_| broken("it is too long"))?;
             let is_there = start_id.counter >= 0 && start_id.counter.checked_add(length).is_some();
             let fits = *len > 0 || pos.checked_sub(length).is_some_and(|start| start >= -1);

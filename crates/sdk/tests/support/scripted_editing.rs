@@ -59,6 +59,8 @@ pub(super) fn routes() -> Router<Arc<Hub>> {
         .route("/v1/artifacts/a/editing", get(open))
         .route("/v1/artifacts/a/editing/changes", post(change))
         .route("/v1/artifacts/a/editing/cursor", post(point))
+        .route("/v1/artifacts/a/versions/3", get(version))
+        .route("/v1/files/of-a", get(async || "abc"))
 }
 
 /// Takes the editor off the list when its stream ends.
@@ -88,7 +90,7 @@ async fn open(State(hub): State<Arc<Hub>>, Query(query): Query<HashMap<String, S
         document.connected.push(editor.clone());
         (editor, document.id, document.ends.subscribe())
     };
-    let first = json!({ "document": id, "editor": editor, "text": "größer" });
+    let first = json!({ "document": id, "editor": editor, "text": "größer", "version": 3 });
     let first = Bytes::from(format!("event: open\ndata: {first}\n\n"));
     let rest = unfold((Seat(hub, editor), ends), |(seat, mut ends)| async move {
         let end = tokio::time::timeout(Duration::from_millis(100), ends.changed()).await;
@@ -115,4 +117,14 @@ async fn change(State(hub): State<Arc<Hub>>, Json(change): Json<Value>) -> Respo
 async fn point(State(hub): State<Arc<Hub>>) -> StatusCode {
     hub.now.lock().unwrap().document.cursors += 1;
     StatusCode::NO_CONTENT
+}
+
+async fn version() -> Json<Value> {
+    let file = |path: &str, kind: &str, size: u32| json!({ "path": path, "type": kind, "sha256": "of-a", "size": size });
+    let files = [
+        file("a.png", "image/png", 3),
+        file("a.js", "text/javascript", 3),
+        file("big.png", "image/png", 20_000_000),
+    ];
+    Json(json!({ "entry": "index.html", "files": files }))
 }

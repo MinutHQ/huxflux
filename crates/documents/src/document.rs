@@ -5,7 +5,8 @@ use loro::{ExportMode, LoroDoc, LoroText, VersionVector};
 
 use crate::{
     checking::{check, counted},
-    difference::edits,
+    difference::{edits, merged as merged_text},
+    page_document, page_merge,
 };
 
 /// The most that can be changed together, in bytes. What is larger can still be changed as a file.
@@ -23,6 +24,8 @@ pub type Peer = u64;
 pub enum Kind {
     /// One text, which is Markdown.
     Markdown,
+    /// A page, as a tree of sections, paragraphs and pictures.
+    Html,
 }
 
 /// A change that is now in the document.
@@ -47,7 +50,10 @@ impl Document {
         let document = Self { doc: LoroDoc::new(), kind, is_harmed: false };
         document.guarded(|doc| {
             doc.set_peer_id(own)?;
-            doc.get_text(TEXT).insert(0, source)?;
+            match kind {
+                Kind::Markdown => doc.get_text(TEXT).insert(0, source)?,
+                Kind::Html => page_document::fill(doc, source)?,
+            }
             doc.commit();
             Ok(())
         })?;
@@ -87,7 +93,7 @@ impl Document {
 
     /// Takes what somebody sent, as Loro's JSON. They can only have done it as `peer`.
     pub fn receive(&mut self, json: &str, peer: Peer) -> Result<Received> {
-        let (sent, end) = self.guarded(|doc| check(doc, json, peer))?;
+        let (sent, end) = self.guarded(|doc| check(doc, self.kind, json, peer))?;
         let before = self.doc.oplog_vv();
         if counted(&before, peer) >= end {
             return Ok(Received { passed_on: Vec::new() });
@@ -109,15 +115,30 @@ impl Document {
 
     /// Of its content, in bytes. Ask after `receive`, because that doesn't check it against `LARGEST`.
     pub fn size(&self) -> usize {
-        self.doc.get_text(TEXT).len_utf8()
+        match self.kind {
+            Kind::Markdown => self.doc.get_text(TEXT).len_utf8(),
+            Kind::Html => self.written().map_or(0, |written| written.len()),
+        }
     }
 
     /// Adds what is different between two versions of the file, whatever people did since the first one.
     /// Returns what everybody else has to get.
     pub fn merge(&mut self, base: &str, new: &str) -> Result<Vec<u8>> {
         check_size(new)?;
+        if base == new {
+            return Ok(Vec::new());
+        }
         let now = self.written()?;
         let before = self.doc.oplog_vv();
+        if self.kind == Kind::Html {
+            let done = self.guarded(|doc| {
+                page_merge::merge(doc, base, new)?;
+                doc.commit();
+                Ok(doc.export(ExportMode::updates(&before))?)
+            });
+            self.is_harmed |= done.is_err();
+            return done;
+        }
         let edits = edits(base, &now, new);
         if edits.is_empty() {
             return Ok(Vec::new());
@@ -136,7 +157,12 @@ impl Document {
 
     /// The content of the file.
     pub fn written(&self) -> Result<String> {
-        self.guarded(|doc| Ok(doc.get_text(TEXT).to_string()))
+        self.guarded(|doc| {
+            Ok(match self.kind {
+                Kind::Markdown => doc.get_text(TEXT).to_string(),
+                Kind::Html => page_document::written(doc),
+            })
+        })
     }
 
     /// For somebody who has nothing yet, and to save it.
@@ -169,6 +195,16 @@ impl Document {
     pub fn version(&self) -> Vec<u8> {
         self.doc.oplog_vv().encode()
     }
+}
+
+/// `ours` with what changed from `base` to `theirs`. `None` if they can't be put together.
+pub fn merged(kind: Kind, base: &str, ours: &str, theirs: &str) -> Option<String> {
+    if kind == Kind::Markdown {
+        return Some(merged_text(base, ours, theirs));
+    }
+    let mut document = Document::new(kind, ours, 1).ok()?;
+    document.merge(base, theirs).ok()?;
+    document.written().ok()
 }
 
 fn change(text: &LoroText, at: usize, delete: usize, insert: &str) -> Result<()> {

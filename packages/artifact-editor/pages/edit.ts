@@ -1,7 +1,7 @@
 import { HubConnection, type Report } from "../src"
 import { Hub, publishing } from "./hub"
 import { Pane, make } from "./pane"
-import { TEXT, nextVersion } from "./trip"
+import { THINGS, thingOf } from "./things"
 
 const AGENT_MS = 4000
 
@@ -22,9 +22,10 @@ async function start(): Promise<void> {
   const top = make("div", document.body, "top")
   make("h1", top, "", name)
   make("p", top, "", "This is a real hub. Open the same address in a second window.")
-  addAgent(top, hub, `/v1/artifacts/${artifact}`)
+  const thing = thingOf(given.get("kind"))
+  addAgent(top, hub, `/v1/artifacts/${artifact}`, thing)
   let connection: HubConnection | null = null
-  const pane = new Pane(make("main", document.body, "panes"), "trip.md", (report: Report) => connection?.hear(report))
+  const pane = new Pane(make("main", document.body, "panes"), THINGS[thing].title, (report: Report) => connection?.hear(report), thing)
   const address = {
     url: `${url}/v1/artifacts/${artifact}/editing`,
     headers: { authorization: `Bearer ${hub.token}` },
@@ -45,7 +46,7 @@ async function asBefore(hub: Hub, name: string): Promise<Hub> {
   return paired
 }
 
-function addAgent(top: Element, hub: Hub, path: string): void {
+function addAgent(top: Element, hub: Hub, path: string, thing: keyof typeof THINGS): void {
   const button = make("button", top, "", "Agent makes a new version")
   button.onclick = async () => {
     button.disabled = true
@@ -54,9 +55,7 @@ function addAgent(top: Element, hub: Hub, path: string): void {
     const isMade = (one: { made_by: unknown }) => one.made_by != null
     const { number, agent, versions } = await load()
     const made = versions.filter(isMade).sort((one, other) => one.number - other.number)
-    let text = TEXT
-    for (let round = 0; round < made.length; round += 1) text = nextVersion(text, round)
-    const wanted = publishing(text, { artifact: number, base: made.at(-1)?.number, text: "Another version." }, AGENT_MS)
+    const wanted = publishing(THINGS[thing].files(made.length), { artifact: number, base: made.at(-1)?.number, text: "Another version." }, AGENT_MS)
     await hub.ask(`/v1/agents/${agent}/messages`, { text: wanted })
     await hub.until(async () => ((await load()).versions.filter(isMade).length > made.length ? true : undefined))
     button.disabled = false

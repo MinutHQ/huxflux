@@ -34,9 +34,10 @@ export class Hub {
 }
 
 /** What the scripted agent of the example hub does when it gets this. */
-export function publishing(text: string, more: Record<string, unknown>, pauseMs = 0): string {
-  const escaped = text.replaceAll("\\", "\\\\").replaceAll("\n", "\\n")
-  const files = JSON.stringify({ files: ["trip.md"], ...more })
+export function publishing(files: Record<string, string>, more: Record<string, unknown>, pauseMs = 0): string {
+  const escaped = (text: string) => text.replaceAll("\\", "\\\\").replaceAll("\n", "\\n")
+  const writing = Object.entries(files).map(([path, text]) => `write ${path} ${escaped(text)}\n`)
+  const wanted = JSON.stringify({ files: Object.keys(files), ...more })
   const pause = pauseMs > 0 ? `pause ${pauseMs}\n` : ""
-  return `steps\nwrite trip.md ${escaped}\n${pause}use publish_artifact ${files}\ntell Done.`
+  return `steps\n${writing.join("")}${pause}use publish_artifact ${wanted}\ntell Done.`
 }

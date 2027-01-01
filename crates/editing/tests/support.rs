@@ -115,7 +115,15 @@ impl Desk {
 
     /// The agent uses its tool, and gets this answer.
     pub(crate) async fn agent_says(&mut self, base: u32, text: &str) -> std::result::Result<String, String> {
-        let files = self.send(&[("plan.md", text.as_bytes())]).await;
+        self.agent_sends(base, &[("plan.md", text.as_bytes())]).await
+    }
+
+    pub(crate) async fn agent_sends(
+        &mut self,
+        base: u32,
+        files: &[(&str, &[u8])],
+    ) -> std::result::Result<String, String> {
+        let files = self.send(files).await;
         let id = self.plan;
         let number =
             self.hub.read(move |connection| Ok(artifact(connection, User, id)?.artifact.number)).await;

@@ -1,3 +1,5 @@
+import type { LoroDoc } from "loro-crdt"
+
 import type { Report } from "../src"
 import { Pane, make } from "./pane"
 import { PretendHub } from "./pretendHub"
@@ -43,7 +45,11 @@ agent.onclick = () => {
   round += 1
   agent.disabled = true
   agent.textContent = "Agent works. Keep writing."
-  hub.agentWorks(AGENT_MS, (text) => additions(text, now), () => {
+  const change = (doc: LoroDoc) => {
+    const text = doc.getText("text")
+    for (const { at, text: added } of additions(text.toString(), now)) text.insert(at, added)
+  }
+  hub.agentWorks(AGENT_MS, change, () => {
     agent.disabled = false
     agent.textContent = "Agent makes a new version"
   })

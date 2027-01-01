@@ -2,7 +2,7 @@ import { LoroDoc, VersionVector, type JsonSchema, type PeerID } from "loro-crdt"
 
 import { fromBase64, toBase64 } from "../src/base64"
 import type { Command, News, Person, Report, Unsent } from "../src"
-import type { Addition } from "./trip"
+import { fill, written } from "./pageFile"
 
 interface Place {
   person: Person
@@ -19,14 +19,26 @@ export class PretendHub {
   constructor(
     text: string,
     private delay: number,
+    private kind: "markdown" | "html" = "markdown",
   ) {
     this.doc.setPeerId("0")
-    this.doc.getText("text").insert(0, text)
+    if (kind === "html") fill(this.doc, text)
+    else this.doc.getText("text").insert(0, text)
     this.doc.commit()
   }
 
   get text(): string {
-    return this.doc.getText("text").toString()
+    return this.kind === "html" ? written(this.doc) : this.doc.getText("text").toString()
+  }
+
+  /** What a new editor gets, in bytes. */
+  get size(): number {
+    return this.doc.export({ mode: "snapshot" }).length
+  }
+
+  /** After every change. */
+  listen(work: () => void): void {
+    this.doc.subscribe(work)
   }
 
   open(name: string, device: string, query: { editor?: string; has?: string }, hear: (command: Command) => void): string {
@@ -37,7 +49,7 @@ export class PretendHub {
     const person: Person = { editor, by: { person: { name } }, device, cursor: null }
     this.places.set(editor, { person, hear })
     const people = this.peopleFor(editor)
-    const data = { document: "doc", editor, kind: "markdown", version: this.version, changes, known: toBase64(known.encode()), people }
+    const data = { document: "doc", editor, kind: this.kind, version: this.version, changes, known: toBase64(known.encode()), people }
     this.soon(() => hear({ type: "open", data }))
     this.tellPeople()
     return editor
@@ -78,11 +90,11 @@ export class PretendHub {
   }
 
   /** An agent reads now and publishes later. What people write meanwhile has to stay. */
-  agentWorks(ms: number, change: (text: string) => Addition[], done: () => void): void {
+  agentWorks(ms: number, change: (doc: LoroDoc) => void, done: () => void): void {
     const agent = this.doc.fork()
     agent.setPeerId(String(1_000_000 + (this.last += 1)) as PeerID)
     const begun = agent.oplogVersion()
-    for (const { at, text } of change(this.text)) agent.getText("text").insert(at, text)
+    change(agent)
     agent.commit()
     setTimeout(() => {
       this.change(() => void this.doc.import(agent.export({ mode: "update", from: begun })))

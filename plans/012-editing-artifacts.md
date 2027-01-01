@@ -55,7 +55,7 @@ Live editing becomes an optional feature of [Common Artifacts](./007-common-arti
 
 1. [x] Markdown: shared text, cursors, versions, agents, connection lost and back
 2. [x] The same in native apps, with the SDK, at home and through the relay
-3. [ ] HTML: text, pictures, links, colours and spacing, moving and removing blocks
+3. [x] HTML: text, pictures, links, colours and spacing, moving and removing blocks
 4. [ ] The same with an artifact that lives in another system
 5. [ ] Presentations, then designs
 6. [ ] 3D: viewing can come at any time. Editing later: for changing the shape, the steps and measurements that made the model have to be saved too
@@ -68,14 +68,25 @@ Live editing becomes an optional feature of [Common Artifacts](./007-common-arti
 - **The protocol names one person for a version.** Here a version can name everyone who took part. Other systems can't see the rest yet.
 - **Agents can publish up to 200 versions.** Those that people make by editing don't count, or an hour of editing would use them up.
 
+## What turned out while building pages
+
+- **A page is a tree of parts, and each keeps its own source.** So a page stays letter for letter, also with missing end tags. 598 real pages and 200,000 random ones came out exactly as they went in. What a button changes is saved next to the tag, and put into it when the file is written.
+- **Words in one paragraph are one text with their tags in it,** such as `<b>`. Two people can write in it at once. If both change the same link at the same moment, it can come apart.
+- **The editor draws the page itself,** in a frame that runs no scripts and asks no server. Pictures of the artifact come as data, and those from elsewhere are an empty box.
+- **The new version of an agent is compared by parts.** One that was moved keeps what people write in it. With the same words in many places, it first looks for what is exactly the same.
+- **Loro makes the hub 7 MB larger** (75 to 82 MB, compressed 30 to 33 MB).
+- **Slides, frames and layers** can use the same parts and messages. Nothing of them is built.
+
 | Limit | |
 |---|---|
 | A version is saved | One minute after the last change, or ten minutes after the first. Five seconds after the last person left |
 | Small steps are kept | Seven days after the last use |
-| Size and people | 2 MB and 50 people |
+| Size and people | 2 MB and 50 people. A page also at most 20,000 parts |
 | Kept on the device | Until it is sent. What can't be sent: 30 days |
 
 ## Open
 
+- What a page's scripts make can't be seen while editing. Showing the finished page next to it could help
+- Selecting reaches only to the end of a block
 - Whether these limits are right
 - Loro's format must be readable for as long as artifacts are. Versions are plain files, so at worst only unfinished edits are lost.

@@ -83,3 +83,16 @@ button[aria-pressed="true"] { background: var(--on); font-weight: 700; }
   .top p { flex-basis: 100%; font-size: 12px; order: 3; }
   .top h1 { flex: 1; }
 }
+.styles { align-items: center; border-top: 0; font-size: 12px; gap: 10px; }
+.block { color: var(--quiet); flex: none; font-family: ui-monospace, Menlo, Consolas, monospace; min-width: 5.5em; }
+.field { align-items: center; display: flex; flex: none; gap: 5px; }
+.field input { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; color: inherit; font: inherit; height: 28px; }
+.field input[type="number"] { padding: 0 4px; width: 54px; }
+.field input[type="color"] { padding: 2px; width: 34px; }
+.field input:disabled { opacity: 0.35; }
+.file { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; flex: none; }
+.file summary { cursor: pointer; font-weight: 600; padding: 8px 12px; }
+.file summary span { color: var(--quiet); font-weight: 400; }
+.file pre { border-top: 1px solid var(--line); font-size: 12px; margin: 0; max-height: 28dvh; overflow: auto; padding: 8px 0; }
+.file pre span { display: block; padding: 0 12px; white-space: pre-wrap; }
+.file pre .changed { background: color-mix(in srgb, var(--accent) 22%, transparent); }

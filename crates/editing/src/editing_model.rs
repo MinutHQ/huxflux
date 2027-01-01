@@ -36,7 +36,7 @@ pub struct Opened {
     pub document: DocumentId,
     /// Who you are. Use it as Loro's peer ID.
     pub editor: String,
-    /// What the document consists of, such as `markdown`.
+    /// What the document consists of, `markdown` or `html`.
     pub kind: String,
     /// The newest version of the artifact that is in it.
     pub version: u32,
@@ -76,13 +76,15 @@ pub struct Seat {
 pub(crate) fn kind_of(kind: &str) -> Result<Kind> {
     match kind {
         "markdown" => Ok(Kind::Markdown),
-        _ => Err(Error::conflict("not_editable", "Only documents in Markdown can be edited so far.")),
+        "html" => Ok(Kind::Html),
+        _ => Err(Error::conflict("not_editable", "Only documents and pages can be edited so far.")),
     }
 }
 
 pub(crate) fn name_of(kind: Kind) -> &'static str {
     match kind {
         Kind::Markdown => "markdown",
+        Kind::Html => "html",
     }
 }
 
@@ -98,9 +100,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_markdown_can_be_edited_so_far() {
-        assert_eq!(kind_of("markdown").map(name_of).unwrap(), "markdown");
-        for other in ["html", "image", "file", "Markdown", ""] {
+    fn documents_and_pages_can_be_edited_so_far() {
+        for kind in ["markdown", "html"] {
+            assert_eq!(kind_of(kind).map(name_of).unwrap(), kind);
+        }
+        for other in ["HTML", "image", "file", "Markdown", ""] {
             assert_eq!(kind_of(other).unwrap_err().code(), "not_editable", "{other}");
         }
     }

@@ -148,7 +148,7 @@ test("nothing in a document or in what somebody pastes runs, or asks a server", 
   await one.getByText("start").click()
   await pasteHtml(page, `<h1>x</h1>${evil.join("")}<a href="javascript:alert(1)">bad</a>`, "x")
   await one.getByText("click me", { exact: true }).click({ modifiers: ["ControlOrMeta"] })
-  await page.evaluate((text) => window.hub.agentWorks(0, () => [{ at: 0, text }], () => undefined), evil.join("\n\n"))
+  await page.evaluate((text) => window.hub.agentWorks(0, (doc) => doc.getText("text").insert(0, text), () => undefined), evil.join("\n\n"))
   await expect.poll(async () => (await other.innerText()).split("<script>").length).toBeGreaterThan(2)
   await page.waitForTimeout(300)
   expect({ asked, alerts, followed: await page.evaluate(() => window.followed) }).toEqual({ asked: [], alerts: 0, followed: [] })

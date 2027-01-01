@@ -15527,7 +15527,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "What the document consists of, such as `markdown`."
+            "description": "What the document consists of, `markdown` or `html`."
           },
           "known": {
             "type": "string",

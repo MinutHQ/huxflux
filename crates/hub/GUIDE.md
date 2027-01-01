@@ -244,25 +244,27 @@ Send a file larger than `max_part` in parts, with `Content-Range: bytes 0-419430
 
 ## Edit together
 
-The user can edit a Markdown artifact (`kind` is `markdown`) together with other people and with agents. Put [artifact-editor](../../packages/artifact-editor/README.md) in a web view. It shows the document, merges, and can undo. Your app carries its messages and has the buttons. Try it with the example hub:
+The user can edit a document or a page (`kind` is `markdown` or `html`) together with other people and with agents. Put [artifact-editor](../../packages/artifact-editor/README.md) in a web view. It shows the artifact, merges, and can undo. Your app carries its messages and has the buttons. Try it with the example hub:
 
 ```console
 $ pnpm install --filter @huxflux/artifact-editor
 $ pnpm --filter @huxflux/artifact-editor try
 ```
 
-It prints an address. Open it in two windows.
+It prints an address. Open it in two windows. With `try --page`, it is a page instead of a document.
 
 | The editor says | Your app |
 |---|---|
 | `connect` | Opens the stream `GET /v1/artifacts/{id}/editing` with the `query` of the message. Passes on each event: `open` as `{"type": "open", "data": …}`, and `news` the same way. When the stream ends or nothing comes for 40 seconds, `{"type": "offline"}`, with the `code` if the hub refused it |
 | `send` | Posts `body` to `/v1/artifacts/{id}/editing/{to}`. Answers with `{"type": "answer", "id": …}`, and the `code` of an error |
 | `keep` | Saves `unsent` on the device, or forgets it if it is `null` |
+| `load` | For a page. Finds the file `path` in the newest version, and answers with `{"type": "loaded", "path": …, "url": …}`. `url` is a `data:` address, or `null`. Only for pictures, fonts and CSS |
 | `state`, `selection` | Shows who is there, whether everything has arrived (`unsent`), and which buttons are on |
 
-**With the SDK, the first three are two calls:** `hub.edit(id)` gives an object. Pass every message of the editor to `hear`, and everything from `next` to the editor. It also connects again, through the relay too.
+**With the SDK, the first four are two calls:** `hub.edit(id)` gives an object. Pass every message of the editor to `hear`, and everything from `next` to the editor. It also connects again, through the relay too.
 
 - **Don't look into `changes` and `cursor`.** They belong to the editor.
+- **The scripts of a page are off while somebody edits it.** What they make isn't there then. The message `page` says with `hasScripts` whether there are any, so that you can tell the user. What can't be edited by hand is in the [list](../../packages/artifact-editor/README.md#pages).
 - **Editing goes on without a connection.** The editor asks for a new one by itself.
 - **What was kept is sent without the editor,** after a restart too. Open the stream with the `document` and `editor` of `unsent`, and nothing else. If the `open` event names the same two, post `document`, `editor` and `changes` to `/v1/artifacts/{id}/editing/changes`. If not, or if the hub refuses it, offer the user the `words`. Do it before the next editor connects. Sending the same twice does no harm.
 - **The hub saves a version** a minute after the last change, or when the last person leaves.

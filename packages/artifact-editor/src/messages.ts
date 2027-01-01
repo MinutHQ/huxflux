@@ -39,6 +39,29 @@ export type Action =
   | { name: "link"; url: string }
   | { name: "insert"; text: string }
   | { name: "undo" | "redo" | "focus" | "blur" }
+  /** The rest is for pages, and about the block that is selected. `null` gives it back what the file says. */
+  | { name: "style"; property: StyleName; value: string | null }
+  /** Another picture for the one that is selected, or a new one after this block. `url` begins with `data:`, or is a
+   * file of the artifact. */
+  | { name: "picture"; url: string; alt?: string }
+  | { name: "alt"; text: string }
+  | { name: "move"; to: "before" | "after" }
+  | { name: "duplicate" | "remove" }
+  /** A block by its `id`, the one around this one, or none. */
+  | { name: "select"; block: string | "around" | null }
+
+export type StyleName =
+  | "color"
+  | "background-color"
+  | "border-radius"
+  | "font-size"
+  | "font-weight"
+  | "gap"
+  | "line-height"
+  | "text-align"
+  | "width"
+  | "max-width"
+  | `${"margin" | "padding"}-${"top" | "right" | "bottom" | "left"}`
 
 /** From the app to the editor. */
 export type Command =
@@ -52,6 +75,8 @@ export type Command =
   | { type: "answer"; id: number; code?: string }
   | { type: "do"; action: Action }
   | { type: "look"; dark?: boolean; readOnly?: boolean; textSize?: number }
+  /** What became of a `load`: the file as a `data:` address, or `null` if there is none. */
+  | { type: "loaded"; path: string; url: string | null }
 
 /** Where the user is. Other kinds of documents will have other kinds of selections. */
 export interface TextSelection {
@@ -65,6 +90,26 @@ export interface TextSelection {
   list: "bullet" | "ordered" | "task" | null
   quote: boolean
   link: string | null
+}
+
+/** Where the user is in a page. */
+export interface PageSelection {
+  kind: "page"
+  /** `null` if nothing is selected. `name` is the element, such as `p`, and empty for words without one. */
+  block: { id: string; name: string } | null
+  /** What the block is in, from the outside. */
+  around: Array<{ id: string; name: string }>
+  /** The cursor is in the words of the block. Otherwise it is selected as a whole. */
+  isText: boolean
+  /** Only as a whole, such as a drawing or a video. An agent can change what is in it. */
+  isFixed: boolean
+  marks: Array<"bold" | "italic" | "strike" | "code">
+  heading: number
+  link: string | null
+  /** If it is one. */
+  picture: { alt: string } | null
+  /** As it looks now. */
+  styles: Partial<Record<StyleName, string>>
 }
 
 /** What the user wrote and the hub doesn't have. Keep it on the device, so that it isn't lost with the editor. */
@@ -98,7 +143,12 @@ export type Report =
     }
   /** Replace what you kept before for this editor, or forget it with `null`. */
   | { type: "keep"; unsent: Unsent | null }
-  | { type: "selection"; selection: TextSelection }
+  | { type: "selection"; selection: TextSelection | PageSelection }
+  /** Once for a page. Its scripts are off while it is edited, so what they make isn't there. `isEmpty` says that there
+   * is nothing to edit by hand. */
+  | { type: "page"; hasScripts: boolean; isEmpty: boolean }
+  /** The page needs one of its own files. Answer with `loaded`. */
+  | { type: "load"; path: string }
   /** The user wants to open this. The editor never does by itself. */
   | { type: "follow"; url: string }
   /** Editing is over, until the app connects again. Say why. */

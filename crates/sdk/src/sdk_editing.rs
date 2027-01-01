@@ -2,7 +2,10 @@
 
 use std::{
     collections::BTreeMap,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 use hyper::{Method, StatusCode};
@@ -23,6 +26,7 @@ use crate::{
     sdk_events::{Frame, Reader},
     sdk_http::{Content, next_piece},
     sdk_hub::Hub,
+    sdk_page_files::PageFiles,
     sdk_problem::{Failure, Problem, Result},
     sdk_timing::Timing,
     sdk_ways::{Ask, Way, Ways},
@@ -44,6 +48,9 @@ pub struct Editing {
     stream: Mutex<Option<AbortOnDropHandle<()>>>,
     /// The key of what is kept for this editor.
     kept: Mutex<Option<String>>,
+    /// The newest one that the document has.
+    version: Arc<AtomicU32>,
+    files: Arc<PageFiles>,
 }
 
 /// What an editor says and this is about. The app reads the others.
@@ -61,6 +68,10 @@ enum Said {
     },
     Keep {
         unsent: Option<Unsent>,
+    },
+    /// A page needs one of its own files.
+    Load {
+        path: String,
     },
     /// The app has these words now.
     Kept,
@@ -81,9 +92,18 @@ enum Target {
 pub(crate) struct Opened {
     pub(crate) document: String,
     pub(crate) editor: String,
+    #[serde(default)]
+    version: u32,
     /// All of it, for the editor.
     #[serde(skip)]
     text: String,
+}
+
+/// The only news that matters here. Its name is the one that the hub uses.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum Saved {
+    Saved { version: u32 },
 }
 
 pub(crate) struct Stream {
@@ -108,6 +128,8 @@ impl Hub {
             teller,
             stream: Mutex::default(),
             kept: Mutex::default(),
+            version: Arc::default(),
+            files: Arc::default(),
         }
     }
 }
@@ -159,6 +181,7 @@ impl Editing {
             Said::Connect { query } => self.connect(query),
             Said::Send { id, to, body } => self.send(id, to, &body),
             Said::Keep { unsent } => self.keep(unsent),
+            Said::Load { path } => self.load(path),
             Said::Kept => self.keep(None),
             Said::Closed => *lock(&self.stream) = None,
             Said::Other => {}
@@ -181,6 +204,7 @@ impl Editing {
             artifact: self.artifact.clone(),
             query,
             teller: self.teller.clone(),
+            version: Arc::clone(&self.version),
             timing: self.hub.sdk.timing,
         };
         *stream = Some(self.hub.sdk.work.start(async move {
@@ -201,6 +225,17 @@ impl Editing {
             let code = ways.ask(ask).await.err().map(answer_code);
             let answer = json!({ "type": "answer", "id": id, "code": code });
             drop(teller.send(answer.to_string()).await);
+        });
+    }
+
+    fn load(&self, path: String) {
+        let (ways, files) = (Arc::clone(&self.hub.core.ways), Arc::clone(&self.files));
+        let (artifact, teller) = (self.artifact.clone(), self.teller.clone());
+        let version = self.version.load(Ordering::Relaxed);
+        self.hub.sdk.work.let_go(async move {
+            let url = files.load(&ways, &artifact, version, &path).await;
+            let loaded = json!({ "type": "loaded", "path": path, "url": url });
+            drop(teller.send(loaded.to_string()).await);
         });
     }
 
@@ -247,6 +282,7 @@ struct Line {
     artifact: String,
     query: BTreeMap<String, String>,
     teller: Sender<String>,
+    version: Arc<AtomicU32>,
     timing: Timing,
 }
 
@@ -266,7 +302,7 @@ impl Line {
             match Stream::open(&self.ways, way, &self.artifact, query, self.timing).await {
                 Ok((stream, opened)) => {
                     tokio::select! {
-                        () = self.pass_on(stream, &opened.text) => {}
+                        () = self.pass_on(stream, &opened) => {}
                         () = self.ways.left(way) => {}
                     }
                     return NO_CONNECTION.into();
@@ -283,10 +319,14 @@ impl Line {
         }
     }
 
-    async fn pass_on(&self, mut stream: Stream, opened: &str) {
-        self.tell(&format!(r#"{{"type":"open","data":{opened}}}"#)).await;
+    async fn pass_on(&self, mut stream: Stream, opened: &Opened) {
+        self.version.store(opened.version, Ordering::Relaxed);
+        self.tell(&format!(r#"{{"type":"open","data":{}}}"#, opened.text)).await;
         while let Ok(Some(frame)) = stream.next().await {
             if frame.kind == "news" {
+                if let Ok(Saved::Saved { version }) = serde_json::from_str(&frame.data) {
+                    self.version.store(version, Ordering::Relaxed);
+                }
                 self.tell(&format!(r#"{{"type":"news","data":{}}}"#, frame.data)).await;
             }
         }

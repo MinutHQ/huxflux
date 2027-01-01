@@ -33,7 +33,7 @@ async fn it_survives_a_restart_of_the_hub() {
 #[tokio::test]
 async fn only_text_that_can_be_edited_opens() {
     for (files, code) in [
-        (vec![("a.html", b"<p>".as_slice())], "not_editable"),
+        (vec![("a.csv", b"a".as_slice())], "not_editable"),
         (vec![("a.md", b"\xff\xfe".as_slice())], "not_text"),
         (vec![("a.md", b"a\0".as_slice())], "not_text"),
         (vec![("a.md", [b'a'; 2 * 1024 * 1024 + 1].as_slice())], "too_large_to_edit"),

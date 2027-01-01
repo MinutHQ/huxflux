@@ -1,6 +1,6 @@
 # artifact-editor
 
-Edits an artifact together with other people and agents. It runs in a web page, or in a web view inside an app. Markdown today, pages next. See [plan 012](../../plans/012-editing-artifacts.md).
+Edits an artifact together with other people and agents. It runs in a web page, or in a web view inside an app. Markdown and HTML pages. See [plan 012](../../plans/012-editing-artifacts.md).
 
 It has the document, the merging and the undo. The app around it has the buttons and the connection. The two only exchange messages.
 
@@ -29,7 +29,8 @@ All of them are JSON, and [messages.ts](./src/messages.ts) describes each field.
 |---|---|
 | `open`, `news`, `offline` | What came from the hub, and that the connection is gone |
 | `answer` | What became of a `send` |
-| `do` | An action: `bold`, `heading`, `list`, `link`, `insert`, `undo` and others |
+| `do` | An action: `bold`, `heading`, `list`, `link`, `insert`, `undo` and others. For pages also `style`, `picture`, `alt`, `move`, `duplicate`, `remove` and `select` |
+| `loaded` | The file that a page asked for |
 | `look` | Dark or light, size of the text, only reading |
 
 | From the editor | |
@@ -38,7 +39,9 @@ All of them are JSON, and [messages.ts](./src/messages.ts) describes each field.
 | `connect`, `send` | Open the stream, or post something to the hub |
 | `keep` | What the hub doesn't have yet. Save it until the next `keep`, because the page can end at any time |
 | `state` | Who is there, whether everything has arrived, whether undo and redo do something |
-| `selection` | Where the user is, and which buttons are on |
+| `selection` | Where the user is, and which buttons are on. In a page also the block, what it is in, and its styles |
+| `page` | Once for a page: whether it has scripts, which are off now, and whether anything in it can be edited by hand |
+| `load` | A page needs a picture, font or style sheet of the artifact. `HubConnection` and the SDK answer it |
 | `follow` | The user wants to open a link. The editor never does by itself |
 | `closed`, `kept` | Editing is over, or words of the user that didn't fit in any more |
 
@@ -52,16 +55,33 @@ Colours and fonts are CSS variables, see [theme.ts](./src/markdown/theme.ts).
 - **Undo only takes back what this window did.**
 - **A cursor or name from somebody else is never trusted,** and never HTML.
 
+## Pages
+
+- **The user types in the page itself,** moves blocks by dragging or with Alt and the arrow keys, and changes their colours and spacing with the app's buttons. Escape selects the whole block, and then what is around it.
+- **What nobody touched stays letter for letter,** also with missing end tags. A page is a tree of parts, and each part keeps its own source. What a button changes is an attribute or style of that one tag.
+- **The page is in a frame that runs no scripts and asks no server.** The browser enforces it, whatever is in the file. The editor also shows no handlers, no addresses of links, and nothing from elsewhere.
+- **What comes in by pasting is words, links, bold and the like.** No styles, pictures or scripts.
+- **Safari** hides what happens in a frame without scripts from the page around it. There, only the frame's own rules stop scripts.
+
+| Only as a whole, or not at all | |
+|---|---|
+| Drawings, videos, forms, frames of other pages | Can be moved and removed. An agent changes what is in them |
+| What a script makes | Isn't there while somebody edits. The app should say so if `hasScripts` |
+| Pictures from elsewhere | An empty box, because asking for them would tell that server who edits |
+| Selecting | Inside one block |
+| Splitting, joining or changing the same link at once | The words of one of both can get lost or come apart |
+| Very unusual HTML | `cannot_be_edited`. Above 2 MB or 20,000 parts `too_large_to_edit` |
+
 ## Why CodeMirror
 
-It edits the source itself, so nothing is written again in another style. It is MIT, works on phones, with input methods and with screen readers, and only draws what is visible. Editors that look more like a word processor, such as those based on ProseMirror, turn the file into blocks and write all of it again.
+For Markdown. It edits the source itself, so nothing is written again in another style. It is MIT, works on phones, with input methods and with screen readers, and only draws what is visible. Editors that look more like a word processor, such as those based on ProseMirror, turn the file into blocks and write all of it again.
 
 ## Try it
 
 | Command | |
 |---|---|
-| `pnpm try` | Starts the [example hub](../../crates/example/README.md), and prints an address for two windows. Needs Rust |
-| `pnpm build` | Makes `dist/try-markdown.html`, one file without a hub. It opens from the disk, and has two editors side by side |
+| `pnpm try`, `pnpm try --page` | Starts the [example hub](../../crates/example/README.md), and prints an address for two windows with a document or a page. Needs Rust |
+| `pnpm build` | Makes `dist/try-markdown.html`, one file without a hub. It opens from the disk, and has two editors side by side. With `PAGE=try-html.html`, the same for a page |
 | `pnpm test:browser` | Needs `cargo build -p huxflux-example` and Chromium from Playwright |
 
 `pages/` is only for trying and testing. Nothing of it belongs to the package.

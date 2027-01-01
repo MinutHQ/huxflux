@@ -69,7 +69,7 @@ async fn an_editor_connects_again_after_each_loss() {
     assert!(timeout(Duration::from_millis(200), editing.next()).await.is_err(), "the editor needn't know");
     gate.becomes(Network::Fine);
     let open = told(&editing, "open").await;
-    assert_eq!(open["data"], json!({ "document": "doc", "editor": "1", "text": "größer" }));
+    assert_eq!(open["data"], json!({ "document": "doc", "editor": "1", "text": "größer", "version": 3 }));
     assert_eq!(next(&editing).await, json!({ "type": "news", "data": { "type": "people" } }));
 
     send(&editing, "1", "a");
@@ -121,6 +121,26 @@ async fn the_editor_hears_why_something_was_refused() {
     gate.becomes(Network::Fine);
     assert_eq!(told(&editing, "offline").await["code"], "artifact_not_found");
     assert_eq!(arrived(&hub), []);
+}
+
+#[tokio::test]
+async fn a_page_gets_its_own_pictures_and_no_scripts() {
+    let (hub, folder) = (ScriptedHub::start().await, tempfile::tempdir().unwrap());
+    let (_sdk, this) = app(folder.path(), &keys(), &hub.url()).await;
+    let editing = this.edit("a");
+    connect(&editing);
+    told(&editing, "open").await;
+    for (path, url) in [
+        ("./a.png?1", Some("data:image/png;base64,YWJj")),
+        ("a.js", None),
+        ("big.png", None),
+        ("../a.png", None),
+        ("http://elsewhere/a.png", None),
+    ] {
+        say(&editing, &json!({ "type": "load", "path": path }));
+        let expected = json!({ "type": "loaded", "path": path, "url": url });
+        assert_eq!(told(&editing, "loaded").await, expected);
+    }
 }
 
 #[tokio::test]

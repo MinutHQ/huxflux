@@ -53,6 +53,10 @@ export class Session {
     return this.doc.getText("text")
   }
 
+  get kind(): string {
+    return this.opened?.kind ?? "markdown"
+  }
+
   get isOpen(): boolean {
     return this.opened !== null
   }
@@ -96,9 +100,15 @@ export class Session {
     this.sendCursor()
   }
 
+  /** What of the user is lost with the document. A page is more than its words, so there these are only the new ones. */
+  private words(): string {
+    if (this.kind === "markdown") return this.text.toString()
+    return this.notSent()?.words ?? ""
+  }
+
   /** Words that the hub never got can't be merged into another document, so the user gets them back. */
   private beginAgain(opened: Opened): void {
-    if (this.unsent) this.host.report({ type: "kept", text: this.text.toString() })
+    if (this.unsent) this.host.report({ type: "kept", text: this.words() })
     this.kept = null
     this.stopListening?.()
     this.doc = new LoroDoc()

@@ -16,6 +16,7 @@ mod sdk_localhost;
 mod sdk_open;
 mod sdk_outbox;
 mod sdk_page;
+mod sdk_page_files;
 mod sdk_pairing;
 mod sdk_problem;
 mod sdk_push;

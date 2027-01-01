@@ -1,32 +1,19 @@
-import { spawn, type ChildProcess } from "node:child_process"
-import { join } from "node:path"
-import { createInterface } from "node:readline"
-import { fileURLToPath } from "node:url"
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright"
 import { afterAll, beforeAll, expect, test } from "vitest"
 
-const programs = process.env.HUXFLUX_PROGRAMS ?? fileURLToPath(new URL("../../../target/debug", import.meta.url))
-let browser: Browser
-let trying: ChildProcess
-let address = ""
+import { tryIt, type Trying } from "./trying"
 
-/** The same command as in the guide, with the example hub, its agent and its machine. */
+let browser: Browser
+let trying: Trying
+
 beforeAll(async () => {
-  const env = { ...process.env, HUXFLUX_EXAMPLE: join(programs, "huxflux-example"), LISTEN: "127.0.0.1:0", PORT: "0" }
-  const script = fileURLToPath(new URL("../pages/try.ts", import.meta.url))
-  trying = spawn(process.execPath, [script], { env, stdio: ["ignore", "pipe", "inherit"] })
-  for await (const line of createInterface({ input: trying.stdout! })) {
-    if (line.startsWith("http")) address = line
-    if (address) break
-  }
+  trying = await tryIt()
   browser = await chromium.launch()
 })
 
 afterAll(async () => {
   await browser?.close()
-  const ended = new Promise((done) => trying.once("exit", done))
-  trying.kill("SIGTERM")
-  await ended
+  await trying?.end()
 })
 
 interface Window {
@@ -39,7 +26,7 @@ interface Window {
 async function open(name: string): Promise<Window> {
   const context = await browser.newContext({ viewport: { width: 900, height: 1400 } })
   const page = await context.newPage()
-  await page.goto(`${address}&name=${name}`)
+  await page.goto(`${trying.address}&name=${name}`)
   const text = page.locator(".cm-content")
   await text.waitFor()
   return { context, page, text, status: page.getByRole("status") }
@@ -99,7 +86,7 @@ test("what was written offline arrives after the window was closed", async () =>
   await one.context.setOffline(false)
   await reads(other).not.toContain("Kept here.")
   const again = await one.context.newPage()
-  await again.goto(`${address}&name=Laptop`)
+  await again.goto(`${trying.address}&name=Laptop`)
   await reads(other).toContain("Kept here.")
   await reads({ ...one, page: again, text: again.locator(".cm-content") }).toContain("Kept here.")
   expect(await again.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("artifact-editor")))).toEqual([])

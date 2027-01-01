@@ -12,6 +12,7 @@ mod forget_document;
 mod join_document;
 mod merge_version;
 mod open_document;
+mod open_page;
 mod over_http;
 mod restart_document;
 mod save_document;

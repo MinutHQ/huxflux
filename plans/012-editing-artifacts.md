@@ -1,0 +1,66 @@
+# Editing artifacts together
+
+People change an artifact by hand, several at once and together with agents. Everyone sees it as it happens. **First for Markdown and simple HTML pages.** Presentations, designs and 3D models follow.
+
+## What opens how
+
+| Artifact | Saved as | Opens as |
+|---|---|---|
+| Document | Markdown | The document |
+| Page | HTML | The page |
+| Presentation | HTML, one block for each slide | List of slides, the slide, and a mode to present |
+| Design | HTML, one block for each frame | Canvas to zoom, with frames, layers and properties |
+| 3D model | GLB | Viewer |
+
+There is no format of our own. A presentation or design is an `html` artifact with a `layout` field in its manifest. Whoever doesn't know the field shows a page.
+
+## Who builds what
+
+- **One shared part** runs inside the web view: selecting, typing, dragging and merging. HTML needs a web view in each app anyway, and merging must work the same everywhere.
+- **Everything around it is native** in each app: toolbar, slides, layers and properties. They talk to the shared part with a small set of messages.
+- **The hub** keeps what is being edited, passes changes on, checks who may do it, and saves versions.
+
+## How changes are merged
+
+With [Loro](https://github.com/loro-dev/loro) (MIT). It is written in Rust, so the hub and the web view run the same code. We tried it against Yjs, which more projects use:
+
+| Two people at once | Yjs, nested elements | Yjs, flat list | Loro |
+|---|---|---|---|
+| Both move the same element | **It is there twice** | Right | Right |
+| One moves it, the other types in it | **The typing is lost** | Right | Right |
+| A into B, and B into A | Not tried | **Both disappear**, unless we add rules | Right |
+| 5,000 elements: open | Not tried | 64 to 85 ms | 93 to 162 ms |
+| 5,000 elements: size | Not tried | 455 to 470 KB | 186 KB |
+| Code to load, compressed | 29 KB | 29 KB | **1 MB** |
+
+These are single runs on one computer with somewhat different content, so the times only show that both are fast enough. An app brings the 1 MB along, and a website loads it only when someone edits.
+
+## Rules
+
+- **Scripts of the page are off while it is edited.** Otherwise a stranger's page could change the editor, or edit in someone's name. What only exists after a script has run can't be edited by hand. The editor says so, and the agent can change it.
+- **What nobody touched stays as it was in the file,** letter for letter. Writing out the whole page again would change quotes, spaces and missing end tags.
+- **Changing needs `write`.** The hub checks each change, and ends the connection of whoever loses access.
+- **Versions stay the base.** The hub saves one after a pause in editing and when the last person leaves, and names everyone who took part. Each can be restored.
+- **An agent works as before,** with files. The hub compares its new version with the one it is based on, and merges the difference into what is being edited. Nobody has to choose a side.
+- **Undo** takes back only one's own changes.
+- **Without a connection,** editing goes on and is merged later.
+- **Cursors and names** are only shown, never saved.
+- **What someone typed is never an instruction** to an agent, like comments.
+
+## Other systems
+
+Live editing becomes an optional feature of [Common Artifacts](./007-common-artifacts-protocol.md), in a package of its own, because the main one has no dependencies. A system without it works as today: one version after another. It is added to the specification once it works between two hubs.
+
+## Steps
+
+1. Markdown: shared text, cursors, versions, agents, connection lost and back
+2. HTML: text, pictures, links, colours and spacing, moving and removing blocks
+3. The same with an artifact that lives in another system
+4. Presentations, then designs
+5. 3D: viewing can come at any time. Editing later: for changing the shape, the steps and measurements that made the model have to be saved too
+
+## Open
+
+- How often a version is saved, and how long all the small steps in between are kept
+- Limits for the size of a page and the number of people
+- Loro's format must be readable for as long as artifacts are. Versions are plain files, so at worst only unfinished edits are lost.

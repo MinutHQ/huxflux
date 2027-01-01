@@ -1,7 +1,7 @@
 use std::{collections::VecDeque, sync::Arc, time::Duration};
 
 use huxflux_kernel::{CommandId, MachineId, SpoolId};
-use huxflux_machines::{Channel, Listener, Live, Timing, serve_runner};
+use huxflux_machines::{Channel, Listener, Live, Timing, send_command, serve_runner, withdraw_command};
 use huxflux_protocol::{
     COMMAND_DONE, COMMAND_FAILED, Failure, Hello, HubMessage, LiveAnswer, LiveQuestion, PROTOCOL_VERSION,
     RunnerCommand, RunnerEvent, RunnerMessage,
@@ -9,10 +9,12 @@ use huxflux_protocol::{
 use huxflux_store::Store;
 use huxflux_web::Web;
 use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
 use tokio::{sync::mpsc, time::timeout};
 
 /// Does nothing by itself: a test decides how it answers.
 pub struct Runner {
+    store: Store,
     machine: MachineId,
     spool: SpoolId,
     newest: u64,
@@ -40,8 +42,14 @@ impl Link {
 impl Runner {
     pub(crate) async fn connect(hub: &crate::Hub, machine: MachineId) -> Self {
         let link = hub.link(machine);
-        let mut runner =
-            Self { machine, spool: SpoolId::generate(), newest: 0, commands: VecDeque::new(), link };
+        let mut runner = Self {
+            store: hub.store.clone(),
+            machine,
+            spool: SpoolId::generate(),
+            newest: 0,
+            commands: VecDeque::new(),
+            link,
+        };
         runner.greet().await;
         runner
     }
@@ -106,9 +114,19 @@ impl Runner {
         (command.id, serde_json::from_value(command.data).unwrap())
     }
 
-    /// Every command sent so far. Waits for one round trip so that none is still on its way.
+    /// Every command sent so far. Commands come in order, so none is still on its way once a later one is here. What
+    /// the hub says to an event can overtake them.
     pub async fn pending(&mut self) -> Vec<RunnerCommand> {
-        self.say("test.marker", &()).await;
+        let machine = self.machine;
+        let last =
+            self.store.write(move |tx| send_command(tx, machine, "test.last", Value::Null)).await.unwrap();
+        while self.commands.back().is_none_or(|command| command.id != last) {
+            if let HubMessage::Command(command) = self.hear().await {
+                self.commands.push_back(command);
+            }
+        }
+        self.store.write(move |tx| withdraw_command(tx, machine, last)).await.unwrap();
+        self.commands.pop_back();
         self.commands.drain(..).collect()
     }
 
@@ -150,5 +168,67 @@ impl crate::Hub {
 
     fn link(&self, machine: MachineId) -> Link {
         Link::open(self.store.clone(), self.listener(), self.live.clone(), machine)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use huxflux_kernel::Result;
+    use huxflux_store::Tx;
+
+    use super::*;
+
+    struct Nothing;
+
+    impl Listener for Nothing {
+        fn received(&self, _: &mut Tx<'_>, _: MachineId, _: &RunnerEvent) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A hub that answers events at once and is late with commands, as a real one can be.
+    fn late_hub(store: &Store) -> Link {
+        let (sender, mut incoming) = mpsc::channel(64);
+        let (outgoing, receiver) = mpsc::channel(64);
+        let mut events = store.subscribe();
+        tokio::spawn(async move {
+            loop {
+                let message = tokio::select! {
+                    Some(message) = incoming.recv() => {
+                        let RunnerMessage::Event(event) = message else { continue };
+                        HubMessage::Ack { last_event: event.seq }
+                    }
+                    Ok(event) = events.recv() => {
+                        if event.kind != "machine.command_queued" {
+                            continue;
+                        }
+                        let command = serde_json::from_value(event.data["id"].clone()).unwrap();
+                        let outgoing = outgoing.clone();
+                        tokio::spawn(async move {
+                            tokio::time::sleep(Duration::from_millis(20)).await;
+                            let kind = "test".into();
+                            let command = RunnerCommand { id: command, kind, data: Value::Null };
+                            outgoing.send(HubMessage::Command(command)).await.ok();
+                        });
+                        continue;
+                    }
+                    else => return,
+                };
+                outgoing.send(message).await.ok();
+            }
+        });
+        Link { sender, receiver }
+    }
+
+    #[tokio::test]
+    async fn pending_has_what_was_sent_before_also_if_it_is_late() {
+        let hub = crate::hub(&[huxflux_access::MIGRATIONS, huxflux_machines::MIGRATIONS], Nothing);
+        let machine = hub.pair().await;
+        let mut runner = hub.connect(machine).await;
+        runner.link = late_hub(&hub.store);
+        let sent = hub.write(move |tx| send_command(tx, machine, "test", Value::Null)).await.unwrap();
+        let pending = runner.pending().await;
+        assert_eq!(pending.iter().map(|command| command.id).collect::<Vec<_>>(), [sent]);
+        assert_eq!(runner.pending().await, []);
     }
 }

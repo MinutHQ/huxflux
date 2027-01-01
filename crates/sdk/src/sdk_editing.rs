@@ -21,10 +21,11 @@ use url::form_urlencoded;
 use crate::{
     sdk_drafts::{Drafts, Unsent},
     sdk_events::{Frame, Reader},
+    sdk_http::{Content, next_piece},
     sdk_hub::Hub,
     sdk_problem::{Failure, Problem, Result},
     sdk_timing::Timing,
-    sdk_ways::{Ask, Content, Way, Ways, next_piece},
+    sdk_ways::{Ask, Way, Ways},
 };
 
 /// What the editor calls a lost connection.

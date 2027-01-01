@@ -25,9 +25,10 @@ use tokio::{
 use tokio_util::task::AbortOnDropHandle;
 
 use crate::{
+    sdk_http::next_piece,
     sdk_problem::{Failure, Problem, Result},
     sdk_timing::Timing,
-    sdk_ways::{Ask, Ways, next_piece},
+    sdk_ways::{Ask, Ways},
     sdk_work::{Threads, Work},
 };
 

@@ -1,11 +1,20 @@
-//! Clients for HTTP, which trust what the system trusts.
+//! Clients for HTTP, which trust what the system trusts, and reading their answers.
 
-use std::time::Duration;
+use std::{io, time::Duration};
 
+use bytes::Bytes;
+use http_body_util::{BodyExt, combinators::UnsyncBoxBody};
+use hyper::StatusCode;
 use reqwest::{Client, redirect::Policy};
+use tokio::time::timeout;
 
-use crate::sdk_problem::{Problem, Result};
+use crate::sdk_problem::{Failure, Problem, Result};
 
+pub(crate) type Content = UnsyncBoxBody<Bytes, io::Error>;
+
+pub(crate) const TOO_SLOW: &str = "hub_too_slow";
+/// Of an answer that is kept in memory.
+const LARGEST: usize = 64 * 1024 * 1024;
 const TO_CONNECT: Duration = Duration::from_secs(10);
 
 /// `is_near` is for this computer, which no proxy can reach.
@@ -34,4 +43,37 @@ fn system_certificates() -> Vec<reqwest::Certificate> {
         })
         .find(|all| !all.is_empty())
         .unwrap_or_default()
+}
+
+pub(crate) fn too_slow() -> Failure {
+    Failure::NoAnswer(Problem::new(TOO_SLOW, "The hub takes too long to answer."))
+}
+
+fn cut_off(error: &io::Error) -> Failure {
+    Failure::NoAnswer(Problem::unavailable(error))
+}
+
+/// The next piece, or `None` at the end. `silence` is how long it can take.
+pub(crate) async fn next_piece(body: &mut Content, silence: Duration) -> Result<Option<Bytes>, Failure> {
+    loop {
+        let frame = timeout(silence, body.frame()).await;
+        let Some(frame) = frame.map_err(|_| too_slow())? else {
+            return Ok(None);
+        };
+        if let Ok(piece) = frame.map_err(|error| cut_off(&error))?.into_data() {
+            return Ok(Some(piece));
+        }
+    }
+}
+
+pub(crate) async fn collect(mut body: Content, silence: Duration) -> Result<Bytes, Failure> {
+    let mut all = Vec::new();
+    while let Some(piece) = next_piece(&mut body, silence).await? {
+        if all.len() + piece.len() > LARGEST {
+            let text = "The answer is too large for this device.";
+            return Err(Failure::Refused(StatusCode::PAYLOAD_TOO_LARGE, Problem::new("too_large", text)));
+        }
+        all.extend_from_slice(&piece);
+    }
+    Ok(all.into())
 }

@@ -1,8 +1,9 @@
 //! Whether an app can reach its hub, and what the user has to do if it can't.
 
+use serde::Deserialize;
 use url::Url;
 
-use crate::sdk_problem::Problem;
+use crate::{sdk_keys::AtRelay, sdk_problem::Problem};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HubState {
@@ -39,5 +40,27 @@ impl HubState {
                 Some(Problem::new("app_too_old", "This app is too old for the hub. Update it."))
             }
         }
+    }
+}
+
+/// What the hub says about itself, and the newest event.
+#[derive(Deserialize)]
+pub(crate) struct Greeting {
+    pub(crate) seq: u64,
+    data: About,
+}
+
+#[derive(Deserialize)]
+struct About {
+    relay: Option<Url>,
+    hub: Option<String>,
+    key: Option<String>,
+}
+
+impl Greeting {
+    /// Where to reach this hub from elsewhere.
+    pub(crate) fn at_relay(&self) -> Option<AtRelay> {
+        let About { relay, hub, key } = &self.data;
+        Some(AtRelay { url: relay.clone()?, hub: hub.clone()?, key: key.as_ref()?.parse().ok()? })
     }
 }

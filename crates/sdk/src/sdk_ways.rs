@@ -1,9 +1,9 @@
 //! Requests to the hub, at home or through the relay. Everything above doesn't know which it is.
 
-use std::{io, time::Duration};
+use std::{io, sync::PoisonError};
 
 use bytes::Bytes;
-use http_body_util::{BodyExt, Full, combinators::UnsyncBoxBody};
+use http_body_util::{BodyExt, Full};
 use huxflux_kernel::{ErrorKind, Token};
 use huxflux_tunnel::{App, Identity, Session};
 use huxflux_viewer::Hub as Distant;
@@ -21,20 +21,16 @@ use tokio::{
 use url::Url;
 
 use crate::{
+    sdk_http::{Content, TOO_SLOW, collect, too_slow},
     sdk_keys::AtRelay,
     sdk_problem::{Failure, Problem, Result},
-    sdk_state::HubState,
+    sdk_state::{Greeting, HubState},
     sdk_timing::Timing,
 };
-
-pub(crate) type Content = UnsyncBoxBody<Bytes, io::Error>;
 
 /// Says which API this was made for, so that a later hub can tell an app that is too old.
 const API: (HeaderName, HeaderValue) =
     (HeaderName::from_static("huxflux-api"), HeaderValue::from_static("1"));
-const TOO_SLOW: &str = "hub_too_slow";
-/// Of an answer that is kept in memory.
-const LARGEST: usize = 64 * 1024 * 1024;
 
 pub(crate) struct Ask {
     pub(crate) method: Method,
@@ -61,6 +57,8 @@ pub(crate) struct Ways {
     used: watch::Sender<Option<Way>>,
     /// The one that may be broken.
     suspect: watch::Sender<Option<Way>>,
+    /// Afterwards, nothing opens it again. The work that is stopped can still be on its last step.
+    has_ended: std::sync::Mutex<bool>,
     timing: Timing,
 }
 
@@ -74,28 +72,6 @@ pub(crate) struct Way {
 #[derive(Deserialize)]
 struct Refused {
     error: Problem,
-}
-
-/// What the hub says about itself, and the newest event.
-#[derive(Deserialize)]
-pub(crate) struct Greeting {
-    pub(crate) seq: u64,
-    data: About,
-}
-
-#[derive(Deserialize)]
-struct About {
-    relay: Option<Url>,
-    hub: Option<String>,
-    key: Option<String>,
-}
-
-impl Greeting {
-    /// Where to reach this hub from elsewhere.
-    pub(crate) fn at_relay(&self) -> Option<AtRelay> {
-        let About { relay, hub, key } = &self.data;
-        Some(AtRelay { url: relay.clone()?, hub: hub.clone()?, key: key.as_ref()?.parse().ok()? })
-    }
 }
 
 impl Ask {
@@ -135,6 +111,7 @@ impl Ways {
             state,
             used: watch::Sender::new(None),
             suspect: watch::Sender::new(None),
+            has_ended: std::sync::Mutex::default(),
             timing,
         })
     }
@@ -200,14 +177,26 @@ impl Ways {
     }
 
     pub(crate) fn open(&self, way: Way) {
-        self.used.send_replace(Some(way));
-        self.state.send_replace(HubState::Connected { through_relay: way.through_relay });
+        self.turn(Some(way), HubState::Connected { through_relay: way.through_relay }, false);
     }
 
     /// Ends all requests on their way, which may never get an answer.
     pub(crate) fn close(&self, state: HubState) {
-        self.used.send_replace(None);
-        self.state.send_replace(state);
+        self.turn(None, state, false);
+    }
+
+    /// The same for good.
+    pub(crate) fn end(&self, state: HubState) {
+        self.turn(None, state, true);
+    }
+
+    fn turn(&self, way: Option<Way>, state: HubState, is_end: bool) {
+        let mut has_ended = self.has_ended.lock().unwrap_or_else(PoisonError::into_inner);
+        if !*has_ended {
+            *has_ended = is_end;
+            self.used.send_replace(way);
+            self.state.send_replace(state);
+        }
     }
 
     /// Waits as long as it takes.
@@ -331,39 +320,6 @@ impl Ways {
     }
 }
 
-fn too_slow() -> Failure {
-    Failure::NoAnswer(Problem::new(TOO_SLOW, "The hub takes too long to answer."))
-}
-
-fn cut_off(error: &io::Error) -> Failure {
-    Failure::NoAnswer(Problem::unavailable(error))
-}
-
-/// The next piece, or `None` at the end. `silence` is how long it can take.
-pub(crate) async fn next_piece(body: &mut Content, silence: Duration) -> Result<Option<Bytes>, Failure> {
-    loop {
-        let frame = timeout(silence, body.frame()).await;
-        let Some(frame) = frame.map_err(|_| too_slow())? else {
-            return Ok(None);
-        };
-        if let Ok(piece) = frame.map_err(|error| cut_off(&error))?.into_data() {
-            return Ok(Some(piece));
-        }
-    }
-}
-
-async fn collect(mut body: Content, silence: Duration) -> Result<Bytes, Failure> {
-    let mut all = Vec::new();
-    while let Some(piece) = next_piece(&mut body, silence).await? {
-        if all.len() + piece.len() > LARGEST {
-            let text = "The answer is too large for this device.";
-            return Err(Failure::Refused(StatusCode::PAYLOAD_TOO_LARGE, Problem::new("too_large", text)));
-        }
-        all.extend_from_slice(&piece);
-    }
-    Ok(all.into())
-}
-
 async fn send_home(home: &Home, ask: Ask) -> Result<Response<Content>, Failure> {
     let url = format!("{}{}", home.url.as_str().trim_end_matches('/'), ask.path);
     let request = home.http.request(ask.method, url).headers(ask.headers);
@@ -395,4 +351,24 @@ async fn send_far(distant: &Distant, ask: Ask) -> Result<Response<Content>, Fail
         _ => Failure::NoAnswer(error.into()),
     })?;
     Ok(response.map(|body| body.map_err(io::Error::other).boxed_unsync()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn after_its_end_nothing_opens_it_again() {
+        let identity = Identity::new(&Identity::generate().unwrap()).unwrap();
+        let state = watch::Sender::new(HubState::NotPaired);
+        let ways = Ways::new(None, String::from("token").into(), identity, state.clone(), Timing::default())
+            .unwrap();
+        let way = Way { through_relay: false, number: 1 };
+        ways.open(way);
+        assert_eq!(*ways.used.borrow(), Some(way));
+        ways.end(HubState::AppTooOld);
+        ways.open(way);
+        ways.close(HubState::NotPaired);
+        assert_eq!((*ways.used.borrow(), &*state.borrow()), (None, &HubState::AppTooOld));
+    }
 }

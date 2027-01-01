@@ -15,10 +15,11 @@ use tokio::{
 use crate::{
     sdk_events::{Garbled, Heard, Reader},
     sdk_following::Followed,
+    sdk_http::next_piece,
     sdk_problem::{Failure, Problem},
-    sdk_state::HubState,
+    sdk_state::{Greeting, HubState},
     sdk_timing::Timing,
-    sdk_ways::{Ask, Greeting, Ways, next_piece},
+    sdk_ways::{Ask, Ways},
 };
 
 /// A hub that accepts a connection and ends it at once is a failure too.

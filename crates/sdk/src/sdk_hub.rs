@@ -47,7 +47,7 @@ impl Core {
     /// An app can still have it. It does nothing more then.
     pub(crate) async fn end(&self, state: HubState) {
         self.tasks.lock().unwrap_or_else(PoisonError::into_inner).clear();
-        self.ways.close(state);
+        self.ways.end(state);
         self.outbox.end().await;
         self.drafts.end().await;
         self.copies.end().await;

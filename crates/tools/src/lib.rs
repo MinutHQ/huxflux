@@ -4,6 +4,7 @@ mod commands {
     pub(crate) mod add_tools;
     pub(crate) mod call_added_tool;
     pub(crate) mod call_tool;
+    pub(crate) mod forget_token;
     pub(crate) mod offer_tools;
     pub(crate) mod prepare_call;
     pub(crate) mod save_token;
@@ -20,8 +21,9 @@ mod tools_registry;
 mod tools_store;
 
 pub use commands::{
-    add_tools::add_tools, call_added_tool::call_added_tool, call_tool::call_tool, offer_tools::offer_tools,
-    prepare_call::prepare_call, save_token::save_token, set_role::set_role, turn_tools::turn_tools,
+    add_tools::add_tools, call_added_tool::call_added_tool, call_tool::call_tool, forget_token::forget_token,
+    offer_tools::offer_tools, prepare_call::prepare_call, save_token::save_token, set_role::set_role,
+    turn_tools::turn_tools,
 };
 pub use tools_added::{AddedCall, AddedTool, Audience, Outside};
 pub use tools_envelope::{McpHeaders, McpRefusal, McpRequest};

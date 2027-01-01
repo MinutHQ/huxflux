@@ -85,8 +85,19 @@
         "tags": [
           "agents"
         ],
-        "summary": "List the agents and what they are doing.",
+        "summary": "List the agents and what they are doing. Archived ones are a list of their own.",
         "operationId": "list",
+        "parameters": [
+          {
+            "name": "archived",
+            "in": "query",
+            "description": "Only those that the user has archived.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -186,6 +197,45 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Delete a chat and its workspace, which can't be undone. It is archived with `is_deleting` until its machine did that.\nThen `agent.deleted` comes, or `agent.deleting_failed` if work would be lost. The user's own folder and the agents\nthat it started stay.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "discard_changes",
+            "in": "query",
+            "description": "Also delete work that is nowhere else. Get `/v1/workspaces/{id}/unsaved` first to warn the user.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/agents/{id}/access": {
@@ -215,6 +265,39 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/archive": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Put a chat away. What it does is stopped, and everything stays as it is until it is restored.",
+        "description": "It is no longer in the list of agents and starts nothing. A message from the user brings it back.",
+        "operationId": "archive",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -691,6 +774,38 @@
         }
       }
     },
+    "/v1/agents/{id}/pin": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Pin a chat, on all devices.",
+        "operationId": "pin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/points": {
       "get": {
         "tags": [
@@ -881,6 +996,38 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/restore": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Bring an archived chat back. Messages that waited in its queue are sent now.",
+        "operationId": "restore",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
         "responses": {
           "204": {},
           "default": {
@@ -1180,6 +1327,38 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/unpin": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Unpin a chat.",
+        "operationId": "unpin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -7715,6 +7894,37 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Remove a repository from the list and archive its chats. Nothing on any machine is deleted.",
+        "description": "Its chats can be restored. Adding the same address again brings the repository back.",
+        "operationId": "forget_repository",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/repositories/{id}/files": {
@@ -10769,7 +10979,8 @@
           "waiting_messages",
           "leads",
           "tokens",
-          "reading"
+          "reading",
+          "is_deleting"
         ],
         "properties": {
           "account": {
@@ -10786,6 +10997,14 @@
           },
           "activity": {
             "$ref": "#/components/schemas/Activity"
+          },
+          "archived_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing unless the user has put it away."
           },
           "chosen_because": {
             "type": [
@@ -10811,6 +11030,10 @@
           "id": {
             "$ref": "#/components/schemas/AgentId"
           },
+          "is_deleting": {
+            "type": "boolean",
+            "description": "It is archived, and goes once its machine has removed the workspace."
+          },
           "leads": {
             "type": "boolean",
             "description": "Whether it leads that project."
@@ -10826,6 +11049,14 @@
           },
           "naming": {
             "$ref": "#/components/schemas/NamingUse"
+          },
+          "pinned_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing unless it is pinned. Sort pinned ones by this."
           },
           "project": {
             "oneOf": [
@@ -10874,6 +11105,35 @@
           },
           "workspace": {
             "$ref": "#/components/schemas/WorkspaceId"
+          }
+        }
+      },
+      "AgentArchivedEvent": {
+        "type": "object",
+        "description": "The user has put it away. It does nothing until it is restored.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user has put it away. It does nothing until it is restored.",
+            "required": [
+              "archived_at_ms"
+            ],
+            "properties": {
+              "archived_at_ms": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.archived"
+            ]
           }
         }
       },
@@ -11005,6 +11265,74 @@
             "type": "string",
             "enum": [
               "agent.created"
+            ]
+          }
+        }
+      },
+      "AgentDeletedEvent": {
+        "type": "object",
+        "description": "It is gone, with everything that was said. Earlier events about it are gone too.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It is gone, with everything that was said. Earlier events about it are gone too."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.deleted"
+            ]
+          }
+        }
+      },
+      "AgentDeletingEvent": {
+        "type": "object",
+        "description": "It goes once its machine has removed the workspace.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It goes once its machine has removed the workspace."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.deleting"
+            ]
+          }
+        }
+      },
+      "AgentDeletingFailedEvent": {
+        "type": "object",
+        "description": "Its workspace could not be removed, such as because work would be lost. It stays in the archive.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Its workspace could not be removed, such as because work would be lost. It stays in the archive.",
+            "required": [
+              "failure"
+            ],
+            "properties": {
+              "failure": {
+                "$ref": "#/components/schemas/Failure"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.deleting_failed"
             ]
           }
         }
@@ -11273,6 +11601,35 @@
           }
         }
       },
+      "AgentPinnedChangedEvent": {
+        "type": "object",
+        "description": "The user pinned it, or no longer.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user pinned it, or no longer.",
+            "properties": {
+              "pinned_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.pinned_changed"
+            ]
+          }
+        }
+      },
       "AgentReadingChangedEvent": {
         "type": "object",
         "description": "The user has read more of it, or marked it as unread.",
@@ -11321,6 +11678,26 @@
             "type": "string",
             "enum": [
               "agent.renamed"
+            ]
+          }
+        }
+      },
+      "AgentRestoredEvent": {
+        "type": "object",
+        "description": "It is back from the archive.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It is back from the archive."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.restored"
             ]
           }
         }
@@ -17169,6 +17546,9 @@
             "$ref": "#/components/schemas/AccessChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/AgentArchivedEvent"
+          },
+          {
             "$ref": "#/components/schemas/AgentCommandsChangedEvent"
           },
           {
@@ -17176,6 +17556,15 @@
           },
           {
             "$ref": "#/components/schemas/AgentCreatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentDeletedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentDeletingEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentDeletingFailedEvent"
           },
           {
             "$ref": "#/components/schemas/AgentFailureDismissedEvent"
@@ -17199,10 +17588,16 @@
             "$ref": "#/components/schemas/AgentMovedEvent"
           },
           {
+            "$ref": "#/components/schemas/AgentPinnedChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/AgentReadingChangedEvent"
           },
           {
             "$ref": "#/components/schemas/AgentRenamedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/AgentRestoredEvent"
           },
           {
             "$ref": "#/components/schemas/AgentSettingsChangedEvent"
@@ -17499,6 +17894,9 @@
             "$ref": "#/components/schemas/RepositoryFolderSetEvent"
           },
           {
+            "$ref": "#/components/schemas/RepositoryRemovedEvent"
+          },
+          {
             "$ref": "#/components/schemas/RepositoryRunScriptChangedEvent"
           },
           {
@@ -17654,9 +18052,13 @@
           "propertyName": "type",
           "mapping": {
             "access.changed": "#/components/schemas/AccessChangedEvent",
+            "agent.archived": "#/components/schemas/AgentArchivedEvent",
             "agent.commands_changed": "#/components/schemas/AgentCommandsChangedEvent",
             "agent.context_changed": "#/components/schemas/AgentContextChangedEvent",
             "agent.created": "#/components/schemas/AgentCreatedEvent",
+            "agent.deleted": "#/components/schemas/AgentDeletedEvent",
+            "agent.deleting": "#/components/schemas/AgentDeletingEvent",
+            "agent.deleting_failed": "#/components/schemas/AgentDeletingFailedEvent",
             "agent.failure_dismissed": "#/components/schemas/AgentFailureDismissedEvent",
             "agent.file_changed": "#/components/schemas/AgentFileChangedEvent",
             "agent.going_back": "#/components/schemas/AgentGoingBackEvent",
@@ -17664,8 +18066,10 @@
             "agent.harness_changed": "#/components/schemas/AgentHarnessChangedEvent",
             "agent.limit_changed": "#/components/schemas/AgentLimitChangedEvent",
             "agent.moved": "#/components/schemas/AgentMovedEvent",
+            "agent.pinned_changed": "#/components/schemas/AgentPinnedChangedEvent",
             "agent.reading_changed": "#/components/schemas/AgentReadingChangedEvent",
             "agent.renamed": "#/components/schemas/AgentRenamedEvent",
+            "agent.restored": "#/components/schemas/AgentRestoredEvent",
             "agent.settings_changed": "#/components/schemas/AgentSettingsChangedEvent",
             "agent.tokens_used": "#/components/schemas/AgentTokensUsedEvent",
             "agent.version_changed": "#/components/schemas/AgentVersionChangedEvent",
@@ -17764,6 +18168,7 @@
             "repository.added": "#/components/schemas/RepositoryAddedEvent",
             "repository.changed": "#/components/schemas/RepositoryChangedEvent",
             "repository.folder_set": "#/components/schemas/RepositoryFolderSetEvent",
+            "repository.removed": "#/components/schemas/RepositoryRemovedEvent",
             "repository.run_script_changed": "#/components/schemas/RepositoryRunScriptChangedEvent",
             "repository.setup_script_changed": "#/components/schemas/RepositorySetupScriptChangedEvent",
             "sandbox.awake": "#/components/schemas/SandboxAwakeEvent",
@@ -24974,6 +25379,26 @@
           }
         }
       },
+      "RepositoryRemovedEvent": {
+        "type": "object",
+        "description": "The user has taken it from the list, and its chats are archived.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user has taken it from the list, and its chats are archived."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "repository.removed"
+            ]
+          }
+        }
+      },
       "RepositoryRunScriptChangedEvent": {
         "type": "object",
         "description": "What starts the program in a workspace.",
@@ -27138,7 +27563,8 @@
               "waiting_messages",
               "leads",
               "tokens",
-              "reading"
+              "reading",
+              "is_deleting"
             ],
             "properties": {
               "account": {
@@ -27155,6 +27581,14 @@
               },
               "activity": {
                 "$ref": "#/components/schemas/Activity"
+              },
+              "archived_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Missing unless the user has put it away."
               },
               "chosen_because": {
                 "type": [
@@ -27180,6 +27614,10 @@
               "id": {
                 "$ref": "#/components/schemas/AgentId"
               },
+              "is_deleting": {
+                "type": "boolean",
+                "description": "It is archived, and goes once its machine has removed the workspace."
+              },
               "leads": {
                 "type": "boolean",
                 "description": "Whether it leads that project."
@@ -27195,6 +27633,14 @@
               },
               "naming": {
                 "$ref": "#/components/schemas/NamingUse"
+              },
+              "pinned_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Missing unless it is pinned. Sort pinned ones by this."
               },
               "project": {
                 "oneOf": [
@@ -28680,7 +29126,8 @@
                 "waiting_messages",
                 "leads",
                 "tokens",
-                "reading"
+                "reading",
+                "is_deleting"
               ],
               "properties": {
                 "account": {
@@ -28697,6 +29144,14 @@
                 },
                 "activity": {
                   "$ref": "#/components/schemas/Activity"
+                },
+                "archived_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Missing unless the user has put it away."
                 },
                 "chosen_because": {
                   "type": [
@@ -28722,6 +29177,10 @@
                 "id": {
                   "$ref": "#/components/schemas/AgentId"
                 },
+                "is_deleting": {
+                  "type": "boolean",
+                  "description": "It is archived, and goes once its machine has removed the workspace."
+                },
                 "leads": {
                   "type": "boolean",
                   "description": "Whether it leads that project."
@@ -28737,6 +29196,14 @@
                 },
                 "naming": {
                   "$ref": "#/components/schemas/NamingUse"
+                },
+                "pinned_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Missing unless it is pinned. Sort pinned ones by this."
                 },
                 "project": {
                   "oneOf": [

@@ -2,6 +2,10 @@
 
 mod agents_access;
 mod agents_accounts;
+mod agents_activity;
+mod agents_archive_flow;
+mod agents_archive_http;
+mod agents_archive_store;
 mod agents_authors;
 mod agents_callers;
 mod agents_choices;
@@ -71,6 +75,7 @@ mod commands {
     pub(crate) mod answer_secret;
     pub(crate) mod answer_talk;
     pub(crate) mod answer_words;
+    pub(crate) mod archive_agent;
     pub(crate) mod ask_for_secret;
     pub(crate) mod cancel_message;
     pub(crate) mod change_harness;
@@ -79,6 +84,7 @@ mod commands {
     pub(crate) mod continue_elsewhere;
     pub(crate) mod copy_agent;
     pub(crate) mod create_agent;
+    pub(crate) mod delete_agent;
     pub(crate) mod delete_credential;
     pub(crate) mod dismiss_failure;
     pub(crate) mod dismiss_mention;
@@ -88,7 +94,10 @@ mod commands {
     pub(crate) mod mark_read;
     pub(crate) mod mark_unread;
     pub(crate) mod open_version;
+    pub(crate) mod pin_agent;
+    pub(crate) mod remove_repository;
     pub(crate) mod rename_agent;
+    pub(crate) mod restore_agent;
     pub(crate) mod send_message;
     pub(crate) mod set_choices;
     pub(crate) mod set_limits;
@@ -99,6 +108,7 @@ mod commands {
 }
 
 pub use agents_access::{access, reach};
+pub use agents_activity::Activity;
 pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
 pub use agents_commands::{AsCommand, Commands, CommandsFrom, commands};
 pub use agents_connections::{agents_of, go_on_for, tokens_of_connection};
@@ -108,16 +118,16 @@ pub use agents_events::AgentEvent;
 pub use agents_http::{machine_routes, routes};
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{
-    Activity, Agent, AgentFile, Delivery, Entry, LastTurn, Message, MessageState, NewAgent, NewAttachment,
-    NewMessage, Question, Settings, TurnResult,
+    Agent, AgentFile, Delivery, Entry, LastTurn, Message, MessageState, NewAgent, NewAttachment, NewMessage,
+    Question, Settings, TurnResult,
 };
 pub use agents_moving::leave_machine;
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
 pub use agents_queries::{
-    accounts_at_limit, agent, agent_in, agents, context, files, had_turn, is_active, last_turns, naming,
-    new_line_name, open_questions, points, quiet_since, said_in, said_last, settings, switch_cost,
-    transcript, turn_on, turn_result, turn_started_by, user_message, versions, waiting_messages,
+    accounts_at_limit, agent, agent_in, agents, agents_in_list, context, files, had_turn, is_active,
+    last_turns, naming, new_line_name, open_questions, points, quiet_since, said_in, said_last, settings,
+    switch_cost, transcript, turn_on, turn_result, turn_started_by, user_message, versions, waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
 pub use agents_reading::Reading;
@@ -139,11 +149,13 @@ pub use agents_work::{Work, WorkState, work_for};
 pub use commands::{
     answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
     answer_secret::answer_secret, answer_talk::answer_talk, answer_words::answer_words,
-    cancel_message::cancel_message, change_harness::change_harness, change_repository::change_repository,
-    choose_for_worker::choose_for_worker, continue_elsewhere::continue_elsewhere, copy_agent::copy_agent,
-    create_agent::create_agent, delete_credential::delete_credential, dismiss_failure::dismiss_failure,
+    archive_agent::archive_agent, cancel_message::cancel_message, change_harness::change_harness,
+    change_repository::change_repository, choose_for_worker::choose_for_worker,
+    continue_elsewhere::continue_elsewhere, copy_agent::copy_agent, create_agent::create_agent,
+    delete_agent::delete_agent, delete_credential::delete_credential, dismiss_failure::dismiss_failure,
     dismiss_mention::dismiss_mention, fetch_file::fetch_file, go_back::go_back, import_agent::import_agent,
-    mark_read::mark_read, mark_unread::mark_unread, open_version::open_version, rename_agent::rename_agent,
+    mark_read::mark_read, mark_unread::mark_unread, open_version::open_version, pin_agent::pin_agent,
+    remove_repository::remove_repository, rename_agent::rename_agent, restore_agent::restore_agent,
     send_message::send_message, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
     set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
 };
@@ -268,5 +280,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 24,
         sql: include_str!("../migrations/0024_accounts.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 25,
+        sql: include_str!("../migrations/0025_archive.sql"),
     },
 ];

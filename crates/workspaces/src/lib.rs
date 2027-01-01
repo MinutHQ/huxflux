@@ -8,6 +8,7 @@ mod commands {
     pub(crate) mod change_repository;
     pub(crate) mod create_workspace;
     pub(crate) mod forget_saved_work;
+    pub(crate) mod hide_repository;
     pub(crate) mod keep_saved_work;
     pub(crate) mod merge_work;
     pub(crate) mod plan_again;
@@ -45,6 +46,7 @@ pub use commands::{
     change_repository::change_repository,
     create_workspace::{create_workspace, source},
     forget_saved_work::{delete_saved_work, forget_old_work},
+    hide_repository::hide_repository,
     merge_work::merge_work,
     plan_again::plan_again,
     plan_workspace::plan_workspace,
@@ -135,5 +137,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "workspaces",
         version: 12,
         sql: include_str!("../migrations/0012_repository_settings.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 13,
+        sql: include_str!("../migrations/0013_removed_repositories.sql"),
     },
 ];

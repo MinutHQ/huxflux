@@ -3,10 +3,12 @@
     "account": "first",
     "active_at_ms": 1772446864000,
     "activity": "waiting_for_user",
+    "archived_at_ms": null,
     "chosen_because": null,
     "connection": null,
     "harness": "scripted",
     "id": "agt_000000000000000000000000000001ce",
+    "is_deleting": false,
     "leads": false,
     "machine": "mch_00000000000000000000000000000002",
     "name": "Delete the demo data",
@@ -16,6 +18,7 @@
       "requests": 0,
       "tokens": 0
     },
+    "pinned_at_ms": null,
     "project": null,
     "reading": {
       "has_news": true,

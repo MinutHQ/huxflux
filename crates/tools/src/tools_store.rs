@@ -173,3 +173,8 @@ pub(crate) fn add_added(
     )?;
     Ok(())
 }
+
+pub(crate) fn forget_token_hash(connection: &Connection, agent: AgentId) -> Result<()> {
+    connection.execute("UPDATE tools_agents SET token_hash = NULL WHERE agent = ?1", [agent.to_string()])?;
+    Ok(())
+}

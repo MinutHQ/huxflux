@@ -7,13 +7,15 @@ use huxflux_workspaces::{WorkspaceState, workspace};
 use rusqlite::Connection;
 
 use crate::{
+    agents_activity::activity,
+    agents_archive_store::is_archived,
     agents_entry_store, agents_files_store,
     agents_handover::{self, MAX_HANDOVER},
     agents_harness_store,
     agents_list_store::{self, Listed},
     agents_model::{
         Agent, AgentFile, AgentRecord, Entry, LastTurn, Message, Question, Settings, Turn, TurnResult,
-        activity, agent_not_found,
+        agent_not_found,
     },
     agents_names::line_name,
     agents_naming::Naming,
@@ -29,6 +31,7 @@ use crate::{
     commands::change_harness::account_with,
 };
 
+/// Of one that was deleted, little more than its name is left.
 pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
     let listed = agents_list_store::listed_one(connection, id)?.ok_or_else(agent_not_found)?;
     let asked = asked(connection)?.get(&id).copied();
@@ -39,9 +42,12 @@ pub fn agent_in(connection: &Connection, workspace: WorkspaceId) -> Result<Optio
     Ok(agents_store::agent_in(connection, workspace)?.map(|agent| agent.id))
 }
 
-/// Whether it can still do anything. It ends with its workspace or its machine.
+/// Whether it can still do anything. It ends with its workspace or its machine, and when the user archives it.
 pub fn is_active(connection: &Connection, id: AgentId) -> Result<bool> {
     let Some(agent) = agents_store::agent(connection, id)? else { return Ok(false) };
+    if is_archived(connection, id)? {
+        return Ok(false);
+    }
     let machines = huxflux_machines::machines(connection)?;
     Ok(machines.iter().any(|machine| machine.id == agent.machine) && has_workspace(connection, &agent)?)
 }
@@ -51,8 +57,18 @@ pub(crate) fn has_workspace(connection: &Connection, agent: &AgentRecord) -> Res
     Ok(matches!(state, Some(WorkspaceState::Planned | WorkspaceState::Preparing | WorkspaceState::Ready)))
 }
 
-/// There can be thousands, so nothing here may take a query for each.
+/// Also archived ones.
 pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {
+    described(connection, agents_list_store::listed(connection, None)?)
+}
+
+/// Either those that the user has archived, or the others.
+pub fn agents_in_list(connection: &Connection, archived: bool) -> Result<Vec<Agent>> {
+    described(connection, agents_list_store::listed(connection, Some(archived))?)
+}
+
+/// There can be thousands, so nothing here may take a query for each.
+fn described(connection: &Connection, listed: Vec<Listed>) -> Result<Vec<Agent>> {
     let (connected, roles) = (connected_machines(connection)?, roles(connection)?);
     let asked = asked(connection)?;
     let agent = |listed: Listed| {
@@ -60,7 +76,7 @@ pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {
         let role = roles.get(&id).copied().unwrap_or((Role::Worker, None));
         describe(listed, &connected, role, asked.get(&id).copied())
     };
-    Ok(agents_list_store::listed(connection)?.into_iter().map(agent).collect())
+    Ok(listed.into_iter().map(agent).collect())
 }
 
 /// How full its memory was after the last turn. Missing if the harness it uses now didn't say.
@@ -291,6 +307,9 @@ fn describe(
         naming,
         marks,
         active_at_ms,
+        archived_at_ms,
+        pinned_at_ms,
+        is_deleting,
     } = listed;
     let connected = connected.contains(&record.machine);
     Agent {
@@ -313,5 +332,8 @@ fn describe(
         connection: record.connection,
         chosen_because: record.chosen_because,
         active_at_ms,
+        archived_at_ms,
+        pinned_at_ms,
+        is_deleting,
     }
 }

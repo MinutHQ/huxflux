@@ -9,6 +9,7 @@ use crate::{
     workspaces_model::{NewWorkspace, Workspace, WorkspaceState},
     workspaces_queries,
     workspaces_reactions::save_and_publish,
+    workspaces_repositories_store::is_removed,
     workspaces_store,
 };
 
@@ -19,6 +20,12 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
         let text =
             "Working directly in a folder needs a repository, and uses the version that is open there.";
         return Err(Error::invalid("invalid_direct", text));
+    }
+    if let Some(id) = repository
+        && is_removed(tx.connection(), id)?
+    {
+        let text = "This repository was removed. Add it again first.";
+        return Err(Error::conflict("repository_removed", text));
     }
     let own = match (project, repository) {
         (Some(project), Some(repository)) if !direct => {

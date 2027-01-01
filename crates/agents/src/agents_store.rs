@@ -15,7 +15,8 @@ use crate::{
 };
 
 const AGENT: &str = "SELECT a.*, h.settings FROM agents a
-                     JOIN agents_harnesses h ON h.agent = a.id AND h.harness = a.harness";
+                     JOIN agents_harnesses h ON h.agent = a.id AND h.harness = a.harness
+                     AND a.deleted_at_ms IS NULL";
 const TURN: &str = "SELECT t.* FROM agents_turns t JOIN agents a ON a.id = t.agent";
 
 pub(crate) fn one<T>(

@@ -18,8 +18,8 @@ fn repository(row: &Row<'_>) -> rusqlite::Result<Repository> {
 }
 
 pub(crate) fn repositories(connection: &Connection) -> Result<Vec<Repository>> {
-    let mut statement =
-        connection.prepare_cached("SELECT * FROM workspaces_repositories ORDER BY name, id")?;
+    let mut statement = connection
+        .prepare_cached("SELECT * FROM workspaces_repositories WHERE removed = 0 ORDER BY name, id")?;
     let mut all: Vec<Repository> = statement.query_map([], repository)?.collect::<rusqlite::Result<_>>()?;
     for one in &mut all {
         one.folders = folders(connection, one.id)?;
@@ -49,8 +49,23 @@ fn folders(connection: &Connection, id: RepositoryId) -> Result<Vec<RepositoryFo
     Ok(found.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn url_is_known(connection: &Connection, url: &str) -> Result<bool> {
-    Ok(connection.prepare_cached("SELECT 1 FROM workspaces_repositories WHERE url = ?1")?.exists([url])?)
+pub(crate) fn with_url(connection: &Connection, url: &str) -> Result<Option<Repository>> {
+    let sql = "SELECT * FROM workspaces_repositories WHERE url = ?1";
+    let Some(found) = connection.prepare_cached(sql)?.query_row([url], repository).optional()? else {
+        return Ok(None);
+    };
+    Ok(Some(Repository { folders: folders(connection, found.id)?, ..found }))
+}
+
+pub(crate) fn is_removed(connection: &Connection, id: RepositoryId) -> Result<bool> {
+    let sql = "SELECT 1 FROM workspaces_repositories WHERE id = ?1 AND removed = 1";
+    Ok(connection.prepare_cached(sql)?.exists([id.to_string()])?)
+}
+
+/// False if that changes nothing.
+pub(crate) fn set_removed(connection: &Connection, id: RepositoryId, is_removed: bool) -> Result<bool> {
+    let sql = "UPDATE workspaces_repositories SET removed = ?2 WHERE id = ?1 AND removed <> ?2";
+    Ok(connection.execute(sql, params![id.to_string(), is_removed])? > 0)
 }
 
 pub(crate) fn add_repository(connection: &Connection, repository: &Repository) -> Result<()> {

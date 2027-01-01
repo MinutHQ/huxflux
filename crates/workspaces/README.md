@@ -10,6 +10,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 |---|---|
 | `add_repository`, `set_repository_folder` | Add a repository by address, by a folder on a machine, or both |
 | `change_repository` | Its name, and the base where new work starts |
+| `hide_repository` | Takes it from the list. Nothing new starts in it, and its workspaces stay. Adding its address again brings it back with its settings. Use `remove_repository` of [`agents`](../agents), which archives its chats too. |
 | `create_workspace` | Starts preparing one. Part of starting an agent, which is where permission is checked. |
 | `adopt_workspace` | Goes on in a folder that already has work, such as a worktree of an earlier version |
 | `plan_workspace`, `begin_workspace` | For earlier work that may never go on: nothing happens on the machine until an agent has something to do |
@@ -32,7 +33,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `work_in` | Every line the work was on, everything that was published from it, and the saved files of unfinished work |
 | `workspaces_on` | Those with a folder on a machine |
 
-**Events:** `repository.added`, `repository.changed`, `repository.folder_set`, `repository.setup_script_changed`, `repository.run_script_changed`, `workspace.planned`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.browser_opened`, `workspace.browser_closed`, `workspace.processes_changed`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.saved`, `workspace.removing`, `workspace.removed`.
+**Events:** `repository.added`, `repository.changed`, `repository.removed`, `repository.folder_set`, `repository.setup_script_changed`, `repository.run_script_changed`, `workspace.planned`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.browser_opened`, `workspace.browser_closed`, `workspace.processes_changed`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.saved`, `workspace.removing`, `workspace.removed`.
 
 **Changed files:** `workspace.changes` has only the difference: `files` to add or replace by path, and `gone`. `failure` means that the list is out of date, `delayed` that the machine looks only every few seconds. An app that goes away is remembered for ten seconds, so connecting again costs nothing. Those from before a restart of the hub are forgotten.
 

@@ -23,6 +23,9 @@ pub enum WorkspaceEvent {
     /// It has another name or base.
     #[serde(rename = "repository.changed")]
     RepositoryChanged(Repository),
+    /// The user has taken it from the list, and its chats are archived.
+    #[serde(rename = "repository.removed")]
+    RepositoryRemoved {},
     /// Where a machine has this repository.
     #[serde(rename = "repository.folder_set")]
     RepositoryFolderSet { machine: MachineId, folder: String },

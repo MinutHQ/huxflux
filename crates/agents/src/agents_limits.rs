@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    agents_connections::is_out_of_tokens, agents_limits_store, agents_queries::is_active, agents_store,
-    agents_usage_store,
+    agents_archive_store::is_archived, agents_connections::is_out_of_tokens, agents_limits_store,
+    agents_queries::is_active, agents_store, agents_usage_store,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -89,7 +89,7 @@ pub fn check_room(connection: &Connection, project: Option<ProjectId>, agent: Op
 
 /// Whether the agent has to wait with its next turn.
 pub(crate) fn is_held(connection: &Connection, agent: AgentId) -> Result<bool> {
-    if is_out_of_tokens(connection, agent)? {
+    if is_archived(connection, agent)? || is_out_of_tokens(connection, agent)? {
         return Ok(true);
     }
     let (_, Some(project)) = role(connection, agent)? else { return Ok(false) };

@@ -8,6 +8,7 @@ use huxflux_workspaces::{
 };
 
 use crate::{
+    agents_archive_flow::check_not_deleting,
     agents_events::AgentEvent,
     agents_model::agent_not_found,
     agents_store,
@@ -30,6 +31,7 @@ pub fn change_repository(
     if old.as_ref().is_some_and(|old| old.repository == Some(repository)) {
         return Ok(());
     }
+    check_not_deleting(tx, id)?;
     check_not_moving(tx, id)?;
     let turn = agents_store::active_turn(tx.connection(), id)?;
     if turn.is_some_and(|turn| turn.state != TurnState::Queued) {

@@ -39,12 +39,15 @@ Most answers are `{"seq": …, "data": …}`. `seq` says up to which event the d
 
 | Screen | Requests |
 |---|---|
-| List of chats | `/v1/agents`. Sort by `active_at_ms`, and show `activity` and `reading.unread` as they are |
+| List of chats | `/v1/agents`. Sort by `active_at_ms`, and show `activity` and `reading.unread` as they are. Those with `pinned_at_ms` come first |
+| The archive | `/v1/agents?archived=true`. Restore with `…/restore`. A message of the user restores a chat too |
 | A chat | `/v1/agents/{id}`, `…/transcript`, `…/questions`, `…/queue`, and `/v1/workspaces/{id}/changes` for the changed files |
 | Needs you | `/v1/needs-you` |
 | A project's board | `/v1/projects/{id}`, `/v1/tasks?project={id}`, `/v1/pulls?project={id}` |
 
 The transcript comes **newest first**. Load older entries with `?before=` and the smallest `position` that you have.
+
+**Before you delete a chat,** get `/v1/workspaces/{id}/unsaved` and warn the user if there is work, or if nobody can look now. Then `DELETE /v1/agents/{id}`, with `?discard_changes=true` only if the user gave that work up. It stays in the archive with `is_deleting` until `agent.deleted` comes. After `agent.deleting_failed`, show the reason.
 
 ## Follow what happens
 

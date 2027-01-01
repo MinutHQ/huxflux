@@ -8,6 +8,7 @@ mod begin_workspace;
 mod change_repository;
 mod create_workspace;
 mod forget_saved_work;
+mod hide_repository;
 mod keep_saved_work;
 mod merge_work;
 mod plan_again;

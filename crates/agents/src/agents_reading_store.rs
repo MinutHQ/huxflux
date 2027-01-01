@@ -23,12 +23,12 @@ pub(crate) fn marks_row(row: &Row<'_>) -> rusqlite::Result<Marks> {
 }
 
 pub(crate) fn marks(connection: &Connection, agent: AgentId) -> Result<Option<Marks>> {
-    let sql = format!("SELECT {MARKS} FROM agents a WHERE a.id = ?1");
+    let sql = format!("SELECT {MARKS} FROM agents a WHERE a.id = ?1 AND a.deleted_at_ms IS NULL");
     one(connection, &sql, [agent.to_string()], marks_row)
 }
 
 pub(crate) fn all_marks(connection: &Connection) -> Result<BTreeMap<AgentId, Marks>> {
-    let sql = format!("SELECT a.id, {MARKS} FROM agents a");
+    let sql = format!("SELECT a.id, {MARKS} FROM agents a WHERE a.deleted_at_ms IS NULL");
     Ok(many(connection, &sql, [], |row| Ok((id(row, "id")?, marks_row(row)?)))?.into_iter().collect())
 }
 

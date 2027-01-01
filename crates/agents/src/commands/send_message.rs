@@ -8,6 +8,8 @@ use huxflux_store::Tx;
 use huxflux_tools::role;
 
 use crate::{
+    agents_archive_flow::bring_back,
+    agents_archive_store::is_archived,
     agents_authors::{author, is_same},
     agents_callers::check_can_message,
     agents_commands::{check_not_too_early, commands, is_command},
@@ -53,6 +55,7 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
             ));
         }
     }
+    wake(tx, caller, to)?;
     check_can_tag(tx.connection(), &agent, &tags)?;
     if caller != Caller::User {
         check_room(tx.connection(), role(tx.connection(), to)?.1, Some(to))?;
@@ -103,6 +106,14 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         note_user(tx, agent.machine)?;
     }
     Ok(message.id)
+}
+
+/// Only the user can bring an archived chat back.
+fn wake(tx: &mut Tx<'_>, caller: Caller, to: AgentId) -> Result<()> {
+    if caller == Caller::User || !is_archived(tx.connection(), to)? {
+        return bring_back(tx, caller, to);
+    }
+    Err(Error::conflict("agent_archived", "The user has archived this chat."))
 }
 
 fn sent_before(

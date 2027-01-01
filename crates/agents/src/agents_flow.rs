@@ -14,6 +14,7 @@ use huxflux_workspaces::{
 
 use crate::{
     agents_access::reach,
+    agents_archive_flow::go_on_deleting,
     agents_commands::too_early,
     agents_entry_store,
     agents_events::AgentEvent,
@@ -85,7 +86,8 @@ pub(crate) fn change_turn(
 
 /// Starts a turn with the next message in the queue, unless one is active or it has to wait for something else.
 pub(crate) fn start_next(tx: &mut Tx<'_>, agent: AgentId) -> Result<()> {
-    if is_held(tx.connection(), agent)?
+    if go_on_deleting(tx, agent)?
+        || is_held(tx.connection(), agent)?
         || agents_usage_store::limit(tx.connection(), agent)?.is_some()
         || agents_versions_store::is_moving(tx.connection(), agent)?
     {

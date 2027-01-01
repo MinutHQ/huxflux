@@ -5,6 +5,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::writer::Tx;
+
 /// What can happen in one feature: an enum with the name of each event as `type` and its content as `data`.
 ///
 /// The hub puts all of them into the description of its API, which the apps are made from.
@@ -126,4 +128,12 @@ pub(crate) fn prune(connection: &Connection, before_ms: i64) -> Result<usize> {
         [before_ms],
     )?;
     Ok(removed)
+}
+
+/// Deletes everything that the log says about one thing, such as a chat that the user deleted.
+///
+/// Clients that missed these events never get them, so say afterwards that it is gone.
+pub fn forget_events(tx: &mut Tx<'_>, topic: &str) -> Result<()> {
+    tx.connection().execute("DELETE FROM events WHERE topic = ?1", [topic])?;
+    Ok(())
 }

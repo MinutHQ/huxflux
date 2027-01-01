@@ -14,7 +14,8 @@ pub(crate) fn repository_in(
     machine: MachineId,
     folder: &str,
 ) -> Result<Option<RepositoryId>> {
-    let sql = "SELECT repository FROM workspaces_repository_folders WHERE machine = ?1 AND folder = ?2";
+    let sql = "SELECT repository FROM workspaces_repository_folders f JOIN workspaces_repositories r ON r.id = f.repository
+               WHERE f.machine = ?1 AND f.folder = ?2 AND r.removed = 0";
     let found = connection
         .prepare_cached(sql)?
         .query_row([&machine.to_string(), folder], |row| required(parsed(row, "repository")?, "repository"));

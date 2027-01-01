@@ -26,6 +26,9 @@ pub(crate) struct Listed {
     /// Without requests for permission, which the policy has.
     pub(crate) marks: Marks,
     pub(crate) active_at_ms: Option<i64>,
+    pub(crate) archived_at_ms: Option<i64>,
+    pub(crate) pinned_at_ms: Option<i64>,
+    pub(crate) is_deleting: bool,
 }
 
 fn select() -> String {
@@ -81,11 +84,19 @@ fn row(row: &Row<'_>) -> rusqlite::Result<Listed> {
         },
         marks: marks_row(row)?,
         active_at_ms: row.get::<_, Option<i64>>("active_at_ms")?.filter(|at| *at > 0),
+        archived_at_ms: row.get("archived_at_ms")?,
+        pinned_at_ms: row.get("pinned_at_ms")?,
+        is_deleting: has("deletion")?,
     })
 }
 
-pub(crate) fn listed(connection: &Connection) -> Result<Vec<Listed>> {
-    many(connection, &format!("{} ORDER BY a.id", select()), [], row)
+/// Without those that were deleted.
+pub(crate) fn listed(connection: &Connection, archived: Option<bool>) -> Result<Vec<Listed>> {
+    let sql = format!(
+        "{} WHERE a.deleted_at_ms IS NULL AND (?1 IS NULL OR (a.archived_at_ms IS NOT NULL) = ?1) ORDER BY a.id",
+        select()
+    );
+    many(connection, &sql, [archived], row)
 }
 
 pub(crate) fn listed_one(connection: &Connection, agent: AgentId) -> Result<Option<Listed>> {

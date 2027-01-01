@@ -5,8 +5,9 @@ use huxflux_store::{NewEvent, Tx};
 use huxflux_workspaces::{WorkspaceState, begin_workspace, workspace};
 
 use crate::{
-    agents_copies::let_read, agents_events::AgentEvent, agents_flow::go_on, agents_model::agent_not_found,
-    agents_moving::move_to, agents_store, agents_versions_flow::check_not_moving,
+    agents_archive_flow::check_not_deleting, agents_copies::let_read, agents_events::AgentEvent,
+    agents_flow::go_on, agents_model::agent_not_found, agents_moving::move_to, agents_store,
+    agents_versions_flow::check_not_moving,
 };
 
 /// For an agent whose machine or workspace is gone. It gets a new workspace on a machine that can get its repository,
@@ -28,6 +29,7 @@ pub fn continue_elsewhere(tx: &mut Tx<'_>, caller: Caller, id: AgentId, machine:
         let text = "This worker still has its place. It goes on there when you write to it.";
         return Err(Error::conflict("still_there", text));
     }
+    check_not_deleting(tx, id)?;
     check_not_moving(tx, id)?;
     move_to(tx, &agent, machine)?;
     let_read(tx, id, machine)?;

@@ -15,11 +15,13 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     agents_access::{access, credential_on},
-    agents_choices_http, agents_commands_http,
-    agents_model::{Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings},
+    agents_archive_http, agents_choices_http, agents_commands_http,
+    agents_model::{
+        Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings, agent_not_found,
+    },
     agents_moving_http, agents_naming_http, agents_queries, agents_reading_http, agents_secrets_http,
     agents_sessions::SwitchCost,
-    agents_tags_http,
+    agents_store, agents_tags_http,
     agents_usage::LimitChoice,
     agents_versions_http,
     commands::{
@@ -34,6 +36,7 @@ const MAX_PAGE: u32 = 200;
 
 pub fn routes() -> OpenApiRouter<Web> {
     agents_naming_http::routes()
+        .merge(agents_archive_http::routes())
         .merge(agents_choices_http::routes())
         .merge(agents_secrets_http::routes())
         .merge(agents_versions_http::routes())
@@ -101,6 +104,14 @@ struct Page {
     limit: Option<u32>,
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Which {
+    /// Only those that the user has archived.
+    #[serde(default)]
+    archived: bool,
+}
+
 #[derive(Debug, Deserialize, ToSchema)]
 struct GiveAnswer {
     /// For a `permission`, `{"choice": …}` with the `optionId` of one of its choices. For a `form`, `{"content": {…}}`
@@ -151,11 +162,14 @@ struct ChangeSettings {
     settings: BTreeMap<String, Option<Value>>,
 }
 
-/// List the agents and what they are doing.
-#[utoipa::path(get, path = "/v1/agents", tag = "agents",
+/// List the agents and what they are doing. Archived ones are a list of their own.
+#[utoipa::path(get, path = "/v1/agents", tag = "agents", params(Which),
     responses((status = 200, body = Snapshot<Vec<Agent>>)))]
-async fn list(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Agent>>>, Failed> {
-    web.read(agents_queries::agents).await
+async fn list(
+    State(web): State<Web>,
+    Query(which): Query<Which>,
+) -> Result<Json<Snapshot<Vec<Agent>>>, Failed> {
+    web.read(move |connection| agents_queries::agents_in_list(connection, which.archived)).await
 }
 
 /// Start a worker with its own workspace. Without a message, it waits for one.
@@ -178,7 +192,11 @@ async fn create(
 #[utoipa::path(get, path = "/v1/agents/{id}", tag = "agents", params(("id" = AgentId, Path)),
     responses((status = 200, body = Snapshot<Agent>)))]
 async fn get(State(web): State<Web>, Id(id): Id<AgentId>) -> Result<Json<Snapshot<Agent>>, Failed> {
-    web.read(move |connection| agents_queries::agent(connection, id)).await
+    web.read(move |connection| {
+        agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
+        agents_queries::agent(connection, id)
+    })
+    .await
 }
 
 /// Send a message for the next turn, or into the running one.

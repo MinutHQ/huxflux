@@ -35,6 +35,24 @@ pub enum AgentEvent {
     /// An agent has another name.
     #[serde(rename = "agent.renamed")]
     Renamed { name: String, name_source: NameSource },
+    /// The user has put it away. It does nothing until it is restored.
+    #[serde(rename = "agent.archived")]
+    Archived { archived_at_ms: i64 },
+    /// It is back from the archive.
+    #[serde(rename = "agent.restored")]
+    Restored {},
+    /// The user pinned it, or no longer.
+    #[serde(rename = "agent.pinned_changed")]
+    PinnedChanged { pinned_at_ms: Option<i64> },
+    /// It goes once its machine has removed the workspace.
+    #[serde(rename = "agent.deleting")]
+    Deleting {},
+    /// Its workspace could not be removed, such as because work would be lost. It stays in the archive.
+    #[serde(rename = "agent.deleting_failed")]
+    DeletingFailed { failure: Failure },
+    /// It is gone, with everything that was said. Earlier events about it are gone too.
+    #[serde(rename = "agent.deleted")]
+    Deleted {},
     /// Its list of commands changed. Load it again if you show it.
     #[serde(rename = "agent.commands_changed")]
     CommandsChanged { harness: String },

@@ -12,6 +12,10 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `send_message` | Saves a message for the next turn, or puts it into the running one |
 | `cancel_message` | Takes a message out of the queue |
 | `stop_agent` | Ends the current turn, or gives up what a usage limit interrupted |
+| `archive_agent`, `restore_agent` | Puts a chat away and brings it back |
+| `pin_agent` | Keeps a chat at the top of lists |
+| `delete_agent` | Deletes a chat with its workspace |
+| `remove_repository` | Takes a repository from the list and archives its chats |
 | `answer_question` | The user's answer to a question from the agent |
 | `answer_secret`, `waiting_secrets`, `waits_for_secret` | The user's answer to an agent that asks for a password or key, and who waits for one |
 | `delete_credential` | Deletes a credential, and tells all machines, so that programs that are running can't use it anymore |
@@ -44,9 +48,9 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `UsageService` | Continues agents when their limit resets |
 | `AgentsListener` | Handles what runners report about workspaces and agents |
 | `reach`, `access` | What its programs can reach, for the machine and for people. The choice is in [`profiles`](../profiles). |
-| `agent`, `agents`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `points`, `versions`, `files`, `settings`, `naming`, `is_active`, `quiet_since` | Reads |
+| `agent`, `agents`, `agents_in_list`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `points`, `versions`, `files`, `settings`, `naming`, `is_active`, `quiet_since` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`, `secret.asked`, `secret.answered`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `agent.archived`, `agent.restored`, `agent.pinned_changed`, `agent.deleting`, `agent.deleting_failed`, `agent.deleted`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`, `secret.asked`, `secret.answered`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 
@@ -78,6 +82,16 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - **An app** marks a chat as read when the user opens it, and when something arrives while it is on the screen. It doesn't do so only because a chat with `marked_unread` is still shown. The first entry with a larger `seq` than `read_to` is where the new part begins.
 - A dismissed failure is dismissed for that turn only, so the next one is listed again. A usage limit can't be dismissed, because it needs a choice.
 - `agents` and `readings` take as many queries for thousands of chats as for one. `tests/many_agents.rs` counts them.
+
+## Archive and deletion
+
+- **Archiving stops what runs and keeps everything:** the conversation, the queue and the workspace. Nothing starts until the chat is restored. What a usage limit interrupted is given up.
+- To the rest of the hub, an archived agent is gone: `is_active` is false. So it isn't in "Needs you", hears no news, and a project misses it if it was the leader.
+- **A message from the user restores it.** Agents and outside agents are refused with `agent_archived`.
+- Archived chats are a list of their own, `GET /v1/agents?archived=true`. A pin stays in the archive.
+- **Deleting goes step by step, and the conversation goes last.** The turn ends, then the machine removes the workspace, then the chat is deleted. Until then it is archived with `is_deleting`, also while the machine is off.
+- **The machine refuses if work would be lost,** unless the user gave that up with `discard_changes`. Then the chat stays in the archive, and `agent.deleting_failed` says why. `GET /v1/workspaces/{id}/unsaved` shows it before.
+- What was said is also deleted from the event log, and files that only this chat used go a day later. A row called "Deleted chat" stays for what names it, such as tasks and artifacts, and so do the tokens it used. Artifacts, pull requests and agents that it started stay. What the coding agent itself saved on its machine isn't touched.
 
 ## Outside agents
 

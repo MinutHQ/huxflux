@@ -7,6 +7,7 @@ use huxflux_tools::role;
 use huxflux_workspaces::{WorkspaceState, plan_again, workspace, workspaces_on};
 
 use crate::{
+    agents_archive_store::deletion,
     agents_earlier::say_gone,
     agents_flow::{change_turn, go_on},
     agents_model::AgentRecord,
@@ -22,6 +23,10 @@ use crate::{
 pub fn leave_machine(tx: &mut Tx<'_>, machine: MachineId, since_ms: i64) -> Result<()> {
     for place in workspaces_on(tx.connection(), machine)? {
         let Some(agent) = agents_store::agent_in(tx.connection(), place.id)? else { continue };
+        // Its machine says that nothing is there, and then the chat goes.
+        if deletion(tx.connection(), agent.id)?.is_some() {
+            continue;
+        }
         let began = agents_store::last_start_of(tx.connection(), agent.id)?;
         if place.state == WorkspaceState::Ready && began.is_none_or(|began| began < since_ms) {
             move_to(tx, &agent, machine)?;

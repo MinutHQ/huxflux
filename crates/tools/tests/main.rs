@@ -5,6 +5,7 @@
 mod add_tools;
 mod call_added_tool;
 mod call_tool;
+mod forget_token;
 mod offer_tools;
 mod over_http;
 mod prepare_call;

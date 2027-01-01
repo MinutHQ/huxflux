@@ -6,12 +6,14 @@ use tokio::time::{sleep, timeout};
 
 use crate::support::{Machine, SOON, command, run, tool};
 
+#[cfg(target_os = "linux")]
 /// Whether a program with this in its command line runs on the machine.
 async fn runs(mark: &str) -> bool {
     let output = tokio::process::Command::new("pgrep").args(["-f", mark]).output().await.unwrap();
     output.status.success()
 }
 
+#[cfg(target_os = "linux")]
 async fn until_gone(mark: &str) {
     let gone = async {
         while runs(mark).await {
@@ -21,6 +23,7 @@ async fn until_gone(mark: &str) {
     assert!(timeout(SOON, gone).await.is_ok(), "{mark} still runs");
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn it_sees_no_others_and_can_not_end_them() {
     let machine = Machine::new().await;
@@ -31,6 +34,7 @@ async fn it_sees_no_others_and_can_not_end_them() {
     assert!(seen < 10, "{output}");
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn nothing_is_left_running_when_it_ends() {
     let machine = Machine::new().await;
@@ -40,6 +44,7 @@ async fn nothing_is_left_running_when_it_ends() {
     until_gone("sleep 86321").await;
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn nothing_is_left_running_when_it_is_ended() {
     let machine = Machine::new().await;
@@ -72,6 +77,7 @@ async fn its_exit_code_and_its_own_environment_are_kept() {
     );
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn it_has_no_special_rights() {
     let machine = Machine::new().await;
@@ -83,7 +89,7 @@ async fn it_has_no_special_rights() {
 #[tokio::test]
 async fn what_was_made_for_it_is_deleted() {
     let machine = Machine::new().await;
-    run(machine.shell("echo x > ~/x; echo x > /tmp/x")).await;
+    run(machine.shell("echo x > $HOME/x && echo x > $TMPDIR/x")).await;
     let mut left = tokio::fs::read_dir(machine.home.join(".huxflux/runner/restricted")).await.unwrap();
     assert!(left.next_entry().await.unwrap().is_none());
 }

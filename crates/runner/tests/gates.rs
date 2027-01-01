@@ -195,13 +195,12 @@ async fn removing_the_workspace_ends_its_check() {
     );
 }
 
-#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn checks_have_the_limits_of_the_worker() {
     let machine = crate::limits::limited(|_| {}).await;
     let Work { agent, folder } = worker(&machine, None).await;
     let (secret, marker) = (machine.files.path().join("secret"), machine.files.path().join("marker"));
-    let command = format!("touch in; touch {}; test ! -e {}", marker.display(), secret.display());
+    let command = format!("touch in; touch {}; ! cat {}", marker.display(), secret.display());
     let done = check(&machine, agent, vec![gate("look", &command, 60)]).await;
     assert_eq!(done.state, CheckState::Passed, "{done:?}");
     assert!(folder.join("in").exists() && !marker.exists());

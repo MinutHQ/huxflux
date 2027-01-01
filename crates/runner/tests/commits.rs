@@ -104,7 +104,6 @@ async fn checks_that_pass_can_change_what_is_committed() {
 }
 
 /// The agent wrote the hook, and the user presses commit.
-#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn checks_never_have_more_access_than_the_agent() {
     let machine = limited(|_| {}).await;
@@ -134,7 +133,6 @@ async fn checks_never_have_more_access_than_the_agent() {
 }
 
 /// Such as hooks for all repositories in the user's home. They are neither left out nor run with more access.
-#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn checks_out_of_reach_and_limits_that_do_not_work_here_stop_the_commit() {
     let machine = limited(|_| {}).await;

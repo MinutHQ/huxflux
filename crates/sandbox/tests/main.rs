@@ -1,7 +1,11 @@
-//! These try to break out, as a real program inside. On Linux they fail if bubblewrap doesn't work: a skipped test of
+//! These try to break out, as a real program inside. They fail if the limits don't work: a skipped test of
 //! a limit looks the same as a limit that holds.
 
-#![cfg(target_os = "linux")]
+#![cfg(unix)]
+#![cfg_attr(
+    not(target_os = "linux"),
+    allow(unused_imports, dead_code, reason = "what only the tests for Linux use")
+)]
 #![expect(
     clippy::indexing_slicing,
     clippy::panic,
@@ -9,10 +13,14 @@
     reason = "a failed test should stop here"
 )]
 
+#[cfg(target_os = "linux")]
 mod browsers;
 mod credentials;
+#[cfg(target_os = "linux")]
 mod exits;
 mod files;
+#[cfg(target_os = "macos")]
+mod mac;
 mod network;
 mod processes;
 mod support;

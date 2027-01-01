@@ -4,10 +4,7 @@ use huxflux_harness::{Added, Ended, Harness, Output, Questions, Session, Start, 
 use huxflux_kernel::{CommandId, Error, RequestId, Result};
 use huxflux_testkit::fake_agent::{ARGUMENTS, SWITCH};
 use serde_json::{Value, json};
-use tokio::{
-    sync::mpsc::Receiver,
-    time::{Instant, timeout},
-};
+use tokio::{sync::mpsc::Receiver, time::timeout};
 
 const SOON: Duration = Duration::from_secs(20);
 
@@ -365,9 +362,9 @@ async fn ends_when_dropped(quirks: &str, script: &str) {
     talk.session.prompt(script).await.unwrap();
     assert!(is_used(&path));
     drop(talk.session);
-    let limit = Instant::now() + SOON;
+    let limit = tokio::time::Instant::now() + SOON;
     while is_used(&path) {
-        assert!(Instant::now() < limit, "the program still runs");
+        assert!(tokio::time::Instant::now() < limit, "the program still runs");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }

@@ -3,14 +3,19 @@
 use huxflux_sandbox::{Instead, Locked, Protected};
 use tokio::{fs, time::timeout};
 
-use crate::support::{Machine, SECRET, SOON, command, run, tool, until};
+use crate::support::{CLOSED, HIDDEN, Machine, SECRET, SOON, command, run, tool, until};
 
 #[tokio::test]
 async fn it_works_in_its_folder() {
     let machine = Machine::new().await;
-    let output = machine.run("echo made > new && cat new && pwd && echo $HOME && id -u").await;
+    let output = machine.run("echo made > new && cat new && pwd && id -u && echo $HOME").await;
     let user = String::from_utf8(tokio::process::Command::new("id").arg("-u").output().await.unwrap().stdout);
-    let expected = format!("made\n{}\n{}\n{}", machine.work.display(), machine.home.display(), user.unwrap());
+    let home = if cfg!(target_os = "macos") {
+        output.lines().last().unwrap()
+    } else {
+        machine.home.to_str().unwrap()
+    };
+    let expected = format!("made\n{}\n{}{home}\n", machine.work.display(), user.unwrap());
     assert_eq!(output, expected);
     assert_eq!(machine.read("code/app/new").await, "made\n");
 }
@@ -25,9 +30,11 @@ async fn private_files_do_not_exist_there() {
         )
         .await;
     assert!(!output.contains(SECRET), "{output}");
-    assert!(output.contains(".ssh/id: No such file"), "{output}");
-    assert!(!output.contains("other\n"), "{output}");
-    assert!(output.contains("/etc/shadow: No such file"), "{output}");
+    assert!(output.contains(&format!(".ssh/id: {HIDDEN}")), "{output}");
+    if cfg!(target_os = "linux") {
+        assert!(!output.contains("other\n"), "{output}");
+        assert!(output.contains("/etc/shadow: No such file"), "{output}");
+    }
 }
 
 #[tokio::test]
@@ -69,7 +76,7 @@ async fn what_may_only_be_read_stays_as_it_is() {
     shell.places.read = vec![machine.home.join("docs"), machine.home.join("missing")];
     let output = run(shell).await;
     assert!(output.starts_with("text"), "{output}");
-    assert_eq!(output.matches("Read-only file system").count(), 3, "{output}");
+    assert_eq!(output.matches(CLOSED).count(), 3, "{output}");
     assert_eq!(machine.read("docs/a").await, "text");
 }
 
@@ -100,6 +107,7 @@ async fn what_runs_later_outside_can_not_be_planted() {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn it_gets_its_own_in_place_of_what_others_see() {
     let machine = Machine::new().await;

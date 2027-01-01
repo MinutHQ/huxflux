@@ -105,6 +105,7 @@ END
     assert_eq!(server.heard(), Vec::<String>::new());
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn sockets_of_the_machine_are_out_of_reach() {
     let machine = Machine::new().await;
@@ -123,6 +124,7 @@ async fn sockets_of_the_machine_are_out_of_reach() {
     assert!(output.contains("ConnectionRefusedError"), "{output}");
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn of_the_hub_only_the_tools_are_reached() {
     let (machine, hub) = (Machine::new().await, Server::start().await);

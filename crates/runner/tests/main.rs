@@ -1,5 +1,9 @@
 //! One test program for the whole crate: linking many takes longer than running them.
 
+#![cfg_attr(
+    not(target_os = "linux"),
+    allow(unused_imports, dead_code, reason = "what only the tests for Linux use")
+)]
 #![expect(
     clippy::indexing_slicing,
     clippy::panic,

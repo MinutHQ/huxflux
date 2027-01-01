@@ -181,6 +181,7 @@ impl Tool {
             (restricted.home.clone(), own.path().join("home")),
             (temporary.clone(), own.path().join("tmp")),
         ];
+        #[cfg_attr(not(target_os = "linux"), expect(unused_mut, reason = "locks change it"))]
         let mut mounts = mounts(&places, own_folders).await?;
         #[cfg(target_os = "linux")]
         let copies = give_locks(&places.locked, &mut mounts, own.path()).await?;

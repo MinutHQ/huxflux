@@ -34,6 +34,16 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
+/// What a shell says of a file that isn't given to it. On a Mac it is there, but can't be opened.
+pub(crate) const HIDDEN: &str =
+    if cfg!(target_os = "macos") { "Operation not permitted" } else { "No such file" };
+/// What it says when it may only read.
+pub(crate) const CLOSED: &str =
+    if cfg!(target_os = "macos") { "Operation not permitted" } else { "Read-only" };
+
+/// What holds the limits here.
+pub(crate) const LIMITER: &str = if cfg!(target_os = "macos") { "/usr/bin/sandbox-exec" } else { "bwrap" };
+
 pub(crate) const SOON: Duration = Duration::from_secs(20);
 
 pub(crate) fn fake(name: &str, quirks: &str) -> Harness {

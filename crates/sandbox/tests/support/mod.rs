@@ -14,6 +14,12 @@ use tokio::{fs, process::Command, time::timeout};
 
 pub(crate) const SOON: Duration = Duration::from_secs(20);
 pub(crate) const SECRET: &str = "the-users-secret";
+/// What a shell says of a file that isn't given to it. On a Mac it is there, but can't be opened.
+pub(crate) const HIDDEN: &str =
+    if cfg!(target_os = "macos") { "Operation not permitted" } else { "No such file" };
+/// What it says when it may only read.
+pub(crate) const CLOSED: &str =
+    if cfg!(target_os = "macos") { "Operation not permitted" } else { "Read-only file system" };
 
 #[expect(clippy::disallowed_methods, reason = "this is `hux` then, and not a test")]
 pub(crate) fn hux_if_asked() {
@@ -30,7 +36,7 @@ pub(crate) struct Machine {
 
 pub(crate) fn tool() -> Tool {
     Tool {
-        program: "bwrap".into(),
+        program: if cfg!(target_os = "macos") { "/usr/bin/sandbox-exec" } else { "bwrap" }.into(),
         helper: std::env::current_exe().unwrap(),
         helper_arguments: ["inside", "--exact", "--nocapture"].map(Into::into).into(),
         certificates: None,
@@ -55,12 +61,18 @@ impl Machine {
     }
 
     pub(crate) fn shell(&self, script: &str) -> Restricted {
+        // On a Mac, `~` is the program's own home, and these are after the user's.
+        let script = if cfg!(target_os = "macos") {
+            script.replace('~', &self.home.to_string_lossy())
+        } else {
+            script.to_owned()
+        };
         Restricted {
             home: self.home.clone(),
             scratch: self.home.join(".huxflux/runner/restricted"),
             folder: self.work.clone(),
             program: "/bin/sh".into(),
-            arguments: vec!["-c".into(), script.into()],
+            arguments: vec!["-c".into(), script],
             environment: BTreeMap::from([("PATH".into(), "/usr/bin:/bin:/usr/sbin:/sbin".into())]),
             places: Places { change: vec![self.work.clone()], ..Places::default() },
             sockets: Vec::new(),

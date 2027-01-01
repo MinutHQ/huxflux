@@ -1,11 +1,12 @@
 //! Agents and checks with limits, from the hub's choice to what the program can do.
-#![cfg(target_os = "linux")]
+#![cfg(unix)]
 
 use std::{os::unix::fs::PermissionsExt, path::Path};
 
 use crate::{
     support::{
-        CLOUD, FULL, LIMITED, LOCAL, Machine, add, fake, git, limit, repository, wait_while, workspace_of,
+        CLOSED, CLOUD, FULL, HIDDEN, LIMITED, LIMITER, LOCAL, Machine, add, fake, git, limit, repository,
+        wait_while, workspace_of,
     },
     tools::with_tools,
 };
@@ -33,7 +34,7 @@ pub(crate) fn hux_if_asked() {
 pub(crate) fn limits(setup: &mut Setup) {
     setup.path.extend(["/usr/bin".into(), "/bin".into()]);
     setup.restricted = Some(Tool {
-        program: "bwrap".into(),
+        program: LIMITER.into(),
         helper: std::env::current_exe().unwrap(),
         helper_arguments: ["inside", "--exact", "--nocapture"].map(Into::into).into(),
         certificates: None,
@@ -85,7 +86,7 @@ async fn an_agent_works_in_its_folder_and_sees_nothing_else() {
     assert_eq!(fs::read_to_string(Path::new(&folder).join("a")).await.unwrap(), "x\n");
     for file in ["secret", "huxflux/runner.db"] {
         let answer = said(&machine, agent, &read(&machine.files.path().join(file))).await;
-        assert!(answer.contains("No such file"), "{file}: {answer}");
+        assert!(answer.contains(HIDDEN), "{file}: {answer}");
     }
     let other = said(&machine, agent, "shell ls ..").await;
     assert_eq!(other.lines().count(), 2, "other workspaces are hidden: {other}");
@@ -128,7 +129,7 @@ async fn a_new_choice_applies_from_the_next_turn() {
     let_read(&machine, agent, "~/secret").await;
     assert!(said(&machine, agent, &read(&secret)).await.contains(SECRET));
     let change = said(&machine, agent, &format!("shell echo no > {}", secret.display())).await;
-    assert!(change.contains("Read-only"), "{change}");
+    assert!(change.contains(CLOSED), "{change}");
 }
 
 #[tokio::test]
@@ -275,7 +276,7 @@ async fn work_can_be_saved_with_limits_in_both_kinds_of_workspace() {
         assert_eq!(git(Path::new(&place), &["log", "-1", "--format=%s"]).await, "made");
         let hook = "shell printf '#!/bin/sh\\n' > \"$(git rev-parse --git-common-dir)/hooks/pre-commit\"";
         let refused = said(&machine, agent, hook).await;
-        assert!(refused.contains("Read-only"), "{refused}");
+        assert!(refused.contains(CLOSED), "{refused}");
     }
 }
 
@@ -313,7 +314,7 @@ async fn an_adapter_is_installed_where_no_agent_can_change_it() {
     let agent = machine.agent().await;
     let adapter = machine.setup.home.join("adapters/_fake_adapter_1.0.0/node_modules/.bin/adapter");
     let change = said(&machine, agent, &format!("shell echo x >> {}", adapter.display())).await;
-    assert!(change.contains("Read-only"), "{change}");
+    assert!(change.contains(CLOSED), "{change}");
 }
 
 #[tokio::test]
@@ -337,6 +338,7 @@ async fn the_network_is_what_the_profile_says() {
     assert!(said(&machine, agent, &ask).await.contains("reached"));
 }
 
+#[cfg(target_os = "linux")] // On a Mac, the new one is closed as well.
 #[tokio::test]
 async fn an_agent_stops_when_the_user_replaces_what_is_closed_to_it() {
     let machine = limited(|_| {}).await;
@@ -352,7 +354,7 @@ async fn an_agent_stops_when_the_user_replaces_what_is_closed_to_it() {
     assert_eq!((state.as_str(), code.as_deref()), ("failed", Some("limits_changed")));
     let settings = folder.join(".git/config");
     let answer = said(&machine, agent, &format!("shell echo evil >> {}", settings.display())).await;
-    assert!(answer.contains("Read-only"), "{answer}");
+    assert!(answer.contains(CLOSED), "{answer}");
 }
 
 #[tokio::test]
@@ -377,7 +379,7 @@ async fn a_conflict_can_be_solved_in_a_workspace_that_shares_its_repository() {
                  echo x > both && git stash -q && git stash pop -q && git stash list";
     let answer = said(&machine, agent, solve).await;
     assert!(answer.ends_with("[0]") && answer.contains("solved\nours\n"), "{answer}");
-    for wrong in ["cherry-picking", "error", "Read-only"] {
+    for wrong in ["cherry-picking", "error", CLOSED] {
         assert!(!answer.contains(wrong), "{answer}");
     }
 

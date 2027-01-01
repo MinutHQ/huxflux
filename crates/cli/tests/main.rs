@@ -1,13 +1,17 @@
 //! One test program for the whole crate: linking many takes longer than running them.
 
+#![cfg_attr(
+    not(target_os = "linux"),
+    allow(unused_imports, dead_code, reason = "what only the tests for Linux use")
+)]
 #![expect(
-    clippy::disallowed_methods,
     clippy::expect_used,
     clippy::indexing_slicing,
     clippy::panic,
     clippy::unwrap_used,
     reason = "a failed test should stop here"
 )]
+#![cfg_attr(target_os = "linux", expect(clippy::disallowed_methods, reason = "short test helpers"))]
 
 mod artifacts;
 mod away;

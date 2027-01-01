@@ -92,7 +92,6 @@ async fn a_harness_that_is_missing_leaves_the_name_as_it_is() {
     machine.until_texts(id, &["say hi", "hi"]).await;
 }
 
-#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_question_for_a_name_has_the_limits_of_the_agent() {
     let machine = crate::limits::limited(|_| {}).await;

@@ -21,7 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      related: ${{ steps.look.outputs.related }}
+      kotlin: ${{ steps.look.outputs.kotlin }}
+      mac: ${{ steps.look.outputs.mac }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,19 +33,25 @@ jobs:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.event.after }}
         run: |
-          related=true
+          changed="$RUNNER_TEMP/changed"
           if [ -n "$BEFORE" ] && git fetch --quiet --depth=1 origin "$BEFORE" "$AFTER"; then
-            used='sdk|bindings|viewer|tunnel|example'
-            git diff --name-only "$BEFORE" "$AFTER" > "$RUNNER_TEMP/changed"
-            grep -E "^(crates/($used)/|\.github/workflows/apps\.yml|Cargo\.lock|rust-toolchain\.toml)" \
-              "$RUNNER_TEMP/changed" || related=false
+            git diff --name-only "$BEFORE" "$AFTER" > "$changed"
+          else
+            echo Cargo.lock > "$changed"
           fi
-          echo "related=$related" >> "$GITHUB_OUTPUT"
+          uses() {
+            if grep -E "^(crates/($2)/|\.github/workflows/apps\.yml|Cargo\.lock|rust-toolchain\.toml)" "$changed"; then
+              echo "$1=true" >> "$GITHUB_OUTPUT"
+            fi
+          }
+          apps='sdk|bindings|viewer|tunnel|example'
+          uses kotlin "$apps"
+          uses mac "$apps|sandbox|processes|watcher|runner|harness|hux|store|git|vcs|testkit"
 
   kotlin:
     name: Kotlin
     needs: changes
-    if: needs.changes.outputs.related == 'true'
+    if: needs.changes.outputs.kotlin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -90,3 +97,74 @@ jobs:
         run: |
           export KOTLINC="$RUNNER_TEMP/kotlinc/bin/kotlinc" JNA="$RUNNER_TEMP/jna.jar"
           crates/bindings/kotlin/check.sh
+
+  # A standard computer of GitHub, which costs nothing for a public repository. The larger ones do.
+  mac:
+    name: Mac and iOS
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+    concurrency:
+      group: apps-mac-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: "false"
+      RUSTFLAGS: -D warnings
+      # As in crates/bindings/swift/Package.swift.
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Get the last Rust build
+        id: build
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: mac-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: mac-${{ runner.os }}-
+
+      # Installs the version pinned in rust-toolchain.toml.
+      - name: Setup Rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-apple-darwin aarch64-apple-ios-sim
+
+      - name: Setup nextest
+        env:
+          VERSION: 0.9.155
+          SHA256: af610191a52cf5a939385b49f5bdb2eea2800235a19ec71ea2a0e4e34fe0fec2
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/nextest.tar.gz" "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${VERSION}/cargo-nextest-${VERSION}-universal-apple-darwin.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/nextest.tar.gz" | shasum -a 256 --check
+          tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin" cargo-nextest
+
+      # Only crates with code of their own for a Mac. The others run the same code as on Linux.
+      - name: Test what is different on a Mac
+        run: >-
+          cargo nextest run --locked -p huxflux-sandbox -p huxflux-processes -p huxflux-watcher -p huxflux-runner
+          -p huxflux-harness -p huxflux-hux -p huxflux-store -p huxflux-git -p huxflux-vcs -p huxflux-sdk
+
+      - name: Make the Swift package
+        if: success() || failure()
+        run: crates/bindings/swift/package.sh debug
+
+      - name: Test with the example hub, and build for iOS
+        if: success() || failure()
+        run: crates/bindings/swift/check.sh
+
+      # Also if a test fails, because everything else takes long here.
+      - name: Keep the Rust build
+        if: always() && steps.build.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: mac-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}

@@ -16,7 +16,7 @@ use tokio::{
 use crate::{
     gates::until_gone,
     limits::limited,
-    support::{Machine, SOON, remove, wait_while},
+    support::{HIDDEN, Machine, SOON, remove, wait_while},
 };
 
 struct Place {
@@ -295,7 +295,7 @@ async fn a_terminal_has_the_limits_of_the_agent() {
     let id = place.open_with(Limits::default()).await.unwrap().id;
     place.write(id, &look).await.unwrap();
     let (_, text) = place.until(id, 0, "looked2").await;
-    assert!(text.contains("No such file") && !text.contains("the-users-secret"), "{text}");
+    assert!(text.contains(HIDDEN) && !text.contains("the-users-secret"), "{text}");
     place.write(id, "echo x > made; stty size\r").await.unwrap();
     place.write(id, WAITS).await.unwrap();
     let (_, text) = place.until(id, 0, "begin2").await;

@@ -313,6 +313,7 @@ When a part of Huxflux ends unexpectedly, the hub has a report. Nothing of it is
 - **One report** is `GET /v1/crashes/{id}`, with the last lines of the `log` and the `panic`, if there was one. `DELETE` removes it, also on the computer where it happened.
 - **One file for somebody who helps** is `GET /v1/diagnostics`: text with all reports and the end of the hub's log. Offer "Save" or "Share", and say what is in it. Secrets are taken out, but the user should read it before giving it away.
 - **Messages about crashes** are the kind `crashed` of `/v1/notifications/choices`. They are on for every device unless the user turns them off.
+- **When the hub's computer is gone** for ten minutes, the relay can tell phones and browsers. That is the kind `away`, for the whole hub. It is off unless the user turns it on, because many computers sleep each night. Offer it only with a relay. Once the hub is back, the message is taken back.
 - **Email** is one more way under `POST /v1/notifications/devices`. Ask for the fields below, then offer "Send a test message" with `POST /v1/notifications/devices/{id}/test`. The device has the `problem` if it failed. No reply has the address or password again.
 
 ```json

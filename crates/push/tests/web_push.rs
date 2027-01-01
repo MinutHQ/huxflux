@@ -98,3 +98,19 @@ fn a_wrong_subscription_is_refused() {
         assert_eq!(hub().accept(address).unwrap_err().code(), "invalid_address");
     }
 }
+
+#[tokio::test]
+async fn somebody_else_can_send_it_later_and_only_the_device_can_read_it() {
+    let (hub, device, id) = (hub(), Device::new(), NotificationId::generate());
+    let address = hub.accept(device.subscription("https://push.example/1")).unwrap().saved;
+    let prepared = hub.prepared(&address, id, &show(id)).unwrap().unwrap();
+    assert_eq!(prepared.url, "https://push.example/1");
+    assert!(prepared.authorization.starts_with("vapid "));
+    let body = base64::Engine::decode(&base64::prelude::BASE64_STANDARD, &prepared.body).unwrap();
+    assert!(!String::from_utf8_lossy(&body).contains("Which one?"));
+    assert_eq!(device.decrypt(&body)["text"], "Which one?");
+
+    let server = Server::start(201, None).await;
+    hub.send(&hub.accept(device.subscription(&server.url)).unwrap().saved, id, &show(id)).await.unwrap();
+    assert_eq!(server.received()[0].header("topic"), prepared.topic, "the hub can take it back");
+}

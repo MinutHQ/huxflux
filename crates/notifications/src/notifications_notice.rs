@@ -24,6 +24,8 @@ pub enum News {
     CheckFailed,
     /// A part of Huxflux ended unexpectedly. The report is in the app.
     Crashed,
+    /// The hub has been off or offline for a while. Only a relay can notice that, and not every way can tell it.
+    Away,
 }
 
 /// What a notification is about.
@@ -42,12 +44,13 @@ impl Topic {
             Self::News(News::Finished) => "finished",
             Self::News(News::CheckFailed) => "check_failed",
             Self::News(News::Crashed) => "crashed",
+            Self::News(News::Away) => "away",
         }
     }
 
     pub(crate) fn parse(text: &str) -> Option<Self> {
         let needs = Kind::ALL.into_iter().map(Self::Need);
-        let news = [News::Finished, News::CheckFailed, News::Crashed].map(Self::News);
+        let news = [News::Finished, News::CheckFailed, News::Crashed, News::Away].map(Self::News);
         let mut all = needs.chain(news);
         all.find(|topic| topic.as_str() == text)
     }
@@ -68,9 +71,10 @@ impl Topic {
         )
     }
 
-    /// Unless the user chose something else. Strangers can ask to connect, and can't make a phone ring.
+    /// Unless the user chose something else. Strangers can ask to connect, and can't make a phone ring. Many computers
+    /// sleep each night.
     pub(crate) const fn is_wanted(self) -> bool {
-        !matches!(self, Self::News(News::CheckFailed) | Self::Need(Kind::Connect))
+        !matches!(self, Self::News(News::CheckFailed | News::Away) | Self::Need(Kind::Connect))
     }
 }
 
@@ -101,7 +105,15 @@ impl From<Need> for Notice {
 impl Notice {
     /// Without paths, names of projects or anything from a log, because it can pass through other servers.
     pub(crate) fn crashed(key: String, title: String, text: String) -> Self {
-        let kind = Topic::News(News::Crashed);
+        Self::plain(News::Crashed, key, title, text)
+    }
+
+    pub(crate) fn away(key: String, title: String, text: String) -> Self {
+        Self::plain(News::Away, key, title, text)
+    }
+
+    fn plain(news: News, key: String, title: String, text: String) -> Self {
+        let kind = Topic::News(news);
         let (agent, task, project, pull, asked_by, answer_at) = Default::default();
         Self { key, kind, title, text, agent, task, project, pull, asked_by, answer_at }
     }
@@ -202,7 +214,9 @@ mod tests {
 
     #[test]
     fn strangers_make_no_phone_ring() {
-        for (topic, expected) in [("connect", false), ("check_failed", false), ("question", true)] {
+        for (topic, expected) in
+            [("connect", false), ("check_failed", false), ("away", false), ("question", true)]
+        {
             assert_eq!(Topic::parse(topic).unwrap().is_wanted(), expected, "{topic}");
         }
     }

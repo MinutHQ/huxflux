@@ -1,7 +1,10 @@
 use aws_lc_rs::hmac::{HMAC_SHA256, Key, sign};
-use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
+use base64::{
+    Engine,
+    prelude::{BASE64_STANDARD, BASE64_URL_SAFE_NO_PAD},
+};
 use huxflux_kernel::{Error, NotificationId, Result, is_protected};
-use huxflux_notifications::{Address, Content, Failure, Way};
+use huxflux_notifications::{Address, Content, Failure, Prepared, Way};
 use jiff::Timestamp;
 use reqwest::{Client, header::AUTHORIZATION};
 use serde::{Deserialize, Serialize};
@@ -50,6 +53,18 @@ impl Subscription {
 impl WebPush {
     pub fn new(key: HubKey) -> Result<Self> {
         Ok(Self { client: client()?, key })
+    }
+
+    fn sealed(&self, address: &Value, id: NotificationId, content: &Content) -> Result<Prepared> {
+        let subscription = Subscription::deserialize(address)?;
+        let (keys, text) = (subscription.device_keys()?, content.to_json());
+        Ok(Prepared {
+            authorization: self.key.authorize(&subscription.endpoint, Timestamp::now())?,
+            topic: topic(id),
+            key: same_each_time(&keys, &text),
+            body: BASE64_STANDARD.encode(encrypt(&keys, text.as_bytes())?),
+            url: subscription.endpoint.into(),
+        })
     }
 
     async fn deliver(&self, address: &Value, id: NotificationId, content: &Content) -> Result<(), Failure> {
@@ -110,6 +125,10 @@ impl Way for WebPush {
         }
         subscription.device_keys()?.check()?;
         Ok(Address { saved: serde_json::to_value(subscription)?, secret: None })
+    }
+
+    fn prepared(&self, address: &Value, id: NotificationId, content: &Content) -> Result<Option<Prepared>> {
+        self.sealed(address, id, content).map(Some)
     }
 
     async fn send(&self, address: &Value, id: NotificationId, content: &Content) -> Result<(), Failure> {

@@ -26,8 +26,31 @@ pub trait Way: Send + Sync + 'static {
     /// Checks the address that a device gives.
     fn accept(&self, address: Value) -> Result<Address>;
 
+    /// The same as `send`, for somebody else to send it later. It has to work for 12 hours. `None` if this way needs
+    /// something that nobody else may have.
+    fn prepared(
+        &self,
+        _address: &Value,
+        _id: NotificationId,
+        _content: &Content,
+    ) -> Result<Option<Prepared>> {
+        Ok(None)
+    }
+
     /// Must end by itself within a few seconds. A repeated message has the same ID.
     async fn send(&self, address: &Value, id: NotificationId, content: &Content) -> Result<(), Failure>;
+}
+
+/// A request to a push service, encrypted for the device and signed by the hub.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Prepared {
+    pub url: String,
+    pub authorization: String,
+    pub topic: String,
+    /// The same for each try.
+    pub key: String,
+    /// In Base64.
+    pub body: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]

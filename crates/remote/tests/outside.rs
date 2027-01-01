@@ -65,7 +65,7 @@ fn api() -> Router {
 
 fn start(store: &Store, remote: &Remote) -> JoinHandle<()> {
     let admitted = Admitted { machines: |_| Ok(vec![]), topic: "none" };
-    tokio::spawn(serve(Web::new(store.clone()), remote.clone(), api(), admitted))
+    tokio::spawn(serve(Web::new(store.clone()), remote.clone(), api(), admitted, std::sync::Arc::new(())))
 }
 
 impl Hub {

@@ -8,8 +8,8 @@ use tokio_util::sync::CancellationToken;
 
 /// Of each hub.
 const MOST: usize = 200;
-/// Of a message with that many passes.
-pub(crate) const LONGEST: usize = 16 * 1024;
+/// Of a message with that many passes, or with the last words for all devices.
+pub(crate) const LONGEST: usize = 64 * 1024;
 const LONGEST_NAME: usize = 100;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]

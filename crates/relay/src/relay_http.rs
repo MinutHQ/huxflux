@@ -24,6 +24,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     relay_guests::Guest,
     relay_hubs::{Registration, Relay, Waiting},
+    relay_last_words::LastWords,
     relay_passes::{About, LONGEST, Said},
     relay_pipe::{LARGEST, PING, SILENCE, pipe},
     relay_sign_in_http,
@@ -134,6 +135,12 @@ async fn hub(
 async fn keep(mut socket: WebSocket, mut registration: Registration) {
     let mut pings = interval(PING);
     let mut heard = tokio::time::Instant::now();
+    let told = registration.told.take().map(|mark| Message::text(json!({ "told": mark }).to_string()));
+    if let Some(told) = told
+        && !matches!(timeout(PATIENCE, socket.send(told)).await, Ok(Ok(())))
+    {
+        return;
+    }
     loop {
         let message = select! {
             () = registration.ended.cancelled() => break,
@@ -148,6 +155,10 @@ async fn keep(mut socket: WebSocket, mut registration: Registration) {
                     continue;
                 }
                 Some(Ok(Message::Text(text))) => {
+                    if let Some(words) = LastWords::read(&text) {
+                        registration.leave(words);
+                        continue;
+                    }
                     let Some(said) = Said::read(&text) else { break };
                     let outside = said.outside;
                     registration.describe(said);

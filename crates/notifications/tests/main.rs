@@ -7,6 +7,7 @@
 )]
 
 mod add_device;
+mod away;
 mod choose;
 mod crashes;
 mod reading;

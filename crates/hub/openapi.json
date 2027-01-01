@@ -21659,7 +21659,8 @@
         "enum": [
           "finished",
           "check_failed",
-          "crashed"
+          "crashed",
+          "away"
         ]
       },
       "NotificationTopic": {

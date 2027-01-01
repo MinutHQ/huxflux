@@ -21,8 +21,12 @@ fn text(content: &Value, field: &str) -> String {
     content.get(field).and_then(Value::as_str).unwrap().into()
 }
 
-async fn relay(listen: &str) -> (String, Relay) {
-    let relay = Relay::new(Limits::default());
+pub(crate) async fn relay(listen: &str) -> (String, Relay) {
+    relay_with(listen, Limits::default()).await
+}
+
+pub(crate) async fn relay_with(listen: &str, limits: Limits) -> (String, Relay) {
+    let relay = Relay::new(limits);
     let listener = TcpListener::bind(listen).await.unwrap();
     let url = format!("http://{}/", listener.local_addr().unwrap());
     let app = routes(relay.clone());
@@ -36,7 +40,7 @@ async fn relay(listen: &str) -> (String, Relay) {
 }
 
 /// Waits until the hub says that it is connected, or not.
-async fn until(client: &Client, state: &str) -> Value {
+pub(crate) async fn until(client: &Client, state: &str) -> Value {
     let waiting = async {
         loop {
             let (_, remote) = client.get("/v1/remote").await;
@@ -49,7 +53,7 @@ async fn until(client: &Client, state: &str) -> Value {
     timeout(SOON, waiting).await.unwrap()
 }
 
-async fn use_relay(home: &Home, url: &str) {
+pub(crate) async fn use_relay(home: &Home, url: &str) {
     let done = home.client.request(Method::POST, "/v1/remote").json(&json!({ "relay": url })).send().await;
     assert!(done.unwrap().status().is_success());
     until(&home.client, "connected").await;

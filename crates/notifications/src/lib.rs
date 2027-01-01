@@ -9,6 +9,7 @@ mod commands {
     pub(crate) mod test_device;
 }
 mod notifications_alarm;
+mod notifications_away;
 mod notifications_courier;
 mod notifications_http;
 mod notifications_model;
@@ -24,6 +25,7 @@ pub use commands::{
     test_device::test_device,
 };
 pub use notifications_alarm::{Alarm, alarm};
+pub use notifications_away::Away;
 pub use notifications_courier::{Courier, NotificationsService, Step};
 pub use notifications_events::NotificationEvent;
 pub use notifications_http::routes;
@@ -31,7 +33,7 @@ pub use notifications_model::{Choice, Device, NewDevice, Overview};
 pub use notifications_notice::{Content, MAX_BYTES, News, Notice, Topic};
 pub use notifications_queries::overview;
 pub use notifications_quiet::QuietHours;
-pub use notifications_way::{Address, Failure, Way, Ways};
+pub use notifications_way::{Address, Failure, Prepared, Way, Ways};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
     huxflux_store::Migration {

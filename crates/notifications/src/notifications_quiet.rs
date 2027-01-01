@@ -1,5 +1,9 @@
 use huxflux_kernel::{Error, Result};
-use jiff::{Timestamp, civil::Time, tz::TimeZone};
+use jiff::{
+    Timestamp,
+    civil::{Date, Time},
+    tz::TimeZone,
+};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -44,6 +48,25 @@ impl QuietHours {
         // On the day when clocks go back, the end can come twice.
         Ok(Some(end).filter(|end| *end > now))
     }
+
+    /// All that are between these times or go on then.
+    pub(crate) fn between(&self, from: Timestamp, until: Timestamp) -> Result<Vec<(Timestamp, Timestamp)>> {
+        let zone = TimeZone::get(&self.zone)?;
+        let at = |day: Date, time| zone.to_zoned(day.to_datetime(time)).map(|zoned| zoned.timestamp());
+        let mut day = from.to_zoned(zone.clone()).date().yesterday()?;
+        let mut all = Vec::new();
+        loop {
+            let start = at(day, self.from)?;
+            if start >= until {
+                return Ok(all);
+            }
+            let end = at(if self.from > self.to { day.tomorrow()? } else { day }, self.to)?;
+            if end > from {
+                all.push((start, end));
+            }
+            day = day.tomorrow()?;
+        }
+    }
 }
 
 /// Such as `1 Jan, 14:05`, on the clock of the user if that is known, and otherwise of this computer.
@@ -81,6 +104,24 @@ mod tests {
         ] {
             assert_eq!(end(from, to, now).as_deref(), expected, "{from} to {to} at {now}");
         }
+    }
+
+    #[test]
+    fn they_can_be_known_ahead() {
+        let between = |from: &str, to: &str, now: &str, until: &str| {
+            let (from, to) = (from.parse().unwrap(), to.parse().unwrap());
+            let all = QuietHours { from, to, zone: "Europe/Stockholm".into() }
+                .between(now.parse().unwrap(), until.parse().unwrap());
+            let text = |(from, to): (Timestamp, Timestamp)| format!("{from} {to}");
+            all.unwrap().into_iter().map(text).collect::<Vec<_>>()
+        };
+        let night = "2026-01-01T21:00:00Z 2026-01-02T06:00:00Z";
+        for now in ["2026-01-01T20:00:00Z", "2026-01-02T05:00:00Z"] {
+            assert_eq!(between("22:00", "07:00", now, "2026-01-02T08:00:00Z"), [night], "{now}");
+        }
+        assert_eq!(between("22:00", "07:00", "2026-01-01T06:00:00Z", "2026-01-01T18:00:00Z"), [""; 0]);
+        let noon = "2026-01-01T11:00:00Z 2026-01-01T12:00:00Z";
+        assert_eq!(between("12:00", "13:00", "2026-01-01T06:00:00Z", "2026-01-01T18:00:00Z"), [noon]);
     }
 
     #[test]

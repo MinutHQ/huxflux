@@ -12,6 +12,8 @@ use tracing_subscriber::EnvFilter;
 use url::Url;
 
 const TIDY_EVERY: Duration = Duration::from_mins(1);
+/// For hubs that are away.
+const LOOK_EVERY: Duration = Duration::from_secs(30);
 const CLIENT_SECRET: &str = "HUXFLUX_RELAY_CLIENT_SECRET";
 
 /// Connects apps with hubs that have no public address. Put it behind something that provides HTTPS.
@@ -39,6 +41,12 @@ struct Arguments {
     max_connections: usize,
     #[command(flatten)]
     outside: OutsideArguments,
+    /// After how many minutes without a hub its user's devices are told, if the user wants that. 0 never tells them
+    #[arg(long, env = "HUXFLUX_RELAY_AWAY_MINUTES", default_value_t = 10)]
+    away_minutes: u64,
+    /// Also tell devices through push services in the relay's own network, which hubs can then reach
+    #[arg(long, env = "HUXFLUX_RELAY_PUSH_ANYWHERE")]
+    push_anywhere: bool,
     /// What to log, such as `debug`
     #[arg(long, env = "HUXFLUX_RELAY_LOG", default_value = "info")]
     log: String,
@@ -129,6 +137,12 @@ async fn main() -> anyhow::Result<()> {
             sleep(TIDY_EVERY).await;
         }
     };
+    let watching = async {
+        loop {
+            sleep(LOOK_EVERY).await;
+            relay.tell_of_absences().await;
+        }
+    };
     let strangers = async {
         if let Some(entrance) = entrance {
             serve_strangers(entrance, relay.clone(), door).await;
@@ -141,6 +155,7 @@ async fn main() -> anyhow::Result<()> {
         () = strangers => {}
         () = too_long => {}
         () = tidying => {}
+        () = watching => {}
     }
     Ok(())
 }
@@ -160,6 +175,8 @@ async fn relay(arguments: Arguments) -> anyhow::Result<Relay> {
         allowed: None,
         names: arguments.outside.hub_domain,
         visitors: arguments.outside.max_strangers,
+        away: Some(Duration::from_mins(arguments.away_minutes)).filter(|away| !away.is_zero()),
+        push_anywhere: arguments.push_anywhere,
     };
     let SignInArguments { issuer, client_id, url, users } = arguments.sign_in;
     let Some(issuer) = issuer else {

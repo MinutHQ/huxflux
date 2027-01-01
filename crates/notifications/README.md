@@ -13,6 +13,7 @@ Decides what the user's devices are told, and when. How a message gets there is 
 | `set_quiet_hours` | When nothing is sent |
 | `overview` | What the user has set up |
 | `Way`, `Ways` | The standard for a way to send, and those that the hub has. Plugins can add more while it runs. |
+| `Away` | What a relay needs to tell the user that the hub is away, and how that is taken back |
 | `alarm`, `Alarm` | What is needed to tell the user without a hub that it can't start |
 | `NotificationsService` | Notices what is new and sends it. `Courier` does it one step at a time, for tests |
 | `routes` | Everything under `/v1/notifications` |
@@ -30,6 +31,7 @@ Decides what the user's devices are told, and when. How a message gets there is 
 - **A failure that the user dismissed** is taken back like something that was answered.
 - **After a crash, one message says that Huxflux is running again.** More crashes within an hour are the same message. It has only what happened, on which computer and when: no log, no path, and no name of a project or chat. It is taken back when its reports are deleted.
 - **When the hub can't start, the main program tells the user itself,** with the `Alarm` that the hub prepared. It goes to everyone who wants to hear about crashes, and not in quiet hours.
+- **When the hub is away, a [relay](../relay/README.md#when-a-hub-is-gone) can say so,** if the user wants that. Only a `Way` with `prepared` can do it, where somebody else can send the message without reading it. That is Web Push. Email would need the user's password, and a webhook its secret.
 - **Quiet hours postpone.** At their end, what still waits is one notification. Taking back makes no sound and is never postponed.
 - **A message that fails is sent again** with the same ID, eight times at most and with longer and longer waits.
 - **After a crash, a message that was on its way counts as sent.** It may be lost, but never arrives twice. What it is about is still in "Needs you".

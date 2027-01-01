@@ -59,6 +59,8 @@ One process behind something that provides HTTPS, such as the load balancer of a
 | `HUXFLUX_RELAY_URL` | Where people reach the relay, with `https` | |
 | `HUXFLUX_RELAY_USERS` | Email addresses and domains, or `any` | |
 | `HUXFLUX_RELAY_FILE` | Who is signed in, and the relay's own secret. Only with sign-in | `relay.db` |
+| `HUXFLUX_RELAY_AWAY_MINUTES` | How long a hub is away before [its user's devices are told](#when-a-hub-is-gone). 0 tells nobody | 10 |
+| `HUXFLUX_RELAY_PUSH_ANYWHERE` | Also sends to push services in the relay's own network. Only if all hubs are yours | `false` |
 | `HUXFLUX_RELAY_MAX_HUBS` | Hubs at once | 10,000 |
 | `HUXFLUX_RELAY_MAX_HUBS_EACH` | Hubs of each person at once | 50 |
 | `HUXFLUX_RELAY_MAX_CONNECTIONS` | Connections of each hub at once | 100 |
@@ -83,6 +85,17 @@ Another provider works the same way if it has discovery and puts `email` and `em
 - The host must allow WebSockets that stay open. There is a ping every 20 seconds.
 
 **What it needs:** with 1,000 hubs and 3,000 open connections, about 120 MB: 10 KB for each hub and 36 KB for each connection. A round trip of 1 KB through it takes 0.06 ms, when both ends are on the same computer. Measure it again with `cargo test -p huxflux-relay --release -- --ignored --nocapture`.
+
+## When a hub is gone
+
+A computer that is off can't say so. So a hub whose user wants that leaves a message here while it is connected, one for each phone or browser. It is encrypted for the device and signed by the hub, ready to be sent to a push service. If the hub stays away for ten minutes, the relay sends it, whatever the reason was. When the hub is back, it hears that and takes the message back.
+
+- **Once for each absence.** A push service that doesn't answer is tried five times.
+- **Not in the user's quiet hours.** The hub says when they are, and the message waits until they end.
+- **For twelve hours.** After that, the hub's signature has ended. The hub leaves a new one every hour.
+- **Kept in memory only.** If the relay restarts while a hub is away, nobody is told.
+- **Against abuse:** 20 devices for each hub, 20,000 messages for all that are away, and only push services on the internet. The relay follows no redirects.
+- **The relay learns** the addresses of the devices at their push services, and the quiet hours. It can send the message too early or not at all, but can't read or change it, or make up another.
 
 ## Web addresses for hubs
 

@@ -5,6 +5,7 @@ use huxflux_kernel::{Error, MachineId, Result, Token, hash_secret, is_protected}
 use huxflux_tunnel::{Identity, PublicKey, SignedIn};
 use rusqlite::Connection;
 use serde::Serialize;
+use serde_json::Value;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use url::Url;
@@ -89,6 +90,35 @@ pub struct Admitted {
     pub machines: fn(&Connection) -> Result<Vec<MachineId>>,
     /// Of the events after which there may be others.
     pub topic: &'static str,
+}
+
+/// What the user's devices hear from a relay if this hub is away for too long.
+#[async_trait::async_trait]
+pub trait LastWords: Send + Sync + 'static {
+    /// For the relay, which can't read what is for the devices. Null if nobody wants to hear it.
+    async fn current(&self) -> Result<Value>;
+
+    /// Whether there may be others after an event about this.
+    fn depend_on(&self, topic: &str) -> bool;
+
+    /// The hub is back, and its devices may have been told. `mark` is that of the words.
+    async fn told(&self, mark: &str) -> Result<()>;
+}
+
+/// Nobody hears anything.
+#[async_trait::async_trait]
+impl LastWords for () {
+    async fn current(&self) -> Result<Value> {
+        Ok(Value::Null)
+    }
+
+    fn depend_on(&self, _topic: &str) -> bool {
+        false
+    }
+
+    async fn told(&self, _mark: &str) -> Result<()> {
+        Ok(())
+    }
 }
 
 /// Shared between the connection to the relay and the API.

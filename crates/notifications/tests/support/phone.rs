@@ -4,7 +4,7 @@ use std::{
 };
 
 use huxflux_kernel::{Error, NotificationId, Result};
-use huxflux_notifications::{Address, Content, Failure, Way};
+use huxflux_notifications::{Address, Content, Failure, Prepared, Way};
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
@@ -50,6 +50,13 @@ impl Way for ByPhone {
     fn accept(&self, address: Value) -> Result<Address> {
         let number = address["number"].as_str().ok_or_else(|| Error::invalid("invalid_address", "no"))?;
         Ok(Address { saved: json!({ "number": number }), secret: None })
+    }
+
+    fn prepared(&self, address: &Value, _id: NotificationId, content: &Content) -> Result<Option<Prepared>> {
+        let Content::Show { title, .. } = content else { return Ok(None) };
+        let url = address["number"].as_str().unwrap().to_owned();
+        let (authorization, topic, key) = Default::default();
+        Ok(Some(Prepared { url, authorization, topic, key, body: title.clone() }))
     }
 
     async fn send(&self, address: &Value, id: NotificationId, content: &Content) -> Result<(), Failure> {

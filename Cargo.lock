@@ -1826,6 +1826,7 @@ dependencies = [
  "async-trait",
  "axum",
  "futures-util",
+ "gethostname",
  "huxflux-access",
  "huxflux-agents",
  "huxflux-artifacts",

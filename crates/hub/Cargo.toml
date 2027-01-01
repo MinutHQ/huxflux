@@ -22,6 +22,7 @@ anyhow.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 futures-util.workspace = true
+gethostname = "1"
 huxflux-access.workspace = true
 huxflux-agents.workspace = true
 huxflux-artifacts.workspace = true

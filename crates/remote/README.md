@@ -16,6 +16,7 @@ Makes the hub reachable from anywhere through a relay that can read nothing. Off
 | `client_of`, `relay`, `signed_out`, `outside` | Reads |
 | `Remote` | The hub's key and whether it is connected |
 | `way_to_hub` | What the runner of one machine far away needs to find this hub |
+| `LastWords` | What the relay may tell the user's devices when the hub is away |
 | `Admitted` | Which machines may come through a relay with a sign-in |
 | `serve` | Stays connected to the relay and serves the API to paired apps |
 | `routes` | Everything under `/v1/remote` |
@@ -69,7 +70,7 @@ Other agent systems [reach the hub](../connections/GUIDE.md) with ordinary clien
 
 | Someone who… | can | can't |
 |---|---|---|
-| runs or takes over the relay | see when a hub and how many apps are connected, their network addresses and how much they send. With sign-in, also the user's email address and the names of their devices and hubs. Show wrong names in the list. Stop or delay everything. Block pairing for a while with wrong codes | read or change anything, pretend to be the hub or an app, learn an app's key, get into the account at the identity provider |
+| runs or takes over the relay | see when a hub and how many apps are connected, their network addresses and how much they send. With sign-in, also the user's email address and the names of their devices and hubs. Show wrong names in the list. Stop or delay everything. Block pairing for a while with wrong codes. If the user wants to hear when the hub is gone, also see the addresses of their devices at push services and the quiet hours, and send that message at any time or never | read or change anything, pretend to be the hub or an app, learn an app's key, get into the account at the identity provider |
 | runs or takes over the relay, and the web address is on | the same for agents outside. Get a certificate for the hub's name, and then read and change what they and the hub say, and use their keys. It can be noticed on the public lists | reach anything but the paths for agents outside |
 | finds the hub's web address, such as on those lists | read the agent card, try keys, and use up the room for strangers. Ask to connect, which the user sees in "Needs you", and keep others from asking meanwhile | reach anything else without a key, get in without the code from the user's own browser, make a phone ring unless the user wants that, or take the room of apps |
 | steals the key of a connection | with the web address on, use it from anywhere until the user removes it | do more than this connection may |
@@ -117,10 +118,10 @@ Nothing here has been reviewed by a security expert yet. Do that before the offi
 9. The push service: `phones_vapid.rs` decides which hub may send, and `phones_seal.rs` protects the phones' tokens.
 10. Passes: `relay_passes.rs` and `wait_with_pass` decide whom a pass lets through, and `admitted_machines` in `sandboxes` until when.
 11. Abuse of an open relay: it passes on anything for anyone who runs a hub, or something that looks like one.
-
 12. The web address: `remote_strangers.rs` decides what strangers reach and checks keys, and `remote_outside_model.rs` which certificate they see. `remote_issuer.rs` gets it, with the libraries `instant-acme`, `rcgen` and `x509-parser`.
 13. `relay_hello.rs` and `relay_door.rs` read what anybody on the internet sends, before anything is known about them.
 14. The hub's key for its certificate and its account at the issuer are in the database without a password, like the hub's other secrets.
+15. `relay_last_words.rs` sends requests that hubs wrote: whether one can reach into the relay's own network.
 
 ## What an app must do
 

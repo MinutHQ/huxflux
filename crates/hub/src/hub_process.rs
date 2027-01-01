@@ -16,7 +16,7 @@ use huxflux_files::{Files, Limits};
 use huxflux_importer::{Copies, ImporterService, Ports};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Live, Timing, disconnect_all};
-use huxflux_notifications::{NotificationsService, Ways};
+use huxflux_notifications::{Away, NotificationsService, Ways};
 use huxflux_placement::PlacementService;
 use huxflux_plugins::{NoLimits, Plugins, PluginsService};
 use huxflux_previews::{OnMachines, Previews, PreviewsService};
@@ -41,6 +41,7 @@ use url::Url;
 
 use crate::{
     hub_api::{self, Parts},
+    hub_away::FromAway,
     hub_crashes::{self, AlarmService},
     hub_database, hub_home,
     hub_plugin_sandbox::{Given, Supplies},
@@ -324,8 +325,10 @@ impl Service for Api {
         let heard = PullsListener { first: AgentsListener::new(files.clone()), hosts: parts.hosts.clone() };
         let heard = CrashesListener { first: UsageListener(TasksListener(heard)), here: parts.here.clone() };
         let remote = parts.remote.clone();
+        let computer = gethostname::gethostname().to_string_lossy().into_owned();
+        let last_words = Arc::new(FromAway(Away::new(web.store.clone(), parts.ways.clone(), computer)));
         let routes = hub_api::routes(web.clone(), Arc::new(heard), Timing::default(), tools, files, parts);
-        web.tasks.spawn(huxflux_remote::serve(web.clone(), remote, routes.clone(), ADMITTED));
+        web.tasks.spawn(huxflux_remote::serve(web.clone(), remote, routes.clone(), ADMITTED, last_words));
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());
         let stopping = stop.clone();
         // Otherwise the end of a longer answer can wait 40 ms for the client to confirm its start.

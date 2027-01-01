@@ -8,12 +8,14 @@ use std::{
 };
 
 use axum::extract::ws::WebSocket;
-use huxflux_kernel::{Error, ErrorKind, Result, Token, hash_secret};
+use huxflux_kernel::{Clock, Error, ErrorKind, Result, Token, hash_secret};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
     relay_guests::{Guest, Open},
+    relay_last_words::{Absences, Back, LastWords},
+    relay_limits::Limits,
     relay_names::Names,
     relay_passes::{About, Passes, Said},
     relay_sign_in::SignIn,
@@ -25,27 +27,6 @@ pub const GRACE: Duration = Duration::from_secs(3);
 /// Shorter ones could be guessed. The hub makes longer ones.
 const SHORTEST_TOKEN: usize = 32;
 
-#[derive(Clone, Debug)]
-pub struct Limits {
-    pub hubs: usize,
-    /// Of each hub.
-    pub connections: usize,
-    /// Of each person who signed in.
-    pub hubs_each: usize,
-    /// `None` allows every hub.
-    pub allowed: Option<BTreeSet<String>>,
-    /// Where hubs that want one get a web address. `None` gives them none.
-    pub names: Option<Names>,
-    /// Of strangers who come to the web address of each hub. They never take the room of apps.
-    pub visitors: usize,
-}
-
-impl Default for Limits {
-    fn default() -> Self {
-        Self { hubs: 10_000, connections: 100, hubs_each: 50, allowed: None, names: None, visitors: 50 }
-    }
-}
-
 #[derive(Clone)]
 pub struct Relay(Arc<Inner>);
 
@@ -56,6 +37,7 @@ struct Inner {
     open: Mutex<HashMap<i64, Weak<Open>>>,
     hubs: Mutex<Hubs>,
     waiting: Mutex<HashMap<String, oneshot::Sender<WebSocket>>>,
+    absences: Absences,
     stop: CancellationToken,
 }
 
@@ -80,6 +62,7 @@ struct Hub {
     /// While the hub lets strangers come. Their connections end with it.
     open_to_strangers: Option<CancellationToken>,
     replaced: CancellationToken,
+    words: LastWords,
 }
 
 /// Apps and strangers have one each, so that strangers can't take the room of apps.
@@ -108,6 +91,8 @@ pub(crate) struct Registration {
     /// The hub connected again, or the relay stops.
     pub(crate) ended: CancellationToken,
     pub(crate) guest: Option<Guest>,
+    /// What the user's devices may have heard while it was away.
+    pub(crate) told: Option<String>,
 }
 
 /// An app or a stranger that waits for its hub to open the other half.
@@ -137,7 +122,9 @@ impl Relay {
 
     fn build(limits: Limits, sign_in: Option<SignIn>) -> Self {
         let (hubs, waiting, open) = (Mutex::default(), Mutex::default(), Mutex::default());
-        Self(Arc::new(Inner { limits, sign_in, open, hubs, waiting, stop: CancellationToken::new() }))
+        let absences = Absences::new(limits.away, limits.push_anywhere);
+        let stop = CancellationToken::new();
+        Self(Arc::new(Inner { limits, sign_in, open, hubs, waiting, absences, stop }))
     }
 
     pub(crate) fn sign_in(&self) -> Option<&SignIn> {
@@ -191,6 +178,13 @@ impl Relay {
         owned.filter_map(|at| Some((at.clone(), hubs.connected.get(at)?.about.clone()))).collect()
     }
 
+    /// Tells the devices of hubs that are away for too long. Call it often.
+    pub async fn tell_of_absences(&self) {
+        if let Err(error) = self.0.absences.tell(Clock::default().now_ms()).await {
+            tracing::error!("no device can be told about hubs that are away: {error}");
+        }
+    }
+
     /// Ends all connections. Apps and hubs connect again by themselves.
     pub fn stop(&self) {
         self.0.stop.cancel();
@@ -221,6 +215,8 @@ impl Relay {
         hubs.last += 1;
         let (number, ended) = (hubs.last, self.0.stop.child_token());
         let mut earlier = hubs.remove(&address);
+        let Back { words, told } = self.0.absences.back(&address);
+        let words = earlier.as_mut().map_or(words, |hub| std::mem::take(&mut hub.words));
         let (apps, news) = Entrance::new(limits.connections, earlier.as_ref().map(|hub| &hub.apps));
         let before = earlier.as_ref().map(|hub| &hub.strangers);
         let (strangers, news_of_strangers) = Entrance::new(limits.visitors, before);
@@ -240,11 +236,20 @@ impl Relay {
             hubs.named.insert(Names::name_of(&address), address.clone());
         }
         let about = About::default();
-        let hub =
-            Hub { guest: guest_of, about, passes, number, apps, strangers, open_to_strangers, replaced };
+        let hub = Hub {
+            guest: guest_of,
+            about,
+            passes,
+            number,
+            apps,
+            strangers,
+            open_to_strangers,
+            replaced,
+            words,
+        };
         hubs.connected.insert(address.clone(), hub);
         let (relay, strangers) = (self.clone(), news_of_strangers);
-        Ok(Registration { relay, address, number, news, strangers, ended, guest })
+        Ok(Registration { relay, address, number, news, strangers, ended, guest, told })
     }
 
     /// Asks the hub to open the other half of a connection. Someone else's hub looks like one that isn't there.
@@ -337,6 +342,14 @@ impl Registration {
         }
     }
 
+    /// Replaces what it left before.
+    pub(crate) fn leave(&self, words: LastWords) {
+        let mut hubs = lock(&self.relay.0.hubs);
+        if let Some(hub) = hubs.connected.get_mut(&self.address).filter(|hub| hub.number == self.number) {
+            hub.words = words;
+        }
+    }
+
     /// Where strangers reach this hub. `None` if this relay gives no names.
     pub(crate) fn web_address(&self) -> Option<String> {
         Some(self.relay.names()?.address_of(&self.address))
@@ -346,8 +359,10 @@ impl Registration {
 impl Drop for Registration {
     fn drop(&mut self) {
         let mut hubs = lock(&self.relay.0.hubs);
-        if hubs.connected.get(&self.address).is_some_and(|hub| hub.number == self.number) {
-            hubs.remove(&self.address);
+        if hubs.connected.get(&self.address).is_some_and(|hub| hub.number == self.number)
+            && let Some(Hub { guest, words, .. }) = hubs.remove(&self.address)
+        {
+            self.relay.0.absences.left(&self.address, guest, words);
         }
     }
 }

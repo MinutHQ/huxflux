@@ -3,7 +3,7 @@
 use std::{convert::Infallible, future::pending, sync::Arc, time::Duration};
 
 use axum::Router;
-use futures_util::{StreamExt, stream::SplitStream};
+use futures_util::{SinkExt, StreamExt, stream::SplitStream};
 use huxflux_kernel::{Error, ErrorKind, Result, Retry};
 use huxflux_protocol::Event;
 use huxflux_store::{NewEvent, Store};
@@ -12,7 +12,7 @@ use huxflux_web::Web;
 use reqwest::{Client, redirect::Policy};
 use serde_json::Value;
 use tokio::{
-    select,
+    join, select,
     sync::{
         Semaphore,
         broadcast::{Receiver, error::RecvError},
@@ -21,18 +21,19 @@ use tokio::{
     time::{Instant, sleep, timeout},
 };
 use tokio_tungstenite::tungstenite::Message;
+use tokio_util::sync::CancellationToken;
 
 use crate::{
     commands::use_relay::RELAY_SET,
     remote_connection::serve_app,
     remote_ended::{end_all, keep_ending},
     remote_events::RemoteEvent,
-    remote_model::{Admitted, Relay, Remote, State},
+    remote_model::{Admitted, LastWords, Relay, Remote, State},
     remote_outside_model::WebAddress,
     remote_outside_service::Certificates,
     remote_store,
     remote_strangers::serve_outside,
-    remote_told::keep_telling,
+    remote_told::{NO_LAST_WORDS, keep_telling},
 };
 
 /// The relay asks for a sign of life more often than this.
@@ -43,12 +44,15 @@ const CONNECTIONS: usize = 200;
 const STRANGERS: usize = 100;
 /// The hub has to stop soon, even if the relay doesn't answer.
 const AT_STOP: Duration = Duration::from_secs(2);
+/// For the last thing that the hub says to a relay that the user no longer wants.
+const GOODBYE: Duration = Duration::from_secs(2);
 
 struct Host {
     web: Web,
     remote: Remote,
     api: Router,
     admitted: Admitted,
+    last_words: Arc<dyn LastWords>,
     http: Client,
     room: Arc<Semaphore>,
     room_for_strangers: Arc<Semaphore>,
@@ -63,6 +67,8 @@ enum News {
     Stranger(String),
     /// Where strangers come, if the hub asked for that.
     Address(Option<WebAddress>),
+    /// The user's devices may have got the last words with this mark.
+    Told(String),
 }
 
 impl News {
@@ -75,23 +81,37 @@ impl News {
         if let Some(name) = said.get("outside") {
             return Some(Self::Stranger(name.as_str()?.to_owned()));
         }
+        if let Some(mark) = said.get("told") {
+            return Some(Self::Told(mark.as_str()?.to_owned()));
+        }
         Some(Self::Address(said.get("address")?.as_str().and_then(WebAddress::read)))
     }
 }
 
 /// Serves `api` to paired apps and `admitted` machines through the relay that the user chose, until the hub stops.
-pub async fn serve(web: Web, remote: Remote, api: Router, admitted: Admitted) {
-    if let Err(error) = serve_until_stopped(web, remote, api, admitted).await {
+pub async fn serve(
+    web: Web,
+    remote: Remote,
+    api: Router,
+    admitted: Admitted,
+    last_words: Arc<dyn LastWords>,
+) {
+    if let Err(error) = serve_until_stopped(web, remote, api, (admitted, last_words)).await {
         tracing::error!("access from anywhere ended: {error}");
     }
 }
 
-async fn serve_until_stopped(web: Web, remote: Remote, api: Router, admitted: Admitted) -> Result<()> {
+async fn serve_until_stopped(
+    web: Web,
+    remote: Remote,
+    api: Router,
+    (admitted, last_words): (Admitted, Arc<dyn LastWords>),
+) -> Result<()> {
     let (stop, store, http) = (web.stop.clone(), web.store.clone(), http()?);
     let more = Arc::clone(&remote.sign_in_ended);
     let room = Arc::new(Semaphore::new(CONNECTIONS));
     let room_for_strangers = Arc::new(Semaphore::new(STRANGERS));
-    let host = Host { web, remote, api, admitted, http: http.clone(), room, room_for_strangers };
+    let host = Host { web, remote, api, admitted, last_words, http: http.clone(), room, room_for_strangers };
     select! {
         () = stop.cancelled() => {}
         never = follow_choice(host) => match never? {},
@@ -109,11 +129,22 @@ async fn follow_choice(host: Host) -> Result<Infallible> {
     let mut events = host.web.store.subscribe();
     let mut relay = host.web.store.read(remote_store::relay).await?;
     loop {
-        // Whatever is dropped here ends the connections of all apps.
-        let next = select! {
-            other = another_choice(&host.web.store, &mut events, relay.as_ref()) => other?,
-            never = host.keep_connected(relay.as_ref()) => match never {},
+        let leaving = CancellationToken::new();
+        // What is dropped with it ends the connections of all apps.
+        let connected = host.keep_connected(relay.as_ref(), &leaving);
+        let next = async {
+            let next = another_choice(&host.web.store, &mut events, relay.as_ref()).await;
+            leaving.cancel();
+            next
         };
+        let (next, ()) = join!(next, async {
+            let gone = async {
+                leaving.cancelled().await;
+                sleep(GOODBYE).await;
+            };
+            select! { () = connected => {}, () = gone => {} }
+        });
+        let next = next?;
         host.remote.sign_in_ended.notify_one();
         relay = next;
     }
@@ -145,13 +176,12 @@ impl Host {
         Some(Session::new(self.http.clone(), relay.url.clone(), refresh))
     }
 
-    async fn keep_connected(&self, relay: Option<&Relay>) -> Infallible {
+    /// Until the user has chosen something else.
+    async fn keep_connected(&self, relay: Option<&Relay>, leaving: &CancellationToken) {
         self.remote.doorway.forget();
         let Some(relay) = relay else {
             self.tell(None, State::Off).await;
-            loop {
-                pending::<()>().await;
-            }
+            return leaving.cancelled().await;
         };
         let mut apps = JoinSet::new();
         let mut retry = Retry::default();
@@ -159,7 +189,10 @@ impl Host {
         self.tell(Some(relay), State::Connecting { problem: None }).await;
         loop {
             let started = Instant::now();
-            let ended = self.listen(relay, session.as_ref(), &mut apps).await;
+            let ended = self.listen(relay, session.as_ref(), &mut apps, leaving).await;
+            if leaving.is_cancelled() {
+                return;
+            }
             // Apps that are connected already go on in the meantime.
             let wait = match ended {
                 Err(error) if error.kind() == ErrorKind::Unauthenticated => {
@@ -173,19 +206,27 @@ impl Host {
                     retry.after(started.elapsed())
                 }
             };
-            sleep(wait).await;
+            select! { () = sleep(wait) => {}, () = leaving.cancelled() => return }
         }
     }
 
-    async fn listen(&self, relay: &Relay, session: Option<&Session>, apps: &mut JoinSet<()>) -> Result<()> {
+    async fn listen(
+        &self,
+        relay: &Relay,
+        session: Option<&Session>,
+        apps: &mut JoinSet<()>,
+        leaving: &CancellationToken,
+    ) -> Result<()> {
         let (mut sink, mut stream) = self.connect(relay, session).await?.split();
         self.tell(Some(relay), State::Connected).await;
         let doorway = &self.remote.doorway;
         let certificates = Certificates { store: &self.web.store, http: &self.http, doorway };
         select! {
-            never = keep_telling(&self.web.store, self.admitted, relay, &mut sink) => match never? {},
+            never = keep_telling(&self.web.store, (self.admitted, &*self.last_words), relay, &mut sink) => match never? {},
             never = certificates.keep() => match never? {},
             () = self.answer(relay, &mut stream, apps) => Ok(()),
+            // Otherwise this relay would soon tell the user's devices that the hub is away.
+            () = leaving.cancelled() => Ok(sink.send(Message::text(NO_LAST_WORDS)).await?),
         }
     }
 
@@ -198,6 +239,15 @@ impl Host {
                 Some(News::Stranger(connection)) => (connection, true),
                 Some(News::Address(address)) => {
                     self.remote.doorway.set_address(address);
+                    continue;
+                }
+                Some(News::Told(mark)) => {
+                    let last_words = Arc::clone(&self.last_words);
+                    apps.spawn(async move {
+                        if let Err(error) = last_words.told(&mark).await {
+                            tracing::warn!("devices still show that the hub is away: {error}");
+                        }
+                    });
                     continue;
                 }
                 None => continue,
@@ -289,6 +339,7 @@ mod tests {
         for none in [r#"{"address":null}"#, r#"{"address":"http://a.example"}"#] {
             assert_eq!(News::read(none), Some(News::Address(None)));
         }
+        assert_eq!(News::read(r#"{"told":"ntf_1"}"#), Some(News::Told("ntf_1".into())));
         for unknown in ["{", r#"{"outside":1}"#, r#"{"later":"x"}"#] {
             assert_eq!(News::read(unknown), None, "{unknown}");
         }

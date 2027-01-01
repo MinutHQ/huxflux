@@ -2,6 +2,7 @@
 
 mod hub_api;
 mod hub_artifact_keys;
+mod hub_away;
 mod hub_code_hosts;
 mod hub_crashes;
 mod hub_database;

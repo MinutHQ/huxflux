@@ -31,7 +31,7 @@ pub use commands::{
 };
 pub use remote_events::RemoteEvent;
 pub use remote_http::routes;
-pub use remote_model::{Admitted, Overview, Relay, Remote, State};
+pub use remote_model::{Admitted, LastWords, Overview, Relay, Remote, State};
 pub use remote_outside_model::{Certificate, Outside, OutsideState};
 pub use remote_queries::{client_of, outside, relay, signed_out, way_to_hub};
 pub use remote_service::serve;

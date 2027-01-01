@@ -14,6 +14,8 @@ The cryptography comes from `aws-lc-rs`, which the hub uses for TLS as well. Onl
 
 **An email device** has `host`, `user`, `password` and `to`. `from` is only needed if `user` isn't an address. `security` is `tls` (port 465, as usual) or `starttls` (port 587), and `port` changes the port. There is no way without encryption, and the certificate must be right. Everything is saved encrypted. [lettre](https://github.com/lettre/lettre) does the sending (MIT).
 
+**A message for later** can be given to somebody else, encrypted and signed. It works for 12 hours.
+
 **What a push service learns:** when a device gets a message, whether it is a long one, and that two messages are about the same thing.
 
 **The hub's key** is the file `push-key` in its folder. If it is lost, every browser must be added again.

@@ -83,7 +83,7 @@ async fn web_address(world: &World, places: &WebAddresses) -> String {
     let (remote, web) = (Remote::new(identity(), Arc::default()), Web::new(world.hub.store.clone()));
     let api = routes(&web, &world.hub.files, world.outbound.clone()).with_state(web.clone());
     let admitted = Admitted { machines: |_| Ok(vec![]), topic: "none" };
-    tokio::spawn(huxflux_remote::serve(web, remote.clone(), api, admitted));
+    tokio::spawn(huxflux_remote::serve(web, remote.clone(), api, admitted, Arc::new(())));
     let open = async {
         loop {
             let remote = remote.clone();

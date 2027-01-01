@@ -11,6 +11,7 @@
 mod access;
 mod api;
 mod artifact_keys;
+mod away;
 mod connections;
 mod events;
 mod gitlab;

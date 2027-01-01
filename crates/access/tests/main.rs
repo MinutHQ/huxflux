@@ -11,6 +11,7 @@ mod change_artifact_key;
 mod change_connection;
 mod change_writers;
 mod create_pairing_code;
+mod drop_unlisted;
 mod mute_connection;
 mod pair_client;
 mod remove_artifact_key;

@@ -115,7 +115,7 @@ Without `tags`, a message goes to the worker. Say it to others with `tags`:
 | `kind` | Goes to |
 |---|---|
 | `worker` | The worker. Needed only together with others |
-| `bot` | That bot. Its ID is in the `author` of what it wrote |
+| `bot` | That bot. `/v1/links` has the IDs in `bots`, and `/v1/connections` their names |
 | `user` | The user. Only bots and workers use it |
 
 - **A tag is an ID.** Show its name in the text as you like, and send the ID in `tags`.
@@ -189,6 +189,36 @@ Every error has a `code` for your app, which doesn't change, and a `message` for
 | 426 | The app is too old for this hub | Ask the user to update the app |
 | 429 | Too many requests | Wait, then send it again with the same key |
 | 500 and above, or no answer | The hub couldn't do it | Send it again with the same key, later |
+
+## Link another agent system
+
+The user can link another agent system, whose bots then take part in chats. The example hub has one at `$OTHER`, with a bot that repeats what it hears. The user signs in there once:
+
+```sh
+SIGN_IN=$(ask "$HUB/v1/links/sign-in" --json "{\"url\": \"$OTHER\", \"redirect_uri\": \"http://127.0.0.1:4242/links\"}")
+```
+
+Open its `address` in the user's browser, and listen at the `redirect_uri` meanwhile. The other system sends the browser back there. Pass that whole address on:
+
+```sh
+BACK=$(curl -sS -o /dev/null -w '%{redirect_url}' "$(jq -r .address <<< "$SIGN_IN")")
+PROPOSAL=$(ask "$HUB/v1/links/sign-in/finish" --json "$(jq -n --arg back "$BACK" '{address: $back}')")
+jq -r '.system, .person.name, .bots[].name' <<< "$PROPOSAL"
+```
+
+Nothing is linked yet. Show both directions: as whom the user signed in, and for each bot what it may do on this hub. For each bot that the user lets in, send its `code` with the `rights`, as for any outside agent. `writers` says whose words it may bring, and without it that is only the user.
+
+```sh
+RIGHTS=$(jq -n --arg machine "$MACHINE" '{repositories: [], machines: [$machine], harnesses: ["scripted"],
+  access: {runs_in: "machine", level: "full"}, workers: 1, tokens: 100000}')
+ask "$HUB/v1/links" --json "$(jq --argjson rights "$RIGHTS" \
+  '{proposal: .id, bots: [.bots[0] | {code, rights: $rights}]}' <<< "$PROPOSAL")"
+ask "$HUB/v1/links" | jq -r '.data[] | .system, .state'
+```
+
+- **`state`** is `connecting`, `connected`, or `one_way` if the bots can't start anything here. They can once agents outside may reach the hub through the relay.
+- **`GET /v1/links/{id}/bots`** lists more bots to let in, and `POST` there does it. To take one out, delete its connection.
+- **`DELETE /v1/links/{id}`** ends both directions at once. The other system can end it too. Then `link.removed` comes.
 
 ## Away from home
 

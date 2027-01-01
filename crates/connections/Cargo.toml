@@ -28,6 +28,7 @@ huxflux-artifacts.workspace = true
 huxflux-commonartifacts.workspace = true
 huxflux-files.workspace = true
 huxflux-kernel.workspace = true
+huxflux-links.workspace = true
 huxflux-machines.workspace = true
 huxflux-policy.workspace = true
 huxflux-projects.workspace = true

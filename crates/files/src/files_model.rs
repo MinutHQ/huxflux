@@ -88,6 +88,11 @@ pub(crate) fn place(range: Option<&str>, length: u64) -> Result<Place> {
     })
 }
 
+/// Whether a browser can show it as a picture without running anything.
+pub fn is_image(content: &[u8]) -> bool {
+    image_type(content).is_some()
+}
+
 /// The type of an image that a browser can show without running anything. SVG can contain scripts.
 pub(crate) fn image_type(start: &[u8]) -> Option<&'static str> {
     match start {

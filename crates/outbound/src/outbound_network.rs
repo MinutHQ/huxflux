@@ -39,14 +39,14 @@ impl Resolve for Guard {
 
 /// How the hub reaches other servers.
 #[derive(Clone, Debug)]
-pub(crate) struct Network {
+pub struct Network {
     public: Client,
     /// Only for this computer, and only used if the user entered that.
     local: Client,
 }
 
 impl Network {
-    pub(crate) fn new() -> Result<Self> {
+    pub fn new() -> Result<Self> {
         let client = |is_local| {
             Client::builder()
                 // A redirect would take the token and the request to someone else.
@@ -64,7 +64,7 @@ impl Network {
     }
 
     /// `address` has to be checked already, as `commonartifacts` does it.
-    pub(crate) fn to(&self, address: &Url) -> &Client {
+    pub fn to(&self, address: &Url) -> &Client {
         if is_local(address) { &self.local } else { &self.public }
     }
 }

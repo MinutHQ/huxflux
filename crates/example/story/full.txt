@@ -78,6 +78,12 @@ outside helper invitation Make the invitation shorter again.
 outside helper invitation Make the invitation friendlier again.
 outside helper invitation Is the invitation perfect now?
 
+# Another system that the user has linked, with a bot.
+link planner {"repositories": [], "machines": ["{machine}"], "harnesses": ["scripted"],
+  "access": {"runs_in": "machine", "level": "full"}, "workers": 2, "tokens": 1000000}
+post /v1/agents/{chooses}/messages {"text": "Is a name for the app in the plan?",
+  "tags": [{"kind": "bot", "bot": "{planner}"}]}
+
 # Chats that nothing happens in.
 chat many - Show distances in miles
 chat many - Weekly newsletter for hikers in the north, the south, the islands and all who asked for it in summer
@@ -138,3 +144,5 @@ save-chat full/chats/usage-limit {limit}
 save-project full/project {reached}
 save full/approvals /v1/approvals
 save full/secret-requests /v1/secret-requests
+save full/connections /v1/connections
+save full/links /v1/links

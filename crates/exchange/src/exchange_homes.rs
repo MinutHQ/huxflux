@@ -18,8 +18,8 @@ use crate::{
     exchange_remote::{For, Remote},
     exchange_servers::Exchange,
     exchange_store as store,
-    exchange_trouble::{Outcome, Trouble},
 };
+use huxflux_outbound::{Outcome, Trouble};
 
 /// Before a copy is shown without asking its home.
 const PATIENCE: Duration = Duration::from_secs(10);

@@ -1,0 +1,10 @@
+{
+  "client_id": "https://huxflux.dev/linked-agents/client.json",
+  "client_name": "Huxflux",
+  "client_uri": "https://huxflux.dev",
+  "redirect_uris": ["http://127.0.0.1/links", "http://localhost/links"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "scope": "agents:link",
+  "token_endpoint_auth_method": "none"
+}

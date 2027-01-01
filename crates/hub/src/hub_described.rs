@@ -10,6 +10,7 @@ use huxflux_connections::ConnectionEvent;
 use huxflux_decisions::DeciderEvent;
 use huxflux_exchange::ExchangeEvent;
 use huxflux_importer::ImportEvent;
+use huxflux_links::LinksEvent;
 use huxflux_machines::MachineEvent;
 use huxflux_notifications::NotificationEvent;
 use huxflux_plugins::PluginEvent;
@@ -53,6 +54,7 @@ pub(crate) fn describe(components: &mut Components) {
     events.add_events::<DeciderEvent>();
     events.add_events::<ExchangeEvent>();
     events.add_events::<ImportEvent>();
+    events.add_events::<LinksEvent>();
     events.add_events::<MachineEvent>();
     events.add_events::<NotificationEvent>();
     events.add_events::<PluginEvent>();

@@ -1,26 +1,35 @@
 //! Signing in to another server as in the authorization of MCP: OAuth 2.1 with PKCE, and a client that no server
 //! has to know before.
 
+use std::{sync::Arc, time::Duration};
+
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use huxflux_commonartifacts::elsewhere;
 use huxflux_kernel::{Error, Token};
 use reqwest::header::{ACCEPT, CONTENT_TYPE, WWW_AUTHENTICATE};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use tokio::{sync::Mutex, time::Instant};
 use url::{Url, form_urlencoded};
 
 use crate::{
-    exchange_credentials::{Credentials, Renewal},
-    exchange_network::Network,
-    exchange_remote::{LONGEST, answer, read},
-    exchange_trouble::{Outcome, Trouble},
+    outbound_answer::{LONGEST, answer, read},
+    outbound_credentials::{Credentials, Renewal},
+    outbound_network::Network,
+    outbound_trouble::{Outcome, Trouble},
 };
 
-/// Describes this client. Has to be at this address: `client.json` in the folder of this crate.
-pub(crate) const CLIENT_ID: &str = "https://huxflux.dev/common-artifacts/client.json";
-const SCOPES: &str = "artifacts:read artifacts:use artifacts:comment artifacts:write";
-/// Where the user's own computer listens, on any port. The page there passes the address on to the hub.
-const REDIRECT_PATH: &str = "/artifact-servers";
+/// What the hub is for another server, which depends on what it wants there.
+#[derive(Clone, Copy, Debug)]
+pub struct App {
+    /// The address of the document that describes it.
+    pub id: &'static str,
+    pub scopes: &'static str,
+    /// Where the user's own computer listens, on any port. The page there passes the address on to the hub.
+    pub redirect_path: &'static str,
+    /// What the user can do if the server doesn't know such apps.
+    pub instead: &'static str,
+}
 /// For a server that doesn't say how long its token works.
 const HOUR_S: i64 = 3600;
 
@@ -41,13 +50,14 @@ pub(crate) struct Issuer {
 }
 
 /// A sign-in that the user has started. Only in memory, and works once.
-pub(crate) struct Started {
-    pub(crate) server: Url,
+pub struct Started {
+    app: App,
+    pub server: Url,
     issuer: Issuer,
     resource: String,
     redirect: String,
     verifier: String,
-    pub(crate) state: String,
+    state: String,
 }
 
 #[derive(Deserialize)]
@@ -89,7 +99,7 @@ fn well_known(address: &Url, name: &str) -> Url {
 }
 
 /// Finds out where to sign in. Nothing secret is sent.
-async fn discover(network: &Network, server: &Url, api: &Url) -> Outcome<(Issuer, String)> {
+async fn discover(network: &Network, app: App, server: &Url, api: &Url) -> Outcome<(Issuer, String)> {
     let me = api.join("me").map_err(|_| Trouble::Broken("its address is wrong."))?;
     let refused = network.to(&me).get(me).timeout(LONGEST).send().await.map_err(|_| Trouble::Unavailable)?;
     let header = refused.headers().get(WWW_AUTHENTICATE).and_then(|header| header.to_str().ok());
@@ -122,26 +132,29 @@ async fn discover(network: &Network, server: &Url, api: &Url) -> Outcome<(Issuer
         return Err(Trouble::Broken("its sign-in isn't safe enough."));
     }
     if !issuer.client_id_metadata_document_supported {
-        let text = "This server only signs in apps that it knows. Make a token there and paste it.";
+        let text = format!("This server only signs in apps that it knows. {}", app.instead);
         return Err(Error::conflict("token_needed", text).into());
     }
     Ok((issuer, protected.resource))
 }
 
-/// Only to the computer where the user signs in, so that nobody else gets the code.
-fn check_redirect(redirect: &str) -> Outcome<()> {
-    let wrong = || Error::invalid("invalid_redirect", "The app has to listen at http://127.0.0.1.");
-    let address: Url = redirect.parse().map_err(|_| wrong())?;
-    let is_here = matches!(address.host_str(), Some("127.0.0.1" | "localhost"));
-    let is_plain = address.query().is_none() && address.fragment().is_none() && address.username().is_empty();
-    if address.scheme() == "http" && is_here && is_plain && address.path() == REDIRECT_PATH {
-        return Ok(());
+impl App {
+    /// Only to the computer where the user signs in, so that nobody else gets the code.
+    pub fn check_redirect(&self, redirect: &str) -> Outcome<()> {
+        let wrong = || Error::invalid("invalid_redirect", "The app has to listen at http://127.0.0.1.");
+        let address: Url = redirect.parse().map_err(|_| wrong())?;
+        let is_here = matches!(address.host_str(), Some("127.0.0.1" | "localhost"));
+        let is_plain =
+            address.query().is_none() && address.fragment().is_none() && address.username().is_empty();
+        if address.scheme() == "http" && is_here && is_plain && address.path() == self.redirect_path {
+            return Ok(());
+        }
+        Err(wrong().into())
     }
-    Err(wrong().into())
 }
 
 /// Without it, the other server would show the user an error that says nothing about the reason.
-async fn check_client_page(network: &Network, page: &Url) -> Outcome<()> {
+async fn check_client_page(network: &Network, app: App, page: &Url) -> Outcome<()> {
     #[derive(Deserialize)]
     struct Page {
         client_id: String,
@@ -152,52 +165,82 @@ async fn check_client_page(network: &Network, page: &Url) -> Outcome<()> {
         Err(_) => true,
         Ok(answer) if answer.status().is_server_error() => true,
         Ok(answer) if !answer.status().is_success() => false,
-        Ok(answer) => read::<Page>(answer).await.is_ok_and(|page| page.client_id == CLIENT_ID),
+        Ok(answer) => read::<Page>(answer).await.is_ok_and(|page| page.client_id == app.id),
     };
     if is_there {
         return Ok(());
     }
-    let text = "Signing in doesn't work yet, because the page that tells other servers about this app is missing \
-                at huxflux.dev. Make a token on the other server and paste it.";
+    let text = format!(
+        "Signing in doesn't work yet, because the page that tells other servers about this app is missing at \
+         huxflux.dev. {}",
+        app.instead
+    );
     Err(Error::conflict("client_page_missing", text).into())
 }
 
 /// Returns the address that the user opens.
-pub(crate) async fn start(
+pub async fn start(
     network: &Network,
+    app: App,
     server: Url,
     api: &Url,
     redirect: String,
     page: &Url,
 ) -> Outcome<(Started, String)> {
-    check_redirect(&redirect)?;
-    let (issuer, resource) = discover(network, &server, api).await?;
-    check_client_page(network, page).await?;
+    app.check_redirect(&redirect)?;
+    let (issuer, resource) = discover(network, app, &server, api).await?;
+    check_client_page(network, app, page).await?;
     let mut address = elsewhere(&server, &issuer.authorization_endpoint)?;
     let verifier = Token::generate("verifier")?.reveal().to_owned();
     let state = Token::generate("state")?.reveal().to_owned();
     address.query_pairs_mut().extend_pairs([
         ("response_type", "code"),
-        ("client_id", CLIENT_ID),
+        ("client_id", app.id),
         ("redirect_uri", redirect.as_str()),
-        ("scope", SCOPES),
+        ("scope", app.scopes),
         ("state", state.as_str()),
         ("code_challenge", BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(&verifier)).as_str()),
         ("code_challenge_method", "S256"),
         ("resource", resource.as_str()),
     ]);
-    Ok((Started { server, issuer, resource, redirect, verifier, state }, address.into()))
+    Ok((Started { app, server, issuer, resource, redirect, verifier, state }, address.into()))
+}
+
+const SIGN_IN_LASTS: Duration = Duration::from_mins(10);
+const MOST_SIGN_INS: usize = 20;
+
+/// Those that the user has started. Only in memory, and each works once.
+#[derive(Clone, Default)]
+pub struct SignIns(Arc<Mutex<Vec<(Instant, Started)>>>);
+
+impl SignIns {
+    pub async fn add(&self, started: Started) {
+        let mut all = self.0.lock().await;
+        all.retain(|(since, _)| since.elapsed() < SIGN_IN_LASTS);
+        if all.len() >= MOST_SIGN_INS {
+            all.remove(0);
+        }
+        all.push((Instant::now(), started));
+    }
+
+    pub async fn take(&self, back: &Returned) -> Outcome<Started> {
+        let mut all = self.0.lock().await;
+        all.retain(|(since, _)| since.elapsed() < SIGN_IN_LASTS);
+        let place = all.iter().position(|(_, started)| started.state == back.state);
+        let unknown = || Error::not_found("sign_in_not_found", "This sign-in has ended. Start it again.");
+        Ok(place.map(|place| all.remove(place).1).ok_or_else(unknown)?)
+    }
 }
 
 /// What came back to the user's computer.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Returned {
+pub struct Returned {
     code: Option<String>,
-    pub(crate) state: String,
+    state: String,
     issuer: Option<String>,
 }
 
-pub(crate) fn returned(address: &str) -> Outcome<Returned> {
+pub fn returned(address: &str) -> Outcome<Returned> {
     let wrong = |_| Error::invalid("invalid_address", "This isn't where the sign-in ended.");
     let address: Url = address.parse().map_err(wrong)?;
     let mut found = Returned::default();
@@ -213,7 +256,7 @@ pub(crate) fn returned(address: &str) -> Outcome<Returned> {
 }
 
 /// Exchanges the code for a token.
-pub(crate) async fn finish(
+pub async fn finish(
     network: &Network,
     started: &Started,
     back: Returned,
@@ -233,7 +276,7 @@ pub(crate) async fn finish(
         ("grant_type", "authorization_code"),
         ("code", code.as_str()),
         ("redirect_uri", started.redirect.as_str()),
-        ("client_id", CLIENT_ID),
+        ("client_id", started.app.id),
         ("code_verifier", started.verifier.as_str()),
         ("resource", started.resource.as_str()),
     ];
@@ -277,23 +320,23 @@ async fn post(network: &Network, place: Url, fields: &[(&str, &str)]) -> Outcome
 
 pub(crate) async fn renew(
     network: &Network,
+    app: App,
     server: &Url,
     (renewal, refresh_token): (&Renewal, &str),
     now_ms: i64,
 ) -> Outcome<Credentials> {
-    let fields =
-        [("grant_type", "refresh_token"), ("refresh_token", refresh_token), ("client_id", CLIENT_ID)];
+    let fields = [("grant_type", "refresh_token"), ("refresh_token", refresh_token), ("client_id", app.id)];
     grant(network, server, renewal, &fields, now_ms).await
 }
 
 /// Ends the sign-in there too, if the server can do that. Otherwise it ends by itself.
-pub(crate) async fn revoke(network: &Network, server: &Url, credentials: &Credentials) {
+pub async fn revoke(network: &Network, app: App, server: &Url, credentials: &Credentials) {
     let Some(renewal) = &credentials.renewal else { return };
     let Some(Ok(place)) = renewal.revocation_endpoint.as_ref().map(|place| elsewhere(server, place)) else {
         return;
     };
     let token = renewal.refresh_token.as_deref().unwrap_or(&credentials.token);
-    if post(network, place, &[("token", token), ("client_id", CLIENT_ID)]).await.is_err() {
+    if post(network, place, &[("token", token), ("client_id", app.id)]).await.is_err() {
         tracing::info!("a sign-in to another server couldn't be ended there");
     }
 }
@@ -327,16 +370,8 @@ mod tests {
             ("http://127.0.0.1@evil.example/artifact-servers", false),
             ("http://127.0.0.1:1234/artifact-servers?a=b", false),
         ] {
-            assert_eq!(check_redirect(redirect).is_ok(), expected, "{redirect}");
-        }
-    }
-
-    #[test]
-    fn the_document_about_this_client_fits() {
-        let client: serde_json::Value = serde_json::from_str(include_str!("../client.json")).unwrap();
-        assert_eq!((&client["client_id"], &client["scope"]), (&CLIENT_ID.into(), &SCOPES.into()));
-        for redirect in client["redirect_uris"].as_array().unwrap() {
-            assert!(check_redirect(redirect.as_str().unwrap()).is_ok(), "{redirect}");
+            let app = App { id: "", scopes: "", redirect_path: "/artifact-servers", instead: "" };
+            assert_eq!(app.check_redirect(redirect).is_ok(), expected, "{redirect}");
         }
     }
 }

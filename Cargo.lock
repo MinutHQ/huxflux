@@ -1148,6 +1148,7 @@ dependencies = [
  "huxflux-commonartifacts",
  "huxflux-files",
  "huxflux-kernel",
+ "huxflux-links",
  "huxflux-machines",
  "huxflux-policy",
  "huxflux-profiles",
@@ -1260,6 +1261,7 @@ dependencies = [
  "huxflux-files",
  "huxflux-kernel",
  "huxflux-machines",
+ "huxflux-outbound",
  "huxflux-policy",
  "huxflux-profiles",
  "huxflux-projects",
@@ -1275,7 +1277,6 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sha2",
  "tokio",
  "tokio-util",
  "tracing",
@@ -1408,6 +1409,7 @@ dependencies = [
  "huxflux-importer",
  "huxflux-jev",
  "huxflux-kernel",
+ "huxflux-links",
  "huxflux-machines",
  "huxflux-notifications",
  "huxflux-placement",
@@ -1530,6 +1532,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-links"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "futures-util",
+ "huxflux-access",
+ "huxflux-agents",
+ "huxflux-commonartifacts",
+ "huxflux-files",
+ "huxflux-kernel",
+ "huxflux-machines",
+ "huxflux-outbound",
+ "huxflux-policy",
+ "huxflux-profiles",
+ "huxflux-protocol",
+ "huxflux-sandboxes",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-tools",
+ "huxflux-web",
+ "huxflux-workspaces",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
 name = "huxflux-live"
 version = "0.0.0"
 dependencies = [
@@ -1604,6 +1642,22 @@ dependencies = [
  "tracing",
  "utoipa",
  "utoipa-axum",
+]
+
+[[package]]
+name = "huxflux-outbound"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "huxflux-commonartifacts",
+ "huxflux-kernel",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]

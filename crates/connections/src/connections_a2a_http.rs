@@ -4,12 +4,13 @@ use axum::{
     Router,
     body::Bytes,
     extract::{Path, Query, State as Shared},
-    http::{HeaderMap, header::CONTENT_TYPE},
+    http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use huxflux_access::OutsideAgent;
 use huxflux_kernel::{ConnectionId, Error, OutsideRequestId, Result};
+use huxflux_links::{end_link, link_of};
 use serde_json::{Value, json};
 
 use crate::{
@@ -52,6 +53,7 @@ pub(crate) fn routes() -> Router<Desk> {
         .route("/a2a/extendedAgentCard", get(extended))
         .route("/a2a/message:send", post(send))
         .route("/a2a/message:stream", post(send_and_follow))
+        .route("/a2a/link", delete(end_this_link))
         .route("/a2a/tasks", get(list))
         // `{id}:cancel` and `{id}:subscribe` are one part of the path.
         .route("/a2a/tasks/{id}", get(read).post(act))
@@ -88,6 +90,18 @@ async fn extended(Shared(desk): Shared<Desk>, headers: HeaderMap, Query(query): 
     let me = admit(&desk, &headers, &query).await?;
     let card = desk.read(me.id, move |connection| card::own(connection, &me.rights, &headers)).await?;
     Ok(said(&card))
+}
+
+/// The other system ends the link of this key. That needs no version of A2A, because it isn't part of it.
+async fn end_this_link(Shared(desk): Shared<Desk>, headers: HeaderMap) -> Answer {
+    let me = enter(&desk, &headers).await?.id;
+    let end = desk.web.store.write(move |tx| {
+        let missing = || Error::not_found("link_not_found", "This key belongs to no link.");
+        let link = link_of(tx.connection(), me)?.ok_or_else(missing)?;
+        end_link(tx, None, link)
+    });
+    end.await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 fn read_sent(body: &[u8]) -> Result<Sent> {

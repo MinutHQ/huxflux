@@ -4,9 +4,10 @@ use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::turn_tools;
 
 use crate::{
-    exchange_credentials::Credentials, exchange_events::ExchangeEvent, exchange_model::Server,
-    exchange_store as store, exchange_tools::PUSH_ARTIFACT,
+    exchange_events::ExchangeEvent, exchange_model::Server, exchange_store as store,
+    exchange_tools::PUSH_ARTIFACT,
 };
+use huxflux_outbound::Credentials;
 
 /// The token is checked already. The same person on the same server again only gets the new token.
 pub(crate) fn save_server(

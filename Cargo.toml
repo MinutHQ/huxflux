@@ -31,8 +31,10 @@ huxflux-hux = { path = "crates/hux" }
 huxflux-jev = { path = "crates/jev" }
 huxflux-kernel = { path = "crates/kernel" }
 huxflux-live = { path = "crates/live" }
+huxflux-links = { path = "crates/links" }
 huxflux-machines = { path = "crates/machines" }
 huxflux-notifications = { path = "crates/notifications" }
+huxflux-outbound = { path = "crates/outbound" }
 huxflux-pages = { path = "crates/pages" }
 huxflux-placement = { path = "crates/placement" }
 huxflux-plugins = { path = "crates/plugins" }

@@ -315,30 +315,6 @@
     {
       "base": null,
       "failure": null,
-      "folder": "/example/runner/workspaces/wsp_000000000000000000000000000001fe",
-      "id": "wsp_000000000000000000000000000001fe",
-      "line": null,
-      "machine": "mch_00000000000000000000000000000002",
-      "operation": null,
-      "repository": null,
-      "state": "ready",
-      "used_folder": null
-    },
-    {
-      "base": null,
-      "failure": null,
-      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000200",
-      "id": "wsp_00000000000000000000000000000200",
-      "line": null,
-      "machine": "mch_00000000000000000000000000000002",
-      "operation": null,
-      "repository": null,
-      "state": "ready",
-      "used_folder": null
-    },
-    {
-      "base": null,
-      "failure": null,
       "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000202",
       "id": "wsp_00000000000000000000000000000202",
       "line": null,
@@ -791,7 +767,31 @@
       "repository": null,
       "state": "ready",
       "used_folder": null
+    },
+    {
+      "base": null,
+      "failure": null,
+      "folder": "/example/runner/workspaces/wsp_0000000000000000000000000000024e",
+      "id": "wsp_0000000000000000000000000000024e",
+      "line": null,
+      "machine": "mch_00000000000000000000000000000002",
+      "operation": null,
+      "repository": null,
+      "state": "ready",
+      "used_folder": null
+    },
+    {
+      "base": null,
+      "failure": null,
+      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000250",
+      "id": "wsp_00000000000000000000000000000250",
+      "line": null,
+      "machine": "mch_00000000000000000000000000000002",
+      "operation": null,
+      "repository": null,
+      "state": "ready",
+      "used_folder": null
     }
   ],
-  "seq": 1440
+  "seq": 1447
 }

@@ -706,5 +706,13 @@
   {
     "file": "full/secret-requests.json",
     "get": "/v1/secret-requests"
+  },
+  {
+    "file": "full/connections.json",
+    "get": "/v1/connections"
+  },
+  {
+    "file": "full/links.json",
+    "get": "/v1/links"
   }
 ]

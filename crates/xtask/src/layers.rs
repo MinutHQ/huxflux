@@ -12,6 +12,8 @@ const HUB_SIDE: &[&str] = &[
     "kernel",
     "tunnel",
     "protocol",
+    // Reaches other servers, for every feature that does.
+    "outbound",
     "store",
     "web",
     "policy",
@@ -36,6 +38,7 @@ const HUB_SIDE: &[&str] = &[
     "placement",
     "attention",
     "notifications",
+    "links",
     "connections",
     "exchange",
     // Moves an earlier version's data into the features before it.
@@ -75,6 +78,7 @@ pub(crate) const FEATURES: &[&str] = &[
     "attention",
     "notifications",
     "remote",
+    "links",
     "connections",
     "exchange",
     "importer",

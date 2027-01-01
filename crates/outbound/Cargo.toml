@@ -1,0 +1,23 @@
+[package]
+name = "huxflux-outbound"
+description = "Reaches other servers safely, and signs in to them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+huxflux-commonartifacts.workspace = true
+huxflux-kernel.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true

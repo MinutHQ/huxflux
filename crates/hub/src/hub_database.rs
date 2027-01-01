@@ -39,6 +39,7 @@ pub(crate) fn migrations() -> Vec<Migration> {
         huxflux_remote::MIGRATIONS,
         huxflux_connections::MIGRATIONS,
         huxflux_exchange::MIGRATIONS,
+        huxflux_links::MIGRATIONS,
         huxflux_importer::MIGRATIONS,
         HUB,
     ]
@@ -58,6 +59,7 @@ pub async fn forget_secrets(home: &Path) -> anyhow::Result<()> {
         huxflux_remote::FORGET_SECRETS,
         huxflux_connections::FORGET_SECRETS,
         huxflux_exchange::FORGET_SECRETS,
+        huxflux_links::FORGET_SECRETS,
     ];
     huxflux_store::forget_secrets(&database, &migrations(), &forget)
 }

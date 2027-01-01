@@ -7,18 +7,18 @@ const MARGIN_MS: i64 = 60_000;
 
 /// What opens a server. Encrypted in the database, and in nothing that is printed.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Credentials {
-    pub(crate) token: String,
+pub struct Credentials {
+    pub token: String,
     /// `None` for a token that the user pasted.
-    pub(crate) renewal: Option<Renewal>,
+    pub renewal: Option<Renewal>,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Renewal {
-    pub(crate) refresh_token: Option<String>,
-    pub(crate) ends_at_ms: i64,
-    pub(crate) token_endpoint: String,
-    pub(crate) revocation_endpoint: Option<String>,
+pub struct Renewal {
+    pub refresh_token: Option<String>,
+    pub ends_at_ms: i64,
+    pub token_endpoint: String,
+    pub revocation_endpoint: Option<String>,
 }
 
 impl fmt::Debug for Credentials {
@@ -28,12 +28,12 @@ impl fmt::Debug for Credentials {
 }
 
 impl Credentials {
-    pub(crate) fn pasted(token: String) -> Self {
+    pub fn pasted(token: String) -> Self {
         Self { token, renewal: None }
     }
 
     /// What to renew it with, if it has ended or soon will.
-    pub(crate) fn due(&self, now_ms: i64) -> Option<(&Renewal, &str)> {
+    pub fn due(&self, now_ms: i64) -> Option<(&Renewal, &str)> {
         let renewal = self.renewal.as_ref().filter(|renewal| renewal.ends_at_ms - MARGIN_MS <= now_ms)?;
         Some((renewal, renewal.refresh_token.as_deref()?))
     }

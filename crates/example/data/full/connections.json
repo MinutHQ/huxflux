@@ -1,0 +1,69 @@
+{
+  "data": [
+    {
+      "bot": null,
+      "created_at_ms": 1772447824000,
+      "id": "con_000000000000000000000000000001f6",
+      "muted": false,
+      "muted_in": [],
+      "name": "Helper",
+      "rights": {
+        "access": {
+          "browser": false,
+          "level": "full",
+          "profile": null,
+          "runs_in": "machine"
+        },
+        "answers_permissions": false,
+        "callbacks": [],
+        "harnesses": [
+          "scripted"
+        ],
+        "machines": [
+          "mch_00000000000000000000000000000002"
+        ],
+        "projects": false,
+        "repositories": [],
+        "tokens": 1000000,
+        "workers": 2
+      }
+    },
+    {
+      "bot": {
+        "description": "Looks after the mail",
+        "link": "lnk_000000000000000000000000000001fd",
+        "picture": "02a3e298f1533f62558c58e4c70edcab9af5a50d62d925fd5390942020fb0fb8",
+        "system": "Northwind",
+        "writers": {
+          "kind": "me"
+        }
+      },
+      "created_at_ms": 1772447824000,
+      "id": "con_000000000000000000000000000001fe",
+      "muted": false,
+      "muted_in": [],
+      "name": "Planner",
+      "rights": {
+        "access": {
+          "browser": false,
+          "level": "full",
+          "profile": null,
+          "runs_in": "machine"
+        },
+        "answers_permissions": false,
+        "callbacks": [],
+        "harnesses": [
+          "scripted"
+        ],
+        "machines": [
+          "mch_00000000000000000000000000000002"
+        ],
+        "projects": false,
+        "repositories": [],
+        "tokens": 1000000,
+        "workers": 2
+      }
+    }
+  ],
+  "seq": 1447
+}

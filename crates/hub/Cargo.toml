@@ -35,6 +35,7 @@ huxflux-files.workspace = true
 huxflux-github.workspace = true
 huxflux-jev.workspace = true
 huxflux-kernel.workspace = true
+huxflux-links.workspace = true
 huxflux-machines.workspace = true
 huxflux-notifications.workspace = true
 huxflux-placement.workspace = true

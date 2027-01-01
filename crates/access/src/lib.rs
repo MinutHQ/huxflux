@@ -30,6 +30,7 @@ mod commands {
     pub(crate) mod change_connection;
     pub(crate) mod change_writers;
     pub(crate) mod create_pairing_code;
+    pub(crate) mod drop_unlisted;
     pub(crate) mod mute_connection;
     pub(crate) mod pair_client;
     pub(crate) mod remove_artifact_key;
@@ -64,6 +65,7 @@ pub use commands::{
     change_connection::{CONNECTION_CHANGED, change_connection},
     change_writers::change_writers,
     create_pairing_code::create_pairing_code,
+    drop_unlisted::drop_unlisted,
     mute_connection::mute_connection,
     pair_client::pair_client,
     remove_artifact_key::remove_artifact_key,

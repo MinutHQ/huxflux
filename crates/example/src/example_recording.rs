@@ -11,6 +11,8 @@ use serde_json::{Value, json};
 
 use crate::{example_captures::Capture, example_story::Story};
 
+/// Where the other system is in the data, instead of at a free port.
+const OTHER: &str = "https://northwind.example";
 /// Where the example is in the data, instead of a temporary folder.
 const FOLDER: &str = "/example";
 const ID_DIGITS: usize = 32;
@@ -20,6 +22,7 @@ const LINE: &str = "\"huxflux/";
 /// The story is before this time, and the computer that records it is after it.
 pub(crate) struct Recording {
     pub(crate) folder: String,
+    pub(crate) other: String,
     pub(crate) recorded_after_ms: i64,
     pub(crate) story_ends_ms: i64,
 }
@@ -55,7 +58,8 @@ impl Recording {
         for (file, text) in texts {
             let path = to.join(file);
             fs::create_dir_all(path.parent().unwrap_or(to))?;
-            fs::write(path, with_lines(&with_ids(&text, &ids), &projects).replace(&self.folder, FOLDER))?;
+            let text = with_lines(&with_ids(&text, &ids), &projects);
+            fs::write(path, text.replace(&self.folder, FOLDER).replace(&self.other, OTHER))?;
         }
         Ok(())
     }

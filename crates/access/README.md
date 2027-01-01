@@ -16,6 +16,7 @@ Who may connect: pairing codes for machines and apps, the apps themselves, agent
 | `rights`, `Rights` | What it may do now: repositories, machines, harnesses, access, workers and tokens |
 | `authenticate_connection`, `connections`, `connection_name` | Reads |
 | `add_link`, `remove_link`, `link`, `links` | Another system that the user has signed in to, and who they are there. Removing it ends the keys of all its bots. |
+| `drop_unlisted` | Ends the keys of bots that their system no longer lists |
 | `add_bot`, `bots_of`, `bot_author` | A bot of a linked system. It is a connection with its own key and rights, and has a system, a description and a picture too. |
 | `change_writers`, `writer` | Whose words a bot may bring: only the user's, those of chosen people, or everyone's. `PUT /v1/connections/{id}/writers`. |
 | `mute_connection`, `is_muted`, `check_not_muted` | In one chat or everywhere. `PUT /v1/connections/{id}/mute`. |

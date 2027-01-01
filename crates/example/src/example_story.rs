@@ -132,6 +132,7 @@ impl<'a> Story<'a> {
                 let path = format!("/v1/agents/{}/messages", self.id(agent)?);
                 self.post(&path, &json!({ "text": text })).await?;
             }
+            "link" => self.link(rest).await?,
             "outside" => self.outside(rest).await?,
             "read" => {
                 let path = format!("/v1/agents/{}/read", self.id(rest)?);
@@ -229,6 +230,25 @@ impl<'a> Story<'a> {
         }
         let made = self.post("/v1/agents", &new).await?;
         self.name(name, &made);
+        Ok(())
+    }
+
+    /// `link planner {…}` signs in to the other system, and lets its bot with this ID in with these rights.
+    async fn link(&mut self, rest: &str) -> anyhow::Result<()> {
+        let (bot, rights) = split(rest)?;
+        let other = &self.example.other;
+        let new = json!({ "url": other.url, "redirect_uri": "http://127.0.0.1:4242/links" });
+        let started = self.post("/v1/links/sign-in", &new).await?;
+        let back = other.sign_in(started["address"].as_str().context("nowhere to sign in")?).await;
+        let proposal = self.post("/v1/links/sign-in/finish", &json!({ "address": back })).await?;
+        let rights: Value = serde_json::from_str(rights)?;
+        let choice = json!({ "code": bot, "rights": rights });
+        let link = json!({ "proposal": proposal["id"], "bots": [choice] });
+        let link = self.post("/v1/links", &link).await?;
+        let (_, all) = self.example.client.get("/v1/links").await;
+        let one = all.as_array().into_iter().flatten().find(|one| one["id"] == link["id"]);
+        let id = one.and_then(|one| one["bots"][0].as_str()).context("it has no bot")?;
+        self.names.insert(bot.into(), id.into());
         Ok(())
     }
 

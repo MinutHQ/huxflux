@@ -25,7 +25,10 @@ pub(crate) async fn start(home: PathBuf) -> Running {
         keep("hub", &database);
     }
     let hub = Hub::open(settings).await.unwrap().with_ways(built_in_ways(&home).await.unwrap());
-    let hub = hub.with_deciders(built_in_deciders().unwrap());
+    running(hub.with_deciders(built_in_deciders().unwrap()))
+}
+
+pub(crate) fn running(hub: Hub) -> Running {
     let url = format!("http://{}", hub.address());
     let (stop, stopped) = oneshot::channel();
     let ended = tokio::spawn(hub.run(async { stopped.await.unwrap() }));

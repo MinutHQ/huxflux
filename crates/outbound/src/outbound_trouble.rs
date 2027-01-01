@@ -3,7 +3,7 @@ use huxflux_kernel::{Error, ErrorKind};
 
 /// Why something with another server didn't work.
 #[derive(Debug)]
-pub(crate) enum Trouble {
+pub enum Trouble {
     /// The server said no.
     Refused(Code),
     /// It can't be reached, or has a problem of its own. Later it may work.
@@ -14,15 +14,15 @@ pub(crate) enum Trouble {
     Here(Error),
 }
 
-pub(crate) type Outcome<T> = Result<T, Trouble>;
+pub type Outcome<T> = Result<T, Trouble>;
 
 impl Trouble {
-    pub(crate) fn is(&self, code: Code) -> bool {
+    pub fn is(&self, code: Code) -> bool {
         matches!(self, Self::Refused(known) if *known == code)
     }
 
     /// The person has no access anymore, or it was deleted.
-    pub(crate) fn is_lost(&self) -> bool {
+    pub fn is_lost(&self) -> bool {
         self.is(Code::NotFound) || self.is(Code::Gone) || self.is(Code::NotAllowed)
     }
 }

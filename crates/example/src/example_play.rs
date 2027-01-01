@@ -3,12 +3,13 @@
 use std::{net::SocketAddr, path::Path, time::Duration};
 
 use huxflux_store::Clock;
+use huxflux_testkit::OtherSystem;
 use jiff::Timestamp;
 
 use crate::{
     example_away,
     example_clean::Folder,
-    example_hub::{Example, pace},
+    example_hub::{Example, LINKS_CLIENT, pace},
     example_recording::Recording,
     example_story::{Settled, Story},
 };
@@ -39,6 +40,7 @@ async fn record_once(
     tell(&mut story).await?;
     let recording = Recording {
         folder: folder.path().to_string_lossy().into_owned(),
+        other: example.other.url.clone(),
         recorded_after_ms: begun.as_millisecond() - 1000,
         story_ends_ms: clock.now().as_millisecond(),
     };
@@ -62,12 +64,15 @@ pub(crate) async fn play(folder: &Folder, listen: SocketAddr, away: bool, empty:
         after_the_day(folder, listen).await?
     };
     let away = if away { Some(example_away::phone(&example).await?) } else { None };
+    // The story has linked its own already.
+    let other = OtherSystem::start(LINKS_CLIENT).await;
+    other.is_called("Fabrikam");
     println!("The example hub is ready. Copy these lines into another terminal:\n");
     println!("export HUB=http://{}\nexport LOCAL_TOKEN={}", example.address, example.token);
     if let Some((phone, link)) = &away {
         println!("export AWAY={}\nexport LINK='{link}'", phone.url);
     }
-    println!("export MACHINE={}", example.machine);
+    println!("export MACHINE={}\nexport OTHER={}", example.machine, other.url);
     println!("\nEnd it with Ctrl+C.");
     tokio::signal::ctrl_c().await?;
     drop(away);

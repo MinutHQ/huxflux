@@ -18,8 +18,8 @@ use crate::{
     exchange_pushes_store as pushes,
     exchange_remote::{Extra, For},
     exchange_servers::Exchange,
-    exchange_trouble::{Outcome, Trouble},
 };
+use huxflux_outbound::{Outcome, Trouble};
 
 impl Exchange {
     /// Sends it and saves what became of it. The error is for whoever waits for it.

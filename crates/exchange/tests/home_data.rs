@@ -7,7 +7,7 @@ use huxflux_commonartifacts::{Right, Rights};
 use reqwest::{Method, RequestBuilder};
 use serde_json::{Value, json};
 
-use crate::support::{Home, created, home, key, ok, refused};
+use crate::support::{Home, created, home, key, next_there, ok, refused};
 
 fn add(home: &Home, path: &str, key: &str, value: &Value) -> RequestBuilder {
     home.ask(Method::POST, path).header("idempotency-key", key).json(&json!({ "value": value }))
@@ -74,6 +74,20 @@ async fn whoever_waits_hears_of_a_change_at_once() {
     assert!(start.elapsed() < Duration::from_secs(20));
     let none = home.get(&format!("{path}/changes?after={}", news["after"].as_str().unwrap())).await;
     assert_eq!((&none["changed"], &none["after"]), (&json!([]), &news["after"]));
+}
+
+#[tokio::test]
+async fn whoever_waits_hears_at_once_that_nothing_is_saved_anymore() {
+    let home = home().await;
+    let made = home.push("1", json!({ "tasks": {} })).await;
+    let changes = format!("/artifacts/{}/data/tasks/changes?after=0&wait=50", made["id"].as_str().unwrap());
+    let waits = tokio::spawn(refused(home.ask(Method::GET, &changes)));
+    // Long enough for the request to wait.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(!waits.is_finished());
+    created(next_there(&home, &made, "2").await).await;
+    let answer = tokio::time::timeout(Duration::from_secs(20), waits).await;
+    assert_eq!(answer.expect("it still waits").unwrap(), (404, "not_found".into()));
 }
 
 #[tokio::test]

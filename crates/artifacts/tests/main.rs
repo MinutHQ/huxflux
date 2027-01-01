@@ -29,3 +29,4 @@ mod set_artifact_settings;
 mod support;
 mod tools;
 mod views;
+mod worker;

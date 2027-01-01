@@ -120,6 +120,7 @@ pub(crate) struct Answer {
 #[derive(Clone, Debug)]
 pub(crate) struct Seen {
     pub(crate) path: String,
+    pub(crate) query: String,
     pub(crate) token: String,
     pub(crate) key: String,
     pub(crate) body: String,
@@ -138,6 +139,7 @@ async fn reply(State(fake): State<Fake>, uri: Uri, headers: HeaderMap, body: Byt
     let path = uri.path().to_owned();
     let seen = Seen {
         path: path.clone(),
+        query: uri.query().unwrap_or_default().into(),
         token: text("authorization"),
         key: text("idempotency-key"),
         body: String::from_utf8_lossy(&body).into_owned(),

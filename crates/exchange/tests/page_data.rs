@@ -164,6 +164,15 @@ async fn a_hostile_page_reaches_nothing_else() {
 }
 
 #[tokio::test]
+async fn no_page_keeps_another_server_waiting_for_long() {
+    let (app, fake) = (app().await, fake().await);
+    let server = app.connect(&fake.url, "token").await;
+    let id = app.open(&server, &fake.has("1")).await;
+    says(&app, id, json!({ "do": "changes", "collection": "tasks", "after": "1", "wait": 65535 })).await;
+    assert_eq!(fake.seen().last().unwrap().query, "after=1&wait=20");
+}
+
+#[tokio::test]
 async fn a_page_elsewhere_can_not_leave_its_collection() {
     let (app, fake) = (app().await, fake().await);
     let server = app.connect(&fake.url, "token").await;

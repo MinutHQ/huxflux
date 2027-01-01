@@ -1,19 +1,32 @@
 use std::{
     collections::HashMap,
+    convert::Infallible,
     env::consts,
     fmt::Display,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
-use axum::{Router, extract::Path, http::StatusCode, routing::get};
+use axum::{
+    Router,
+    body::{Body, Bytes},
+    extract::Path,
+    http::StatusCode,
+    routing::get,
+};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use flate2::{Compression, write::GzEncoder};
+use futures_util::{StreamExt, stream};
 use huxflux_kernel::FileHash;
 use minisign::{KeyAlgorithm, KeyPair};
 use serde_json::{Value, json};
 use tar::{Builder, Header};
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, time::sleep};
 use url::Url;
+
+const PARTS: u32 = 50;
+/// Of one part, in bytes.
+const LARGE: usize = 64 * 1024;
 
 /// A place with new versions of Huxflux, and the key that signs them.
 pub struct Releases {
@@ -24,12 +37,25 @@ pub struct Releases {
 
 impl Releases {
     pub async fn start() -> Self {
+        Self::slowly(Duration::ZERO).await
+    }
+
+    /// A large file takes this long, so that somebody can watch.
+    pub async fn slowly(time: Duration) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let place = format!("http://{}/", listener.local_addr().unwrap()).parse().unwrap();
         let files: Arc<Mutex<HashMap<String, Vec<u8>>>> = Arc::default();
         let served = Arc::clone(&files);
         let answer = move |Path(path): Path<String>| async move {
-            served.lock().unwrap().get(&path).cloned().ok_or(StatusCode::NOT_FOUND)
+            let content = served.lock().unwrap().get(&path).cloned().ok_or(StatusCode::NOT_FOUND)?;
+            let size = (content.len() / PARTS as usize).max(LARGE);
+            let parts: Vec<_> = content.chunks(size).map(Bytes::copy_from_slice).collect();
+            let wait = if parts.len() < 2 { Duration::ZERO } else { time / PARTS };
+            let parts = stream::iter(parts).then(move |part| async move {
+                sleep(wait).await;
+                Ok::<_, Infallible>(part)
+            });
+            Ok::<_, StatusCode>(Body::from_stream(parts))
         };
         let router = Router::new().route("/{*path}", get(answer));
         tokio::spawn(async move { axum::serve(listener, router).await });

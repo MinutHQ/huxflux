@@ -29996,6 +29996,13 @@
                 ],
                 "description": "Why this hub can't update itself, for the user. Then it still says what is available, if it can find out."
               },
+              "cannot_look": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why this hub can't look for new versions, for the user. Missing if it can."
+              },
               "channel": {
                 "$ref": "#/components/schemas/Channel"
               },
@@ -30050,7 +30057,7 @@
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/When",
-                    "description": "What the user asked for, until it is done."
+                    "description": "What the user asked for, until the hub and the connected machines have it."
                   },
                   {
                     "type": "null"
@@ -34607,6 +34614,13 @@
             ],
             "description": "Why this hub can't update itself, for the user. Then it still says what is available, if it can find out."
           },
+          "cannot_look": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why this hub can't look for new versions, for the user. Missing if it can."
+          },
           "channel": {
             "$ref": "#/components/schemas/Channel"
           },
@@ -34661,7 +34675,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/When",
-                "description": "What the user asked for, until it is done."
+                "description": "What the user asked for, until the hub and the connected machines have it."
               },
               {
                 "type": "null"

@@ -1726,6 +1726,7 @@ dependencies = [
  "huxflux-protocol",
  "huxflux-pulls",
  "huxflux-relay",
+ "huxflux-releases",
  "huxflux-runner",
  "huxflux-sandboxes",
  "huxflux-sdk",

@@ -89,14 +89,14 @@ impl<'a> Story<'a> {
     async fn asked(&self, expected: u64) -> u64 {
         let before: u64 = self.settled.iter().map(|(.., asked)| asked).sum();
         for _ in 0..100 {
-            if self.example.hosts.asked() >= before + expected {
+            if self.example.hosts().asked() >= before + expected {
                 // The answer is still being saved.
                 sleep(Duration::from_millis(if expected > 0 { 10 } else { 0 })).await;
                 break;
             }
             sleep(Duration::from_millis(3)).await;
         }
-        self.example.hosts.asked() - before
+        self.example.hosts().asked() - before
     }
 
     /// Where agents wait, the oldest agent first. They may still be on the way there.
@@ -122,8 +122,8 @@ impl<'a> Story<'a> {
     async fn step(&mut self, step: &str) -> anyhow::Result<()> {
         let (what, rest) = step.split_once(' ').unwrap_or((step, ""));
         match what {
-            "seconds" => self.example.clock.advance(Duration::from_secs(rest.parse()?)),
-            "minutes" => self.example.clock.advance(Duration::from_mins(rest.parse()?)),
+            "seconds" => self.example.clock().advance(Duration::from_secs(rest.parse()?)),
+            "minutes" => self.example.clock().advance(Duration::from_mins(rest.parse()?)),
             "post" | "put" => self.request_named(what, rest).await?,
             "repository" => self.repository(rest).await?,
             "chat" => self.chat(rest).await?,
@@ -306,9 +306,9 @@ impl<'a> Story<'a> {
         let details: Details = serde_json::from_value(crate::example_pulls::complete(
             repository,
             &serde_json::from_str(content)?,
-            self.example.clock.now().as_millisecond(),
+            self.example.clock().now().as_millisecond(),
         ))?;
-        self.example.hosts.code.put(&format!("lantern/{repository}"), details);
+        self.example.hosts().code.put(&format!("lantern/{repository}"), details);
         Ok(())
     }
 

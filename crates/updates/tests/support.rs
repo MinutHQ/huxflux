@@ -34,6 +34,14 @@ impl World {
     }
 
     pub(crate) async fn with(cannot: Option<&str>) -> Self {
+        Self::made(cannot, true).await
+    }
+
+    pub(crate) async fn without_a_source() -> Self {
+        Self::made(None, false).await
+    }
+
+    async fn made(cannot: Option<&str>, has_source: bool) -> Self {
         let migrations = [
             huxflux_policy::MIGRATIONS,
             huxflux_profiles::MIGRATIONS,
@@ -54,7 +62,7 @@ impl World {
         let given = Arc::clone(&orders);
         let updates = Updates::new(Ways {
             version: "1.0.0".parse().unwrap(),
-            source: Some(source),
+            source: has_source.then_some(source),
             programs: programs.clone(),
             cannot: cannot.map(Into::into),
             order: Arc::new(move |order| given.lock().unwrap().push(order)),
@@ -73,8 +81,14 @@ impl World {
         self.releases.publish(channel, version, &[("huxflux", program.as_bytes()), ("hux", b"")]);
     }
 
-    pub(crate) async fn pass(&mut self) {
-        self.service.pass().await.unwrap();
+    /// Returns how long it would wait until the next one.
+    pub(crate) async fn pass(&mut self) -> Duration {
+        self.service.pass().await.unwrap()
+    }
+
+    /// How often clients were told that something is different.
+    pub(crate) async fn told(&self) -> usize {
+        self.hub.events_about("updates").await.len()
     }
 
     pub(crate) async fn state(&self) -> UpdateState {

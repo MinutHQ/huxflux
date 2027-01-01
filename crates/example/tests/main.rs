@@ -17,3 +17,4 @@ mod guide;
 mod program;
 mod recording;
 mod transcript;
+mod updates;

@@ -4,6 +4,7 @@
 
 mod cancel_update;
 mod change_updates;
+mod events;
 mod install_update;
 mod machines;
 mod over_http;

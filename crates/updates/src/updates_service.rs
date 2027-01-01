@@ -8,7 +8,7 @@ use huxflux_kernel::{MachineId, Result, Service};
 use huxflux_machines::{Live, machines};
 use huxflux_protocol::{MachineUpdate, UPDATE_MACHINE, UpdateMachine, UpdateStep};
 use huxflux_releases::{Order, Version, target};
-use huxflux_store::{NewEvent, Store};
+use huxflux_store::Store;
 use jiff::Timestamp;
 use tokio::{
     sync::broadcast::error::RecvError,
@@ -17,7 +17,6 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    updates_events::{TOPIC, UpdateEvent},
     updates_going::{Now, Updates},
     updates_model::{Automatic, Choices, Found, FoundRelease, Wanted, When},
     updates_store,
@@ -30,6 +29,8 @@ const TRY_AGAIN: Duration = Duration::from_hours(1);
 const LONGEST_WAIT: Duration = Duration::from_hours(24);
 /// Until it looks whether an agent still works.
 const WAIT: Duration = Duration::from_secs(3);
+/// Until clients that heard of the change have asked what it is. Then the hub is away for a while.
+const TO_HEAR: Duration = Duration::from_millis(500);
 const REST: Duration = Duration::from_secs(60);
 const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -86,7 +87,6 @@ impl Service for UpdatesService {
 impl UpdatesService {
     /// Does what can be done now, and returns when to do this again.
     pub async fn pass(&mut self) -> Result<Duration> {
-        let before = self.updates.now().clone();
         self.remember_own().await?;
         if self.is_time_to_look().await?
             && let Err(error) = self.updates.look(&self.store).await
@@ -94,11 +94,16 @@ impl UpdatesService {
             tracing::info!("there is no news about updates: {error}");
             self.later();
         }
+        let before = self.updates.now().clone();
+        let programs = &self.updates.0.ways.programs;
+        let (ended, is_tried) = (programs.outcome().await, programs.attempt().await.is_some());
+        self.updates.now().ended = ended.map(|ended| ended.at);
         let hub = self.change_hub().await;
         self.tell(&before).await?;
         let machines = self.change_machines().await?;
         self.tell(&before).await?;
-        Ok(hub?.min(machines))
+        let wait = if is_tried { WAIT } else { REST };
+        Ok(hub?.min(machines).min(wait))
     }
 
     async fn saved(&self) -> Result<Saved> {
@@ -170,6 +175,7 @@ impl UpdatesService {
         }
         self.updates.now().step = Some(UpdateStep::Starting);
         self.tell(&Now::default()).await?;
+        sleep(TO_HEAR).await;
         (self.updates.0.ways.order)(Order::Switch(next.version));
         Ok(REST)
     }
@@ -227,12 +233,8 @@ impl UpdatesService {
         }
     }
 
-    /// Tells clients if something is different now.
     async fn tell(&self, before: &Now) -> Result<()> {
-        if *self.updates.now() == *before {
-            return Ok(());
-        }
-        self.store.write(|tx| tx.publish(NewEvent::new(TOPIC, None, &UpdateEvent::Changed {})?)).await
+        self.updates.tell(&self.store, before).await
     }
 
     /// Those that have an older version than this hub.

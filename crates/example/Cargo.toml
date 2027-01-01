@@ -26,6 +26,7 @@ huxflux-kernel.workspace = true
 huxflux-protocol.workspace = true
 huxflux-pulls.workspace = true
 huxflux-relay.workspace = true
+huxflux-releases.workspace = true
 huxflux-runner.workspace = true
 huxflux-sandboxes.workspace = true
 huxflux-store.workspace = true

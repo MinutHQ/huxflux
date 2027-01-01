@@ -9,13 +9,17 @@ use std::{
 use huxflux_kernel::{Error, MachineId, Result};
 use huxflux_protocol::{MachineUpdate, UpdateStep};
 use huxflux_releases::{Order, Programs, Source, Version};
-use huxflux_store::Store;
+use huxflux_store::{NewEvent, Store, Tx};
+use jiff::Timestamp;
 use tokio::sync::Notify;
 
 use crate::{
+    updates_events::{TOPIC, UpdateEvent},
     updates_model::{Found, FoundRelease},
     updates_store::{choices, save_found},
 };
+
+pub(crate) const NO_SOURCE: &str = "This Huxflux has no place to look for updates.";
 
 /// What the program around the hub gives for it.
 #[derive(Clone)]
@@ -47,6 +51,8 @@ pub(crate) struct Now {
     pub(crate) step: Option<UpdateStep>,
     pub(crate) problem: Option<String>,
     pub(crate) machines: BTreeMap<MachineId, MachineUpdate>,
+    /// When the last change of the hub's version ended. The process around the hub decides that.
+    pub(crate) ended: Option<Timestamp>,
 }
 
 impl fmt::Debug for Updates {
@@ -81,18 +87,35 @@ impl Updates {
     /// Asks whether there is another version. What went wrong is also kept for the state.
     pub(crate) async fn look(&self, store: &Store) -> Result<()> {
         let Some(source) = &self.0.ways.source else {
-            return Err(Error::conflict("no_source", "This Huxflux has no place to look for updates."));
+            return Err(Error::conflict("no_source", NO_SOURCE));
         };
         let _one = self.0.looking.lock().await;
         let channel = store.read(choices).await?.channel(self.version());
         let newest = source.newest(channel).await;
+        let before = self.now().clone();
         self.now().problem = newest.as_ref().err().map(|error| error.message().to_owned());
+        if newest.is_err() {
+            self.tell(store, &before).await?;
+        }
         let release = newest?.map(|(release, signed)| FoundRelease {
             version: release.version,
             released_at_ms: release.released_at.as_millisecond(),
             signed,
         });
         let at_ms = store.clock.now().as_millisecond();
-        store.write(move |tx| save_found(tx.connection(), &Found { channel, at_ms, release })).await
+        let save = move |tx: &mut Tx<'_>| {
+            save_found(tx.connection(), &Found { channel, at_ms, release })?;
+            changed(tx)
+        };
+        store.write(save).await
     }
+
+    /// Tells clients if something is different now.
+    pub(crate) async fn tell(&self, store: &Store, before: &Now) -> Result<()> {
+        if *self.now() == *before { Ok(()) } else { store.write(changed).await }
+    }
+}
+
+fn changed(tx: &mut Tx<'_>) -> Result<()> {
+    tx.publish(NewEvent::new(TOPIC, None, &UpdateEvent::Changed {})?)
 }

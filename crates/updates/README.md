@@ -25,11 +25,15 @@ Finds new versions of Huxflux, changes the hub to one, and has the machines foll
 
 Steps 2 and 3 are in `crates/cli/src/cli_switch.rs`, and the part of a machine is in `crates/runner/src/runner_updates.rs`.
 
+## What clients hear
+
+`updates.changed` comes when something was found, for each step, and when it is clear how an update went. That is about 10 seconds after the new hub started. The step `starting` is there for half a second before the hub goes away.
+
 ## Rules
 
 - **Only the user installs or changes the settings.** Agents and bots never can.
 - **Stable versions come by themselves, others only when the user says so.** By itself, the hub waits until no agent works, but at most a day after the release.
-- **Programs that agents or the user left running are spared,** unless the user asked for the update.
+- **Programs that agents or the user left running are spared,** unless the user asked for the update. Then those of agents with limits end when their machine follows. Others go on.
 - **A version that failed isn't tried again by itself.**
 - **The copy is only used if the new version changed the tables.** Otherwise what was saved during the 10 seconds is kept.
 - **A machine gets the hub's version, never a newer one,** and checks the signature itself.

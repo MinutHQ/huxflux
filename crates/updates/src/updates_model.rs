@@ -19,7 +19,8 @@ pub enum Automatic {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum When {
-    /// The hub is away for a few seconds, and agents go on. Each machine follows once no agent works there.
+    /// The hub is away for a few seconds, and agents go on. Each machine follows once no agent works there. That ends
+    /// programs that agents with limits left running there.
     Now,
     /// The hub waits too, until no agent works anywhere.
     Idle,
@@ -32,13 +33,15 @@ pub struct UpdateState {
     pub version: String,
     /// Why this hub can't update itself, for the user. Then it still says what is available, if it can find out.
     pub cannot: Option<String>,
+    /// Why this hub can't look for new versions, for the user. Missing if it can.
+    pub cannot_look: Option<String>,
     pub channel: Channel,
     pub automatic: Automatic,
     /// Unix time in milliseconds. Missing until it looked for the first time.
     pub checked_at_ms: Option<i64>,
     /// Missing if this is the newest.
     pub available: Option<Available>,
-    /// What the user asked for, until it is done.
+    /// What the user asked for, until the hub and the connected machines have it.
     pub wanted: Option<When>,
     /// How far the hub itself is. Missing if nothing is going on.
     pub step: Option<UpdateStep>,

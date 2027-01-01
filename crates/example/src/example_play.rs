@@ -12,6 +12,7 @@ use crate::{
     example_hub::{Example, pace},
     example_recording::Recording,
     example_story::{Settled, Story},
+    example_updates::{self, Updating},
 };
 
 const STORY: [&str; 2] = [include_str!("../story/day.txt"), include_str!("../story/full.txt")];
@@ -34,7 +35,7 @@ async fn record_once(
     steps: Vec<Settled>,
 ) -> anyhow::Result<Vec<Settled>> {
     let (begun, clock) = (Timestamp::now(), Clock::stopped_at(START.parse()?));
-    let example = Example::start(folder, ([127, 0, 0, 1], 0).into(), clock.clone()).await?;
+    let example = Example::start(folder, ([127, 0, 0, 1], 0).into(), clock.clone(), None).await?;
     write_files(folder)?;
     let mut story = Story::new(&example, steps).await;
     tell(&mut story).await?;
@@ -53,15 +54,34 @@ async fn record_once(
     Ok(settled)
 }
 
+pub(crate) struct Play {
+    pub(crate) listen: SocketAddr,
+    pub(crate) away: bool,
+    pub(crate) empty: bool,
+    pub(crate) updates: Option<u64>,
+}
+
 /// Until the user stops it.
-pub(crate) async fn play(folder: &Folder, listen: SocketAddr, away: bool, empty: bool) -> anyhow::Result<()> {
-    let example = if empty {
-        let example = Example::start(folder, listen, Clock::default()).await?;
-        write_files(folder)?;
-        example
+pub(crate) async fn play(folder: &Folder, options: Play) -> anyhow::Result<()> {
+    let Play { listen, away, empty, updates } = options;
+    // The story ends now, and time goes on from there.
+    let clock =
+        if empty { Clock::default() } else { Clock::stopped_at(Timestamp::now().checked_sub(length()?)?) };
+    let (updating, asked) = if let Some(seconds) = updates {
+        Some(Updating::new(folder.path(), clock.clone(), Duration::from_secs(seconds)).await).unzip()
     } else {
-        after_the_day(folder, listen).await?
+        (None, None)
     };
+    let mut example = Example::start(folder, listen, clock.clone(), updating.clone()).await?;
+    write_files(folder)?;
+    if !empty {
+        tell(&mut Story::new(&example, serde_json::from_str(STEPS)?).await).await?;
+        std::fs::remove_dir(pace(&example.folder))?;
+        clock.follow_real_time();
+    }
+    if updating.is_some() {
+        example_updates::prepare(&example).await;
+    }
     let away = if away { Some(example_away::phone(&example).await?) } else { None };
     println!("The example hub is ready. Copy these lines into another terminal:\n");
     println!("export HUB=http://{}\nexport LOCAL_TOKEN={}", example.address, example.token);
@@ -72,20 +92,16 @@ pub(crate) async fn play(folder: &Folder, listen: SocketAddr, away: bool, empty:
     // Before the line below: until someone listens, Ctrl+C ends the program and leaves the folder behind.
     let mut ctrl_c = signal(SignalKind::interrupt())?;
     println!("\nEnd it with Ctrl+C.");
-    ctrl_c.recv().await;
+    if let (Some(updating), Some(asked)) = (updating, asked) {
+        tokio::select! {
+            _ = ctrl_c.recv() => {}
+            failed = example_updates::play(&mut example, &updating, asked) => failed?,
+        }
+    } else {
+        ctrl_c.recv().await;
+    }
     drop(away);
     example.stop().await
-}
-
-async fn after_the_day(folder: &Folder, listen: SocketAddr) -> anyhow::Result<Example> {
-    // The story ends now, and time goes on from there.
-    let clock = Clock::stopped_at(Timestamp::now().checked_sub(length()?)?);
-    let example = Example::start(folder, listen, clock.clone()).await?;
-    write_files(folder)?;
-    tell(&mut Story::new(&example, serde_json::from_str(STEPS)?).await).await?;
-    std::fs::remove_dir(pace(&example.folder))?;
-    clock.follow_real_time();
-    Ok(example)
 }
 
 async fn tell(story: &mut Story<'_>) -> anyhow::Result<()> {

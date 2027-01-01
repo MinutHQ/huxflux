@@ -15,16 +15,19 @@ mod example_events;
 mod example_hosts;
 mod example_hub;
 mod example_link;
+mod example_parts;
 mod example_play;
 mod example_pulls;
 mod example_recording;
 mod example_repositories;
 mod example_story;
+mod example_updates;
 mod example_words;
 
 use std::{net::SocketAddr, path::PathBuf};
 
 use clap::Parser;
+use example_play::Play;
 use huxflux_testkit::fake_agent::run_if_asked_with;
 
 /// A hub with made-up work and scripted agents, to build apps with.
@@ -39,12 +42,24 @@ struct Arguments {
     /// Starts at once, without the made-up day.
     #[arg(long, conflicts_with = "record")]
     empty: bool,
+    /// Offers an update that works, and after that one that goes back. Each download takes this many seconds.
+    #[arg(
+        long, conflicts_with = "record", value_name = "SECONDS", num_args = 0..=1, require_equals = true,
+        default_missing_value = "5"
+    )]
+    updates: Option<u64>,
     /// Writes the example data to this folder instead, and ends.
     #[arg(long)]
     record: Option<PathBuf>,
     /// With `--record`: takes seconds instead of a minute, and fails if the hub does something else than the last time.
     #[arg(long, requires = "record")]
     as_before: bool,
+}
+
+impl From<Arguments> for Play {
+    fn from(Arguments { listen, away, empty, updates, .. }: Arguments) -> Self {
+        Self { listen, away, empty, updates }
+    }
 }
 
 fn main() -> anyhow::Result<()> {
@@ -55,9 +70,9 @@ fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().with_env_filter("warn").with_writer(std::io::stderr).init();
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     runtime.block_on(async {
-        match arguments.record {
-            Some(to) => example_play::record(&folder, &to, arguments.as_before).await,
-            None => example_play::play(&folder, arguments.listen, arguments.away, arguments.empty).await,
+        match &arguments.record {
+            Some(to) => example_play::record(&folder, to, arguments.as_before).await,
+            None => example_play::play(&folder, arguments.into()).await,
         }
     })
 }

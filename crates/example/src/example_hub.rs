@@ -7,26 +7,23 @@ use std::{
     time::Duration,
 };
 
-use anyhow::Context;
 use huxflux_harness::Harnesses;
-use huxflux_hub::{Hub, Limits, Settings, built_in_deciders, built_in_ways, local_token_file};
-use huxflux_kernel::{Service, Token};
-use huxflux_pulls::CodeHosts;
-use huxflux_runner::{FileServer, Runner, Setup};
-use huxflux_sandboxes::Kinds;
+use huxflux_hub::local_token_file;
+use huxflux_kernel::Token;
+use huxflux_runner::{FileServer, Setup};
 use huxflux_store::Clock;
 use huxflux_testkit::{
     Client, Events,
     fake_agent::{PACE, SWITCH},
 };
 use serde_json::json;
-use tokio::{sync::watch, task::JoinHandle, time::sleep};
-use tokio_util::sync::CancellationToken;
+use tokio::{sync::watch, time::sleep};
 
 use crate::{
     example_clean::{Folder, HOME},
     example_hosts::{ExampleSandboxes, Hosts},
-    example_link,
+    example_parts::{HubParts, Part, start_runner},
+    example_updates::{FIRST, Updating},
 };
 
 /// What agents can use. `commands` lets it offer some.
@@ -39,59 +36,72 @@ pub(crate) struct Example {
     /// Where its runner is.
     pub(crate) machine: String,
     pub(crate) token: String,
-    pub(crate) clock: Clock,
-    pub(crate) hosts: Hosts,
     pub(crate) folder: PathBuf,
-    stop: CancellationToken,
-    tasks: Vec<JoinHandle<anyhow::Result<()>>>,
+    parts: HubParts,
+    hub: Part,
+    runner: Part,
+    runner_token: String,
 }
 
 impl Example {
-    pub(crate) async fn start(folder: &Folder, listen: SocketAddr, clock: Clock) -> anyhow::Result<Self> {
+    pub(crate) async fn start(
+        folder: &Folder,
+        listen: SocketAddr,
+        clock: Clock,
+        updating: Option<Arc<Updating>>,
+    ) -> anyhow::Result<Self> {
         let folder = folder.path().to_owned();
-        let hosts = Hosts::new(&clock);
+        let (hosts, sandboxes) = (Hosts::new(&clock), Arc::new(ExampleSandboxes::new()));
         let home = folder.join("hub");
-        let settings = Settings { home: home.clone(), listen, files: Limits::default() };
-        let sandboxes = Arc::new(ExampleSandboxes::new());
-        let hub = Hub::open_with_clock(settings, clock.clone())
-            .await?
-            .with_code_hosts(CodeHosts::new(hosts.all()))
-            .with_sandboxes(Kinds::new(vec![sandboxes.clone()]))
-            .with_ways(built_in_ways(&home).await?)
-            .with_deciders(built_in_deciders()?);
-        let (address, stop) = (hub.address(), CancellationToken::new());
-        let mut tasks = vec![tokio::spawn(hub.run(stop.clone().cancelled_owned()))];
+        let parts = HubParts { clock, hosts, sandboxes, updating };
+        let (address, hub) = parts.start(&home, listen, FIRST).await?;
         let token = read_token(&home).await?;
         let client = Client::new(&format!("http://{address}"), Some(token.clone()));
         let mut events = client.follow("?after=0").await;
         // One after the other, or the hub sometimes tells about both at once. The story counts events.
         needs_you(&mut events).await?;
-        sandboxes.open();
+        parts.sandboxes.open();
         needs_you(&mut events).await?;
         let (machine, runner_token) = client.pair_machine("Studio computer").await;
-        let (runner, buffer) = Runner::open(setup(&folder, address, &runner_token)?)?;
-        tasks.push(tokio::spawn(Box::new(buffer).run(stop.clone())));
-        let (hub, stopped) = (address.to_string(), stop.clone());
-        tasks.push(tokio::spawn(async move {
-            let ended = tokio::select! {
-                () = stopped.cancelled() => return Ok(()),
-                ended = example_link::connect(&runner, &hub, &runner_token) => ended,
-            };
-            // When everything stops, the others can be faster.
-            if stopped.is_cancelled() { Ok(()) } else { ended.context("the runner") }
-        }));
+        let setup = setup(&folder, address, &runner_token, parts.updating.as_deref(), FIRST)?;
+        let runner = start_runner(setup, address, runner_token.clone())?;
         // The scripted agents do nothing that could do harm.
         let access = json!({ "scope": "default", "access": { "runs_in": "machine", "level": "full" } });
         client.post("/v1/access", &access).await;
-        Ok(Self { address, client, machine, token, clock, hosts, folder, stop, tasks })
+        Ok(Self { address, client, machine, token, folder, parts, hub, runner, runner_token })
+    }
+
+    pub(crate) fn clock(&self) -> &Clock {
+        &self.parts.clock
+    }
+
+    pub(crate) fn hosts(&self) -> &Hosts {
+        &self.parts.hosts
     }
 
     /// Returns once everything has ended.
-    pub(crate) async fn stop(self) -> anyhow::Result<()> {
-        self.stop.cancel();
-        for task in self.tasks {
-            task.await??;
-        }
+    pub(crate) async fn stop(mut self) -> anyhow::Result<()> {
+        // The machine first, so it doesn't look for the hub.
+        self.runner.stop().await?;
+        self.hub.stop().await
+    }
+
+    pub(crate) async fn stop_hub(&mut self) -> anyhow::Result<()> {
+        self.hub.stop().await
+    }
+
+    /// At the same address, with the same data.
+    pub(crate) async fn start_hub(&mut self, version: &str) -> anyhow::Result<()> {
+        self.hub = self.parts.start(&self.folder.join("hub"), self.address, version).await?.1;
+        Ok(())
+    }
+
+    /// The machine starts again with another version.
+    pub(crate) async fn change_machine(&mut self, version: &str) -> anyhow::Result<()> {
+        self.runner.stop().await?;
+        let updating = self.parts.updating.as_deref();
+        let setup = setup(&self.folder, self.address, &self.runner_token, updating, version)?;
+        self.runner = start_runner(setup, self.address, self.runner_token.clone())?;
         Ok(())
     }
 }
@@ -121,7 +131,13 @@ async fn read_token(home: &Path) -> anyhow::Result<String> {
     anyhow::bail!("the hub didn't start")
 }
 
-fn setup(folder: &Path, hub: SocketAddr, token: &str) -> anyhow::Result<Setup> {
+fn setup(
+    folder: &Path,
+    hub: SocketAddr,
+    token: &str,
+    updating: Option<&Updating>,
+    version: &str,
+) -> anyhow::Result<Setup> {
     let program = std::env::current_exe()?;
     // In the story, the second one has reached its usage limit, which counts for all its chats.
     let agents = [("scripted", "Scripted agent"), ("other", "Other scripted agent")].map(|(name, title)| {
@@ -138,6 +154,10 @@ fn setup(folder: &Path, hub: SocketAddr, token: &str) -> anyhow::Result<Setup> {
     setup.tools_url = Some(format!("http://{hub}/v1/mcp"));
     let http = reqwest::Client::builder().no_proxy().build()?;
     let token = watch::channel(Token::from(token.to_owned())).1;
+    if let Some(updating) = updating {
+        version.clone_into(&mut setup.version);
+        setup.updates = Some(Arc::new(updating.for_machine()));
+    }
     setup.files = Some(FileServer { http, hub: format!("http://{hub}"), token });
     Ok(setup)
 }

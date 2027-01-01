@@ -112,8 +112,9 @@ pub(crate) async fn run(restricted: Restricted) -> String {
 }
 
 pub(crate) async fn run_with(tool: &Tool, restricted: Restricted) -> String {
+    let folder = restricted.folder.clone();
     let ready = tool.prepare(restricted).await.unwrap();
-    let output = timeout(SOON, command(&ready).output()).await.unwrap().unwrap();
+    let output = timeout(SOON, command(&ready).current_dir(folder).output()).await.unwrap().unwrap();
     let text = [output.stdout, output.stderr].concat();
     let text = String::from_utf8_lossy(&text).into_owned();
     // What the test program says before it becomes `hux`.

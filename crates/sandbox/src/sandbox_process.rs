@@ -1,7 +1,7 @@
 //! The restricted process: a program that sees only what it is given, together with everything it starts.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::ErrorKind,
     path::{Path, PathBuf},
     process::Stdio,
@@ -21,7 +21,7 @@ use crate::{
     sandbox_door::{Address, Door},
     sandbox_linux::{self, LIMITS, NEW_SESSION, explained},
     sandbox_mac,
-    sandbox_places::{Places, mounts},
+    sandbox_places::{Mount, Places, mounts},
     sandbox_proxy::Proxy,
     sandbox_rules::Rules,
     sandbox_tools::ToolsAddress,
@@ -225,7 +225,6 @@ impl Tool {
         })
     }
 
-    /// Has never run on a Mac yet.
     async fn on_mac(&self, restricted: Restricted) -> Result<Ready> {
         if restricted.makes_sandboxes {
             return Err(Error::conflict("limits_unavailable", NOT_ON_MAC));
@@ -258,7 +257,14 @@ impl Tool {
         for (at, to) in &places.links {
             link(&home, &restricted.home, at, to).await?;
         }
-        let sockets: Vec<_> = restricted.sockets.iter().map(PathBuf::as_path).collect();
+        let mut mounts = sandbox_mac::real(mounts).await;
+        if let Some(tools) = sandbox_mac::developer_tools().await {
+            mounts.entry(tools.clone()).or_insert_with(|| Mount::new(tools, false));
+        }
+        let mut sockets = BTreeSet::new();
+        for socket in &restricted.sockets {
+            sockets.insert(sandbox_mac::real_path(socket).await);
+        }
         let ports: Vec<_> = doors.iter().filter_map(Door::port).collect();
         let mut arguments =
             vec!["-p".into(), sandbox_mac::profile(&mounts, &sockets, &ports), restricted.program];

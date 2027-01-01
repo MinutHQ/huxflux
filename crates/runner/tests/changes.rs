@@ -191,7 +191,9 @@ async fn files_are_watched_only_while_an_app_shows_them() {
     let (one, two) = (work.show().await, work.show().await);
     work.until_true("shown").await;
     let many = watcher.folders();
-    assert!(many >= 6, "{many}");
+    // A Mac watches all folders together.
+    let of_work = if cfg!(target_os = "linux") { 6 } else { 1 };
+    assert!(many >= of_work, "{many}");
     drop(one);
     work.write("a/y", "x").await;
     work.until_true("still shown by the other").await;
@@ -201,7 +203,7 @@ async fn files_are_watched_only_while_an_app_shows_them() {
     work.until_true("continues by itself").await;
     drop(two);
     let released = async {
-        while watcher.folders() + 6 > many {
+        while watcher.folders() + of_work > many {
             sleep(Duration::from_millis(5)).await;
         }
     };

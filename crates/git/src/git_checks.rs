@@ -17,7 +17,7 @@ pub(crate) async fn checks(folder: &Path) -> Result<Option<String>> {
     if is_program(&file).await {
         let file = quoted(&file.to_string_lossy());
         commands.push(format!(
-            "if ! test -x {file}; then echo {file} \"can't be opened with the access of this worker.\"; exit 1; fi; {file}"
+            "if ! test -x {file} || ! test -r {file}; then echo {file} \"can't be opened with the access of this worker.\"; exit 1; fi; {file}"
         ));
     }
     if commands.is_empty() {

@@ -34,7 +34,7 @@ async fn a_service_gets_the_credential_and_the_program_never_sees_it() {
          curl -s --noproxy '' -H 'Host: other.dev' -H 'Authorization: mine' -d body https://{host}/three
          curl -s --noproxy '' -X TRACE -o /dev/null -w '%{{http_code}}\\n' https://{host}/four
          curl -s --noproxy '*' https://{host}/five || echo closed
-         env; cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline | tr '\\0' '\\n'; ls -R ~ /tmp
+         env; exec 2>/dev/null; cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline | tr '\\0' '\\n'; ls -R ~ /tmp
          cat $SSL_CERT_FILE; grep -raso 'huxflux_user_[0-9a-f]*' ~ /tmp; echo end"
     );
     let mut shell = machine.shell(&script);

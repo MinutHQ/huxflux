@@ -126,7 +126,8 @@ impl Machine {
         });
         limit(&hub, FULL).await;
         let (id, token) = hub.pair_with_token().await;
-        let files = TempDir::new().unwrap();
+        // On a Mac, the usual one is behind a link, and homes are not.
+        let files = TempDir::new_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
         let mut setup = setup(files.path(), quirks);
         let token = watch::Sender::new(token.into()).subscribe();
         // Nothing answers there, unless a test puts something else here.

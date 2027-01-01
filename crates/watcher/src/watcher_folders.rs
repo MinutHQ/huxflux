@@ -90,6 +90,7 @@ impl Watcher {
 
     /// Notices every later change, also to a file that doesn't exist yet. Read the files after this. After a change,
     /// watch again before reading, because the folder may be another one. `*` stands for everything directly in it.
+    /// macOS can also report what happened just before.
     pub async fn watch(&self, files: Vec<PathBuf>) -> Result<Watch> {
         let os = self.os()?;
         let start = move || {

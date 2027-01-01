@@ -76,7 +76,9 @@ async fn what_may_only_be_read_stays_as_it_is() {
     shell.places.read = vec![machine.home.join("docs"), machine.home.join("missing")];
     let output = run(shell).await;
     assert!(output.starts_with("text"), "{output}");
-    assert_eq!(output.matches(CLOSED).count(), 3, "{output}");
+    // On Linux, moving the folder has another reason to fail.
+    let count = if cfg!(target_os = "macos") { 4 } else { 3 };
+    assert_eq!(output.matches(CLOSED).count(), count, "{output}");
     assert_eq!(machine.read("docs/a").await, "text");
 }
 

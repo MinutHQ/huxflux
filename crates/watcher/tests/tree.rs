@@ -45,7 +45,9 @@ async fn work(reach: Reach, folders: &[&str]) -> Work {
     let rules = Arc::new(Names(Mutex::new(vec!["out"])));
     let watcher = Watcher::new();
     let tree = watcher.tree(&top, reach, Arc::<Names>::clone(&rules)).await.unwrap();
-    Work { top, watcher, rules, tree, _files: files }
+    let mut work = Work { top, watcher, rules, tree, _files: files };
+    work.settle().await;
+    work
 }
 
 impl Work {
@@ -75,6 +77,8 @@ impl Work {
     async fn settle(&mut self) {
         self.watcher.watch(vec![self.top.join("nothing")]).await.unwrap();
         self.tree.take().await.unwrap();
+        // macOS tells later, and in several parts.
+        while cfg!(target_os = "macos") && !self.is_quiet().await {}
     }
 
     async fn is_quiet(&mut self) -> bool {

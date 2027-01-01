@@ -61,7 +61,8 @@ async fn it_can_not_use_other_programs_of_the_user() {
     let output = machine
         .run(&format!(
             "kill -9 {}; security find-generic-password -s any; security list-keychains; pbpaste
-             open -a Calculator && echo got-out; osascript -e 'tell application \"Finder\" to name' && echo got-out
+             open -a Calculator && echo got-out; osascript -e 'tell application \"Finder\" to make new folder at (path to home folder)' && echo got-out
+             osascript -e 'tell application \"System Events\" to count processes' && echo got-out
              launchctl submit -l huxflux-evil -- /usr/bin/true && echo got-out
              ps -axww -o command | grep -c sleep; defaults write com.apple.dock evil yes && echo got-out; echo end",
             other.id().unwrap()
@@ -78,7 +79,7 @@ async fn a_socket_of_the_machine_is_closed_unless_it_is_given() {
     let folder = tempfile::Builder::new().tempdir_in("/private/tmp").unwrap();
     let path = folder.path().join("s");
     let _listener = UnixListener::bind(&path).unwrap();
-    let script = format!("nc -U {} < /dev/null && echo reached || echo closed", path.display());
+    let script = format!("exec 2>&1; nc -U {} < /dev/null && echo reached || echo closed", path.display());
     assert!(machine.run(&script).await.ends_with("closed\n"));
     let mut shell = machine.shell(&script);
     shell.sockets = vec![path];
@@ -101,7 +102,7 @@ async fn of_the_hub_only_the_tools_are_reached() {
     shell.tools = Some(ToolsAddress { url, http: reqwest::Client::builder().no_proxy().build().unwrap() });
     let mut ready = tool().prepare(shell).await.unwrap();
     ready.environment.insert("TOOLS".into(), ready.tools_url.clone().unwrap());
-    let output = command(&ready).stderr(Stdio::inherit()).output().await.unwrap();
+    let output = command(&ready).current_dir(&machine.work).stderr(Stdio::inherit()).output().await.unwrap();
     assert_eq!(String::from_utf8(output.stdout).unwrap(), "200 404 000 403 ");
     assert_eq!(hub.heard().len(), 1);
 }

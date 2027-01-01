@@ -91,6 +91,13 @@ suspend fun check(folder: Path) = coroutineScope {
     check(hub.commands().isEmpty())
     println("Errors are values, also those of the app.")
 
+    val editing = hub.edit("art_nobody")
+    editing.hear("""{"type": "connect", "query": {}}""")
+    check("\"offline\"" in editing.next())
+    check(hub.unsentEdits().isEmpty())
+    editing.close()
+    println("An editor hears from the hub.")
+
     val file = Files.write(folder.resolve("sent"), ByteArray(3_000_000) { it.toByte() })
     val upload = hub.upload(file.toString())
     check(upload.finish().length == 64 && upload.done() == 3_000_000UL)

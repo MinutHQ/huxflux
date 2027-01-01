@@ -90,6 +90,23 @@ test("two windows edit with an agent, and one of them loses its connection", asy
   await other.context.close()
 })
 
+test("what was written offline arrives after the window was closed", async () => {
+  const [one, other] = [await open("Laptop"), await open("Phone")]
+  await one.context.setOffline(true)
+  await write(one, "Saturday", " Kept here.")
+  await expect.poll(() => one.status.textContent(), { timeout: 20_000 }).toBe("Changes wait here")
+  await one.page.close()
+  await one.context.setOffline(false)
+  await reads(other).not.toContain("Kept here.")
+  const again = await one.context.newPage()
+  await again.goto(`${address}&name=Laptop`)
+  await reads(other).toContain("Kept here.")
+  await reads({ ...one, page: again, text: again.locator(".cm-content") }).toContain("Kept here.")
+  expect(await again.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("artifact-editor")))).toEqual([])
+  await one.context.close()
+  await other.context.close()
+})
+
 test("a change is in the other window soon", async () => {
   const [one, other] = [await open("Laptop"), await open("Phone")]
   const times: number[] = []

@@ -17,7 +17,7 @@ async function start(): Promise<void> {
   const [url, token, artifact] = ["hub", "token", "artifact"].map((name) => given.get(name))
   if (!url || !token || !artifact) throw new Error("Open the address that the command printed.")
   const name = given.get("name") ?? `Window ${Math.floor(Math.random() * 900 + 100)}`
-  const hub = await new Hub(url, token).pair(name)
+  const hub = await asBefore(new Hub(url, token), name)
   document.title = name
   const top = make("div", document.body, "top")
   make("h1", top, "", name)
@@ -25,9 +25,24 @@ async function start(): Promise<void> {
   addAgent(top, hub, `/v1/artifacts/${artifact}`)
   let connection: HubConnection | null = null
   const pane = new Pane(make("main", document.body, "panes"), "trip.md", (report: Report) => connection?.hear(report))
-  const headers = { authorization: `Bearer ${hub.token}` }
-  connection = new HubConnection({ url: `${url}/v1/artifacts/${artifact}/editing`, headers }, () => pane.channel)
+  const address = {
+    url: `${url}/v1/artifacts/${artifact}/editing`,
+    headers: { authorization: `Bearer ${hub.token}` },
+    storage: localStorage,
+    lost: (words: string) => pane.say(`These words couldn't be saved any more:\n${words}`),
+  }
+  connection = new HubConnection(address, () => pane.channel)
   pane.start()
+}
+
+/** As the same app after the window was closed, so that what it still had can be sent. */
+async function asBefore(hub: Hub, name: string): Promise<Hub> {
+  const place = `token ${hub.token} ${name}`
+  const known = localStorage.getItem(place)
+  if (known) return new Hub(hub.url, known)
+  const paired = await hub.pair(name)
+  localStorage.setItem(place, paired.token)
+  return paired
 }
 
 function addAgent(top: Element, hub: Hub, path: string): void {

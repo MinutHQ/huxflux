@@ -1,5 +1,7 @@
+import { Drafts, type DraftStorage } from "./drafts"
 import type { ArtifactEditor } from "./editor"
-import type { News, Opened, Report } from "./messages"
+import { eventsOf } from "./events"
+import type { News, Opened, Report, Unsent } from "./messages"
 
 export interface HubAddress {
   /** Such as `/v1/artifacts/art_…/editing`, with the address of the hub in front if the page is from elsewhere. */
@@ -7,23 +9,32 @@ export interface HubAddress {
   headers?: Record<string, string>
   /** For a relay, or an app with its own way to the hub. */
   fetch?: typeof fetch
+  /** Keeps what couldn't be sent, and sends it when the page is opened again. It isn't encrypted there. */
+  storage?: DraftStorage
+  /** What was kept can't be sent any more, and is forgotten. Offer the user these words. */
+  lost?: (words: string) => void
 }
 
-/** The hub says something every 15 seconds. Without that, a connection that is gone can look fine for minutes. */
-const SILENT_MS = 40_000
+/** Signing in, waiting or trying again helps. */
+const canPass = (status: number, code: string) => status >= 500 || [401, 408, 429].includes(status) || code === "not_open"
 
 /** Carries the messages of an editor to a hub, for web pages. Apps do the same in their own language. */
 export class HubConnection {
   private stream: AbortController | null = null
   private isEnded = false
+  private drafts: Drafts | null
 
   constructor(
     private hub: HubAddress,
     private editor: () => ArtifactEditor,
-  ) {}
+  ) {
+    this.drafts = hub.storage ? new Drafts(hub.storage, hub.url) : null
+  }
 
   /** Give it every report of the editor. */
   hear(report: Report): void {
+    if (report.type === "keep") this.drafts?.keep(report.unsent)
+    else if (report.type === "kept") this.drafts?.forgetOwn()
     if (this.isEnded) return
     if (report.type === "connect") void this.open(report.query)
     else if (report.type === "send") void this.send(report.id, report.to, report.body)
@@ -38,15 +49,13 @@ export class HubConnection {
     this.stream?.abort()
     const stream = new AbortController()
     this.stream = stream
-    const given = Object.entries(query).filter((pair): pair is [string, string] => pair[1] !== undefined)
     let code: string | undefined
     try {
-      const url = `${this.hub.url}?${new URLSearchParams(given)}`
-      const answer = await this.fetch(url, {
-        headers: { ...this.hub.headers, accept: "text/event-stream" },
-        signal: stream.signal,
-      })
-      if (answer.ok && answer.body) await this.read(answer.body, stream.signal)
+      // First, so that the editor begins with them.
+      await this.drafts?.eachLeft((unsent) => this.sendLeft(unsent))
+      if (stream.signal.aborted) return
+      const answer = await this.start(query, stream.signal)
+      if (answer.ok && answer.body) for await (const { name, data } of eventsOf(answer.body, stream.signal)) this.pass(name, data)
       else code = await codeOf(answer)
     } catch {
       code = undefined
@@ -56,50 +65,57 @@ export class HubConnection {
     if (isCurrent) this.editor().do({ type: "offline", code })
   }
 
-  private async read(body: ReadableStream<Uint8Array>, signal: AbortSignal): Promise<void> {
-    const reader = body.pipeThrough(new TextDecoderStream() as ReadableWritablePair<string, Uint8Array>).getReader()
-    let rest = ""
-    for (;;) {
-      let silence: ReturnType<typeof setTimeout> | undefined
-      const silent = new Promise<{ done: true; value: undefined }>((resolve) => {
-        silence = setTimeout(() => resolve({ done: true, value: undefined }), SILENT_MS)
-      })
-      const { done, value } = await Promise.race([reader.read(), silent]).finally(() => clearTimeout(silence))
-      if (done || signal.aborted) return
-      const parts = (rest + value).split("\n\n")
-      rest = parts.pop() ?? ""
-      for (const part of parts) this.pass(part)
+  private start(query: Record<string, string | undefined>, signal: AbortSignal): Promise<Response> {
+    const given = Object.entries(query).filter((pair): pair is [string, string] => pair[1] !== undefined)
+    const headers = { ...this.hub.headers, accept: "text/event-stream" }
+    return this.fetch(`${this.hub.url}?${new URLSearchParams(given)}`, { headers, signal })
+  }
+
+  /** Sends what an earlier editor wrote, in its name. Returns whether it can be forgotten. */
+  private async sendLeft({ document, editor, changes, words }: Unsent): Promise<boolean> {
+    const stream = new AbortController()
+    try {
+      let answer = await this.start({ document, editor }, stream.signal)
+      if (answer.ok && answer.body) {
+        const first = (await eventsOf(answer.body, stream.signal).next()).value as { data: string } | undefined
+        if (!first) return false
+        const opened = JSON.parse(first.data) as Opened
+        const isSame = opened.document === document && opened.editor === editor
+        answer = isSame ? await this.post("changes", { document, editor, changes }) : new Response(null, { status: 410 })
+      }
+      if (answer.ok) return true
+      if (canPass(answer.status, await codeOf(answer))) return false
+      this.hub.lost?.(words)
+      return true
+    } catch {
+      return false
+    } finally {
+      stream.abort()
     }
   }
 
-  private pass(part: string): void {
-    const lines = part.split("\n")
-    const all = (name: string) => lines.filter((line) => line.startsWith(`${name}:`)).map((line) => line.slice(name.length + 1).trimStart())
-    const data = all("data").join("\n")
-    const [event] = all("event")
-    if (data === "") return
-    if (event === "open") this.editor().do({ type: "open", data: JSON.parse(data) as Opened })
-    else if (event === "news") this.editor().do({ type: "news", data: JSON.parse(data) as News })
+  private pass(name: string, data: string): void {
+    if (name === "open") this.editor().do({ type: "open", data: JSON.parse(data) as Opened })
+    else if (name === "news") this.editor().do({ type: "news", data: JSON.parse(data) as News })
   }
 
   private async send(id: number, to: string, body: unknown): Promise<void> {
-    let code: string | undefined
-    try {
-      const answer = await this.fetch(`${this.hub.url}/${to}`, {
-        method: "POST",
-        headers: { ...this.hub.headers, "content-type": "application/json" },
-        body: JSON.stringify(body),
-      })
-      if (!answer.ok) code = await codeOf(answer)
-    } catch {
-      code = "no_connection"
-    }
+    const code = await this.post(to, body).then(
+      (answer) => (answer.ok ? undefined : codeOf(answer)),
+      () => "no_connection",
+    )
     if (!this.isEnded) this.editor().do({ type: "answer", id, code })
+  }
+
+  private post(to: string, body: unknown): Promise<Response> {
+    const headers = { ...this.hub.headers, "content-type": "application/json" }
+    return this.fetch(`${this.hub.url}/${to}`, { method: "POST", headers, body: JSON.stringify(body) })
   }
 
   end(): void {
     this.isEnded = true
     this.stream?.abort()
+    this.drafts?.end()
   }
 }
 

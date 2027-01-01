@@ -26,47 +26,61 @@ pub(crate) enum Heard {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Garbled;
 
+/// Anything that a stream sends.
+#[derive(Debug, Default)]
+pub(crate) struct Frame {
+    pub(crate) kind: String,
+    pub(crate) data: String,
+}
+
 #[derive(Default)]
 pub(crate) struct Reader {
     /// The rest of a line that isn't complete.
     rest: Vec<u8>,
-    kind: String,
-    data: String,
+    frame: Frame,
+}
+
+impl Frame {
+    fn read(&self) -> Result<Heard, Garbled> {
+        if self.kind == "reset" {
+            return Ok(Heard::Reset);
+        }
+        serde_json::from_str(&self.data).map(Heard::Event).map_err(|_| Garbled)
+    }
 }
 
 impl Reader {
     pub(crate) fn read(&mut self, piece: &[u8]) -> Result<Vec<Heard>, Garbled> {
+        self.frames(piece)?.iter().map(Frame::read).collect()
+    }
+
+    pub(crate) fn frames(&mut self, piece: &[u8]) -> Result<Vec<Frame>, Garbled> {
         let mut heard = Vec::new();
         let mut pieces = piece.split(|byte| *byte == b'\n');
         let last = pieces.next_back().unwrap_or_default();
         for line in pieces {
             self.rest.extend_from_slice(line);
             let line = std::mem::take(&mut self.rest);
-            heard.extend(self.line(std::str::from_utf8(&line).map_err(|_| Garbled)?)?);
+            heard.extend(self.line(std::str::from_utf8(&line).map_err(|_| Garbled)?));
         }
         self.rest.extend_from_slice(last);
-        if self.rest.len() + self.data.len() > LARGEST { Err(Garbled) } else { Ok(heard) }
+        if self.rest.len() + self.frame.data.len() > LARGEST { Err(Garbled) } else { Ok(heard) }
     }
 
-    fn line(&mut self, line: &str) -> Result<Option<Heard>, Garbled> {
+    fn line(&mut self, line: &str) -> Option<Frame> {
         let line = line.strip_suffix('\r').unwrap_or(line);
         if line.is_empty() {
-            let (kind, data) = (std::mem::take(&mut self.kind), std::mem::take(&mut self.data));
-            return match &*kind {
-                "" => Ok(None),
-                "reset" => Ok(Some(Heard::Reset)),
-                _ => serde_json::from_str(&data).map(|event| Some(Heard::Event(event))).map_err(|_| Garbled),
-            };
+            return Some(std::mem::take(&mut self.frame)).filter(|frame| !frame.kind.is_empty());
         }
         let (field, value) = line.split_once(':').unwrap_or((line, ""));
         let value = value.strip_prefix(' ').unwrap_or(value);
         match field {
-            "event" => value.clone_into(&mut self.kind),
-            "data" => self.data.push_str(value),
+            "event" => value.clone_into(&mut self.frame.kind),
+            "data" => self.frame.data.push_str(value),
             // `id` is in the data too. A line that starts with a colon only says that the hub is still there.
             _ => {}
         }
-        Ok(None)
+        None
     }
 }
 

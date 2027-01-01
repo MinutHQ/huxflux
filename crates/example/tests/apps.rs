@@ -15,7 +15,7 @@ use tokio::{net::TcpListener, sync::mpsc, time::timeout};
 use crate::program::Program;
 
 #[derive(Default)]
-struct Memory(Mutex<Option<Vec<u8>>>);
+pub(crate) struct Memory(Mutex<Option<Vec<u8>>>);
 
 impl Keys for Memory {
     fn read(&self) -> Result<Option<Vec<u8>>> {
@@ -73,16 +73,16 @@ impl Shown {
     }
 }
 
-async fn open(folder: &Path, keys: &Arc<Memory>) -> Sdk {
+pub(crate) async fn open(folder: &Path, keys: &Arc<Memory>) -> Sdk {
     Sdk::open(folder.into(), "A phone".into(), Arc::clone(keys) as _).await.unwrap()
 }
 
-async fn post_json(hub: &Hub, path: &str, body: &Value) -> Value {
+pub(crate) async fn post_json(hub: &Hub, path: &str, body: &Value) -> Value {
     let key = hub.send("POST".into(), path.into(), Some(body.to_string())).await.unwrap();
     serde_json::from_str(&hub.outcome(key).await.unwrap()).unwrap()
 }
 
-async fn state(hub: &Hub, wanted: HubState) {
+pub(crate) async fn state(hub: &Hub, wanted: HubState) {
     let wait = async {
         while hub.state() != wanted {
             hub.next_state(hub.state()).await.unwrap();

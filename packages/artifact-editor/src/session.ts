@@ -1,11 +1,13 @@
 import { LoroDoc, LoroText, UndoManager, VersionVector, type LoroEventBatch, type PeerID } from "loro-crdt"
 
 import { fromBase64, toBase64 } from "./base64"
-import type { News, Opened, Person, Report } from "./messages"
+import type { News, Opened, Person, Report, Unsent } from "./messages"
 
 /** So that fast typing is a few requests in a second, and nobody notices. */
 const COLLECT_MS = 40
 const CURSOR_MS = 120
+/** So that typing with a connection hardly ever writes to the disk. */
+const KEEP_MS = 500
 /** After `too_fast`. */
 const SLOW_MS = 1500
 const FIRST_WAIT_MS = 500
@@ -35,6 +37,8 @@ export class Session {
   /** What of the user's own changes the hub has. */
   private known = 0
   private sending: { id: number; end: number } | null = null
+  /** How much of it the app has kept, if anything. */
+  private kept: number | null = null
   private sentCursor: string | null = null
   private cursor: string | null = null
   private lastId = 0
@@ -88,12 +92,14 @@ export class Session {
     if (!isSame) this.host.begin(this)
     this.setPeople(opened.people)
     this.flush()
+    this.keepLater()
     this.sendCursor()
   }
 
   /** Words that the hub never got can't be merged into another document, so the user gets them back. */
   private beginAgain(opened: Opened): void {
     if (this.unsent) this.host.report({ type: "kept", text: this.text.toString() })
+    this.kept = null
     this.stopListening?.()
     this.doc = new LoroDoc()
     this.undoManager = null
@@ -146,7 +152,44 @@ export class Session {
 
   changedHere(): void {
     if (!this.timers.has("flush")) this.later("flush", COLLECT_MS, () => this.flush())
+    this.keepLater()
     this.tell()
+  }
+
+  private keepLater(): void {
+    if (!this.unsent) this.keep()
+    else if (!this.timers.has("keep")) this.later("keep", KEEP_MS, () => this.keep())
+  }
+
+  /** Gives the app what it has to keep. Call it before the editor goes away. */
+  keep(): void {
+    this.forget("keep")
+    const end = this.unsent ? this.own : null
+    if (end === this.kept) return
+    this.kept = end
+    this.host.report({ type: "keep", unsent: this.notSent() })
+  }
+
+  /** The document as the hub knows it, as far as this editor can tell. */
+  private get arrived(): VersionVector {
+    const version = this.doc.oplogVersion()
+    version.setEnd({ peer: this.peer, counter: this.known })
+    return version
+  }
+
+  private notSent(): Unsent | null {
+    if (!this.opened || !this.unsent) return null
+    const { document, editor } = this.opened
+    const words: string[] = []
+    for (const [, change] of this.doc.diff(this.doc.vvToFrontiers(this.arrived), this.doc.oplogFrontiers())) {
+      if (change.type !== "text") continue
+      for (const part of change.diff) if (part.insert) words.push(part.insert)
+    }
+    return { document, editor, changes: this.changesSince(this.arrived), words: words.join("\n") }
+  }
+
+  private changesSince(version: VersionVector): string {
+    return JSON.stringify(this.doc.exportJsonUpdates(version, undefined, false))
   }
 
   undo(): boolean {
@@ -167,10 +210,8 @@ export class Session {
     if (!this.connected || !this.opened || this.sending || !this.unsent) return
     const now = Date.now()
     if (now < this.slowUntil) return this.later("flush", this.slowUntil - now, () => this.flush())
-    const from = this.doc.oplogVersion()
     const end = this.own
-    from.setEnd({ peer: this.peer, counter: this.known })
-    const changes = JSON.stringify(this.doc.exportJsonUpdates(from, undefined, false))
+    const changes = this.changesSince(this.arrived)
     this.sending = { id: (this.lastId += 1), end }
     const { document, editor } = this.opened
     this.host.report({ type: "send", id: this.sending.id, to: "changes", body: { document, editor, changes } })

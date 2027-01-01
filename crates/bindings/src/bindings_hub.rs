@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use huxflux_sdk as sdk;
 
-use crate::bindings_data::{Command, HubProblem, HubState, Phone, Result, Update};
+use crate::bindings_data::{Command, HubProblem, HubState, Phone, Result, UnsentEdit, Update};
 
 /// One hub that this app is paired with.
 #[derive(uniffi::Object)]
@@ -31,6 +31,23 @@ pub struct Preview(sdk::Preview);
 #[derive(uniffi::Object)]
 pub struct PageData(sdk::PageData);
 
+/// Carries messages between one open editor and the hub. The editor leaves when this is closed.
+#[derive(uniffi::Object)]
+pub struct Editing(sdk::Editing);
+
+#[uniffi::export]
+impl Editing {
+    /// Give it each message of the editor, as JSON. It doesn't wait.
+    pub fn hear(&self, message: &str) {
+        self.0.hear(message);
+    }
+
+    /// Waits for the next message for the editor, as JSON.
+    pub async fn next(&self) -> Result<String> {
+        Ok(self.0.next().await?)
+    }
+}
+
 #[uniffi::export]
 impl PageData {
     /// `asked` is what comes behind the address `ask`. The answer is for the page, also if something went wrong.
@@ -54,6 +71,20 @@ impl Hub {
     /// For a page that has `data`. `agreed` is whether the user has said yes for this artifact before.
     pub fn page_data(&self, artifact: &str, agreed: bool) -> Arc<PageData> {
         Arc::new(PageData(self.0.page_data(artifact, agreed)))
+    }
+
+    /// For an open editor of this artifact. Use one for each.
+    pub fn edit(&self, artifact: &str) -> Arc<Editing> {
+        Arc::new(Editing(self.0.edit(artifact)))
+    }
+
+    /// What the user wrote in artifacts and the hub doesn't have yet. It is sent without an editor too.
+    pub fn unsent_edits(&self) -> Vec<UnsentEdit> {
+        self.0.unsent_edits().into_iter().map(Into::into).collect()
+    }
+
+    pub async fn forget_edit(&self, key: String) -> Result<()> {
+        Ok(self.0.forget_edit(key).await?)
     }
 
     pub fn id(&self) -> String {

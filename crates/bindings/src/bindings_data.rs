@@ -67,6 +67,19 @@ pub struct Command {
     pub problem_text: Option<String>,
 }
 
+/// What the user wrote in an artifact, and the hub doesn't have yet.
+#[derive(Debug, uniffi::Record)]
+pub struct UnsentEdit {
+    pub key: String,
+    pub artifact: String,
+    /// The new words, to offer them if they can't be sent any more.
+    pub words: String,
+    pub made_at_ms: i64,
+    /// Why it won't be sent. It stays in the list until the app forgets it.
+    pub problem_code: Option<String>,
+    pub problem_text: Option<String>,
+}
+
 #[derive(Debug, uniffi::Record)]
 pub struct Phone {
     /// The address of the publisher's push service.
@@ -175,6 +188,20 @@ impl From<sdk::Command> for Command {
             path: command.path,
             body: command.body,
             made_at_ms: command.made_at_ms,
+            problem_code,
+            problem_text,
+        }
+    }
+}
+
+impl From<sdk::UnsentEdit> for UnsentEdit {
+    fn from(edit: sdk::UnsentEdit) -> Self {
+        let (problem_code, problem_text) = split(edit.problem);
+        Self {
+            key: edit.key,
+            artifact: edit.artifact,
+            words: edit.words,
+            made_at_ms: edit.made_at_ms,
             problem_code,
             problem_text,
         }

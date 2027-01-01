@@ -19,6 +19,7 @@ use crate::{
     sdk_connection::Connection,
     sdk_contents::Update,
     sdk_copies::Sealed,
+    sdk_drafts::{Drafts, UnsentEdit},
     sdk_files::{Carrier, Transfer},
     sdk_following::Followed,
     sdk_hubs::Inner,
@@ -36,6 +37,7 @@ pub(crate) struct Core {
     pub(crate) ways: Arc<Ways>,
     pub(crate) connection: Arc<Connection>,
     pub(crate) outbox: Arc<Outbox>,
+    pub(crate) drafts: Arc<Drafts>,
     pub(crate) copies: Sealed,
     pub(crate) state: watch::Sender<HubState>,
     pub(crate) tasks: Mutex<Vec<AbortOnDropHandle<()>>>,
@@ -47,6 +49,7 @@ impl Core {
         self.tasks.lock().unwrap_or_else(PoisonError::into_inner).clear();
         self.ways.close(HubState::NotPaired);
         self.outbox.end().await;
+        self.drafts.end().await;
         self.copies.end().await;
     }
 }
@@ -185,6 +188,22 @@ impl Hub {
         self.work()
             .finish(async move {
                 outbox.forget(&key).await;
+                Ok(())
+            })
+            .await
+    }
+
+    /// What the user wrote in artifacts and the hub doesn't have yet. It is sent without an editor too, and after a
+    /// restart of the app. What can't be sent has a problem, and stays until `forget_edit`.
+    pub fn unsent_edits(&self) -> Vec<UnsentEdit> {
+        self.core.drafts.all()
+    }
+
+    pub async fn forget_edit(&self, key: String) -> Result<()> {
+        let drafts = Arc::clone(&self.core.drafts);
+        self.work()
+            .finish(async move {
+                drafts.forget(&key).await;
                 Ok(())
             })
             .await

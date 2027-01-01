@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// How patient the SDK is. Only tests need others than the usual ones.
 #[derive(Clone, Copy, Debug)]
@@ -48,4 +48,9 @@ impl Timing {
         let wait = self.first_wait.as_secs_f64() * 2_f64.powi(i32::try_from(failures.min(20)).unwrap_or(20));
         Duration::from_secs_f64(wait.min(longest) * (0.5 + fastrand::f64() / 2.0))
     }
+}
+
+pub(crate) fn now_ms() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
 }

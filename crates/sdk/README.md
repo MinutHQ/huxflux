@@ -15,6 +15,7 @@ What every app needs to talk to a hub: the Mac, iOS and Android apps [through Sw
 | `Hub::preview` | A server of an agent on this device, through the [viewer](../viewer/README.md) |
 | `Hub::page_data` | What the page of an artifact saves, and whether the user lets it. See the [guide](../hub/GUIDE.md#pages-that-save-something) |
 | `Hub::localhost` | [Ports of a workspace at `localhost`](../viewer/README.md#the-same-ports-as-in-the-workspace) of this device, at home or through the relay |
+| `Hub::edit`, `unsent_edits`, `forget_edit` | Connects the editor of an artifact, and keeps what it couldn't send. See [below](#editing-artifacts) |
 | `Sdk::sign_in` | For a relay that asks who the user is |
 | `Sdk::network_changed`, `set_active` | What only the system can tell the app. Call both |
 | `Keys` | The app's part: one secret in the system's keychain |
@@ -39,6 +40,16 @@ cargo run -p huxflux-sdk --example follow -- 'huxflux://pair?…' slow
 | `Refused` | The hub said no, such as for something that is gone. What you have stays |
 
 Only the transcript of a chat is kept up to date from events alone. Everything else is asked for again after an event with one of its `topics`, 100 ms later, so that many events cause one request.
+
+## Editing artifacts
+
+The app shows [artifact-editor](../../packages/artifact-editor/README.md) in a web view. `Hub::edit` connects it with the hub, at home or through the relay:
+
+1. Give `hear` every message of the editor. It takes what is for the hub, and ignores the rest.
+2. Ask `next` again and again, and give the editor what comes, as it is.
+3. Keep the `Editing` as long as the editor is open. Dropping it makes the user leave the document.
+
+**What the user writes isn't lost.** When something waits for longer than half a second, the SDK saves it encrypted on this device. It is sent as soon as the hub can be reached, without the editor too, and after a restart of the app. `unsent_edits` lists what still waits. An edit with a `problem` can't be sent any more, such as when the artifact was deleted. Show its `words` to the user, then call `forget_edit`. Without that, it is forgotten after 30 days.
 
 ## What it promises
 
@@ -76,6 +87,7 @@ Only the transcript of a chat is kept up to date from events alone. Everything e
 | `closed` | The hub or the app was closed |
 | `not_protected`, `invalid_address`, `invalid_request`, `invalid_hash` | A mistake in what the user or the app gave |
 | `not_followable`, `unclear_answer`, `too_large` | The answer is something else than expected |
+| `document_began_again` | What was written offline belongs to a document that the hub no longer has |
 | `unreadable` | A notification for another app |
 | `no_web_push`, `push_unavailable`, `no_relay` | Something isn't set up |
 | `localhost_off` | It has ended. Why is in the last state |

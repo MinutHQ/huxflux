@@ -113,7 +113,7 @@ export class Pane {
     this.carry(report)
   }
 
-  private say(text: string): void {
+  say(text: string): void {
     this.notice.textContent = text
     this.notice.hidden = false
   }

@@ -3,6 +3,8 @@
 mod sdk_connection;
 mod sdk_contents;
 mod sdk_copies;
+mod sdk_drafts;
+mod sdk_editing;
 mod sdk_events;
 mod sdk_files;
 mod sdk_following;
@@ -25,6 +27,8 @@ mod sdk_work;
 
 pub use huxflux_viewer::{Chosen, LocalPort, LocalhostState, LocalhostStatus, PortState};
 pub use sdk_contents::{MoreText, Update};
+pub use sdk_drafts::UnsentEdit;
+pub use sdk_editing::Editing;
 pub use sdk_files::Transfer;
 pub use sdk_hub::{Following, Hub, Preview};
 pub use sdk_keys::Keys;

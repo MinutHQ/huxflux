@@ -20,6 +20,7 @@ use url::Url;
 use crate::{
     sdk_connection::Connection,
     sdk_copies::Sealed,
+    sdk_drafts::Drafts,
     sdk_hub::{Core, save_all},
     sdk_keys::{AtRelay, PushKeys, SavedHub, Secrets, Vault, decode, encode, random},
     sdk_outbox::Outbox,
@@ -116,12 +117,15 @@ impl Inner {
         let connection = Arc::new(Connection::new(Arc::clone(&ways), self.active.clone(), self.timing));
         let commands = Sealed::new(place.join("commands"), &key)?;
         let outbox = Outbox::open(commands, Arc::clone(&ways), self.work.clone(), self.timing).await;
-        let tasks = self.tasks(id, &connection, &copies);
-        let core =
-            Core { id: id.to_owned(), ways, connection, outbox, copies, state, tasks: Mutex::new(tasks) };
+        let edits = Sealed::new(place.join("edits"), &key)?;
+        let drafts = Drafts::open(edits, Arc::clone(&ways), self.timing).await;
+        let mut tasks = self.tasks(id, &connection, &copies);
+        tasks.push(drafts.start(&self.work));
+        let (id, tasks) = (id.to_owned(), Mutex::new(tasks));
+        let core = Core { id: id.clone(), ways, connection, outbox, drafts, copies, state, tasks };
         let core = Arc::new(core);
         let mut hubs = self.hubs.lock().unwrap_or_else(PoisonError::into_inner);
-        hubs.insert(id.to_owned(), Arc::clone(&core));
+        hubs.insert(id, Arc::clone(&core));
         Ok(core)
     }
 

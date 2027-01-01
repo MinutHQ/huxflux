@@ -13,6 +13,7 @@ export class ArtifactEditor {
   private isClosed = false
   private lastState = ""
   private willTell = false
+  private leaving = new AbortController()
 
   constructor(
     parent: HTMLElement,
@@ -33,6 +34,10 @@ export class ArtifactEditor {
       },
     })
     this.session.tell = () => this.tell()
+    // A phone may end the page right after it is hidden, without a word.
+    const keep = () => this.session.keep()
+    document.addEventListener("visibilitychange", keep, { signal: this.leaving.signal })
+    window.addEventListener("pagehide", keep, { signal: this.leaving.signal })
   }
 
   start(): void {
@@ -121,6 +126,8 @@ export class ArtifactEditor {
   }
 
   end(): void {
+    this.session.keep()
+    this.leaving.abort()
     this.session.end()
     this.view?.end()
     this.box.remove()

@@ -266,10 +266,9 @@ impl Ways {
         way: Way,
         work: impl Future<Output = Result<T, Failure>>,
     ) -> Result<T, Failure> {
-        let mut used = self.used.subscribe();
         let result = tokio::select! {
             result = work => result,
-            _ = used.wait_for(|used| *used != Some(way)) => Err(Failure::NoAnswer(Problem::unavailable("The connection was lost."))),
+            () = self.left(way) => Err(Failure::NoAnswer(Problem::unavailable("The connection was lost."))),
         };
         let is_suspect = match &result {
             Ok(_) => false,

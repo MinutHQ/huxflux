@@ -17,7 +17,9 @@ editor.start()
 boldButton.onclick = () => editor.do({ type: "do", action: { name: "bold" } })
 ```
 
-`HubConnection` is for web pages. With `fetch`, it can also go through [relay-client](../relay-client/README.md). An app carries the messages itself, with the connection that it has anyway.
+`HubConnection` is for web pages. With `fetch`, it can also go through [relay-client](../relay-client/README.md). With `storage: localStorage`, it keeps what couldn't be sent and sends it when the page is opened again. `lost` then gets the words that can't be sent any more. They aren't encrypted there, so leave it out on a computer that others use.
+
+An app uses `edit` of the [SDK](../../crates/sdk/README.md#editing-artifacts), which does the same.
 
 ## Messages
 
@@ -34,6 +36,7 @@ All of them are JSON, and [messages.ts](./src/messages.ts) describes each field.
 |---|---|
 | `ready` | Once, at the start |
 | `connect`, `send` | Open the stream, or post something to the hub |
+| `keep` | What the hub doesn't have yet. Save it until the next `keep`, because the page can end at any time |
 | `state` | Who is there, whether everything has arrived, whether undo and redo do something |
 | `selection` | Where the user is, and which buttons are on |
 | `follow` | The user wants to open a link. The editor never does by itself |

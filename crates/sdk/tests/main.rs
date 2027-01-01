@@ -10,6 +10,7 @@
 
 mod commands;
 mod copies;
+mod editing;
 mod files;
 mod following;
 mod page;

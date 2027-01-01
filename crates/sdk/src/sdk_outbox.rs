@@ -2,7 +2,7 @@
 
 use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 use hyper::{Method, StatusCode, header::HeaderName};
@@ -17,7 +17,7 @@ use crate::{
     sdk_copies::Sealed,
     sdk_keys::{encode, random},
     sdk_problem::{Failure, Problem, Result},
-    sdk_timing::Timing,
+    sdk_timing::{Timing, now_ms},
     sdk_ways::{Ask, Ways},
     sdk_work::Work,
 };
@@ -73,11 +73,6 @@ pub(crate) struct Outbox {
     ways: Arc<Ways>,
     work: Work,
     timing: Timing,
-}
-
-fn now_ms() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-    i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
 }
 
 fn in_ms(time: Duration) -> i64 {

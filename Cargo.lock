@@ -1598,6 +1598,7 @@ dependencies = [
  "huxflux-testkit",
  "huxflux-tunnel",
  "jiff",
+ "loro",
  "reqwest",
  "serde",
  "serde_json",

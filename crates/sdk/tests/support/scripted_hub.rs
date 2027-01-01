@@ -19,6 +19,8 @@ use futures_util::stream;
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::watch};
 
+use super::scripted_editing::Document;
+
 /// Answers as a hub does, but does what the test says. Its events are numbered from 1.
 #[derive(Clone)]
 pub(crate) struct ScriptedHub {
@@ -26,8 +28,8 @@ pub(crate) struct ScriptedHub {
     hub: Arc<Hub>,
 }
 
-struct Hub {
-    now: Mutex<Now>,
+pub(super) struct Hub {
+    pub(super) now: Mutex<Now>,
     newest: watch::Sender<usize>,
 }
 
@@ -56,9 +58,10 @@ pub(crate) struct Now {
     pub(crate) stuck: Option<String>,
     pub(crate) uploaded: Vec<u8>,
     pub(crate) file: Vec<u8>,
+    pub(crate) document: Document,
 }
 
-fn refused(status: u16, code: &str) -> Response {
+pub(super) fn refused(status: u16, code: &str) -> Response {
     let status = StatusCode::from_u16(status).unwrap();
     (status, Json(json!({ "error": { "code": code, "message": "no" } }))).into_response()
 }
@@ -78,6 +81,7 @@ impl ScriptedHub {
             .route("/v1/do/{*what}", post(command))
             // Says what the page asked.
             .route("/v1/artifacts/a/data", post(async |asked: String| format!("{{\"result\":{asked}}}")))
+            .merge(super::scripted_editing::routes())
             .layer(from_fn_with_state(Arc::clone(&hub), count))
             .with_state(Arc::clone(&hub));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -146,7 +150,7 @@ impl ScriptedHub {
 }
 
 async fn count(State(hub): State<Arc<Hub>>, request: Request, next: Next) -> Response {
-    let is_stream = request.uri().path() == "/v1/events";
+    let is_stream = ["/v1/events", "/v1/artifacts/a/editing"].contains(&request.uri().path());
     let refusal = {
         let mut now = hub.now.lock().unwrap();
         *now.asked.entry(request.uri().path().to_owned()).or_default() += 1;

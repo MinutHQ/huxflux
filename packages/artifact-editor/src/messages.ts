@@ -67,6 +67,16 @@ export interface TextSelection {
   link: string | null
 }
 
+/** What the user wrote and the hub doesn't have. Keep it on the device, so that it isn't lost with the editor. */
+export interface Unsent {
+  /** With these three, it can be sent without an editor: open the stream as this editor, and post it to `changes`. */
+  document: string
+  editor: string
+  changes: string
+  /** The new words, to show to the user if it can't be sent any more. */
+  words: string
+}
+
 /** From the editor to the app. */
 export type Report =
   /** Once, at the start. */
@@ -86,10 +96,13 @@ export type Report =
       version: number
       people: Array<{ editor: string; name: string; device: string; color: string }>
     }
+  /** Replace what you kept before for this editor, or forget it with `null`. */
+  | { type: "keep"; unsent: Unsent | null }
   | { type: "selection"; selection: TextSelection }
   /** The user wants to open this. The editor never does by itself. */
   | { type: "follow"; url: string }
   /** Editing is over, until the app connects again. Say why. */
   | { type: "closed"; code: string; message: string }
-  /** The document began again while this editor was away, and these words of the user didn't fit in. Offer them. */
+  /** The document began again while this editor was away, and these words of the user didn't fit in. Offer them,
+   * and forget what you kept. */
   | { type: "kept"; text: string }

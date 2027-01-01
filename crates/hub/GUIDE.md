@@ -257,10 +257,14 @@ It prints an address. Open it in two windows.
 |---|---|
 | `connect` | Opens the stream `GET /v1/artifacts/{id}/editing` with the `query` of the message. Passes on each event: `open` as `{"type": "open", "data": …}`, and `news` the same way. When the stream ends or nothing comes for 40 seconds, `{"type": "offline"}`, with the `code` if the hub refused it |
 | `send` | Posts `body` to `/v1/artifacts/{id}/editing/{to}`. Answers with `{"type": "answer", "id": …}`, and the `code` of an error |
-| `state`, `selection` | Shows who is there, whether everything has arrived, and which buttons are on |
+| `keep` | Saves `unsent` on the device, or forgets it if it is `null` |
+| `state`, `selection` | Shows who is there, whether everything has arrived (`unsent`), and which buttons are on |
+
+**With the SDK, the first three are two calls:** `hub.edit(id)` gives an object. Pass every message of the editor to `hear`, and everything from `next` to the editor. It also connects again, through the relay too.
 
 - **Don't look into `changes` and `cursor`.** They belong to the editor.
 - **Editing goes on without a connection.** The editor asks for a new one by itself.
+- **What was kept is sent without the editor,** after a restart too. Open the stream with the `document` and `editor` of `unsent`, and nothing else. If the `open` event names the same two, post `document`, `editor` and `changes` to `/v1/artifacts/{id}/editing/changes`. If not, or if the hub refuses it, offer the user the `words`. Do it before the next editor connects. Sending the same twice does no harm.
 - **The hub saves a version** a minute after the last change, or when the last person leaves.
 
 ## Show errors
@@ -328,4 +332,4 @@ Any other message gets a short answer.
 
 ## What the SDK does
 
-The [SDK](../sdk/README.md) takes over pairing and keys, the encryption, following events with reconnecting and `reset`, a local copy of the data, sending each command once, and files that go on. It gives you the JSON that this page describes. What you show, and how, stays yours.
+The [SDK](../sdk/README.md) takes over pairing and keys, the encryption, following events with reconnecting and `reset`, a local copy of the data, sending each command once, editing artifacts, and files that go on. It gives you the JSON that this page describes. What you show, and how, stays yours.

@@ -11,6 +11,7 @@
 
 mod apps;
 mod description;
+mod editing;
 mod guide;
 mod program;
 mod recording;

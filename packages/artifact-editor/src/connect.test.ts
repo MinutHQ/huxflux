@@ -50,3 +50,51 @@ test("the editor hears why the hub refused", async () => {
   expect((await hears(gone, send))[0]).toEqual([{ type: "answer", id: 3, code: "no_connection" }])
   expect((await hears(() => new Response("<html>", { status: 502 }), open))[0]).toEqual([{ type: "offline", code: "no_connection" }])
 })
+
+test("what was kept is sent before the editor begins, and forgotten", async () => {
+  const unsent = { document: "doc", editor: "7", changes: "{}", words: "Late words" }
+  const all = new Map<string, string>()
+  const storage = {
+    getItem: (name: string) => all.get(name) ?? null,
+    setItem: (name: string, value: string) => void all.set(name, value),
+    removeItem: (name: string) => void all.delete(name),
+  }
+  const keep = (connection: HubConnection) => connection.hear({ type: "keep", unsent })
+  const connect = (connection: HubConnection) => connection.hear({ type: "connect", query: {} })
+  let document = "doc"
+  let posted: Response = refusal(503, "internal")
+  const asked: string[] = []
+  const lost: string[] = []
+  const ask = async (url: RequestInfo | URL, init?: RequestInit) => {
+    asked.push(`${init?.method ?? "GET"} ${String(url)}`)
+    if (init?.method === "POST") return posted.clone()
+    return new Response(`event: open\ndata: {"document":"${document}","editor":"7"}\n\n`)
+  }
+  const visit = async (act: (connection: HubConnection) => void) => {
+    const heard: Command[] = []
+    const editor = { do: (command: Command) => void heard.push(command) } as unknown as ArtifactEditor
+    const connection = new HubConnection({ url: "/editing", fetch: ask, storage, lost: (words) => lost.push(words) }, () => editor)
+    act(connection)
+    await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("offline"))
+    connection.end()
+    return asked.splice(0)
+  }
+  // Its own editor still has it.
+  expect(await visit((connection) => (keep(connection), connect(connection)))).toEqual(["GET /editing?"])
+  const again = ["GET /editing?document=doc&editor=7", "POST /editing/changes", "GET /editing?"]
+  expect(await visit(connect)).toEqual(again)
+  for (const answer of [refusal(401, "unauthorized"), refusal(429, "too_fast")]) {
+    posted = answer
+    expect(await visit(connect)).toEqual(again)
+  }
+  expect(all.size).toBe(1)
+  posted = new Response(null, { status: 204 })
+  expect(await visit(connect)).toEqual(again)
+  expect(await visit(connect)).toEqual(["GET /editing?"])
+  expect([all.size, lost]).toEqual([0, []])
+
+  await visit((connection) => (keep(connection), connect(connection)))
+  document = "another"
+  expect(await visit(connect)).toEqual(["GET /editing?document=doc&editor=7", "GET /editing?"])
+  expect([all.size, lost]).toEqual([0, ["Late words"]])
+})

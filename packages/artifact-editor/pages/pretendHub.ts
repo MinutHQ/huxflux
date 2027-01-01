@@ -1,7 +1,7 @@
 import { LoroDoc, VersionVector, type JsonSchema, type PeerID } from "loro-crdt"
 
 import { fromBase64, toBase64 } from "../src/base64"
-import type { Command, News, Person, Report } from "../src"
+import type { Command, News, Person, Report, Unsent } from "../src"
 import type { Addition } from "./trip"
 
 interface Place {
@@ -59,6 +59,11 @@ export class PretendHub {
       else this.point(place.person, sent.cursor ?? null)
       place.hear({ type: "answer", id })
     })
+  }
+
+  /** What an app kept, from an editor that is gone. */
+  receiveKept({ changes }: Unsent): void {
+    this.change(() => void this.doc.importJsonUpdates(JSON.parse(changes) as JsonSchema))
   }
 
   private point(person: Person, cursor: string | null): void {

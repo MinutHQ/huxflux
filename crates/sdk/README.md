@@ -1,6 +1,6 @@
 # sdk
 
-What every app needs to talk to a hub: the Mac, iOS and Android apps through Swift and Kotlin, the Linux app directly. It has no screens and no types made for one. The [API](../hub/GUIDE.md) is complete without it.
+What every app needs to talk to a hub: the Mac, iOS and Android apps [through Swift and Kotlin](../bindings/README.md), the Linux app directly. It has no screens and no types made for one. The [API](../hub/GUIDE.md) is complete without it.
 
 | Item | What it does |
 |---|---|

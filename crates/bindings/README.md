@@ -1,0 +1,39 @@
+# bindings
+
+The [SDK](../sdk/README.md) for Swift and Kotlin. [UniFFI](https://github.com/mozilla/uniffi-rs) writes their code from the Rust code here, which only changes types. What everything does and the rules for apps are in the SDK's README. The Linux app uses the SDK directly.
+
+| In the SDK | Here |
+|---|---|
+| `Sdk::open` | `openSdk` |
+| `next_state` | `hub.states()`, and then `next()` again and again. The first one is the state now |
+| `Problem` | The error `HubProblem.Failed` with `code` and `text` |
+| `Keys` | `KeyStore`, which the app writes. What it throws becomes `keys_unavailable` |
+| Dropping a value | Swift does it by itself. In Kotlin, call `close()` on everything that you got |
+
+Waiting is `async` in Swift and `suspend` in Kotlin. A cancelled task in Kotlin stops waiting at once. In Swift it waits until the next value, so drop what it waits for.
+
+## Swift
+
+Needs a Mac with Xcode. The package is then in `target/bindings/swift/Huxflux`, for Macs with Apple's processors, iOS devices and the simulator:
+
+```sh
+crates/bindings/swift/package.sh
+crates/bindings/swift/check.sh
+```
+
+`check.sh` runs [Check.swift](swift/Sources/HuxfluxCheck/Check.swift) with the example hub.
+
+## Kotlin
+
+```sh
+KOTLINC=…/kotlinc/bin/kotlinc JNA=…/jna.jar crates/bindings/kotlin/check.sh
+```
+
+This makes the code in `target/bindings/kotlin` and runs [Check.kt](kotlin/Check.kt) with the example hub. An Android app needs JNA 5.17 as `.aar`, `kotlinx-coroutines`, and the library for each processor, built with Android's NDK.
+
+## What has been tried
+
+| | |
+|---|---|
+| Kotlin on Linux with Java | Everything in `Check.kt`, in CI |
+| Android | Nothing. It has not been built for it either |

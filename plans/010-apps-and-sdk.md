@@ -1,6 +1,6 @@
 # Apps and the hub SDK
 
-The apps are native and are built on the redesign branch. The server and the SDK are built here, at the same time. The [SDK](../crates/sdk/README.md) is built in Rust. Its Swift and Kotlin versions are next.
+The apps are native and are built on the redesign branch. The server and the SDK are built here, at the same time. The [SDK](../crates/sdk/README.md) is built in Rust. [Its Kotlin version](../crates/bindings/README.md) works on Linux with Java, and the Swift version is written.
 
 ## Decided
 

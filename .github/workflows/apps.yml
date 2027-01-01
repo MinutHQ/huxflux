@@ -1,0 +1,92 @@
+# What other systems and languages need. It runs only for changes of the code that they use, or when started by hand.
+name: Apps
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [beta, main]
+    paths:
+      - ".github/workflows/apps.yml"
+      - "crates/**"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  # `paths` looks at everything in a pull request. This looks at what is new since the last push.
+  changes:
+    name: Look at the changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      related: ${{ steps.look.outputs.related }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Look
+        id: look
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          related=true
+          if [ -n "$BEFORE" ] && git fetch --quiet --depth=1 origin "$BEFORE" "$AFTER"; then
+            used='sdk|bindings|viewer|tunnel|example'
+            git diff --name-only "$BEFORE" "$AFTER" > "$RUNNER_TEMP/changed"
+            grep -E "^(crates/($used)/|\.github/workflows/apps\.yml|Cargo\.lock|rust-toolchain\.toml)" \
+              "$RUNNER_TEMP/changed" || related=false
+          fi
+          echo "related=$related" >> "$GITHUB_OUTPUT"
+
+  kotlin:
+    name: Kotlin
+    needs: changes
+    if: needs.changes.outputs.related == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: apps-kotlin-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: "false"
+      RUSTFLAGS: -D warnings
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Kept once for each set of dependencies, so that it leaves room for the other jobs.
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: kotlin-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: kotlin-${{ runner.os }}-
+
+      # Installs the version pinned in rust-toolchain.toml.
+      - name: Setup Rust
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Setup Kotlin
+        env:
+          KOTLIN_VERSION: 2.2.20
+          KOTLIN_SHA256: 81f0264c9073b5cbbdb3ff8418cf2c5dac076879fc156fa1a6462f5a5acc4420
+          JNA_VERSION: 5.17.0
+          JNA_SHA256: b3a9408e7c51e08ef0e3bfcc08f443f6ec0f6191ba8cd7c18d53d2b22e5bdbc0
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/kotlin.zip" "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
+          echo "$KOTLIN_SHA256  $RUNNER_TEMP/kotlin.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/jna.jar" "https://repo1.maven.org/maven2/net/java/dev/jna/jna/${JNA_VERSION}/jna-${JNA_VERSION}.jar"
+          echo "$JNA_SHA256  $RUNNER_TEMP/jna.jar" | sha256sum --check
+
+      - name: Test with the example hub
+        run: |
+          export KOTLINC="$RUNNER_TEMP/kotlinc/bin/kotlinc" JNA="$RUNNER_TEMP/jna.jar"
+          crates/bindings/kotlin/check.sh

@@ -366,8 +366,8 @@ async fn no_link_starts_the_mail_program() {
             world.parts(&format!("click {}", world.number("Mail").await)).await.ok();
         }
         sleep(Duration::from_secs(1)).await;
-        let tabs = world.say("tabs").await;
-        assert!(tabs.contains("https://mail.invalid/"), "{path}: {tabs}");
+        let page = world.say("look").await;
+        assert!(page.contains("is blocked"), "{path}: {page}");
     }
     assert_eq!(running(MAIL).await, before);
 }

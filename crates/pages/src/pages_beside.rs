@@ -80,6 +80,9 @@ pub(crate) struct Beside {
     running: Option<(Child, TempDir, Outlet)>,
 }
 
+/// What can be shown. Everything else is closed.
+const WEB: [&str; 5] = ["about:*", "blob:*", "data:*", "http://*", "https://*"];
+
 /// What a page could otherwise ask the user for. 2 is no.
 fn preferences() -> Value {
     let closed = [
@@ -100,11 +103,7 @@ fn preferences() -> Value {
         "window_placement",
     ];
     let closed: serde_json::Map<_, _> = closed.iter().map(|name| ((*name).into(), json!(2))).collect();
-    // Chrome starts the mail program without asking. With a page of its own for that, it goes there instead.
-    let other = ["mailto", "news"]
-        .map(|kind| json!({ "protocol": kind, "url": "https://mail.invalid/?%s", "default": true }));
     json!({
-        "custom_handlers": { "enabled": true, "registered_protocol_handlers": other },
         "dns_over_https": { "mode": "off" },
         "download_restrictions": 3,
         // Or it asks before each page without encryption, and nobody could answer.
@@ -112,6 +111,9 @@ fn preferences() -> Value {
         "https_only_mode_enabled": false,
         "hardware": { "screen_capture_enabled": false },
         "net": { "network_prediction_options": 2 },
+        // Made for companies. It keeps files closed a second time, and no link starts the user's mail program, which
+        // Chrome otherwise does without asking.
+        "policy": { "url_allowlist": WEB, "url_blocklist": ["*"] },
         "printing": { "enabled": false },
         "profile": { "default_content_setting_values": closed },
         "webrtc": { "ip_handling_policy": "disable_non_proxied_udp" },

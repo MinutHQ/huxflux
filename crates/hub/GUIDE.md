@@ -58,7 +58,7 @@ grep -m1 '"question.asked"' < <(ask -N "$HUB/v1/events?after=$SEQ&topics=agent:$
 ```
 
 - **One stream is enough** for the whole app. Without `topics`, it has everything. With `chats`, only these agents come word by word, which saves a phone most of the traffic.
-- **Remember the last `id`.** After a lost connection, ask again with it as `after`. The hub sends what you missed. If nothing comes for 30 seconds, not even an empty comment, the connection is dead.
+- **Remember the last `id`.** After a lost connection, ask again with it as `after`. The hub sends what you missed. An empty comment says that you have everything so far. If nothing comes for 30 seconds, not even that, the connection is dead.
 - **If you loaded several things,** follow from the smallest `seq`, and skip events for data that has a larger one.
 - **After `reset`** the hub can't say what you missed, such as after a week. Load everything again. This event has no `id`.
 - **Ignore events that you don't know.** New ones come with each version. `KnownEvent` in openapi.json lists those of today, and what each has as `data`.

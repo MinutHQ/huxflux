@@ -42,8 +42,8 @@ pub enum HubState {
 /// Something new about followed data. The README of the SDK says how to apply it.
 #[derive(Debug, uniffi::Enum)]
 pub enum Update {
-    Whole { json: String, is_fresh: bool },
-    Changed { ids: Option<Vec<String>>, items: Vec<String>, texts: Vec<MoreText>, is_fresh: bool },
+    Whole { json: String, is_fresh: bool, seq: u64 },
+    Changed { ids: Option<Vec<String>>, items: Vec<String>, texts: Vec<MoreText>, is_fresh: bool, seq: u64 },
     Refused { code: String, text: String },
 }
 
@@ -169,10 +169,10 @@ impl From<sdk::HubState> for HubState {
 impl From<sdk::Update> for Update {
     fn from(update: sdk::Update) -> Self {
         match update {
-            sdk::Update::Whole { json, is_fresh } => Self::Whole { json, is_fresh },
-            sdk::Update::Changed { ids, items, texts, is_fresh } => {
+            sdk::Update::Whole { json, is_fresh, seq } => Self::Whole { json, is_fresh, seq },
+            sdk::Update::Changed { ids, items, texts, is_fresh, seq } => {
                 let texts = texts.into_iter().map(|more| MoreText { id: more.id, text: more.text }).collect();
-                Self::Changed { ids, items, texts, is_fresh }
+                Self::Changed { ids, items, texts, is_fresh, seq }
             }
             sdk::Update::Refused(problem) => Self::Refused { code: problem.code, text: problem.message },
         }

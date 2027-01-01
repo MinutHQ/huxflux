@@ -40,6 +40,8 @@ pub(crate) struct Now {
     /// Newest first.
     pub(crate) entries: Vec<Value>,
     pub(crate) list: Value,
+    /// What the newest stream was asked for.
+    followed: String,
     /// Refuses everything with this.
     pub(crate) refusal: Option<(u16, &'static str)>,
     /// Refuses the list with this.
@@ -144,6 +146,10 @@ impl ScriptedHub {
         self.now().entries.clone()
     }
 
+    pub(crate) fn followed(&self) -> String {
+        self.now().followed.clone()
+    }
+
     pub(crate) fn asked(&self, path: &str) -> usize {
         self.now().asked.get(path).copied().unwrap_or_default()
     }
@@ -154,6 +160,9 @@ async fn count(State(hub): State<Arc<Hub>>, request: Request, next: Next) -> Res
     let refusal = {
         let mut now = hub.now.lock().unwrap();
         *now.asked.entry(request.uri().path().to_owned()).or_default() += 1;
+        if request.uri().path() == "/v1/events" {
+            now.followed = request.uri().query().unwrap_or_default().into();
+        }
         now.refusal
     };
     if let Some((status, code)) = refusal {

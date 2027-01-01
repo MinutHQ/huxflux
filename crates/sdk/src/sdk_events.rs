@@ -38,6 +38,7 @@ pub(crate) struct Reader {
     /// The rest of a line that isn't complete.
     rest: Vec<u8>,
     frame: Frame,
+    is_idle: bool,
 }
 
 impl Frame {
@@ -67,6 +68,11 @@ impl Reader {
         if self.rest.len() + self.frame.data.len() > LARGEST { Err(Garbled) } else { Ok(heard) }
     }
 
+    /// Whether the hub had nothing more to say at some point since the last time. It sends an empty comment then.
+    pub(crate) fn was_idle(&mut self) -> bool {
+        std::mem::take(&mut self.is_idle)
+    }
+
     fn line(&mut self, line: &str) -> Option<Frame> {
         let line = line.strip_suffix('\r').unwrap_or(line);
         if line.is_empty() {
@@ -77,7 +83,8 @@ impl Reader {
         match field {
             "event" => value.clone_into(&mut self.frame.kind),
             "data" => self.frame.data.push_str(value),
-            // `id` is in the data too. A line that starts with a colon only says that the hub is still there.
+            "" => self.is_idle = true,
+            // `id` is in the data too.
             _ => {}
         }
         None
@@ -107,6 +114,7 @@ mod tests {
             let heard: Vec<_> =
                 STREAM.as_bytes().chunks(length).flat_map(|piece| reader.read(piece).unwrap()).collect();
             assert_eq!(seen(&heard), expected, "in pieces of {length}");
+            assert!(reader.was_idle() && !reader.was_idle());
         }
         let windows = STREAM.replace('\n', "\r\n");
         assert_eq!(seen(&Reader::default().read(windows.as_bytes()).unwrap()), expected);

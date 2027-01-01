@@ -26,6 +26,7 @@ use crate::{
     sdk_outbox::{Command, Outbox},
     sdk_problem::{Problem, Result},
     sdk_push::Phone,
+    sdk_request::Request,
     sdk_state::HubState,
     sdk_ways::{Ask, Ways},
     sdk_work::{Threads, Work},
@@ -136,9 +137,19 @@ impl Hub {
 
     /// Asks for `path` and keeps the answer up to date. Without a connection, it begins with the copy on this device.
     ///
-    /// `topics` are those of the events that can change it, such as `agent`. The transcript of a chat needs none.
+    /// `topics` are of the events that can change it, such as `agent` or only `agent.moved`. A chat needs none.
     pub fn follow(&self, path: String, topics: Vec<String>) -> Following {
-        let followed = Arc::new(Followed::new(path, topics, self.sdk.timing));
+        self.start_to_follow(path, topics, false)
+    }
+
+    /// The same, but it goes on after `set_active(false)`. Only for the little that the user should hear of without a
+    /// window, such as `/v1/needs-you`, and where the system lets the app run.
+    pub fn follow_in_background(&self, path: String, topics: Vec<String>) -> Following {
+        self.start_to_follow(path, topics, true)
+    }
+
+    fn start_to_follow(&self, path: String, topics: Vec<String>, in_background: bool) -> Following {
+        let followed = Arc::new(Followed::new(Request::new(path, topics), in_background, self.sdk.timing));
         self.core.connection.follow(&followed);
         let (ways, copies) = (Arc::clone(&self.core.ways), self.core.copies.clone());
         let (kept, outdated) = (Arc::clone(&followed), Arc::downgrade(&followed));

@@ -190,7 +190,8 @@ impl Sdk {
         hubs.values().for_each(|core| core.connection.try_again());
     }
 
-    /// Whether the user sees the app. In the background it follows nothing, but still sends commands and files.
+    /// Whether the user sees the app. In the background it follows only what `follow_in_background`
+    /// began, but still sends commands and files.
     pub fn set_active(&self, is_active: bool) {
         self.inner.active.send_replace(is_active);
         if !is_active {

@@ -10,6 +10,7 @@
 )]
 
 mod apps;
+mod attention;
 mod description;
 mod editing;
 mod guide;

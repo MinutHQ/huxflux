@@ -148,7 +148,11 @@ impl Follower {
             if self.missed.is_empty() && self.is_behind {
                 match self.store.events_after(self.seen, PAGE).await {
                     Ok(Replay::Events(events)) => {
-                        self.is_behind = !events.is_empty();
+                        if events.is_empty() {
+                            self.is_behind = false;
+                            // The client knows then that it has missed nothing.
+                            return Some(Frame::default().comment(""));
+                        }
                         self.missed = events.into();
                     }
                     Ok(Replay::Reset) => {

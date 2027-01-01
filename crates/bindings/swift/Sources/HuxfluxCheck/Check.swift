@@ -46,8 +46,8 @@ func wait(_ following: Following, for text: String) async throws -> Int {
     for updates in 1... {
         var seen = ""
         switch try await following.next() {
-        case .whole(let json, _): seen = json
-        case .changed(_, let items, let more, _):
+        case .whole(let json, _, _): seen = json
+        case .changed(_, let items, let more, _, _):
             for one in more { texts[one.id, default: ""] += one.text }
             seen = items.joined() + texts.values.joined()
         case .refused(_, let text): throw Wrong(what: text)
@@ -76,11 +76,11 @@ struct Chat {
 
     mutating func add(_ update: Update) throws {
         switch update {
-        case .whole(let json, _):
+        case .whole(let json, _, _):
             texts = [:]
             let all = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]]
             all?.forEach { put($0) }
-        case .changed(_, let items, let more, _):
+        case .changed(_, let items, let more, _, _):
             for item in items {
                 try (JSONSerialization.jsonObject(with: Data(item.utf8)) as? [String: Any]).map { put($0) }
             }

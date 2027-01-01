@@ -110,6 +110,11 @@ impl Hub {
         Arc::new(Following(self.0.follow(path, topics)))
     }
 
+    /// The same, but it goes on after `set_active(false)`, such as for `/v1/needs-you` without a window.
+    pub fn follow_in_background(&self, path: String, topics: Vec<String>) -> Arc<Following> {
+        Arc::new(Following(self.0.follow_in_background(path, topics)))
+    }
+
     /// Workspaces whose changed files the app shows now.
     pub fn show(&self, workspaces: Vec<String>) {
         self.0.show(workspaces);

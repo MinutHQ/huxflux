@@ -7,11 +7,13 @@ use serde_json::Value;
 use crate::{sdk_events::Event, sdk_problem::Problem};
 
 /// Something new about followed data. All JSON is as the API describes it, also what this SDK doesn't know.
+///
+/// If it isn't fresh, it can be old: it is the local copy, or nothing new arrives now. `seq` is the last event in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Update {
-    /// Everything, in place of what you have. Not fresh if it comes from the local copy.
-    Whole { json: String, is_fresh: bool },
-    /// Apply these three in this order. All are empty when what you have turned out to be up to date.
+    /// Everything, in place of what you have.
+    Whole { json: String, is_fresh: bool, seq: u64 },
+    /// Apply these three in this order. All are empty if only `is_fresh` or `seq` are new.
     Changed {
         /// The IDs of all items in their order, if an item was added, removed or moved.
         ids: Option<Vec<String>>,
@@ -20,6 +22,7 @@ pub enum Update {
         /// To put at the end of `content.text`.
         texts: Vec<MoreText>,
         is_fresh: bool,
+        seq: u64,
     },
     /// The hub refused the request, such as for something that is gone. What you have stays.
     Refused(Problem),
@@ -45,7 +48,8 @@ pub(crate) struct Pending {
     order: bool,
     items: HashSet<String>,
     texts: BTreeMap<String, String>,
-    fresh: bool,
+    /// How fresh it is, or up to where.
+    state: bool,
     refused: Option<Problem>,
 }
 
@@ -185,9 +189,9 @@ impl Pending {
         self.whole = true;
     }
 
-    /// The app learns that it has the newest state.
-    pub(crate) fn is_fresh_now(&mut self) {
-        self.fresh = true;
+    /// Even if the contents are the same.
+    pub(crate) fn state(&mut self) {
+        self.state = true;
     }
 
     pub(crate) fn refuse(&mut self, problem: Problem) {
@@ -203,18 +207,18 @@ impl Pending {
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        !(self.whole || self.order || self.fresh || self.is_refused())
+        !(self.whole || self.order || self.state || self.is_refused())
             && self.items.is_empty()
             && self.texts.is_empty()
     }
 
     /// What the app should hear now.
-    pub(crate) fn take(&mut self, contents: &Contents, is_fresh: bool) -> Update {
+    pub(crate) fn take(&mut self, contents: &Contents, is_fresh: bool, seq: u64) -> Update {
         let Self { whole, order, items, texts, .. } = std::mem::take(self);
         let all = contents.items();
         // Then it isn't worth it to say what has changed.
         if whole || (!all.is_empty() && items.len() == all.len() && order) {
-            return Update::Whole { json: contents.to_json(), is_fresh };
+            return Update::Whole { json: contents.to_json(), is_fresh, seq };
         }
         let has = |id: &str| all.iter().any(|(known, _)| known == id);
         Update::Changed {
@@ -230,6 +234,7 @@ impl Pending {
                 .map(|(id, text)| MoreText { id, text })
                 .collect(),
             is_fresh,
+            seq,
         }
     }
 }
@@ -252,7 +257,7 @@ mod tests {
         for id in ["one", "two"] {
             chat.hear(&event("entry.added", entry(id)), &mut pending);
         }
-        pending.take(&chat, true);
+        pending.take(&chat, true, 2);
         let more = || event("entry.text", json!({ "id": "one", "text": "b" }));
         chat.hear(&more(), &mut pending);
         chat.hear(&event("entry.changed", json!({ "id": "one", "content": { "text": "ab" } })), &mut pending);
@@ -262,8 +267,9 @@ mod tests {
             items: vec![json!({ "id": "one", "content": { "text": "abb" } }).to_string()],
             texts: Vec::new(),
             is_fresh: true,
+            seq: 5,
         };
-        assert_eq!(pending.take(&chat, true), expected);
+        assert_eq!(pending.take(&chat, true, 5), expected);
         assert!(pending.is_empty());
     }
 
@@ -275,8 +281,8 @@ mod tests {
             contents.replace(data.clone(), &mut pending);
             assert!(pending.is_empty());
             contents.replace(json!([[]]), &mut pending);
-            let whole = Update::Whole { json: "[[]]".into(), is_fresh: false };
-            assert_eq!(pending.take(&contents, false), whole, "{data}");
+            let whole = Update::Whole { json: "[[]]".into(), is_fresh: false, seq: 0 };
+            assert_eq!(pending.take(&contents, false, 0), whole, "{data}");
         }
     }
 }

@@ -127,17 +127,19 @@ impl Connection {
             self.ways.open(way);
             learned(greeting);
             let begun = Instant::now();
-            let ended = self.hear_all(&mut from).await;
+            let mut ended = self.hear_all(&mut from).await;
             last = Some(from);
+            if matches!(ended, Ended::Paused) {
+                self.followed().iter().filter(|one| !one.is_followed(false)).for_each(|one| one.uncover());
+                let Some(other) = self.rest(from).await else { continue };
+                ended = other;
+            }
+            self.followed().iter().for_each(|followed| followed.uncover());
             if begun.elapsed() >= WORKS_AFTER {
                 failures = 0;
             }
             let problem = match ended {
-                Ended::Paused => match self.rest().await {
-                    None => continue,
-                    problem => problem,
-                },
-                Ended::Missed => {
+                Ended::Missed | Ended::Paused => {
                     last = None;
                     None
                 }
@@ -155,14 +157,40 @@ impl Connection {
     }
 
     /// Commands and files still need a way while nobody looks at the app. `None` when somebody does again.
-    async fn rest(&self) -> Option<Problem> {
+    async fn rest(&self, from: Last) -> Option<Ended> {
         let mut active = self.active.subscribe();
         let active = async { drop(active.wait_for(|active| *active).await) };
         tokio::select! {
             () = active => None,
-            () = self.again.notified() => Some(Problem::unavailable("The network has changed.")),
-            () = self.ways.broken() => Some(Problem::unavailable("The connection was lost.")),
+            () = self.again.notified() => Some(broken("The network has changed.")),
+            () = self.ways.broken() => Some(broken("The connection was lost.")),
+            ended = self.hear_in_background(from) => Some(ended),
         }
+    }
+
+    /// The rest goes on from where it was, so this keeps its own place.
+    async fn hear_in_background(&self, mut from: Last) -> Ended {
+        loop {
+            let followed = self.followed_now(false);
+            if followed.is_empty() {
+                self.asked.notified().await;
+                continue;
+            }
+            for followed in &followed {
+                followed.cover();
+            }
+            let wanted = self.wanted(false);
+            tokio::select! {
+                ended = self.pass_on(&mut from, &wanted) => return ended,
+                () = self.changed_from(&wanted, false) => {}
+            }
+        }
+    }
+
+    fn followed_now(&self, is_active: bool) -> Vec<Arc<Followed>> {
+        let mut all = self.followed();
+        all.retain(|one| one.is_followed(is_active));
+        all
     }
 
     fn outdate(&self) {
@@ -204,40 +232,50 @@ impl Connection {
         }
     }
 
-    /// Everything but what agents write comes from all of them, because it is little and most of it matters.
-    fn wanted(&self) -> String {
-        let chats: BTreeSet<_> =
-            self.followed().iter().filter_map(|one| Some(one.chat()?.replace("agent:", ""))).collect();
-        let shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
+    /// Everything but what agents write comes from all of them, because it is little and most of it matters. In the
+    /// background, most of it doesn't.
+    fn wanted(&self, is_active: bool) -> String {
+        let followed = self.followed_now(is_active);
+        let chats: BTreeSet<_> = followed
+            .iter()
+            .filter_map(|one| Some(one.request.chat.as_ref()?.replace("agent:", "")))
+            .collect();
         let list = |all: &BTreeSet<String>| all.iter().map(String::as_str).collect::<Vec<_>>().join(",");
+        if !is_active {
+            let topics: BTreeSet<_> = followed.iter().flat_map(|one| one.request.topics().cloned()).collect();
+            // The hub knows only topics, and not the kinds of events.
+            let can_say = !topics.is_empty() && topics.iter().all(|topic| !topic.contains('.'));
+            let topics = if can_say { format!("&topics={}", list(&topics)) } else { String::new() };
+            return format!("&chats={}{topics}", list(&chats));
+        }
+        let shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
         let show = if shown.is_empty() { String::new() } else { format!("&show={}", list(&shown)) };
         format!("&chats={}{show}", list(&chats))
     }
 
     /// Returns `None` if something else has to be followed now.
     async fn hear(&self, last: &mut Last) -> Option<Ended> {
-        let wanted = self.wanted();
+        let wanted = self.wanted(true);
         // What is loaded from now on is at least as new as `last`, so nothing falls in between.
         self.followed().iter().for_each(|followed| followed.cover());
         let mut active = self.active.subscribe();
         let paused = async { drop(active.wait_for(|active| !*active).await) };
-        let broken = |why| Some(Ended::Lost(Failure::NoAnswer(Problem::unavailable(why))));
         tokio::select! {
             ended = self.pass_on(last, &wanted) => Some(ended),
             () = paused => Some(Ended::Paused),
-            () = self.again.notified() => broken("The network has changed."),
-            () = self.ways.broken() => broken("The connection was lost."),
-            () = self.changed_from(&wanted) => None,
+            () = self.again.notified() => Some(broken("The network has changed.")),
+            () = self.ways.broken() => Some(broken("The connection was lost.")),
+            () = self.changed_from(&wanted, true) => None,
         }
     }
 
-    async fn changed_from(&self, wanted: &str) {
+    async fn changed_from(&self, wanted: &str, is_active: bool) {
         loop {
             self.asked.notified().await;
-            if self.wanted() != wanted {
+            if self.wanted(is_active) != wanted {
                 return;
             }
-            self.followed().iter().for_each(|followed| followed.cover());
+            self.followed_now(is_active).iter().for_each(|followed| followed.cover());
         }
     }
 
@@ -252,7 +290,7 @@ impl Connection {
             let piece = match next_piece(&mut stream, self.timing.silence).await {
                 Ok(Some(piece)) => piece,
                 Ok(None) => {
-                    return Ended::Lost(Failure::NoAnswer(Problem::unavailable("It ended the connection.")));
+                    return broken("It ended the connection.");
                 }
                 Err(failure) => return Ended::Lost(failure),
             };
@@ -268,7 +306,16 @@ impl Connection {
                 }
                 last.seq = last.seq.max(event.seq);
             }
+            if reader.was_idle() {
+                for followed in &followed {
+                    followed.catch_up();
+                }
+            }
             last.at = (Instant::now(), SystemTime::now());
         }
     }
+}
+
+fn broken(why: &str) -> Ended {
+    Ended::Lost(Failure::NoAnswer(Problem::unavailable(why)))
 }

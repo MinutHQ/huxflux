@@ -13,6 +13,7 @@ mod copies;
 mod editing;
 mod files;
 mod following;
+mod freshness;
 mod page;
 mod states;
 mod support;

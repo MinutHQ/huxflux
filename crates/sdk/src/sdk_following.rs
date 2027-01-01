@@ -5,8 +5,6 @@ use std::{
     time::Duration,
 };
 
-use serde::Deserialize;
-use serde_json::Value;
 use tokio::{
     sync::{Mutex as Turn, Notify},
     time::{Instant, sleep, sleep_until},
@@ -17,22 +15,20 @@ use crate::{
     sdk_copies::Sealed,
     sdk_events::Event,
     sdk_problem::{Failure, Problem, Result},
+    sdk_request::{PAGE, Request, Snapshot, ask, position},
     sdk_timing::Timing,
-    sdk_ways::{Ask, Ways},
+    sdk_ways::Ways,
 };
 
-/// How many entries of a chat are loaded at once.
-const PAGE: usize = 50;
 /// A chat that grows by more than this is loaded again from its end, so it can't fill the memory.
 const MOST_NEW: usize = 1000;
 /// Events that wait for an answer on its way. With more, it is loaded again.
 const MOST_WAITING: usize = 2000;
 
 pub(crate) struct Followed {
-    path: String,
-    topics: Vec<String>,
-    /// The topic of the agent, if this is its transcript.
-    chat: Option<String>,
+    pub(crate) request: Request,
+    /// Goes on while nobody sees the app.
+    in_background: bool,
     now: Mutex<Now>,
     /// Something for the app.
     news: Notify,
@@ -53,6 +49,8 @@ struct Now {
     is_covered: bool,
     is_outdated: bool,
     is_fresh: bool,
+    /// Only events are missing. After them, it is fresh again.
+    was_fresh: bool,
     is_loading: bool,
     /// What came while it was being loaded.
     waiting: Vec<Event>,
@@ -67,25 +65,21 @@ struct Now {
     is_unsaved: bool,
 }
 
-#[derive(Deserialize)]
-struct Snapshot {
-    seq: u64,
-    data: Value,
-}
-
-fn chat_of(path: &str) -> Option<String> {
-    let id = path.strip_prefix("/v1/agents/")?.strip_suffix("/transcript")?;
-    (!id.contains('/')).then(|| format!("agent:{id}"))
+impl Now {
+    fn becomes_fresh(&mut self, is_fresh: bool) {
+        if self.is_fresh != is_fresh {
+            self.is_fresh = is_fresh;
+            self.pending.state();
+        }
+    }
 }
 
 impl Followed {
-    pub(crate) fn new(path: String, topics: Vec<String>, timing: Timing) -> Self {
-        let chat = chat_of(&path);
+    pub(crate) fn new(request: Request, in_background: bool, timing: Timing) -> Self {
         let now = Now { is_outdated: true, wanted: PAGE, ..Now::default() };
         Self {
-            path,
-            topics,
-            chat,
+            request,
+            in_background,
             now: Mutex::new(now),
             news: Notify::new(),
             load: Notify::new(),
@@ -94,8 +88,8 @@ impl Followed {
         }
     }
 
-    pub(crate) fn chat(&self) -> Option<&str> {
-        self.chat.as_deref()
+    pub(crate) fn is_followed(&self, is_active: bool) -> bool {
+        is_active || self.in_background
     }
 
     /// A panic in the middle leaves something that the next load puts right.
@@ -112,26 +106,40 @@ impl Followed {
     /// Something may have been missed.
     pub(crate) fn outdate(&self) {
         let mut now = self.now();
-        (now.is_outdated, now.is_fresh) = (true, false);
+        now.is_outdated = true;
+        now.becomes_fresh(false);
         drop(now);
         self.load.notify_one();
+        self.news.notify_one();
+    }
+
+    /// No events come from now on.
+    pub(crate) fn uncover(&self) {
+        let mut now = self.now();
+        now.is_covered = false;
+        now.was_fresh |= now.is_fresh;
+        now.becomes_fresh(false);
+        drop(now);
+        self.news.notify_one();
+    }
+
+    /// Everything that was missed has arrived.
+    pub(crate) fn catch_up(&self) {
+        let mut now = self.now();
+        if now.is_covered && now.was_fresh && !now.is_outdated && !now.is_loading {
+            now.was_fresh = false;
+            now.becomes_fresh(true);
+            self.news.notify_one();
+        }
     }
 
     pub(crate) fn hear(&self, event: &Event) {
-        let is_entry = event.kind.starts_with("entry.");
-        let about = event.topic.split(':').next().unwrap_or_default();
-        let matters = match &self.chat {
-            Some(chat) => {
-                event.topic == *chat
-                    && (is_entry || ["agent.moved", "agent.version_changed"].contains(&&*event.kind))
-            }
-            None => !is_entry && self.topics.iter().any(|topic| *topic == event.topic || topic == about),
-        };
         let mut now = self.now();
-        if !matters || (event.seq <= now.seq && !now.is_outdated) {
+        if !self.request.is_changed_by(event) || !now.is_covered || (event.seq <= now.seq && !now.is_outdated)
+        {
             return;
         }
-        if !is_entry {
+        if self.request.is_loaded_after(event) {
             now.heard = event.seq;
             if !now.is_loading {
                 now.is_outdated = true;
@@ -150,7 +158,9 @@ impl Followed {
 
     fn apply(&self, now: &mut Now, event: &Event) {
         let Now { contents: Some(contents), pending, .. } = now else { return };
-        let meaning = contents.hear(event, pending);
+        let is_entry = event.kind.starts_with("entry.");
+        let meaning = if is_entry { contents.hear(event, pending) } else { Meaning::Done };
+        pending.state();
         let is_long = contents.items().len() > now.wanted + MOST_NEW;
         (now.seq, now.is_unsaved) = (event.seq, true);
         if meaning == Meaning::Load || is_long {
@@ -205,11 +215,11 @@ impl Followed {
         let _turn = self.turn.lock().await;
         let wanted = {
             let mut now = self.now();
-            (now.is_outdated, now.is_loading) = (false, true);
+            (now.is_outdated, now.is_loading, now.was_fresh) = (false, true, false);
             now.waiting.clear();
             now.wanted
         };
-        let loaded = self.fetch(ways, wanted).await;
+        let loaded = self.request.fetch(ways, wanted).await;
         let mut now = self.now();
         now.is_loading = false;
         let Snapshot { seq, data } = match loaded {
@@ -227,9 +237,13 @@ impl Followed {
             *contents = Some(Contents::new(data));
             pending.everything();
         }
-        if !now.is_fresh {
-            now.is_fresh = true;
-            now.pending.is_fresh_now();
+        if now.is_covered {
+            now.becomes_fresh(true);
+        } else {
+            now.was_fresh = true;
+        }
+        if self.request.chat.is_some() && now.seq != seq {
+            now.pending.state();
         }
         (now.seq, now.is_unsaved) = (seq, true);
         for event in waiting.iter().filter(|event| event.seq > seq) {
@@ -242,40 +256,15 @@ impl Followed {
         Ok(())
     }
 
-    async fn fetch(&self, ways: &Ways, wanted: usize) -> Result<Snapshot, Failure> {
-        if self.chat.is_none() {
-            return ask(ways, self.path.clone()).await;
-        }
-        let Snapshot { seq, data: mut all } = ask(ways, self.page(None)).await?;
-        // As much as the user had before, so that nothing jumps.
-        while let Value::Array(entries) = &mut all
-            && entries.len() < wanted
-            && entries.len().is_multiple_of(PAGE)
-            && let Some(position) = entries.last().and_then(position)
-        {
-            let Value::Array(older) = ask(ways, self.page(Some(position))).await?.data else { break };
-            if older.is_empty() {
-                break;
-            }
-            entries.extend(older);
-        }
-        Ok(Snapshot { seq, data: all })
-    }
-
-    fn page(&self, before: Option<u64>) -> String {
-        let before = before.map(|position| format!("&before={position}")).unwrap_or_default();
-        format!("{}?limit={PAGE}{before}", self.path)
-    }
-
     /// Returns whether there can be even older ones.
     pub(crate) async fn load_older(&self, ways: &Ways) -> Result<bool> {
-        if self.chat.is_none() {
+        if self.request.chat.is_none() {
             return Ok(false);
         }
         let _turn = self.turn.lock().await;
         let last = self.now().contents.as_ref().and_then(|all| position(&all.items().last()?.1));
         let Some(last) = last else { return Ok(false) };
-        let older = ask(ways, self.page(Some(last))).await?.data;
+        let older = ask(ways, self.request.page(Some(last))).await?.data;
         let mut now = self.now();
         let Now { contents: Some(contents), pending, .. } = &mut *now else { return Ok(false) };
         let is_full = older.as_array().is_some_and(|older| older.len() >= PAGE);
@@ -304,10 +293,10 @@ impl Followed {
                 Some(at) => {
                     sleep_until(at.unwrap_or_else(Instant::now)).await;
                     let mut now = self.now();
-                    let is_fresh = now.is_fresh;
+                    let (is_fresh, seq) = (now.is_fresh, now.seq);
                     let Now { contents, pending, ready, given_at, .. } = &mut *now;
                     let refused = pending.take_refused().map(Update::Refused);
-                    *ready = refused.or_else(|| Some(pending.take(contents.as_ref()?, is_fresh)));
+                    *ready = refused.or_else(|| Some(pending.take(contents.as_ref()?, is_fresh, seq)));
                     *given_at = Some(Instant::now());
                 }
             }
@@ -322,7 +311,7 @@ impl Followed {
         if self.now().contents.is_some() {
             return;
         }
-        let Some(copy) = copies.read(self.path.clone()).await else { return };
+        let Some(copy) = copies.read(self.request.path.clone()).await else { return };
         // From an older version of the SDK, perhaps.
         let Ok(Snapshot { seq, data }) = serde_json::from_slice(&copy) else { return };
         let mut now = self.now();
@@ -347,21 +336,8 @@ impl Followed {
             (now.seq, json)
         };
         let text = format!(r#"{{"seq":{},"data":{}}}"#, copy.0, copy.1).into_bytes();
-        if let Err(problem) = copies.write(self.path.clone(), text).await {
+        if let Err(problem) = copies.write(self.request.path.clone(), text).await {
             tracing::warn!("{problem}");
         }
     }
-}
-
-fn position(entry: &Value) -> Option<u64> {
-    entry.get("position")?.as_u64()
-}
-
-async fn ask(ways: &Ways, path: String) -> Result<Snapshot, Failure> {
-    let answer = ways.ask(Ask::get(path)).await?;
-    let Ok(snapshot) = serde_json::from_slice(&answer) else {
-        let problem = Problem::new("not_followable", "This request can't be followed. Ask for it once.");
-        return Err(Failure::Refused(reqwest::StatusCode::OK, problem));
-    };
-    Ok(snapshot)
 }

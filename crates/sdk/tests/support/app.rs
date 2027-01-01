@@ -55,6 +55,7 @@ pub(crate) struct Shown {
     /// If it isn't a list.
     pub(crate) whole: Value,
     pub(crate) is_fresh: bool,
+    pub(crate) seq: u64,
     pub(crate) problems: Vec<String>,
     pub(crate) updates: usize,
 }
@@ -68,12 +69,12 @@ impl Shown {
         self.updates += 1;
         let read = |text: &String| serde_json::from_str::<Value>(text).unwrap();
         match update {
-            Update::Whole { json, is_fresh } => {
+            Update::Whole { json, is_fresh, seq } => {
                 self.whole = read(&json);
                 self.items = self.whole.as_array().cloned().unwrap_or_default();
-                self.is_fresh = is_fresh;
+                (self.is_fresh, self.seq) = (is_fresh, seq);
             }
-            Update::Changed { ids, items, texts, is_fresh } => {
+            Update::Changed { ids, items, texts, is_fresh, seq } => {
                 let changed: Vec<Value> = items.iter().map(read).collect();
                 for item in &mut self.items {
                     if let Some(new) = changed.iter().find(|new| id(new) == id(item)) {
@@ -91,7 +92,7 @@ impl Shown {
                     let text = item["content"]["text"].as_str().unwrap().to_owned() + &more.text;
                     item["content"]["text"] = text.into();
                 }
-                self.is_fresh = is_fresh;
+                (self.is_fresh, self.seq) = (is_fresh, seq);
             }
             Update::Refused(problem) => self.problems.push(problem.code),
         }

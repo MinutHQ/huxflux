@@ -7,7 +7,7 @@ What every app needs to talk to a hub: the Mac, iOS and Android apps [through Sw
 | `Sdk::open` | The hubs that this device is paired with. Connects to all of them |
 | `pair`, `pair_at_home`, `add_with_token` | Adds a hub: with the link of a QR code, with a code that the user types, or with the token of an app on the same computer |
 | `Hub::state`, `next_state` | Whether it is connected, and what the user has to do if not: pair, sign in or update |
-| `Hub::follow` | The answer to a request, kept up to date. `load_older` gets more of a chat |
+| `Hub::follow`, `follow_in_background` | The answer to a request, kept up to date. `load_older` gets more of a chat |
 | `Hub::get` | The answer to a request, once. Also the text of `/v1/diagnostics`, for a file that the user can save |
 | `Hub::send`, `outcome`, `commands`, `forget` | Changes something, once |
 | `Hub::upload`, `download` | Files that go on after a lost connection |
@@ -36,11 +36,16 @@ cargo run -p huxflux-sdk --example follow -- 'huxflux://pair?…' slow
 
 | Update | What to do |
 |---|---|
-| `Whole` | Replace what you have. If it isn't fresh, it is the local copy, and a fresh one comes as soon as the hub answers |
+| `Whole` | Replace what you have |
 | `Changed` | `ids` is the new order, `items` are new or changed items, `texts` go to the end of `content.text`. In this order |
 | `Refused` | The hub said no, such as for something that is gone. What you have stays |
 
-Only the transcript of a chat is kept up to date from events alone. Everything else is asked for again after an event with one of its `topics`, 100 ms later, so that many events cause one request.
+- **`is_fresh` is false** for the local copy, and from the moment the connection is lost or the app is put away. An update with nothing else in it says so. It is true again once everything that was missed has arrived.
+- **`seq`** is the last event in the data. When the user sees the end of a chat, send it to `/v1/agents/{id}/read`. The number of the last entry isn't enough, because the end of a turn is an event without an entry.
+
+Only the transcript of a chat is kept up to date from events alone. Everything else is asked for again after an event with one of its `topics`, 100 ms later, so that many events cause one request. A topic is `machine`, `machine:mch_…` or the event itself, such as `machine.connected`. Name the events if only some matter: each message to an agent is a `machine.command_queued` too.
+
+**Without a window,** after `set_active(false)`, only what `follow_in_background` began goes on, and the hub sends only the events for that. Use it for the little that the user should hear of then, such as `/v1/needs-you` with the topic `needs-you`. With events instead of topics, the hub sends all but the words of agents. On a phone the system stops the app soon, so use notifications there.
 
 ## Editing artifacts
 

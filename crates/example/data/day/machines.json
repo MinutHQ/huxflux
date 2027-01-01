@@ -5,12 +5,14 @@
         {
           "level": "limited",
           "problem": "This machine has no way to restrict programs that Huxflux knows.",
-          "runs_in": "machine"
+          "runs_in": "machine",
+          "warning": null
         },
         {
           "level": "full",
           "problem": null,
-          "runs_in": "machine"
+          "runs_in": "machine",
+          "warning": null
         }
       ],
       "asleep": false,

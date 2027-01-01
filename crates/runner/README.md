@@ -65,7 +65,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **A failed read is reported and the list stays.** The next successful one reads everything.
 - **Checks before a commit of the user** run as gates do, with the access of the agent in that workspace. If it doesn't work here, nothing is committed.
 - **Limited access covers the whole program:** the harness, its adapter and everything that it starts, also gates and questions. If it doesn't work here, or this is another kind of place than the one that was chosen, nothing starts. A change of limits starts a new program.
-- **With limits, a harness gets its own folders in the user's home,** as its `needs` say: its login is shared, its conversations are separate for each workspace, and settings that could run something later are closed. The runner never opens the files in there.
+- **With limits, a harness gets its own folders in the user's home,** as its `needs` say: its login is shared, its conversations are separate for each workspace, and settings that could run something later are closed. On a Mac, [not every harness](../harness#conversations-on-a-mac) can keep conversations apart, and the access of the machine says which. The runner never opens the files in there.
 - **An agent with limits is stopped if the user replaces a file that is closed to it,** such as the settings of a repository that it works in directly. It goes on with the next message.
 - **Adapters are installed in a folder that no agent can change,** because `npx` would run what an agent left in its cache.
 - **Gates run in the worker's folder,** one check at a time. A command ends with everything it started, at the latest after its time limit. The result names the revision, or says why it can't.

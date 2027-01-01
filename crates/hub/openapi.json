@@ -9507,6 +9507,13 @@
           },
           "runs_in": {
             "$ref": "#/components/schemas/RunsIn"
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What stays open although the limits work. Missing if nothing does."
           }
         }
       },

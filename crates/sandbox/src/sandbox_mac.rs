@@ -9,7 +9,7 @@ use std::{
 
 use tokio::fs;
 
-use crate::sandbox_places::{Mount, Mounts};
+use crate::sandbox_places::{Mount, Mounts, OnMac};
 
 pub(crate) const PROGRAM: &str = "/usr/bin/sandbox-exec";
 
@@ -71,6 +71,31 @@ pub(crate) async fn real(mounts: Mounts) -> Mounts {
     all
 }
 
+pub(crate) async fn real_parts(OnMac { closed, files, links }: OnMac) -> OnMac {
+    let mut parts = OnMac::default();
+    for path in closed {
+        // Both, because whoever replaces a link decides what others find there.
+        parts.closed.extend([beside(&path).await, real_path(&path).await]);
+    }
+    parts.closed.sort_unstable();
+    parts.closed.dedup();
+    for (folder, name) in files {
+        parts.files.push((real_path(&folder).await, name));
+    }
+    for link in links {
+        parts.links.push(beside(&link).await);
+    }
+    parts
+}
+
+/// The real path of the folder around it, and its own name, so a link stays a link.
+async fn beside(path: &Path) -> PathBuf {
+    match (path.parent(), path.file_name()) {
+        (Some(folder), Some(name)) => real_path(folder).await.join(name),
+        _ => path.to_owned(),
+    }
+}
+
 /// Also of something that isn't there yet.
 pub(crate) async fn real_path(path: &Path) -> PathBuf {
     for above in path.ancestors() {
@@ -130,7 +155,12 @@ async fn existing(folder: &Path, names: &[&str]) -> Vec<PathBuf> {
 }
 
 /// `ports` lead to the proxy and to the hub's tools, `sockets` to other things outside. There is no other network.
-pub(crate) fn profile(mounts: &Mounts, sockets: &BTreeSet<PathBuf>, ports: &[u16]) -> String {
+pub(crate) fn profile(
+    mounts: &Mounts,
+    OnMac { closed, files, links }: &OnMac,
+    sockets: &BTreeSet<PathBuf>,
+    ports: &[u16],
+) -> String {
     let mut profile = BASE.to_owned();
     let mut add = |rule: std::fmt::Arguments<'_>| _ = writeln!(profile, "{rule}");
     // The last rule that fits decides, and folders come before what is in them.
@@ -150,6 +180,24 @@ pub(crate) fn profile(mounts: &Mounts, sockets: &BTreeSet<PathBuf>, ports: &[u16
             add(format_args!("(deny file-write-unlink (literal {}))", quoted(path)));
         }
     }
+    for (folder, name) in files {
+        add(format_args!("(allow file-read* (literal {}))", quoted(folder)));
+        add(format_args!("(allow file-read* file-write* (regex #\"^{}$\"))", pattern(&folder.join(name))));
+    }
+    for path in closed {
+        let path = quoted(path);
+        add(format_args!("(deny file-read* file-write* (subpath {path}))"));
+        add(format_args!("(allow file-read-metadata (subpath {path}))"));
+    }
+    for link in links {
+        add(format_args!("(deny file-write* (literal {}))", quoted(link)));
+    }
+    let around: BTreeSet<_> = closed.iter().chain(links).flat_map(|path| path.ancestors().skip(1)).collect();
+    for folder in around {
+        if folder.ancestors().find_map(|above| mounts.get(above)).is_some_and(|mount| mount.change) {
+            add(format_args!("(deny file-write-unlink (literal {}))", quoted(folder)));
+        }
+    }
     for socket in sockets {
         add(format_args!("(allow network-outbound (remote unix-socket (path-literal {})))", quoted(socket)));
     }
@@ -162,6 +210,26 @@ pub(crate) fn profile(mounts: &Mounts, sockets: &BTreeSet<PathBuf>, ports: &[u16
 fn quoted(path: &Path) -> String {
     let path = path.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
     format!("\"{path}\"")
+}
+
+/// As a regular expression. A `*` at the end stands for any text in a name.
+fn pattern(path: &Path) -> String {
+    let path = path.to_string_lossy();
+    let (start, rest) = path.strip_suffix('*').map_or((&*path, ""), |start| (start, "[^/]*"));
+    let mut pattern = String::new();
+    for c in start.chars() {
+        match c {
+            // There is no way to write one in a rule.
+            '"' => pattern.push('.'),
+            c => {
+                if "\\.^$*+?()[]{}|".contains(c) {
+                    pattern.push('\\');
+                }
+                pattern.push(c);
+            }
+        }
+    }
+    pattern + rest
 }
 
 #[cfg(test)]
@@ -218,7 +286,7 @@ mod tests {
             mount("/w/.git/hooks", false),
             mount("/a \"b\"", false),
         ]);
-        let profile = profile(&mounts, &BTreeSet::from(["/s/1".into()]), &[4000]);
+        let profile = profile(&mounts, &OnMac::default(), &BTreeSet::from(["/s/1".into()]), &[4000]);
         assert!(profile.starts_with("(version 1)\n(deny default)\n"));
         let rules: Vec<_> = profile.strip_prefix(BASE).unwrap().lines().collect();
         assert_eq!(
@@ -242,5 +310,47 @@ mod tests {
         for open in ["(allow default)", "(allow network*)", "(allow mach-lookup)", "SecurityServer"] {
             assert!(!profile.contains(open), "{open}");
         }
+    }
+    #[test]
+    fn what_holds_conversations_is_closed_after_everything_else() {
+        let mount = |path: &str, change| (path.into(), Mount::new(path.into(), change));
+        let mounts = Mounts::from([mount("/h/.a", true), mount("/own", true)]);
+        let on_mac = OnMac {
+            closed: vec!["/h/.a/old/talks".into()],
+            files: vec![("/h/.b".into(), ".login+(1).json*".into()), ("/h/.b".into(), "lock".into())],
+            links: vec!["/own/.b/settings.json".into()],
+        };
+        let profile = profile(&mounts, &on_mac, &BTreeSet::new(), &[]);
+        let rules: Vec<_> = profile.strip_prefix(BASE).unwrap().lines().skip(4).collect();
+        assert_eq!(
+            rules,
+            [
+                r#"(allow file-read* (literal "/h/.b"))"#,
+                r#"(allow file-read* file-write* (regex #"^/h/\.b/\.login\+\(1\)\.json[^/]*$"))"#,
+                r#"(allow file-read* (literal "/h/.b"))"#,
+                r#"(allow file-read* file-write* (regex #"^/h/\.b/lock$"))"#,
+                r#"(deny file-read* file-write* (subpath "/h/.a/old/talks"))"#,
+                r#"(allow file-read-metadata (subpath "/h/.a/old/talks"))"#,
+                r#"(deny file-write* (literal "/own/.b/settings.json"))"#,
+                r#"(deny file-write-unlink (literal "/h/.a"))"#,
+                r#"(deny file-write-unlink (literal "/h/.a/old"))"#,
+                r#"(deny file-write-unlink (literal "/own"))"#,
+                r#"(deny file-write-unlink (literal "/own/.b"))"#,
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_closed_link_is_closed_with_what_it_leads_to() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().canonicalize().unwrap();
+        fs::create_dir_all(root.join("elsewhere")).await.unwrap();
+        fs::symlink(root.join("elsewhere"), root.join("talks")).await.unwrap();
+        let paths = vec![root.join("talks")];
+        let OnMac { closed, links, .. } =
+            real_parts(OnMac { closed: paths.clone(), links: paths.clone(), ..OnMac::default() }).await;
+        assert_eq!(closed, [root.join("elsewhere"), root.join("talks")]);
+        assert_eq!(links, paths);
     }
 }

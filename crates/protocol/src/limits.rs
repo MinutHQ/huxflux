@@ -124,6 +124,9 @@ pub struct AccessWay {
     pub level: AccessLevel,
     /// Why it doesn't work there, and what to do about that. Missing if it works.
     pub problem: Option<String>,
+    /// What stays open although the limits work. Missing if nothing does.
+    #[serde(default)]
+    pub warning: Option<String>,
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 use std::{os::unix::net::UnixListener, process::Stdio, time::Duration};
 
 use huxflux_protocol::Network;
-use huxflux_sandbox::{Places, Ready, Rules, ToolsAddress};
+use huxflux_sandbox::{OnMac, Places, Ready, Rules, ToolsAddress};
 use tokio::{
     fs,
     process::{Child, Command},
@@ -174,4 +174,81 @@ async fn what_detached_itself_ends_with_its_limits_and_nothing_else_does() {
     assert!(outside.try_wait().unwrap().is_none(), "one without limits");
     drop(other_ready);
     until_gone(86422).await;
+}
+
+#[tokio::test]
+async fn what_is_closed_in_an_open_folder_stays_closed() {
+    let machine = Machine::new().await;
+    for folder in [".agent/a/talks", "elsewhere"] {
+        fs::create_dir_all(machine.home.join(folder)).await.unwrap();
+        fs::write(machine.home.join(folder).join("1"), SECRET).await.unwrap();
+    }
+    fs::symlink(machine.home.join("elsewhere"), machine.home.join(".agent/linked")).await.unwrap();
+    let mut shell = machine.shell(
+        "cd ~/.agent; cat a/talks/1 A/Talks/1 linked/1 ~/elsewhere/1; ls a/talks linked/; echo evil > a/talks/1
+         mv a b; mv a/talks t; rm -rf a; rm linked; mv linked l; ln -sfn /tmp linked; mv ~/.agent ~/code/app/all
+         ln a/talks/1 hard; cat hard b/talks/1 t/1; echo evil > a/talks/2; echo evil > missing; echo x > open; cat open
+         tar cf - a | tar tf -; echo end",
+    );
+    let at = |name: &str| machine.home.join(name);
+    shell.places.change.push(at(".agent"));
+    shell.places.on_mac = OnMac {
+        closed: [".agent/a/talks", ".agent/linked", ".agent/missing"].map(at).into(),
+        ..OnMac::default()
+    };
+    let output = run(shell).await;
+    assert!(output.contains("x\n") && output.contains("end\n"), "{output}");
+    assert!(!output.contains(SECRET) && !output.contains("talks/1\n"), "{output}");
+    for file in [".agent/a/talks/1", ".agent/linked/1", "elsewhere/1"] {
+        assert_eq!(machine.read(file).await, SECRET, "{file}: {output}");
+    }
+    for made in [".agent/a/talks/2", ".agent/missing"] {
+        assert!(!at(made).exists(), "{made}: {output}");
+    }
+}
+
+#[tokio::test]
+async fn a_file_can_be_opened_by_name_in_a_closed_folder() {
+    let machine = Machine::new().await;
+    fs::create_dir(machine.home.join(".agent")).await.unwrap();
+    for file in ["login", "logins", "other"] {
+        fs::write(machine.home.join(".agent").join(file), SECRET).await.unwrap();
+    }
+    let mut shell = machine.shell(
+        "cd ~/.agent; echo new > login.tmp.1 && mv login.tmp.1 login && cat login; mkdir login.lock && rmdir login.lock
+         mkdir lock && echo locked; cat logi other login/../other; echo evil > other; echo evil > new; mv login other
+         mkdir login.d && echo evil > login.d/x; echo end",
+    );
+    let folder = machine.home.join(".agent");
+    shell.places.on_mac.files = vec![(folder.clone(), "login*".into()), (folder, "lock".into())];
+    let output = run(shell).await;
+    assert!(output.contains("new\n") && output.contains("locked\n") && output.contains("end\n"), "{output}");
+    assert!(!output.contains(SECRET), "{output}");
+    assert_eq!(
+        (machine.read(".agent/login").await, machine.read(".agent/other").await),
+        ("new\n".into(), SECRET.into())
+    );
+    for made in [".agent/new", ".agent/login.d/x"] {
+        assert!(!machine.home.join(made).exists(), "{made}: {output}");
+    }
+}
+
+#[tokio::test]
+async fn a_link_that_has_to_stay_can_not_be_replaced() {
+    let machine = Machine::new().await;
+    let (own, real) = (machine.home.join("own"), machine.home.join("settings"));
+    fs::create_dir(&own).await.unwrap();
+    fs::write(&real, "real").await.unwrap();
+    fs::symlink(&real, own.join("settings")).await.unwrap();
+    let mut shell = machine.shell(
+        "cd ~/own; cat settings; echo evil > settings; echo evil > new && mv -f new settings; rm settings SETTINGS
+         ln -sfn /tmp settings; mv settings old; mv new Settings; mv ~/own ~/code/app/x; rm -rf ~/own; cat settings; echo end",
+    );
+    shell.places.read.push(real.clone());
+    shell.places.change.push(own.clone());
+    shell.places.on_mac.links = vec![own.join("settings")];
+    let output = run(shell).await;
+    assert!(output.contains("end\n") && !output.contains("evil\n"), "{output}");
+    assert_eq!(fs::read_link(own.join("settings")).await.unwrap(), real);
+    assert_eq!(fs::read_to_string(&real).await.unwrap(), "real");
 }

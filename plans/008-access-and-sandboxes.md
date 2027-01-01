@@ -25,6 +25,7 @@ Both have the same names and the same meaning everywhere in the API. `GET /v1/ma
 - **A sandbox has an access of its own,** chosen when it is made, because all who work in it can reach the same. An agent with full access can work in any sandbox of its kind, and gets what that one has.
 - **A sandbox is a machine with its own runner,** local or cloud. Both use the same [sandbox plugins](./004-protocols.md#sandbox-plugins) and the same image.
 - **The limits cover the whole harness** and everything it starts, not only its shell commands.
+- **Conversations of others are closed** with limited access. On a Mac, [Codex can't do that yet](../crates/harness/README.md#conversations-on-a-mac) without a sign-in for each agent, and `GET /v1/machines` says so.
 - **iPhone and Mac apps** can't be built in a Linux sandbox. They need a Mac as the place.
 - **A cloud sandbox in which nothing happens is paused** and wakes by itself for new work. Vercel and Modal keep its files. Elsewhere, the hub does. [How](../crates/sandboxes/README.md#paused-while-nothing-happens).
 - **A choice that doesn't work here is explained,** such as Linux systems that block bubblewrap. The runner never falls back to fewer limits by itself.
@@ -73,7 +74,8 @@ Folders and hosts are compared by name. The same folder name on another machine 
 - Huxflux connects the folder and never reads it. Copies would get out of step when a login is renewed.
 - The agent can read its own login, so the list of hosts matters.
 - **Only the login is shared,** never settings, hooks, plugins or conversations, because an agent in one sandbox could then run code in another. [How each harness does it](../crates/docker/README.md#signing-in-once), and what an agent can still do to the others.
-- **To test:** several running agents that share one folder, and the macOS Keychain with limited access.
+- **On a Mac, limited access closes the Keychain,** where Claude keeps its login by default. So a limited agent doesn't find that one. How it can sign in there is open.
+- **To test:** several running agents that share one folder.
 - **To ask Anthropic before release,** together with the question about subscriptions.
 
 **Agents ask for what is missing. Built.** For plain information, such as an email address, an agent asks a normal question. For a secret, it says what it needs, for which host and why. This appears in "Needs you", and the user answers in a form. The secret goes from there to the hub and is added from outside. The agent hears only that it is ready. The user decides about the hosts and who can use it: this worker, its project or everything. In a sandbox, it is everyone who works there.

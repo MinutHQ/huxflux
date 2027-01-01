@@ -212,3 +212,26 @@ async fn a_file_can_be_locked_in_a_folder_that_stays_closed() {
     names.sort_unstable();
     assert_eq!(names, ["config", "hooks", "list"]);
 }
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn limits_for_a_mac_are_refused_elsewhere() {
+    let machine = Machine::new().await;
+    let mut shell = machine.shell("true");
+    shell.places.on_mac.closed.push(machine.work.join("a"));
+    assert_eq!(tool().prepare(shell).await.err().unwrap().code(), "limits_unavailable");
+}
+
+#[tokio::test]
+async fn nothing_is_put_into_a_folder_of_the_user() {
+    let machine = Machine::new().await;
+    for folder in [".cache", "kept"] {
+        fs::create_dir(machine.home.join(folder)).await.unwrap();
+    }
+    let mut shell = machine.shell("true");
+    shell.places.change.extend([machine.home.join(".cache"), machine.home.join("kept")]);
+    shell.places.links.push((machine.home.join(".cache/agent"), machine.home.join("kept")));
+    let ready = tool().prepare(shell).await;
+    assert!(fs::symlink_metadata(machine.home.join(".cache/agent")).await.is_err());
+    assert_eq!(ready.is_err(), cfg!(target_os = "macos"));
+}

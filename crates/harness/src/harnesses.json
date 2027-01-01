@@ -92,7 +92,21 @@
         "claude.ai",
         "claude.com",
         "platform.claude.com"
-      ]
+      ],
+      "apart": {
+        "environment": {
+          "CLAUDE_CONFIG_DIR": "{own}/.claude",
+          "CLAUDE_SECURESTORAGE_CONFIG_DIR": "{user}/.claude"
+        },
+        "moved": [
+          ".claude"
+        ],
+        "login": [
+          ".claude/.credentials.json*",
+          ".claude/.oauth_refresh.lock*",
+          ".claude/.storage-write.lock"
+        ]
+      }
     }
   },
   {
@@ -220,7 +234,19 @@
         "openrouter.ai",
         "api.githubcopilot.com",
         "*.githubcopilot.com"
-      ]
+      ],
+      "apart": {
+        "environment": {
+          "PI_CODING_AGENT_SESSION_DIR": "{own}/sessions"
+        },
+        "kept": [
+          ".pi/pi-acp"
+        ],
+        "closed": [
+          ".pi/agent/pi-debug.log",
+          ".pi/agent/crashes.json"
+        ]
+      }
     }
   },
   {
@@ -297,7 +323,20 @@
         "oauth2.googleapis.com",
         "www.googleapis.com",
         "accounts.google.com"
-      ]
+      ],
+      "apart": {
+        "environment": {
+          "SANDBOX": "sandbox-exec",
+          "GEMINI_CLI_TRUSTED_FOLDERS_PATH": "{user}/.gemini/trustedFolders.json"
+        },
+        "kept": [
+          ".cache/.gemini"
+        ],
+        "closed": [
+          ".gemini/antigravity",
+          ".gemini/antigravity-cli"
+        ]
+      }
     }
   }
 ]

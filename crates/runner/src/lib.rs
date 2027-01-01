@@ -3,6 +3,7 @@
 mod runner_adapters;
 mod runner_agent;
 mod runner_agents;
+mod runner_apart;
 mod runner_ask;
 mod runner_browse;
 mod runner_buffer;

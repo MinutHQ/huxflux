@@ -2,7 +2,7 @@
 
 Runs coding agents. Every harness is a program that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) version 1 over its input and output. Nothing else in Huxflux knows which one is in use.
 
-**Public surface:** `Harness`, `Uses`, `SharedLogin`, `LoginAt`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`, `ask`, `Answer`, `Questions`.
+**Public surface:** `Harness`, `Uses`, `SharedLogin`, `LoginAt`, `Needs`, `OwnFolder`, `Apart`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`, `ask`, `Answer`, `Questions`.
 
 ## Add a harness
 
@@ -21,6 +21,25 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 - The agent signs in with its own command (`sign_in`) and keeps its own credentials. Huxflux never reads, copies or stores them, and needs no API key.
 
 - `shared_login` says how sandboxes can share its login, and only that. Leave it out if the agent would run anything from its login file, or can't keep its settings apart. [What was checked](../docker/README.md#signing-in-once).
+
+## Conversations on a Mac
+
+With limited access, an agent must not open the conversations of the user or of other agents. On Linux, it finds its own folder in place of the real one. On a Mac, nothing can do that, so the harness has to keep them elsewhere itself. `needs.apart` in its entry says how: which variables make it do so, and what it still needs from the real folder. Plugins can use it too.
+
+| Agent | Kept apart | How | New sign-in |
+|---|---|---|---|
+| Claude | Yes | `CLAUDE_CONFIG_DIR` moves everything to a folder of the workspace, with links to the user's settings. `CLAUDE_SECURESTORAGE_CONFIG_DIR` keeps the login where it is. | No |
+| Pi | Yes | `PI_CODING_AGENT_SESSION_DIR` moves only conversations. | No |
+| Gemini | Yes | `SANDBOX=sandbox-exec`, which it sets itself in its own sandbox on a Mac, moves conversations to `~/.cache/.gemini`. That leads to a folder of the workspace. | No |
+| Codex | **No** | Only `CODEX_HOME` moves conversations, and it moves the login too. The user is told in `warning` of the machine's access. | It would be needed |
+| Antigravity | | It only runs without limits. | |
+
+- **Checked** with the published programs of Claude 2.1.358, Pi 1.12.0 and Gemini 0.74.1, on Linux with the same variables and a made-up login: each opened a new conversation and an earlier one, and left the real place alone. Codex was read in its source (December 2026). None has run on a Mac with a real login.
+- The second variable of Claude is [not documented](https://github.com/anthropics/claude-code/issues/79223). If it stops working, Claude asks for a sign-in.
+- **A login in the Keychain isn't found with limits,** whether conversations are apart or not, because the sandbox closes it. Claude and Gemini keep their login there by default, and Codex can.
+- A conversation that began before this, or without limits, is handed over to a new one.
+- With Gemini, logins for the user's own MCP servers that are in a file aren't found.
+- Like on Linux, they are apart for each workspace. Without limits, nothing is.
 
 ## Tools as commands
 

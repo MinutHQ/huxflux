@@ -23,6 +23,19 @@ pub struct Places {
     pub locked: Vec<Locked>,
     /// Links in the user's home, and what they lead to. That has to be in one of the others.
     pub links: Vec<(PathBuf, PathBuf)>,
+    pub on_mac: OnMac,
+}
+
+/// What takes the place of `instead` on a Mac, where nothing can be shown in place of something else. Refused anywhere
+/// else, because there it would do nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OnMac {
+    /// Can't be opened or changed, also where the folder around it can.
+    pub closed: Vec<PathBuf>,
+    /// May be changed by name, in a folder that stays closed. A `*` at the end of a name stands for any text.
+    pub files: Vec<(PathBuf, String)>,
+    /// Links that are already there and have to stay, in a folder that may be changed.
+    pub links: Vec<PathBuf>,
 }
 
 /// Made if it is missing, because the program could make it otherwise.

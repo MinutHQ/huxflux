@@ -22,7 +22,7 @@ use crate::{
     sandbox_keeper::{Held, hold},
     sandbox_linux::{self, LIMITS, NEW_SESSION, explained},
     sandbox_mac::{self, DeveloperTools},
-    sandbox_places::{Mount, Places, mounts},
+    sandbox_places::{Mount, OnMac, Places, mounts},
     sandbox_proxy::Proxy,
     sandbox_rules::Rules,
     sandbox_tools::ToolsAddress,
@@ -142,6 +142,8 @@ impl Tool {
     pub async fn prepare(&self, restricted: Restricted) -> Result<Ready> {
         if cfg!(target_os = "macos") {
             self.on_mac(restricted).await
+        } else if restricted.places.on_mac != OnMac::default() {
+            Err(Error::conflict("limits_unavailable", "These limits work only on a Mac."))
         } else {
             self.on_linux(restricted).await
         }
@@ -266,6 +268,7 @@ impl Tool {
             link(&home, &restricted.home, at, to).await?;
         }
         let mut mounts = sandbox_mac::real(mounts).await;
+        let on_mac = sandbox_mac::real_parts(places.on_mac).await;
         let tools = DeveloperTools::find().await;
         if let Some(DeveloperTools { all, .. }) = &tools {
             mounts.entry(all.clone()).or_insert_with(|| Mount::new(all.clone(), false));
@@ -276,7 +279,8 @@ impl Tool {
         }
         let ports: Vec<_> = doors.iter().filter_map(Door::port).collect();
         let helper = self.helper.to_string_lossy().into_owned();
-        let mut arguments = vec!["-p".into(), sandbox_mac::profile(&mounts, &sockets, &ports), helper];
+        let mut arguments =
+            vec!["-p".into(), sandbox_mac::profile(&mounts, &on_mac, &sockets, &ports), helper];
         arguments.extend(self.helper_arguments.iter().cloned());
         let command = [vec![restricted.program], restricted.arguments].concat();
         let inside = Inside { keeper: Some(keeper), command, ..Inside::default() };
@@ -354,6 +358,11 @@ async fn link(own: &Path, home: &Path, at: &Path, to: &Path) -> Result<()> {
     let link = own.join(rest);
     if let Some(folder) = link.parent() {
         fs::create_dir_all(folder).await?;
+        // A folder that the user opened can be a link here, and nothing may be put into the real one.
+        if !fs::canonicalize(folder).await?.starts_with(fs::canonicalize(own).await?) {
+            let text = format!("{} can't be opened here as a whole, only folders in it.", at.display());
+            return Err(Error::conflict("folder_refused", text));
+        }
     }
     #[cfg(unix)]
     fs::symlink(to, link).await?;

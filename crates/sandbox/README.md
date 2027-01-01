@@ -8,7 +8,7 @@ Limits what a program on this machine can reach, as described in [008](../../pla
 |---|---|
 | `Tool::check` | Whether this machine can do it, or else what the user has to install or change |
 | `Tool::prepare` | Turns a `Restricted` into a command to start. Keep the `Ready` until the program has ended. |
-| `Places` | What can be read and changed, what stays closed in there, and what is replaced |
+| `Places`, `OnMac` | What can be read and changed, what stays closed in there, and what is replaced. `OnMac` has what a Mac needs instead of replacing. |
 | `Rules` | Which hosts can be reached |
 | `Credential` | What to add to requests for some hosts, outside of the program |
 | `Back`, `Localhost` | Which programs on `localhost` can be reached from another restricted process |
@@ -47,7 +47,8 @@ On Linux, [bubblewrap](https://github.com/containers/bubblewrap) starts [`hux`](
 
 The tests run on GitHub's Macs, with the same attacks as on Linux. Seatbelt can only open and close places. It can't show something else in place of them, and programs share the computer's processes. So there:
 
-- **Earlier conversations aren't kept apart yet.** An agent can read and change those of the user and of other agents with the same harness, because its folder is the real one. The test `conversations_are_not_shared` fails there for this reason.
+- **The harness has to keep conversations apart itself.** `Places::on_mac` closes the real ones, and opens a login by the name of its files. [Which ones can do this](../harness#conversations-on-a-mac).
+- **The Keychain is closed,** because it holds the logins of all programs. An agent with limits doesn't find a login that is only there.
 - Programs see that a closed file exists, but not what is in it.
 - The lock of a locked file is the real one. An agent that leaves it behind blocks the others until someone deletes it.
 - **A guard ends what an agent leaves running,** also what detached itself. It is `hux`, in the same limits but in a group of its own, and waits for the end of a pipe that the runner holds. So it also works if the runner crashes. Seatbelt lets it end only what has the same limits, and it first checks that it can't signal the runner. What it can't do:

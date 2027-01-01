@@ -9,7 +9,7 @@ use huxflux_protocol::Host;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::harness_usage::AnswerTokens;
+use crate::{harness_apart::Apart, harness_usage::AnswerTokens};
 
 /// How to start a program that speaks ACP. Plugins and the user's settings use the same format.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +80,9 @@ pub struct Needs {
     /// Of its own service, for its model and its login.
     #[serde(default)]
     pub hosts: Vec<Host>,
+    /// Without this, its agents with limits on a Mac can open each other's conversations, and the user is told.
+    #[serde(default)]
+    pub apart: Option<Apart>,
 }
 
 /// Names in one of its folders. One that ends with `/` is a folder. What isn't listed can only be read.
@@ -201,6 +204,10 @@ impl Harnesses {
                 let text = format!("\"{name}\" in {} must be the name of a folder.", harness.name);
                 return Err(Error::invalid("invalid_harness", text));
             }
+            let needs = harness.needs.as_ref();
+            if let Some(why) = needs.and_then(|needs| needs.apart.as_ref()?.problem(needs)) {
+                return Err(Error::invalid("invalid_harness", format!("{}: {why}", harness.name)));
+            }
             self.0.insert(harness.name.clone(), harness);
         }
         Ok(())
@@ -279,6 +286,7 @@ mod tests {
             r#"[{"name": "a b", "title": "", "program": "x"}]"#,
             r#"[{"name": "a", "title": "", "program": ""}]"#,
             r#"[{"name": "a", "title": "", "program": "x", "argument": []}]"#,
+            r#"[{"name": "a", "title": "", "program": "x", "needs": {"apart": {"environment": {}, "kept": ["../b"]}}}]"#,
         ] {
             assert_eq!(harnesses.add(bad).unwrap_err().code(), "invalid_harness", "{bad}");
         }

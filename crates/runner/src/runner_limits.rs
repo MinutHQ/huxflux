@@ -10,7 +10,7 @@ use huxflux_hux::SOCKET;
 use huxflux_kernel::{Error, Result};
 use huxflux_protocol::{AccessLevel, AccessWay, Host, Limits, RunsIn};
 use huxflux_sandbox::{
-    Instead, Locked, Places, Protected, Ready, Restricted, Rules, ToolsAddress, chosen_folder,
+    Instead, Locked, OnMac, Places, Protected, Ready, Restricted, Rules, ToolsAddress, chosen_folder,
 };
 use huxflux_vcs::Workspace;
 use tokio::fs;
@@ -18,6 +18,7 @@ use url::Url;
 
 use crate::{
     runner_adapters::{adapter, program_folder},
+    runner_apart::{keep_apart, warning},
     runner_commands::Tools,
     runner_credentials::credentials,
     runner_setup::Setup,
@@ -57,9 +58,14 @@ impl Tools {
             Some(tool) => tool.check().await.err(),
             None => Some("This machine has no way to restrict programs that Huxflux knows.".to_owned()),
         };
+        let open = if NEEDS_APART && limited.is_none() && self.setup.sandbox.is_none() {
+            warning(self.harnesses.all().installed(&self.setup.path).await.unwrap_or_default().iter())
+        } else {
+            None
+        };
         vec![
-            AccessWay { runs_in, level: AccessLevel::Limited, problem: limited },
-            AccessWay { runs_in, level: AccessLevel::Full, problem: None },
+            AccessWay { runs_in, level: AccessLevel::Limited, problem: limited, warning: open },
+            AccessWay { runs_in, level: AccessLevel::Full, problem: None, warning: None },
         ]
     }
 
@@ -117,6 +123,7 @@ impl Tools {
         places.protect.extend(extra.protect);
         places.instead.extend(extra.instead);
         places.links = extra.links;
+        places.on_mac = extra.on_mac;
         let url = extra.tools.as_ref().and_then(|url| url.parse::<Url>().ok());
         let rules = Rules {
             network: limits.network.clone(),
@@ -221,8 +228,20 @@ impl Tools {
                 }
             }
         }
+        let apart = needs.apart.as_ref().filter(|_| NEEDS_APART);
         for (folder, own) in &needs.folders {
-            self.own_folder(&mut extra, folder, own, &format!("{}/{}", place.name, harness.name)).await?;
+            if apart.is_none_or(|apart| !apart.moved.contains(folder)) {
+                self.own_folder(&mut extra, folder, own, &format!("{}/{}", place.name, harness.name)).await?;
+            }
+        }
+        if let Some(apart) = apart {
+            let own = self.setup.home.join("private").join(place.name).join(&harness.name);
+            let kept = keep_apart(needs, apart, &self.setup.user_home, &own).await?;
+            extra.change.extend(kept.change);
+            extra.protect.extend(kept.protect);
+            extra.links.extend(kept.links);
+            extra.on_mac = kept.on_mac;
+            environment.extend(kept.environment);
         }
         if let Some(socket) = environment.get(SOCKET) {
             extra.sockets.push(socket.into());
@@ -310,12 +329,16 @@ struct Extra {
     protect: Vec<Protected>,
     instead: Vec<Instead>,
     links: Vec<(PathBuf, PathBuf)>,
+    on_mac: OnMac,
     sockets: Vec<PathBuf>,
     hosts: Vec<Host>,
     tools: Option<String>,
     terminal: bool,
     back: bool,
 }
+
+/// Whether the sandbox here can't show a folder in place of another.
+const NEEDS_APART: bool = cfg!(target_os = "macos");
 
 /// Why a program with limits had to end.
 pub(crate) fn replaced(path: &Path) -> Error {

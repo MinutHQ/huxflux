@@ -84,7 +84,7 @@
       "reading": {
         "has_news": false,
         "marked_unread": false,
-        "read_to": 146,
+        "read_to": 149,
         "unread": false
       },
       "started_by": null,
@@ -97,5 +97,5 @@
       "workspace": "wsp_0000000000000000000000000000002f"
     }
   ],
-  "seq": 147
+  "seq": 151
 }

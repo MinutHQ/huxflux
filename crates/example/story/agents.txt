@@ -101,8 +101,10 @@ tell , and use it without a connection.
 == Split the settings page into three pull requests.
 write src/account.rs fn account() {}\n
 run git checkout --quiet -b settings/account && git add . && git commit --quiet --message "Move the account settings"
+until {folder}/settings-1
 write src/map_settings.rs fn map_settings() {}\n
 run git checkout --quiet -b settings/map && git add . && git commit --quiet --message "Move the map settings"
+until {folder}/settings-2
 tell Three pull requests are open. Please look at them in this order:\n\n1. Account settings\n2. Map settings\n3. The old page
 == Go through all files and clean up the old sync code.
 tell I go through the files one by one.

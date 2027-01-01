@@ -30,6 +30,8 @@ async fn it_is_read_at_once_unless_that_was_just_done() {
     refresh(&world, Caller::User, id).await.unwrap();
     world.settle().await;
     assert_eq!(world.host.requests(), ["details me/app [1]"]);
+    let events = world.hub.events_about(&format!("pull:{id}")).await;
+    assert_eq!(events.last().unwrap(), "pull.read", "apps hear that it is still the same");
 }
 
 #[tokio::test]

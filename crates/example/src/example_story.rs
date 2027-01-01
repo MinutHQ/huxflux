@@ -140,7 +140,10 @@ impl<'a> Story<'a> {
             "send" => self.send_with_file(rest).await?,
             "answer" => self.answer(rest).await?,
             "pull" => self.pull(rest)?,
-            "refresh" => self.refresh(rest).await?,
+            "refresh" => {
+                let path = format!("/v1/pulls/{}/refresh", self.id(rest)?);
+                self.post(&path, &Value::Null).await?;
+            }
             "workspace" => {
                 let (name, agent) = split(rest)?;
                 let workspace = self.workspace(agent).await?;
@@ -267,22 +270,6 @@ impl<'a> Story<'a> {
         ))?;
         self.example.hosts.code.put(&format!("lantern/{repository}"), details);
         Ok(())
-    }
-
-    /// Nothing tells when a pull request was read again and is the same, so this looks.
-    async fn refresh(&self, name: &str) -> anyhow::Result<()> {
-        let id = self.id(name)?;
-        self.post(&format!("/v1/pulls/{id}/refresh"), &Value::Null).await?;
-        let now_ms = self.example.clock.now().as_millisecond();
-        for _ in 0..1000 {
-            let (_, pulls) = self.example.client.get("/v1/pulls").await;
-            let mut pulls = pulls.as_array().into_iter().flatten();
-            if pulls.any(|pull| pull["id"] == id.as_str() && pull["read_at_ms"] == now_ms) {
-                return Ok(());
-            }
-            sleep(Duration::from_millis(5)).await;
-        }
-        bail!("it wasn't read again")
     }
 
     /// `find name /v1/… field value` names the first in a list with this value, such as what an agent made.

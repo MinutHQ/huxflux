@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use tokio::{
     sync::broadcast::{Receiver, error::RecvError},
     task::{AbortHandle, JoinSet},
-    time::{sleep, timeout},
+    time::timeout,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -132,9 +132,10 @@ impl Queue {
     }
 
     async fn wait(&self, until_ms: Option<i64>) {
-        let Some(until_ms) = until_ms else { return std::future::pending().await };
-        let left = until_ms - self.store.clock.now().as_millisecond();
-        sleep(Duration::from_millis(u64::try_from(left).unwrap_or(0))).await;
+        match until_ms {
+            Some(until_ms) => self.store.clock.until(until_ms).await,
+            None => std::future::pending().await,
+        }
     }
 }
 

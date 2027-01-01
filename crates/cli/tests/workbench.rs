@@ -129,7 +129,7 @@ async fn an_app_uses_a_terminal_and_comes_back_to_it() {
     assert!(!news.contains("one2"), "{news}");
     let size = json!({ "columns": 100, "rows": 30 });
     bench.client.post(&format!("{terminals}/{id}/size"), &size).await;
-    let open = bench.read("terminals").await;
+    let open = bench.read("terminals").await["data"].take();
     assert_eq!(
         (&open[0]["size"], &open[0]["limited"], &open[0]["ended"]),
         (&size, &json!(false), &Value::Null)
@@ -218,7 +218,7 @@ async fn the_user_commits_and_pushes_the_work() {
 /// Not a part of what events describe, so an app can only ask again.
 pub(crate) async fn running(client: &Client, which: &str, wanted: impl Fn(&Value) -> bool) -> Value {
     for _ in 0..1000 {
-        let (_, list) = client.send(Method::GET, &format!("/v1/processes{which}"), &Value::Null).await;
+        let (_, list) = client.get(&format!("/v1/processes{which}")).await;
         if wanted(&list) {
             return list;
         }
@@ -249,8 +249,7 @@ async fn an_app_finds_what_runs_and_stops_it() {
     assert_eq!(shown["ports"], json!([{ "port": port, "reach": "this_computer" }]));
     assert!(!list.to_string().contains("hunter2"), "{list}");
     let nobody = "prj_00000000000070008000000000000000";
-    let other =
-        bench.client.send(Method::GET, &format!("/v1/processes?project={nobody}"), &Value::Null).await.1;
+    let other = bench.client.get(&format!("/v1/processes?project={nobody}")).await.1;
     assert_eq!(other, json!({ "processes": [], "missing": [] }));
 
     let one = format!("processes/{}", shown["id"].as_str().unwrap());

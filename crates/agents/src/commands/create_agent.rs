@@ -1,6 +1,6 @@
 use huxflux_access::rights;
 use huxflux_kernel::{AgentId, Error, ProjectId, Result, check_name};
-use huxflux_machines::check_isolation;
+use huxflux_machines::{check_isolation, harness_title};
 use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, Subject, authorize, copy_levels};
 use huxflux_profiles::{access_of, give_access, limits_of};
 use huxflux_sandboxes::check_fits;
@@ -51,11 +51,12 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, mut new: NewAgent) -> Resul
     }
     let place = new.repository.map_or_else(|| "an empty folder".into(), |id| id.to_string());
     let chosen: Vec<_> = new.settings.values().map(|value| format!(" {value}")).collect();
-    let with = format!("{}{}", new.harness, chosen.concat());
+    let chosen = chosen.concat();
+    let title = harness_title(tx.connection(), &new.harness)?;
     let attempt = Attempt {
         action: Action::StartWorker,
-        target: format!("{with} on {} in {place} from {:?}: {name}", new.machine, new.base),
-        summary: format!("Start the worker \"{name}\" with {with}."),
+        target: format!("{}{chosen} on {} in {place} from {:?}: {name}", new.harness, new.machine, new.base),
+        summary: format!("Start the worker \"{name}\" with {title}{chosen}."),
         passed_gates: Vec::new(),
     };
     match authorize(tx, caller, attempt)? {

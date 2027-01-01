@@ -68,6 +68,15 @@ impl Web {
         Ok(Json(read.await?))
     }
 
+    /// For what isn't in the database. An event that comes meanwhile can be about something that `data` has already.
+    pub async fn look<T>(
+        &self,
+        work: impl Future<Output = Result<T>> + Send,
+    ) -> Result<Json<Snapshot<T>>, Failed> {
+        let seq = self.store.read(current_seq).await?;
+        Ok(Json(Snapshot { seq, data: work.await? }))
+    }
+
     /// If the same command was already carried out, returns what it returned then.
     pub async fn run<T: Serialize>(
         &self,

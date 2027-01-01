@@ -7,6 +7,8 @@ post /v1/pulls/link {"agent": "{legacy}", "url": "https://code.meadow.example/to
 
 # Several pull requests from one chat.
 chat many-pulls lantern-app Split the settings page | Split the settings page into three pull requests.
+signal settings-1
+signal settings-2
 pull lantern-app {"number": 42, "title": "Move the account settings to their own page", "line": "settings/account",
   "state": "open", "checks": {"build": "passed", "test": "passed"},
   "reviews": {"kim": "approved"}}

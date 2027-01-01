@@ -242,7 +242,7 @@ async fn a_server_in_a_container_is_found_and_stopped() {
         "use IO::Socket::INET; $s=IO::Socket::INET->new(Listen=>5,LocalAddr=>\"0.0.0.0:3000\"); sleep 300";
     boxed.run(&format!("shell perl -e '{server}' >/dev/null 2>&1 &")).await;
     let path = format!("/v1/processes?machine={}", boxed.all[0].1);
-    let look = async || boxed.client.send(Method::GET, &path, &Value::Null).await.1;
+    let look = async || boxed.client.get(&path).await.1;
     let mut list = look().await;
     for _ in 0..200 {
         if list["processes"][0]["ports"][0].is_object() {

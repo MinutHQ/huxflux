@@ -22,7 +22,7 @@ Pull requests, reviews and checks, for any code host.
 | `pull`, `pulls`, `pulls_of`, `pulls_in_project` | Reads, open ones first |
 | `signed_out` | Code hosts that the user must sign in to first |
 
-**Events:** `pull.changed`, `pull.linked`, `pull.unlinked` and `pull.asked` about `pull:<id>`, and `code_host.changed` about `code-host:<id>`.
+**Events:** `pull.changed`, `pull.read`, `pull.linked`, `pull.unlinked` and `pull.asked` about `pull:<id>`, and `code_host.changed` about `code-host:<id>`.
 
 ## Rules
 

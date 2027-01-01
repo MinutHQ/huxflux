@@ -14,7 +14,10 @@ pub enum PullEvent {
     /// A pull request has changed.
     #[serde(rename = "pull.changed")]
     Changed(Box<Pull>),
-    /// Someone wants its newest state, which comes with `pull.changed`.
+    /// It was read again and is still the same.
+    #[serde(rename = "pull.read")]
+    Read { read_at_ms: i64 },
+    /// Someone wants its newest state, which comes with `pull.changed` or `pull.read`.
     #[serde(rename = "pull.asked")]
     Asked {},
     /// It belongs to this agent's work.

@@ -240,9 +240,9 @@ async fn uncomment(
 }
 
 /// List the kinds of artifacts, and how each is shown.
-#[utoipa::path(get, path = "/v1/kinds", tag = "artifacts", responses((status = 200, body = Vec<Kind>)))]
-async fn list_kinds() -> Json<&'static [Kind]> {
-    Json(kinds())
+#[utoipa::path(get, path = "/v1/kinds", tag = "artifacts", responses((status = 200, body = Snapshot<Vec<Kind>>)))]
+async fn list_kinds(State(web): State<Web>) -> Result<Json<Snapshot<&'static [Kind]>>, Failed> {
+    web.read(|_| Ok(kinds())).await
 }
 
 /// See whether agents can make artifacts, and how large.

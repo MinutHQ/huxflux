@@ -57,7 +57,7 @@ impl Heard {
         let end = Instant::now() + LONGEST;
         let is_there = |newest: &u64| expected.is_some_and(|expected| *newest >= expected);
         while !is_there(&self.newest.borrow_and_update()) {
-            let wait = if expected.is_some() { QUIET * 5 } else { QUIET };
+            let wait = if expected.is_some() { LONGEST } else { QUIET };
             let changed = timeout_at(end, timeout(wait, self.newest.changed())).await;
             if !matches!(changed, Ok(Ok(Ok(())))) {
                 return expected.is_none();

@@ -184,7 +184,7 @@ async fn a_server_is_shown_until_its_workspace_goes_away() {
     let mut events = bench.client.follow("?topics=preview").await;
     let opened = open(&bench.client, &wanted).await;
     let shown = Shown::enter(&opened).await;
-    assert_eq!(bench.client.send(Method::GET, "/v1/previews", &Value::Null).await.1, json!([shown.preview]));
+    assert_eq!(bench.client.get("/v1/previews").await.1, json!([shown.preview]));
     let port = &wanted["port"];
     let seen = shown.get("/").await.text().await.unwrap();
     assert!(seen.contains(&format!("host: localhost:{port}")), "{seen}");
@@ -198,7 +198,7 @@ async fn a_server_is_shown_until_its_workspace_goes_away() {
     bench.client.post(&format!("{}/remove", bench.path), &discard).await;
     shown.until_closed().await;
     assert!(!echoes(&mut socket).await, "open connections end too");
-    assert_eq!(bench.client.send(Method::GET, "/v1/previews", &Value::Null).await.1, json!([]));
+    assert_eq!(bench.client.get("/v1/previews").await.1, json!([]));
     for kind in ["preview.opened", "preview.closed"] {
         let event = timeout(SOON, events.next()).await.unwrap().unwrap();
         assert_eq!(event.kind, kind);

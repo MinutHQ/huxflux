@@ -3858,10 +3858,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Kind"
-                  }
+                  "$ref": "#/components/schemas/Snapshot_Vec_Kind"
                 }
               }
             }
@@ -4676,10 +4673,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Preview"
-                  }
+                  "$ref": "#/components/schemas/Snapshot_Vec_Preview"
                 }
               }
             }
@@ -4904,7 +4898,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProcessList"
+                  "$ref": "#/components/schemas/Snapshot_ProcessList"
                 }
               }
             }
@@ -8378,10 +8372,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Terminal"
-                  }
+                  "$ref": "#/components/schemas/Snapshot_Vec_Terminal"
                 }
               }
             }
@@ -14610,6 +14601,9 @@
             "$ref": "#/components/schemas/PullLinkedEvent"
           },
           {
+            "$ref": "#/components/schemas/PullReadEvent"
+          },
+          {
             "$ref": "#/components/schemas/PullUnlinkedEvent"
           },
           {
@@ -14859,6 +14853,7 @@
             "pull.asked": "#/components/schemas/PullAskedEvent",
             "pull.changed": "#/components/schemas/PullChangedEvent",
             "pull.linked": "#/components/schemas/PullLinkedEvent",
+            "pull.read": "#/components/schemas/PullReadEvent",
             "pull.unlinked": "#/components/schemas/PullUnlinkedEvent",
             "question.answered": "#/components/schemas/QuestionAnsweredEvent",
             "question.asked": "#/components/schemas/QuestionAskedEvent",
@@ -20134,7 +20129,7 @@
       },
       "PullAskedEvent": {
         "type": "object",
-        "description": "Someone wants its newest state, which comes with `pull.changed`.",
+        "description": "Someone wants its newest state, which comes with `pull.changed` or `pull.read`.",
         "required": [
           "data",
           "type"
@@ -20142,7 +20137,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "Someone wants its newest state, which comes with `pull.changed`."
+            "description": "Someone wants its newest state, which comes with `pull.changed` or `pull.read`."
           },
           "type": {
             "type": "string",
@@ -20508,6 +20503,35 @@
           },
           "progress": {
             "$ref": "#/components/schemas/PullMergeProgress"
+          }
+        }
+      },
+      "PullReadEvent": {
+        "type": "object",
+        "description": "It was read again and is still the same.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It was read again and is still the same.",
+            "required": [
+              "read_at_ms"
+            ],
+            "properties": {
+              "read_at_ms": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "pull.read"
+            ]
           }
         }
       },
@@ -24184,6 +24208,45 @@
           }
         }
       },
+      "Snapshot_ProcessList": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "processes",
+              "missing"
+            ],
+            "properties": {
+              "missing": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SilentMachine"
+                },
+                "description": "These can have more."
+              },
+              "processes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ListedProcess"
+                },
+                "description": "Longest running first."
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Project": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -25481,6 +25544,61 @@
           }
         }
       },
+      "Snapshot_Vec_Kind": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "form",
+                "shown",
+                "entries",
+                "single"
+              ],
+              "properties": {
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The media types that it can open first. Empty for any."
+                },
+                "form": {
+                  "$ref": "#/components/schemas/Form"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "shown": {
+                  "$ref": "#/components/schemas/ShownBy"
+                },
+                "single": {
+                  "type": "boolean",
+                  "description": "Whether it is only that one file."
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Machine": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -26074,6 +26192,71 @@
                 },
                 "turn": {
                   "$ref": "#/components/schemas/TurnId"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Preview": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Closed when the user closes it, when its workspace goes away, and when the hub restarts.",
+              "required": [
+                "id",
+                "workspace",
+                "machine",
+                "name",
+                "port",
+                "reach",
+                "origin",
+                "opened_at_ms"
+              ],
+              "properties": {
+                "id": {
+                  "$ref": "#/components/schemas/PreviewId"
+                },
+                "machine": {
+                  "$ref": "#/components/schemas/MachineId"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Of the server that was opened."
+                },
+                "opened_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "origin": {
+                  "type": "string",
+                  "description": "Where it is. It shows nothing without a link.",
+                  "example": "http://p3f8a1c22b.localhost:49213"
+                },
+                "port": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "reach": {
+                  "$ref": "#/components/schemas/PreviewReach"
+                },
+                "workspace": {
+                  "$ref": "#/components/schemas/WorkspaceId"
                 }
               }
             }
@@ -26855,6 +27038,66 @@
                       "type": "null"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_Terminal": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "size",
+                "limited",
+                "started_at_ms"
+              ],
+              "properties": {
+                "ended": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TerminalEnd",
+                      "description": "Missing while it runs."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "$ref": "#/components/schemas/TerminalId"
+                },
+                "limited": {
+                  "type": "boolean",
+                  "description": "Whether it reaches only what the agent of this workspace reaches."
+                },
+                "size": {
+                  "$ref": "#/components/schemas/TerminalSize"
+                },
+                "started_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Such as the name of the shell."
                 }
               }
             }

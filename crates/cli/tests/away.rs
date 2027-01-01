@@ -164,7 +164,7 @@ async fn only_the_browser_with_the_link_gets_in_and_only_until_it_ends() {
     let (viewed, again) = away.show().await;
     assert!(!echoes(&mut socket).await);
     assert_eq!(shown.get_anew("/").await.status().as_u16(), 502);
-    let list = home.send(Method::GET, "/v1/previews", &Value::Null).await.1;
+    let list = home.get("/v1/previews").await.1;
     assert_eq!(list.as_array().unwrap().len(), 2);
     home.send(Method::DELETE, own.strip_suffix("/connections").unwrap(), &Value::Null).await;
     let shown = again;
@@ -183,7 +183,7 @@ async fn only_the_browser_with_the_link_gets_in_and_only_until_it_ends() {
     assert!(!echoes(&mut socket).await, "it ends with the access of the app");
     assert_eq!(shown.get_anew("/").await.status().as_u16(), 502);
     let gone = async {
-        let list = async || away.bench.client.send(Method::GET, "/v1/previews", &Value::Null).await.1;
+        let list = async || away.bench.client.get("/v1/previews").await.1;
         while list().await != json!([]) {
             sleep(Duration::from_millis(20)).await;
         }

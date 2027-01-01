@@ -19,7 +19,7 @@
       },
       "number": 41,
       "problem": null,
-      "read_at_ms": 1772442420000,
+      "read_at_ms": 1772442600000,
       "repository": "lantern/lantern-app",
       "summary": {
         "author": "robin",
@@ -38,5 +38,5 @@
       "user_merge": null
     }
   ],
-  "seq": 355
+  "seq": 360
 }

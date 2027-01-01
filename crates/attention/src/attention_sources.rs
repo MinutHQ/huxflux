@@ -229,7 +229,8 @@ fn lost_sandboxes(connection: &Connection) -> Result<Vec<Need>> {
             Answer { method: Method::Delete, body: None, destroys: true, ..delete },
         ];
         let key = format!("unknown-sandbox:{}", one.id);
-        Some(Need { answers, answer_at: Some(at), ..Need::new(Kind::UnknownSandbox, key, one.kind, text) })
+        let title = format!("Unknown sandbox ({})", one.kind);
+        Some(Need { answers, answer_at: Some(at), ..Need::new(Kind::UnknownSandbox, key, title, text) })
     };
     Ok(unknown_sandboxes(connection)?.into_iter().filter_map(need).collect())
 }

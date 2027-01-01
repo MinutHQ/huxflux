@@ -7,7 +7,7 @@ use huxflux_kernel::{Error, PreviewId, Result};
 use huxflux_machines::Live;
 use huxflux_policy::Caller;
 use huxflux_store::NewEvent;
-use huxflux_web::{Binary, Body, Failed, Id, Sender, Web};
+use huxflux_web::{Binary, Body, Failed, Id, Sender, Snapshot, Web};
 use huxflux_workbench::Place;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -29,13 +29,14 @@ pub fn routes() -> OpenApiRouter<Web> {
 }
 
 /// List the previews that are open. `preview.opened` and `preview.closed` say when that changes.
-#[utoipa::path(get, path = "/v1/previews", tag = "previews", responses((status = 200, body = Vec<Preview>)))]
+#[utoipa::path(get, path = "/v1/previews", tag = "previews", responses((status = 200, body = Snapshot<Vec<Preview>>)))]
 async fn list(
+    State(web): State<Web>,
     Extension(previews): Extension<Previews>,
     Extension(caller): Extension<Caller>,
-) -> Result<Json<Vec<Preview>>, Failed> {
+) -> Result<Json<Snapshot<Vec<Preview>>>, Failed> {
     caller.require_user()?;
-    Ok(Json(previews.list()))
+    web.look(async { Ok(previews.list()) }).await
 }
 
 /// Open a port of a running process for a browser. It gets an address of its own, and the link lets one browser in.

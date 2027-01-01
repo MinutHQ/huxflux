@@ -35,7 +35,7 @@
       "pull": null,
       "since_ms": 1772447104000,
       "task": null,
-      "text": "Start the worker \"Read photos from a camera\" with scripted.",
+      "text": "Start the worker \"Read photos from a camera\" with Scripted agent.",
       "title": "Import photos from cameras"
     },
     {
@@ -464,7 +464,7 @@
       "since_ms": 1772434800000,
       "task": null,
       "text": "This hub doesn't know this sandbox, such as after it was restored from an old copy. It can hold work that is nowhere else, and may cost money. Look there first. Then delete it, or keep it.",
-      "title": "example"
+      "title": "Unknown sandbox (example)"
     },
     {
       "agent": "agt_000000000000000000000000000001dc",
@@ -743,5 +743,5 @@
       "title": "Accessible buttons"
     }
   ],
-  "seq": 1320
+  "seq": 1346
 }

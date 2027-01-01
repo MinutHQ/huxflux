@@ -1,7 +1,7 @@
 use crate::support::{as_agent, create, hub, lead, load, new_agent};
 use huxflux_agents::{Activity, agents, create_agent};
 use huxflux_policy::{Action, Attempted, Caller, Decision, Level, Scope, set_level};
-use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace};
+use huxflux_protocol::{HARNESSES, KnownHarness, KnownHarnesses, PREPARE_WORKSPACE, PrepareWorkspace};
 use huxflux_workspaces::{add_repository, set_repository_folder};
 
 #[tokio::test]
@@ -36,6 +36,14 @@ async fn an_agent_may_start_workers_if_the_policy_allows_it() {
     let worker = create(&hub, lead(&hub, leader).await, machine).await;
     assert_eq!(load(&hub, worker).await.started_by, Some(leader));
 
+    let known = KnownHarness {
+        name: "claude".into(),
+        title: "Claude Code".into(),
+        installed: true,
+        install: None,
+        sign_in: None,
+    };
+    hub.connect(machine).await.say(HARNESSES, &KnownHarnesses { harnesses: vec![known] }).await;
     let set = |level| {
         hub.write(move |tx| set_level(tx, Caller::User, Scope::Default, Action::StartWorker, Some(level)))
     };
@@ -45,7 +53,9 @@ async fn an_agent_may_start_workers_if_the_policy_allows_it() {
     set(Level::Ask).await.unwrap();
     assert!(matches!(attempt().await.unwrap(), Attempted::NotAllowed(Decision::WaitingForUser(_))));
     assert_eq!(hub.read(agents).await.len(), 2);
-    assert_eq!(hub.read(huxflux_policy::waiting_requests).await.len(), 1, "the question is saved");
+    let asked = hub.read(huxflux_policy::waiting_requests).await;
+    assert_eq!(asked.len(), 1, "the question is saved");
+    assert_eq!(asked[0].summary, "Start the worker \"x\" with Claude Code.");
 }
 
 #[tokio::test]

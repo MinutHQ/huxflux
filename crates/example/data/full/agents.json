@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "active_at_ms": 1772442240000,
+      "active_at_ms": 1772442420000,
       "activity": "idle",
       "chosen_because": null,
       "connection": null,
@@ -84,7 +84,7 @@
       "reading": {
         "has_news": false,
         "marked_unread": false,
-        "read_to": 146,
+        "read_to": 149,
         "unread": false
       },
       "started_by": null,
@@ -2086,5 +2086,5 @@
       "workspace": "wsp_00000000000000000000000000000245"
     }
   ],
-  "seq": 1320
+  "seq": 1346
 }

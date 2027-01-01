@@ -13,6 +13,11 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 #[derive(Deserialize)]
+struct Answer {
+    data: Running,
+}
+
+#[derive(Deserialize)]
 struct Running {
     processes: Vec<Process>,
 }
@@ -41,7 +46,7 @@ async fn main() -> Result<()> {
     let link: Link = words.next().unwrap_or_default().parse()?;
     let port = words.next().and_then(|word| word.parse::<u16>().ok());
     let hub = pair(link).await?;
-    let Running { processes } = hub.ask(Method::GET, "/v1/processes", &Value::Null).await?;
+    let Answer { data: Running { processes } } = hub.ask(Method::GET, "/v1/processes", &Value::Null).await?;
     for Process { id, workspace, command, ports } in processes {
         for found in ports {
             println!("{} {command}", found.port);

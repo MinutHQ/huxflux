@@ -276,7 +276,7 @@ async fn a_sandbox_that_the_hub_does_not_know_waits_for_the_user() {
         world.needs().await
     };
     let needs = found("undecided", "").await;
-    assert_eq!((needs[0].kind, needs[0].title.as_str()), (Kind::UnknownSandbox, "far"));
+    assert_eq!((needs[0].kind, needs[0].title.as_str()), (Kind::UnknownSandbox, "Unknown sandbox (far)"));
     assert_eq!(needs[0].answer_at, Some(format!("/v1/sandboxes/{id}")));
     assert_eq!(found("kept", "").await, []);
     assert_eq!(found("deleted", "").await, []);

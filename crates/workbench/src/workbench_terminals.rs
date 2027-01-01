@@ -14,7 +14,7 @@ use huxflux_protocol::{
     CLOSE_TERMINAL, LIST_TERMINALS, Limits, ListTerminals, OPEN_TERMINAL, OpenTerminal, RESIZE_TERMINAL,
     ResizeTerminal, Terminal, TerminalPlace, TerminalSize, WRITE_TERMINAL, WriteTerminal,
 };
-use huxflux_web::{Failed, Id, Query, Sender, Web};
+use huxflux_web::{Failed, Id, Query, Sender, Snapshot, Web};
 use serde::Deserialize;
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -84,15 +84,15 @@ struct One {
 
 /// List the terminals of a workspace, oldest first. They end with the runner on their machine.
 #[utoipa::path(get, path = "/v1/workspaces/{id}/terminals", tag = "workbench",
-    params(("id" = WorkspaceId, Path)), responses((status = 200, body = Vec<Terminal>)))]
+    params(("id" = WorkspaceId, Path)), responses((status = 200, body = Snapshot<Vec<Terminal>>)))]
 async fn list(
     State(web): State<Web>,
     Extension(live): Extension<Live>,
     Extension(caller): Extension<Caller>,
     Id(workspace): Id<WorkspaceId>,
-) -> Result<Json<Vec<Terminal>>, Failed> {
+) -> Result<Json<Snapshot<Vec<Terminal>>>, Failed> {
     let place = Place::find(&web, live, caller, workspace).await?;
-    Ok(Json(place.ask(LIST_TERMINALS, &ListTerminals { workspace }, PATIENCE).await?))
+    web.look(place.ask(LIST_TERMINALS, &ListTerminals { workspace }, PATIENCE)).await
 }
 
 /// Open a terminal in the folder of a workspace.

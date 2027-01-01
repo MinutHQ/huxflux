@@ -191,6 +191,9 @@ pub(crate) fn detailed(
         tell(tx, &host.pull, &pull)?;
         if is_settled || before != (pull.summary.clone(), pull.details.clone(), pull.problem.clone()) {
             publish(tx, pull)?;
+        } else {
+            let read = PullEvent::Read { read_at_ms: now_ms };
+            tx.publish(NewEvent::new(format!("pull:{}", pull.id), None, &read)?)?;
         }
     }
     Ok(())

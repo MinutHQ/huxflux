@@ -7,7 +7,7 @@ use huxflux_kernel::{AgentId, MachineId, ProjectId, Result, WorkspaceId};
 use huxflux_machines::{Live, machines};
 use huxflux_policy::Caller;
 use huxflux_protocol::{LIST_PROCESSES, ListProcesses, RunningProcess, STOP_PROCESS, StopProcess};
-use huxflux_web::{Failed, Query, Web};
+use huxflux_web::{Failed, Query, Snapshot, Web};
 use huxflux_workspaces::workspaces_on;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -72,14 +72,18 @@ type Owners = HashMap<WorkspaceId, Owner>;
 /// are asked now. `workspace.processes_changed` and `machine.connected` say when it is worth asking again. The first one
 /// has a count of what is `left_running`.
 #[utoipa::path(get, path = "/v1/processes", tag = "workbench", params(Wanted),
-    responses((status = 200, body = ProcessList)))]
+    responses((status = 200, body = Snapshot<ProcessList>)))]
 async fn list(
     State(web): State<Web>,
     Extension(live): Extension<Live>,
     Extension(caller): Extension<Caller>,
     Query(wanted): Query<Wanted>,
-) -> Result<Json<ProcessList>, Failed> {
+) -> Result<Json<Snapshot<ProcessList>>, Failed> {
     caller.require_user()?;
+    web.look(ask_machines(&web, &live, wanted)).await
+}
+
+async fn ask_machines(web: &Web, live: &Live, wanted: Wanted) -> Result<ProcessList> {
     let places = web.store.read(move |connection| places(connection, wanted)).await?;
     let content = ListProcesses { workspace: wanted.workspace };
     let ask = async |(machine, owners): (MachineId, Owners)| {
@@ -98,7 +102,7 @@ async fn list(
         }
     }
     list.processes.sort_by_key(|one| one.process.started_at_ms);
-    Ok(Json(list))
+    Ok(list)
 }
 
 /// Stop a process and all that it started. It is asked first, and ended by force after 5 seconds.

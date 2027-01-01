@@ -169,7 +169,7 @@
       "number": 7,
       "problem": {
         "code": "not_signed_in",
-        "message": "Sign in to Meadow Code on this computer, and try again."
+        "message": "Sign in to Meadow Code where the hub runs."
       },
       "read_at_ms": null,
       "repository": "tools/legacy-tools",

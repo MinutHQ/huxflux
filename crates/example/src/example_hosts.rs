@@ -67,7 +67,7 @@ pub(crate) struct ExampleHost {
 
 impl ExampleHost {
     fn check<T>(&self, value: T) -> Answer<T> {
-        let message = format!("Sign in to {} on this computer, and try again.", self.title);
+        let message = format!("Sign in to {} where the hub runs.", self.title);
         let error = HostError { kind: HostErrorKind::NotSignedIn, message };
         self.asked.fetch_add(1, Relaxed);
         answer(if self.is_signed_in { Ok(value) } else { Err(error) })

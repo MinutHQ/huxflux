@@ -43,7 +43,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **Idle programs are ended** and the conversation continues in a new one. The ten minutes begin when nothing that the agent started runs any more, however long that takes, because with limits it would end too. What counts is what the list of running programs shows for the agent, so the harness's own helpers don't. See [processes](../processes#what-an-agent-keeps-for-itself).
 - **Idle agents don't look themselves.** One look at everything serves all of them, and each asks for a new one only just before it ends its program. What the harness itself starts in the few milliseconds after that ends with it.
 - **After an hour for an idle agent, a program is `left_running`,** in the list and as a count in the event. Nothing is stopped. The hour begins again after a turn, and when the runner starts.
-- **Where the system can't list programs,** as on macOS, an idle program ends after ten minutes whatever runs.
+- **Where the system can't list programs,** as on Windows, an idle program ends after ten minutes whatever runs.
 - **What runs is read from the system,** never guessed from output. See [processes](../processes). Everything that an agent, a terminal or a setup script starts gets a mark with its workspace and who it was. The programs of agents themselves, and shells at their prompt, aren't listed.
 - **Clients hear of a server within two seconds,** also when it ends. Other programs are told once they ran for 5 seconds, or every command of an agent would be news. The event has only a count and the ports, never a name or command.
 - **The hub can connect to a server that somebody started here,** for a [preview](../previews). For each connection it is checked that the same agent or terminal still listens there: with limits through the way into its restricted process, otherwise by asking the system before and after connecting. The hub reads and writes in parts of up to 256 KB. There are at most 96 connections, and all end when the hub is gone.
@@ -99,4 +99,4 @@ They use a real hub, real Git and a fake agent that runs as a real program. In `
 - Telling the user that a machine can't watch the line of a workspace. For changed files it does.
 - The content of a change as a diff.
 - A terminal outside of a workspace, which installing and signing in to agents need.
-- Listing processes on macOS and Windows (`not_supported`).
+- Listing processes on Windows (`not_supported`).

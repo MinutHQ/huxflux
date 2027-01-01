@@ -8,13 +8,14 @@ use crate::support::{Place, SOON};
 #[tokio::test]
 async fn a_program_ends_with_all_that_it_started_and_nothing_else() {
     let mut place = Place::new();
-    let _shell = place.start("a", "sh", &["-c", "sh -c 'sleep 298 & sleep 299 & wait' & wait"]);
-    let _other = place.start("b", "sleep", &["297"]);
-    let found = place.until(&[], |found| found.len() == 2 && found[0].members.len() == 4).await;
+    let shell = place.start("a", "sh", &["-c", "sh -c 'sleep 298 & sleep 299 & wait' & wait"]);
+    let other = place.start("b", "sleep", &["297"]);
+    let roots = [place.root("a", &shell), place.root("b", &other)];
+    let found = place.until(&roots, |found| found.len() == 2 && found[0].members.len() == 4).await;
     let began = Instant::now();
     assert!(stop(found[0].top, SOON).await.unwrap());
     assert!(began.elapsed() < SOON, "all of them ended when they were asked");
-    assert_eq!(place.read(&[]), found[1..]);
+    assert_eq!(place.read(&roots), found[1..]);
 }
 
 #[tokio::test]
@@ -47,7 +48,8 @@ async fn it_gets_the_time_to_clean_up() {
 #[tokio::test]
 async fn a_paused_program_can_be_stopped() {
     let mut place = Place::new();
-    let _paused = place.start("a", "sh", &["-c", "kill -STOP $$"]);
-    let found = place.until(&[], |found| found.len() == 1).await;
+    let paused = place.start("a", "sh", &["-c", "kill -STOP $$"]);
+    let roots = [place.root("a", &paused)];
+    let found = place.until(&roots, |found| found.len() == 1).await;
     assert!(stop(found[0].top, SOON).await.unwrap());
 }

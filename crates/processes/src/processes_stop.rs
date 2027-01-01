@@ -4,19 +4,19 @@ use std::{io, time::Duration};
 
 use crate::Identity;
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub async fn stop(_: Identity, _: Duration) -> io::Result<bool> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
-#[cfg(target_os = "linux")]
-pub use linux::stop;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub use readable::stop;
 
-#[cfg(target_os = "linux")]
-mod linux {
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod readable {
     use std::collections::HashSet;
 
-    use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
+    use rustix::process::{Pid, Signal};
     use tokio::{
         task::spawn_blocking,
         time::{Instant, sleep},
@@ -72,11 +72,27 @@ mod linux {
 
     fn signal(id: Identity, signal: Signal) {
         let Some(pid) = i32::try_from(id.pid).ok().and_then(Pid::from_raw) else { return };
+        send(pid, id, signal);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn send(pid: Pid, id: Identity, signal: Signal) {
+        use rustix::process::{PidfdFlags, pidfd_open, pidfd_send_signal};
+
         // From here on it means one process, whoever gets the number after it.
         let Ok(process) = pidfd_open(pid, PidfdFlags::empty()) else { return };
         if is_alive(id) {
             // Fails if it has ended.
             pidfd_send_signal(&process, signal).ok();
+        }
+    }
+
+    /// A Mac can't hold a process. Its numbers go up to 99998 before one is used again, so the moment between the two
+    /// calls is no danger.
+    #[cfg(target_os = "macos")]
+    fn send(pid: Pid, id: Identity, signal: Signal) {
+        if is_alive(id) {
+            rustix::process::kill_process(pid, signal).ok();
         }
     }
 

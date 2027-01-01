@@ -225,15 +225,13 @@ fn run(
                 ended = &mut ending => break ended,
             }
         };
-        #[cfg(target_os = "macos")]
-        if keep.is_some() {
-            end_session(group).await;
-        }
+        let replaced = keep.as_ref().and_then(Ready::replaced);
+        // On a Mac, this ends what the shell left running, which could still hold the terminal open.
+        drop(keep);
         if !is_read {
             tokio::time::timeout(LAST_WORDS, reading).await.ok();
         }
-        let replaced = keep.as_ref().and_then(Ready::replaced);
-        drop((keep, started));
+        drop(started);
         output.send_modify(|output| {
             if let Some(path) = replaced {
                 let path = path.display();
@@ -246,31 +244,6 @@ fn run(
         });
     });
     Ok(group)
-}
-
-/// Jobs in the background have groups of their own. Elsewhere, the limits end everything that was started in them.
-#[cfg(target_os = "macos")]
-async fn end_session(shell: Option<u32>) {
-    use rustix::process::{Pid, Signal, getsid, kill_process};
-
-    let Some(session) = shell.and_then(|id| Pid::from_raw(id.cast_signed())) else { return };
-    // Again, because one can start another meanwhile.
-    for _ in 0..20 {
-        let Ok(all) = Command::new("/bin/ps").args(["-axo", "pid="]).output().await else {
-            return;
-        };
-        let mut is_any_left = false;
-        for id in String::from_utf8_lossy(&all.stdout).split_whitespace().filter_map(|id| id.parse().ok()) {
-            if let Some(id) = Pid::from_raw(id)
-                && getsid(Some(id)) == Ok(session)
-            {
-                is_any_left |= kill_process(id, Signal::KILL).is_ok();
-            }
-        }
-        if !is_any_left {
-            return;
-        }
-    }
 }
 
 #[cfg(unix)]

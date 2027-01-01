@@ -1,5 +1,5 @@
 //! Connections to servers that agents started. Whose server answers has to be certain, also when somebody cheats.
-#![cfg(target_os = "linux")]
+#![cfg(unix)]
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use huxflux_kernel::{AgentId, Result};
@@ -59,6 +59,7 @@ async fn until_word(place: &Place, wanted: &ConnectServer) -> String {
     timeout(SOON, waiting).await.unwrap()
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn each_agent_with_limits_has_its_own_server_at_the_same_port() {
     let place = Place::new(LIMITED, |_| {}).await;

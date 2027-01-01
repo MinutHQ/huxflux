@@ -15,6 +15,8 @@
 
 #[cfg(target_os = "linux")]
 mod browsers;
+#[cfg(target_os = "macos")]
+mod browsers_mac;
 mod credentials;
 #[cfg(target_os = "linux")]
 mod exits;

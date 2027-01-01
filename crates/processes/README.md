@@ -25,6 +25,16 @@ The mark is no secret and gives no rights. A program without limits can remove i
 
 A process is known by its number together with the moment it began. So a number that is used again is another process, and `stop` checks it once more after it holds the process, before it sends anything.
 
+## On a Mac
+
+The same, read with the system's `libproc` and `sysctl`, through the crates `libproc` and `sysinfo`. Building the first one needs Apple's developer tools. What is different:
+
+- **Nothing keeps programs with limits in a place of their own.** So everything that was once seen below an agent is remembered as its own. A program that detaches itself before the next look counts by its mark, which it could have changed to that of another agent.
+- **The system can hide the variables of its own programs,** such as `/bin/sh` and `/usr/bin/tail`, and then they have no mark. One that was started in the background by a shell that ended before the next look isn't found. In a terminal it is, because it stays in the session of the terminal's shell.
+- **The guard of the limits,** which [sandbox](../sandbox#on-a-mac) starts next to a program, isn't listed.
+- **`stop` can't hold a process.** It checks it right before each signal. Numbers go up to 99998 before one is used again.
+- **`Reader::server` sees only programs of the same user.** If another user of the computer listens at the same port in a way that both can, it isn't noticed.
+
 ## What an agent keeps for itself
 
 Its adapter, servers for tools and languages, and a shell that it keeps open aren't its work. They aren't listed, and don't keep the program of an idle agent.
@@ -45,7 +55,7 @@ A process that has ended but that nobody asked about (a zombie) doesn't run.
 - **Without limits:** programs that something else starts for the agent, such as a container of Docker, `systemd-run` or `cron`, and those that cut themselves loose and remove the mark.
 - Only TCP. No UDP and no Unix sockets.
 - Programs of another user on this computer, whose files the system doesn't show.
-- **Only Linux.** On macOS and Windows `read` is `Unsupported`, because nobody has built and tried it there.
+- **Windows:** there, `read` is `Unsupported`.
 
 ## What it costs
 
@@ -53,8 +63,10 @@ One look at 200 agents with 6 processes each takes 26 ms without limits and 56 m
 
 Listing what listens in a network takes the system over a millisecond, however small the network is. So with limits it is asked only when the programs in there have other sockets than before, and at every tenth look, for one that began to listen late.
 
+On a Mac, nobody has measured it with many agents yet.
+
 Measure it with `cargo nextest run --release -p huxflux-processes --run-ignored only --no-capture`.
 
 ## Tests
 
-`tests/` starts real programs in Python, some of them in restricted processes of `bwrap`.
+`tests/` starts real programs in Python, on Linux some of them in restricted processes of `bwrap`. They run on Linux and on GitHub's Macs. Those Macs don't hide the variables of the system's programs, as others can.

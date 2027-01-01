@@ -9,7 +9,8 @@ use std::{
 /// The system uses the number of a process again, but not together with the same start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Identity {
-    /// In ticks since the system started. First, so that they sort by age.
+    /// As the system counts it: on Linux in ticks since it started, on a Mac in microseconds since 1970. First, so
+    /// that they sort by age.
     pub started: u64,
     pub pid: u32,
 }
@@ -22,7 +23,9 @@ pub struct Root {
     pub process: Identity,
     /// How many processes there are around the actual program, such as those that hold its limits.
     pub around: usize,
-    /// Whether it runs with limits that are held here. Then nothing outside of it can belong to it.
+    /// Whether the first process that it starts only watches over its limits, as on a Mac.
+    pub has_keeper: bool,
+    /// Whether it runs with limits that nothing can leave. Then nothing outside of it can belong to it.
     pub limited: bool,
     pub hidden: Hidden,
 }
@@ -47,6 +50,8 @@ pub(crate) struct Process {
     pub(crate) parent: u32,
     /// Only for one that shares this program's view of processes. In another one, a mark proves nothing.
     pub(crate) mark: Option<Arc<str>>,
+    /// Whom it was seen to descend from, before its parent ended.
+    pub(crate) seen_with: Option<Arc<str>>,
     pub(crate) memory: u64,
 }
 
@@ -85,6 +90,12 @@ pub(crate) type Processes = HashMap<u32, Process>;
 pub(crate) struct Owner {
     pub(crate) mark: Arc<str>,
     pub(crate) root: Option<Identity>,
+    /// The system says so, and not only its mark.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        allow(dead_code, reason = "elsewhere, nothing has to be remembered")
+    )]
+    pub(crate) is_proven: bool,
 }
 
 /// Only those that were started here. Who started a process is proven by the system. A mark counts only where that
@@ -102,7 +113,11 @@ pub(crate) fn owners(all: &Processes, roots: &[Root]) -> HashMap<u32, Owner> {
             let Some(process) = all.get(&next) else { break None };
             if let Some(root) = known.get(&next).filter(|root| root.process.started == process.started) {
                 line.push(next);
-                break Some(Owner { mark: Arc::clone(&root.mark), root: Some(root.process) });
+                break Some(Owner {
+                    mark: Arc::clone(&root.mark),
+                    root: Some(root.process),
+                    is_proven: true,
+                });
             }
             // It can't be its own ancestor, except in a list that was read while processes came and went.
             if line.contains(&next) {
@@ -117,10 +132,12 @@ pub(crate) fn owners(all: &Processes, roots: &[Root]) -> HashMap<u32, Owner> {
         // From the oldest down, because the mark of an ancestor counts for all that have none.
         let mut owner = owner;
         for pid in line.into_iter().rev() {
-            let mark = all.get(&pid).and_then(|process| process.mark.clone());
-            let marked =
-                mark.filter(|mark| !limited.contains(&**mark)).map(|mark| Owner { mark, root: None });
-            owner = owner.or(marked);
+            let said = |mark, is_proven| Owner { mark, root: None, is_proven };
+            if let (None, Some(process)) = (&owner, all.get(&pid)) {
+                let mark = process.mark.clone().filter(|mark| !limited.contains(&**mark));
+                let seen = process.seen_with.clone().map(|mark| said(mark, true));
+                owner = seen.or_else(|| mark.map(|mark| said(mark, false)));
+            }
             found.insert(pid, owner.clone());
         }
     }
@@ -148,14 +165,18 @@ fn hidden(
             let is_in_it = |owner: &Owner| owner.root == Some(root.process);
             hidden.extend(owners.iter().filter(|(_, owner)| is_in_it(owner)).map(|(pid, _)| *pid));
         }
+        let first_below = |pid: u32| {
+            let below = all.iter().filter(|(_, process)| process.parent == pid);
+            below.min_by_key(|(pid, process)| (process.started, **pid)).map(|(pid, _)| *pid)
+        };
+        hidden.extend(first_below(root.process.pid).filter(|_| root.has_keeper));
         let steps = root.around + usize::from(matches!(root.hidden, Hidden::Program));
         let (mut next, mut around) = (Some(root.process.pid), HashSet::new());
         for _ in 0..steps {
             let Some(pid) = next else { break };
             around.insert(pid);
             // The others were cut loose and moved there. The first one stays until all of it ends.
-            let below = all.iter().filter(|(_, process)| process.parent == pid);
-            next = below.min_by_key(|(pid, process)| (process.started, **pid)).map(|(pid, _)| *pid);
+            next = first_below(pid);
         }
         if let Hidden::These(these) = &root.hidden {
             let is_there = |one: &&Identity| all.get(&one.pid).is_some_and(|now| now.started == one.started);
@@ -236,153 +257,5 @@ pub(crate) fn reach(address: IpAddr) -> Reach {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const AGENT: &str = "run/wsp/agent/a";
-    const OTHER: &str = "run/wsp/agent/b";
-
-    /// From lines like `12 <- 1 mark`, where a higher number started later.
-    fn all(lines: &[(u32, u32, Option<&str>)]) -> Processes {
-        let process = |pid: u32, parent, mark: Option<&str>| Process {
-            started: pid.into(),
-            parent,
-            mark: mark.map(Into::into),
-            memory: 1,
-        };
-        lines.iter().map(|(pid, parent, mark)| (*pid, process(*pid, *parent, *mark))).collect()
-    }
-
-    fn id(pid: u32) -> Identity {
-        Identity { pid, started: pid.into() }
-    }
-
-    fn root(pid: u32, mark: &str, hidden: Hidden) -> Root {
-        Root { mark: mark.into(), process: id(pid), around: 0, limited: false, hidden }
-    }
-
-    fn seen(all: &Processes, roots: &[Root]) -> Vec<(u32, String, usize)> {
-        let found =
-            programs(all, &owners(all, roots), roots, &HashMap::new(), |_, child| child.pid % 10 == 4);
-        found.into_iter().map(|one| (one.top.pid, one.mark.to_string(), one.members.len())).collect()
-    }
-
-    #[test]
-    fn who_started_it_counts_more_than_what_it_says() {
-        let all = all(&[
-            (1, 0, None),
-            (10, 1, None),
-            (11, 10, Some(OTHER)),
-            (12, 11, None),
-            (20, 1, Some(OTHER)),
-            (21, 20, None),
-            (30, 1, None),
-        ]);
-        let found = seen(&all, &[root(10, AGENT, Hidden::Program)]);
-        assert_eq!(found, [(11, AGENT.into(), 2), (20, OTHER.into(), 2)]);
-    }
-
-    #[test]
-    fn nothing_outside_of_the_limits_of_an_agent_belongs_to_it() {
-        let all = all(&[(1, 0, None), (10, 1, None), (11, 10, None), (20, 1, Some(AGENT))]);
-        let limited = Root { limited: true, ..root(10, AGENT, Hidden::Program) };
-        assert_eq!(seen(&all, &[limited]), [(11, AGENT.into(), 1)]);
-    }
-
-    #[test]
-    fn what_holds_the_limits_is_hidden_and_what_was_cut_loose_in_there_is_not() {
-        let all = all(&[
-            (10, 1, None),
-            (11, 10, None),
-            (12, 11, None),
-            (13, 12, None),
-            (14, 13, None),
-            (15, 11, None),
-        ]);
-        for (hidden, expected) in [(Hidden::Program, vec![14, 15]), (Hidden::Nothing, vec![13, 15])] {
-            let limited = Root { around: 3, limited: true, ..root(10, AGENT, hidden) };
-            let tops: Vec<_> = seen(&all, &[limited]).into_iter().map(|one| one.0).collect();
-            assert_eq!(tops, expected);
-        }
-    }
-
-    #[test]
-    fn helpers_of_an_agent_are_hidden_only_while_they_are_the_same_process() {
-        let all = all(&[(10, 1, None), (11, 10, None), (12, 11, None), (13, 11, None)]);
-        let mut gone = id(13);
-        gone.started = 5;
-        let these = Hidden::These([id(10), id(11), id(12), gone].into());
-        assert_eq!(seen(&all, &[root(10, AGENT, these)]), [(13, AGENT.into(), 1)]);
-        assert_eq!(seen(&all, &[root(10, AGENT, Hidden::Everything)]), []);
-    }
-
-    /// Here, a process whose number ends in 4 talks with its parent.
-    #[test]
-    fn helpers_that_come_later_are_hidden_and_what_they_run_is_not() {
-        let all = all(&[
-            (10, 1, None),
-            (11, 10, None),
-            (12, 11, None),
-            (14, 12, None),
-            (24, 14, None),
-            (25, 24, None),
-            (34, 11, None),
-            (35, 12, None),
-            (44, 35, None),
-        ]);
-        let ready = Hidden::These([id(10), id(11), id(12)].into());
-        let limited = Root { around: 2, limited: true, ..root(10, AGENT, ready) };
-        let found = seen(&all, &[limited]);
-        let expected = [(25, 1), (34, 1), (35, 2)].map(|(pid, members)| (pid, AGENT.into(), members));
-        assert_eq!(found, expected, "what a helper runs, what was cut loose, and a command with its helper");
-    }
-
-    #[test]
-    fn a_number_that_was_used_again_makes_nobody_related() {
-        let mut all = all(&[(10, 1, None), (20, 1, None), (21, 20, None)]);
-        // The real parent of 21 is gone, and a process of the agent got its number later.
-        all.get_mut(&20).unwrap().started = 99;
-        let mut roots = [root(20, AGENT, Hidden::Nothing)];
-        roots[0].process.started = 99;
-        assert_eq!(seen(&all, &roots), [(20, AGENT.into(), 1)]);
-        roots[0].process.started = 7;
-        assert_eq!(seen(&all, &roots), [], "the root itself is another process now");
-    }
-
-    #[test]
-    fn a_list_that_was_read_while_it_changed_never_hangs() {
-        let all: Processes = [(1, 2), (2, 1)]
-            .map(|(pid, parent)| (pid, Process { parent, mark: Some(AGENT.into()), ..Process::default() }))
-            .into();
-        assert_eq!(owners(&all, &[]).len(), 2);
-        seen(&all, &[]);
-    }
-
-    #[test]
-    fn a_program_has_each_port_once_with_its_widest_reach() {
-        let all = all(&[(10, 1, Some(AGENT)), (11, 10, None), (12, 10, None)]);
-        let port = |number, reach| Port { number, reach };
-        let ports = HashMap::from([
-            (11, vec![port(3000, Reach::ThisComputer), port(80, Reach::Network)]),
-            (12, vec![port(3000, Reach::Network), port(3000, Reach::ThisComputer)]),
-        ]);
-        let found = programs(&all, &owners(&all, &[]), &[], &ports, |_, _| false);
-        assert_eq!(found[0].ports, [port(80, Reach::Network), port(3000, Reach::Network)]);
-        assert_eq!(found[0].memory, 3);
-    }
-
-    #[test]
-    fn only_loopback_addresses_stay_on_this_computer() {
-        for (address, expected) in [
-            ("127.0.0.1", Reach::ThisComputer),
-            ("127.8.0.1", Reach::ThisComputer),
-            ("::1", Reach::ThisComputer),
-            ("::ffff:127.0.0.1", Reach::ThisComputer),
-            ("0.0.0.0", Reach::Network),
-            ("::", Reach::Network),
-            ("192.168.1.5", Reach::Network),
-        ] {
-            assert_eq!(reach(address.parse().unwrap()), expected, "{address}");
-        }
-    }
-}
+#[path = "processes_model_tests.rs"]
+mod tests;

@@ -19,12 +19,19 @@ async fn two_hundred_agents() {
 }
 
 #[tokio::test]
+#[cfg(target_os = "linux")]
 #[ignore = "measures how long it takes, on a computer that does nothing else"]
 async fn two_hundred_agents_with_limits() {
     look_at_them(true).await;
 }
 
-fn is_shell(id: Identity) -> bool {
+#[cfg(target_os = "macos")]
+fn is_shell(id: Identity, top: Identity) -> bool {
+    id == top
+}
+
+#[cfg(target_os = "linux")]
+fn is_shell(id: Identity, _: Identity) -> bool {
     #[expect(clippy::disallowed_methods, reason = "the system makes this file up in memory")]
     std::fs::read_to_string(format!("/proc/{}/comm", id.pid)).is_ok_and(|name| name.trim() == "sh")
 }
@@ -55,7 +62,13 @@ async fn look_at_them(limited: bool) {
     // As with agents, whose children are looked at for how they talk with them.
     let agents: Vec<HashSet<_>> = roots
         .iter()
-        .map(|root| Reader::below(root.process).unwrap().into_iter().filter(|id| is_shell(*id)).collect())
+        .map(|root| {
+            Reader::below(root.process)
+                .unwrap()
+                .into_iter()
+                .filter(|id| is_shell(*id, root.process))
+                .collect()
+        })
         .collect();
     for (root, agent) in roots.iter_mut().zip(agents) {
         root.hidden = Hidden::These(agent);

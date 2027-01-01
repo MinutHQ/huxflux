@@ -1,8 +1,9 @@
-//! The list of listening sockets, as Linux writes it.
+//! Listening sockets, as Linux writes them and as a Mac has them.
 
+#[cfg(any(target_os = "linux", test))]
+use std::io::{self, BufRead};
 use std::{
     collections::HashSet,
-    io::{self, BufRead},
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
 };
 
@@ -40,9 +41,29 @@ pub(crate) fn way_to(sockets: &[Socket], port: u16, ours: &HashSet<u64>) -> Opti
     })
 }
 
+/// A socket of a Mac. None if it doesn't listen. The port is in the order of the network, in the first half.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn of_mac(state: i32, versions: u8, port: i32, address: [u8; 16], socket: u64) -> Option<Socket> {
+    const LISTENS: i32 = 1;
+    const VERSION_6: u8 = 2;
+    let [first, second, ..] = port.to_le_bytes();
+    let address = Ipv6Addr::from(address);
+    let address = if versions & VERSION_6 == 0 {
+        // An older one is at the end, after zeros.
+        let [.., a, b, c, d] = address.octets();
+        Ipv4Addr::new(a, b, c, d).into()
+    } else {
+        address.into()
+    };
+    let port = u16::from_be_bytes([first, second]);
+    (state == LISTENS).then_some(Socket { address, port, inode: socket })
+}
+
+#[cfg(any(target_os = "linux", test))]
 const LISTENING: &str = "0A";
 
 /// Those that listen come first, so a computer with many connections costs no more to read.
+#[cfg(any(target_os = "linux", test))]
 pub(crate) fn listening(text: impl BufRead) -> io::Result<Vec<Socket>> {
     let mut found = Vec::new();
     for line in text.lines().skip(1) {
@@ -58,6 +79,7 @@ pub(crate) fn listening(text: impl BufRead) -> io::Result<Vec<Socket>> {
 }
 
 /// Such as `0100007F:0BB8`. Addresses are in the order of the processor, in parts of four bytes.
+#[cfg(any(target_os = "linux", test))]
 fn place(text: &str) -> Option<(IpAddr, u16)> {
     let (address, port) = text.split_once(':')?;
     let four = |at: usize| Some(u32::from_str_radix(address.get(at..at + 8)?, 16).ok()?.to_ne_bytes());
@@ -73,6 +95,23 @@ fn place(text: &str) -> Option<(IpAddr, u16)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_socket_of_a_mac_is_read_and_a_connection_is_not() {
+        // As the system gives them: port 8000 is 0x1F40.
+        let port = i32::from_le_bytes([0x1F, 0x40, 0, 0]);
+        let mut local = [0; 16];
+        local[12..].copy_from_slice(&[127, 0, 0, 1]);
+        let seen = |state, versions, address| {
+            let found = of_mac(state, versions, port, address, 7)?;
+            Some((found.address.to_string(), found.port, found.inode))
+        };
+        assert_eq!(seen(1, 1, local), Some(("127.0.0.1".into(), 8000, 7)));
+        assert_eq!(seen(1, 1, [0; 16]), Some(("0.0.0.0".into(), 8000, 7)));
+        assert_eq!(seen(1, 2, Ipv6Addr::LOCALHOST.octets()), Some(("::1".into(), 8000, 7)));
+        assert_eq!(seen(1, 3, [0; 16]), Some(("::".into(), 8000, 7)), "it takes both kinds");
+        assert_eq!(seen(4, 1, local), None);
+    }
 
     const HEAD: &str =
         "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";

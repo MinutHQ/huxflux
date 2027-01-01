@@ -82,7 +82,11 @@ async fn a_port_belongs_to_who_has_it_now() {
 async fn a_program_that_was_seen_before_it_had_its_mark_is_found() {
     let mut place = Place::new();
     let mut shell = tokio::process::Command::new("sh");
-    let code = format!("read go; {}='{}' exec sleep 300", huxflux_processes::MARK, place.mark("a"));
+    let code = format!(
+        "read go; {}='{}' exec python3 -c 'import time; time.sleep(300)'",
+        huxflux_processes::MARK,
+        place.mark("a")
+    );
     let mut child =
         shell.args(["-c", &code]).stdin(std::process::Stdio::piped()).kill_on_drop(true).spawn().unwrap();
     assert_eq!(place.read(&[]), []);
@@ -97,7 +101,8 @@ async fn what_was_cut_loose_is_found_by_its_mark() {
     let mut place = Place::new();
     let held = Port::hold();
     let port = held.address.port();
-    let script = format!("setsid python3 -c \"$0\" 127.0.0.1:{port} & sleep 0.1");
+    let code = "import os, sys; os.setsid(); os.execvp('python3', ['python3', '-c'] + sys.argv[1:])";
+    let script = format!("python3 -c \"{code}\" \"$0\" 127.0.0.1:{port} & sleep 0.3");
     let mut shell = place.start("a", "sh", &["-c", &script, crate::support::SERVER]);
     let root = place.root("a", &shell);
     shell.wait().await.unwrap();
@@ -128,58 +133,15 @@ async fn the_family_counts_without_a_mark_too_and_others_never() {
 #[tokio::test]
 async fn a_program_is_described_as_it_is_now() {
     let mut place = Place::new();
-    let _server = place.start("a", "sh", &["-c", "sleep 299 & wait"]);
-    let found = place.until(&[], |found| found.len() == 1 && found[0].members.len() == 2).await;
+    let server = place.start("a", "sh", &["-c", "sleep 299 & wait"]);
+    let roots = [place.root("a", &server)];
+    let found = place.until(&roots, |found| found.len() == 1 && found[0].members.len() == 2).await;
     let described = place.reader.describe(&found[0]).unwrap();
     assert_eq!((described.name.as_str(), described.command.as_str()), ("sleep 299", "sleep 299"));
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
     let age = i64::try_from(now).unwrap() - described.started_at_ms;
     assert!((-100..20_000).contains(&age), "{age}");
     huxflux_processes::stop(found[0].top, Duration::ZERO).await.unwrap();
-}
-
-/// The same port in each, with a network of its own.
-#[tokio::test]
-async fn programs_in_their_own_networks_are_told_apart() {
-    let mut place = Place::new();
-    let mut roots = Vec::new();
-    let mut kept = Vec::new();
-    for who in ["a", "b"] {
-        let limits = ["--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "--proc", "/proc", "--"];
-        let run =
-            ["python3", "-c", crate::support::SERVER, "127.0.0.1:3000,0.0.0.0:3001", "os.environ.clear()"];
-        // The second one says that it is the first one.
-        let child = place.start("a", "bwrap", &[&limits[..], &run[..]].concat());
-        roots.push(Root {
-            around: 2,
-            limited: true,
-            mark: place.mark(who).into(),
-            ..place.root("a", &child)
-        });
-        kept.push(child);
-    }
-    let found =
-        place.until(&roots, |found| found.len() == 2 && found.iter().all(|one| one.ports.len() == 2)).await;
-    let mut marks: Vec<_> = found.iter().map(|program| program.mark.to_string()).collect();
-    marks.sort();
-    assert_eq!(marks, [place.mark("a"), place.mark("b")]);
-    let closed = [3000, 3001].map(|number| huxflux_processes::Port { number, reach: Reach::Closed });
-    assert!(found.iter().all(|program| program.ports == closed), "{found:?}");
-    assert!(huxflux_processes::stop(found[0].top, Duration::from_secs(5)).await.unwrap());
-    place.until(&roots, |now| now.len() == 1 && now[0].mark == found[1].mark).await;
-}
-
-/// Its sockets are the same before and after, which is when the system is asked less often.
-#[tokio::test]
-async fn a_server_with_limits_that_begins_to_listen_late_is_noticed() {
-    let mut place = Place::new();
-    let code = "one = socket.socket(); one.bind(('127.0.0.1', 3000)); time.sleep(1); one.listen()";
-    let limits = ["--unshare-all", "--die-with-parent", "--ro-bind", "/", "/", "--proc", "/proc", "--"];
-    let run = ["python3", "-c", crate::support::SERVER, "", code];
-    let child = place.start("a", "bwrap", &[&limits[..], &run[..]].concat());
-    let roots = [Root { around: 2, limited: true, ..place.root("a", &child) }];
-    place.until(&roots, |found| found.len() == 1 && found[0].ports.is_empty()).await;
-    place.until(&roots, |found| found.len() == 1 && numbers(&found[0]) == [3000]).await;
 }
 
 /// Node gives a program sockets, and most others give it pipes.

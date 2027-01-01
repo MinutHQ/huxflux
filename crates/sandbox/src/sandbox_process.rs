@@ -19,6 +19,7 @@ use crate::{
     sandbox_back::{Back, way_back},
     sandbox_credentials::Opener,
     sandbox_door::{Address, Door},
+    sandbox_keeper::{Held, hold},
     sandbox_linux::{self, LIMITS, NEW_SESSION, explained},
     sandbox_mac::{self, DeveloperTools},
     sandbox_places::{Mount, Places, mounts},
@@ -70,7 +71,7 @@ pub struct Restricted {
 pub struct Tool {
     /// `bwrap`, or what macOS has for this.
     pub program: PathBuf,
-    /// `hux`, which connects the program with what is outside. Only on Linux.
+    /// `hux`, which connects the program with what is outside, and on a Mac ends what it leaves running.
     pub helper: PathBuf,
     pub helper_arguments: Vec<String>,
     /// Certificates to trust where a credential is added, instead of those of the system.
@@ -89,6 +90,8 @@ pub struct Ready {
     replaced: Arc<Mutex<Option<PathBuf>>>,
     #[cfg(target_os = "linux")]
     _guard: Guard,
+    /// On a Mac, everything inside ends with it.
+    _held: Option<Held>,
     _doors: Vec<Door>,
     _own: TempDir,
 }
@@ -220,6 +223,7 @@ impl Tool {
             replaced,
             #[cfg(target_os = "linux")]
             _guard: guard,
+            _held: None,
             _doors: doors,
             _own: own,
         })
@@ -246,10 +250,14 @@ impl Tool {
         places.instead.clear();
         // A single file can be opened there, also one that doesn't exist yet.
         places.change.extend(places.locked.drain(..).map(|locked| locked.lock));
+        let pipe = own.path().join("held");
+        let (held, keeper) = hold(&pipe)?;
+        places.read.extend([pipe, self.helper.clone()]);
         let replaced = [&home, &temporary].map(|path| (path.clone(), path.clone())).into();
         let mounts = mounts(&places, replaced).await?;
         // The program looks in its own home for the folders of the user's that it was given.
-        for path in mounts.keys().filter(|path| !path.starts_with(own.path())) {
+        let is_ours = |path: &Path| path.starts_with(own.path()) || *path == self.helper;
+        for path in mounts.keys().filter(|path| !is_ours(path)) {
             if !path.ancestors().skip(1).any(|folder| mounts.contains_key(folder)) {
                 link(&home, &restricted.home, path, path).await?;
             }
@@ -267,15 +275,18 @@ impl Tool {
             sockets.insert(sandbox_mac::real_path(socket).await);
         }
         let ports: Vec<_> = doors.iter().filter_map(Door::port).collect();
-        let mut arguments =
-            vec!["-p".into(), sandbox_mac::profile(&mounts, &sockets, &ports), restricted.program];
-        arguments.extend(restricted.arguments);
+        let helper = self.helper.to_string_lossy().into_owned();
+        let mut arguments = vec!["-p".into(), sandbox_mac::profile(&mounts, &sockets, &ports), helper];
+        arguments.extend(self.helper_arguments.iter().cloned());
+        let command = [vec![restricted.program], restricted.arguments].concat();
+        let inside = Inside { keeper: Some(keeper), command, ..Inside::default() };
         let mut environment = trusted;
         environment.extend(surroundings(&home, &temporary, ports.first().copied().unwrap_or_default()));
         environment.extend(restricted.environment);
         if let Some(tools) = tools {
             tools.add_to(&mut environment);
         }
+        environment.insert(INSIDE.into(), inside.as_text()?);
         let program = sandbox_mac::PROGRAM.into();
         // Never set, because there the new one is closed as well.
         let replaced = Arc::default();
@@ -288,6 +299,7 @@ impl Tool {
             replaced,
             #[cfg(target_os = "linux")]
             _guard: Guard::over(Vec::new(), Vec::new(), own.path().into(), Arc::default()).await?,
+            _held: Some(held),
             _doors: doors,
             _own: own,
         })

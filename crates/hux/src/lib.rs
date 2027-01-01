@@ -2,6 +2,8 @@
 
 mod hux_chrome;
 mod hux_inside;
+#[cfg(unix)]
+mod hux_keeper;
 mod hux_picture;
 mod hux_runner;
 mod hux_tool;
@@ -14,7 +16,7 @@ use std::{
 use serde_json::{Value, json};
 
 pub use crate::hux_chrome::{CHROME_SOCKET, is_from_chrome, run_for_chrome};
-pub use crate::hux_inside::{Answered, Asked, INSIDE, Inside, run_inside};
+pub use crate::hux_inside::{Answered, Asked, INSIDE, Inside, Keeper, run_inside};
 use crate::{hux_runner::Runner, hux_tool::Tool};
 
 /// Set by the runner. Holds the path of the socket that belongs to this agent.

@@ -1,12 +1,18 @@
 //! Says which programs run, who started them and where they listen. The operating system is the only source.
 
 #![cfg_attr(
-    not(target_os = "linux"),
-    allow(dead_code, clippy::needless_update, reason = "only Linux can be read yet")
+    not(any(target_os = "linux", target_os = "macos")),
+    allow(dead_code, clippy::needless_update, reason = "other systems can't be read yet")
 )]
 
 #[cfg(target_os = "linux")]
 mod processes_helpers;
+#[cfg(target_os = "linux")]
+mod processes_linux;
+#[cfg(target_os = "macos")]
+mod processes_mac;
+#[cfg(target_os = "macos")]
+mod processes_mac_files;
 mod processes_model;
 mod processes_reader;
 mod processes_sockets;

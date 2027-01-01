@@ -50,7 +50,10 @@ The tests run on GitHub's Macs, with the same attacks as on Linux. Seatbelt can 
 - **Earlier conversations aren't kept apart yet.** An agent can read and change those of the user and of other agents with the same harness, because its folder is the real one. The test `conversations_are_not_shared` fails there for this reason.
 - Programs see that a closed file exists, but not what is in it.
 - The lock of a locked file is the real one. An agent that leaves it behind blocks the others until someone deletes it.
-- A program that detaches itself from its terminal and group goes on after the agent has ended, with the same limits.
+- **A guard ends what an agent leaves running,** also what detached itself. It is `hux`, in the same limits but in a group of its own, and waits for the end of a pipe that the runner holds. So it also works if the runner crashes. Seatbelt lets it end only what has the same limits, and it first checks that it can't signal the runner. What it can't do:
+  - An agent can end the guard. Then its programs go on, with the same limits, and the list of running programs still shows them.
+  - A program that starts new ones without a break can get one past the guard, because the guard has one try.
+  - On Linux, everything ends together with the first program. Here it ends a moment later, when the runner lets go of the pipe.
 - There is no browser, and no way to reach a program inside through `Restricted::back`.
 
 ## Browsers

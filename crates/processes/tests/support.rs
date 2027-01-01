@@ -54,8 +54,14 @@ impl Place {
     }
 
     pub(crate) fn root(&self, who: &str, child: &Child) -> Root {
-        let process = Reader::identity(id(child)).unwrap();
-        Root { mark: self.mark(who).into(), process, around: 0, limited: false, hidden: Hidden::Nothing }
+        Root {
+            mark: self.mark(who).into(),
+            process: Reader::identity(id(child)).unwrap(),
+            around: 0,
+            has_keeper: false,
+            limited: false,
+            hidden: Hidden::Nothing,
+        }
     }
 
     pub(crate) fn read(&mut self, roots: &[Root]) -> Vec<Program> {

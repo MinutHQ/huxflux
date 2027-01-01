@@ -65,7 +65,7 @@ impl Exit {
         ];
         let doors_inside =
             vec![(PROXY_PORT, format!("{seen_at}/proxy")), (TOOLS_PORT, format!("{seen_at}/hub"))];
-        let inside = Inside { doors: doors_inside, back: None, command: command.into() };
+        let inside = Inside { doors: doors_inside, command: command.into(), ..Inside::default() };
         environment.insert(INSIDE.into(), inside.as_text()?);
         Ok(Self { environment, _doors: doors })
     }

@@ -27,8 +27,8 @@ use crate::{
 
 /// To end by itself.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(5);
-/// What `sandbox` puts around a program with limits.
-const AROUND_LIMITED: usize = 3;
+/// What `sandbox` puts around a program with limits. On a Mac, it is one next to it instead.
+const AROUND_LIMITED: usize = if cfg!(target_os = "macos") { 0 } else { 3 };
 
 pub(crate) const NOT_SUPPORTED: &str = "not_supported";
 
@@ -306,7 +306,9 @@ impl Inner {
                 mark: format!("{}{}", self.prefix, place.starter).into(),
                 process: place.known?,
                 around: if place.limited { AROUND_LIMITED } else { 0 },
-                limited: place.limited,
+                has_keeper: place.limited && cfg!(target_os = "macos"),
+                // On a Mac, programs inside see those outside, and can say that they belong to them.
+                limited: place.limited && !cfg!(target_os = "macos"),
                 hidden: place.hidden.clone(),
             })
         };

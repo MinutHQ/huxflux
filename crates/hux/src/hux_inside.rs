@@ -18,8 +18,19 @@ pub struct Inside {
     pub doors: Vec<(u16, String)>,
     /// A socket through which someone outside reaches the ports of programs in here.
     pub back: Option<String>,
+    /// Ends what the program leaves running, where the system doesn't.
+    pub keeper: Option<Keeper>,
     /// Empty to run one command after another instead: [`Asked`] on the input, and [`Answered`] on the output.
     pub command: Vec<String>,
+}
+
+/// For a Mac, where programs with limits share the processes of the computer.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Keeper {
+    /// A named pipe that someone outside holds open for as long as programs may run in here.
+    pub pipe: String,
+    /// A process outside. If it could be ended from in here, there would be no limits.
+    pub outside: u32,
 }
 
 /// One line of JSON.
@@ -63,17 +74,29 @@ mod unix {
     use std::{
         io::{self, BufRead, Read, Write, copy, stdin, stdout},
         net::{Shutdown, TcpListener, TcpStream},
-        os::unix::{net::UnixStream, process::ExitStatusExt},
+        os::unix::{
+            net::UnixStream,
+            process::{CommandExt, ExitStatusExt},
+        },
         process::{Command, ExitStatus, Stdio},
         thread::{sleep, spawn},
         time::Duration,
     };
 
     use super::{Answered, Asked, INSIDE, Inside};
+    use crate::hux_keeper;
 
     const LONGEST_OUTPUT: u64 = 16 * 1024 * 1024;
 
     pub(super) fn run(plan: Inside) -> io::Result<u8> {
+        if let Some(keeper) = plan.keeper {
+            let Some((program, arguments)) = plan.command.split_first() else {
+                return hux_keeper::keep(&keeper).map(|()| 0);
+            };
+            hux_keeper::start(keeper)?;
+            // Takes the place of this process, so it returns only if that fails.
+            return Err(named(program, &command(program, arguments).exec()));
+        }
         for (port, socket) in plan.doors {
             let listener = TcpListener::bind(("127.0.0.1", port))?;
             spawn(move || {

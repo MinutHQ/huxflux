@@ -1,5 +1,5 @@
 //! What agents and terminals leave running, as the system says it. All of these are real programs.
-#![cfg(target_os = "linux")]
+#![cfg(unix)]
 
 use std::time::Duration;
 
@@ -105,10 +105,22 @@ fn serves(one: &RunningProcess, port: u16) -> bool {
     one.ports.iter().any(|open| open.port == port)
 }
 
+/// Its parent, and whether it still runs. Empty once it is gone.
+pub(crate) fn state(pid: &str) -> (String, bool) {
+    #[expect(clippy::disallowed_methods, reason = "a test may wait for it")]
+    let shown = std::process::Command::new("ps").args(["-o", "ppid=,stat=", "-p", pid]).output().unwrap();
+    let shown = String::from_utf8(shown.stdout).unwrap();
+    let Some((parent, state)) = shown.trim().split_once(' ') else { return (String::new(), false) };
+    (parent.to_owned(), !state.trim().starts_with('Z'))
+}
+
 pub(crate) fn runs(pid: &str) -> bool {
-    #[expect(clippy::disallowed_methods, reason = "the system makes this file up in memory")]
-    let state = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
-    state.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with('Z'))
+    state(pid).1
+}
+
+/// Lets go of everything that leads back to who started it, except for its variables.
+fn detached(command: &str) -> String {
+    format!("perl -MPOSIX=setsid -e 'fork && exit; setsid; exec @ARGV' {command}")
 }
 
 /// The agent's own program, as the computer sees it.
@@ -149,6 +161,7 @@ async fn an_idle_agent_stays_while_its_server_listens() {
     stays_while_its_server_listens(FULL).await;
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn an_idle_agent_with_limits_stays_while_its_server_listens() {
     stays_while_its_server_listens(LIMITED).await;
@@ -199,6 +212,10 @@ async fn a_server_in_a_terminal_leads_back_to_the_terminal() {
     let port = held.address.port();
     for limits in [Limits::full(RunsIn::Machine), Limits::default()] {
         let is_limited = (limits.runs_in, limits.level) == LIMITED;
+        if is_limited && cfg!(target_os = "macos") {
+            // Nothing in there can be a server yet.
+            continue;
+        }
         let terminal = place.terminal(agent, limits, "true").await;
         sleep(Duration::from_millis(300)).await;
         assert_eq!(place.all().await, [], "a shell that waits is no program");
@@ -219,7 +236,7 @@ async fn what_outlives_its_terminal_can_still_be_found() {
     let agent = place.machine.agent().await;
     let held = Port::hold();
     let port = held.address.port();
-    let text = format!("setsid {} & sleep 0.2; exit", server(port));
+    let text = format!("{}; exit", detached(&server(port)));
     place.terminal(agent, Limits::full(RunsIn::Machine), &text).await;
     place.until(agent, |found| found.iter().any(|one| serves(one, port) && one.terminal.is_none())).await;
     let shown = place.until_serving(agent, port).await;
@@ -227,6 +244,7 @@ async fn what_outlives_its_terminal_can_still_be_found() {
     assert_eq!(place.all().await, []);
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn agents_with_limits_have_the_same_port_and_can_not_name_another() {
     let place = Place::new(LIMITED, |_| {}).await;
@@ -250,7 +268,7 @@ async fn what_runs_ends_with_its_workspace() {
     let held = [Port::hold(), Port::hold()];
     let ports = held.each_ref().map(|held| held.address.port());
     for (agent, port) in [agent, other].into_iter().zip(ports) {
-        said(&place.machine, agent, &in_background(&format!("setsid {}", server(port)))).await;
+        said(&place.machine, agent, &in_background(&detached(&server(port)))).await;
         place.until_serving(agent, port).await;
     }
     remove(&place.machine, agent, true).await;

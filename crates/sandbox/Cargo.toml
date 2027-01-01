@@ -35,6 +35,8 @@ url.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 notify.workspace = true
+
+[target.'cfg(unix)'.dependencies]
 rustix.workspace = true
 
 [dev-dependencies]

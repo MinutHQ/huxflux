@@ -1,5 +1,5 @@
 //! How long the program of an idle agent stays, which depends on what the agent left running.
-#![cfg(target_os = "linux")]
+#![cfg(unix)]
 
 use std::time::Duration;
 
@@ -11,7 +11,7 @@ use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::{
     limits::said,
-    processes::{Place, runs, server},
+    processes::{Place, runs, server, state},
     support::{Choice, FULL, LIMITED, SOON},
 };
 
@@ -35,19 +35,17 @@ fn pid_of(one: &RunningProcess) -> String {
     u32::from_str_radix(one.id.split_once('-').unwrap().1, 16).unwrap().to_string()
 }
 
-fn parent(pid: &str) -> String {
-    #[expect(clippy::disallowed_methods, reason = "the system makes this file up in memory")]
-    let state = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
-    state.rsplit_once(") ").unwrap().1.split(' ').nth(1).unwrap().to_owned()
-}
-
 /// The one that this test program started.
 fn program_above(pid: &str) -> String {
     let (own, mut at) = (std::process::id().to_string(), pid.to_owned());
-    while parent(&at) != own {
-        at = parent(&at);
+    loop {
+        let (parent, _) = state(&at);
+        assert_ne!(parent, "", "{pid} is not below this test");
+        if parent == own {
+            return at;
+        }
+        at = parent;
     }
-    at
 }
 
 async fn until_ended(program: &str) {

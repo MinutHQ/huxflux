@@ -8,7 +8,7 @@ hux save_task --help           the options of one
 hux save_task --title "…"      calls it
 ```
 
-**Public surface:** `run`, `Terminal`, `SOCKET` and the exit codes, and `run_inside` for [restricted processes](../sandbox): there, `hux` starts first and connects the program with what is outside. The program itself is in [cli](../cli), so it ships with `huxflux`.
+**Public surface:** `run`, `Terminal`, `SOCKET` and the exit codes, and `run_inside` for [restricted processes](../sandbox): there, `hux` starts first and connects the program with what is outside. On a Mac, it also ends what the program leaves running. The program itself is in [cli](../cli), so it ships with `huxflux`.
 
 ## Rules
 

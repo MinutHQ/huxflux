@@ -6,6 +6,7 @@ mod sandbox_door;
 mod sandbox_exit;
 #[cfg(target_os = "linux")]
 mod sandbox_guard;
+mod sandbox_keeper;
 mod sandbox_linux;
 mod sandbox_mac;
 mod sandbox_places;

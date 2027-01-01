@@ -356,6 +356,7 @@ fn assign(tx: &mut Tx<'_>, caller: Caller, saved: &Saved, may_start: MayStart) -
             let settings = choice.settings();
             Assignee::New(NewWorker {
                 harness: choice.harness,
+                account: choice.account,
                 machine: own.machine,
                 repository,
                 base: None,

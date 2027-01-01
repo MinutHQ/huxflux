@@ -115,7 +115,7 @@ impl Processes {
     pub(crate) fn starting(&self, starter: Starter, limited: bool) -> Started {
         let process = Arc::new(AtomicU32::new(0));
         let hidden = match starter.who {
-            Who::Agent(_) => Hidden::Everything,
+            Who::Agent(_) | Who::SignIn(_) => Hidden::Everything,
             Who::Terminal(_) => Hidden::Program,
             Who::Setup(_) => Hidden::Nothing,
         };
@@ -162,7 +162,7 @@ impl Processes {
                 let Described { name, command, started_at_ms } = described?;
                 let (started_by, terminal) = match starter.who {
                     Who::Agent(_) => (StartedBy::Agent, None),
-                    Who::Terminal(id) => (StartedBy::Terminal, Some(id)),
+                    Who::Terminal(id) | Who::SignIn(id) => (StartedBy::Terminal, Some(id)),
                     Who::Setup(id) => (StartedBy::Setup, Some(id)),
                 };
                 let idle_since = lock(&self.inner.seen).idle_since(program.top, now);

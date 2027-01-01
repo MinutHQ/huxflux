@@ -28,6 +28,9 @@ pub enum MachineEvent {
     /// Which coding agents it has.
     #[serde(rename = "machine.harnesses_changed")]
     HarnessesChanged(KnownHarnesses),
+    /// Its accounts, or which of them new agents get. Load them again if you show them.
+    #[serde(rename = "machine.accounts_changed")]
+    AccountsChanged {},
     /// What agents there can be given.
     #[serde(rename = "machine.access_changed")]
     AccessChanged(KnownAccess),

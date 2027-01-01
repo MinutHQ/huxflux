@@ -194,7 +194,8 @@ pub struct TerminalSize {
 /// Content of `list_terminals`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListTerminals {
-    pub workspace: WorkspaceId,
+    /// Without one, those where the user signs in to a harness.
+    pub workspace: Option<WorkspaceId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -219,7 +220,8 @@ pub struct TerminalEnd {
 /// Content of `close_terminal`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TerminalPlace {
-    pub workspace: WorkspaceId,
+    /// Missing for one where the user signs in to a harness.
+    pub workspace: Option<WorkspaceId>,
     pub terminal: TerminalId,
 }
 

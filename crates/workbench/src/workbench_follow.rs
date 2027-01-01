@@ -6,13 +6,14 @@ use std::{convert::Infallible, time::Duration};
 use axum::response::sse::{Event as Frame, KeepAlive, KeepAliveStream, Sse};
 use futures_util::{Stream, StreamExt, stream::unfold};
 use huxflux_access::until_removed;
-use huxflux_kernel::Result;
+use huxflux_kernel::{MachineId, Result};
+use huxflux_machines::Live;
 use huxflux_protocol::{READ_TERMINAL, ReadTerminal, TerminalEnd, TerminalOutput, TerminalPlace};
 use huxflux_web::{Sender, Web};
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::workbench_place::{PATIENCE, Place};
+use crate::workbench_place::PATIENCE;
 
 /// How long the machine waits for something new before it answers without. Shorter than `PATIENCE`.
 const WAIT: Duration = Duration::from_secs(20);
@@ -29,7 +30,7 @@ pub(crate) struct TerminalNews {
 }
 
 struct Reader {
-    place: Place,
+    machine: (Live, MachineId),
     at: TerminalPlace,
     known: u64,
     ended: Option<TerminalEnd>,
@@ -40,11 +41,11 @@ struct Reader {
 pub(crate) async fn follow(
     web: Web,
     Sender(client): Sender,
-    place: Place,
+    machine: (Live, MachineId),
     at: TerminalPlace,
     known: u64,
 ) -> Result<Sse<KeepAliveStream<impl Stream<Item = Result<Frame, Infallible>>>>> {
-    let mut reader = Reader { place, at, known, ended: None, is_over: false };
+    let mut reader = Reader { machine, at, known, ended: None, is_over: false };
     let first = reader.ask(Duration::ZERO).await?;
     let first = reader.show(first);
     let rest = unfold(reader, async |mut reader| Some((reader.next().await?, reader)));
@@ -62,7 +63,8 @@ impl Reader {
     async fn ask(&self, wait: Duration) -> Result<TerminalOutput> {
         let wait_ms = u64::try_from(wait.as_millis()).unwrap_or(0);
         let content = ReadTerminal { place: self.at, after: self.known, wait_ms };
-        self.place.ask(READ_TERMINAL, &content, PATIENCE).await
+        let (live, machine) = &self.machine;
+        live.ask(*machine, READ_TERMINAL, &content, PATIENCE).await
     }
 
     /// `None` ends the stream. The client then connects again, and learns why if that fails.

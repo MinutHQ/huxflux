@@ -121,7 +121,15 @@ Agents, their turns, queued messages and questions. This is where "is it working
 
 - Only settings with the ACP category `model` or `thought_level` are open to them, whatever the harness calls them. `category_of` decides. So a permission mode can't get through under another name.
 - `check_choice` runs where every start by an agent passes. The user's own choices for an agent aren't limited.
-- A usage limit is known from the agents that it holds up on the same machine.
+- A usage limit is known from the agents that it holds up with the same account on the same machine.
+- **A leader chooses only among the accounts that the user allowed,** and by default only its own one. It sees their names, and nothing about the others.
+
+## Accounts
+
+- An agent has a harness and an [account](../machines/README.md#accounts) of it. `change_harness` changes one or both.
+- Another account counts from the next message, never during a turn. Each account has its own conversation in the harness, so it gets what was said since handed over. `switch_cost` says what that costs in tokens.
+- At a usage limit, [attention](../attention) offers the other accounts of the same harness that aren't at theirs. Huxflux never changes the account by itself.
+- On another machine, the agent gets that machine's default, because accounts belong to one.
 
 ## Secrets that agents ask for
 

@@ -89,7 +89,7 @@ pub(crate) fn warning<'a>(installed: impl Iterator<Item = &'a Harness>) -> Optio
 }
 
 /// Makes the folder. An earlier agent may not have left a link in its place, because files are put in there.
-async fn make_real(own: &Path, folder: &Path) -> Result<()> {
+pub(crate) async fn make_real(own: &Path, folder: &Path) -> Result<()> {
     let mut part = own.to_owned();
     for name in std::iter::once(None).chain(folder.components().map(Some)) {
         part.extend(name);
@@ -103,7 +103,7 @@ async fn make_real(own: &Path, folder: &Path) -> Result<()> {
 }
 
 /// Settings of the user, at the place where the harness looks for them.
-async fn show(settings: &Path, link: &Path) -> Result<()> {
+pub(crate) async fn show(settings: &Path, link: &Path) -> Result<()> {
     if fs::read_link(link).await.is_ok_and(|to| to == settings) {
         return Ok(());
     }

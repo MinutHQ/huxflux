@@ -75,6 +75,7 @@ Folders and hosts are compared by name. The same folder name on another machine 
 - The agent can read its own login, so the list of hosts matters.
 - **Only the login is shared,** never settings, hooks, plugins or conversations, because an agent in one sandbox could then run code in another. [How each harness does it](../crates/docker/README.md#signing-in-once), and what an agent can still do to the others.
 - **On a Mac, limited access closes the Keychain,** where Claude keeps its login by default. Another sign-in there would be annoying, so the user approved one narrow exception: when a limited harness asks for its own login, Huxflux passes that entry on, and its renewal back. It reads no other entry and keeps nothing. [How](../crates/harness/README.md#a-login-in-the-keychain).
+- **Several accounts** of one harness work on a machine, each with a folder in which the harness signs in itself. Huxflux saves their names and never a login. Sandboxes have one shared login for now. [How](../crates/harness/README.md#several-accounts).
 - **To test:** several running agents that share one folder.
 - **To ask Anthropic before release,** also about passing on the login in the Keychain, together with the question about subscriptions.
 

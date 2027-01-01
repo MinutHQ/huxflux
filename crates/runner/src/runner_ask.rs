@@ -24,16 +24,16 @@ impl Asking {
         Self { tools, places: Semaphore::new(AT_ONCE) }
     }
 
-    pub(crate) async fn ask(&self, Ask { harness, model, text, limits }: Ask) -> Result<Answered> {
+    pub(crate) async fn ask(&self, Ask { harness, account, model, text, limits }: Ask) -> Result<Answered> {
         let _place = self.places.acquire().await.map_err(Error::internal)?;
-        let harness = self.tools.harness(&harness).await?;
+        let harness = self.tools.harness(&harness, account).await?;
         // Always the same one, because harnesses keep notes about every folder they were in.
         let folder = self.tools.setup.home.join("questions");
         tokio::fs::create_dir_all(&folder).await?;
         // It quotes what others wrote, and a harness could open a file that is named there.
         let text = name_files(text, &folder, false).await?;
         let place = Spot { name: "questions", folder: &folder, notes: None, more_folders: Vec::new() };
-        let limited = self.tools.limit_harness(&harness, &limits, place, None).await?;
+        let limited = self.tools.limit_harness(&harness, account, &limits, place, None).await?;
         let launch = limited.as_ref().map(|limited| limited.launch.clone());
         let start = Start { folder, launch, ..Start::default() };
         let answer = timeout(LIMIT, huxflux_harness::ask(&harness, start, model.as_deref(), &text)).await;

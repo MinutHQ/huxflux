@@ -41,6 +41,6 @@ Antigravity isn't checked, because its source isn't public. Whatever it reports 
 - **Cost is what the harness worked out,** not what the user pays with a subscription. Currencies are never added up.
 - **Sums are kept per hour,** so any time zone can have its own days, and no request reads every turn. In zones that are half an hour off, the hour around midnight counts for the day in which it began.
 - **A turn counts in the hour it began,** its tokens in the hour they were reported, and both for the project that the agent was in at that time.
-- **An account is what a harness is signed in to on one machine.** Two machines with the same account are shown apart. Knowing more would need the harness's login, which Huxflux never reads.
+- **An account belongs to a harness on one machine.** What was used before there could be several counts for the first one. Two machines with the same account are shown apart. Knowing more would need the harness's login, which Huxflux never reads.
 - **Limits are only what a harness sends by itself.** Huxflux doesn't ask for them. Once a limit has reset, how much of it is used is unknown until the harness says so again.
 - **Not counted:** what Claude uses to shorten a conversation, because it is only in a sum that can't be told apart from the rest. The naming of agents is in `naming` of each agent.

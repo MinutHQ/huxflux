@@ -25,6 +25,7 @@ async fn the_work_of_an_outside_agent_says_whose_it_is() {
     let (id, _) = world.run(move |tx| add_connection(tx, User, "planner", None, rights)).await;
     let machine = world.machine;
     let new = NewAgent {
+        account: None,
         name: Some("helper".into()),
         message: Some(said("go")),
         harness: "claude".into(),

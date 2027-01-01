@@ -9,6 +9,7 @@ fn report(seq: u64, installed: bool) -> RunnerMessage {
         installed,
         install: Some("get it".into()),
         sign_in: None,
+        accounts: false,
     };
     let data = serde_json::to_value(KnownHarnesses { harnesses: vec![claude] }).unwrap();
     RunnerMessage::Event(RunnerEvent { seq, kind: HARNESSES.into(), command: None, data })

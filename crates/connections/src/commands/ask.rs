@@ -129,6 +129,7 @@ fn worker(place: Place, name: Option<String>, text: &str) -> NewAgent {
         name,
         message: Some(said(text)),
         harness: place.harness,
+        account: None,
         machine: place.machine,
         repository: place.repository,
         base: None,
@@ -159,6 +160,7 @@ fn start_task(tx: &mut Tx<'_>, caller: Caller, new: &NewRequest, place: Place) -
     let task = create_task(tx, caller, task)?;
     let worker = NewWorker {
         harness: place.harness,
+        account: None,
         machine: place.machine,
         repository: None,
         base: None,
@@ -172,6 +174,7 @@ fn start_task(tx: &mut Tx<'_>, caller: Caller, new: &NewRequest, place: Place) -
 fn start_project(tx: &mut Tx<'_>, caller: Caller, new: &NewRequest, place: Place) -> Result<Started> {
     let leader = NewLeader {
         harness: place.harness,
+        account: None,
         machine: place.machine,
         repository: place.repository,
         base: None,

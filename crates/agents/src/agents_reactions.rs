@@ -105,9 +105,9 @@ fn command_ended(tx: &mut Tx<'_>, machine: MachineId, command: CommandId, event:
 
 fn started(tx: &mut Tx<'_>, turn: &Turn, started: &TurnStarted) -> Result<()> {
     if let Some(session) = &started.session {
-        let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
+        let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.seat())?;
         let known = HarnessSession { session: Some(session.clone()), fork_at: None, ..known };
-        agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &known)?;
+        agents_harness_store::save_session(tx.connection(), turn.agent, &turn.seat(), &known)?;
     }
     if let Some(message) = agents_store::message(tx.connection(), turn.message)? {
         deliver(tx, &message, turn.id)?;
@@ -200,9 +200,9 @@ fn offered(tx: &mut Tx<'_>, machine: MachineId, now: &AgentSettings) -> Result<(
 
 fn context(tx: &mut Tx<'_>, machine: MachineId, now: &TurnContext) -> Result<()> {
     let turn = active(tx, machine, now.turn)?;
-    let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.harness)?;
+    let known = agents_harness_store::session(tx.connection(), turn.agent, &turn.seat())?;
     let known = HarnessSession { tokens: Some(now.tokens), size: now.size, ..known };
-    agents_harness_store::save_session(tx.connection(), turn.agent, &turn.harness, &known)?;
+    agents_harness_store::save_session(tx.connection(), turn.agent, &turn.seat(), &known)?;
     tx.publish(NewEvent::new(
         format!("agent:{}", turn.agent),
         None,

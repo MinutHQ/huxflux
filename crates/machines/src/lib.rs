@@ -2,6 +2,7 @@
 
 mod machines_events;
 mod commands {
+    pub(crate) mod add_account;
     pub(crate) mod add_machine;
     pub(crate) mod connect;
     pub(crate) mod disconnect;
@@ -9,12 +10,18 @@ mod commands {
     pub(crate) mod pair_machine;
     pub(crate) mod put_to_sleep;
     pub(crate) mod receive_events;
+    pub(crate) mod remove_account;
     pub(crate) mod remove_machine;
+    pub(crate) mod rename_account;
     pub(crate) mod save_access;
     pub(crate) mod save_harnesses;
     pub(crate) mod send_command;
+    pub(crate) mod set_default_account;
     pub(crate) mod withdraw_command;
 }
+mod machines_accounts;
+mod machines_accounts_http;
+mod machines_accounts_store;
 mod machines_connection;
 mod machines_http;
 mod machines_live;
@@ -23,14 +30,22 @@ mod machines_queries;
 mod machines_store;
 
 pub use commands::{
+    add_account::add_account,
     add_machine::{add_machine, create_machine_code, renew_token},
     disconnect::disconnect_all,
     offer_harnesses::offer_harnesses,
     pair_machine::pair_machine,
     put_to_sleep::put_to_sleep,
+    remove_account::remove_account,
     remove_machine::remove_machine,
+    rename_account::rename_account,
     send_command::send_command,
+    set_default_account::set_default_account,
     withdraw_command::withdraw_command,
+};
+pub use machines_accounts::{
+    AccountPlace, DefaultAccount, NamedAccount, account_name, accounts, accounts_of, check_account,
+    default_account,
 };
 pub use machines_connection::{Channel, Ended, Listener, Timing, serve_runner};
 pub use machines_events::MachineEvent;
@@ -71,5 +86,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "machines",
         version: 6,
         sql: include_str!("../migrations/0006_access.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "machines",
+        version: 7,
+        sql: include_str!("../migrations/0007_accounts.sql"),
     },
 ];

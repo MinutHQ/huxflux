@@ -144,7 +144,7 @@ pub(crate) fn too_early(
     if !message.command {
         return Ok(None);
     }
-    let known = agents_harness_store::session(connection, agent.id, &agent.harness)?.opened();
+    let known = agents_harness_store::session(connection, agent.id, &agent.seat())?.opened();
     let newest = agents_entry_store::newest(connection, agent.id, Some(message.id))?;
     Ok(known.needs_handover(newest).then(|| Failure {
         code: "command_too_early".into(),

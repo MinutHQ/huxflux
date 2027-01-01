@@ -121,7 +121,7 @@ struct Shown {
 impl Tool for GetProject {
     fn definition(&self) -> Definition {
         let properties = json!({ "choices": {
-            "type": "boolean", "description": "Also list the harnesses, models and efforts for workers",
+            "type": "boolean", "description": "Also list the harnesses, accounts, models and efforts for workers",
         } });
         for_leaders("get_project", "Shows your project: limits, workers and merges.", &properties, &[])
     }

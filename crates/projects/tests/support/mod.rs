@@ -97,6 +97,7 @@ pub(crate) async fn repository(hub: &Hub) -> RepositoryId {
 /// An ordinary agent of the user.
 pub(crate) async fn worker(hub: &Hub, machine: MachineId, repository: Option<RepositoryId>) -> AgentId {
     let new = NewAgent {
+        account: None,
         name: Some("helper".into()),
         message: None,
         harness: "claude".into(),
@@ -157,6 +158,7 @@ impl Team {
         let hub = hub().await;
         let (machine, repository) = (hub.pair().await, repository(&hub).await);
         let leader = NewLeader {
+            account: None,
             harness: "claude".into(),
             machine,
             repository: Some(repository),

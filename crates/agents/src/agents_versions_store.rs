@@ -5,6 +5,7 @@ use rusqlite::{Connection, Row, params};
 
 use crate::{
     agents_rows::{id, parsed},
+    agents_seat::Seat,
     agents_store::{many, one},
     agents_versions::{PastTurn, SavedVersion, Target},
 };
@@ -23,7 +24,7 @@ fn turn_row(row: &Row<'_>) -> rusqlite::Result<PastTurn> {
         message: id(row, "message")?,
         hidden: row.get("hidden")?,
         saved: row.get("saved")?,
-        harness: row.get("harness")?,
+        seat: Seat { harness: row.get("harness")?, account: id(row, "account")? },
         session: row.get("session")?,
         cursor: row.get("cursor")?,
         tokens: row.get("tokens")?,
@@ -67,8 +68,8 @@ pub(crate) fn set_saved(connection: &Connection, turn: TurnId) -> Result<()> {
 pub(crate) fn save_end(connection: &Connection, turn: TurnId, cursor: &str) -> Result<()> {
     connection.execute(
         "UPDATE agents_turns SET cursor = ?2, (session, tokens) =
-            (SELECT session, tokens FROM agents_harnesses h
-             WHERE h.agent = agents_turns.agent AND h.harness = agents_turns.harness)
+            (SELECT s.session, s.tokens FROM agents_sessions s WHERE s.agent = agents_turns.agent
+             AND s.harness = agents_turns.harness AND s.account = agents_turns.account)
          WHERE id = ?1",
         [&turn.to_string(), cursor],
     )?;

@@ -59,6 +59,7 @@ impl Desk {
         let hub = hub();
         let machine = hub.pair().await;
         let new = NewAgent {
+            account: None,
             name: Some("writer".into()),
             message: None,
             harness: "claude".into(),

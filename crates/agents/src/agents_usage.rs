@@ -1,8 +1,10 @@
 //! What happens when the user's plan with a harness is used up. The user chooses: wait, or use another harness.
 
-use huxflux_kernel::{AgentId, Error, Result, TurnId};
+use huxflux_kernel::{Account, AgentId, Error, Result, TurnId};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+
+use crate::agents_seat::Seat;
 
 /// The code of a turn that failed for this reason.
 pub const USAGE_LIMIT: &str = "usage_limit";
@@ -15,6 +17,8 @@ pub struct UsageLimit {
     /// The turn that it interrupted.
     pub turn: TurnId,
     pub harness: String,
+    /// Another account of the same coding agent can go on.
+    pub account: Account,
     /// Missing if the harness didn't say. Then nobody knows, and it can't continue by itself.
     pub resets_at_ms: Option<i64>,
     /// The user chose to wait. Otherwise the user is asked.
@@ -40,6 +44,10 @@ pub(crate) struct Interrupted {
 }
 
 impl UsageLimit {
+    pub(crate) fn seat(&self) -> Seat {
+        Seat { harness: self.harness.clone(), account: self.account }
+    }
+
     /// `None` if it doesn't continue by itself.
     pub(crate) fn continues_at_ms(&self) -> Option<i64> {
         self.resets_at_ms.filter(|_| self.waiting).map(|at| at.saturating_add(MARGIN_MS))
@@ -64,7 +72,13 @@ mod tests {
     use super::*;
 
     fn limit(resets_at_ms: Option<i64>, waiting: bool) -> UsageLimit {
-        UsageLimit { turn: TurnId::generate(), harness: "claude".into(), resets_at_ms, waiting }
+        UsageLimit {
+            turn: TurnId::generate(),
+            harness: "claude".into(),
+            account: Account::First,
+            resets_at_ms,
+            waiting,
+        }
     }
 
     #[test]

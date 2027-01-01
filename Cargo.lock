@@ -2648,6 +2648,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "utoipa",
  "utoipa-axum",

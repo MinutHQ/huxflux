@@ -19,7 +19,7 @@ use tokio::{
 const QUEUE: usize = 64;
 
 /// What machines answer with, so that clients get the same codes from every version of the runner.
-const FAILURES: [(ErrorKind, &str); 46] = [
+const FAILURES: [(ErrorKind, &str); 52] = [
     (ErrorKind::NotFound, "file_missing"),
     (ErrorKind::NotFound, "base_missing"),
     (ErrorKind::NotFound, "no_copy_on_machine"),
@@ -66,6 +66,12 @@ const FAILURES: [(ErrorKind, &str); 46] = [
     (ErrorKind::Limited, "too_many_terminals"),
     (ErrorKind::Limited, "too_many_questions"),
     (ErrorKind::Limited, "too_many_streams"),
+    (ErrorKind::NotFound, "harness_missing"),
+    (ErrorKind::NotFound, "unknown_harness"),
+    (ErrorKind::Conflict, "accounts_unsupported"),
+    (ErrorKind::Conflict, "no_sign_in"),
+    (ErrorKind::Conflict, "no_sign_out"),
+    (ErrorKind::Conflict, "sign_out_failed"),
 ];
 
 /// The machines that are connected now. Copies are the same list.

@@ -130,7 +130,7 @@ pub(crate) fn settings(
 ) -> Result<()> {
     let now = choices(tx.connection(), None)?;
     if let (None, Some(harness)) = (&now.default, harness) {
-        let default = Some(Choice { harness, model: None, effort: None });
+        let default = Some(Choice { harness, account: None, model: None, effort: None });
         unless_refused(set_choices(tx, BY, None, Choices { default, ..now }));
     }
     let naming = naming(tx.connection())?;

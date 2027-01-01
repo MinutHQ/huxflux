@@ -2,16 +2,17 @@
 
 use huxflux_access::connect_requests;
 use huxflux_agents::{
-    LastTurn, TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions, secret_choices,
-    waiting_secrets,
+    LastTurn, Seat, TurnState, USAGE_LIMIT, UsageLimit, accounts_at_limit, agents, is_active, last_turns,
+    open_questions, secret_choices, waiting_secrets,
 };
-use huxflux_kernel::Result;
-use huxflux_machines::harness_title;
+use huxflux_kernel::{MachineId, Result};
+use huxflux_machines::{NamedAccount, accounts_of, harness_title};
 use huxflux_plugins::turned_off;
 use huxflux_policy::waiting_requests;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
 use huxflux_remote::signed_out as relay_signed_out;
 use huxflux_sandboxes::{Fate, Sandbox, Stage, Unknown, sandboxes, unknown_sandboxes};
+use huxflux_store::last_event_ms;
 use huxflux_tools::{Role, role};
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -116,16 +117,24 @@ fn usage_limits(connection: &Connection) -> Result<Vec<Need>> {
     for agent in agents(connection)? {
         // One that waits continues by itself.
         let Some(limit) = agent.usage_limit.filter(|limit| !limit.waiting) else { continue };
+        let others = other_accounts(connection, agent.machine, &limit)?;
+        let other =
+            if others.is_empty() { "another coding agent" } else { "another account or coding agent" };
         let more = match limit.resets_at_ms {
-            Some(_) => "Wait until it resets, or use another coding agent.",
-            None => "It isn't known when it resets. Try again later, or use another coding agent.",
+            Some(_) => format!("Wait until it resets, or use {other}."),
+            None => format!("It isn't known when it resets. Try again later, or use {other}."),
         };
         let at = format!("/v1/agents/{}/usage-limit", agent.id);
         let wait = Answer::post("Wait", &at, json!({ "choice": "wait" }));
         let again = Answer::post("Try now", &at, json!({ "choice": "try_now" }));
+        let switch = others.iter().map(|one| {
+            let body = json!({ "harness": one.harness, "account": one.account });
+            let at = format!("/v1/agents/{}/harness", agent.id);
+            Answer::post(format!("Continue with {}", one.name), at, body)
+        });
         needs.push(Need {
             agent: Some(agent.id),
-            answers: limit.resets_at_ms.map(|_| wait).into_iter().chain([again]).collect(),
+            answers: limit.resets_at_ms.map(|_| wait).into_iter().chain(switch).chain([again]).collect(),
             answer_at: Some(at),
             ..Need::new(
                 Kind::UsageLimit,
@@ -133,12 +142,35 @@ fn usage_limits(connection: &Connection) -> Result<Vec<Need>> {
                 "",
                 format!(
                     "The usage limit of {} is reached. {more}",
-                    harness_title(connection, &limit.harness)?
+                    limited(connection, agent.machine, &limit)?
                 ),
             )
         });
     }
     Ok(needs)
+}
+
+/// The accounts of the same coding agent that can go on. What they have left isn't always known.
+fn other_accounts(
+    connection: &Connection,
+    machine: MachineId,
+    limit: &UsageLimit,
+) -> Result<Vec<NamedAccount>> {
+    let held = accounts_at_limit(connection, machine, last_event_ms(connection)?)?;
+    let mut all = accounts_of(connection, machine, &limit.harness)?;
+    all.retain(|one| {
+        let seat = Seat { harness: one.harness.clone(), account: one.account };
+        one.account != limit.account && !held.contains_key(&seat)
+    });
+    Ok(all)
+}
+
+/// With the name of the account if there are more.
+fn limited(connection: &Connection, machine: MachineId, limit: &UsageLimit) -> Result<String> {
+    let title = harness_title(connection, &limit.harness)?;
+    let all = accounts_of(connection, machine, &limit.harness)?;
+    let own = all.iter().find(|one| one.account == limit.account).filter(|_| all.len() > 1);
+    Ok(own.map_or_else(|| title.clone(), |own| format!("{title} with the account {}", own.name)))
 }
 
 /// The user takes care of these agents, and their last turn failed. Also those that the user dismissed.

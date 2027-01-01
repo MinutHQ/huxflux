@@ -11,6 +11,7 @@
     reason = "a failed test should stop here"
 )]
 
+mod accounts;
 mod browse;
 mod browser;
 mod changes;

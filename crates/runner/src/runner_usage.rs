@@ -46,7 +46,8 @@ impl Usage {
                 tell(tools, TURN_TOKENS, &TurnTokens { turn, used }).await
             }
             Output::Limits(pools) => {
-                tell(tools, HARNESS_LIMITS, &HarnessLimits { harness: open.harness.clone(), pools }).await
+                let (harness, account) = (open.harness.clone(), open.account);
+                tell(tools, HARNESS_LIMITS, &HarnessLimits { harness, account, pools }).await
             }
             Output::Context(mut now) => {
                 if let Some(sum) = now.cost.take() {

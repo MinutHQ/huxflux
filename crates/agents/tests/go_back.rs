@@ -99,7 +99,9 @@ async fn another_harness_is_not_affected_if_it_knows_nothing_too_much() {
     let (agent, mut runner) = ready_agent(&hub).await;
     talk(&hub, &mut runner, agent, "one").await;
     let switch = async |harness: &'static str| {
-        hub.write(move |tx| change_harness(tx, Caller::User, agent, harness, [].into())).await.unwrap();
+        hub.write(move |tx| change_harness(tx, Caller::User, agent, (harness, None), [].into()))
+            .await
+            .unwrap();
     };
     switch("codex").await;
     let (second, _) = talk(&hub, &mut runner, agent, "two").await;

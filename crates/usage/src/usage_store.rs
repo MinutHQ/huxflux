@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, str::FromStr};
 
 use huxflux_agents::TurnPlace;
-use huxflux_kernel::{AgentId, MachineId, ProjectId, Result, TurnId};
+use huxflux_kernel::{Account, AgentId, MachineId, ProjectId, Result, TurnId};
 use huxflux_protocol::{Cost, TokenUse};
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params, types::Type};
 
@@ -35,6 +35,7 @@ pub(crate) struct Slot {
     project: String,
     machine: String,
     harness: String,
+    account: String,
     hour: i64,
 }
 
@@ -45,15 +46,17 @@ impl Slot {
             project: place.project.map(|project| project.to_string()).unwrap_or_default(),
             machine: machine.to_string(),
             harness: place.harness.clone(),
+            account: place.account.to_string(),
             hour,
         }
     }
 
     fn open(&self, connection: &Connection) -> Result<()> {
         connection.execute(
-            "INSERT INTO usage_hours (agent, project, machine, harness, hour) VALUES (?1, ?2, ?3, ?4, ?5)
+            "INSERT INTO usage_hours (agent, project, machine, harness, hour, account)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT DO NOTHING",
-            params![self.agent, self.project, self.machine, self.harness, self.hour],
+            params![self.agent, self.project, self.machine, self.harness, self.hour, self.account],
         )?;
         Ok(())
     }
@@ -62,16 +65,17 @@ impl Slot {
 /// Counts the turn, once.
 pub(crate) fn begin(connection: &Connection, turn: TurnId, slot: &Slot) -> Result<()> {
     let is_new = connection.execute(
-        "INSERT INTO usage_turns (turn, agent, harness, hour, project) VALUES (?1, ?2, ?3, ?4, ?5)
+        "INSERT INTO usage_turns (turn, agent, harness, hour, project, account) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT DO NOTHING",
-        params![turn.to_string(), slot.agent, slot.harness, slot.hour, slot.project],
+        params![turn.to_string(), slot.agent, slot.harness, slot.hour, slot.project, slot.account],
     )? > 0;
     if is_new {
         slot.open(connection)?;
         connection.execute(
             "UPDATE usage_hours SET turns = turns + 1
-             WHERE agent = ?1 AND project = ?2 AND machine = ?3 AND harness = ?4 AND hour = ?5",
-            params![slot.agent, slot.project, slot.machine, slot.harness, slot.hour],
+             WHERE agent = ?1 AND project = ?2 AND machine = ?3 AND harness = ?4 AND hour = ?5
+             AND account = ?6",
+            params![slot.agent, slot.project, slot.machine, slot.harness, slot.hour, slot.account],
         )?;
     }
     Ok(())
@@ -92,7 +96,7 @@ pub(crate) fn add_tokens(connection: &Connection, turn: TurnId, slot: &Slot, use
         "UPDATE usage_hours SET turns_counted = turns_counted + 1
          FROM usage_turns t WHERE t.turn = ?1 AND t.total IS NULL AND usage_hours.agent = t.agent
          AND usage_hours.project = t.project AND usage_hours.machine = ?2
-         AND usage_hours.harness = t.harness AND usage_hours.hour = t.hour",
+         AND usage_hours.harness = t.harness AND usage_hours.account = t.account AND usage_hours.hour = t.hour",
         [&turn, &slot.machine],
     )?;
     let TokenUse { total, input, cache_read, cache_written, output } = used;
@@ -104,7 +108,8 @@ pub(crate) fn add_tokens(connection: &Connection, turn: TurnId, slot: &Slot, use
     connection.execute(
         &format!(
             "UPDATE usage_hours SET {ADD}
-             WHERE agent = ?6 AND project = ?7 AND machine = ?8 AND harness = ?9 AND hour = ?10"
+             WHERE agent = ?6 AND project = ?7 AND machine = ?8 AND harness = ?9 AND hour = ?10
+             AND account = ?11"
         ),
         params![
             total,
@@ -116,7 +121,8 @@ pub(crate) fn add_tokens(connection: &Connection, turn: TurnId, slot: &Slot, use
             slot.project,
             slot.machine,
             slot.harness,
-            slot.hour
+            slot.hour,
+            slot.account
         ],
     )?;
     Ok(())
@@ -130,11 +136,20 @@ pub(crate) fn add_cost(connection: &Connection, turn: TurnId, slot: &Slot, more:
         params![turn.to_string(), more.currency, more.micros],
     )?;
     connection.execute(
-        "INSERT INTO usage_costs (agent, project, machine, harness, hour, currency, micros)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-         ON CONFLICT (agent, project, machine, harness, hour, currency)
+        "INSERT INTO usage_costs (agent, project, machine, harness, hour, currency, micros, account)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         ON CONFLICT (agent, project, machine, harness, account, hour, currency)
          DO UPDATE SET micros = micros + excluded.micros",
-        params![slot.agent, slot.project, slot.machine, slot.harness, slot.hour, more.currency, more.micros],
+        params![
+            slot.agent,
+            slot.project,
+            slot.machine,
+            slot.harness,
+            slot.hour,
+            more.currency,
+            more.micros,
+            slot.account
+        ],
     )?;
     Ok(())
 }
@@ -174,6 +189,7 @@ pub(crate) fn turns(
         Ok(TurnUsage {
             turn: id(row, "turn")?,
             harness: row.get("harness")?,
+            account: id(row, "account")?,
             tokens: tokens(row)?,
             cost: currency.map(|currency| Cost { currency, micros }),
         })
@@ -226,9 +242,10 @@ pub(crate) fn of_project(connection: &Connection, project: ProjectId) -> Result<
 }
 
 pub(crate) fn since(connection: &Connection, first_hour: i64) -> Result<Vec<AccountHour>> {
-    let key = |row: &Row<'_>| Ok((row.get("hour")?, id(row, "machine")?, row.get("harness")?));
-    let found: BTreeMap<(i64, MachineId, String), _> =
-        sums(connection, "hour, machine, harness", "hour >= ?1", &first_hour, key)?;
-    let one = |((hour, machine, harness), sum)| AccountHour { hour, machine, harness, sum };
+    let key =
+        |row: &Row<'_>| Ok((row.get("hour")?, id(row, "machine")?, row.get("harness")?, id(row, "account")?));
+    let found: BTreeMap<(i64, MachineId, String, Account), _> =
+        sums(connection, "hour, machine, harness, account", "hour >= ?1", &first_hour, key)?;
+    let one = |((hour, machine, harness, account), sum)| AccountHour { hour, machine, harness, account, sum };
     Ok(found.into_iter().map(one).collect())
 }

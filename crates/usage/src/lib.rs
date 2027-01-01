@@ -16,8 +16,15 @@ pub use usage_model::{AgentSum, AgentUsage, Day, HarnessSum, Period, ProjectUsag
 pub use usage_queries::{of_agent, of_project, of_turns, period, usage_limits};
 pub use usage_reactions::UsageListener;
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "usage",
-    version: 1,
-    sql: include_str!("../migrations/0001_usage.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "usage",
+        version: 1,
+        sql: include_str!("../migrations/0001_usage.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "usage",
+        version: 2,
+        sql: include_str!("../migrations/0002_accounts.sql"),
+    },
+];

@@ -34,6 +34,7 @@ async fn an_agents_task_stays_in_its_own_place_and_starts_nobody() {
     let hub = hub();
     let (machine, place) = (hub.pair().await, repository(&hub).await);
     let new = NewAgent {
+        account: None,
         name: Some("worker".into()),
         message: None,
         harness: "claude".into(),

@@ -20,7 +20,9 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 | `GET terminals/{terminal}/output?after=` | What it prints, as Server-Sent Events. The `id` counts bytes, so a client continues where it was. |
 | `POST terminals/{terminal}/input`, `…/size` | Type, or say how large it is shown |
 | `DELETE terminals/{terminal}` | End it and what runs in it |
-| `GET browser?after=` | The agent's browser: state, address, last action, who has control, and the newest picture |
+| `POST /v1/machines/{id}/sign-in` | Opens a terminal in which a harness signs in to one of its [accounts](../machines/README.md#accounts) |
+| `/v1/machines/{id}/terminals…` | The same as for terminals of a workspace, for those |
+| `GET browser?after= | The agent's browser: state, address, last action, who has control, and the newest picture |
 | `POST browser/control`, `DELETE browser/control` | Take control, or hand it back |
 | `POST browser/input` | What the user did: mouse, touch, keys or text |
 | `GET /v1/processes?machine=&project=&agent=&workspace=` | What runs on all machines, or only what fits: name, command, who started it, since when, memory, ports, and whether it was left running |

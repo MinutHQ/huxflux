@@ -118,7 +118,7 @@ async fn another_harness_has_its_own_and_runs_no_old_ones() {
     run(&machine, agent, "/review @/etc/x").await;
     machine.outcome(agent).await;
     let change = move |tx: &mut huxflux_store::Tx<'_>| {
-        change_harness(tx, Caller::User, agent, "other", BTreeMap::new())
+        change_harness(tx, Caller::User, agent, ("other", None), BTreeMap::new())
     };
     machine.hub.write(change).await.unwrap();
     machine.say(agent, "before").await;

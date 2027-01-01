@@ -171,6 +171,7 @@ async fn a_long_talk(hub: &Hub, machine: MachineId) -> AgentId {
     };
     let said = || NewMessage { text: "go".into(), ..NewMessage::default() };
     let new = NewAgent {
+        account: None,
         name: None,
         message: Some(said()),
         harness: "claude".into(),

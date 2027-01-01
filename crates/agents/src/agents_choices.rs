@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use huxflux_kernel::{Error, Result, find_setting, setting_values};
+use huxflux_kernel::{Account, Error, Result, find_setting, setting_values};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -28,6 +28,9 @@ pub struct Choices {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct AllowedHarness {
     pub harness: String,
+    /// Without it, only the one that the leader uses itself, or the default if it uses another harness.
+    #[serde(default)]
+    pub accounts: Option<Vec<Account>>,
     /// In the harness's own words. Without it, all of them.
     pub models: Option<Vec<String>>,
 }
@@ -35,6 +38,9 @@ pub struct AllowedHarness {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Choice {
     pub harness: String,
+    /// Without one, the usual one where the worker starts.
+    #[serde(default)]
+    pub account: Option<Account>,
     /// In the harness's own words, like the effort. Without one, the harness decides.
     pub model: Option<String>,
     pub effort: Option<String>,
@@ -44,6 +50,8 @@ pub struct Choice {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Wanted {
     pub harness: Option<String>,
+    /// By name, as leaders see it.
+    pub account: Option<String>,
     pub model: Option<String>,
     pub effort: Option<String>,
 }
@@ -57,10 +65,12 @@ impl Wanted {
     pub(crate) fn complete(self, before: &Choice, default: Option<&Choice>) -> Choice {
         let harness = self.harness.unwrap_or_else(|| before.harness.clone());
         let base = [Some(before), default].into_iter().flatten().find(|base| base.harness == harness);
+        let account = base.and_then(|base| base.account);
         let (model, effort) = base.map_or((None, None), |base| (base.model.clone(), base.effort.clone()));
         let keeps_model = self.model.is_none() || self.model == model;
         Choice {
             harness,
+            account,
             model: self.model.or(model),
             effort: self.effort.or_else(|| effort.filter(|_| keeps_model)),
         }
@@ -80,7 +90,7 @@ impl Choice {
             let mut found = settings.iter().filter(|(name, _)| category_of(offered, name) == Some(category));
             found.next().and_then(|(_, value)| value.as_str()).map(ToOwned::to_owned)
         };
-        Self { harness: harness.into(), model: chosen(MODEL), effort: chosen(EFFORT) }
+        Self { harness: harness.into(), account: None, model: chosen(MODEL), effort: chosen(EFFORT) }
     }
 }
 
@@ -103,6 +113,11 @@ impl Choices {
 
     pub(crate) fn allows(&self, harness: &str) -> bool {
         self.allowed.as_ref().is_none_or(|all| all.iter().any(|one| one.harness == harness))
+    }
+
+    /// `None` if the user didn't choose any for this harness.
+    pub(crate) fn accounts(&self, harness: &str) -> Option<&[Account]> {
+        self.allowed.as_ref()?.iter().find(|one| one.harness == harness)?.accounts.as_deref()
     }
 
     /// `None` if every model of this harness can be used.
@@ -134,12 +149,14 @@ pub(crate) fn check_choices(choices: Choices) -> Result<Choices> {
     let note = choices.note.map(|note| note.trim().to_owned()).filter(|note| !note.is_empty());
     let choices = Choices { note, ..choices };
     let is_empty = |one: &AllowedHarness| {
-        one.harness.trim().is_empty() || one.models.as_ref().is_some_and(Vec::is_empty)
+        one.harness.trim().is_empty()
+            || one.models.as_ref().is_some_and(Vec::is_empty)
+            || one.accounts.as_ref().is_some_and(Vec::is_empty)
     };
     let problem = if choices.note.as_ref().is_some_and(|note| note.len() > LONGEST_NOTE) {
         Some("The note is too long.".into())
     } else if choices.allowed.as_ref().is_some_and(|all| all.is_empty() || all.iter().any(is_empty)) {
-        Some("Allow at least one harness, and one model of each.".into())
+        Some("Allow at least one harness, and one model and account of each.".into())
     } else {
         choices.default.as_ref().and_then(|default| choices.refuse(default)).map(|(_, text)| text)
     };
@@ -170,6 +187,7 @@ mod tests {
     fn choice(harness: &str, model: Option<&str>, effort: Option<&str>) -> Choice {
         Choice {
             harness: harness.into(),
+            account: None,
             model: model.map(ToOwned::to_owned),
             effort: effort.map(ToOwned::to_owned),
         }
@@ -177,7 +195,7 @@ mod tests {
 
     fn wanted(harness: Option<&str>, model: Option<&str>, effort: Option<&str>) -> Wanted {
         let own = |text: Option<&str>| text.map(ToOwned::to_owned);
-        Wanted { harness: own(harness), model: own(model), effort: own(effort) }
+        Wanted { harness: own(harness), account: None, model: own(model), effort: own(effort) }
     }
 
     #[test]
@@ -198,8 +216,8 @@ mod tests {
 
     #[test]
     fn only_what_is_allowed_can_be_chosen() {
-        let one = AllowedHarness { harness: "a".into(), models: Some(vec!["m".into()]) };
-        let all = AllowedHarness { harness: "b".into(), models: None };
+        let one = AllowedHarness { harness: "a".into(), accounts: None, models: Some(vec!["m".into()]) };
+        let all = AllowedHarness { harness: "b".into(), accounts: None, models: None };
         let choices = Choices { allowed: Some(vec![one, all]), ..Choices::default() };
         for (choice, expected) in [
             (choice("a", Some("m"), None), None),
@@ -231,7 +249,7 @@ mod tests {
 
     #[test]
     fn choices_that_can_never_work_are_refused() {
-        let one = |models| Some(vec![AllowedHarness { harness: "a".into(), models }]);
+        let one = |models| Some(vec![AllowedHarness { harness: "a".into(), accounts: None, models }]);
         let default = Some(choice("a", Some("m"), None));
         for wrong in [
             Choices { allowed: Some(Vec::new()), ..Choices::default() },

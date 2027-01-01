@@ -71,6 +71,7 @@ async fn a_repository_that_is_here_already_is_used() {
     let known = world.hub.write(|tx| add_repository(tx, Caller::User, "mine", None)).await.unwrap();
     let place = folder.clone();
     let direct = NewAgent {
+        account: None,
         name: Some("Here first".into()),
         message: None,
         harness: "claude".into(),

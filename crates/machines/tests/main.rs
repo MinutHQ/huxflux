@@ -2,6 +2,8 @@
 
 #![expect(clippy::expect_used, clippy::panic, clippy::unwrap_used, reason = "a failed test should stop here")]
 
+mod accounts;
+mod add_account;
 mod add_machine;
 mod broken_connections;
 mod connect;
@@ -11,9 +13,12 @@ mod offer_harnesses;
 mod pair_machine;
 mod put_to_sleep;
 mod receive_events;
+mod remove_account;
 mod remove_machine;
+mod rename_account;
 mod save_access;
 mod save_harnesses;
 mod send_command;
+mod set_default_account;
 mod support;
 mod withdraw_command;

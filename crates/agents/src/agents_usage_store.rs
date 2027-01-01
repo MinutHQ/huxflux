@@ -5,16 +5,19 @@ use rusqlite::{Connection, Row, params};
 
 use crate::{
     agents_rows::id,
+    agents_seat::Seat,
     agents_store::{many, one},
     agents_usage::{Interrupted, UsageLimit},
 };
 
-const LIMIT: &str = "SELECT l.*, t.harness FROM agents_usage_limits l JOIN agents_turns t ON t.id = l.turn";
+const LIMIT: &str =
+    "SELECT l.*, t.harness, t.account FROM agents_usage_limits l JOIN agents_turns t ON t.id = l.turn";
 
 fn row(row: &Row<'_>) -> rusqlite::Result<Interrupted> {
     let limit = UsageLimit {
         turn: id(row, "turn")?,
         harness: row.get("harness")?,
+        account: id(row, "account")?,
         resets_at_ms: row.get("resets_at_ms")?,
         waiting: row.get("waiting")?,
     };
@@ -43,16 +46,16 @@ pub(crate) fn remove(connection: &Connection, agent: AgentId) -> Result<()> {
     Ok(())
 }
 
-/// The harnesses whose usage limit holds up an agent on this machine now, and until when if that is known.
+/// The accounts whose usage limit holds up an agent on this machine now, and until when if that is known.
 pub(crate) fn reached(
     connection: &Connection,
     machine: MachineId,
     now_ms: i64,
-) -> Result<BTreeMap<String, Option<i64>>> {
+) -> Result<BTreeMap<Seat, Option<i64>>> {
     let sql = format!(
         "{LIMIT} JOIN agents a ON a.id = l.agent
          WHERE a.machine = ?1 AND (l.resets_at_ms IS NULL OR l.resets_at_ms > ?2) ORDER BY l.resets_at_ms"
     );
     let found = many(connection, &sql, params![machine.to_string(), now_ms], row)?;
-    Ok(found.into_iter().map(|held| (held.limit.harness, held.limit.resets_at_ms)).collect())
+    Ok(found.into_iter().map(|held| (held.limit.seat(), held.limit.resets_at_ms)).collect())
 }

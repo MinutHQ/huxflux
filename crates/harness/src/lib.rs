@@ -2,6 +2,7 @@
 
 mod acp_connection;
 mod acp_messages;
+mod harness_accounts;
 mod harness_apart;
 mod harness_ask;
 mod harness_commands;
@@ -15,6 +16,7 @@ mod harness_session;
 mod harness_transcript;
 mod harness_usage;
 
+pub use harness_accounts::Accounts;
 pub use harness_apart::Apart;
 pub use harness_ask::{Answer, ask};
 pub use harness_definition::{

@@ -58,7 +58,7 @@ impl Place {
     }
 
     fn at(&self, terminal: TerminalId) -> TerminalPlace {
-        TerminalPlace { workspace: self.workspace, terminal }
+        TerminalPlace { workspace: Some(self.workspace), terminal }
     }
 
     async fn write(&self, terminal: TerminalId, text: &str) -> Result<()> {
@@ -104,7 +104,7 @@ impl Place {
     }
 
     async fn list(&self) -> Vec<Terminal> {
-        self.ask(LIST_TERMINALS, &ListTerminals { workspace: self.workspace }).await.unwrap()
+        self.ask(LIST_TERMINALS, &ListTerminals { workspace: Some(self.workspace) }).await.unwrap()
     }
 
     /// The process of the shell.
@@ -278,7 +278,7 @@ async fn asking_again_with_the_same_id_opens_one() {
         tokio::join!(place.ask::<Terminal>(OPEN_TERMINAL, &new), place.ask::<Terminal>(OPEN_TERMINAL, &new));
     assert_eq!(first.unwrap(), second.unwrap());
     assert_eq!(place.list().await.len(), 1);
-    let elsewhere = TerminalPlace { workspace: WorkspaceId::generate(), terminal: new.id };
+    let elsewhere = TerminalPlace { workspace: Some(WorkspaceId::generate()), terminal: new.id };
     let read = ReadTerminal { place: elsewhere, after: 0, wait_ms: 0 };
     assert_eq!(code(place.ask::<TerminalOutput>(READ_TERMINAL, &read).await), "terminal_not_found");
 }

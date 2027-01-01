@@ -6,7 +6,7 @@ use huxflux_kernel::{EntryId, TurnId, VersionId};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::agents_sessions::HarnessSession;
+use crate::{agents_seat::Seat, agents_sessions::HarnessSession};
 
 /// A message that the user can go back to. Everything from that message on then leaves the conversation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -38,7 +38,7 @@ pub(crate) enum Target {
     Version(VersionId),
 }
 
-pub(crate) type Sessions = BTreeMap<String, HarnessSession>;
+pub(crate) type Sessions = BTreeMap<Seat, HarnessSession>;
 
 /// A version with everything needed to return to it.
 #[derive(Clone, Debug)]
@@ -56,7 +56,7 @@ pub(crate) struct PastTurn {
     pub(crate) message: EntryId,
     pub(crate) hidden: bool,
     pub(crate) saved: bool,
-    pub(crate) harness: String,
+    pub(crate) seat: Seat,
     pub(crate) session: Option<String>,
     pub(crate) cursor: Option<String>,
     pub(crate) tokens: Option<u64>,
@@ -78,9 +78,9 @@ impl PastTurn {
 }
 
 /// What a harness can go on from in the conversation with only the turns `of`. Empty if there is nothing.
-pub(crate) fn session_at_the_end(turns: &[PastTurn], of: &BTreeSet<TurnId>, harness: &str) -> HarnessSession {
-    let of_harness = |turn: &&PastTurn| of.contains(&turn.id) && turn.harness == harness;
-    turns.iter().rev().filter(of_harness).find_map(PastTurn::session_at_its_end).unwrap_or_default()
+pub(crate) fn session_at_the_end(turns: &[PastTurn], of: &BTreeSet<TurnId>, seat: &Seat) -> HarnessSession {
+    let of_seat = |turn: &&PastTurn| of.contains(&turn.id) && turn.seat == *seat;
+    turns.iter().rev().filter(of_seat).find_map(PastTurn::session_at_its_end).unwrap_or_default()
 }
 
 /// What the harnesses know after a change of version.
@@ -103,15 +103,15 @@ pub(crate) fn switch(
     let changed = turns.iter().filter(|turn| turn.hidden == next.contains(&turn.id));
     let first_change = changed.filter_map(|turn| turn.entries).map(|(first, _)| first).min();
     let mut switched = Switched::default();
-    for (harness, session) in current {
+    for (seat, session) in current {
         let still_fits = first_change.is_none_or(|first| session.seen < first);
-        if still_fits && !returning.contains_key(&harness) {
-            switched.now.insert(harness, session);
+        if still_fits && !returning.contains_key(&seat) {
+            switched.now.insert(seat, session);
             continue;
         }
-        switched.now.insert(harness.clone(), session_at_the_end(turns, next, &harness));
+        switched.now.insert(seat.clone(), session_at_the_end(turns, next, &seat));
         if session.session.is_some() {
-            switched.left.insert(harness, session);
+            switched.left.insert(seat, session);
         }
     }
     switched.now.extend(returning);
@@ -120,7 +120,13 @@ pub(crate) fn switch(
 
 #[cfg(test)]
 mod tests {
+    use huxflux_kernel::{Account, AccountId};
+
     use super::*;
+
+    fn seat(harness: &str) -> Seat {
+        harness.parse().unwrap()
+    }
 
     fn turn(number: u64, harness: &str, has_cursor: bool) -> PastTurn {
         PastTurn {
@@ -128,7 +134,7 @@ mod tests {
             message: EntryId::generate(),
             hidden: false,
             saved: true,
-            harness: harness.into(),
+            seat: seat(harness),
             session: Some(format!("{harness}-1")),
             cursor: has_cursor.then(|| format!("end-{number}")),
             tokens: Some(number * 100),
@@ -141,7 +147,7 @@ mod tests {
     }
 
     fn sessions<const N: usize>(all: [(&str, HarnessSession); N]) -> Sessions {
-        all.map(|(harness, session)| (harness.to_owned(), session)).into()
+        all.map(|(harness, session)| (seat(harness), session)).into()
     }
 
     fn first(turns: &[PastTurn], count: usize) -> BTreeSet<TurnId> {
@@ -194,6 +200,15 @@ mod tests {
         let (old, new) = (session("a-1", 29), session("a-2", 39));
         let switched = switch(&turns, &next, sessions([("a", new.clone())]), sessions([("a", old.clone())]));
         assert_eq!(switched, Switched { now: sessions([("a", old)]), left: sessions([("a", new)]) });
+    }
+
+    #[test]
+    fn another_account_knows_nothing_of_it() {
+        let turns = [turn(1, "a", true)];
+        let other = Seat { account: Account::Added(AccountId::generate()), ..seat("a") };
+        let all = first(&turns, 1);
+        assert!(session_at_the_end(&turns, &all, &seat("a")).session.is_some());
+        assert_eq!(session_at_the_end(&turns, &all, &other), HarnessSession::default());
     }
 
     #[test]

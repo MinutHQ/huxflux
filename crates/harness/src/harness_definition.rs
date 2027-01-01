@@ -9,7 +9,9 @@ use huxflux_protocol::Host;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{harness_apart::Apart, harness_keychain::Keychain, harness_usage::AnswerTokens};
+use crate::{
+    harness_accounts::Accounts, harness_apart::Apart, harness_keychain::Keychain, harness_usage::AnswerTokens,
+};
 
 /// How to start a program that speaks ACP. Plugins and the user's settings use the same format.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +45,9 @@ pub struct Harness {
     /// runs commands from its login file, or whose settings can't stay apart.
     #[serde(default)]
     pub shared_login: Option<SharedLogin>,
+    /// How it can have several logins. Without this, it has one.
+    #[serde(default)]
+    pub accounts: Option<Accounts>,
     /// Its login in the Keychain of a Mac, for agents with limits.
     #[serde(default)]
     pub keychain: Option<Keychain>,
@@ -213,6 +218,9 @@ impl Harnesses {
             }
             let needs = harness.needs.as_ref();
             if let Some(why) = needs.and_then(|needs| needs.apart.as_ref()?.problem(needs)) {
+                return Err(Error::invalid("invalid_harness", format!("{}: {why}", harness.name)));
+            }
+            if let Some(why) = harness.accounts.as_ref().and_then(Accounts::problem) {
                 return Err(Error::invalid("invalid_harness", format!("{}: {why}", harness.name)));
             }
             if let Some(why) = harness.keychain.as_ref().and_then(Keychain::problem) {

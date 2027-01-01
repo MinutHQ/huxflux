@@ -52,6 +52,7 @@ pub(crate) async fn lead(hub: &Hub, agent: AgentId) -> Caller {
 
 pub(crate) fn new_agent(machine: MachineId, name: &str) -> NewAgent {
     NewAgent {
+        account: None,
         name: Some(name.into()),
         message: None,
         harness: "claude".into(),

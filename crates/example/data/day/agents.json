@@ -1,6 +1,7 @@
 {
   "data": [
     {
+      "account": "first",
       "active_at_ms": 1772442420000,
       "activity": "idle",
       "chosen_because": null,
@@ -33,6 +34,7 @@
       "workspace": "wsp_00000000000000000000000000000006"
     },
     {
+      "account": "first",
       "active_at_ms": 1772442420000,
       "activity": "idle",
       "chosen_because": null,
@@ -65,6 +67,7 @@
       "workspace": "wsp_00000000000000000000000000000028"
     },
     {
+      "account": "first",
       "active_at_ms": 1772436780000,
       "activity": "idle",
       "chosen_because": null,
@@ -97,6 +100,7 @@
       "workspace": "wsp_0000000000000000000000000000002f"
     },
     {
+      "account": "first",
       "active_at_ms": 1772442600000,
       "activity": "idle",
       "chosen_because": null,
@@ -129,6 +133,7 @@
       "workspace": "wsp_00000000000000000000000000000043"
     },
     {
+      "account": "first",
       "active_at_ms": 1772442780000,
       "activity": "idle",
       "chosen_because": null,
@@ -161,6 +166,7 @@
       "workspace": "wsp_0000000000000000000000000000004f"
     },
     {
+      "account": "first",
       "active_at_ms": 1772443260000,
       "activity": "idle",
       "chosen_because": null,
@@ -193,6 +199,7 @@
       "workspace": "wsp_0000000000000000000000000000005a"
     },
     {
+      "account": "first",
       "active_at_ms": 1772442900000,
       "activity": "idle",
       "chosen_because": null,
@@ -225,6 +232,7 @@
       "workspace": "wsp_00000000000000000000000000000068"
     },
     {
+      "account": "first",
       "active_at_ms": 1772443260000,
       "activity": "idle",
       "chosen_because": null,
@@ -257,6 +265,7 @@
       "workspace": "wsp_0000000000000000000000000000006f"
     },
     {
+      "account": "first",
       "active_at_ms": 1772443860000,
       "activity": "working",
       "chosen_because": null,

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use huxflux_agents::{agent, context, harnesses_at_limit};
+use huxflux_agents::{accounts_at_limit, agent, context};
 use huxflux_kernel::{AgentId, ProjectId, Result, TurnId};
 use huxflux_machines::machines;
 use jiff::Timestamp;
@@ -51,12 +51,12 @@ pub fn usage_limits(connection: &Connection, now: Timestamp) -> Result<Vec<Accou
     let mut accounts = BTreeMap::new();
     for mut account in usage_limits_store::all(connection)? {
         forget_past(&mut account.pools, now_ms);
-        accounts.insert((account.machine, account.harness.clone()), account);
+        accounts.insert((account.machine, account.seat()), account);
     }
     for machine in machines(connection)? {
-        for (harness, until_ms) in harnesses_at_limit(connection, machine.id, now_ms)? {
-            let account = accounts.entry((machine.id, harness.clone()));
-            account.or_insert_with(|| AccountLimits::new(machine.id, harness)).hold(until_ms);
+        for (seat, until_ms) in accounts_at_limit(connection, machine.id, now_ms)? {
+            let account = accounts.entry((machine.id, seat.clone()));
+            account.or_insert_with(|| AccountLimits::new(machine.id, seat)).hold(until_ms);
         }
     }
     Ok(accounts.into_values().collect())

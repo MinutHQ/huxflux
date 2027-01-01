@@ -134,8 +134,8 @@ fn arrive(
             SavedVersion { id: *version, turns: visible, sessions: switched.left, saved, left_at_ms };
         agents_versions_store::add_version(tx.connection(), agent, &version)?;
     }
-    for (harness, session) in &switched.now {
-        agents_harness_store::save_session(tx.connection(), agent, harness, session)?;
+    for (seat, session) in &switched.now {
+        agents_harness_store::save_session(tx.connection(), agent, seat, session)?;
     }
     agents_versions_store::show_only(tx.connection(), agent, &next)?;
     // The user chose this moment, and what was new may no longer be in the conversation.

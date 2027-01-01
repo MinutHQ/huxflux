@@ -1,6 +1,7 @@
 //! Agents, their turns, queued messages and questions.
 
 mod agents_access;
+mod agents_accounts;
 mod agents_authors;
 mod agents_callers;
 mod agents_choices;
@@ -41,6 +42,7 @@ mod agents_reading_flow;
 mod agents_reading_http;
 mod agents_reading_store;
 mod agents_rows;
+mod agents_seat;
 mod agents_secrets;
 mod agents_secrets_http;
 mod agents_secrets_queries;
@@ -113,13 +115,14 @@ pub use agents_moving::leave_machine;
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
 pub use agents_queries::{
-    agent, agent_in, agents, context, files, had_turn, harnesses_at_limit, is_active, last_turns, naming,
+    accounts_at_limit, agent, agent_in, agents, context, files, had_turn, is_active, last_turns, naming,
     new_line_name, open_questions, points, quiet_since, said_in, said_last, settings, switch_cost,
     transcript, turn_on, turn_result, turn_started_by, user_message, versions, waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
 pub use agents_reading::Reading;
 pub use agents_reading_flow::{reading, readings};
+pub use agents_seat::Seat;
 pub use agents_secrets::{SecretAnswer, SecretFor, SecretRequest, SecretState, WantedSecret};
 pub use agents_secrets_queries::{secret_choices, waiting_secrets, waits_for_secret};
 pub use agents_sessions::{Context, SwitchCost, TurnPlace};
@@ -260,5 +263,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 23,
         sql: include_str!("../migrations/0023_questions.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 24,
+        sql: include_str!("../migrations/0024_accounts.sql"),
     },
 ];

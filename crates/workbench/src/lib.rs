@@ -7,6 +7,7 @@ mod workbench_place;
 mod workbench_processes;
 mod workbench_send;
 mod workbench_setup;
+mod workbench_sign_in;
 mod workbench_terminals;
 
 use huxflux_web::Web;
@@ -21,5 +22,6 @@ pub fn routes() -> OpenApiRouter<Web> {
         .merge(workbench_processes::routes())
         .merge(workbench_send::routes())
         .merge(workbench_setup::routes())
+        .merge(workbench_sign_in::routes())
         .merge(workbench_terminals::routes())
 }

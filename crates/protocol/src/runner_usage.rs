@@ -1,6 +1,6 @@
 //! What harnesses say about tokens, cost and usage limits. What one doesn't say is missing, never zero or a guess.
 
-use huxflux_kernel::TurnId;
+use huxflux_kernel::{Account, TurnId};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -79,6 +79,8 @@ pub struct Cost {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HarnessLimits {
     pub harness: String,
+    #[serde(default)]
+    pub account: Account,
     pub pools: Vec<LimitPool>,
 }
 

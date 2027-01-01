@@ -64,16 +64,33 @@ impl Reach {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-struct TerminalInput {
+pub(crate) struct TerminalInput {
     /// As a terminal sends it: Enter is `\r`, and Ctrl-C is `\u0003`.
     text: String,
 }
 
+impl TerminalInput {
+    pub(crate) fn checked(self) -> Result<String> {
+        if self.text.len() > LONGEST_INPUT {
+            return Err(Error::invalid("input_too_long", "Send at most 64 KiB at once."));
+        }
+        Ok(self.text)
+    }
+}
+
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
-struct Known {
+pub(crate) struct Known {
     /// The last `id` you have. Without it, everything that is kept is sent.
     after: Option<u64>,
+}
+
+impl Known {
+    /// Browsers send a header themselves when they reconnect, and it is newer than what is in the address.
+    pub(crate) fn or_resumed(self, headers: &HeaderMap) -> u64 {
+        let resumed = headers.get("last-event-id").and_then(|id| id.to_str().ok()?.parse().ok());
+        resumed.or(self.after).unwrap_or(0)
+    }
 }
 
 /// The terminal that a request is about.
@@ -92,7 +109,7 @@ async fn list(
     Id(workspace): Id<WorkspaceId>,
 ) -> Result<Json<Snapshot<Vec<Terminal>>>, Failed> {
     let place = Place::find(&web, live, caller, workspace).await?;
-    web.look(place.ask(LIST_TERMINALS, &ListTerminals { workspace }, PATIENCE)).await
+    web.look(place.ask(LIST_TERMINALS, &ListTerminals { workspace: Some(workspace) }, PATIENCE)).await
 }
 
 /// Open a terminal in the folder of a workspace.
@@ -130,10 +147,8 @@ async fn input(
     One { place, at }: One,
     body: huxflux_web::Body<TerminalInput>,
 ) -> Result<StatusCode, Failed> {
-    let huxflux_web::Body(TerminalInput { text }, _) = body;
-    if text.len() > LONGEST_INPUT {
-        return Err(Error::invalid("input_too_long", "Send at most 64 KiB at once.").into());
-    }
+    let huxflux_web::Body(input, _) = body;
+    let text = input.checked()?;
     place.note_use(&web);
     place.ask::<()>(WRITE_TERMINAL, &WriteTerminal { place: at, text }, PATIENCE).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -158,12 +173,10 @@ async fn output(
     State(web): State<Web>,
     Extension(sender): Extension<Sender>,
     One { place, at }: One,
-    Query(Known { after }): Query<Known>,
+    Query(known): Query<Known>,
     headers: HeaderMap,
 ) -> Result<Sse<impl Stream<Item = Result<Frame, Infallible>>>, Failed> {
-    // Browsers send this themselves when they reconnect, and it is newer than what is in the address.
-    let resumed = headers.get("last-event-id").and_then(|id| id.to_str().ok()?.parse().ok());
-    Ok(follow(web, sender, place, at, resumed.or(after).unwrap_or(0)).await?)
+    Ok(follow(web, sender, place.machine()?, at, known.or_resumed(&headers)).await?)
 }
 
 impl FromRequestParts<Web> for One {
@@ -176,12 +189,12 @@ impl FromRequestParts<Web> for One {
         let Extension(live) = Extension::from_request_parts(parts, web).await.map_err(Error::internal)?;
         let Extension(caller) = Extension::from_request_parts(parts, web).await.map_err(Error::internal)?;
         let place = Place::find(web, live, caller, id(&workspace)?).await?;
-        let at = TerminalPlace { workspace: place.id, terminal: id(&terminal)? };
+        let at = TerminalPlace { workspace: Some(place.id), terminal: id(&terminal)? };
         Ok(Self { place, at })
     }
 }
 
-fn checked(size: TerminalSize) -> Result<TerminalSize> {
+pub(crate) fn checked(size: TerminalSize) -> Result<TerminalSize> {
     let fits = |side: u16| (1..=LARGEST_SIDE).contains(&side);
     if fits(size.columns) && fits(size.rows) {
         return Ok(size);

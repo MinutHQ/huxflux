@@ -11,12 +11,12 @@ use huxflux_protocol::{
 use serde_json::{Value, json};
 
 fn choice(harness: &str, model: Option<&str>) -> Choice {
-    Choice { harness: harness.into(), model: model.map(ToOwned::to_owned), effort: None }
+    Choice { account: None, harness: harness.into(), model: model.map(ToOwned::to_owned), effort: None }
 }
 
 fn allowed(harness: &str, models: Option<&[&str]>) -> AllowedHarness {
     let models = models.map(|all| all.iter().map(|&one| one.to_owned()).collect());
-    AllowedHarness { harness: harness.into(), models }
+    AllowedHarness { accounts: None, harness: harness.into(), models }
 }
 
 /// The machine has claude and codex, but not pi. What codex offers is not known.
@@ -28,6 +28,7 @@ async fn team(choices: Choices) -> Team {
         installed,
         install: None,
         sign_in: None,
+        accounts: false,
     };
     let harnesses = vec![known("claude", true), known("codex", true), known("pi", false)];
     team.runner.say(HARNESSES, &KnownHarnesses { harnesses }).await;

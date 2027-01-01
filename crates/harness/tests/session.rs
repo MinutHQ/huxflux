@@ -22,6 +22,7 @@ pub(crate) fn fake(quirks: &str) -> Harness {
         questions: Questions { small_models: vec!["small".into()], ..Questions::default() },
         needs: Some(huxflux_harness::Needs::default()),
         shared_login: None,
+        accounts: None,
         keychain: None,
         answer_tokens: None,
     }

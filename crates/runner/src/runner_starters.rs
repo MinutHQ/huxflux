@@ -26,6 +26,8 @@ pub(crate) enum Who {
     Terminal(TerminalId),
     /// Its script runs in this terminal.
     Setup(TerminalId),
+    /// The user signs in to a harness in this terminal.
+    SignIn(TerminalId),
 }
 
 impl fmt::Display for Starter {
@@ -41,6 +43,7 @@ impl fmt::Display for Who {
             Self::Agent(id) => write!(formatter, "agent/{id}"),
             Self::Terminal(id) => write!(formatter, "terminal/{id}"),
             Self::Setup(id) => write!(formatter, "setup/{id}"),
+            Self::SignIn(id) => write!(formatter, "sign-in/{id}"),
         }
     }
 }
@@ -57,6 +60,7 @@ impl FromStr for Starter {
             "agent" => Who::Agent(id.parse().map_err(|_| ())?),
             "terminal" => Who::Terminal(id.parse().map_err(|_| ())?),
             "setup" => Who::Setup(id.parse().map_err(|_| ())?),
+            "sign-in" => Who::SignIn(id.parse().map_err(|_| ())?),
             _ => return Err(()),
         };
         Ok(Self { workspace: workspace.parse().map_err(|_| ())?, who })
@@ -159,6 +163,7 @@ mod tests {
             Who::Agent(AgentId::generate()),
             Who::Terminal(TerminalId::generate()),
             Who::Setup(TerminalId::generate()),
+            Who::SignIn(TerminalId::generate()),
         ] {
             let starter = Starter { workspace, who };
             assert_eq!(starter.to_string().parse(), Ok(starter));

@@ -43,7 +43,8 @@ fn select() -> String {
              coalesce((SELECT at_ms FROM agents_entries WHERE agent = a.id ORDER BY position DESC LIMIT 1), 0),
              coalesce((SELECT ended_at_ms FROM agents_turns WHERE agent = a.id ORDER BY id DESC LIMIT 1), 0))
              AS active_at_ms,
-         l.turn, l.resets_at_ms, l.waiting, (SELECT harness FROM agents_turns WHERE id = l.turn) AS limited
+         l.turn, l.resets_at_ms, l.waiting, (SELECT harness FROM agents_turns WHERE id = l.turn) AS limited,
+         (SELECT account FROM agents_turns WHERE id = l.turn) AS limited_account
          FROM agents a JOIN agents_harnesses h ON h.agent = a.id AND h.harness = a.harness
          LEFT JOIN agents_usage_limits l ON l.agent = a.id"
     )
@@ -55,6 +56,7 @@ fn row(row: &Row<'_>) -> rusqlite::Result<Listed> {
         Some(UsageLimit {
             turn: id(row, "turn")?,
             harness: row.get("limited")?,
+            account: id(row, "limited_account")?,
             resets_at_ms: row.get("resets_at_ms")?,
             waiting: row.get("waiting")?,
         })

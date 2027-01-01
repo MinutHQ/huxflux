@@ -1,13 +1,15 @@
-use huxflux_kernel::MachineId;
+use huxflux_agents::Seat;
+use huxflux_kernel::{Account, MachineId};
 use huxflux_protocol::{LimitPool, Meter};
 use serde::Serialize;
 use utoipa::ToSchema;
 
-/// The usage limits of one account: that which a harness is signed in to on a machine.
+/// The usage limits of one account of a harness on a machine.
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
 pub struct AccountLimits {
     pub machine: MachineId,
     pub harness: String,
+    pub account: Account,
     /// Empty if the harness hasn't said anything.
     pub pools: Vec<LimitPool>,
     /// They can be older than now, because a harness only says something while it works.
@@ -19,9 +21,13 @@ pub struct AccountLimits {
 }
 
 impl AccountLimits {
-    pub(crate) fn new(machine: MachineId, harness: String) -> Self {
+    pub(crate) fn new(machine: MachineId, Seat { harness, account }: Seat) -> Self {
         let (pools, reported_at_ms) = (Vec::new(), None);
-        Self { machine, harness, pools, reported_at_ms, reached: false, reached_until_ms: None }
+        Self { machine, harness, account, pools, reported_at_ms, reached: false, reached_until_ms: None }
+    }
+
+    pub(crate) fn seat(&self) -> Seat {
+        Seat { harness: self.harness.clone(), account: self.account }
     }
 
     pub(crate) fn hold(&mut self, until_ms: Option<i64>) {

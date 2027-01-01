@@ -8,12 +8,14 @@ use huxflux_tools::role;
 use serde_json::Value;
 
 use crate::{
+    agents_accounts::seat_on,
     agents_choices::{Choice, EFFORT, MODEL, Wanted, category_of, check_reason},
     agents_choices_store::save_reason,
     agents_harness_store::offered,
     agents_model::agent_not_found,
-    agents_offers::{check_choice, choices_in},
+    agents_offers::{Place, choices_in, usual_account, with_account},
     agents_queries::leads,
+    agents_seat::Seat,
     agents_store, agents_usage_store,
     commands::{change_harness::switch_harness, set_settings::apply_settings},
 };
@@ -43,9 +45,17 @@ pub fn choose_for_worker(
     let project = role(tx.connection(), id)?.1;
     let offered = offered(tx.connection(), id, &agent.harness)?;
     let before = Choice::of(&agent.harness, &agent.settings, offered.as_ref());
+    let before = Choice { account: Some(agent.account), ..before };
     let default = choices_in(tx.connection(), project)?.default;
+    let mut like = vec![agent.seat()];
+    if let Caller::Agent(leader) = caller {
+        like.extend(seat_on(tx.connection(), leader.agent, agent.machine)?);
+    }
+    let name = wanted.account.clone();
     let choice = wanted.complete(&before, default.as_ref());
-    check_choice(tx, agent.machine, project, &choice)?;
+    let place = (agent.machine, project);
+    let choice = with_account(tx.connection(), place, &like, choice, name.as_deref())?;
+    Place::new(tx, place, &like, Some(agent.seat()))?.check(&choice, true)?;
     if let Some(id) = agent.connection {
         rights(tx.connection(), id)?.check_place(agent.machine, &choice.harness)?;
     }
@@ -55,7 +65,12 @@ pub fn choose_for_worker(
             let text = "The user has chosen how this worker is set, so only they can change its harness.";
             return Err(Error::denied("user_only", text));
         }
-        switch_harness(tx, caller, &agent, &choice.harness)?;
+    }
+    let usual = || usual_account(tx.connection(), place, &like, &choice.harness);
+    let account = choice.account.map_or_else(usual, Ok)?;
+    let seat = Seat { harness: choice.harness, account };
+    if seat != agent.seat() {
+        switch_harness(tx, caller, &agent, &seat)?;
     }
     let settings = [(MODEL, choice.model), (EFFORT, choice.effort)];
     let settings: BTreeMap<_, _> =

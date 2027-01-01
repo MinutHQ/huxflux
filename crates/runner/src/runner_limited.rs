@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use huxflux_harness::{Harness, Launch, OwnFolder, ToolServer};
 use huxflux_hux::SOCKET;
-use huxflux_kernel::{Error, Result};
+use huxflux_kernel::{Account, Error, Result};
 use huxflux_protocol::Limits;
 use huxflux_sandbox::{Instead, Protected, Ready};
 use tokio::fs;
@@ -31,6 +31,7 @@ impl Tools {
     pub(crate) async fn limit_harness(
         &self,
         harness: &Harness,
+        account: Account,
         limits: &Limits,
         place: Spot<'_>,
         tools: Option<ToolServer>,
@@ -51,14 +52,19 @@ impl Tools {
         let mut extra = Extra { hosts, back: true, ..Extra::default() };
         let mut environment = harness.environment.clone();
         let program = self.let_read_programs(&harness, &mut extra, &mut environment).await?;
-        let apart = needs.apart.as_ref().filter(|_| NEEDS_APART);
-        for (folder, own) in &needs.folders {
+        let apart = needs.apart.as_ref().filter(|_| NEEDS_APART && account == Account::First);
+        let private = self.setup.home.join("private").join(place.name);
+        if let Account::Added(id) = account {
+            let own = private.join(format!("{}-{id}", harness.name));
+            environment.extend(self.setup.give_account(&harness, needs, (id, &own), &mut extra).await?);
+        }
+        for (folder, own) in needs.folders.iter().filter(|_| account == Account::First) {
             if apart.is_none_or(|apart| !apart.moved.contains(folder)) {
                 self.own_folder(&mut extra, folder, own, &format!("{}/{}", place.name, harness.name)).await?;
             }
         }
         if let Some(apart) = apart {
-            let own = self.setup.home.join("private").join(place.name).join(&harness.name);
+            let own = private.join(&harness.name);
             let kept = keep_apart(needs, apart, &self.setup.user_home, &own).await?;
             extra.change.extend(kept.change);
             extra.protect.extend(kept.protect);

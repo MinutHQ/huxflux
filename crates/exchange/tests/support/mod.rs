@@ -220,6 +220,7 @@ pub(crate) struct Worker {
 pub(crate) async fn worker(hub: &Hub) -> Worker {
     let machine = hub.pair().await;
     let new = NewAgent {
+        account: None,
         name: Some("worker".into()),
         message: None,
         harness: "claude".into(),

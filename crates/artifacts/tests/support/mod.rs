@@ -52,6 +52,7 @@ pub(crate) struct Maker {
 pub(crate) async fn maker(hub: &Hub) -> Maker {
     let machine = hub.pair().await;
     let new = NewAgent {
+        account: None,
         name: Some("worker".into()),
         message: None,
         harness: "claude".into(),

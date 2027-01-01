@@ -34,6 +34,7 @@ async fn say(world: &World, caller: Caller, agent: AgentId, text: &str, tags: Ve
 
 async fn worker_of(world: &mut World, bot: ConnectionId) -> AgentId {
     let new = NewAgent {
+        account: None,
         name: Some("ann".into()),
         message: Some(said("go")),
         harness: "claude".into(),

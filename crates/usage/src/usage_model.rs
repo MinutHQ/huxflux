@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use huxflux_agents::Context;
-use huxflux_kernel::{AgentId, Error, MachineId, Result, TurnId};
+use huxflux_kernel::{Account, AgentId, Error, MachineId, Result, TurnId};
 use huxflux_protocol::{Cost, TokenUse};
 use jiff::{SignedDuration, Timestamp, ToSpan, civil::Date, tz::TimeZone};
 use serde::Serialize;
@@ -65,6 +65,7 @@ pub struct AgentUsage {
 pub struct TurnUsage {
     pub turn: TurnId,
     pub harness: String,
+    pub account: Account,
     pub tokens: Option<TokenUse>,
     pub cost: Option<Cost>,
 }
@@ -83,11 +84,12 @@ pub struct AgentSum {
     pub sum: Sum,
 }
 
-/// For one account: that which a harness is signed in to on a machine.
+/// For one account of a harness on a machine.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct HarnessSum {
     pub machine: MachineId,
     pub harness: String,
+    pub account: Account,
     #[serde(flatten)]
     pub sum: Sum,
 }
@@ -113,6 +115,7 @@ pub(crate) struct AccountHour {
     pub(crate) hour: i64,
     pub(crate) machine: MachineId,
     pub(crate) harness: String,
+    pub(crate) account: Account,
     pub(crate) sum: Sum,
 }
 
@@ -146,16 +149,16 @@ impl Days {
     }
 
     pub(crate) fn sum(&self, hours: Vec<AccountHour>) -> Period {
-        type Accounts = BTreeMap<(MachineId, String), Sum>;
+        type Accounts = BTreeMap<(MachineId, String, Account), Sum>;
         let (mut all, mut accounts, mut days) = (Sum::default(), Accounts::new(), BTreeMap::new());
-        for AccountHour { hour, machine, harness, sum } in hours {
+        for AccountHour { hour, machine, harness, account, sum } in hours {
             all.add(&sum);
             let day: &mut Accounts = days.entry(self.date(hour)).or_default();
-            day.entry((machine, harness.clone())).or_default().add(&sum);
-            accounts.entry((machine, harness)).or_default().add(&sum);
+            day.entry((machine, harness.clone(), account)).or_default().add(&sum);
+            accounts.entry((machine, harness, account)).or_default().add(&sum);
         }
         let listed = |accounts: Accounts| {
-            let one = |((machine, harness), sum)| HarnessSum { machine, harness, sum };
+            let one = |((machine, harness, account), sum)| HarnessSum { machine, harness, account, sum };
             accounts.into_iter().map(one).collect()
         };
         let day = |(date, accounts): (Date, _)| Day { date: date.to_string(), harnesses: listed(accounts) };
@@ -226,7 +229,13 @@ mod tests {
         let now: Timestamp = "2026-12-29T22:30:00Z".parse().unwrap();
         let hour = |at: &str| at.parse::<Timestamp>().unwrap().as_millisecond() / HOUR_MS;
         let machine = MachineId::generate();
-        let at = |at| AccountHour { hour: hour(at), machine, harness: "a".into(), sum: used(1, None) };
+        let at = |at| AccountHour {
+            hour: hour(at),
+            machine,
+            harness: "a".into(),
+            account: Account::First,
+            sum: used(1, None),
+        };
         let dates = |zone, count: u16| {
             let days = Days::last(count, Some(zone), now).unwrap();
             let hours = ["2026-12-28T22:00:00Z", "2026-12-28T23:00:00Z", "2026-12-29T22:00:00Z"];

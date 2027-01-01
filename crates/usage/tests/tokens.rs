@@ -33,8 +33,13 @@ async fn every_call_to_a_model_counts_for_its_turn_and_in_the_sums() {
     let second = world.begin(agent).await;
     world.uses(second, thousand()).await;
 
-    let turn =
-        |turn, count| TurnUsage { turn, harness: "claude".into(), tokens: Some(times(count)), cost: None };
+    let turn = |turn, count| TurnUsage {
+        turn,
+        harness: "claude".into(),
+        account: huxflux_kernel::Account::First,
+        tokens: Some(times(count)),
+        cost: None,
+    };
     assert_eq!(world.turns(agent).await, [turn(second, 1), turn(first, 2)]);
     assert_eq!(world.sum(agent).await, counted(times(3), 2));
     let older = world.hub.read(move |connection| of_turns(connection, agent, Some(second), 10)).await;

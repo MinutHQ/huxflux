@@ -9,8 +9,8 @@ use std::{
 
 use huxflux_kernel::{Error, ErrorKind, Result, TerminalId, WorkspaceId};
 use huxflux_protocol::{
-    Limits, OpenTerminal, RunSetup, SetupDone, Terminal, TerminalEnd, TerminalOutput, TerminalPlace,
-    TerminalSize,
+    Limits, OpenSignIn, OpenTerminal, RunSetup, SetupDone, Terminal, TerminalEnd, TerminalOutput,
+    TerminalPlace, TerminalSize,
 };
 use tokio::process::Command;
 
@@ -39,7 +39,8 @@ pub(crate) struct Terminals {
 
 #[derive(Clone)]
 struct Open {
-    workspace: WorkspaceId,
+    /// Missing where the user signs in to a harness.
+    workspace: Option<WorkspaceId>,
     title: String,
     limited: bool,
     started_at_ms: i64,
@@ -90,7 +91,7 @@ impl Terminals {
         if let Some(open) = lock(&self.all).get(&id) {
             return Ok(open.session.clone());
         }
-        self.make_room(workspace)?;
+        self.make_room(Some(workspace))?;
         let place = self.tools.open(workspace).await?;
         let (name, is_setup) = (id.to_string(), script.is_some());
         let spot = Spot {
@@ -120,7 +121,7 @@ impl Terminals {
         let session = Session::start(command, size, limited, started)?;
         let name = shell.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let open = Open {
-            workspace,
+            workspace: Some(workspace),
             title: title.unwrap_or_else(|| name.clone()),
             shell: is_for_user.then_some(name),
             limited: is_limited,
@@ -131,8 +132,40 @@ impl Terminals {
         Ok(session)
     }
 
+    /// For the user, with everything that they can reach themselves, because the harness saves the login.
+    pub(crate) async fn open_sign_in(&self, new: OpenSignIn) -> Result<Terminal> {
+        let OpenSignIn { id, harness, account, size } = new;
+        let _turn = self.opening.lock().await;
+        if let Some(open) = lock(&self.all).get(&id) {
+            return Ok(open.describe(id));
+        }
+        self.make_room(None)?;
+        let harness = self.tools.harness(&harness, account).await?;
+        let Some(script) = &harness.sign_in else {
+            let text = format!("Huxflux doesn't know how to sign in to {}.", harness.title);
+            return Err(Error::conflict("no_sign_in", text));
+        };
+        let mut command = self.own_shell(Some(script));
+        command.envs(&harness.environment).current_dir(&self.tools.setup.user_home);
+        // It belongs to no workspace, so this is one that nobody can ask for.
+        let user = Starter { workspace: WorkspaceId::generate(), who: Who::SignIn(id) };
+        let started = self.tools.processes.starting(user, false);
+        command.env(started.mark.0, &started.mark.1);
+        let open = Open {
+            workspace: None,
+            title: format!("Sign in to {}", harness.title),
+            shell: None,
+            limited: false,
+            started_at_ms: jiff::Timestamp::now().as_millisecond(),
+            session: Session::start(command, size, None, started)?,
+        };
+        let opened = open.describe(id);
+        lock(&self.all).insert(id, open);
+        Ok(opened)
+    }
+
     /// Forgets the oldest one that has ended if there are too many.
-    fn make_room(&self, workspace: WorkspaceId) -> Result<()> {
+    fn make_room(&self, workspace: Option<WorkspaceId>) -> Result<()> {
         let mut all = lock(&self.all);
         for (most, only_here) in [(MOST_IN_ONE_WORKSPACE, true), (MOST, false)] {
             let counted = |open: &Open| !only_here || open.workspace == workspace;
@@ -180,7 +213,7 @@ impl Terminals {
     }
 
     /// Oldest first.
-    pub(crate) fn list(&self, workspace: WorkspaceId) -> Vec<Terminal> {
+    pub(crate) fn list(&self, workspace: Option<WorkspaceId>) -> Vec<Terminal> {
         let all = lock(&self.all);
         let mut found: Vec<_> = all
             .iter()
@@ -225,11 +258,11 @@ impl Terminals {
         let _turn = self.opening.lock().await;
         let mut closed = Vec::new();
         lock(&self.all).retain(|_, open| {
-            if open.workspace == workspace {
+            if open.workspace == Some(workspace) {
                 open.session.end();
                 closed.push(open.session.clone());
             }
-            open.workspace != workspace
+            open.workspace != Some(workspace)
         });
         for session in closed {
             session.finished().await;

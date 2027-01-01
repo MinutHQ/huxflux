@@ -505,7 +505,7 @@
         "tags": [
           "agents"
         ],
-        "summary": "Find out how much a harness would have to read again after a change of harness or model.",
+        "summary": "Find out how much a harness would have to read again after a change of harness, account or model.",
         "description": "Show it before the change. The harness's own instructions are not included.",
         "operationId": "get_switch_cost",
         "parameters": [
@@ -524,6 +524,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "description": "As in the change itself.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Account"
             }
           }
         ],
@@ -553,7 +562,7 @@
         "tags": [
           "agents"
         ],
-        "summary": "Continue with another harness from the next turn on. It gets the whole conversation.",
+        "summary": "Continue with another harness or account from the next turn on. It gets the whole conversation.",
         "operationId": "switch_harness",
         "parameters": [
           {
@@ -4009,6 +4018,66 @@
         }
       }
     },
+    "/v1/default-accounts": {
+      "get": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "List which accounts new agents get, where that isn't `first`.",
+        "operationId": "list_defaults",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_DefaultAccount"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Choose which account new agents get, everywhere on a machine or in one project or repository.",
+        "operationId": "set_default",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseDefault"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/events": {
       "get": {
         "tags": [
@@ -4485,6 +4554,186 @@
         }
       }
     },
+    "/v1/machines/{id}/accounts": {
+      "get": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "List the accounts of the coding agents on a machine.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_NamedAccount"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Add an account for a coding agent. Then sign in to it with `/v1/machines/{id}/sign-in`.",
+        "operationId": "add",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_AccountId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/accounts/name": {
+      "post": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Give an account another name. Also the one that was already there.",
+        "operationId": "rename",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/accounts/{account}": {
+      "delete": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Sign out of an account that was added, and remove it. Its agents need another one afterwards.",
+        "description": "Fails with `no_sign_out` if the coding agent can't do that by itself. Sign out in its terminal then.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "account",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AccountId"
+            }
+          },
+          {
+            "name": "keep_login",
+            "in": "query",
+            "description": "Don't sign out first. For a coding agent without a command for it, or a machine that is gone.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/machines/{id}/chrome": {
       "get": {
         "tags": [
@@ -4583,6 +4832,295 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/sign-in": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Sign in to a coding agent, with its own command in a terminal on the machine. What it asks is for the user. The login\nstays on that machine, and Huxflux doesn't read it.",
+        "operationId": "open",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarnessSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Terminal"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/terminals": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "List the terminals of a machine in which the user signs in to a coding agent, oldest first.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Terminal"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/terminals/{terminal}": {
+      "delete": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "End a terminal of a machine.",
+        "operationId": "close",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "terminal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TerminalId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/terminals/{terminal}/input": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Type into a terminal of a machine, as into one of a workspace.",
+        "operationId": "input",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "terminal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TerminalId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/terminals/{terminal}/output": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Follow what a terminal of a machine prints, as for one of a workspace.",
+        "operationId": "output",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "terminal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TerminalId"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The last `id` you have. Without it, everything that is kept is sent.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminalNews"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/terminals/{terminal}/size": {
+      "post": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Tell a terminal of a machine how large it is shown.",
+        "operationId": "resize",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "terminal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TerminalId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminalSize"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -9539,16 +10077,29 @@
           }
         }
       },
+      "Account": {
+        "type": "string",
+        "description": "Which login of a coding agent on a machine: `first` for the one that was already there, or the ID of one that was added.",
+        "pattern": "^(first|acc_[0-9a-f]{32})$"
+      },
+      "AccountId": {
+        "type": "string",
+        "pattern": "^acc_[0-9a-f]{32}$"
+      },
       "AccountLimits": {
         "type": "object",
-        "description": "The usage limits of one account: that which a harness is signed in to on a machine.",
+        "description": "The usage limits of one account of a harness on a machine.",
         "required": [
           "machine",
           "harness",
+          "account",
           "pools",
           "reached"
         ],
         "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
           "harness": {
             "type": "string"
           },
@@ -9581,6 +10132,32 @@
             ],
             "format": "int64",
             "description": "They can be older than now, because a harness only says something while it works."
+          }
+        }
+      },
+      "AccountPlace": {
+        "type": "object",
+        "description": "At most one of them.",
+        "properties": {
+          "project": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -9728,6 +10305,7 @@
           "name_source",
           "naming",
           "harness",
+          "account",
           "machine",
           "workspace",
           "activity",
@@ -9737,6 +10315,10 @@
           "reading"
         ],
         "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account",
+            "description": "Its login, by the list of its machine."
+          },
           "active_at_ms": {
             "type": [
               "integer",
@@ -10130,9 +10712,13 @@
             "type": "object",
             "description": "It goes on with another coding agent.",
             "required": [
-              "harness"
+              "harness",
+              "account"
             ],
             "properties": {
+              "account": {
+                "$ref": "#/components/schemas/Account"
+              },
               "harness": {
                 "type": "string"
               }
@@ -10481,6 +11067,16 @@
           "harness"
         ],
         "properties": {
+          "accounts": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "description": "Without it, only the one that the leader uses itself, or the default if it uses another harness."
+          },
           "harness": {
             "type": "string"
           },
@@ -12611,6 +13207,17 @@
           "harness"
         ],
         "properties": {
+          "account": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Account",
+                "description": "Without one, the usual one where the worker starts."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "effort": {
             "type": [
               "string",
@@ -12736,6 +13343,39 @@
             "$ref": "#/components/schemas/Scope"
           }
         }
+      },
+      "ChooseDefault": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AccountPlace"
+          },
+          {
+            "type": "object",
+            "required": [
+              "machine",
+              "harness"
+            ],
+            "properties": {
+              "account": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Account",
+                    "description": "`null` to have no choice of its own here."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "harness": {
+                "type": "string"
+              },
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              }
+            }
+          }
+        ]
       },
       "ChoosePreset": {
         "type": "object",
@@ -13779,6 +14419,19 @@
           }
         }
       },
+      "Created_AccountId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^acc_[0-9a-f]{32}$"
+          }
+        }
+      },
       "Created_AgentId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -14380,6 +15033,33 @@
             "description": "Those that can be connected."
           }
         }
+      },
+      "DefaultAccount": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AccountPlace"
+          },
+          {
+            "type": "object",
+            "required": [
+              "machine",
+              "harness",
+              "account"
+            ],
+            "properties": {
+              "account": {
+                "$ref": "#/components/schemas/Account"
+              },
+              "harness": {
+                "type": "string"
+              },
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              }
+            }
+          }
+        ],
+        "description": "The account that new agents get. One for a project goes before one for a repository, and that before the one for\neverything else. Without any, it is `first`."
       },
       "Delivery": {
         "type": "string",
@@ -15321,6 +16001,25 @@
           }
         }
       },
+      "HarnessSignIn": {
+        "type": "object",
+        "required": [
+          "harness",
+          "size"
+        ],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account",
+            "description": "Without one, the login that is there already, or that the harness makes at its normal place."
+          },
+          "harness": {
+            "type": "string"
+          },
+          "size": {
+            "$ref": "#/components/schemas/TerminalSize"
+          }
+        }
+      },
       "HarnessSum": {
         "allOf": [
           {
@@ -15330,9 +16029,13 @@
             "type": "object",
             "required": [
               "machine",
-              "harness"
+              "harness",
+              "account"
             ],
             "properties": {
+              "account": {
+                "$ref": "#/components/schemas/Account"
+              },
               "harness": {
                 "type": "string"
               },
@@ -15342,7 +16045,7 @@
             }
           }
         ],
-        "description": "For one account: that which a harness is signed in to on a machine."
+        "description": "For one account of a harness on a machine."
       },
       "Health": {
         "type": "object",
@@ -15945,6 +16648,9 @@
             "$ref": "#/components/schemas/MachineAccessChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/MachineAccountsChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/MachineAsleepEvent"
           },
           {
@@ -16283,6 +16989,7 @@
             "grant.revoked": "#/components/schemas/GrantRevokedEvent",
             "import.changed": "#/components/schemas/ImportChangedEvent",
             "machine.access_changed": "#/components/schemas/MachineAccessChangedEvent",
+            "machine.accounts_changed": "#/components/schemas/MachineAccountsChangedEvent",
             "machine.asleep": "#/components/schemas/MachineAsleepEvent",
             "machine.command_queued": "#/components/schemas/MachineCommandQueuedEvent",
             "machine.connected": "#/components/schemas/MachineConnectedEvent",
@@ -16384,6 +17091,10 @@
           "installed"
         ],
         "properties": {
+          "accounts": {
+            "type": "boolean",
+            "description": "Whether it can have more than one account there."
+          },
           "install": {
             "type": [
               "string",
@@ -16766,6 +17477,26 @@
             "type": "string",
             "enum": [
               "machine.access_changed"
+            ]
+          }
+        }
+      },
+      "MachineAccountsChangedEvent": {
+        "type": "object",
+        "description": "Its accounts, or which of them new agents get. Load them again if you show them.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Its accounts, or which of them new agents get. Load them again if you show them."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.accounts_changed"
             ]
           }
         }
@@ -17640,6 +18371,27 @@
           "user"
         ]
       },
+      "NamedAccount": {
+        "type": "object",
+        "description": "A login of a coding agent on a machine.",
+        "required": [
+          "harness",
+          "account",
+          "name"
+        ],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "harness": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "As the user calls it, such as \"Work\". The hub doesn't know who is signed in."
+          }
+        }
+      },
       "NamedBy": {
         "type": "string",
         "enum": [
@@ -18204,6 +18956,24 @@
         ],
         "description": "The harness's own service can always be reached, or it could not work."
       },
+      "NewAccount": {
+        "type": "object",
+        "required": [
+          "harness",
+          "name"
+        ],
+        "properties": {
+          "harness": {
+            "type": "string",
+            "description": "Its `accounts` has to be true on that machine."
+          },
+          "name": {
+            "type": "string",
+            "description": "Such as \"Work\". Leaders of projects see it.",
+            "maxLength": 100
+          }
+        }
+      },
       "NewAgent": {
         "type": "object",
         "required": [
@@ -18216,6 +18986,17 @@
               {
                 "$ref": "#/components/schemas/Access",
                 "description": "How it is limited. Without it, as its project or the default says. An agent can't give more than it has."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Account",
+                "description": "Without one, the default of its project, repository or machine, or for a leader the one that it uses itself."
               },
               {
                 "type": "null"
@@ -18506,6 +19287,17 @@
           "machine"
         ],
         "properties": {
+          "account": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Account",
+                "description": "As when starting an agent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "base": {
             "type": [
               "string",
@@ -18963,6 +19755,17 @@
               {
                 "$ref": "#/components/schemas/Access",
                 "description": "What it can reach, as when starting an agent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Account",
+                "description": "As when starting an agent."
               },
               {
                 "type": "null"
@@ -22901,6 +23704,26 @@
           }
         }
       },
+      "RenameAccount": {
+        "type": "object",
+        "required": [
+          "harness",
+          "account",
+          "name"
+        ],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "harness": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
       "Repository": {
         "type": "object",
         "required": [
@@ -25196,6 +26019,7 @@
               "name_source",
               "naming",
               "harness",
+              "account",
               "machine",
               "workspace",
               "activity",
@@ -25205,6 +26029,10 @@
               "reading"
             ],
             "properties": {
+              "account": {
+                "$ref": "#/components/schemas/Account",
+                "description": "Its login, by the list of its machine."
+              },
               "active_at_ms": {
                 "type": [
                   "integer",
@@ -26586,14 +27414,18 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "The usage limits of one account: that which a harness is signed in to on a machine.",
+              "description": "The usage limits of one account of a harness on a machine.",
               "required": [
                 "machine",
                 "harness",
+                "account",
                 "pools",
                 "reached"
               ],
               "properties": {
+                "account": {
+                  "$ref": "#/components/schemas/Account"
+                },
                 "harness": {
                   "type": "string"
                 },
@@ -26656,6 +27488,7 @@
                 "name_source",
                 "naming",
                 "harness",
+                "account",
                 "machine",
                 "workspace",
                 "activity",
@@ -26665,6 +27498,10 @@
                 "reading"
               ],
               "properties": {
+                "account": {
+                  "$ref": "#/components/schemas/Account",
+                  "description": "Its login, by the list of its machine."
+                },
                 "active_at_ms": {
                   "type": [
                     "integer",
@@ -27279,6 +28116,52 @@
           }
         }
       },
+      "Snapshot_Vec_DefaultAccount": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/AccountPlace"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "machine",
+                    "harness",
+                    "account"
+                  ],
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/Account"
+                    },
+                    "harness": {
+                      "type": "string"
+                    },
+                    "machine": {
+                      "$ref": "#/components/schemas/MachineId"
+                    }
+                  }
+                }
+              ],
+              "description": "The account that new agents get. One for a project goes before one for a repository, and that before the one for\neverything else. Without any, it is `first`."
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_EarlierConversation": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -27766,6 +28649,46 @@
                       "type": "null"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_NamedAccount": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A login of a coding agent on a machine.",
+              "required": [
+                "harness",
+                "account",
+                "name"
+              ],
+              "properties": {
+                "account": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "harness": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "As the user calls it, such as \"Work\". The hub doesn't know who is signed in."
                 }
               }
             }
@@ -29060,9 +29983,13 @@
               "type": "object",
               "required": [
                 "turn",
-                "harness"
+                "harness",
+                "account"
               ],
               "properties": {
+                "account": {
+                  "$ref": "#/components/schemas/Account"
+                },
                 "cost": {
                   "oneOf": [
                     {
@@ -29461,6 +30388,17 @@
           "harness"
         ],
         "properties": {
+          "account": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Account",
+                "description": "Can also be another one of the same harness. Without it, an agent that keeps its harness keeps its account, and\nanother harness gets its default."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "harness": {
             "type": "string"
           },
@@ -30626,9 +31564,13 @@
         "type": "object",
         "required": [
           "turn",
-          "harness"
+          "harness",
+          "account"
         ],
         "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
           "cost": {
             "oneOf": [
               {
@@ -30841,9 +31783,14 @@
         "required": [
           "turn",
           "harness",
+          "account",
           "waiting"
         ],
         "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account",
+            "description": "Another account of the same coding agent can go on."
+          },
           "harness": {
             "type": "string"
           },
@@ -30877,9 +31824,13 @@
             "type": "object",
             "description": "How much of the user's plan is left. Load it again if you show it.",
             "required": [
-              "harness"
+              "harness",
+              "account"
             ],
             "properties": {
+              "account": {
+                "$ref": "#/components/schemas/Account"
+              },
               "harness": {
                 "type": "string"
               }

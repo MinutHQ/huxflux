@@ -44,6 +44,7 @@ async fn connect(hub: &Hub, machine: MachineId, projects: bool) -> Caller {
 
 fn wanted(machine: MachineId) -> NewProject {
     let leader = ProjectLeader::New(NewLeader {
+        account: None,
         harness: "claude".into(),
         machine,
         repository: None,

@@ -94,6 +94,7 @@ fn described(task: &TaskRecord, repository: Option<RepositoryId>, new: NewWorker
         name: Some(task.fields.title.clone()),
         message: None,
         harness: new.harness,
+        account: new.account,
         machine: new.machine,
         repository,
         base: new.base,

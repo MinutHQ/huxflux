@@ -68,6 +68,12 @@ impl Place {
         if self.is_planned { Err(not_ready()) } else { Ok(()) }
     }
 
+    /// Where to ask for longer than one answer.
+    pub(crate) fn machine(self) -> Result<(Live, MachineId)> {
+        self.checked()?;
+        Ok((self.live, self.machine))
+    }
+
     pub(crate) fn note_use(&self, web: &Web) {
         self.live.note_use(self.machine, web.store.clock.now().as_millisecond());
     }

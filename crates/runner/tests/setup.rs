@@ -51,7 +51,7 @@ async fn it_has_ended_before_the_agent_begins_and_can_be_read_afterwards() {
         gate.display()
     );
     let Work { agent, workspace, folder } = begin(&machine, repository, script).await;
-    let content = ListTerminals { workspace };
+    let content = ListTerminals { workspace: Some(workspace) };
     let shown = async {
         loop {
             let all: Vec<Terminal> =

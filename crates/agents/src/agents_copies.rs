@@ -93,9 +93,10 @@ fn copy_harnesses(tx: &Tx<'_>, from: AgentId, to: AgentId) -> Result<()> {
     agents_copies_store::copy_harnesses(tx.connection(), from, to)?;
     let turns = agents_versions_store::turns(tx.connection(), to)?;
     let all: BTreeSet<TurnId> = turns.iter().map(|turn| turn.id).collect();
-    for harness in agents_harness_store::sessions(tx.connection(), to)?.keys() {
-        let session = session_at_the_end(&turns, &all, harness);
-        agents_harness_store::save_session(tx.connection(), to, harness, &session)?;
+    let seats: BTreeSet<_> = turns.iter().map(|turn| &turn.seat).collect();
+    for seat in seats {
+        let session = session_at_the_end(&turns, &all, seat);
+        agents_harness_store::save_session(tx.connection(), to, seat, &session)?;
     }
     Ok(())
 }

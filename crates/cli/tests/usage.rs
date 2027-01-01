@@ -33,7 +33,10 @@ async fn what_an_agent_uses_reaches_every_app() {
 
     let (_, period) = client.get("/v1/usage?days=2&time_zone=Europe/Stockholm").await;
     assert_eq!(period["all"], sum);
-    assert_eq!(period["harnesses"], json!([with(&sum, json!({ "machine": machine, "harness": "fake" }))]));
+    assert_eq!(
+        period["harnesses"],
+        json!([with(&sum, json!({ "machine": machine, "harness": "fake", "account": "first" }))])
+    );
     let limits = until(&client, "/v1/usage/limits", |limits| limits[0].is_object()).await;
     assert_eq!(limits[0]["pools"][0]["meters"][0]["used_percent"], 40.0);
 }

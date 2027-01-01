@@ -19,6 +19,7 @@
       "connected": true,
       "harnesses": [
         {
+          "accounts": false,
           "install": null,
           "installed": true,
           "name": "other",
@@ -26,6 +27,7 @@
           "title": "Other scripted agent"
         },
         {
+          "accounts": false,
           "install": null,
           "installed": true,
           "name": "scripted",

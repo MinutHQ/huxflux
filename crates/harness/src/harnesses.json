@@ -4,6 +4,13 @@
     "title": "Claude",
     "install": "curl -fsSL https://claude.ai/install.sh | bash",
     "sign_in": "claude auth login",
+    "accounts": {
+      "environment": {
+        "CLAUDE_CONFIG_DIR": "{home}/.claude",
+        "CLAUDE_SECURESTORAGE_CONFIG_DIR": "{login}/.claude"
+      },
+      "sign_out": "claude auth logout"
+    },
     "shared_login": {
       "at": {
         "variable": "CLAUDE_SECURESTORAGE_CONFIG_DIR"
@@ -123,6 +130,15 @@
     "title": "Codex",
     "install": "npm install -g @openai/codex",
     "sign_in": "codex login",
+    "accounts": {
+      "environment": {
+        "CODEX_HOME": "{home}/.codex"
+      },
+      "login": [
+        ".codex/auth.json"
+      ],
+      "sign_out": "codex logout"
+    },
     "shared_login": {
       "at": {
         "link": ".codex/auth.json"
@@ -194,6 +210,14 @@
     "title": "Pi",
     "install": "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
     "sign_in": "pi",
+    "accounts": {
+      "environment": {
+        "PI_CODING_AGENT_DIR": "{home}/.pi/agent"
+      },
+      "login": [
+        ".pi/agent/auth.json"
+      ]
+    },
     "uses": {
       "program": "pi",
       "variable": "PI_ACP_PI_COMMAND"
@@ -279,6 +303,19 @@
     "title": "Gemini",
     "install": "npm install -g @google/gemini-cli",
     "sign_in": "gemini",
+    "accounts": {
+      "environment": {
+        "GEMINI_CLI_HOME": "{home}",
+        "GEMINI_FORCE_ENCRYPTED_FILE_STORAGE": "true",
+        "GEMINI_FORCE_FILE_STORAGE": "true"
+      },
+      "login": [
+        ".gemini/gemini-credentials.json"
+      ],
+      "not_shared": [
+        ".gemini/.env"
+      ]
+    },
     "shared_login": {
       "at": {
         "link": ".gemini/gemini-credentials.json"

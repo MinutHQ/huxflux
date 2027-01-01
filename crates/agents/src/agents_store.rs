@@ -1,5 +1,5 @@
 use huxflux_kernel::{
-    AgentId, CommandId, ConnectionId, EntryId, MachineId, RequestId, Result, TurnId, WorkspaceId,
+    Account, AgentId, CommandId, ConnectionId, EntryId, MachineId, RequestId, Result, TurnId, WorkspaceId,
 };
 use huxflux_store::next_seq;
 use rusqlite::{Connection, OptionalExtension, Params, Row, params};
@@ -9,6 +9,7 @@ use crate::{
     agents_harness_store,
     agents_model::{AgentRecord, Message, MessageState, Question, Turn},
     agents_rows::{agent_row, id_row, message_row, optional_id, question_row, turn_row},
+    agents_seat::Seat,
     agents_tags::is_for_worker,
     agents_usage::USAGE_LIMIT,
 };
@@ -37,8 +38,9 @@ pub(crate) fn many<T>(
 
 pub(crate) fn add_agent(connection: &Connection, created_at_ms: i64, agent: &AgentRecord) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, name_source, connection, created_at_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, name_source, connection, created_at_ms,
+             account)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             agent.id.to_string(),
             agent.name,
@@ -49,6 +51,7 @@ pub(crate) fn add_agent(connection: &Connection, created_at_ms: i64, agent: &Age
             agent.name_source.as_str(),
             agent.connection.map(|id| id.to_string()),
             created_at_ms,
+            agent.account.to_string(),
         ],
     )?;
     agents_harness_store::add(connection, agent.id, &agent.harness)?;
@@ -63,17 +66,20 @@ pub(crate) fn agent(connection: &Connection, id: AgentId) -> Result<Option<Agent
 pub(crate) fn move_to(connection: &Connection, id: AgentId, workspace: WorkspaceId) -> Result<()> {
     let sql = "UPDATE agents SET workspace = ?2 WHERE id = ?1";
     connection.execute(sql, [id.to_string(), workspace.to_string()])?;
-    let sql =
-        "UPDATE agents_harnesses SET session = NULL, fork_at = NULL, seen = 0, tokens = NULL, size = NULL,
-               commands = NULL, commands_seen_at_ms = NULL WHERE agent = ?1";
+    connection.execute("DELETE FROM agents_sessions WHERE agent = ?1", [id.to_string()])?;
+    let sql = "UPDATE agents_harnesses SET commands = NULL, commands_seen_at_ms = NULL WHERE agent = ?1";
     connection.execute(sql, [id.to_string()])?;
     Ok(())
 }
 
 /// The same workspace, but somewhere else.
-pub(crate) fn place_on(connection: &Connection, agent: &AgentRecord, machine: MachineId) -> Result<()> {
-    let sql = "UPDATE agents SET machine = ?2 WHERE id = ?1";
-    connection.execute(sql, [agent.id.to_string(), machine.to_string()])?;
+pub(crate) fn place_on(
+    connection: &Connection,
+    agent: &AgentRecord,
+    (machine, account): (MachineId, Account),
+) -> Result<()> {
+    let sql = "UPDATE agents SET machine = ?2, account = ?3 WHERE id = ?1";
+    connection.execute(sql, [agent.id.to_string(), machine.to_string(), account.to_string()])?;
     move_to(connection, agent.id, agent.workspace)
 }
 
@@ -222,12 +228,12 @@ pub(crate) fn set_start(
     connection: &Connection,
     turn: TurnId,
     command: CommandId,
-    harness: &str,
+    seat: &Seat,
     handover: bool,
 ) -> Result<()> {
     connection.execute(
-        "UPDATE agents_turns SET start_command = ?2, harness = ?3, handover = ?4 WHERE id = ?1",
-        params![turn.to_string(), command.to_string(), harness, handover],
+        "UPDATE agents_turns SET start_command = ?2, harness = ?3, handover = ?4, account = ?5 WHERE id = ?1",
+        params![turn.to_string(), command.to_string(), seat.harness, handover, seat.account.to_string()],
     )?;
     Ok(())
 }

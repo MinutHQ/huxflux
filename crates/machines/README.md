@@ -2,7 +2,7 @@
 
 Runners: pairing, their connection, and the commands and events that travel over it. The protocol is described in [004](../../plans/004-protocols.md#runner-protocol).
 
-**Owns:** machines, their tokens and the agents installed on them, which ways to limit agents work there, unfinished commands, and how far each runner's events have been saved. Tables start with `machines`.
+**Owns:** machines, their tokens and the agents installed on them, the names of their accounts, which ways to limit agents work there, unfinished commands, and how far each runner's events have been saved. Tables start with `machines`.
 
 **Public surface**
 
@@ -20,9 +20,20 @@ Runners: pairing, their connection, and the commands and events that travel over
 | `disconnect_all` | Call it when the hub starts |
 | `routes`, `open_routes`, `runner_routes` | The API, and the WebSocket for runners |
 | `check_access` | Whether a machine can give an agent this access. The error says what is missing. |
+| `accounts`, `accounts_of`, `check_account` | The accounts of the harnesses on a machine. Those that were added have an ID, and the one that was already there is `first`. |
+| `add_account`, `rename_account`, `remove_account` | What the user does with them |
+| `default_account`, `set_default_account` | Which one a new agent gets: that of its project, else its repository, else the machine, else `first` |
 | `harness_title` | What people call a harness, whichever machine has it |
 | `machines`, `authenticate`, `waiting_work` | Reads |
 
-**Events:** `machine.paired`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.asleep`, `machine.harnesses_changed`, `machine.access_changed`, `machine.command_queued`, `machine.event_skipped`.
+**Events:** `machine.paired`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.asleep`, `machine.harnesses_changed`, `machine.access_changed`, `machine.accounts_changed`, `machine.command_queued`, `machine.event_skipped`.
+
+## Accounts
+
+- **The hub knows only a name and an ID,** never a login or an email address. Whether the user is signed in shows when an agent starts.
+- To add one, name it, and then sign in with `POST /v1/machines/{id}/sign-in` of [workbench](../workbench).
+- Removing one signs out first. If the harness can't do that by itself, the answer is `no_sign_out`: sign out in its terminal, or keep the login with `keep_login=true`. Its folder stays on the machine.
+- An agent of a removed account doesn't get another one. Its next turn fails with `account_removed` until the user chooses.
+- The first one can be renamed but not removed. It is called "Main" until then.
 
 **Not here yet:** cloud sandboxes.

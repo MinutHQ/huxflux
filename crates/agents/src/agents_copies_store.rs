@@ -39,9 +39,9 @@ pub(crate) fn copy_turn(
 ) -> Result<()> {
     connection.execute(
         "INSERT INTO agents_turns (id, agent, message, state, ended, confirmed, failure_code, failure_message,
-             harness, handover, session, cursor, tokens, copied)
+             harness, account, handover, session, cursor, tokens, copied)
          SELECT ?2, ?3, ?4, state, 1, confirmed, failure_code, failure_message,
-             harness, handover, session, cursor, tokens, 1 FROM agents_turns WHERE id = ?1",
+             harness, account, handover, session, cursor, tokens, 1 FROM agents_turns WHERE id = ?1",
         [turn.to_string(), new.to_string(), agent.to_string(), message.to_string()],
     )?;
     Ok(())

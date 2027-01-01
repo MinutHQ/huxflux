@@ -21,7 +21,7 @@ async fn change(
     model: Option<&str>,
 ) -> Result<(), &'static str> {
     let settings = model.map(|model| ("model".to_owned(), Some(json!(model)))).into_iter().collect();
-    let changed = hub.write(move |tx| change_harness(tx, caller, id, harness, settings)).await;
+    let changed = hub.write(move |tx| change_harness(tx, caller, id, (harness, None), settings)).await;
     changed.map_err(|error| error.code())
 }
 
@@ -47,7 +47,10 @@ async fn turn(hub: &Hub, runner: &mut Runner, agent: AgentId, text: &str, sessio
 }
 
 async fn cost(hub: &Hub, id: AgentId, harness: Option<&'static str>) -> SwitchCost {
-    hub.read(move |connection| switch_cost(connection, id, harness)).await
+    hub.read(move |connection| {
+        switch_cost(connection, id, harness.map(|harness| harness.parse().unwrap()).as_ref())
+    })
+    .await
 }
 
 /// How a turn starts: the harness, its session, and whether it gets a handover.
@@ -169,6 +172,7 @@ async fn only_the_user_changes_it_and_only_to_what_is_installed() {
         installed,
         install: None,
         sign_in: None,
+        accounts: false,
     };
     let harnesses = vec![harness("claude", true), harness("codex", true), harness("pi", false)];
     runner.say(HARNESSES, &KnownHarnesses { harnesses }).await;

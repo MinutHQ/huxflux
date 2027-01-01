@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use huxflux_kernel::{AgentId, CommandId, MachineId, Result, command_word};
-use huxflux_machines::send_command;
+use huxflux_machines::{AccountPlace, default_account, send_command};
 use huxflux_policy::Caller;
 use huxflux_protocol::{ASK, AgentTitle, Answered, Ask, COMMAND_DONE, Failure, Limits, RunnerEvent};
 use huxflux_store::{NewEvent, Tx};
@@ -55,8 +55,15 @@ fn ask(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message, reply: Option<&s
     if reply.is_none() && (source == NameSource::Ticket || says_little) {
         return Ok(());
     }
+    let harness = naming.harness.unwrap_or_else(|| agent.harness.clone());
+    let account = if harness == agent.harness {
+        agent.account
+    } else {
+        default_account(tx.connection(), agent.machine, &harness, AccountPlace::default())?
+    };
     let question = Ask {
-        harness: naming.harness.unwrap_or_else(|| agent.harness.clone()),
+        harness,
+        account,
         model: naming.model,
         text: question(&agent.name, &text, reply),
         // It only has to answer.

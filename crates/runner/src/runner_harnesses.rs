@@ -6,7 +6,7 @@ use std::{
 };
 
 use huxflux_harness::{Harness, Harnesses};
-use huxflux_kernel::{Error, Result};
+use huxflux_kernel::{Account, Error, Result};
 use serde_json::Value;
 
 use crate::{
@@ -23,7 +23,7 @@ pub(crate) struct AddedHarnesses {
 
 impl Tools {
     /// Looked up each time, so an agent installed a moment ago can be used.
-    pub(crate) async fn harness(&self, name: &str) -> Result<Harness> {
+    pub(crate) async fn harness(&self, name: &str, account: Account) -> Result<Harness> {
         let harnesses = self.harnesses.all();
         let harness = harnesses.named(name)?;
         let mut ready = harness.installed(&self.setup.path).await?.ok_or_else(|| {
@@ -32,6 +32,12 @@ impl Tools {
             Error::not_found("harness_missing", text)
         })?;
         ready.environment.extend(self.setup.share_logins([harness].into_iter()).await?);
+        if let Account::Added(id) = account {
+            let folders = self.setup.account_folders(harness, id).await?;
+            let accounts = harness.accounts.iter();
+            let own = accounts.flat_map(|accounts| accounts.environment(&folders.home, &folders.login));
+            ready.environment.extend(own);
+        }
         Ok(ready)
     }
 }

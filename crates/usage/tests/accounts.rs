@@ -1,4 +1,10 @@
-use huxflux_protocol::{HARNESS_LIMITS, HarnessLimits, LimitPool, Meter, Outcome};
+use huxflux_agents::change_harness;
+use huxflux_kernel::Account;
+use huxflux_machines::add_account;
+use huxflux_policy::Caller::User;
+use huxflux_protocol::{
+    HARNESS_LIMITS, HARNESSES, HarnessLimits, KnownHarness, KnownHarnesses, LimitPool, Meter, Outcome,
+};
 use huxflux_usage::{AccountLimits, usage_limits};
 
 use crate::support::{World, thousand};
@@ -29,7 +35,8 @@ async fn limits(world: &World) -> Vec<AccountLimits> {
 async fn each_account_has_the_newest_limits_that_its_harness_reported() {
     let mut world = World::new().await;
     let now_ms = world.clock.now().as_millisecond();
-    let say = |harness: &str, pools| HarnessLimits { harness: harness.into(), pools };
+    let say =
+        |harness: &str, pools| HarnessLimits { account: Account::First, harness: harness.into(), pools };
     let later = now_ms + 60_000;
     for content in [
         say("codex", vec![pool(1.0, later)]),
@@ -80,4 +87,74 @@ async fn sums_are_per_account() {
     assert_eq!(period.harnesses.iter().map(total).collect::<Vec<_>>(), expected);
     assert_eq!(period.days[0].harnesses.iter().map(total).collect::<Vec<_>>(), expected);
     assert!(period.harnesses.iter().all(|sum| sum.machine == world.machine));
+}
+
+/// Another login for the same harness on the same machine.
+async fn another(world: &mut World) -> Account {
+    let known = KnownHarness {
+        name: "claude".into(),
+        title: "Claude".into(),
+        installed: true,
+        install: None,
+        sign_in: None,
+        accounts: true,
+    };
+    world.runner.say(HARNESSES, &KnownHarnesses { harnesses: vec![known] }).await;
+    let machine = world.machine;
+    let added = world.hub.write(move |tx| add_account(tx, User, machine, "claude", "Work")).await;
+    Account::Added(added.unwrap())
+}
+
+#[tokio::test]
+async fn two_logins_of_one_harness_are_counted_apart() {
+    let mut world = World::new().await;
+    let work = another(&mut world).await;
+    let later = world.clock.now().as_millisecond() + 60_000;
+    for (account, percent, times) in [(Account::First, 10.0, 1), (work, 20.0, 2)] {
+        let content = HarnessLimits { harness: "claude".into(), account, pools: vec![pool(percent, later)] };
+        world.runner.say(HARNESS_LIMITS, &content).await;
+        for _ in 0..times {
+            let agent = world.agent_with(("claude", Some(account)), None).await;
+            let turn = world.begin(agent).await;
+            world.uses(turn, thousand()).await;
+            world.has_cost(turn, &agent.to_string(), true, crate::support::usd(5)).await;
+            world.end(turn, Outcome::Finished).await;
+        }
+    }
+    let known: Vec<_> = limits(&world).await.into_iter().map(|one| (one.account, one.pools)).collect();
+    assert_eq!(known, [(Account::First, vec![pool(10.0, later)]), (work, vec![pool(20.0, later)])]);
+    let sums = world.period(1, "UTC").await.harnesses;
+    let used = |sum: &huxflux_usage::HarnessSum| {
+        (sum.account, sum.sum.turns, sum.sum.tokens.unwrap().total, sum.sum.costs[0].micros)
+    };
+    let mut used: Vec<_> = sums.iter().map(used).collect();
+    used.sort_by_key(|sum| sum.1);
+    assert_eq!(used, [(Account::First, 1, 1000, 5), (work, 2, 2000, 10)]);
+
+    // Only the one that reached its limit is held up.
+    let agent = world.agent_with(("claude", Some(work)), None).await;
+    let turn = world.begin(agent).await;
+    world.end(turn, Outcome::UsageLimit { message: "Full.".into(), resets_at_ms: Some(later) }).await;
+    let reached: Vec<_> = limits(&world).await.into_iter().map(|one| (one.account, one.reached)).collect();
+    assert_eq!(reached, [(Account::First, false), (work, true)]);
+}
+
+#[tokio::test]
+async fn an_agent_that_changes_its_account_within_an_hour_counts_for_both() {
+    let mut world = World::new().await;
+    let work = another(&mut world).await;
+    let agent = world.agent("claude", None).await;
+    let first = world.begin(agent).await;
+    world.end(first, Outcome::Finished).await;
+    let change = move |tx: &mut huxflux_store::Tx<'_>| {
+        change_harness(tx, User, agent, ("claude", Some(work)), [].into())
+    };
+    world.hub.write(change).await.unwrap();
+    let second = world.begin(agent).await;
+    world.uses(second, thousand()).await;
+    world.end(second, Outcome::Finished).await;
+    let sums = world.period(1, "UTC").await.harnesses;
+    let counted: Vec<_> =
+        sums.iter().map(|sum| (sum.account, sum.sum.turns, sum.sum.turns_unknown)).collect();
+    assert_eq!(counted, [(Account::First, 1, 1), (work, 1, 0)]);
 }

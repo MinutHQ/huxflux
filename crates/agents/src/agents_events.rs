@@ -1,8 +1,8 @@
 //! What the log says about this feature, and so what apps and the description of the API get.
 
 use huxflux_kernel::{
-    AgentId, ConnectionId, EntryId, MachineId, ProjectId, RepositoryId, RequestId, TurnId, VersionId,
-    WorkspaceId,
+    Account, AgentId, ConnectionId, EntryId, MachineId, ProjectId, RepositoryId, RequestId, TurnId,
+    VersionId, WorkspaceId,
 };
 use huxflux_protocol::{Failure, TurnEntry, TurnText};
 use huxflux_store::Happened;
@@ -58,7 +58,7 @@ pub enum AgentEvent {
     LimitChanged { usage_limit: Option<UsageLimit> },
     /// It goes on with another coding agent.
     #[serde(rename = "agent.harness_changed")]
-    HarnessChanged { harness: String },
+    HarnessChanged { harness: String, account: Account },
     /// It works in another place. Load its conversation again. What stays the same is missing.
     #[serde(rename = "agent.moved")]
     Moved { workspace: WorkspaceId, repository: Option<RepositoryId>, machine: Option<MachineId> },

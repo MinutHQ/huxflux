@@ -162,6 +162,7 @@ impl Runner {
                 installed: harness.installed(&self.tools.setup.path).await?.is_some(),
                 install: harness.install.clone(),
                 sign_in: harness.sign_in.clone(),
+                accounts: self.tools.setup.can_have_accounts(harness),
             });
         }
         let data = serde_json::to_value(KnownHarnesses { harnesses })?;

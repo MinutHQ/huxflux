@@ -1,8 +1,9 @@
 //! When the place where agents work is gone. They go on in a new one, with their conversation and what was saved.
 
 use huxflux_kernel::{MachineId, Result};
-use huxflux_machines::withdraw_command;
+use huxflux_machines::{AccountPlace, default_account, withdraw_command};
 use huxflux_store::Tx;
+use huxflux_tools::role;
 use huxflux_workspaces::{WorkspaceState, plan_again, workspace, workspaces_on};
 
 use crate::{
@@ -48,7 +49,14 @@ pub(crate) fn move_to(tx: &mut Tx<'_>, agent: &AgentRecord, machine: MachineId) 
             lost(tx, &turn)?;
         }
     }
-    agents_store::place_on(tx.connection(), agent, machine)?;
+    // Accounts belong to a machine.
+    let account = if machine == agent.machine {
+        agent.account
+    } else {
+        let project = role(tx.connection(), agent.id)?.1;
+        default_account(tx.connection(), machine, &agent.harness, AccountPlace { project, repository: None })?
+    };
+    agents_store::place_on(tx.connection(), agent, (machine, account))?;
     agents_versions_store::forget_places(tx.connection(), agent.id)?;
     say_gone(tx, agent.id, folder.as_deref(), has_files)
 }

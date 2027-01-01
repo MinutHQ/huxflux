@@ -46,7 +46,7 @@ async fn another_agent_reads_the_whole_conversation_and_can_open_the_rest() {
     let store = machine.hub.store.clone();
     let switch = async |harness: &'static str| {
         let change = move |tx: &mut huxflux_store::Tx<'_>| {
-            change_harness(tx, Caller::User, agent, harness, BTreeMap::new())
+            change_harness(tx, Caller::User, agent, (harness, None), BTreeMap::new())
         };
         store.write(change).await
     };

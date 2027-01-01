@@ -76,14 +76,18 @@ async fn the_newest_list_is_kept_for_each_harness() {
     assert_eq!(events(&hub, "agent.commands_changed").await, 2);
     assert_eq!(names(&hub, agent).await, ["compact"]);
 
-    hub.write(move |tx| change_harness(tx, Caller::User, agent, "codex", BTreeMap::new())).await.unwrap();
+    hub.write(move |tx| change_harness(tx, Caller::User, agent, ("codex", None), BTreeMap::new()))
+        .await
+        .unwrap();
     assert_eq!(names(&hub, agent).await, [""; 0], "those of the other harness don't apply");
     list(&mut runner, agent, "codex", &["status"]).await;
     // It comes late from the program that has just ended.
     list(&mut runner, agent, "claude", &["review"]).await;
     let now = known(&hub, agent).await;
     assert_eq!((now.harness.as_str(), now.commands[0].name.as_str()), ("codex", "status"));
-    hub.write(move |tx| change_harness(tx, Caller::User, agent, "claude", BTreeMap::new())).await.unwrap();
+    hub.write(move |tx| change_harness(tx, Caller::User, agent, ("claude", None), BTreeMap::new()))
+        .await
+        .unwrap();
     assert_eq!(names(&hub, agent).await, ["review"]);
 }
 
@@ -222,7 +226,9 @@ async fn a_command_never_takes_the_place_of_the_history() {
     let hub = hub();
     let (agent, mut runner) = ready_agent(&hub).await;
     talk(&hub, &mut runner, agent, "one").await;
-    hub.write(move |tx| change_harness(tx, Caller::User, agent, "codex", BTreeMap::new())).await.unwrap();
+    hub.write(move |tx| change_harness(tx, Caller::User, agent, ("codex", None), BTreeMap::new()))
+        .await
+        .unwrap();
     let early = write(&hub, Caller::User, agent, "/review", AsCommand::Always).await.unwrap_err();
     assert_eq!(early.code(), "command_too_early");
     assert_eq!(runner.pending().await, []);
@@ -245,7 +251,9 @@ async fn a_queued_command_fails_if_the_harness_changes_before_it() {
     let hub = hub();
     let (agent, mut runner, first) = working_agent(&hub).await;
     let command = run(&hub, agent, "/review").await;
-    hub.write(move |tx| change_harness(tx, Caller::User, agent, "codex", BTreeMap::new())).await.unwrap();
+    hub.write(move |tx| change_harness(tx, Caller::User, agent, ("codex", None), BTreeMap::new()))
+        .await
+        .unwrap();
     end(&mut runner, first, Outcome::Finished).await;
     assert_eq!(failure(&hub).await.as_deref(), Some("command_too_early"));
     assert_eq!(message_state(&hub, command).await, "failed");

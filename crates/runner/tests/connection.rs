@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 use crate::support::{Process, SOON, git, repository, setup};
-use huxflux_kernel::{AgentId, CommandId, EntryId, RepositoryId, Result, TurnId, WorkspaceId};
+use huxflux_kernel::{Account, AgentId, CommandId, EntryId, RepositoryId, Result, TurnId, WorkspaceId};
 use huxflux_protocol::{
     AGENT_TOKEN, ASK, Ask, COMMAND_DONE, COMMAND_FAILED, Failure, HARNESSES, Hello, HubMessage, Input,
     KnownHarnesses, Limits, PREPARE_WORKSPACE, PrepareWorkspace, RUNNING, RepositorySource, RunnerCommand,
@@ -80,6 +80,7 @@ impl Link {
 
 fn start_turn(folder: &TempDir, text: &str) -> StartTurn {
     StartTurn {
+        account: Account::First,
         turn: TurnId::generate(),
         agent: AgentId::generate(),
         harness: "fake".into(),
@@ -343,7 +344,13 @@ async fn nothing_runs_with_fewer_limits_than_asked_for() {
     let process = Process::start(setup(home.path(), ""));
     let (mut link, _) = Link::greet(&process.runner, 0).await;
     let limits = Limits::default();
-    let ask = Ask { harness: "fake".into(), model: None, text: "say x".into(), limits: limits.clone() };
+    let ask = Ask {
+        account: Account::First,
+        harness: "fake".into(),
+        model: None,
+        text: "say x".into(),
+        limits: limits.clone(),
+    };
     link.command(CommandId::generate(), ASK, &ask).await;
     link.command(CommandId::generate(), START_TURN, &StartTurn { limits, ..start_turn(&home, "say x") })
         .await;

@@ -1,6 +1,6 @@
 //! What a harness knows of a conversation that others may have continued.
 
-use huxflux_kernel::{AgentId, ProjectId, TurnId};
+use huxflux_kernel::{Account, AgentId, ProjectId, TurnId};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -24,6 +24,7 @@ pub struct TurnPlace {
     pub turn: TurnId,
     pub agent: AgentId,
     pub harness: String,
+    pub account: Account,
     /// Where the agent is now.
     pub project: Option<ProjectId>,
 }

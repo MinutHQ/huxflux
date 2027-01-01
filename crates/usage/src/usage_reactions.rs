@@ -63,12 +63,12 @@ fn cost(tx: &mut Tx<'_>, machine: MachineId, now: &TurnCost) -> Result<()> {
 
 fn limits(tx: &mut Tx<'_>, machine: MachineId, now: &HarnessLimits) -> Result<()> {
     let at = tx.now().as_millisecond();
-    if !usage_limits_store::save(tx.connection(), machine, &now.harness, &now.pools, at)? {
+    if !usage_limits_store::save(tx.connection(), machine, (&now.harness, now.account), &now.pools, at)? {
         return Ok(());
     }
     tx.publish(NewEvent::new(
         format!("machine:{machine}"),
         None,
-        &UsageEvent::LimitsChanged { harness: now.harness.clone() },
+        &UsageEvent::LimitsChanged { harness: now.harness.clone(), account: now.account },
     )?)
 }

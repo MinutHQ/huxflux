@@ -1,6 +1,7 @@
 {
   "data": [
     {
+      "account": "first",
       "active_at_ms": 1772435700000,
       "activity": "idle",
       "chosen_because": null,
@@ -33,6 +34,7 @@
       "workspace": "wsp_00000000000000000000000000000006"
     },
     {
+      "account": "first",
       "active_at_ms": 1772436360000,
       "activity": "idle",
       "chosen_because": null,
@@ -65,6 +67,7 @@
       "workspace": "wsp_00000000000000000000000000000028"
     },
     {
+      "account": "first",
       "active_at_ms": 1772436780000,
       "activity": "idle",
       "chosen_because": null,

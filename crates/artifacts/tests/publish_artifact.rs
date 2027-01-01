@@ -239,6 +239,7 @@ async fn an_outside_agent_sees_only_what_was_made_for_it() {
     let me =
         Caller::Outside(run(&hub, move |tx| add_connection(tx, User, "x", None, rights)).await.unwrap().0);
     let new = NewAgent {
+        account: None,
         name: Some("helper".into()),
         message: None,
         harness: "claude".into(),

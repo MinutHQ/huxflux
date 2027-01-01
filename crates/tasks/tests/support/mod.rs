@@ -110,6 +110,7 @@ pub(crate) async fn join(hub: &Hub, agent: AgentId, role: Role, project: Project
 
 pub(crate) fn new_worker(machine: MachineId) -> Assignee {
     Assignee::New(NewWorker {
+        account: None,
         harness: "claude".into(),
         machine,
         repository: None,

@@ -42,6 +42,7 @@ async fn an_agent_may_start_workers_if_the_policy_allows_it() {
         installed: true,
         install: None,
         sign_in: None,
+        accounts: false,
     };
     hub.connect(machine).await.say(HARNESSES, &KnownHarnesses { harnesses: vec![known] }).await;
     let set = |level| {

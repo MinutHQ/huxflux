@@ -7,7 +7,8 @@ use rusqlite::{Connection, Row, params};
 use serde_json::Value;
 
 use crate::{
-    agents_rows::json,
+    agents_rows::{id, json},
+    agents_seat::Seat,
     agents_sessions::HarnessSession,
     agents_store::{many, one},
     agents_versions::Sessions,
@@ -22,9 +23,10 @@ pub(crate) fn add(connection: &Connection, agent: AgentId, harness: &str) -> Res
     Ok(())
 }
 
-pub(crate) fn switch(connection: &Connection, agent: AgentId, harness: &str) -> Result<()> {
-    add(connection, agent, harness)?;
-    connection.execute("UPDATE agents SET harness = ?2 WHERE id = ?1", [&agent.to_string(), harness])?;
+pub(crate) fn switch(connection: &Connection, agent: AgentId, seat: &Seat) -> Result<()> {
+    add(connection, agent, &seat.harness)?;
+    let sql = "UPDATE agents SET harness = ?2, account = ?3 WHERE id = ?1";
+    connection.execute(sql, [&agent.to_string(), &seat.harness, &seat.account.to_string()])?;
     Ok(())
 }
 
@@ -38,29 +40,42 @@ fn session_row(row: &Row<'_>) -> rusqlite::Result<HarnessSession> {
     })
 }
 
-/// Of every harness that the agent has used.
+/// Of every account that the agent has used.
 pub(crate) fn sessions(connection: &Connection, agent: AgentId) -> Result<Sessions> {
-    let sql = "SELECT * FROM agents_harnesses WHERE agent = ?1";
-    let row = |row: &Row<'_>| Ok((row.get("harness")?, session_row(row)?));
+    let sql = "SELECT * FROM agents_sessions WHERE agent = ?1";
+    let row = |row: &Row<'_>| {
+        let seat = Seat { harness: row.get("harness")?, account: id(row, "account")? };
+        Ok((seat, session_row(row)?))
+    };
     Ok(many(connection, sql, [agent.to_string()], row)?.into_iter().collect())
 }
 
-/// Empty if the agent hasn't used this harness.
-pub(crate) fn session(connection: &Connection, agent: AgentId, harness: &str) -> Result<HarnessSession> {
-    let sql = "SELECT * FROM agents_harnesses WHERE agent = ?1 AND harness = ?2";
-    Ok(one(connection, sql, [&agent.to_string(), harness], session_row)?.unwrap_or_default())
+/// Empty if the agent hasn't used this harness with this account.
+pub(crate) fn session(connection: &Connection, agent: AgentId, seat: &Seat) -> Result<HarnessSession> {
+    let sql = "SELECT * FROM agents_sessions WHERE agent = ?1 AND harness = ?2 AND account = ?3";
+    let which = [&agent.to_string(), &seat.harness, &seat.account.to_string()];
+    Ok(one(connection, sql, which, session_row)?.unwrap_or_default())
 }
 
 pub(crate) fn save_session(
     connection: &Connection,
     agent: AgentId,
-    harness: &str,
+    seat: &Seat,
     now: &HarnessSession,
 ) -> Result<()> {
     connection.execute(
-        "UPDATE agents_harnesses SET session = ?3, fork_at = ?4, seen = ?5, tokens = ?6, size = ?7
-         WHERE agent = ?1 AND harness = ?2",
-        params![agent.to_string(), harness, now.session, now.fork_at, now.seen, now.tokens, now.size],
+        "INSERT OR REPLACE INTO agents_sessions (agent, harness, account, session, fork_at, seen, tokens, size)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![
+            agent.to_string(),
+            seat.harness,
+            seat.account.to_string(),
+            now.session,
+            now.fork_at,
+            now.seen,
+            now.tokens,
+            now.size,
+        ],
     )?;
     Ok(())
 }

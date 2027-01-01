@@ -23,6 +23,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{pair_machine::pair_machine, remove_machine::remove_machine},
+    machines_accounts_http,
     machines_connection::{Channel, Ended, Listener, Timing, serve_runner},
     machines_live::Live,
     machines_model::Machine,
@@ -33,7 +34,7 @@ use crate::{
 const QUEUE: usize = 256;
 
 pub fn routes() -> OpenApiRouter<Web> {
-    OpenApiRouter::new().routes(routes!(list)).routes(routes!(remove))
+    OpenApiRouter::new().routes(routes!(list)).routes(routes!(remove)).merge(machines_accounts_http::routes())
 }
 
 /// These need an `Extension` with the hub's `Attempts`.

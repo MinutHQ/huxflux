@@ -10,9 +10,10 @@ use huxflux_workspaces::{NewWorkspace, create_workspace};
 
 use crate::{
     agents_access::check_within,
+    agents_accounts::account_for,
     agents_choices::{Choice, category_of},
     agents_commands::{as_words, expected, is_command},
-    agents_commands_store::Place,
+    agents_commands_store as commands_store,
     agents_connections::{check_new, works_for},
     agents_events::AgentEvent,
     agents_harness_store::offered_to_others,
@@ -20,8 +21,9 @@ use crate::{
     agents_model::{AgentRecord, NewAgent, check_content},
     agents_names::{line_name, name_of},
     agents_naming::NameSource,
-    agents_offers::check_choice,
+    agents_offers::Place,
     agents_queries::naming,
+    agents_seat::Seat,
     agents_store,
     commands::send_message::send_message,
 };
@@ -47,6 +49,8 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, mut new: NewAgent) -> Resul
     }
     check_room(tx.connection(), project, None)?;
     let (name, name_source) = first_name(tx, caller, &new)?;
+    let account = account_for(tx, caller, project, &new)?;
+    new.account = Some(account);
     if caller != Caller::User {
         check_start(tx, caller, project, &new)?;
     }
@@ -76,6 +80,7 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, mut new: NewAgent) -> Resul
         name,
         name_source,
         harness: new.harness,
+        account,
         machine: new.machine,
         workspace,
         started_by: match caller {
@@ -116,7 +121,8 @@ fn first_name(tx: &Tx<'_>, caller: Caller, new: &NewAgent) -> Result<(String, Na
         .as_ref()
         .ok_or_else(|| Error::invalid("no_name", "Give the worker a message or a name."))?;
     check_content(&message.text, message.files.len())?;
-    let place = Place { machine: new.machine, harness: &new.harness, repository: new.repository };
+    let place =
+        commands_store::Place { machine: new.machine, harness: &new.harness, repository: new.repository };
     let is_command = is_command(caller, message, || expected(tx.connection(), place))?;
     let text = if is_command { as_words(&message.text) } else { message.text.as_str().into() };
     let files: Vec<_> = message.files.iter().map(|file| file.name.as_str()).collect();
@@ -129,7 +135,10 @@ fn check_start(tx: &Tx<'_>, caller: Caller, project: Option<ProjectId>, new: &Ne
     if new.direct || new.settings.keys().any(|name| category_of(offered.as_ref(), name).is_none()) {
         caller.require_user()?;
     }
-    check_choice(tx, new.machine, project, &Choice::of(&new.harness, &new.settings, offered.as_ref()))
+    let choice = Choice { account: new.account, ..Choice::of(&new.harness, &new.settings, offered.as_ref()) };
+    // It was checked already, or is the default, which nobody has to allow.
+    let kept = new.account.map(|account| Seat { harness: new.harness.clone(), account });
+    Place::new(tx, (new.machine, project), &[], kept)?.check(&choice, true)
 }
 
 /// What its branch is called at first.

@@ -21,12 +21,12 @@ use crate::{
 
 /// What to run on, and why. Nothing else about a worker can be set here.
 fn wanted(
-    harness: Option<String>,
+    (harness, account): (Option<String>, Option<String>),
     model: Option<String>,
     effort: Option<String>,
     reason: Option<&str>,
 ) -> Result<Option<(Wanted, String)>> {
-    let wanted = Wanted { harness, model, effort };
+    let wanted = Wanted { harness, account, model, effort };
     if wanted.is_empty() {
         return Ok(None);
     }
@@ -43,6 +43,7 @@ struct Started {
     name: Option<String>,
     message: Option<String>,
     harness: Option<String>,
+    account: Option<String>,
     model: Option<String>,
     effort: Option<String>,
     reason: Option<String>,
@@ -56,6 +57,7 @@ impl Tool for StartWorker {
             "name": text("Without a task: a short name"),
             "message": text("Without a task: everything it needs to know"),
             "harness": text("What it runs on. `get_project` lists what there is."),
+            "account": text("Name of one that `get_project` lists for this harness"),
             "model": { "type": "string" },
             "effort": { "type": "string" },
             "reason": text("Why you choose these, in one short sentence"),
@@ -69,18 +71,20 @@ impl Tool for StartWorker {
         let (project, subject) = led_by(tx.connection(), caller)?;
         let own = agent(tx.connection(), subject.agent)?;
         let machine = own.machine;
-        let Started { task: number, repository, name, message, harness, model, effort, reason } =
+        let Started { task: number, repository, name, message, harness, account, model, effort, reason } =
             read(&arguments)?;
         let named = |name: &str| repository_named(tx.connection(), name);
         let repository = repository.as_deref().map(named).transpose()?;
-        let wanted = wanted(harness, model, effort, reason.as_deref())?;
+        let wanted = wanted((harness, account), model, effort, reason.as_deref())?;
         let asked = wanted.as_ref().map(|(wanted, _)| wanted.clone()).unwrap_or_default();
         let choice = choice_for(tx.connection(), subject.agent, asked)?;
-        let (harness, settings) = (choice.harness.clone(), choice.settings());
+        let (harness, account, settings) = (choice.harness.clone(), choice.account, choice.settings());
         let started = match (number, name, message) {
             (Some(number), None, None) => {
                 let id = task_with_number(tx.connection(), project.id, number)?;
-                let new = NewWorker { harness, machine, repository, base: None, settings, access: None };
+                let base = None;
+                let access = None;
+                let new = NewWorker { harness, account, machine, repository, base, settings, access };
                 assign_task(tx, caller, id, Assignee::New(new), may_start)?
             }
             (None, name, Some(text)) => {
@@ -89,6 +93,7 @@ impl Tool for StartWorker {
                     name,
                     message: Some(NewMessage { text, ..NewMessage::default() }),
                     harness,
+                    account,
                     machine,
                     repository: repository.or(place),
                     base: None,
@@ -123,6 +128,7 @@ struct Said {
     worker: AgentId,
     message: String,
     harness: Option<String>,
+    account: Option<String>,
     model: Option<String>,
     effort: Option<String>,
     reason: Option<String>,
@@ -134,6 +140,7 @@ impl Tool for MessageWorker {
             "worker": text("Its ID"),
             "message": { "type": "string" },
             "harness": text("To change what it runs on from its next turn, such as after failed checks"),
+            "account": text("Name of one that `get_project` lists for this harness"),
             "model": { "type": "string" },
             "effort": { "type": "string" },
             "reason": text("Why you change it"),
@@ -144,8 +151,8 @@ impl Tool for MessageWorker {
 
     fn call(&self, tx: &mut Tx<'_>, caller: Caller, arguments: Value) -> Result<Attempted<String>> {
         led_by(tx.connection(), caller)?;
-        let Said { worker, message: text, harness, model, effort, reason } = read(&arguments)?;
-        if let Some((wanted, reason)) = wanted(harness, model, effort, reason.as_deref())? {
+        let Said { worker, message: text, harness, account, model, effort, reason } = read(&arguments)?;
+        if let Some((wanted, reason)) = wanted((harness, account), model, effort, reason.as_deref())? {
             choose_for_worker(tx, caller, worker, wanted, &reason)?;
         }
         let new = NewMessage { text, delivery: Delivery::ThisTurn, ..NewMessage::default() };

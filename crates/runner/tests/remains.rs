@@ -73,7 +73,7 @@ async fn open(machine: &Machine, workspace: WorkspaceId) -> TerminalPlace {
     let (id, size) = (TerminalId::generate(), TerminalSize { columns: 80, rows: 24 });
     let new = OpenTerminal { id, workspace, limits: Limits::full(RunsIn::Machine), size };
     let opened: Terminal = machine.hub.live.ask(machine.id, OPEN_TERMINAL, &new, SOON).await.unwrap();
-    TerminalPlace { workspace, terminal: opened.id }
+    TerminalPlace { workspace: Some(workspace), terminal: opened.id }
 }
 
 async fn write(machine: &Machine, place: TerminalPlace, text: &str) {

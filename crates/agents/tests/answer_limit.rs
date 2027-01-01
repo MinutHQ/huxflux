@@ -70,7 +70,7 @@ impl Limited {
     async fn switch(&self, harness: &'static str) {
         let agent = self.agent;
         let change = move |tx: &mut huxflux_store::Tx<'_>| {
-            change_harness(tx, Caller::User, agent, harness, BTreeMap::new())
+            change_harness(tx, Caller::User, agent, (harness, None), BTreeMap::new())
         };
         self.hub.write(change).await.unwrap();
     }

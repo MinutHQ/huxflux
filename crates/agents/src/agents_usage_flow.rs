@@ -26,12 +26,18 @@ pub(crate) fn turn_failed(
     if failure.code != USAGE_LIMIT || turn.state == TurnState::Stopping {
         return change_turn(tx, turn, Change::Failed, Some(failure));
     }
-    let limit = UsageLimit { turn: turn.id, harness: turn.harness.clone(), resets_at_ms, waiting: false };
+    let limit = UsageLimit {
+        turn: turn.id,
+        harness: turn.harness.clone(),
+        account: turn.account,
+        resets_at_ms,
+        waiting: false,
+    };
     save(tx, turn.agent, &limit)?;
     change_turn(tx, turn, Change::Failed, Some(failure))?;
     let agent = agents_store::agent(tx.connection(), turn.agent)?.ok_or_else(agent_not_found)?;
     // The user has already chosen another one while this turn was running.
-    if agent.harness == turn.harness { Ok(()) } else { continue_work(tx, turn.agent) }
+    if agent.seat() == turn.seat() { Ok(()) } else { continue_work(tx, turn.agent) }
 }
 
 pub(crate) fn save(tx: &mut Tx<'_>, agent: AgentId, limit: &UsageLimit) -> Result<()> {

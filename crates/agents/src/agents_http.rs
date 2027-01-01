@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use axum::{Extension, Json, Router, extract::State, http::HeaderMap, routing::get as on_get};
 use huxflux_access::bearer;
-use huxflux_kernel::{AgentId, CredentialId, EntryId, Error, FetchId, RequestId, TurnId};
+use huxflux_kernel::{Account, AgentId, CredentialId, EntryId, Error, FetchId, RequestId, TurnId};
 use huxflux_machines::authenticate;
 use huxflux_policy::{Answer, Attempted, Caller};
 use huxflux_profiles::AccessInfo;
@@ -122,6 +122,10 @@ struct GiveApproval {
 #[derive(Debug, Deserialize, ToSchema)]
 struct SwitchHarness {
     harness: String,
+    /// Can also be another one of the same harness. Without it, an agent that keeps its harness keeps its account, and
+    /// another harness gets its default.
+    #[serde(default)]
+    account: Option<Account>,
     /// For this harness, by ID or category, such as `model`. What was chosen for it before stays.
     #[serde(default)]
     settings: BTreeMap<String, Option<Value>>,
@@ -137,6 +141,8 @@ struct AnswerLimit {
 struct SwitchTo {
     /// Without it, the current one, such as before a change of model.
     harness: Option<String>,
+    /// As in the change itself.
+    account: Option<Account>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -255,7 +261,7 @@ async fn change_settings(
     web.run(command, move |tx| set_settings(tx, caller, id, new.settings)).await
 }
 
-/// Find out how much a harness would have to read again after a change of harness or model.
+/// Find out how much a harness would have to read again after a change of harness, account or model.
 ///
 /// Show it before the change. The harness's own instructions are not included.
 #[utoipa::path(get, path = "/v1/agents/{id}/harness", tag = "agents",
@@ -263,12 +269,12 @@ async fn change_settings(
 async fn get_switch_cost(
     State(web): State<Web>,
     Id(id): Id<AgentId>,
-    Query(SwitchTo { harness }): Query<SwitchTo>,
+    Query(SwitchTo { harness, account }): Query<SwitchTo>,
 ) -> Result<Json<Snapshot<SwitchCost>>, Failed> {
-    web.read(move |connection| agents_queries::switch_cost(connection, id, harness.as_deref())).await
+    web.read(move |connection| agents_queries::cost_of_change(connection, id, harness, account)).await
 }
 
-/// Continue with another harness from the next turn on. It gets the whole conversation.
+/// Continue with another harness or account from the next turn on. It gets the whole conversation.
 #[utoipa::path(post, path = "/v1/agents/{id}/harness", tag = "agents", params(("id" = AgentId, Path)),
     request_body = SwitchHarness, responses((status = 204)))]
 async fn switch_harness(
@@ -277,7 +283,8 @@ async fn switch_harness(
     Id(id): Id<AgentId>,
     Body(new, command): Body<SwitchHarness>,
 ) -> Result<Reply, Failed> {
-    web.run(command, move |tx| change_harness(tx, caller, id, &new.harness, new.settings)).await
+    web.run(command, move |tx| change_harness(tx, caller, id, (&new.harness, new.account), new.settings))
+        .await
 }
 
 /// Choose what an agent does that a usage limit holds up. Changing its harness continues it at once.

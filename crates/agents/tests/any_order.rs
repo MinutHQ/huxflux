@@ -131,7 +131,7 @@ async fn user_acts(hub: &Hub, agent: AgentId, random: &mut fastrand::Rng, sent: 
         5 => {
             let harness = if random.bool() { "claude" } else { "codex" };
             let change = move |tx: &mut huxflux_store::Tx<'_>| {
-                change_harness(tx, Caller::User, agent, harness, BTreeMap::new())
+                change_harness(tx, Caller::User, agent, (harness, None), BTreeMap::new())
             };
             hub.write(change).await.unwrap();
         }

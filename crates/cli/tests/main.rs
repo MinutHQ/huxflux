@@ -13,6 +13,7 @@
 )]
 #![cfg_attr(target_os = "linux", expect(clippy::disallowed_methods, reason = "short test helpers"))]
 
+mod accounts;
 mod artifacts;
 mod away;
 mod browsers;

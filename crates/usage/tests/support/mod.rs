@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use huxflux_agents::{AgentsListener, NewAgent, NewMessage, create_agent, send_message};
-use huxflux_kernel::{AgentId, MachineId, ProjectId, TurnId};
+use huxflux_kernel::{Account, AgentId, MachineId, ProjectId, TurnId};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_protocol::{
     Cost, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, TURN_COST, TURN_ENDED,
@@ -58,7 +58,16 @@ impl World {
     }
 
     pub(crate) async fn agent(&mut self, harness: &str, project: Option<ProjectId>) -> AgentId {
+        self.agent_with((harness, None), project).await
+    }
+
+    pub(crate) async fn agent_with(
+        &mut self,
+        (harness, account): (&str, Option<Account>),
+        project: Option<ProjectId>,
+    ) -> AgentId {
         let new = NewAgent {
+            account,
             name: Some("worker".into()),
             message: None,
             harness: harness.into(),

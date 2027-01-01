@@ -24,7 +24,7 @@ const MAX_HELP: usize = 500;
 /// A token is about four characters.
 const TOKEN: usize = 4;
 /// What an entry for a coding agent may say. The machine that uses it checks the rest.
-const HARNESS_FIELDS: [&str; 10] = [
+const HARNESS_FIELDS: [&str; 11] = [
     "name",
     "title",
     "program",
@@ -32,6 +32,7 @@ const HARNESS_FIELDS: [&str; 10] = [
     "environment",
     "install",
     "sign_in",
+    "accounts",
     "tools",
     "needs",
     "answer_tokens",

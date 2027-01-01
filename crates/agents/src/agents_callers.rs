@@ -60,6 +60,7 @@ mod tests {
             name: String::new(),
             name_source: NameSource::User,
             harness: String::new(),
+            account: huxflux_kernel::Account::First,
             machine: MachineId::generate(),
             workspace: WorkspaceId::generate(),
             started_by,

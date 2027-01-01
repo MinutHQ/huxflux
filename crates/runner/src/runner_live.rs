@@ -5,10 +5,10 @@ use huxflux_protocol::{
     CHROME_STATE, CLOSE_STREAM, CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CONNECT_CHROME, CONNECT_SERVER,
     CollectFiles, FIND_FILES, FIND_IN_REPOSITORY, FIND_SERVER, FORGET_CHROME, FindFiles, LEAVE_SCREEN,
     LIST_FOLDER, LIST_PROCESSES, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer, LiveQuestion,
-    OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_STREAM, READ_TERMINAL, RESIZE_TERMINAL,
-    ReadTerminal, ResizeTerminal, SAVE_WORK, STOP_CHECKS, STOP_PROCESS, ServerStream, StillRunning,
-    TAKE_SCREEN, TerminalPlace, USE_SCREEN, WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath,
-    WorkspacePlace, WriteTerminal,
+    OPEN_SIGN_IN, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_STREAM, READ_TERMINAL,
+    RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, SAVE_WORK, SIGN_OUT, STOP_CHECKS, STOP_PROCESS,
+    ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, USE_SCREEN, WATCH_SCREEN, WRITE_STREAM,
+    WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -72,6 +72,8 @@ impl Runner {
                 answer(pushed(place.system.publish(&place.workspace).await?)?)
             }
             SAVE_WORK => answer(save_work(&self.tools, content(kind, data)?).await?),
+            OPEN_SIGN_IN => answer(terminals.open_sign_in(content(kind, data)?).await?),
+            SIGN_OUT => answer(self.tools.sign_out(content(kind, data)?).await?),
             OPEN_TERMINAL => answer(terminals.open(content(kind, data)?).await?),
             LIST_TERMINALS => {
                 let ListTerminals { workspace } = content(kind, data)?;

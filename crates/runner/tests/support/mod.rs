@@ -60,6 +60,7 @@ pub(crate) fn fake(name: &str, quirks: &str) -> Harness {
         questions: Questions { small_models: vec!["small".into()], ..Questions::default() },
         needs: Some(huxflux_harness::Needs::default()),
         shared_login: None,
+        accounts: None,
         keychain: None,
         answer_tokens: None,
     }
@@ -174,6 +175,7 @@ impl Machine {
 
     pub(crate) fn new_agent(&self) -> NewAgent {
         NewAgent {
+            account: None,
             name: Some("worker".into()),
             message: None,
             harness: "fake".into(),

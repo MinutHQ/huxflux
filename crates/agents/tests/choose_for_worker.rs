@@ -24,7 +24,7 @@ struct Pair {
 
 fn wanted(harness: Option<&str>, model: Option<&str>) -> Wanted {
     let own = |text: Option<&str>| text.map(ToOwned::to_owned);
-    Wanted { harness: own(harness), model: own(model), effort: None }
+    Wanted { account: None, harness: own(harness), model: own(model), effort: None }
 }
 
 /// A leader and its worker, on a machine that has two of three harnesses.
@@ -48,6 +48,7 @@ async fn pair() -> Pair {
         installed,
         install: None,
         sign_in: None,
+        accounts: false,
     };
     let harnesses = vec![known("claude", true), known("codex", true), known("pi", false)];
     runner.say(HARNESSES, &KnownHarnesses { harnesses }).await;
@@ -116,7 +117,7 @@ async fn the_reason_goes_when_the_user_chooses_something_else() {
     pair.choose(wanted(None, Some("large")), "Hard").await.unwrap();
     let worker = pair.worker;
     let change = move |tx: &mut huxflux_store::Tx<'_>| {
-        change_harness(tx, Caller::User, worker, "codex", BTreeMap::new())
+        change_harness(tx, Caller::User, worker, ("codex", None), BTreeMap::new())
     };
     pair.hub.write(change).await.unwrap();
     assert_eq!(pair.reason().await, None);
@@ -161,7 +162,7 @@ async fn a_usage_limit_is_for_the_user_to_decide_about() {
     let leader = pair.leader;
     let choice = move |connection: &_| choice_for(connection, leader, Wanted::default());
     let choice = pair.hub.read(choice).await;
-    assert_eq!(choice, Choice { harness: "claude".into(), model: None, effort: None });
+    assert_eq!(choice, Choice { account: None, harness: "claude".into(), model: None, effort: None });
     let planned = pair.hub.write(move |tx| check_planned(tx, leader, &choice)).await;
     assert!(planned.is_ok(), "a plan is for later");
 }

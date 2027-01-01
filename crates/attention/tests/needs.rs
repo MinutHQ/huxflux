@@ -55,6 +55,7 @@ async fn an_approval_waits_until_its_agent_is_gone() {
     let mut world = World::new().await;
     let ann = world.worker("ann").await;
     let new = huxflux_agents::NewAgent {
+        account: None,
         name: Some("helper".into()),
         message: None,
         harness: "claude".into(),

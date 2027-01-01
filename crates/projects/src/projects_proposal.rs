@@ -64,7 +64,7 @@ mod tests {
 
     #[test]
     fn a_proposal_says_why_it_needs_something() {
-        let choice = Choice { harness: "a".into(), model: None, effort: None };
+        let choice = Choice { harness: "a".into(), account: None, model: None, effort: None };
         let one = |reason: &str| PlannedUse { choice: choice.clone(), reason: reason.into() };
         let proposal =
             |uses| Proposal { name: " a ".into(), goal: " b ".into(), workers: 1, tokens: None, uses };

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use huxflux_kernel::{AgentId, CommandId, Error, MachineId, ProjectId, Result, TurnId, WorkspaceId};
+use huxflux_kernel::{Account, AgentId, CommandId, Error, MachineId, ProjectId, Result, TurnId, WorkspaceId};
 use huxflux_protocol::Handover;
 use huxflux_tools::{Role, role, roles};
 use huxflux_workspaces::{WorkspaceState, workspace};
@@ -19,12 +19,14 @@ use crate::{
     agents_naming::Naming,
     agents_naming_store,
     agents_reading_flow::asked,
+    agents_seat::Seat,
     agents_sessions::{Context, SwitchCost, TurnPlace},
     agents_store,
     agents_turn::TurnState,
     agents_usage_store,
     agents_versions::{Point, SavedVersion, Version},
     agents_versions_store,
+    commands::change_harness::account_with,
 };
 
 pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
@@ -64,7 +66,7 @@ pub fn agents(connection: &Connection) -> Result<Vec<Agent>> {
 /// How full its memory was after the last turn. Missing if the harness it uses now didn't say.
 pub fn context(connection: &Connection, id: AgentId) -> Result<Option<Context>> {
     let agent = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
-    let now = agents_harness_store::session(connection, id, &agent.harness)?;
+    let now = agents_harness_store::session(connection, id, &agent.seat())?;
     Ok(now.tokens.map(|tokens| Context { tokens, size: now.size }))
 }
 
@@ -83,17 +85,17 @@ pub fn turn_started_by(
 }
 
 fn placed(connection: &Connection, turn: Option<Turn>) -> Result<Option<TurnPlace>> {
-    let Some(Turn { id, agent, harness, .. }) = turn else { return Ok(None) };
-    Ok(Some(TurnPlace { turn: id, agent, harness, project: role(connection, agent)?.1 }))
+    let Some(Turn { id, agent, harness, account, .. }) = turn else { return Ok(None) };
+    Ok(Some(TurnPlace { turn: id, agent, harness, account, project: role(connection, agent)?.1 }))
 }
 
-/// The harnesses on this machine that hold up an agent because a usage limit is reached. With the time when it
+/// The accounts on this machine that hold up an agent because their usage limit is reached. With the time when it
 /// resets, if that is known.
-pub fn harnesses_at_limit(
+pub fn accounts_at_limit(
     connection: &Connection,
     machine: MachineId,
     now_ms: i64,
-) -> Result<BTreeMap<String, Option<i64>>> {
+) -> Result<BTreeMap<Seat, Option<i64>>> {
     agents_usage_store::reached(connection, machine, now_ms)
 }
 
@@ -114,14 +116,27 @@ pub fn settings(connection: &Connection, id: AgentId) -> Result<Settings> {
     Ok(Settings { chosen: agent.settings, offered, offered_to_another })
 }
 
-/// What the next turn costs with this harness if nothing is in its cache. By default, with the current one, such as
-/// after a change of model.
-pub fn switch_cost(connection: &Connection, id: AgentId, harness: Option<&str>) -> Result<SwitchCost> {
+/// What the next turn costs with this harness and account if nothing is in its cache. By default, with the current
+/// one, such as after a change of model.
+pub fn switch_cost(connection: &Connection, id: AgentId, seat: Option<&Seat>) -> Result<SwitchCost> {
     let agent = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
-    let harness = harness.unwrap_or(&agent.harness);
-    let known = agents_harness_store::session(connection, id, harness)?.opened();
+    let current = agent.seat();
+    let known = agents_harness_store::session(connection, id, seat.unwrap_or(&current))?.opened();
     let entries = agents_entry_store::entries_since(connection, id, known.seen, None)?;
     Ok(known.cost(agents_handover::handover(&entries, MAX_HANDOVER).text.len()))
+}
+
+/// The same for a change that names a harness, an account of it, or both.
+pub(crate) fn cost_of_change(
+    connection: &Connection,
+    id: AgentId,
+    harness: Option<String>,
+    account: Option<Account>,
+) -> Result<SwitchCost> {
+    let agent = agents_store::agent(connection, id)?.ok_or_else(agent_not_found)?;
+    let harness = harness.unwrap_or_else(|| agent.harness.clone());
+    let account = account.map_or_else(|| account_with(connection, &agent, &harness), Ok)?;
+    switch_cost(connection, id, Some(&Seat { harness, account }))
 }
 
 /// What the machine passes on at the start of this turn.
@@ -129,7 +144,7 @@ pub(crate) fn handover(connection: &Connection, machine: MachineId, turn: TurnId
     let turn = agents_store::turn_on(connection, machine, turn)?
         .filter(|turn| turn.handover && !turn.state.has_ended())
         .ok_or_else(|| Error::not_found("no_handover", "There is nothing to hand over for this turn."))?;
-    let known = agents_harness_store::session(connection, turn.agent, &turn.harness)?;
+    let known = agents_harness_store::session(connection, turn.agent, &turn.seat())?;
     let entries = agents_entry_store::entries_since(connection, turn.agent, known.seen, Some(&turn))?;
     Ok(agents_handover::handover(&entries, MAX_HANDOVER))
 }
@@ -291,6 +306,7 @@ fn describe(
         name_source: record.name_source,
         naming,
         harness: record.harness,
+        account: record.account,
         machine: record.machine,
         workspace: record.workspace,
         started_by: record.started_by,

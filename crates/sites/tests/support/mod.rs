@@ -41,6 +41,7 @@ impl World {
 
     pub(crate) async fn agent(&self) -> AgentId {
         let new = NewAgent {
+            account: None,
             name: Some("Ada".into()),
             message: None,
             harness: "claude".into(),

@@ -2,7 +2,7 @@
 
 Runs coding agents. Every harness is a program that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) version 1 over its input and output. Nothing else in Huxflux knows which one is in use.
 
-**Public surface:** `Harness`, `Uses`, `SharedLogin`, `LoginAt`, `Needs`, `OwnFolder`, `Apart`, `Keychain`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`, `ask`, `Answer`, `Questions`.
+**Public surface:** `Harness`, `Uses`, `SharedLogin`, `LoginAt`, `Needs`, `OwnFolder`, `Apart`, `Keychain`, `Accounts`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`, `ask`, `Answer`, `Questions`.
 
 ## Add a harness
 
@@ -21,6 +21,27 @@ If the agent doesn't speak ACP, `program` is a small translator, in any language
 - The agent signs in with its own command (`sign_in`) and keeps its own credentials. Huxflux never reads, copies or stores them, and needs no API key. There is [one exception](#a-login-in-the-keychain).
 
 - `shared_login` says how sandboxes can share its login, and only that. Leave it out if the agent would run anything from its login file, or can't keep its settings apart. [What was checked](../docker/README.md#signing-in-once).
+
+## Several accounts
+
+The user can have more than one login for the same agent on one machine. The first is the one that is already there, at its normal place. For each other one, Huxflux makes two folders and never reads what the agent saves in them:
+
+- `{home}` has its conversations, and links to the user's own settings, skills and commands, so these are the same everywhere. What `not_shared` names isn't linked, because it can hold a login.
+- `{login}` has only the login. An agent with limits gets this folder and not `{home}`.
+
+`accounts` in the entry says which variables make the agent use them, which files are its login, and how it signs out by itself. Plugins can use it too. Without it, an agent has one account on each machine, and the API says so (`accounts: false`).
+
+| Agent | How | Documented | Signs out by itself |
+|---|---|---|---|
+| Claude | `CLAUDE_CONFIG_DIR` | Yes. `CLAUDE_SECURESTORAGE_CONFIG_DIR`, which moves only the login, isn't | `claude auth logout` |
+| Codex | `CODEX_HOME`, with `auth.json` as a link | Yes, but not the link | `codex logout` |
+| Gemini | `GEMINI_CLI_HOME`, with its login in a file | Yes, but the two variables for the file aren't | No |
+| Pi | `PI_CODING_AGENT_DIR`, with `auth.json` as a link | Yes, but not the link | No |
+| Antigravity | One account. Nobody knows how it could have two. | | |
+
+- This was read in the published programs and tested with made-up logins. Nobody has signed in to a second real account yet.
+- Claude keeps the MCP servers that the user added for all projects in the same file as its account. So they aren't in the other accounts, and the user adds them there again.
+- A link is replaced if an agent writes a new file in its place. Then the newest login moves to where it belongs before the next start.
 
 ## Conversations on a Mac
 

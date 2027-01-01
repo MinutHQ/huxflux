@@ -84,6 +84,17 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - Terminals don't work on Windows yet (`not_supported`).
 - The user's own folder is never deleted. It is also the only place where work starts from what is there if the download of new commits fails.
 
+## Accounts
+
+[What an account is](../harness/README.md#several-accounts), and how each harness keeps it apart.
+
+- The folders are in `accounts/<id>` of the runner's home, and only the user can open them. They are made when something first needs them.
+- **With limits, an agent reaches only the login of its own account.** The conversations without limits and all other accounts are closed. Each workspace has a home of its own for the harness, with the user's settings as links that it can only read.
+- Links that an agent put next to its login are removed before each start, so a harness can't be made to save a login elsewhere.
+- **Signing in runs the harness's own command in a terminal** that belongs to no workspace. It has no limits, and only the user reaches it. Agents don't see what runs in it.
+- **Signing out runs the harness's own command too.** What it prints isn't kept. Nothing is deleted by guessing, so the folder stays.
+- In a sandbox, there is only the shared login (`accounts_unsupported`).
+
 ## The login in the Keychain
 
 Only for harnesses with limits on a Mac whose entry has `keychain`. [Why, and for which ones](../harness/README.md#a-login-in-the-keychain).

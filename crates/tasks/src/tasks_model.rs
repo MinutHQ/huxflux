@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use huxflux_agents::Activity;
 use huxflux_artifacts::kind_named;
 use huxflux_kernel::{
-    AgentId, ChangeId, CommentId, Error, Link, MachineId, ProjectId, RepositoryId, Result, TaskId,
+    Account, AgentId, ChangeId, CommentId, Error, Link, MachineId, ProjectId, RepositoryId, Result, TaskId,
     WorkspaceId, check_name,
 };
 use huxflux_profiles::Access;
@@ -164,6 +164,9 @@ pub enum Assignee {
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 pub struct NewWorker {
     pub harness: String,
+    /// As when starting an agent.
+    #[serde(default)]
+    pub account: Option<Account>,
     pub machine: MachineId,
     /// Needed if the hub isn't sure. Otherwise the one of the task is used.
     pub repository: Option<RepositoryId>,

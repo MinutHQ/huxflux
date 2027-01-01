@@ -56,6 +56,7 @@ impl World {
 
     pub async fn worker(&mut self) -> Worker {
         let new = NewAgent {
+            account: None,
             name: Some("worker".into()),
             message: None,
             harness: "claude".into(),

@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, future::pending, path::PathBuf, pin::pin, sync::Arc, time::Duration};
 
 use huxflux_harness::{Harness, Message, Output, Session, Start, ToolServer, ToolsAs};
-use huxflux_kernel::{Error, Result, command_word};
+use huxflux_kernel::{Account, Error, Result, command_word};
 use huxflux_protocol::{Input, Limits, RunsIn, StartTurn};
 use huxflux_sandbox::Ready;
 use serde_json::Value;
@@ -25,6 +25,7 @@ use crate::{
 /// A program that is running.
 pub(crate) struct Program {
     pub(crate) harness: String,
+    pub(crate) account: Account,
     pub(crate) folder: String,
     pub(crate) session: Arc<Session>,
     pub(crate) outputs: mpsc::Receiver<Output>,
@@ -50,7 +51,7 @@ pub(crate) struct Program {
 
 impl Program {
     pub(crate) async fn start(tools: &Tools, start: &StartTurn) -> Result<Self> {
-        let mut harness = tools.harness(&start.harness).await?;
+        let mut harness = tools.harness(&start.harness, start.account).await?;
         let mut server = tool_server(tools, start).await?;
         let (browser, mut notices) = match browser(tools, start).await {
             Ok(browser) => (browser, Vec::new()),
@@ -80,7 +81,9 @@ impl Program {
         harness.environment.extend(readable(&tools.setup, &start.limits).await?);
         harness.environment.extend([started.mark.clone()].map(|(name, value)| (name.into(), value)));
         let (mut launch, mut connections, mut login) = (None, None, None);
-        if let Some(limited) = tools.limit_harness(&harness, &start.limits, place, server.clone()).await? {
+        if let Some(limited) =
+            tools.limit_harness(&harness, start.account, &start.limits, place, server.clone()).await?
+        {
             started.reached_by(limited.keep.back.clone());
             if let (Some(browser), Some(back)) = (&browser, &limited.keep.back) {
                 browser.lead_to(back);
@@ -112,6 +115,7 @@ impl Program {
         });
         Ok(Self {
             harness: start.harness.clone(),
+            account: start.account,
             folder: start.folder.clone(),
             session: Arc::new(session),
             outputs,
@@ -137,6 +141,7 @@ impl Program {
     /// Whether it can go on with this turn. If not, the conversation continues in a new program.
     pub(crate) fn fits(&self, start: &StartTurn) -> bool {
         self.harness == start.harness
+            && self.account == start.account
             && self.folder == start.folder
             && self.tools == start.tools
             && start.fork_at.is_none()

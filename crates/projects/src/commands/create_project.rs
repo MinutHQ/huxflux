@@ -54,7 +54,7 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, mut new: NewProject) -> R
     set_access(tx, Caller::User, Scope::Project(id), new.access)?;
     let leader = match new.leader {
         ProjectLeader::Agent { agent } => agent,
-        ProjectLeader::New(NewLeader { harness, machine, repository, base, settings }) => {
+        ProjectLeader::New(NewLeader { harness, account, machine, repository, base, settings }) => {
             let name = Some(new.name.clone());
             let project = None;
             let direct = false;
@@ -63,6 +63,7 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, mut new: NewProject) -> R
                 name,
                 message: None,
                 harness,
+                account,
                 machine,
                 repository,
                 base,

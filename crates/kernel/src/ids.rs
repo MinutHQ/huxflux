@@ -97,6 +97,8 @@ ids! {
     /// The user's access to a service, which agents use without seeing it.
     CredentialId = "crd";
     MachineId = "mch";
+    /// Another login of a harness on a machine.
+    AccountId = "acc";
     /// A machine that the hub made.
     SandboxId = "sbx";
     RepositoryId = "rep";

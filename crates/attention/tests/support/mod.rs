@@ -68,6 +68,7 @@ impl World {
     /// A worker that is ready and has nothing to do.
     pub(crate) async fn worker(&mut self, name: &str) -> AgentId {
         let new = NewAgent {
+            account: None,
             name: Some(name.into()),
             message: None,
             harness: "claude".into(),

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use huxflux_kernel::{AgentId, EntryId, FileHash, RepositoryId, RequestId, TurnId, WorkspaceId};
+use huxflux_kernel::{Account, AgentId, EntryId, FileHash, RepositoryId, RequestId, TurnId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -135,6 +135,9 @@ pub struct StartTurn {
     pub turn: TurnId,
     pub agent: AgentId,
     pub harness: String,
+    /// Which login of that harness it uses.
+    #[serde(default)]
+    pub account: Account,
     pub workspace: WorkspaceId,
     pub folder: String,
     /// The harness's own conversation to continue.
@@ -236,6 +239,8 @@ pub struct AgentTitle {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ask {
     pub harness: String,
+    #[serde(default)]
+    pub account: Account,
     /// In the harness's own words. By default, its small one.
     pub model: Option<String>,
     pub text: String,
@@ -344,6 +349,9 @@ pub struct KnownHarness {
     /// Commands for the user to run in a terminal on that machine.
     pub install: Option<String>,
     pub sign_in: Option<String>,
+    /// Whether it can have more than one account there.
+    #[serde(default)]
+    pub accounts: bool,
 }
 
 /// Content of `runner.running`: every turn that is running at this point in the event stream.

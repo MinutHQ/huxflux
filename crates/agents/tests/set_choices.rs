@@ -11,9 +11,9 @@ async fn a_project_can_differ_from_what_applies_everywhere() {
         let done = hub.write(move |tx| set_choices(tx, caller, project, choices)).await;
         done.map_err(|error| error.code())
     };
-    let default = Choice { harness: "claude".into(), model: None, effort: None };
+    let default = Choice { account: None, harness: "claude".into(), model: None, effort: None };
     let general = Choices { default: Some(default.clone()), note: Some("Cheap ones".into()), allowed: None };
-    let allowed = vec![AllowedHarness { harness: "claude".into(), models: None }];
+    let allowed = vec![AllowedHarness { accounts: None, harness: "claude".into(), models: None }];
     let own = Choices { allowed: Some(allowed), note: Some("Good ones".into()), default: None };
     let agent = as_agent(AgentId::generate());
     assert_eq!(set(agent, None, general.clone()).await, Err("user_only"));

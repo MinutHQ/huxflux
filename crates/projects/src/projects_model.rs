@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use huxflux_agents::{Choices, Tokens};
 use huxflux_kernel::{
-    AgentId, Error, Link, MachineId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId, check_name,
+    Account, AgentId, Error, Link, MachineId, ProjectId, RepositoryId, Result, TaskId, WorkspaceId,
+    check_name,
 };
 use huxflux_policy::Preset;
 use huxflux_profiles::Access;
@@ -174,6 +175,9 @@ pub enum ProjectLeader {
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 pub struct NewLeader {
     pub harness: String,
+    /// As when starting an agent.
+    #[serde(default)]
+    pub account: Option<Account>,
     pub machine: MachineId,
     pub repository: Option<RepositoryId>,
     /// Where its line starts, such as a branch.

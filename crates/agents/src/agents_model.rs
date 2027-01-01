@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use huxflux_kernel::{
-    AgentId, ConnectionId, EntryId, Error, FetchId, FileHash, MachineId, ProjectId, RepositoryId, RequestId,
-    Result, TurnId, WorkspaceId,
+    Account, AgentId, ConnectionId, EntryId, Error, FetchId, FileHash, MachineId, ProjectId, RepositoryId,
+    RequestId, Result, TurnId, WorkspaceId,
 };
 use huxflux_profiles::Access;
 use huxflux_protocol::{Attachment, Author, Failure, Tag};
@@ -15,6 +15,7 @@ use crate::{
     agents_limits::Tokens,
     agents_naming::{NameSource, NamingUse},
     agents_reading::Reading,
+    agents_seat::Seat,
     agents_turn::TurnState,
     agents_usage::UsageLimit,
 };
@@ -81,6 +82,8 @@ pub struct Agent {
     pub name_source: NameSource,
     pub naming: NamingUse,
     pub harness: String,
+    /// Its login, by the list of its machine.
+    pub account: Account,
     pub machine: MachineId,
     pub workspace: WorkspaceId,
     /// Missing when the user or an outside agent started it.
@@ -113,6 +116,9 @@ pub struct NewAgent {
     /// The first message. Without a name, there must be one.
     pub message: Option<NewMessage>,
     pub harness: String,
+    /// Without one, the default of its project, repository or machine, or for a leader the one that it uses itself.
+    #[serde(default)]
+    pub account: Option<Account>,
     pub machine: MachineId,
     /// Without one, the agent gets an empty folder.
     pub repository: Option<RepositoryId>,
@@ -290,6 +296,7 @@ pub(crate) struct AgentRecord {
     pub(crate) name: String,
     pub(crate) name_source: NameSource,
     pub(crate) harness: String,
+    pub(crate) account: Account,
     pub(crate) machine: MachineId,
     pub(crate) workspace: WorkspaceId,
     pub(crate) started_by: Option<AgentId>,
@@ -308,10 +315,23 @@ pub(crate) struct Turn {
     pub(crate) confirmed: bool,
     /// Empty until it is sent to the machine.
     pub(crate) harness: String,
+    pub(crate) account: Account,
     /// It starts with what the harness hasn't seen yet.
     pub(crate) handover: bool,
     pub(crate) failure: Option<Failure>,
     pub(crate) dismissed: bool,
+}
+
+impl AgentRecord {
+    pub(crate) fn seat(&self) -> Seat {
+        Seat { harness: self.harness.clone(), account: self.account }
+    }
+}
+
+impl Turn {
+    pub(crate) fn seat(&self) -> Seat {
+        Seat { harness: self.harness.clone(), account: self.account }
+    }
 }
 
 pub(crate) fn agent_not_found() -> Error {

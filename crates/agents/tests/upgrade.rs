@@ -78,9 +78,12 @@ async fn a_conversation_continues_after_the_upgrade() {
     );
     open(&path, &all[..7], sql, agent).await;
     let check = "CREATE TEMP TABLE found (ok INTEGER CHECK (ok = 1));
-        INSERT INTO found SELECT count(*) FROM agents_harnesses WHERE harness = 'h' AND session = 's'
-            AND seen = 7 AND settings = '{\"model\":1}' AND offered_settings = '[2]';
-        INSERT INTO found SELECT count(*) FROM agents_turns WHERE harness = 'h' AND handover = 0;";
+        INSERT INTO found SELECT count(*) FROM agents_harnesses WHERE harness = 'h'
+            AND settings = '{\"model\":1}' AND offered_settings = '[2]';
+        INSERT INTO found SELECT count(*) FROM agents_sessions WHERE harness = 'h' AND account = 'first'
+            AND session = 's' AND seen = 7;
+        INSERT INTO found SELECT count(*) FROM agents WHERE account = 'first';
+        INSERT INTO found SELECT count(*) FROM agents_turns WHERE harness = 'h' AND handover = 0 AND account = 'first';";
     open(&path, all, check.into(), agent).await;
 }
 

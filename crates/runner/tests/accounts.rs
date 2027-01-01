@@ -284,6 +284,14 @@ async fn a_sandbox_has_one_account() {
     let size = TerminalSize { columns: 80, rows: 24 };
     let account = Account::Added(huxflux_kernel::AccountId::generate());
     let new = OpenSignIn { id: TerminalId::generate(), harness: "fake".into(), account, size };
-    let refused = machine.hub.live.ask::<Terminal>(machine.id, OPEN_SIGN_IN, &new, SOON).await;
-    assert_eq!(refused.unwrap_err().code(), "accounts_unsupported");
+    let refused = async {
+        loop {
+            let refused = machine.hub.live.ask::<Terminal>(machine.id, OPEN_SIGN_IN, &new, SOON).await;
+            match refused.unwrap_err().code() {
+                "machine_not_connected" => tokio::task::yield_now().await,
+                code => return code.to_owned(),
+            }
+        }
+    };
+    assert_eq!(timeout(SOON, refused).await.unwrap(), "accounts_unsupported");
 }

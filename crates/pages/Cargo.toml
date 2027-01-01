@@ -31,3 +31,4 @@ url.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

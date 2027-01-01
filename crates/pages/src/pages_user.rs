@@ -34,6 +34,19 @@ pub(crate) struct Steps {
 }
 
 impl Steps {
+    /// Without a browser. Somebody watches.
+    #[cfg(test)]
+    pub(crate) async fn watched() -> Self {
+        let screens = huxflux_live::Screens::default();
+        let (workspace, client) =
+            (huxflux_kernel::WorkspaceId::generate(), huxflux_kernel::ClientId::generate());
+        let place = huxflux_protocol::ScreenPlace { workspace, client };
+        let session = screens.open(workspace, "Not yet.");
+        let asked = huxflux_protocol::WatchScreen { place, after: None, wait_ms: 0 };
+        screens.watch(asked).await.unwrap();
+        Self { open: Weak::new(), driver: Driver::built_in().unwrap(), session }
+    }
+
     /// Returns when it has begun, because a slow page can take long. No other command can come in between, neither
     /// the user's nor the agent's.
     pub(crate) async fn begin(&self, input: &ScreenInput) -> Result<()> {

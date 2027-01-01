@@ -1,6 +1,7 @@
 //! Lets an agent open web pages in a browser on its machine, to test what it builds.
 
 mod pages_acts;
+mod pages_awaited;
 mod pages_beside;
 mod pages_box;
 mod pages_driven;

@@ -10,6 +10,7 @@ use tokio::{
 };
 
 use crate::{
+    pages_awaited::Awaited,
     pages_hold::Acts,
     pages_line::Fault,
     pages_messages::{Size, picture},
@@ -57,6 +58,7 @@ struct Shown {
     tab: String,
     address: String,
     unconfirmed: Unconfirmed,
+    first: Awaited,
 }
 
 /// The browser has up to two pictures under way, and counts. If one was never confirmed, it would soon send none.
@@ -79,6 +81,7 @@ impl Unconfirmed {
     }
 }
 
+/// Also ends when a new page has no picture, to ask for it again.
 async fn pass_on(
     steps: &Steps,
     acts: &Acts,
@@ -115,6 +118,7 @@ async fn pass_on(
             Some(Taken { session: tab, picture: frame }) = taken.recv() => {
                 let Ok(Frame { data, metadata, session_id }) = serde_json::from_value(frame) else { continue };
                 if let Some(picture) = picture(data, &metadata).filter(|_| tab == shown.tab) {
+                    shown.first.came();
                     session.shows(picture);
                 }
                 shown.unconfirmed.add(tab, session_id);
@@ -128,6 +132,7 @@ async fn pass_on(
                 }
             }
             () = session.until_left() => return Ok(()),
+            () = shown.first.is_missing() => return Ok(()),
         }
     }
 }
@@ -153,6 +158,7 @@ async fn follow(
     if !address.is_empty() && address != shown.address {
         steps.session.is_at(address.clone());
         shown.address = address;
+        shown.first.opened();
     }
     if tab != shown.tab {
         stop(acts, &shown.tab).await;
@@ -171,7 +177,10 @@ async fn follow(
 
 #[cfg(test)]
 mod tests {
+    use tokio::time::timeout;
+
     use super::*;
+    use crate::{pages_line::Line, pages_tabs::Tab};
 
     #[test]
     fn each_picture_is_confirmed_and_no_two_at_once() {
@@ -184,5 +193,31 @@ mod tests {
         assert!(unconfirmed.due.unwrap() > first - BETWEEN / 2);
         assert_eq!(unconfirmed.take(), Some(("s1".into(), 7)));
         assert!(unconfirmed.due.is_none() && unconfirmed.take().is_none());
+    }
+
+    /// Whether it would ask the browser again, while somebody still watches a page that stays still.
+    async fn asks_again(has_picture: bool) -> bool {
+        let (steps, acts) = (Steps::watched().await, Acts::new(Line::willing()));
+        acts.change(|tabs| {
+            let (session, address) = ("s1".to_owned(), "http://localhost/new".to_owned());
+            tabs.now.clone_from(&session);
+            tabs.all.push(Tab { session, address, is_ready: true, ..Tab::default() });
+        });
+        let (sender, mut taken) = mpsc::channel(1);
+        if has_picture {
+            let size = json!({ "deviceWidth": 1280, "deviceHeight": 720 });
+            let picture = json!({ "data": "/9j/4AAQ", "metadata": size, "sessionId": 1 });
+            sender.send(Taken { session: "s1".into(), picture }).await.unwrap();
+        }
+        let (mut tabs, mut shown) = (acts.tabs.subscribe(), Shown::default());
+        tabs.mark_changed();
+        let watching = pass_on(&steps, &acts, &mut taken, &mut tabs, &mut shown);
+        timeout(PAUSE * 2, watching).await.is_ok()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_page_without_a_picture_is_asked_for_again() {
+        assert!(asks_again(false).await);
+        assert!(!asks_again(true).await);
     }
 }

@@ -12,6 +12,7 @@ use tokio_tungstenite::{
 };
 
 use crate::{
+    pages_awaited::Awaited,
     pages_driver::StreamAt,
     pages_messages::{News, heard, messages, seen},
     pages_user::Steps,
@@ -55,8 +56,10 @@ async fn connect(back: &Back, at: &StreamAt) -> Option<Socket> {
     client_async_with_config(address, stream, Some(limits)).await.ok().map(|(socket, _)| socket)
 }
 
+/// Also ends when a new page has no picture, because the driver asks the browser again when we come back.
 async fn pass_on(steps: &Steps, socket: &mut Socket) -> Result<(), Error> {
     let session = &steps.session;
+    let (mut known, mut picture) = (None, Awaited::default());
     loop {
         tokio::select! {
             biased;
@@ -71,18 +74,26 @@ async fn pass_on(steps: &Steps, socket: &mut Socket) -> Result<(), Error> {
             }
             message = socket.next() => match message.transpose()? {
                 Some(Message::Text(text)) => match heard(&text) {
-                    Some(News::Picture { number, picture }) => {
-                        session.shows(picture);
+                    Some(News::Picture { number, picture: newest }) => {
+                        picture.came();
+                        session.shows(newest);
                         // The next one that it sends is the newest then.
                         socket.send(Message::text(seen(number))).await?;
                     }
-                    Some(News::Address(address)) => session.is_at(address),
+                    Some(News::Address(address)) => {
+                        if known.as_ref() != Some(&address) {
+                            known = Some(address.clone());
+                            picture.opened();
+                        }
+                        session.is_at(address);
+                    }
                     None => {}
                 },
                 Some(_) => {}
                 None => return Ok(()),
             },
             () = session.until_left() => return Ok(()),
+            () = picture.is_missing() => return Ok(()),
         }
     }
 }
@@ -105,4 +116,54 @@ async fn done(
         }
     }
     socket.flush().await.map(Ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+    use tokio::io::{DuplexStream, duplex};
+    use tokio_tungstenite::tungstenite::protocol::Role;
+
+    use super::*;
+
+    fn url(address: &str) -> Value {
+        json!({ "type": "url", "url": address })
+    }
+
+    fn tabs(address: &str) -> Value {
+        json!({ "type": "tabs", "tabs": [{ "active": true, "url": address }] })
+    }
+
+    fn frame(number: u64) -> Value {
+        let size = json!({ "deviceWidth": 1280, "deviceHeight": 720 });
+        json!({ "type": "frame", "seq": number, "data": "/9j/4AAQ", "metadata": size })
+    }
+
+    /// Whether it would come back to the driver after that, while somebody still watches.
+    async fn comes_back_after(said: &[Value]) -> bool {
+        let steps = Steps::watched().await;
+        let (ours, theirs) = duplex(4096);
+        let ours: Box<dyn Stream> = Box::new(ours);
+        let mut ours = WebSocketStream::from_raw_socket(ours, Role::Client, None).await;
+        let mut driver: WebSocketStream<DuplexStream> =
+            WebSocketStream::from_raw_socket(theirs, Role::Server, None).await;
+        for message in said {
+            driver.send(Message::text(message.to_string())).await.unwrap();
+        }
+        timeout(PAUSE * 2, pass_on(&steps, &mut ours)).await.is_ok()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_page_without_a_picture_is_asked_for_again() {
+        let (old, new) = ("http://localhost/old", "http://localhost/new");
+        for (said, comes_back) in [
+            (vec![], false),
+            (vec![tabs(old), frame(1)], false),
+            (vec![tabs(old), frame(1), url(new)], true),
+            (vec![tabs("about:blank"), url(new)], true),
+            (vec![tabs(old), frame(1), url(new), frame(2), tabs(new)], false),
+        ] {
+            assert_eq!(comes_back_after(&said).await, comes_back, "{said:?}");
+        }
+    }
 }

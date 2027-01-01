@@ -73,6 +73,7 @@ What is weaker than on Linux:
 The user can watch the browser and take it over from any client, through the hub: see the API in [workbench](../workbench#the-browser-of-the-agent). [`live`](../live) has the rules for who may act.
 
 - **The driver takes the pictures,** as JPEG with at most 10 a second, and only while somebody watches. They and the inputs go over its WebSocket in the browser's restricted process, and `Restricted::back` is the way in. `stream` in `driver.json` says where it is. Without it, everything else works.
+- **A new page without a picture is asked for again** after a second. Chrome forgets the first picture if somebody began to watch just while the page opened, and a page that stays still gets no other.
 - **Only pictures and addresses are passed on.** The driver also reports what the page logs and what the agent typed, and that ends here. A browser that a page has taken over can still show a false picture or address, like any page can.
 - **What the user types goes only to the browser.** The agent doesn't get it, and it is in no log, event or file of Huxflux.
 - **But the agent uses the same browser afterwards.** It sees the page, with the text in all normal fields, and it is signed in where the user signed in. A password field shows no text, unless the page itself shows it. So sign in only with accounts that this agent may use, and best with one for tests.

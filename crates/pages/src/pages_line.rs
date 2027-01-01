@@ -140,6 +140,21 @@ impl Line {
         (Self { sender, waiting: Arc::default(), last: Arc::default() }, writing)
     }
 
+    /// Without a browser. Everything that is asked for works.
+    #[cfg(test)]
+    pub(crate) fn willing() -> Self {
+        let (sender, mut messages) = mpsc::channel::<String>(WAITING);
+        let waiting = Arc::<Mutex<Waiting>>::default();
+        let asked = Arc::clone(&waiting);
+        tokio::spawn(async move {
+            while let Some(message) = messages.recv().await {
+                let Answer { id, .. } = serde_json::from_str(&message).unwrap();
+                lock(&asked).remove(&id).unwrap().send(Ok(Value::Null)).unwrap();
+            }
+        });
+        Self { sender, waiting, last: Arc::default() }
+    }
+
     /// `session` is the tab, or empty for the whole browser.
     pub(crate) async fn ask(&self, session: &str, method: &str, params: Value) -> Result<Value, Fault> {
         if !is_allowed(method, &params) {

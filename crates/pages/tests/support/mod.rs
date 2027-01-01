@@ -10,13 +10,16 @@ use std::{
 use huxflux_hux::{INSIDE, run_inside};
 use huxflux_kernel::{ClientId, WorkspaceId};
 use huxflux_live::Screens;
-use huxflux_pages::{Driver, Pages, Part, Place, Programs};
-use huxflux_protocol::{Network, ScreenPlace};
+use huxflux_pages::{Driver, Pages, Part, Place, Programs, Way};
+use huxflux_protocol::{Network, Screen, ScreenInput, ScreenPlace, UseScreen, WatchScreen};
 use huxflux_sandbox::{Rules, Tool};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
+    process::Command,
+    time::timeout,
 };
 
 pub(crate) const SOON: Duration = Duration::from_secs(20);
@@ -28,7 +31,7 @@ pub(crate) fn hux_if_asked() {
     }
 }
 
-/// Answers with one of its pages, or 404, and remembers what it was asked.
+/// Answers with one of its pages, which can be a whole answer, or with 404, and remembers what it was asked.
 pub(crate) struct Site {
     pub(crate) port: u16,
     pub(crate) heard: Arc<Mutex<Vec<String>>>,
@@ -60,6 +63,7 @@ impl Site {
                          Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n{page}",
                         page.len()
                     );
+                    let answer = if page.starts_with("HTTP/") { page.into() } else { answer };
                     stream.write_all(answer.as_bytes()).await.ok();
                 });
             }
@@ -85,12 +89,26 @@ fn path() -> (Vec<PathBuf>, PathBuf) {
     (std::env::split_paths(&path).collect(), std::env::var_os("HOME").unwrap_or_default().into())
 }
 
+/// Next to our limits, only places for a Mac are known. So this looks for one on Linux.
+pub(crate) fn browser(way: Way) -> Option<PathBuf> {
+    let names = ["google-chrome-stable", "google-chrome", "chromium"];
+    let known = || path().0.into_iter().flat_map(|folder| names.map(|name| folder.join(name)));
+    let is_needed = way != Way::Inside && cfg!(target_os = "linux");
+    is_needed.then(|| known().find(|path| path.exists())).flatten()
+}
+
 impl World {
-    pub(crate) async fn new() -> Self {
-        Self::with(Duration::from_mins(1), None).await
+    pub(crate) async fn new(way: Way) -> Self {
+        Self::with(way, Duration::from_mins(1), None).await
     }
 
-    pub(crate) async fn with(idle: Duration, hub: Option<u16>) -> Self {
+    pub(crate) async fn with(way: Way, idle: Duration, hub: Option<u16>) -> Self {
+        let hub = hub.map(|port| ("127.0.0.1".into(), port));
+        let rules = Rules { network: Network::Everything, hub, ..Rules::default() };
+        Self::of(way, idle, rules, browser(way)).await
+    }
+
+    pub(crate) async fn of(way: Way, idle: Duration, rules: Rules, browser: Option<PathBuf>) -> Self {
         let home = TempDir::new().unwrap();
         let (path, users) = path();
         let helper_arguments = ["inside", "--exact", "--nocapture"].map(Into::into).into();
@@ -98,22 +116,26 @@ impl World {
         let place = Place {
             tool: Tool { program: "/usr/bin/bwrap".into(), helper, helper_arguments, certificates: None },
             driver: Driver::built_in().unwrap(),
-            programs: Programs::default(),
+            programs: Programs { driver: None, browser },
             path,
             home: users,
             scratch: home.path().join("scratch"),
             idle,
+            way,
         };
-        let hub = hub.map(|port| ("127.0.0.1".into(), port));
         let screens = Screens::default();
         let at = ScreenPlace { workspace: WorkspaceId::generate(), client: ClientId::generate() };
         let session = screens.open(at.workspace, "Not yet.");
-        let rules = Rules { network: Network::Everything, hub, ..Rules::default() };
         let pages = Pages::new(place, rules, session);
         if let Err(why) = pages.check().await {
             panic!("Browsers can't be tested here, which is not a pass. {why}");
         }
         Self { pages, screens, place: at, home }
+    }
+
+    /// Where its profile is, as its command line names it.
+    pub(crate) fn scratch(&self) -> String {
+        self.home.path().canonicalize().unwrap().join("scratch").display().to_string()
     }
 
     pub(crate) async fn parts(&self, line: &str) -> Result<Vec<Part>, String> {
@@ -145,8 +167,44 @@ impl World {
     /// What `look` calls the thing with this name.
     pub(crate) async fn number(&self, name: &str) -> String {
         let page = self.say("look").await;
-        let line = page.lines().find(|line| line.contains(&format!("\"{name}\"")));
+        let line = page.lines().find(|line| line.contains("ref=") && line.contains(&format!("\"{name}\"")));
         let line = line.unwrap_or_else(|| panic!("{name} in {page}"));
         line.split("ref=").nth(1).unwrap().split([']', ',']).next().unwrap().to_owned()
     }
+}
+
+impl World {
+    pub(crate) async fn watch(&self, after: Option<u64>) -> Screen {
+        let asked = WatchScreen { place: self.place, after, wait_ms: 5000 };
+        self.screens.watch(asked).await.unwrap()
+    }
+
+    /// The first that fits, while it watches as an app would.
+    pub(crate) async fn watch_until(&self, fits: impl Fn(&Screen) -> bool) -> Screen {
+        let looking = async {
+            let mut seen = self.watch(None).await;
+            while !fits(&seen) {
+                seen = self.watch(Some(seen.number)).await;
+            }
+            seen
+        };
+        timeout(SOON, looking).await.unwrap()
+    }
+
+    pub(crate) async fn send(&self, inputs: Value) -> Result<(), &'static str> {
+        let inputs: Vec<ScreenInput> = serde_json::from_value(inputs).unwrap();
+        self.screens.send(UseScreen { place: self.place, inputs }).await.map_err(|error| error.code())
+    }
+
+    pub(crate) async fn click(&self, y: u32) {
+        let at = json!({ "x": 100, "y": y });
+        let with = |kind: &str| json!({ "type": kind, "x": at["x"], "y": at["y"] });
+        self.send(json!([with("move"), with("press"), with("release")])).await.unwrap();
+    }
+}
+
+/// How many processes there are with this in their command line.
+pub(crate) async fn running(what: &str) -> usize {
+    let all = Command::new("ps").args(["-A", "-ww", "-o", "args="]).output().await.unwrap();
+    String::from_utf8_lossy(&all.stdout).lines().filter(|line| line.contains(what)).count()
 }

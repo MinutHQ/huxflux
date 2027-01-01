@@ -4,7 +4,8 @@ use base64::{Engine, prelude::BASE64_STANDARD};
 use huxflux_pages::Part;
 use tokio::time::sleep;
 
-use crate::support::{SOON, Site, World};
+use super::WAY;
+use crate::support::{SOON, Site, World, running};
 
 const PAGE: &str = r#"<!doctype html><title>Shop</title><h1>Orders</h1>
 <label>Name <input id=name></label>
@@ -22,7 +23,7 @@ async fn site() -> Site {
 #[tokio::test]
 #[ignore = "needs a browser"]
 async fn an_agent_uses_a_page() {
-    let (site, world) = (site().await, World::new().await);
+    let (site, world) = (site().await, World::new(WAY).await);
     assert!(world.parts("look").await.unwrap_err().contains("hux browser open"));
     assert!(world.say(&format!("open localhost:{}", site.port)).await.contains("Shop"));
 
@@ -49,7 +50,7 @@ async fn an_agent_uses_a_page() {
 #[tokio::test]
 #[ignore = "needs a browser"]
 async fn dialogs_tabs_and_going_back() {
-    let (site, world) = (site().await, World::new().await);
+    let (site, world) = (site().await, World::new(WAY).await);
     world.say(&format!("open localhost:{}", site.port)).await;
     for (answer, expected) in [("accept", "Sure: true"), ("dismiss", "Sure: false")] {
         world.say(&format!("click {}", world.number("Ask").await)).await;
@@ -71,7 +72,7 @@ async fn dialogs_tabs_and_going_back() {
 #[tokio::test]
 #[ignore = "needs a browser"]
 async fn a_screenshot_has_the_chosen_size() {
-    let (site, world) = (site().await, World::new().await);
+    let (site, world) = (site().await, World::new(WAY).await);
     world.say(&format!("open localhost:{}", site.port)).await;
     world.say("size phone").await;
     let parts = world.parts("screenshot").await.unwrap();
@@ -85,22 +86,11 @@ async fn is_filled(folder: &str) -> bool {
     tokio::fs::read_dir(folder).await.unwrap().next_entry().await.unwrap().is_some()
 }
 
-/// How many processes there are with this in their command line.
-async fn running(what: &str) -> usize {
-    let mut count = 0;
-    let mut processes = tokio::fs::read_dir("/proc").await.unwrap();
-    while let Some(process) = processes.next_entry().await.unwrap() {
-        let command = tokio::fs::read(process.path().join("cmdline")).await.unwrap_or_default();
-        count += usize::from(String::from_utf8_lossy(&command).contains(what));
-    }
-    count
-}
-
 #[tokio::test]
 #[ignore = "needs a browser"]
 async fn it_is_closed_without_work_and_nothing_is_left() {
-    let (site, world) = (site().await, World::with(Duration::from_millis(300), None).await);
-    let own = world.home.path().join("scratch").display().to_string();
+    let (site, world) = (site().await, World::with(WAY, Duration::from_millis(300), None).await);
+    let own = world.scratch();
     let open = format!("open localhost:{}", site.port);
     world.say(&open).await;
     let gone = async {
@@ -119,7 +109,7 @@ async fn two_agents_share_nothing() {
     let page =
         "<p id=p></p><script>p.textContent = 'Before: ' + document.cookie; document.cookie = 'a=1'</script>";
     let site = Site::new(&[("/", page)]).await;
-    let (one, other) = tokio::join!(World::new(), World::new());
+    let (one, other) = tokio::join!(World::new(WAY), World::new(WAY));
     let open = format!("open localhost:{}", site.port);
     tokio::join!(one.say(&open), other.say(&open));
     one.say(&open).await;

@@ -101,7 +101,7 @@ async fn done(
             }
         }
         for message in messages(input) {
-            socket.feed(Message::text(message)).await?;
+            socket.feed(Message::text(message.to_string())).await?;
         }
     }
     socket.flush().await.map(Ok)

@@ -1,50 +1,46 @@
-//! The browser of one agent. It runs in a restricted process of its own, so a bad page has to break out of the
-//! browser's sandbox and of ours, and finds nothing of the agent or the user there.
+//! The browser of one agent. Where the system allows it, it runs in a restricted process of its own, so a bad page has
+//! to break out of two sandboxes, and finds nothing of the agent or the user there.
 
 use std::{
     collections::BTreeSet,
     path::PathBuf,
-    process::Stdio,
     sync::{Arc, Weak},
     time::Duration,
 };
 
-use huxflux_hux::{Answered, Asked};
+use huxflux_hux::Answered;
 use huxflux_kernel::{Error, Result};
 use huxflux_live::Session;
 use huxflux_protocol::ScreenState;
-use huxflux_sandbox::{Back, Localhost, PROXY_PORT, Places, Ready, Restricted, Rules, Tool};
+use huxflux_sandbox::{Back, Localhost, Rules, Tool};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
-    process::{Child, ChildStdin, ChildStdout, Command},
     sync::{Mutex, watch},
     task::JoinHandle,
     time::{Instant, sleep_until, timeout},
 };
 
 use crate::{
-    pages_driver::{Driver, Found, Programs},
+    pages_beside::Beside,
+    pages_driven::Driven,
+    pages_driver::{Driver, Programs, beside},
+    pages_line::Fault,
     pages_stream::show,
     pages_text::{from_page, start_of},
     pages_user::Steps,
+    pages_view,
     pages_words::{HELP, Step, understood},
 };
 
 /// For one command, which can wait 20 seconds itself.
-const PATIENCE: Duration = Duration::from_secs(60);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(60);
 /// While the user has control. `hux` itself gives up after 100 seconds.
 const FOR_THE_USER: Duration = Duration::from_secs(30);
 /// These do nothing on a page that the user has changed.
 const ONLY_LOOK: [&str; 6] = ["errors", "look", "open", "screenshot", "size", "tabs"];
 const WAS_USED: &str =
     "The user had control of the browser, so the page can be different. You have it again.";
-/// A picture of a large screen fits.
-const LONGEST_ANSWER: u64 = 24 * 1024 * 1024;
 /// What a driver says when there is nothing to say.
 const DONE: &str = "Done";
-/// The brackets keep it from finding itself.
-const WITHOUT_SANDBOX: &str =
-    "cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0' '\\n' | grep -c -e '^--no-sandbo[x]'";
 
 /// What a browser needs to run on this machine.
 #[derive(Clone, Debug)]
@@ -57,6 +53,17 @@ pub struct Place {
     pub scratch: PathBuf,
     /// It is closed after this long without a command.
     pub idle: Duration,
+    pub way: Way,
+}
+
+/// Where the browser runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    /// In a restricted process, together with the driver.
+    Inside,
+    /// Next to our limits, with only its own, for a Mac. There is no driver. An agent with limits has no `localhost` of
+    /// its own there, so pages reach what the rules name, and the agent can't open more.
+    Beside { is_limited: bool },
 }
 
 /// A part of an answer.
@@ -88,15 +95,15 @@ impl Drop for Pages {
 }
 
 pub(crate) struct Open {
-    found: Found,
-    input: ChildStdin,
-    output: BufReader<ChildStdout>,
     used: Instant,
     idle: JoinHandle<()>,
     shown: Option<[JoinHandle<()>; 2]>,
-    // The order matters: the process ends before its connections and folders do.
-    _child: Child,
-    _keep: Ready,
+    engine: Engine,
+}
+
+enum Engine {
+    Inside(Box<Driven>),
+    Beside(Box<Beside>),
 }
 
 impl Drop for Open {
@@ -113,13 +120,18 @@ impl Pages {
     /// is this computer, with the ports that the agent names. `session` is what the user sees of it.
     pub fn new(place: Place, rules: Rules, session: Arc<Session>) -> Self {
         let (localhost, seen) = watch::channel(Localhost::Here(BTreeSet::new()));
-        let rules = Rules { credentials: Vec::new(), harness: Vec::new(), localhost: Some(seen), ..rules };
+        let has_own = place.way != Way::Beside { is_limited: true };
+        let localhost_is = has_own.then_some(seen);
+        let rules = Rules { credentials: Vec::new(), harness: Vec::new(), localhost: localhost_is, ..rules };
         Self { place, rules, localhost, open: Arc::default(), session }
     }
 
     /// Whether it works on this machine, or else what the user can do.
     pub async fn check(&self) -> Result<()> {
-        let Place { tool, driver, programs, path, home, .. } = &self.place;
+        let Place { tool, driver, programs, path, home, way, .. } = &self.place;
+        if *way != Way::Inside {
+            return beside(programs).await.map(drop);
+        }
         let problem = |why| Error::conflict("browser_unavailable", why);
         tool.check_for_browsers().await.map_err(problem)?;
         driver.find(programs, path, home).await.map(drop)
@@ -134,6 +146,10 @@ impl Pages {
         let text = |text: &str| Ok(vec![Part::Text(text.into())]);
         let (name, values, part, own) = match understood(words)? {
             Step::Help => return text(HELP),
+            Step::Allow(_) if self.place.way == (Way::Beside { is_limited: true }) => {
+                let why = "Only the user can open a port of this computer, in this agent's access.";
+                return Err(Error::conflict("browser_command", why));
+            }
             Step::Allow(port) => {
                 self.allow(port);
                 return text("Pages can reach it now. Reload to try again.");
@@ -196,52 +212,24 @@ impl Pages {
 
     async fn start(&self) -> Result<Open> {
         self.check().await?;
-        let Place { tool, driver, programs, path, home, scratch, idle } = &self.place;
-        let found = driver.find(programs, path, home).await?;
-        let folder = |program: &PathBuf| program.parent().map(Into::into);
-        let read = [Some(found.driver.clone()), folder(&found.browser)].into_iter().flatten().collect();
-        let mut environment = driver.environment(&found, &format!("http://127.0.0.1:{PROXY_PORT}"));
-        environment.insert("PATH".into(), "/usr/bin:/bin".into());
-        let keep = tool.prepare(Restricted {
-            home: home.clone(),
-            scratch: scratch.clone(),
-            folder: "/tmp".into(),
-            program: String::new(),
-            arguments: Vec::new(),
-            environment,
-            places: Places { read, ..Places::default() },
-            sockets: Vec::new(),
-            rules: self.rules.clone(),
-            tools: None,
-            terminal: false,
-            back: driver.stream.is_some(),
-            makes_sandboxes: true,
-        });
-        let mut keep = keep.await?;
-        let mut child = Command::new(&keep.program)
-            .args(&keep.arguments)
-            .env_clear()
-            .envs(&keep.environment)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()?;
-        let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
-            return Err(ended());
-        };
-        let idle =
-            tokio::spawn(close_when_idle(Arc::downgrade(&self.open), Arc::clone(&self.session), *idle));
-        let shown = driver.stream.clone().zip(keep.back.take());
         let steps = || {
             let (open, session) = (Arc::downgrade(&self.open), Arc::clone(&self.session));
-            Steps { open, driver: driver.clone(), session }
+            Steps { open, driver: self.place.driver.clone(), session }
         };
-        let shown = shown.map(|(at, back)| {
-            [tokio::spawn(show(steps(), back, at)), tokio::spawn(steps().follow_dialogs())]
-        });
-        let output = BufReader::new(output);
-        Ok(Open { found, input, output, used: Instant::now(), idle, shown, _child: child, _keep: keep })
+        let (engine, shown) = if self.place.way == Way::Inside {
+            let (driven, back) = Driven::start(&self.place, self.rules.clone()).await?;
+            let shown = self.place.driver.stream.clone().zip(back);
+            (Engine::Inside(driven.into()), shown.map(|(at, back)| tokio::spawn(show(steps(), back, at))))
+        } else {
+            let browser = beside(&self.place.programs).await?;
+            let (started, taken) = Beside::start(&browser, &self.place.scratch, self.rules.clone()).await?;
+            let shown = tokio::spawn(pages_view::show(steps(), started.acts.clone(), taken));
+            (Engine::Beside(started.into()), Some(shown))
+        };
+        let shown = shown.map(|shown| [shown, tokio::spawn(steps().follow_dialogs())]);
+        let (open, session) = (Arc::downgrade(&self.open), Arc::clone(&self.session));
+        let idle = tokio::spawn(close_when_idle(open, session, self.place.idle));
+        Ok(Open { used: Instant::now(), idle, shown, engine })
     }
 }
 
@@ -281,49 +269,19 @@ async fn close_when_idle(open: Weak<Mutex<Option<Open>>>, session: Arc<Session>,
 
 impl Open {
     async fn run(&mut self, driver: &Driver, name: &str, values: &[String]) -> Result<Vec<Answered>> {
-        let mut answers = Vec::new();
-        for command in driver.commands(name, values, &self.found.driver)? {
-            let answered = self.ask(command).await?;
-            let has_failed = answered.code != 0;
-            answers.push(answered);
-            if has_failed {
-                break;
-            }
-        }
-        if name == "open" {
-            self.check_sandbox().await?;
-        }
+        let answers = match &mut self.engine {
+            Engine::Inside(both) => both.run(driver, name, values).await?,
+            Engine::Beside(browser) => match timeout(PATIENCE, browser.acts.run(name, values)).await {
+                _ if browser.wrong().is_some() => {
+                    return Err(Error::conflict("browser_ended", browser.wrong().unwrap_or_default()));
+                }
+                Ok(Ok(answers)) => answers,
+                Ok(Err(Fault::Said(text))) => vec![Answered { code: 1, text }],
+                Ok(Err(Fault::Gone)) | Err(_) => return Err(ended()),
+            },
+        };
         self.used = Instant::now();
         Ok(answers)
-    }
-
-    /// Drivers leave the browser's own sandbox out in some places, such as in containers.
-    async fn check_sandbox(&mut self) -> Result<()> {
-        let command = ["sh", "-c", WITHOUT_SANDBOX].map(Into::into).into();
-        let found = self.ask(command).await?;
-        if found.text.trim() == "0" {
-            return Ok(());
-        }
-        let text = "The browser started without its own sandbox, so it was closed.";
-        Err(Error::conflict("browser_unavailable", text))
-    }
-
-    async fn ask(&mut self, command: Vec<String>) -> Result<Answered> {
-        let line = serde_json::to_string(&Asked { command })? + "\n";
-        let answering = async {
-            self.input.write_all(line.as_bytes()).await?;
-            loop {
-                let mut line = Vec::new();
-                let read = (&mut self.output).take(LONGEST_ANSWER).read_until(b'\n', &mut line).await?;
-                if read == 0 || !line.ends_with(b"\n") {
-                    return Err(ended());
-                }
-                if let Ok(answered) = serde_json::from_slice(&line) {
-                    return Ok(answered);
-                }
-            }
-        };
-        timeout(PATIENCE, answering).await.map_err(|_| ended())?
     }
 }
 
@@ -336,7 +294,7 @@ fn shown(name: &str, values: &[String]) -> String {
     }
 }
 
-fn ended() -> Error {
+pub(crate) fn ended() -> Error {
     Error::conflict("browser_ended", "The browser didn't answer and was closed. Open the page again.")
 }
 

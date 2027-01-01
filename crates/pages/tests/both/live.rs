@@ -3,10 +3,11 @@
 use std::time::Duration;
 
 use huxflux_pages::Part;
-use huxflux_protocol::{Control, Screen, ScreenInput, ScreenState, UseScreen, WatchScreen};
-use serde_json::{Value, json};
+use huxflux_protocol::{Control, ScreenState, WatchScreen};
+use serde_json::json;
 use tokio::time::{Instant, timeout};
 
+use super::WAY;
 use crate::support::{SOON, Site, World};
 
 const PAGE: &str = r#"<!doctype html><title>Sign in</title><body style="margin:0">
@@ -28,39 +29,9 @@ const MOVING: &str = "<title>Moving</title><canvas id=c width=1200 height=600></
 const x = c.getContext('2d'); setInterval(() => { for (let i = 0; i < 100; i++) {
 x.fillStyle = `hsl(${Math.random() * 360} 80% 50%)`; x.fillRect(Math.random() * 1200, Math.random() * 600, 40, 40) } }, 30)</script>";
 
-impl World {
-    async fn watch(&self, after: Option<u64>) -> Screen {
-        let asked = WatchScreen { place: self.place, after, wait_ms: 5000 };
-        self.screens.watch(asked).await.unwrap()
-    }
-
-    /// The first that fits, while it watches as an app would.
-    async fn watch_until(&self, fits: impl Fn(&Screen) -> bool) -> Screen {
-        let looking = async {
-            let mut seen = self.watch(None).await;
-            while !fits(&seen) {
-                seen = self.watch(Some(seen.number)).await;
-            }
-            seen
-        };
-        timeout(SOON, looking).await.unwrap()
-    }
-
-    async fn send(&self, inputs: Value) -> Result<(), &'static str> {
-        let inputs: Vec<ScreenInput> = serde_json::from_value(inputs).unwrap();
-        self.screens.send(UseScreen { place: self.place, inputs }).await.map_err(|error| error.code())
-    }
-
-    async fn click(&self, y: u32) {
-        let at = json!({ "x": 100, "y": y });
-        let with = |kind: &str| json!({ "type": kind, "x": at["x"], "y": at["y"] });
-        self.send(json!([with("move"), with("press"), with("release")])).await.unwrap();
-    }
-}
-
 async fn signing_in() -> (Site, World) {
     let site = Site::new(&[("/", PAGE), ("/moving", MOVING)]).await;
-    let world = World::new().await;
+    let world = World::new(WAY).await;
     world.say(&format!("open localhost:{}", site.port)).await;
     (site, world)
 }
@@ -69,7 +40,7 @@ async fn signing_in() -> (Site, World) {
 #[ignore = "needs a browser"]
 async fn the_user_watches_and_nothing_is_sent_without_a_change() {
     let site = Site::new(&[("/", PAGE), ("/moving", MOVING)]).await;
-    let world = World::new().await;
+    let world = World::new(WAY).await;
     let before = world.watch(None).await;
     assert_eq!((before.state, before.reason.as_deref()), (ScreenState::Stopped, Some("Not yet.")));
     world.say(&format!("open localhost:{}", site.port)).await;
@@ -186,7 +157,7 @@ button { position: absolute; left: 0; width: 200px; height: 40px }</style>
 async fn the_user_opens_an_address_and_goes_back() {
     let site = Site::new(&[("/", PAGE), ("/asking", ASKING)]).await;
     let refused = Site::new(&[("/", ASKING)]).await;
-    let world = World::new().await;
+    let world = World::new(WAY).await;
     world.say(&format!("open localhost:{}", site.port)).await;
     let open = |port: u16, path: &str| json!([{ "type": "open", "address": format!("http://localhost:{port}{path}") }]);
     assert_eq!(world.send(open(site.port, "/asking")).await, Err("not_in_control"));
@@ -213,7 +184,7 @@ async fn the_user_opens_an_address_and_goes_back() {
 #[ignore = "needs a browser"]
 async fn the_user_sees_a_dialog_and_answers_it() {
     let site = Site::new(&[("/", ASKING)]).await;
-    let world = World::new().await;
+    let world = World::new(WAY).await;
     world.say(&format!("open localhost:{}", site.port)).await;
     world.screens.take(world.place).unwrap();
     for (y, message, wants_text, answer) in [

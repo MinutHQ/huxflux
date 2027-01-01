@@ -37,7 +37,7 @@ enum Said {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Size {
+pub(crate) struct Size {
     device_width: f64,
     device_height: f64,
 }
@@ -52,20 +52,7 @@ struct Tab {
 pub(crate) fn heard(text: &str) -> Option<News> {
     match serde_json::from_str(text).ok()? {
         Said::Frame { seq, data, metadata } => {
-            let is_base64 = |byte: u8| byte.is_ascii_alphanumeric() || b"+/=".contains(&byte);
-            // How every JPEG starts.
-            let is_jpeg = data.starts_with("/9j/") && data.bytes().all(is_base64);
-            let side = |side: f64| (1.0..=LARGEST_SIDE).contains(&side).then(|| side.round());
-            let (width, height) = (side(metadata.device_width)?, side(metadata.device_height)?);
-            (is_jpeg && data.len() <= LARGEST_PICTURE).then(|| News::Picture {
-                number: seq,
-                picture: Picture {
-                    width: whole(width),
-                    height: whole(height),
-                    media_type: "image/jpeg".into(),
-                    base64: data,
-                },
-            })
+            picture(data, &metadata).map(|picture| News::Picture { number: seq, picture })
         }
         Said::Url { url } => Some(News::Address(short(&url))),
         Said::Tabs { tabs } => {
@@ -75,12 +62,26 @@ pub(crate) fn heard(text: &str) -> Option<News> {
     }
 }
 
+pub(crate) fn picture(data: String, size: &Size) -> Option<Picture> {
+    let is_base64 = |byte: u8| byte.is_ascii_alphanumeric() || b"+/=".contains(&byte);
+    // How every JPEG starts.
+    let is_jpeg = data.starts_with("/9j/") && data.bytes().all(is_base64);
+    let round = |side: f64| (1.0..=LARGEST_SIDE).contains(&side).then(|| whole(side.round()));
+    let (width, height) = (round(size.device_width)?, round(size.device_height)?);
+    (is_jpeg && data.len() <= LARGEST_PICTURE).then(|| Picture {
+        width,
+        height,
+        media_type: "image/jpeg".into(),
+        base64: data,
+    })
+}
+
 #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "its range was checked")]
 fn whole(side: f64) -> u32 {
     side as u32
 }
 
-fn short(address: &str) -> String {
+pub(crate) fn short(address: &str) -> String {
     address.chars().filter(|c| !c.is_control()).take(LONGEST_ADDRESS).collect()
 }
 
@@ -89,8 +90,8 @@ pub(crate) fn seen(number: u64) -> String {
 }
 
 /// One input can be many messages, because text is typed letter by letter.
-pub(crate) fn messages(input: &ScreenInput) -> Vec<String> {
-    let all = match input {
+pub(crate) fn messages(input: &ScreenInput) -> Vec<Value> {
+    match input {
         ScreenInput::Move { x, y, held } => {
             let button = held.map_or("none", button);
             vec![
@@ -121,8 +122,7 @@ pub(crate) fn messages(input: &ScreenInput) -> Vec<String> {
             Vec::new()
         }
         ScreenInput::Text { text } => text.0.replace("\r\n", "\n").chars().flat_map(typed).collect(),
-    };
-    all.iter().map(Value::to_string).collect()
+    }
 }
 
 fn button(button: MouseButton) -> &'static str {
@@ -178,7 +178,7 @@ fn pressed(kind: &str, Key { key, with }: &Key) -> Value {
 }
 
 /// Pages and the browser itself still go by these numbers. 0 is a key without one.
-fn code(name: &str, letter: Option<char>) -> u32 {
+pub(crate) fn code(name: &str, letter: Option<char>) -> u32 {
     if let Some(letter) = letter {
         let letter = letter.to_ascii_uppercase();
         return if letter.is_ascii_alphanumeric() || letter == ' ' { letter.into() } else { 0 };
@@ -246,7 +246,7 @@ mod tests {
 
     fn sent(input: &str) -> Vec<Value> {
         let input = serde_json::from_str(input).unwrap();
-        messages(&input).iter().map(|message| serde_json::from_str(message).unwrap()).collect()
+        messages(&input)
     }
 
     #[test]

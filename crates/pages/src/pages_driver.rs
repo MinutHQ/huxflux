@@ -11,6 +11,13 @@ use tokio::fs;
 
 const BUILT_IN: &str = include_str!("driver.json");
 
+/// For a browser that runs next to our limits. Only places that no agent can change, unless the user chose another.
+const ON_A_MAC: [&str; 3] = [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+];
+
 /// It runs next to the browser, with the same limits.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,6 +54,24 @@ pub struct Programs {
     pub browser: Option<PathBuf>,
 }
 
+fn missing(what: &str, how: &str) -> Error {
+    let text = format!("{what} is missing on this machine. The user can {how}.");
+    Error::not_found("browser_missing", text)
+}
+
+/// The one that the user chose, or Chrome where a Mac has it.
+pub(crate) async fn beside(programs: &Programs) -> Result<PathBuf> {
+    if let Some(chosen) = &programs.browser {
+        return real(chosen).await.ok_or_else(|| missing("The chosen browser", "choose another"));
+    }
+    for known in ON_A_MAC {
+        if let Some(found) = real(Path::new(known)).await {
+            return Ok(found);
+        }
+    }
+    Err(missing("Google Chrome", "install it from https://www.google.com/chrome"))
+}
+
 pub(crate) struct Found {
     pub(crate) driver: PathBuf,
     pub(crate) browser: PathBuf,
@@ -58,11 +83,7 @@ impl Driver {
     }
 
     pub(crate) async fn find(&self, programs: &Programs, path: &[PathBuf], home: &Path) -> Result<Found> {
-        let missing = |what: &str, command: &str| {
-            let text =
-                format!("{what} is missing on this machine. The user can install it with `{command}`.");
-            Error::not_found("browser_missing", text)
-        };
+        let missing = |what: &str, command: &str| missing(what, &format!("install it with `{command}`"));
         let driver = match &programs.driver {
             Some(driver) => real(driver).await,
             None => in_path(&self.program, path).await,

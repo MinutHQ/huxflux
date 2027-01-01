@@ -11,6 +11,7 @@ use huxflux_access::{Attempts, require_client};
 use huxflux_artifacts::Views;
 use huxflux_connections::Outbound;
 use huxflux_decisions::Deciders;
+use huxflux_editing::Editing;
 use huxflux_exchange::{Exchange, ask_home_first};
 use huxflux_files::Files;
 use huxflux_importer::Copies;
@@ -74,6 +75,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_previews::routes())
         .merge(huxflux_artifacts::routes().route_layer(from_fn(ask_home_first)))
         .merge(huxflux_exchange::routes())
+        .merge(huxflux_editing::routes())
         .merge(huxflux_pulls::routes())
         .merge(huxflux_tasks::routes(huxflux_projects::may_start))
         .merge(huxflux_projects::routes())
@@ -139,6 +141,8 @@ pub(crate) struct Parts {
     pub(crate) exchange: Exchange,
     /// The way to addresses of other systems.
     pub(crate) outbound: Outbound,
+    /// Artifacts that people edit at the moment.
+    pub(crate) editing: Editing,
     /// For what an import from the earlier version reads.
     pub(crate) copies: Copies,
 }
@@ -181,6 +185,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.attempts))
         .layer(Extension(parts.views))
         .layer(Extension(parts.exchange))
+        .layer(Extension(parts.editing))
         .layer(Extension(parts.previews))
         .layer(Extension(parts.copies))
         .layer(Extension(Viewers::default()))

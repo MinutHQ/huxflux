@@ -65,6 +65,7 @@ crates/
   workbench/         Files, terminals and the agent's browser, for the user
   previews/          Servers in workspaces, shown in the user's browser
   artifacts/         Things agents make for people, stored or live. See 005.
+  editing/           People and agents change an artifact at the same time. See 012.
   pulls/             Pull requests, reviews and checks, for any code host
   github/            GitHub, following the code host standard. Only the hub knows it.
   tasks/             Tasks, dependencies, gates
@@ -74,6 +75,7 @@ crates/
   hub/               Wiring only: builds features, mounts routes, lists services
   vcs/               The standard for version control, and plain folders. Used by the runner.
   git/               Git, following that standard
+  documents/         Merges what several people change in one document. Knows no hub, people or files.
   live/              Shows a screen to clients and says who controls it: browsers now, simulators later
   watcher/           Says which files changed. Knows nothing about version control.
   harness/           Runs coding agents over ACP. Which ones there are is data. Used by the runner.
@@ -95,7 +97,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-commonartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← workbench ← previews ← artifacts ← pulls ← tasks ← projects ← connections ← exchange ← importer ← github ← hub
+commonartifacts ← kernel ← documents ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← workbench ← previews ← artifacts ← editing ← pulls ← tasks ← projects ← connections ← exchange ← importer ← github ← hub
 ```
 
 `runner`, `harness`, `vcs`, `git`, `watcher` and `live` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.

@@ -8,6 +8,7 @@ use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
 use huxflux_connections::{CallbacksService, ConnectService, ConnectionsService, Outbound};
 use huxflux_decisions::Deciders;
+use huxflux_editing::{Editing, EditingService};
 use huxflux_exchange::{Exchange, ExchangeService};
 use huxflux_files::{Files, Limits};
 use huxflux_importer::{Copies, ImporterService, Ports};
@@ -109,6 +110,7 @@ impl Hub {
             views: Views::default(),
             exchange: Exchange::new(web.clone(), files.clone()).map_err(failed)?,
             outbound: Outbound::new().map_err(failed)?,
+            editing: Editing::new(store.clone(), files.clone()),
             copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
         };
         Ok(Self {
@@ -222,6 +224,7 @@ impl Hub {
         let sandboxes =
             SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(around) };
         let exchange = ExchangeService(self.parts.exchange.clone());
+        let editing = EditingService(self.parts.editing.clone());
         let connections = ConnectionsService { store: self.store.clone() };
         let callbacks = CallbacksService::new(self.store.clone(), self.files.clone(), self.parts.outbound);
         let connect = ConnectService(self.store.clone());
@@ -237,6 +240,7 @@ impl Hub {
             .with(callbacks)
             .with(connect)
             .with(exchange)
+            .with(editing)
             .with(notifications)
             .with(usage)
             .with(previews)

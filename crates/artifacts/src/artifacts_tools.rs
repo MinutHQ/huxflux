@@ -20,7 +20,10 @@ use crate::{
     artifacts_model::{Artifact, ArtifactSettings, MAX_FILES, NewVersion, Published, ReceivedFile},
     artifacts_page::problems,
     artifacts_queries::{Filter, artifact_with_number, artifacts, manifest, manifest_for, settings},
-    commands::publish_artifact::{place, publish_artifact},
+    commands::{
+        merge_edits::merge_edits,
+        publish_artifact::{place, publish_artifact},
+    },
 };
 
 pub const TOOL_NAMES: [&str; 2] = ["publish_artifact", "read_artifact"];
@@ -29,6 +32,8 @@ pub const TOOL_NAMES: [&str; 2] = ["publish_artifact", "read_artifact"];
 const PATIENCE: Duration = Duration::from_secs(90);
 const LISTED: u32 = 50;
 const MOST_LETTERS: usize = 40_000;
+const EDITED: &str = "\nPeople edited it while you worked. This version has both their changes and yours, so your \
+                      file is outdated. Read the artifact before you change it again.";
 /// Where a page names what it loads.
 const START_OF_PAGE: u64 = 1024 * 1024;
 /// Only for an agent whose page doesn't do it yet.
@@ -145,14 +150,20 @@ impl Tool for PublishArtifact {
 
     fn call(&self, tx: &mut Tx<'_>, caller: Caller, arguments: Value) -> Result<Attempted<String>> {
         let wanted: Wanted<ReceivedFile> = read(arguments)?;
-        let new = wanted.version(tx.connection(), caller)?;
-        let Published { id, number, version, is_new } =
-            publish_artifact(tx, caller, &NewVersion { files: wanted.files, ..new })?;
+        let mut new = NewVersion { files: wanted.files.clone(), ..wanted.version(tx.connection(), caller)? };
+        let has_edits = match caller {
+            Caller::Agent(maker) => merge_edits(tx, &self.files, maker, &mut new)?,
+            _ => false,
+        };
+        let Published { id, number, version, is_new } = publish_artifact(tx, caller, &new)?;
         let mut text = if is_new {
             format!("Published as artifact {number}, version {version}.")
         } else {
             format!("Artifact {number} is the same already, in version {version}.")
         };
+        if has_edits {
+            text.push_str(EDITED);
+        }
         let (manifest, _) = manifest(tx.connection(), id, version)?;
         if let Some(entry) = manifest.file(&manifest.entry).filter(|_| manifest.kind == "html") {
             let page = self.files.start_of(parsed(&entry.sha256)?, START_OF_PAGE)?;

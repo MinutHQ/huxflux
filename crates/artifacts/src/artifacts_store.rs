@@ -79,6 +79,8 @@ fn version_row(row: &Row<'_>) -> rusqlite::Result<Version> {
         size: row.get("size")?,
         made_by: maybe_id(row, "made_by")?,
         by: json(row, "author")?,
+        edited_by: json(row, "edited_by")?.unwrap_or_default(),
+        is_own: row.get("is_own")?,
         copied: row.get("copied")?,
         deleted: row.get("deleted")?,
         created_at_ms: row.get("created_at_ms")?,
@@ -223,21 +225,33 @@ pub(crate) fn add_version(
 ) -> Result<()> {
     let sql =
         "INSERT INTO artifacts_versions (artifact, number, hash, manifest, size, made_by, created_at_ms, author,
-                   copied)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)";
-    let Version { number, hash, size, made_by, by, created_at_ms, copied, .. } = version;
+                   copied, edited_by, is_own)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)";
+    let Version { number, hash, size, made_by, by, created_at_ms, copied, edited_by, is_own, .. } = version;
     let (artifact, made_by) = (artifact.to_string(), made_by.map(|agent| agent.to_string()));
     let by = by.as_ref().map(serde_json::to_string).transpose()?;
-    let values = params![artifact, number, hash, manifest, size, made_by, created_at_ms, by, copied];
+    let edited_by = (!edited_by.is_empty()).then(|| serde_json::to_string(edited_by)).transpose()?;
+    let values = params![
+        artifact,
+        number,
+        hash,
+        manifest,
+        size,
+        made_by,
+        created_at_ms,
+        by,
+        copied,
+        edited_by,
+        is_own
+    ];
     connection.execute(sql, values)?;
     Ok(())
 }
 
 /// The oldest first.
 pub(crate) fn versions(connection: &Connection, artifact: ArtifactId) -> Result<Vec<Version>> {
-    let sql =
-        "SELECT number, hash, size, made_by, author, copied, deleted, created_at_ms FROM artifacts_versions
-               WHERE artifact = ?1 ORDER BY number";
+    let sql = "SELECT number, hash, size, made_by, author, copied, deleted, created_at_ms, edited_by, is_own
+               FROM artifacts_versions WHERE artifact = ?1 ORDER BY number";
     many(connection, sql, [artifact.to_string()], version_row)
 }
 
@@ -249,7 +263,7 @@ pub(crate) fn newest(
     foreign: bool,
 ) -> Result<Option<u32>> {
     let sql = "SELECT max(number) FROM artifacts_versions WHERE artifact = ?1 AND NOT deleted
-               AND CASE WHEN made_by IS NULL THEN ?3 ELSE ?2 END";
+               AND CASE WHEN made_by IS NULL AND NOT is_own THEN ?3 ELSE ?2 END";
     let values = params![id.to_string(), own, foreign];
     Ok(connection.prepare_cached(sql)?.query_row(values, |row| row.get(0))?)
 }
@@ -257,12 +271,6 @@ pub(crate) fn newest(
 /// The newest one with this hash.
 pub(crate) fn number_of(connection: &Connection, id: ArtifactId, hash: &str) -> Result<Option<u32>> {
     let sql = "SELECT max(number) FROM artifacts_versions WHERE artifact = ?1 AND hash = ?2 AND NOT deleted";
-    Ok(connection.prepare_cached(sql)?.query_row([id.to_string(), hash.into()], |row| row.get(0))?)
-}
-
-pub(crate) fn is_deleted(connection: &Connection, id: ArtifactId, hash: &str) -> Result<bool> {
-    let sql =
-        "SELECT EXISTS (SELECT 1 FROM artifacts_versions WHERE artifact = ?1 AND hash = ?2 AND deleted = 1)";
     Ok(connection.prepare_cached(sql)?.query_row([id.to_string(), hash.into()], |row| row.get(0))?)
 }
 
@@ -295,12 +303,6 @@ pub(crate) fn forget_version(connection: &Connection, id: ArtifactId, number: u3
                WHERE artifact = ?1 AND number = ?2";
     connection.execute(sql, params![id.to_string(), number])?;
     Ok(())
-}
-
-/// Also counts those that were deleted, so that no number means two things.
-pub(crate) fn next_number(connection: &Connection, id: ArtifactId) -> Result<u32> {
-    let sql = "SELECT coalesce(max(number), 0) + 1 FROM artifacts_versions WHERE artifact = ?1";
-    Ok(connection.prepare_cached(sql)?.query_row([id.to_string()], |row| row.get(0))?)
 }
 
 /// The hash and the exact bytes.

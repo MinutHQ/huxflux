@@ -297,7 +297,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pnpm install --frozen-lockfile --filter @huxflux/relay-client --filter @common-artifacts/sdk --filter huxflux
+          pnpm install --frozen-lockfile --filter @huxflux/relay-client --filter @huxflux/artifact-editor --filter @common-artifacts/sdk --filter huxflux
           pnpm --filter @huxflux/relay-client exec playwright install --with-deps --only-shell chromium
 
       - name: Test that pages of strangers reach nothing
@@ -314,10 +314,15 @@ jobs:
           git diff --exit-code packages/relay-client/wasm
 
       - name: Build the hub and the relay
-        run: cargo build --locked -p huxflux-cli -p huxflux-relay --bins
+        run: cargo build --locked -p huxflux-cli -p huxflux-relay -p huxflux-example --bins
 
       - name: Test
         run: pnpm --filter @huxflux/relay-client test:browser
+
+      - name: Test that two windows edit together
+        run: |
+          pnpm --filter @huxflux/artifact-editor build
+          pnpm --filter @huxflux/artifact-editor test:browser
 
       - name: Test the hub as a home for artifacts
         run: node scripts/check-artifacts-home.mjs

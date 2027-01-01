@@ -1,0 +1,25 @@
+[package]
+name = "huxflux-documents"
+description = "Documents that several people and agents change at the same time"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+huxflux-kernel.workspace = true
+loro.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+
+[dev-dependencies]
+fastrand.workspace = true

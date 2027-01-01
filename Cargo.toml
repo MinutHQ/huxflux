@@ -15,12 +15,14 @@ huxflux-access = { path = "crates/access" }
 huxflux-chrome = { path = "crates/chrome" }
 huxflux-commonartifacts = { path = "crates/commonartifacts" }
 huxflux-connections = { path = "crates/connections" }
+huxflux-editing = { path = "crates/editing" }
 huxflux-exchange = { path = "crates/exchange" }
 huxflux-agents = { path = "crates/agents" }
 huxflux-artifacts = { path = "crates/artifacts" }
 huxflux-attention = { path = "crates/attention" }
 huxflux-importer = { path = "crates/importer" }
 huxflux-decisions = { path = "crates/decisions" }
+huxflux-documents = { path = "crates/documents" }
 huxflux-docker = { path = "crates/docker" }
 huxflux-files = { path = "crates/files" }
 huxflux-git = { path = "crates/git" }
@@ -80,6 +82,7 @@ http-body-util = "0.1"
 hyper = { version = "1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1", default-features = false, features = ["service", "tokio"] }
 jiff = { version = "0.2", features = ["serde"] }
+loro = { version = "1.21", default-features = false }
 notify = "9"
 percent-encoding = "2"
 pty-process = { version = "0.5", features = ["async"] }

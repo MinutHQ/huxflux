@@ -19,6 +19,7 @@ use crate::{
     artifacts_records_queries::when,
     artifacts_sharing_store,
     artifacts_store::{self, Key, key_reused},
+    artifacts_versions_store,
     artifacts_visitor::{Visitor, user_here},
     commands::{publish_artifact::artifact_in, receive_version::unchanged},
 };
@@ -221,7 +222,7 @@ pub fn shared_version(
     hash: &str,
 ) -> Result<String> {
     visitor.find(connection, id)?;
-    if artifacts_store::is_deleted(connection, id, hash)? {
+    if artifacts_versions_store::is_deleted(connection, id, hash)? {
         return Err(Error::not_found("version_deleted", "This version was deleted."));
     }
     let number = artifacts_store::number_of(connection, id, hash)?.ok_or_else(version_not_found)?;

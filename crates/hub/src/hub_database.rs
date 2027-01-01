@@ -40,6 +40,7 @@ pub(crate) fn migrations() -> Vec<Migration> {
         huxflux_remote::MIGRATIONS,
         huxflux_connections::MIGRATIONS,
         huxflux_exchange::MIGRATIONS,
+        huxflux_editing::MIGRATIONS,
         huxflux_importer::MIGRATIONS,
         HUB,
     ]

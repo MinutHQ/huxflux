@@ -2452,6 +2452,155 @@
         }
       }
     },
+    "/v1/artifacts/{id}/editing": {
+      "get": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Edit an artifact together with others, and hear what they do. The editor leaves when this connection ends.",
+        "operationId": "open",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          },
+          {
+            "name": "document",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DocumentId"
+            }
+          },
+          {
+            "name": "editor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "has",
+            "in": "query",
+            "description": "Loro's version vector, in base64.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditingEvent"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/editing/changes": {
+      "post": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Send what an editor did. Sending the same again is safe.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditingChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/{id}/editing/cursor": {
+      "post": {
+        "tags": [
+          "artifacts"
+        ],
+        "summary": "Say where an editor is, for the others to see.",
+        "operationId": "point",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ArtifactId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditingCursor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/artifacts/{id}/export": {
       "get": {
         "tags": [
@@ -11042,6 +11191,36 @@
           }
         ]
       },
+      "ArtifactEditor": {
+        "type": "object",
+        "description": "Somebody who has the artifact open in an editor.",
+        "required": [
+          "editor",
+          "by",
+          "device"
+        ],
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/By",
+            "description": "The hub says who it is, never the editor."
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where they are, as their editor says it."
+          },
+          "device": {
+            "type": "string",
+            "description": "The app or system that they use."
+          },
+          "editor": {
+            "type": "string",
+            "description": "Loro's peer ID. One person can have several windows."
+          }
+        }
+      },
       "ArtifactGate": {
         "type": "object",
         "description": "Passes once the worker has published an artifact while it had the task. Add a review to have the user look at it.",
@@ -11536,6 +11715,7 @@
           "number",
           "hash",
           "size",
+          "edited_by",
           "deleted",
           "copied",
           "created_at_ms"
@@ -11545,7 +11725,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/By",
-                "description": "Who published it elsewhere. Always show both the agent and the person, if both are there."
+                "description": "Who published it elsewhere, or edited it here. Always show both the agent and the person, if both are there."
               },
               {
                 "type": "null"
@@ -11563,6 +11743,13 @@
           "deleted": {
             "type": "boolean",
             "description": "Only its place in the history is left."
+          },
+          "edited_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/By"
+            },
+            "description": "Everyone who edited it here since the version before. Empty if it was published."
           },
           "hash": {
             "type": "string",
@@ -14229,6 +14416,10 @@
         "type": "string",
         "pattern": "^dev_[0-9a-f]{32}$"
       },
+      "DocumentId": {
+        "type": "string",
+        "pattern": "^doc_[0-9a-f]{32}$"
+      },
       "EarlierConversation": {
         "type": "object",
         "description": "The conversation as it was before the user went to another moment of it.",
@@ -14253,6 +14444,226 @@
           "turns": {
             "type": "integer",
             "description": "How many times the agent worked in it.",
+            "minimum": 0
+          }
+        }
+      },
+      "EditingChanges": {
+        "type": "object",
+        "required": [
+          "document",
+          "editor",
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "string",
+            "description": "The JSON of Loro's `exportJsonUpdates`, without peer compression, as one text. Only what this editor did and the\nhub doesn't have."
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentId"
+          },
+          "editor": {
+            "type": "string"
+          }
+        }
+      },
+      "EditingCursor": {
+        "type": "object",
+        "required": [
+          "document",
+          "editor"
+        ],
+        "properties": {
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Anything that the other editors understand, up to 1 KB. Missing if it is nowhere."
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentId"
+          },
+          "editor": {
+            "type": "string"
+          }
+        }
+      },
+      "EditingEvent": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EditingOpened"
+          },
+          {
+            "$ref": "#/components/schemas/EditingNews"
+          }
+        ],
+        "description": "The first event is `open`, and the others are `news`."
+      },
+      "EditingNews": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Somebody else changed something, in Loro's format and base64.",
+            "required": [
+              "changes",
+              "type"
+            ],
+            "properties": {
+              "changes": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Who else has it open now.",
+            "required": [
+              "people",
+              "type"
+            ],
+            "properties": {
+              "people": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ArtifactEditor"
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "people"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Where somebody is. `cursor` is what their editor sent, or missing if they are nowhere.",
+            "required": [
+              "editor",
+              "type"
+            ],
+            "properties": {
+              "cursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "editor": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "cursor"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What was changed up to now is in this version of the artifact.",
+            "required": [
+              "version",
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "saved"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The connection ends. If `again` is true, connect again at once.",
+            "required": [
+              "code",
+              "message",
+              "again",
+              "type"
+            ],
+            "properties": {
+              "again": {
+                "type": "boolean"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "closed"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What an editor hears after that."
+      },
+      "EditingOpened": {
+        "type": "object",
+        "description": "What an editor gets first.",
+        "required": [
+          "document",
+          "editor",
+          "kind",
+          "version",
+          "changes",
+          "known",
+          "people"
+        ],
+        "properties": {
+          "changes": {
+            "type": "string",
+            "description": "What you don't have yet, in Loro's format and base64."
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentId",
+            "description": "If this or `editor` is another one than before, throw away what you have, and begin with this."
+          },
+          "editor": {
+            "type": "string",
+            "description": "Who you are. Use it as Loro's peer ID."
+          },
+          "kind": {
+            "type": "string",
+            "description": "What the document consists of, such as `markdown`."
+          },
+          "known": {
+            "type": "string",
+            "description": "What the hub has: Loro's version vector, in base64. Send everything that isn't in it."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtifactEditor"
+            },
+            "description": "Everybody else who has it open."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The newest version of the artifact that is in it.",
             "minimum": 0
           }
         }

@@ -18,6 +18,7 @@ mod artifacts_records_store;
 mod artifacts_sharing_store;
 mod artifacts_store;
 mod artifacts_tools;
+mod artifacts_versions_store;
 mod artifacts_view;
 mod artifacts_view_http;
 mod artifacts_visitor;
@@ -32,11 +33,13 @@ mod commands {
     pub(crate) mod delete_version;
     pub(crate) mod give_artifact;
     pub(crate) mod keep_copy;
+    pub(crate) mod merge_edits;
     pub(crate) mod publish_artifact;
     pub(crate) mod receive_version;
     pub(crate) mod remove_artifact;
     pub(crate) mod remove_comment;
     pub(crate) mod remove_record;
+    pub(crate) mod save_edited;
     pub(crate) mod send_comments;
     pub(crate) mod set_artifact_settings;
 }
@@ -77,6 +80,7 @@ pub use commands::{
     remove_artifact::{remove_artifact, remove_shared},
     remove_comment::remove_comment,
     remove_record::{forget_removed_records, remove_record},
+    save_edited::{Edited, save_edited, text_of, to_edit},
     send_comments::send_comments,
     set_artifact_settings::set_artifact_settings,
 };
@@ -106,5 +110,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "artifacts",
         version: 5,
         sql: include_str!("../migrations/0005_keys.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "artifacts",
+        version: 6,
+        sql: include_str!("../migrations/0006_edited.sql"),
     },
 ];

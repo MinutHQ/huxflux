@@ -65,6 +65,7 @@ packages/
   shared/      Cross-platform types, hooks, API client, websocket logic.
   ui/          Headless / shadcn primitives. Used by web (and mobile where compatible).
   tokens/      Design tokens (CSS variables, TS exports).
+  artifact-editor/ Edits an artifact together with others, in a page or in the web view of an app.
   relay-client/ Reaches a hub through a relay from a web page. Its WebAssembly part comes from crates/browser.
 ```
 

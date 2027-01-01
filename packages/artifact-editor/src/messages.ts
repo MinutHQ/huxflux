@@ -1,0 +1,95 @@
+/**
+ * Everything that an app and the editor say to each other. Both directions are JSON, so it works the same in a web
+ * page and in the web view of an app. Ignore a `type` that you don't know.
+ */
+
+/** Somebody else who has the document open. `by` comes from the hub, so a name in it can be trusted. */
+export interface Person {
+  editor: string
+  by: { person?: { name: string } | null; agent?: { name: string } | null }
+  device: string
+  cursor?: string | null
+}
+
+/** The first event of `GET /v1/artifacts/{id}/editing`. */
+export interface Opened {
+  document: string
+  editor: string
+  kind: string
+  version: number
+  changes: string
+  known: string
+  people: Person[]
+}
+
+/** All later events of it. */
+export type News =
+  | { type: "changed"; changes: string }
+  | { type: "people"; people: Person[] }
+  | { type: "cursor"; editor: string; cursor?: string | null }
+  | { type: "saved"; version: number }
+  | { type: "closed"; code: string; message: string; again: boolean }
+
+/** What a button of the app does. `on` is missing to switch between both. */
+export type Action =
+  | { name: "bold" | "italic" | "strike" | "code" }
+  | { name: "heading"; level: 0 | 1 | 2 | 3 | 4 | 5 | 6 }
+  | { name: "list"; kind: "bullet" | "ordered" | "task" }
+  | { name: "quote" }
+  | { name: "link"; url: string }
+  | { name: "insert"; text: string }
+  | { name: "undo" | "redo" | "focus" | "blur" }
+
+/** From the app to the editor. */
+export type Command =
+  /** The stream is open, and this is the data of its event `open`. */
+  | { type: "open"; data: Opened }
+  /** The data of an event `news`. */
+  | { type: "news"; data: News }
+  /** The stream has ended or couldn't be opened. `code` is that of the hub's error, if there was one. */
+  | { type: "offline"; code?: string }
+  /** What became of a `send`. Without `code`, it arrived. Use `no_connection` if the hub didn't answer. */
+  | { type: "answer"; id: number; code?: string }
+  | { type: "do"; action: Action }
+  | { type: "look"; dark?: boolean; readOnly?: boolean; textSize?: number }
+
+/** Where the user is. Other kinds of documents will have other kinds of selections. */
+export interface TextSelection {
+  kind: "text"
+  /** In UTF-16 units, and each line break is one. Both are the same without selected text. */
+  from: number
+  to: number
+  marks: Array<"bold" | "italic" | "strike" | "code">
+  /** From 1 to 6, or 0. */
+  heading: number
+  list: "bullet" | "ordered" | "task" | null
+  quote: boolean
+  link: string | null
+}
+
+/** From the editor to the app. */
+export type Report =
+  /** Once, at the start. */
+  | { type: "ready" }
+  /** Open the stream, with these parameters, and end the one before. Comes again when it is time for the next try. */
+  | { type: "connect"; query: { document?: string; editor?: string; has?: string } }
+  /** Post `body` to `/v1/artifacts/{id}/editing/{to}`, and answer with its `id`. */
+  | { type: "send"; id: number; to: "changes" | "cursor"; body: unknown }
+  | {
+      type: "state"
+      connected: boolean
+      /** Something that the user wrote isn't in the hub yet. */
+      unsent: boolean
+      canUndo: boolean
+      canRedo: boolean
+      /** The version of the artifact that was saved last. */
+      version: number
+      people: Array<{ editor: string; name: string; device: string; color: string }>
+    }
+  | { type: "selection"; selection: TextSelection }
+  /** The user wants to open this. The editor never does by itself. */
+  | { type: "follow"; url: string }
+  /** Editing is over, until the app connects again. Say why. */
+  | { type: "closed"; code: string; message: string }
+  /** The document began again while this editor was away, and these words of the user didn't fit in. Offer them. */
+  | { type: "kept"; text: string }

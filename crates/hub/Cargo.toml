@@ -29,6 +29,7 @@ huxflux-attention.workspace = true
 huxflux-importer.workspace = true
 huxflux-commonartifacts.workspace = true
 huxflux-connections.workspace = true
+huxflux-editing.workspace = true
 huxflux-exchange.workspace = true
 huxflux-decisions.workspace = true
 huxflux-files.workspace = true

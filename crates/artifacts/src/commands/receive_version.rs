@@ -6,7 +6,8 @@ use huxflux_store::Tx;
 use crate::{
     artifacts_model::{Artifact, MAX_VERSIONS, Origin, Published, clean_title, invalid},
     artifacts_protocol::{NO_PROJECT, newest, obstacle, with_key},
-    artifacts_store::{self, Key},
+    artifacts_store::Key,
+    artifacts_versions_store,
     artifacts_visitor::Visitor,
     commands::publish_artifact::{Author, Fresh, save, user_of},
 };
@@ -81,7 +82,7 @@ pub(crate) fn unchanged(artifact: &Artifact) -> Published {
 }
 
 pub(crate) fn check_not_deleted(tx: &Tx<'_>, id: ArtifactId, hash: &str) -> Result<()> {
-    if artifacts_store::is_deleted(tx.connection(), id, hash)? {
+    if artifacts_versions_store::is_deleted(tx.connection(), id, hash)? {
         return Err(Error::not_found("version_deleted", "This version was deleted."));
     }
     Ok(())
@@ -114,11 +115,11 @@ pub(crate) fn keep(
     key: Option<&Key>,
     sender: Who,
 ) -> Result<Published> {
-    if artifact.version >= MAX_VERSIONS {
+    if artifacts_versions_store::count_published(tx.connection(), artifact.id)? >= MAX_VERSIONS {
         let text = format!("It has {MAX_VERSIONS} versions already.");
         return Err(Error::conflict("too_many_artifacts", text));
     }
-    let user = user_of(artifact.id, artifacts_store::next_number(tx.connection(), artifact.id)?);
+    let user = user_of(artifact.id, artifacts_versions_store::next_number(tx.connection(), artifact.id)?);
     for file in &new.manifest.files {
         let hash = file.sha256.parse().map_err(Error::internal)?;
         // Now it is the user's too.

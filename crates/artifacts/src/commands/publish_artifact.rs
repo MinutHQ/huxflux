@@ -18,7 +18,9 @@ use crate::{
     artifacts_queries::{find, manifest, reach, settings},
     artifacts_records_store::{keep_own, start_again},
     artifacts_store::{self, Key},
+    artifacts_versions_store,
     artifacts_worker::offer_data_tool,
+    commands::merge_edits::can_merge,
 };
 
 /// Under which name `files` knows that this version needs a file.
@@ -42,7 +44,7 @@ pub fn publish_artifact(tx: &mut Tx<'_>, caller: Caller, new: &NewVersion) -> Re
         None => None,
     };
     let id = before.as_ref().map_or_else(ArtifactId::generate, |artifact| artifact.id);
-    let number = artifacts_store::next_number(tx.connection(), id)?;
+    let number = artifacts_versions_store::next_number(tx.connection(), id)?;
     let files = keep(tx, maker.agent, new, &user_of(id, number))?;
     let manifest = describe(tx.connection(), maker.agent, new, earlier.as_ref().map(|(old, _)| old), &files)?;
     let sealed = manifest.seal().map_err(|problem| invalid(problem.to_string()))?;
@@ -62,7 +64,7 @@ pub fn publish_artifact(tx: &mut Tx<'_>, caller: Caller, new: &NewVersion) -> Re
         return Err(outdated(artifact));
     }
 
-    if artifacts_store::is_deleted(tx.connection(), id, &sealed.id)? {
+    if artifacts_versions_store::is_deleted(tx.connection(), id, &sealed.id)? {
         return Err(Error::conflict(
             "version_deleted",
             "The user deleted this version. Don't publish it again.",
@@ -94,6 +96,11 @@ pub(crate) enum Author {
     Elsewhere(By),
     /// This is only a copy of what its home has.
     Home(By),
+    /// People who edited it here. `is_own` if they began with one that agents of this hub may see.
+    Together {
+        by: Vec<By>,
+        is_own: bool,
+    },
 }
 
 /// A version that has passed all checks.
@@ -109,7 +116,7 @@ pub(crate) fn save(tx: &mut Tx<'_>, artifact: Artifact, new: Fresh, key: Option<
     let Fresh { manifest: new, sealed, author } = new;
     let (is_first, last) = (artifact.number == 0, artifact.version);
     let mut artifact = Artifact {
-        version: artifacts_store::next_number(tx.connection(), artifact.id)?,
+        version: artifacts_versions_store::next_number(tx.connection(), artifact.id)?,
         title: clean_title(&new.title),
         updated_at_ms: now,
         ..artifact
@@ -124,12 +131,14 @@ pub(crate) fn save(tx: &mut Tx<'_>, artifact: Artifact, new: Fresh, key: Option<
     }
     let actor = match &author {
         Author::Agent(agent) => Some(agent.to_string()),
+        Author::Together { .. } => Some(Caller::User.name()),
         Author::Elsewhere(_) | Author::Home(_) => None,
     };
     let copied = matches!(author, Author::Home(_));
-    let (made_by, by) = match author {
-        Author::Agent(agent) => (Some(agent), None),
-        Author::Elsewhere(by) | Author::Home(by) => (None, Some(by)),
+    let (made_by, by, edited_by, is_own) = match author {
+        Author::Agent(agent) => (Some(agent), None, Vec::new(), false),
+        Author::Elsewhere(by) | Author::Home(by) => (None, Some(by), Vec::new(), false),
+        Author::Together { by, is_own } => (None, by.first().cloned(), by, is_own),
     };
     let version = Version {
         number: artifact.version,
@@ -137,6 +146,8 @@ pub(crate) fn save(tx: &mut Tx<'_>, artifact: Artifact, new: Fresh, key: Option<
         size: new.size(),
         made_by,
         by,
+        edited_by,
+        is_own,
         copied,
         deleted: false,
         created_at_ms: now,
@@ -191,7 +202,10 @@ pub(crate) fn place(connection: &Connection, maker: Subject, new: &NewVersion) -
         let text = format!("Say which version you changed as `base`. The newest is {}.", artifact.version);
         Error::invalid("base_missing", text)
     })?;
-    if base > artifact.version || base.saturating_add(1) < artifact.version {
+    let is_repeated = base.saturating_add(1) == artifact.version;
+    if base > artifact.version
+        || (base < artifact.version && !is_repeated && !can_merge(connection, &artifact, base)?)
+    {
         return Err(outdated(&artifact));
     }
     if new.kind.as_ref().is_some_and(|kind| *kind != artifact.kind) {
@@ -199,7 +213,7 @@ pub(crate) fn place(connection: &Connection, maker: Subject, new: &NewVersion) -
             format!("It is of the kind {}, which can't change. Publish a new artifact.", artifact.kind);
         return Err(Error::conflict("other_kind", text));
     }
-    if artifact.version >= MAX_VERSIONS {
+    if artifacts_versions_store::count_published(connection, id)? >= MAX_VERSIONS {
         return too_many(format!("It has {MAX_VERSIONS} versions already. Publish a new artifact."));
     }
     Ok(Some(artifact))

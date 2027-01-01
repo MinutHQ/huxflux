@@ -10,6 +10,7 @@ const HUB_SIDE: &[&str] = &[
     // An open protocol that others use too, so it may not depend on anything of ours.
     "commonartifacts",
     "kernel",
+    "documents",
     "tunnel",
     "protocol",
     "store",
@@ -31,6 +32,7 @@ const HUB_SIDE: &[&str] = &[
     "workbench",
     "previews",
     "artifacts",
+    "editing",
     "pulls",
     "tasks",
     "projects",
@@ -70,6 +72,7 @@ pub(crate) const FEATURES: &[&str] = &[
     "workbench",
     "previews",
     "artifacts",
+    "editing",
     "pulls",
     "tasks",
     "projects",

@@ -14,6 +14,7 @@ Something that an agent makes for people to look at, use or review: a document, 
 | `set_artifact_settings`, `settings` | Whether agents get the tools, how large a version can be, and which hidden files can be in it |
 | `give_artifact`, `allow_agents` | Lets one worker or project of this hub use an artifact, or the user's agents in other systems |
 | `receive_version`, `delete_version` | A version from another system, and one that nobody should get again |
+| `to_edit`, `text_of`, `save_edited` | What [`editing`](../editing) begins with, and the version that people made there |
 | `keep_copy`, `drop_copy`, `set_home_rights`, `copy_artifact` | A copy of what has its home elsewhere, and one that is on its own |
 | `Visitor` | Who asks from another system: the user, or an agent for them, with what the key of that system allows |
 | `add_record`, `change_record`, `remove_record`, `records`, `record_changes` | What a page saves, by the rules of its manifest |
@@ -30,7 +31,7 @@ Events have the topic `artifact:{id}`: `artifact.created`, `versioned`, `comment
 ## Rules
 
 - **A version never changes.** Its hash is that of its manifest, which has the hash of every file.
-- **A new version names the one it is based on.** It is refused if someone published in between, and nothing is lost. The same content again changes nothing, so an agent can repeat a call whose answer was lost.
+- **A new version names the one it is based on.** It is refused if someone published in between, and nothing is lost. If people only edited a Markdown document since, both are merged, and the agent hears that. The same content again changes nothing, so an agent can repeat a call whose answer was lost.
 - **An agent names files and never sends their content.** Its machine copies them to the hub before the transaction that saves the version. A hub that stops in between leaves unused files, which go after a day, and never a version without a file.
 - **A hidden file such as `.env` is refused,** with a message that says why, unless the user allows its name in the settings. An agent can still copy its content into another file, so this stops mistakes and not intent. Only limits keep an agent from reading something.
 - **An agent sees what it made, what was made in its project, and what the user gave it.** Anything else looks as if it doesn't exist. What was made elsewhere also needs its home to allow agents, and can only be read unless the user gives more.
@@ -42,7 +43,7 @@ Events have the topic `artifact:{id}`: `artifact.created`, `versioned`, `comment
 - **The content decides what is a picture,** not the name.
 - **Comments don't count as the user's permission,** because they can quote the artifact. The agent gets them as news from the hub.
 - **An artifact belongs to who made it first,** also after others have changed it.
-- **Limits:** 50 MB for a version unless the user changes it, 500 files, 200 versions, 200 artifacts for each agent, and the total of `files`.
+- **Limits:** 50 MB for a version unless the user changes it, 500 files, 200 versions without those that people made by editing, 200 artifacts for each agent, and the total of `files`.
 
 ## How a page is shown
 

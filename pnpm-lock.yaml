@@ -579,6 +579,52 @@ importers:
         specifier: ^8.0.1
         version: 8.0.3(@emnapi/core@1.9.1)(@emnapi/runtime@1.9.1)(@types/node@24.12.0)(esbuild@0.27.4)(jiti@2.6.1)(terser@5.48.0)(tsx@4.21.0)(yaml@2.9.0)
 
+  packages/artifact-editor:
+    dependencies:
+      '@codemirror/commands':
+        specifier: ^6.10.0
+        version: 6.11.1
+      '@codemirror/lang-markdown':
+        specifier: ^6.5.0
+        version: 6.5.2
+      '@codemirror/language':
+        specifier: ^6.12.0
+        version: 6.13.1
+      '@codemirror/state':
+        specifier: ^6.5.0
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: ^6.39.0
+        version: 6.43.14
+      '@lezer/common':
+        specifier: ^1.5.0
+        version: 1.5.3
+      '@lezer/highlight':
+        specifier: ^1.2.0
+        version: 1.2.5
+      '@lezer/markdown':
+        specifier: ^1.6.0
+        version: 1.8.0
+      loro-crdt:
+        specifier: 1.21.4
+        version: 1.21.4
+    devDependencies:
+      '@types/node':
+        specifier: ^24.12.0
+        version: 24.12.0
+      playwright:
+        specifier: 1.63.0
+        version: 1.63.0
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vite:
+        specifier: ^8.0.1
+        version: 8.0.3(@emnapi/core@1.9.1)(@emnapi/runtime@1.9.1)(@types/node@24.12.0)(esbuild@0.27.4)(jiti@2.6.1)(terser@5.48.0)(tsx@4.21.0)(yaml@2.9.0)
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@24.12.0)(jiti@2.6.1)(lightningcss@1.32.0)(msw@2.12.14(@types/node@24.12.0)(typescript@5.9.3))(terser@5.48.0)(tsx@4.21.0)(yaml@2.9.0)
+
   packages/common-artifacts:
     devDependencies:
       '@types/node':
@@ -6942,6 +6988,9 @@ packages:
   loose-envify@1.4.0:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
     hasBin: true
+
+  loro-crdt@1.21.4:
+    resolution: {integrity: sha512-Lw8oCTtc7wrXLDwAglXf0d33FjMHUvYkotJgBjGMTMeFv/5iLSHVARJtYYBgy9RkbMlV32LT+MUk8iX0JwO5OQ==}
 
   loupe@3.2.1:
     resolution: {integrity: sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==}
@@ -16631,6 +16680,8 @@ snapshots:
   loose-envify@1.4.0:
     dependencies:
       js-tokens: 4.0.0
+
+  loro-crdt@1.21.4: {}
 
   loupe@3.2.1: {}
 

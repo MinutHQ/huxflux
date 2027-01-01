@@ -43,7 +43,7 @@ These are single runs on one computer with somewhat different content, so the ti
 - **Versions stay the base.** The hub saves one after a pause in editing and when the last person leaves, and names everyone who took part. Each can be restored.
 - **An agent works as before,** with files. The hub compares its new version with the one it is based on, and merges the difference into what is being edited. Nobody has to choose a side.
 - **Undo** takes back only one's own changes.
-- **Without a connection,** editing goes on and is merged later.
+- **Without a connection,** editing goes on and is merged later, as long as the editor stays open.
 - **Cursors and names** are only shown, never saved.
 - **What someone typed is never an instruction** to an agent, like comments.
 
@@ -53,14 +53,26 @@ Live editing becomes an optional feature of [Common Artifacts](./007-common-arti
 
 ## Steps
 
-1. Markdown: shared text, cursors, versions, agents, connection lost and back
-2. HTML: text, pictures, links, colours and spacing, moving and removing blocks
-3. The same with an artifact that lives in another system
-4. Presentations, then designs
-5. 3D: viewing can come at any time. Editing later: for changing the shape, the steps and measurements that made the model have to be saved too
+1. [x] Markdown: shared text, cursors, versions, agents, connection lost and back
+2. [ ] HTML: text, pictures, links, colours and spacing, moving and removing blocks
+3. [ ] The same with an artifact that lives in another system
+4. [ ] Presentations, then designs
+5. [ ] 3D: viewing can come at any time. Editing later: for changing the shape, the steps and measurements that made the model have to be saved too
+
+## What turned out while building Markdown
+
+- **The document is the file itself as one text,** edited with [CodeMirror](https://codemirror.net) (MIT) and shown nearly as it will look. Editors that turn Markdown into blocks, such as those based on ProseMirror, write all of it again when somebody saves, in their own style.
+- **Editors send changes as JSON, and the hub checks each step.** Loro's own format can't be taken from strangers: of 320,000 broken updates, 106 made it panic, and 92 were accepted although the document then lost a part when it was saved. The hub still sends and saves that format, because it wrote it.
+- **The protocol names one person for a version.** Here a version can name everyone who took part. Other systems can't see the rest yet.
+- **Agents can publish up to 200 versions.** Those that people make by editing don't count, or an hour of editing would use them up.
+
+| Limit | |
+|---|---|
+| A version is saved | One minute after the last change, or ten minutes after the first. Five seconds after the last person left |
+| Small steps are kept | Seven days after the last use |
+| Size and people | 2 MB and 50 people |
 
 ## Open
 
-- How often a version is saved, and how long all the small steps in between are kept
-- Limits for the size of a page and the number of people
+- Whether these limits are right
 - Loro's format must be readable for as long as artifacts are. Versions are plain files, so at worst only unfinished edits are lost.

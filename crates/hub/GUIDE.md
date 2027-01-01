@@ -225,6 +225,27 @@ ask "$HUB/v1/files/$HASH" | diff - note.txt
 
 Send a file larger than `max_part` in parts, with `Content-Range: bytes 0-4194303/9000000`. After a lost connection, ask `/v1/uploads` again: `received` says where to go on.
 
+## Edit together
+
+The user can edit a Markdown artifact (`kind` is `markdown`) together with other people and with agents. Put [artifact-editor](../../packages/artifact-editor/README.md) in a web view. It shows the document, merges, and can undo. Your app carries its messages and has the buttons. Try it with the example hub:
+
+```console
+$ pnpm install --filter @huxflux/artifact-editor
+$ pnpm --filter @huxflux/artifact-editor try
+```
+
+It prints an address. Open it in two windows.
+
+| The editor says | Your app |
+|---|---|
+| `connect` | Opens the stream `GET /v1/artifacts/{id}/editing` with the `query` of the message. Passes on each event: `open` as `{"type": "open", "data": …}`, and `news` the same way. When the stream ends or nothing comes for 40 seconds, `{"type": "offline"}`, with the `code` if the hub refused it |
+| `send` | Posts `body` to `/v1/artifacts/{id}/editing/{to}`. Answers with `{"type": "answer", "id": …}`, and the `code` of an error |
+| `state`, `selection` | Shows who is there, whether everything has arrived, and which buttons are on |
+
+- **Don't look into `changes` and `cursor`.** They belong to the editor.
+- **Editing goes on without a connection.** The editor asks for a new one by itself.
+- **The hub saves a version** a minute after the last change, or when the last person leaves.
+
 ## Show errors
 
 ```sh

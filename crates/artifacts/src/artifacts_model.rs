@@ -9,6 +9,8 @@ use crate::commands::give_artifact::GivenTo;
 
 pub(crate) const MAX_FILES: usize = 500;
 pub(crate) const MAX_VERSIONS: u32 = 200;
+/// Together with those that people made by editing.
+pub(crate) const MAX_EDITED: u32 = 5_000;
 pub(crate) const MAX_PER_AGENT: u32 = 200;
 pub(crate) const MAX_COMMENTS: usize = 100;
 const MAX_TITLE: usize = 200;
@@ -69,8 +71,13 @@ pub struct Version {
     pub size: u64,
     /// Missing if no agent of this hub made it.
     pub made_by: Option<AgentId>,
-    /// Who published it elsewhere. Always show both the agent and the person, if both are there.
+    /// Who published it elsewhere, or edited it here. Always show both the agent and the person, if both are there.
     pub by: Option<By>,
+    /// Everyone who edited it here since the version before. Empty if it was published.
+    pub edited_by: Vec<By>,
+    /// Edited from one that agents of this hub may see.
+    #[serde(skip)]
+    pub is_own: bool,
     /// Only its place in the history is left.
     pub deleted: bool,
     /// Only a copy of what its home has. It goes when the user loses access there.
@@ -80,7 +87,7 @@ pub struct Version {
 
 impl Version {
     pub fn is_foreign(&self) -> bool {
-        self.made_by.is_none()
+        self.made_by.is_none() && !self.is_own
     }
 }
 

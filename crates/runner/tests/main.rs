@@ -31,6 +31,7 @@ mod lines;
 mod mentions;
 mod merge;
 mod names;
+mod own_folders;
 mod processes;
 mod published;
 mod remains;

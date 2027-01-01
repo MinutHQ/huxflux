@@ -271,6 +271,8 @@ impl Tool {
         arguments.extend(restricted.arguments);
         let mut environment = trusted;
         environment.extend(surroundings(&home, &temporary, ports.first().copied().unwrap_or_default()));
+        let (name, value) = sandbox_mac::NOTHING_REMEMBERED;
+        environment.insert(name.into(), value.into());
         environment.extend(restricted.environment);
         let program = sandbox_mac::PROGRAM.into();
         // Never set, because there the new one is closed as well.

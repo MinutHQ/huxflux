@@ -13,6 +13,10 @@ use crate::sandbox_places::{Mount, Mounts};
 
 pub(crate) const PROGRAM: &str = "/usr/bin/sandbox-exec";
 
+/// Apple's starters for developer tools remember in one file for all programs where those are. Whoever could change it
+/// would choose what the user starts next, so they do without.
+pub(crate) const NOTHING_REMEMBERED: (&str, &str) = ("xcrun_nocache", "1");
+
 /// Everything else is refused, such as other programs, the Keychain, the clipboard and starting apps.
 const BASE: &str = r#"(version 1)
 (deny default)
@@ -34,7 +38,8 @@ const BASE: &str = r#"(version 1)
   (subpath "/Applications/Xcode.app") (subpath "/private/etc/ssl") (subpath "/private/var/db/timezone")
   (subpath "/private/var/db/dyld") (literal "/private/etc/hosts") (literal "/private/etc/localtime")
   (literal "/private/etc/passwd") (literal "/private/etc/shells") (literal "/private/etc/zshrc")
-  (literal "/private/etc/zprofile") (literal "/private/etc/bashrc") (literal "/private/etc/profile"))
+  (literal "/private/etc/zprofile") (literal "/private/etc/bashrc") (literal "/private/etc/profile")
+  (literal "/Library/Preferences/com.apple.dt.Xcode.plist"))
 (allow file-read* file-write* file-ioctl (subpath "/dev/fd")
   (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random") (literal "/dev/urandom")
   (literal "/dev/tty") (literal "/dev/ptmx") (literal "/dev/dtracehelper") (regex #"^/dev/ttys[0-9]+$"))

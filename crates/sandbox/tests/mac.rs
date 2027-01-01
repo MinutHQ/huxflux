@@ -78,7 +78,9 @@ async fn a_socket_of_the_machine_is_closed_unless_it_is_given() {
     // The path of a socket can't be long.
     let folder = tempfile::Builder::new().tempdir_in("/private/tmp").unwrap();
     let path = folder.path().join("s");
-    let _listener = UnixListener::bind(&path).unwrap();
+    let listener = UnixListener::bind(&path).unwrap();
+    // `nc` stays until the other side leaves.
+    std::thread::spawn(move || listener.incoming().for_each(drop));
     let script = format!("exec 2>&1; nc -U {} < /dev/null && echo reached || echo closed", path.display());
     assert!(machine.run(&script).await.ends_with("closed\n"));
     let mut shell = machine.shell(&script);

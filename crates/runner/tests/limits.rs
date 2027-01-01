@@ -11,7 +11,7 @@ use crate::{
     tools::with_tools,
 };
 use huxflux_agents::NewAgent;
-use huxflux_harness::{Harness, LoginAt, Needs, OwnFolder, SharedLogin};
+use huxflux_harness::{Harness, LoginAt, SharedLogin};
 use huxflux_hux::{INSIDE, run_inside};
 use huxflux_kernel::{AgentId, ProfileId};
 use huxflux_policy::{Caller::User, Scope};
@@ -41,7 +41,7 @@ pub(crate) fn limits(setup: &mut Setup) {
     });
 }
 
-fn harness(setup: &mut Setup, harness: &Harness) {
+pub(crate) fn harness(setup: &mut Setup, harness: &Harness) {
     setup.harnesses.add(&serde_json::to_string(&[harness]).unwrap()).unwrap();
 }
 
@@ -109,9 +109,12 @@ async fn an_agent_can_not_link_a_file_from_outside_into_its_folder() {
     let agent = machine.agent().await;
     fs::write(machine.files.path().join("open"), "open").await.unwrap();
     let_read(&machine, agent, "~/open").await;
-    for (file, why) in [("secret", "no such file"), ("open", "cross-device")] {
+    // On a Mac, files outside can be seen, and the limits refuse the link.
+    let whys = if cfg!(target_os = "macos") { [CLOSED; 2] } else { ["No such file", "cross-device"] };
+    for (file, why) in ["secret", "open"].into_iter().zip(whys) {
         let link = format!("shell ln {} mine 2>&1", machine.files.path().join(file).display());
-        assert!(said(&machine, agent, &link).await.to_lowercase().contains(why), "{link}");
+        let said = said(&machine, agent, &link).await;
+        assert!(said.to_lowercase().contains(&why.to_lowercase()), "{link}: {said}");
     }
     assert!(said(&machine, agent, "shell ls").await.lines().all(|name| name != "mine"));
 }
@@ -227,37 +230,6 @@ async fn a_harness_whose_needs_are_unknown_runs_only_without_limits() {
     let agent = machine.agent().await;
     machine.say(agent, "say x").await;
     assert_eq!(machine.outcome(agent).await.1.as_deref(), Some("limits_unavailable"));
-}
-
-#[tokio::test]
-async fn the_login_is_shared_and_conversations_and_settings_are_not() {
-    let own = OwnFolder {
-        changes: vec!["login.json".into()],
-        private: vec!["history/".into()],
-        protect: vec!["settings.json".into(), "hooks/".into()],
-    };
-    let needs = Needs { folders: [(".fake".to_owned(), own)].into(), hosts: Vec::new() };
-    let machine = limited(|setup| harness(setup, &Harness { needs: Some(needs), ..fake("fake", "") })).await;
-    let home = machine.files.path().join(".fake");
-    fs::create_dir_all(home.join("history")).await.unwrap();
-    for file in ["login.json", "history/old", "other.json"] {
-        fs::write(home.join(file), file).await.unwrap();
-    }
-    let (first, second) = (machine.agent().await, machine.agent().await);
-    let at = home.display();
-    let renew = format!("shell cat {at}/login.json && echo new > {at}/login.json");
-    assert_eq!(said(&machine, first, &renew).await, "login.json[0]");
-    assert_eq!(fs::read_to_string(home.join("login.json")).await.unwrap(), "new\n");
-    assert_eq!(said(&machine, second, &format!("shell cat {at}/login.json")).await, "new\n[0]");
-
-    said(&machine, first, &format!("shell echo mine > {at}/history/mine")).await;
-    assert_eq!(said(&machine, first, &format!("shell ls {at}/history")).await, "mine\n[0]");
-    assert_eq!(said(&machine, second, &format!("shell ls {at}/history")).await, "[0]");
-    for file in ["settings.json", "hooks/x", "other.json", "login.json/../new.json"] {
-        said(&machine, first, &format!("shell echo changed > {at}/{file}")).await;
-        let now = fs::read_to_string(home.join(file.trim_start_matches("login.json/../"))).await;
-        assert_ne!(now.unwrap_or_default(), "changed\n", "{file}");
-    }
 }
 
 #[tokio::test]

@@ -280,9 +280,10 @@ Optional too. Add `data` to your host, a `RecordStore`. Other systems only get i
 
 - **The SDK decides who sees and changes what,** by the rules in the manifest of the current version. Your store only keeps `isPrivate` with each record, so that a later version can't show it.
 - **Each change gets the next position of its artifact, and they have to become visible in this order.** Otherwise someone who follows misses one. So lock the artifact's row first, take the position, and commit. That also makes `onePerPerson`, the key and the most records right.
+- **`listRecordChanges` reads the changes and the newest position in one statement.** Otherwise a change in between is skipped. The same position belongs to all collections of the artifact, so return it also if this one has nothing new.
 - `addRecord` checks in the order of `AddRecordResult`. A person and their agents count as one.
 - A removed record loses its value and its key, and stays as a note until `forgetRemovedRecords`. Then remember the position up to which something is forgotten, and return `null` for anything before it.
-- **`whenRecordsChange` is optional.** Without it, the SDK looks once a second for each request that waits. With it, such as with `LISTEN` in PostgreSQL, it only looks when something has happened. A signal too many does no harm, and a missed one delays the news by at most 50 seconds.
+- **`whenRecordsChange` is optional.** Without it, the SDK asks for `recordPosition` once a second for each artifact that someone waits for, however many do. With it, such as with `LISTEN` in PostgreSQL, it only looks when something has happened. A signal too many does no harm, and a missed one delays the news by at most 50 seconds.
 - A request can stay open for up to 50 seconds. A proxy before your server has to allow that, or set `longestWaitSeconds` of your host to less.
 
 ### What the database needs
@@ -317,6 +318,7 @@ Any database with transactions works. These tables are a suggestion:
 - **For the order of a list, a counter in the database is better than `updated_at`.** It also makes the cursor simple. A JavaScript `Date` has only milliseconds, so rows with almost the same time would be skipped.
 - **Others can read a cursor,** so it must not have IDs of people in it.
 - **`deleteArtifact` keeps** the ID, `created_by`, `deleted_by` and the key, for at least 30 days. Title, manifests and everything else are erased. Comments and saved data go in the same transaction, so keep them in the same database.
+- **Set the value, `key` and `request` of a removed record to `NULL`.** Then the unique index lets its person use the key again.
 - **Save the value of a record as text,** or test it well. PostgreSQL's `jsonb` refuses the character `\u0000`, and changes the order of fields.
 
 ### Testing your host

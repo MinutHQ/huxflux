@@ -10,7 +10,7 @@ import { mayAdd, mayChange, mayRemove, maySee, type Actor, type Verdict } from "
 import type { RecordPlace, RecordRow, RecordStore } from "./record-store.ts"
 import { authorOf, rightsOf } from "./rights.ts"
 import type { Page, PageRequest } from "./store.ts"
-import { Waiting } from "./waiting.ts"
+import { Looks, Waiting } from "./waiting.ts"
 
 export interface RecordPage extends Page<RecordRow> {
   /** Only on the first page: where to go on with `recordChanges`, so that nothing falls in between. */
@@ -56,6 +56,7 @@ function check(verdict: Verdict): void {
 export class Records<Context> {
   readonly #host: ArtifactHost<Context>
   readonly #gate: Gate<Context>
+  readonly #looks = new Looks()
   /** What each version says about its data. A version never changes, so this is right for as long as it's here. */
   readonly #collections = new Map<string, Record<string, Collection>>()
 
@@ -89,7 +90,7 @@ export class Records<Context> {
       for (;;) {
         // Each time, because the access can be taken away meanwhile.
         const { store, ...asked } = await this.#asked(caller, place)
-        const changed = waiting.next(store, place.artifactId)
+        const heard = waiting.hear(store, place.artifactId)
         const news = await store.listRecordChanges(place, { after: since, limit: BATCH })
         if (!news) throw new ArtifactError("gone", "These changes are already forgotten. Load the list again.")
         since = news.after
@@ -101,7 +102,7 @@ export class Records<Context> {
             after: since,
           }
         }
-        if (!news.hasMore) await changed
+        if (!news.hasMore) await waiting.next(heard, this.#looks, store, place.artifactId, since)
       }
     } finally {
       waiting.stop()

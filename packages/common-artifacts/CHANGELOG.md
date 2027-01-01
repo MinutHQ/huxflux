@@ -12,6 +12,8 @@ For those who already build on it. The commit named here is the last one without
 
 After `f80bb8c`:
 
+- The README says what we learned from a store for comments and saved data on PostgreSQL 16, which passes `hostTests`.
+- While many wait for changes of one artifact, the server asks your database once a second for all of them. It was once a second for each. If you have `whenRecordsChange`, nothing changes.
 - New: `longestWaitSeconds` of your host, if requests can't stay open for 50 seconds. Nothing changes without it.
 
 After `95a72ea`:

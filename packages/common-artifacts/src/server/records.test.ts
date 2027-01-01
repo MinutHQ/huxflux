@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { ArtifactError } from "../errors.ts"
 import type { Collection } from "../format/index.ts"
 import { createArtifacts, type Action, type Artifacts, type Caller, type RecordRow } from "./index.ts"
 import { mayAdd, mayChange, mayRemove, maySee } from "./record-rules.ts"
@@ -171,6 +172,33 @@ describe("changes", () => {
 })
 
 describe("waiting for changes", () => {
+  it("asks the database once a second, however many wait", async () => {
+    const { store } = parts.host
+    const all = Array.from({ length: 100 }, () => waitFor(kim, { waitSeconds: 30 }))
+    await vi.advanceTimersByTimeAsync(0)
+    const looks = vi.spyOn(store, "recordPosition")
+    const lists = vi.spyOn(store, "listRecordChanges")
+    const opens = vi.spyOn(store, "getArtifact")
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect([looks.mock.calls.length, lists.mock.calls.length, opens.mock.calls.length]).toEqual([10, 0, 0])
+    await add(ada, "tasks", "new")
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(all.every(({ answer }) => JSON.stringify(answer.news) === `["new"]`)).toBe(true)
+    looks.mockClear()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(looks).not.toHaveBeenCalled()
+  })
+
+  it("notices when the database fails", async () => {
+    const { answer } = waitFor(kim, { waitSeconds: 30 })
+    await vi.advanceTimersByTimeAsync(0)
+    const fails = new ArtifactError("rate_limited", "Too much at once")
+    vi.spyOn(parts.host.store, "recordPosition").mockRejectedValue(fails)
+    vi.spyOn(parts.host.store, "listRecordChanges").mockRejectedValue(fails)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(answer.news).toBe("rate_limited")
+  })
+
   let after: string
   beforeEach(async () => {
     after = (await artifacts.listRecords(ada, at("tasks"))).after ?? ""

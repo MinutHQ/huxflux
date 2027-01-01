@@ -96,8 +96,8 @@ export interface RecordStore<Context = unknown> {
   /** Forgets those that were removed before this. */
   forgetRemovedRecords(removedBefore: Date): Promise<void>
   /**
-   * Optional. Resolves when something may have changed in this artifact, or never. Without it, the SDK looks once a
-   * second while someone waits.
+   * Optional. Resolves when something may have changed in this artifact, or never. Without it, the SDK asks for
+   * `recordPosition` once a second while someone waits, once for each artifact.
    */
   whenRecordsChange?(artifactId: string, signal: AbortSignal): Promise<void>
 }

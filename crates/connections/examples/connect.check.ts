@@ -5,7 +5,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { SendMessageRequest, TaskState } from "@a2a-js/sdk";
 import { ClientFactory, RestTransportFactory } from "@a2a-js/sdk/client";
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from "@modelcontextprotocol/client";
-import type { OAuthClientProvider } from "@modelcontextprotocol/client";
+import type { OAuthClientProvider, StoredOAuthClientInformation, StoredOAuthTokens } from "@modelcontextprotocol/client";
+import type { OAuthClientProvider as OldClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { UnauthorizedError as OldUnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client as OldClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport as OldTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -38,9 +39,17 @@ async function browse(address: URL): Promise<URL> {
   }
 }
 
+interface Kept {
+  client?: StoredOAuthClientInformation;
+  tokens?: StoredOAuthTokens;
+  verifier?: string;
+  state: string;
+  back?: URL;
+}
+
 /** What the SDK wants a program to keep. */
 function provider(document?: string) {
-  const kept: { client?: any; tokens?: any; verifier?: string; state: string; back?: URL } = { state: randomUUID() };
+  const kept: Kept = { state: randomUUID() };
   const keeper: OAuthClientProvider = {
     redirectUrl: redirect,
     clientMetadataUrl: document,
@@ -68,12 +77,13 @@ for (const document of [HUXFLUX_DOCUMENT, undefined]) {
   const first = await connect();
   await assert.rejects(first.done, UnauthorizedError);
   assert.equal(kept.back?.searchParams.get("state"), kept.state);
-  await first.transport.finishAuth(kept.back.searchParams);
-  assert.equal(kept.client.client_id === HUXFLUX_DOCUMENT, document !== undefined);
+  await first.transport.finishAuth(kept.back?.searchParams ?? new URLSearchParams());
+  assert.equal(kept.client?.client_id === HUXFLUX_DOCUMENT, document !== undefined);
   const { client, done } = await connect();
   await done;
   assert.ok((await client.listTools()).tools.some((tool) => tool.name === "start_work"));
   // It renews its access by itself.
+  assert.ok(kept.tokens);
   const before = kept.tokens.refresh_token;
   kept.tokens = { ...kept.tokens, access_token: "ended" };
   const again = await connect();
@@ -84,7 +94,7 @@ for (const document of [HUXFLUX_DOCUMENT, undefined]) {
 }
 
 const old = provider();
-const oldTransport = () => new OldTransport(address, { authProvider: old.keeper as any });
+const oldTransport = () => new OldTransport(address, { authProvider: old.keeper as OldClientProvider });
 const waiting = oldTransport();
 await assert.rejects(new OldClient(about).connect(waiting), OldUnauthorizedError);
 await waiting.finishAuth(old.kept.back?.searchParams.get("code") ?? "");
@@ -94,7 +104,7 @@ assert.ok((await oldClient.listTools()).tools.length > 0);
 await oldClient.close();
 
 // The card of A2A says all that an ordinary library needs.
-const card: any = await (await fetch(new URL("/.well-known/agent-card.json", HUXFLUX_URL))).json();
+const card = await (await fetch(new URL("/.well-known/agent-card.json", HUXFLUX_URL))).json();
 const scheme = card.securitySchemes.connect.oauth2SecurityScheme;
 const scope = Object.keys(scheme.flows.authorizationCode.scopes).join(" ");
 const issuer = new URL(new URL(scheme.oauth2MetadataUrl).origin);

@@ -120,8 +120,8 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
     let content = Some(&entry.content);
     let kind = if agents_entry_store::add_entry(
         tx.connection(),
-        turn.agent,
-        turn.id,
+        Some(tx.now().as_millisecond()),
+        (turn.agent, turn.id),
         entry.id,
         &entry.kind,
         content,

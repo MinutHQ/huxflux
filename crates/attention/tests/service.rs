@@ -36,6 +36,6 @@ async fn clients_hear_when_the_list_changes() {
 
     let second = world.ask(turn, "two").await.to_string();
     assert_eq!(next(&mut events).await, json!({ "added": [second], "removed": [], "count": 2 }));
-    world.run(move |tx| answer_question(tx, User, first, json!("a"))).await;
+    world.run(move |tx| answer_question(tx, User, first, json!({ "content": null }))).await;
     assert_eq!(next(&mut events).await, json!({ "added": [], "removed": [first_key], "count": 1 }));
 }

@@ -46,7 +46,7 @@ async fn a_question_waits_until_it_is_answered() {
     assert_eq!((needs[0].agent, needs[0].task), (Some(ann), None));
     assert_eq!(needs[0].answer_at, Some(format!("/v1/questions/{question}/answer")));
 
-    world.run(move |tx| answer_question(tx, User, question, json!("a"))).await;
+    world.run(move |tx| answer_question(tx, User, question, json!({ "content": null }))).await;
     assert_eq!(world.needs().await, []);
 }
 
@@ -152,6 +152,12 @@ async fn what_the_worker_of_a_task_asks_is_listed_once() {
     world.end(turn, Outcome::Finished).await;
     let text = "Its worker stopped, but hasn't finished the task.";
     assert_eq!(world.listed().await, one(Kind::Stuck, "#1 Paint", text));
+    let address = world.needs().await.remove(0).answer_at;
+    assert_eq!(
+        address,
+        Some(format!("/v1/agents/{ann}/messages")),
+        "the task can't be moved while it is working"
+    );
     world.run(move |tx| close_task(tx, User, id)).await;
     assert_eq!(world.needs().await, []);
 }
@@ -311,7 +317,7 @@ async fn a_dismissed_failure_is_gone_until_the_agent_fails_again() {
     let question = world.ask(first, "Which color?").await;
     let need = world.needs().await.remove(0);
     assert_eq!(need.dismiss_at, None, "a question needs an answer");
-    world.run(move |tx| answer_question(tx, User, question, json!("a"))).await;
+    world.run(move |tx| answer_question(tx, User, question, json!({ "content": null }))).await;
     world.runner.expect::<Value>(ANSWER).await;
     world.end(first, failed("Out of paint")).await;
     let need = world.needs().await.remove(0);

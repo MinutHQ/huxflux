@@ -101,7 +101,8 @@ struct Page {
 
 #[derive(Debug, Deserialize, ToSchema)]
 struct GiveAnswer {
-    /// In the form that the question asks for.
+    /// For a `permission`, `{"choice": …}` with the `optionId` of one of its choices. For a `form`, `{"content": {…}}`
+    /// with its fields, or `{"content": null}` to decline.
     answer: Value,
 }
 

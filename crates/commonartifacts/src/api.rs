@@ -150,6 +150,7 @@ pub struct Missing {
 
 /// Send the file here with `PUT` and these headers, and without the token.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[schema(as = CommonUpload)]
 pub struct Upload {
     pub url: String,
     #[serde(default)]
@@ -191,6 +192,7 @@ pub struct Person {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[schema(as = CommonAgent)]
 pub struct Agent {
     /// Only for agents that the home knows itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -218,6 +220,7 @@ impl fmt::Display for By {
 /// What a comment is about. Everything in an area is a share of the width or height, from 0 to 1.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "type", rename_all = "lowercase")]
+#[schema(as = CommonPlace)]
 pub enum Place {
     /// Words in the artifact.
     Quote {
@@ -250,6 +253,7 @@ pub struct CommentInfo {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
+#[schema(as = CommonNewComment)]
 pub struct NewComment {
     pub version: String,
     pub text: String,

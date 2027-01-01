@@ -7,7 +7,7 @@ use axum::{
 use huxflux_files::{Files, ZipEntry, attachment};
 use huxflux_kernel::{ArtifactId, Error, Result};
 use huxflux_policy::Caller;
-use huxflux_web::{Failed, Id, Query, Web};
+use huxflux_web::{Binary, Failed, Id, Query, Web};
 use serde::Deserialize;
 
 use crate::artifacts_queries::{find, manifest_for};
@@ -26,7 +26,7 @@ pub(crate) struct Exported {
 /// Several files are a `.zip`. **A page opened from there isn't isolated:** tell the user that it can use the network.
 #[utoipa::path(get, path = "/v1/artifacts/{id}/export", tag = "artifacts",
     params(("id" = ArtifactId, Path), Exported),
-    responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream")))]
+    responses((status = 200, body = Binary, content_type = "application/octet-stream")))]
 pub(crate) async fn export(
     State(web): State<Web>,
     Extension(caller): Extension<Caller>,

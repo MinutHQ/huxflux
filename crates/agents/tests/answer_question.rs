@@ -72,3 +72,39 @@ async fn an_answer_stays_when_the_agent_takes_the_question_back_too_late() {
     assert_eq!(answer(&hub, question, "a").await, Ok(()), "still the same answer");
     assert_eq!(activity(&hub, agent).await, Activity::Working);
 }
+
+/// The machine would only refuse it later, when the user has gone and the agent still waits.
+#[tokio::test]
+async fn an_answer_has_to_fit_the_question() {
+    let hub = hub();
+    let (agent, mut runner, turn) = working_agent(&hub).await;
+    let choices = json!([{ "optionId": "yes", "name": "Allow", "kind": "allow_once" }]);
+    let permission = json!({ "kind": "permission", "choices": choices });
+    let form = json!({ "kind": "form", "message": "Which color?" });
+    for (content, wrong, right) in [
+        (
+            permission,
+            [json!("yes"), json!({ "choice": "no" }), json!({ "content": {} })],
+            json!({ "choice": "yes" }),
+        ),
+        (
+            form.clone(),
+            [json!("red"), json!({}), json!({ "content": "red" })],
+            json!({ "content": { "color": "red" } }),
+        ),
+        (form, [json!(null), json!([]), json!({ "choice": "yes" })], json!({ "content": null })),
+    ] {
+        let question = RequestId::generate();
+        runner.say(TURN_ASKED, &TurnAsked { turn, question, content }).await;
+        let give = |answer| hub.write(move |tx| answer_question(tx, Caller::User, question, answer));
+        for wrong in wrong {
+            assert_eq!(
+                give(wrong.clone()).await.map_err(|error| error.code()),
+                Err("invalid_answer"),
+                "{wrong}"
+            );
+            assert_eq!(activity(&hub, agent).await, Activity::WaitingForUser);
+        }
+        give(right).await.unwrap();
+    }
+}

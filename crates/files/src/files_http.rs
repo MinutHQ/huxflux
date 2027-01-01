@@ -13,7 +13,7 @@ use axum::{
 use huxflux_access::{authenticate_client, bearer};
 use huxflux_kernel::{Error, ErrorKind, FileHash, Result};
 use huxflux_machines::authenticate;
-use huxflux_web::{Body, Failed, Id, Query, Web};
+use huxflux_web::{Binary, Body, Failed, Id, Query, Web};
 use serde::{Deserialize, Serialize};
 use tower_http::services::ServeFile;
 use utoipa::ToSchema;
@@ -110,7 +110,7 @@ async fn start(
 /// Put its place in `Content-Range`, such as `bytes 0-99/250`. Leave that out to send the whole file.
 #[utoipa::path(put, path = "/v1/uploads/{hash}", tag = "files",
     params(("hash" = FileHash, Path), ("content-range" = Option<String>, Header)),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
+    request_body(content = Binary, content_type = "application/octet-stream"),
     responses((status = 200, body = Upload)))]
 async fn send_part(
     State(web): State<Web>,
@@ -136,7 +136,7 @@ async fn send_part(
 
 /// Download a file, or a part of it with `Range`.
 #[utoipa::path(get, path = "/v1/files/{hash}", tag = "files", params(("hash" = FileHash, Path), Download),
-    responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream"),
+    responses((status = 200, body = Binary, content_type = "application/octet-stream"),
         (status = 206, description = "The part that `Range` asked for")))]
 async fn download(
     State(web): State<Web>,

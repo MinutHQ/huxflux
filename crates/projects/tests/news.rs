@@ -1,12 +1,17 @@
-use crate::support::{Team, User, caller, merged, react, run, say};
+use std::time::Duration;
+
+use crate::support::{Team, User, caller, merged, new_project, react, run, say, worker};
 use huxflux_agents::{USAGE_LIMIT, cancel_message, mark_read, mark_unread, reading, waiting_messages};
 use huxflux_kernel::{CommandId, RequestId, Service};
-use huxflux_projects::{Attention, ProjectChange, ProjectsService, change_project, projects};
+use huxflux_projects::{
+    Attention, ProjectChange, ProjectLeader, ProjectsService, change_project, create_project, projects,
+};
 use huxflux_protocol::{
     Failure, GatesDone, Outcome, TURN_ASKED, TURN_TOKENS, TokenUse, TurnAsked, TurnTokens,
 };
 use huxflux_tasks::{block_task, close_task};
 use serde_json::json;
+use tokio::time::{sleep, timeout};
 use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
@@ -243,6 +248,26 @@ async fn waiting_news_is_told_when_the_others_wait_for_the_user() {
     assert!(told.message.text.contains("#1 \"1\" is done"), "{}", told.message.text);
     stop.cancel();
     running.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn a_leader_hears_of_its_project_at_once() {
+    let team = Team::new(Some(1)).await;
+    let leader = worker(&team.hub, team.machine, None).await;
+    let stop = CancellationToken::new();
+    let service = tokio::spawn(Box::new(ProjectsService { store: team.hub.store.clone() }).run(stop.clone()));
+    // By then it has looked at everything once, and only waits for events.
+    sleep(Duration::from_millis(50)).await;
+    let new = new_project(ProjectLeader::Agent { agent: leader }, Some(1));
+    run(&team.hub, move |tx| create_project(tx, User, new)).await.unwrap();
+    let told = async {
+        while team.hub.read(move |connection| waiting_messages(connection, leader)).await.is_empty() {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    timeout(Duration::from_secs(5), told).await.expect("nothing else has to happen first");
+    stop.cancel();
+    service.await.unwrap().unwrap();
 }
 
 /// The first task is merged, which can wait. The second one's gates are about to end.

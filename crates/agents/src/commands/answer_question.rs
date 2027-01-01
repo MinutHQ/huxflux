@@ -28,7 +28,7 @@ pub fn answer_question(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: V
     match question.answer {
         Some(given) if given == answer => return Ok(()),
         Some(_) => return Err(Error::conflict("already_answered", "This question has another answer.")),
-        None => {}
+        None => check_form(&question.content, &answer)?,
     }
     agents_store::save_answer(tx.connection(), id, &answer)?;
     let give = GiveAnswer { turn: turn.id, question: id, answer };
@@ -41,4 +41,27 @@ pub fn answer_question(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: V
     })?;
     let more_open = !agents_store::open_questions(tx.connection(), turn.id)?.is_empty();
     change_turn(tx, &turn, Change::Answered { more_open }, None)
+}
+
+/// The machine refuses any other answer too, but then the question is closed and the agent waits forever.
+fn check_form(content: &Value, answer: &Value) -> Result<()> {
+    let wrong = |text: &str| Err(Error::invalid("invalid_answer", text));
+    match content.get("kind").and_then(Value::as_str) {
+        Some("permission") => {
+            let chosen = answer.get("choice").filter(|choice| choice.is_string());
+            let choices = content.get("choices").and_then(Value::as_array);
+            let is_one = choices.into_iter().flatten().any(|one| one.get("optionId") == chosen);
+            if chosen.is_some() && is_one {
+                return Ok(());
+            }
+            wrong("Answer with the `optionId` of one of the choices, as `{\"choice\": \"…\"}`.")
+        }
+        Some("form") => match answer.get("content") {
+            Some(Value::Object(_) | Value::Null) => Ok(()),
+            _ => {
+                wrong("Answer with the fields of the form, as `{\"content\": {…}}`, or with null to decline.")
+            }
+        },
+        _ => Ok(()),
+    }
 }

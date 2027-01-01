@@ -87,6 +87,7 @@ struct Order {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = NewTaskComment)]
 struct NewComment {
     text: String,
 }

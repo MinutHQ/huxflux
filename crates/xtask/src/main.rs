@@ -2,6 +2,7 @@
 
 #![expect(clippy::disallowed_methods, reason = "a short script has no worker threads to block")]
 
+mod described;
 mod layers;
 mod sources;
 mod tested;
@@ -14,6 +15,7 @@ fn main() -> anyhow::Result<ExitCode> {
     let mut problems = layers::check(&layers::read_workspace(&root)?);
     problems.extend(sources::check(&root)?);
     problems.extend(tested::check(&root)?);
+    problems.extend(described::check(&root)?);
     if problems.is_empty() {
         println!("Structure checks passed.");
         return Ok(ExitCode::SUCCESS);

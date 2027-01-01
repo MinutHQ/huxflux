@@ -60,7 +60,14 @@ pub(crate) fn copy_conversation(
         let id = if is_message { messages.get(&entry.id).copied() } else { Some(EntryId::generate()) };
         let Some(id) = id else { continue };
         let content = (!is_message).then_some(&entry.content);
-        agents_entry_store::add_entry(tx.connection(), to.id, *turn, id, &entry.kind, content)?;
+        agents_entry_store::add_entry(
+            tx.connection(),
+            entry.at_ms,
+            (to.id, *turn),
+            id,
+            &entry.kind,
+            content,
+        )?;
         for hash in shown_files(&entry.content).into_iter().filter(|_| !is_message) {
             keep(tx, hash, &[], id)?;
         }
@@ -69,7 +76,14 @@ pub(crate) fn copy_conversation(
         let content = json!({ "from": from.id, "folder": folder, "files": files });
         // In the first turn, so that it stays when the user goes back in the copy.
         let id = EntryId::generate();
-        agents_entry_store::add_entry(tx.connection(), to.id, *first, id, COPIED, Some(&content))?;
+        agents_entry_store::add_entry(
+            tx.connection(),
+            Some(tx.now().as_millisecond()),
+            (to.id, *first),
+            id,
+            COPIED,
+            Some(&content),
+        )?;
     }
     copy_harnesses(tx, from.id, to.id)
 }

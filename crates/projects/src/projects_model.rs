@@ -56,7 +56,7 @@ impl ProjectState {
     }
 }
 
-/// Why the user should look at a project.
+/// Work that a leader plans and gives to its workers.
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
 pub struct Project {
     pub id: ProjectId,
@@ -139,6 +139,7 @@ pub struct ProjectMerge {
 
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 pub struct NewProject {
+    #[schema(max_length = 100)]
     pub name: String,
     pub goal: String,
     /// Such as its ticket. Without one, the first link to a ticket in the goal counts. Empty for none.
@@ -185,6 +186,7 @@ pub struct NewLeader {
 /// What is missing stays as it is.
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 pub struct ProjectChange {
+    #[schema(max_length = 100)]
     pub name: Option<String>,
     pub goal: Option<String>,
     /// Empty to remove it.

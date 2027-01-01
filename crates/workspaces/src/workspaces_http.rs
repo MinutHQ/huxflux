@@ -207,7 +207,7 @@ async fn unsaved(
 }
 
 /// Delete a copy of unfinished work from the hub. Otherwise it goes at its `expires_at_ms`.
-#[utoipa::path(delete, path = "/v1/saved_work/{id}", tag = "workspaces",
+#[utoipa::path(delete, path = "/v1/saved-work/{id}", tag = "workspaces",
     params(("id" = i64, Path)), responses((status = 204)))]
 async fn delete_saved(
     State(web): State<Web>,

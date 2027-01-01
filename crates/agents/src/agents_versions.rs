@@ -19,6 +19,7 @@ pub struct Point {
 
 /// The conversation as it was before the user went to another moment of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = EarlierConversation)]
 pub struct Version {
     pub id: VersionId,
     /// How many times the agent worked in it.

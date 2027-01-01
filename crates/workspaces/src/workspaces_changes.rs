@@ -25,6 +25,7 @@ pub struct ChangedFiles {
 
 /// How far the list can be trusted.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = ChangesReading)]
 pub struct Reading {
     /// When the list last changed or was read in full. Missing if that never happened.
     pub read_at_ms: Option<i64>,

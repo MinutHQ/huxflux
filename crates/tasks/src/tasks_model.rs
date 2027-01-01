@@ -113,6 +113,7 @@ pub(crate) struct TaskRecord {
 
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 pub struct NewTask {
+    #[schema(max_length = 100)]
     pub title: String,
     /// Everything the worker needs to know. It gets the title and this as its first message.
     #[serde(default)]
@@ -137,6 +138,7 @@ pub struct NewTask {
 /// What is missing stays as it is.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct TaskChange {
+    #[schema(max_length = 100)]
     pub title: Option<String>,
     pub text: Option<String>,
     /// Empty to remove it.
@@ -214,6 +216,7 @@ pub struct Task {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = TaskComment)]
 pub struct Comment {
     pub id: CommentId,
     /// `user`, `hub` or an agent. After `earlier:`, it is a name in the earlier version, and after `issue:`,

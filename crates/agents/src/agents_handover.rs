@@ -176,6 +176,7 @@ mod tests {
             seq: 0,
             id: EntryId::generate(),
             turn: TurnId::generate(),
+            at_ms: None,
             kind: (*kind).into(),
             content: content.clone(),
         };

@@ -265,7 +265,17 @@ fn describe(
     (role, project): (Role, Option<ProjectId>),
     asked: Option<u64>,
 ) -> Agent {
-    let Listed { record, turn, usage_limit, is_moving, waiting_messages, tokens, naming, marks } = listed;
+    let Listed {
+        record,
+        turn,
+        usage_limit,
+        is_moving,
+        waiting_messages,
+        tokens,
+        naming,
+        marks,
+        active_at_ms,
+    } = listed;
     let connected = connected.contains(&record.machine);
     Agent {
         activity: activity(turn, usage_limit.as_ref(), is_moving, connected),
@@ -285,5 +295,6 @@ fn describe(
         started_by: record.started_by,
         connection: record.connection,
         chosen_because: record.chosen_because,
+        active_at_ms,
     }
 }

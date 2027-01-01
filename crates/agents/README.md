@@ -55,6 +55,8 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - `Activity` is worked out from the active turn and the machine's connection. It is never saved, so it can't be out of date.
 - When a turn ends, for whatever reason, the next message in the queue starts a new one in the same transaction.
 - A message is delivered once the machine confirms it. Until then, it is waiting.
+- **The three `entry.…` events are enough to keep a transcript up to date,** messages included. Only after `agent.moved` and `agent.version_changed` it has to be loaded again.
+- **An answer has to fit the question,** or it is refused and the question stays open. Otherwise the agent would wait forever for one that its machine didn't understand.
 - If a turn ends before the agent received the message that started it, that message is `failed`, or `cancelled` if the user stopped the turn. It is not tried again, or a broken start would repeat forever. Other messages return to the queue.
 - Settings are named and listed by the harness. No name or value is known here. A choice applies from the next turn that is sent, and the turn fails if the harness doesn't accept it.
 - The list of settings comes from the running program. Before an agent's first turn, `settings` shows the list of another agent with the same harness and machine and says so.

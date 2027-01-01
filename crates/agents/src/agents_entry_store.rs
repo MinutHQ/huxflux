@@ -48,14 +48,14 @@ pub(crate) fn add_text(connection: &Connection, turn: TurnId, id: EntryId, text:
 /// False if the ID was used before. Call it before the event that announces the entry.
 pub(crate) fn add_entry(
     connection: &Connection,
-    agent: AgentId,
-    turn: TurnId,
+    at_ms: Option<i64>,
+    (agent, turn): (AgentId, TurnId),
     id: EntryId,
     kind: &str,
     content: Option<&Value>,
 ) -> Result<bool> {
-    let sql =
-        "INSERT INTO agents_entries (id, agent, turn, kind, content, seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+    let sql = "INSERT INTO agents_entries (id, agent, turn, kind, content, seq, at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                ON CONFLICT DO NOTHING";
     let content = content.map(Value::to_string);
     let added = connection.prepare_cached(sql)?.execute(params![
@@ -64,13 +64,15 @@ pub(crate) fn add_entry(
         turn.to_string(),
         kind,
         content,
-        next_seq(connection)?
+        next_seq(connection)?,
+        at_ms,
     ])?;
     Ok(added > 0)
 }
 
 /// Text that came in pieces is joined, and a message has what was sent.
-const ENTRY: &str = "SELECT e.position, e.seq, e.id, e.turn, e.kind,
+const ENTRY: &str =
+    "SELECT e.position, e.seq, e.id, e.turn, e.kind, coalesce(e.at_ms, m.sent_at_ms) AS at_ms,
     coalesce(
         (SELECT json_set(e.content, '$.text',
             json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))
@@ -81,6 +83,10 @@ const ENTRY: &str = "SELECT e.position, e.seq, e.id, e.turn, e.kind,
             'command', json(iif(m.is_command, 'true', 'false')))
     ) AS content
     FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id";
+
+pub(crate) fn entry(connection: &Connection, id: EntryId) -> Result<Option<Entry>> {
+    one(connection, &format!("{ENTRY} WHERE e.id = ?1"), [id.to_string()], entry_row)
+}
 
 /// What isn't in a version that the user left.
 const VISIBLE: &str =

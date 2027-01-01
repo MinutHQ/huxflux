@@ -51,8 +51,8 @@ pub(crate) fn matters(event: &Event) -> bool {
         "message.changed" => state != "waiting",
         "message.sent" => event.actor.as_deref() == Some("user"),
         "workspace.merge_changed" => state != "merging",
-        // It may be open again, with news that has waited.
-        "approval.answered" | "project.changed" => true,
+        // It may be open again, with news that has waited. A new one has the goal for its leader.
+        "approval.answered" | "project.created" | "project.changed" => true,
         _ => false,
     }
 }
@@ -310,6 +310,7 @@ mod tests {
             ("turn.changed", json!({ "state": "working" }), false),
             ("turn.changed", json!({ "state": "failed" }), true),
             ("message.sent", json!({}), false),
+            ("project.created", json!({}), true),
             ("task.changed", json!({ "project": project, "changed": ["title"] }), false),
             ("task.changed", json!({ "project": project, "changed": ["stage"] }), true),
             ("task.changed", json!({ "project": null, "changed": ["stage"] }), false),

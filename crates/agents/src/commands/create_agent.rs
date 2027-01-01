@@ -141,7 +141,7 @@ pub(crate) fn add(
     project: Option<ProjectId>,
     copy_of: Option<AgentId>,
 ) -> Result<()> {
-    agents_store::add_agent(tx.connection(), agent)?;
+    agents_store::add_agent(tx.connection(), tx.now().as_millisecond(), agent)?;
     let AgentRecord { name, name_source, started_by, connection, .. } = agent;
     tx.publish(NewEvent {
         topic: format!("agent:{}", agent.id),

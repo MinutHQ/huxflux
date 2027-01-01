@@ -7,7 +7,7 @@ use huxflux_kernel::{Error, PreviewId, Result};
 use huxflux_machines::Live;
 use huxflux_policy::Caller;
 use huxflux_store::NewEvent;
-use huxflux_web::{Body, Failed, Id, Sender, Web};
+use huxflux_web::{Binary, Body, Failed, Id, Sender, Web};
 use huxflux_workbench::Place;
 use serde_json::json;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -86,8 +86,8 @@ async fn link(
 /// Carry one connection of a browser to a preview on the caller's own device. The content is what the browser sends, and
 /// the answer is what it gets. Both go on at once, so this needs HTTP/2.
 #[utoipa::path(post, path = "/v1/previews/{id}/connections", tag = "previews", params(("id" = PreviewId, Path)),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream"),
-    responses((status = 200, body = Vec<u8>, content_type = "application/octet-stream")))]
+    request_body(content = Binary, content_type = "application/octet-stream"),
+    responses((status = 200, body = Binary, content_type = "application/octet-stream")))]
 async fn connect(
     State(web): State<Web>,
     Extension(previews): Extension<Previews>,

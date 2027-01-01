@@ -60,6 +60,7 @@ pub struct Artifact {
 
 /// A saved set of files, which never changes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = ArtifactVersion)]
 pub struct Version {
     pub number: u32,
     /// The SHA-256 of its manifest.
@@ -96,6 +97,7 @@ pub struct ArtifactDetails {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, ToSchema)]
+#[schema(as = ArtifactComment)]
 pub struct Comment {
     pub id: CommentId,
     pub version: u32,
@@ -113,6 +115,7 @@ pub struct Comment {
 /// What a comment is about.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+#[schema(as = ArtifactPlace)]
 pub enum Place {
     /// Words in the artifact.
     Quote { text: String },
@@ -121,6 +124,7 @@ pub enum Place {
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, ToSchema)]
+#[schema(as = NewArtifactComment)]
 pub struct NewComment {
     pub version: u32,
     pub place: Option<Place>,

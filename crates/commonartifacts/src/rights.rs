@@ -21,7 +21,7 @@ impl Right {
 /// One that a newer server invented is left out when it is read, because nobody here can know what it allows.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(transparent)]
-#[schema(value_type = Vec<Right>)]
+#[schema(as = CommonRights, value_type = Vec<Right>)]
 pub struct Rights(BTreeSet<Right>);
 
 impl Rights {
@@ -120,6 +120,7 @@ impl Audience {
 /// Who can do what with an artifact, as its home says it to one person.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
+#[schema(as = CommonAccess)]
 pub struct Access {
     pub can: Rights,
     /// What this person's agents may do. Without it, nothing.

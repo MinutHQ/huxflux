@@ -120,6 +120,7 @@ async fn get_version(
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = WantedVersion)]
 struct Wanted {
     /// The newest one if it is missing.
     version: Option<u32>,

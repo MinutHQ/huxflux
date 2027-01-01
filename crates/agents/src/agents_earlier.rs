@@ -68,6 +68,7 @@ pub(crate) fn save_turns(tx: &Tx<'_>, agent: &AgentRecord, turns: &[EarlierTurn]
         let (turn, id) = (TurnId::generate(), EntryId::generate());
         agents_earlier_store::add_turn(tx.connection(), turn, agent, id)?;
         save_message(tx, agent.id, turn, id, message)?;
+        let at_ms = Some(message.sent_at_ms);
         for one in happened {
             let id = EntryId::generate();
             let (kind, content) = match one {
@@ -85,7 +86,14 @@ pub(crate) fn save_turns(tx: &Tx<'_>, agent: &AgentRecord, turns: &[EarlierTurn]
                     ("tool_call", content)
                 }
             };
-            agents_entry_store::add_entry(tx.connection(), agent.id, turn, id, kind, Some(&content))?;
+            agents_entry_store::add_entry(
+                tx.connection(),
+                at_ms,
+                (agent.id, turn),
+                id,
+                kind,
+                Some(&content),
+            )?;
         }
     }
     Ok(())
@@ -99,7 +107,15 @@ fn save_message(
     message: &EarlierMessage,
 ) -> Result<()> {
     agents_earlier_store::add_message(tx.connection(), agent, turn, id, message)?;
-    agents_entry_store::add_entry(tx.connection(), agent, turn, id, "message", None).map(drop)
+    agents_entry_store::add_entry(
+        tx.connection(),
+        Some(message.sent_at_ms),
+        (agent, turn),
+        id,
+        "message",
+        None,
+    )
+    .map(drop)
 }
 
 /// Tells the agent that it is somewhere else now.
@@ -115,5 +131,13 @@ pub(crate) fn say_gone(tx: &Tx<'_>, agent: AgentId, folder: Option<&str>, has_fi
 fn say(tx: &Tx<'_>, agent: AgentId, content: &Value) -> Result<()> {
     let Some(turn) = agents_earlier_store::last_turn(tx.connection(), agent)? else { return Ok(()) };
     let id = EntryId::generate();
-    agents_entry_store::add_entry(tx.connection(), agent, turn, id, COPIED, Some(content)).map(drop)
+    agents_entry_store::add_entry(
+        tx.connection(),
+        Some(tx.now().as_millisecond()),
+        (agent, turn),
+        id,
+        COPIED,
+        Some(content),
+    )
+    .map(drop)
 }

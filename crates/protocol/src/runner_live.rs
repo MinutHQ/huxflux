@@ -75,6 +75,7 @@ pub struct FolderEntry {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = FolderEntryKind)]
 pub enum EntryKind {
     Folder,
     File,
@@ -92,6 +93,7 @@ pub struct FileContent {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[schema(as = ShownFile)]
 pub enum Shown {
     Text {
         text: String,

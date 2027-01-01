@@ -136,7 +136,7 @@ fn work(connection: &Connection) -> Result<Vec<Need>> {
             }
             Some(Attention::Review) => (Kind::Review, "The work waits for your review.".into(), "/review"),
             Some(Attention::WorkerStopped) => {
-                (Kind::Stuck, "Its worker stopped, but hasn't finished the task.".into(), "/state")
+                (Kind::Stuck, "Its worker stopped, but hasn't finished the task.".into(), "")
             }
             Some(Attention::WorkerGone) => (Kind::Stuck, "Its worker was removed.".into(), "/assign"),
             Some(Attention::NeverReady) => (Kind::Stuck, "It waits for a task that was closed.".into(), ""),
@@ -150,10 +150,15 @@ fn work(connection: &Connection) -> Result<Vec<Need>> {
         let round = task.check.map_or(0, |check| check.round);
         let key = format!("{}:{}:{round}", task.id, kind.as_str());
         needs.push(Need {
-            agent: task.worker.map(|worker| worker.agent),
+            agent: task.worker.as_ref().map(|worker| worker.agent),
             task: Some(task.id),
             project: task.project,
-            answer_at: Some(format!("/v1/tasks/{}{answer_at}", task.id)),
+            answer_at: Some(match (task.needs_attention, task.worker) {
+                (Some(Attention::WorkerStopped), Some(worker)) => {
+                    format!("/v1/agents/{}/messages", worker.agent)
+                }
+                _ => format!("/v1/tasks/{}{answer_at}", task.id),
+            }),
             ..Need::new(kind, key, format!("#{} {}", task.number, task.title), text)
         });
     }

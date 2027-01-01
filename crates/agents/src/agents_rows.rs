@@ -121,6 +121,7 @@ pub(crate) fn entry_row(row: &Row<'_>) -> rusqlite::Result<Entry> {
         seq: row.get("seq")?,
         id: id(row, "id")?,
         turn: id(row, "turn")?,
+        at_ms: row.get("at_ms")?,
         kind: row.get("kind")?,
         content: json(row, "content")?.unwrap_or_default(),
     })

@@ -6,7 +6,6 @@ use huxflux_kernel::{Result, Service};
 use huxflux_store::Store;
 use huxflux_web::forget_replies;
 use huxflux_workspaces::forget_old_work;
-use jiff::Timestamp;
 use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
 
@@ -35,7 +34,7 @@ impl Service for Upkeep {
                 () = stop.cancelled() => return Ok(()),
                 _ = hourly.tick() => {
                     // The next hour can do it instead, so this must not end the hub.
-                    if let Err(error) = self.clean(Timestamp::now().as_millisecond()).await {
+                    if let Err(error) = self.clean(self.store.clock.now().as_millisecond()).await {
                         tracing::error!("removing old data failed: {error}");
                     }
                 }
@@ -89,7 +88,7 @@ mod tests {
         store.write(save).await.unwrap();
         let upkeep = Upkeep { store: store.clone(), files };
         for (days, left) in [(0, 2), (6, 1), (8, 0)] {
-            upkeep.clean(Timestamp::now().as_millisecond() + days * 24 * HOUR_MS).await.unwrap();
+            upkeep.clean(store.clock.now().as_millisecond() + days * 24 * HOUR_MS).await.unwrap();
             let count = "SELECT (SELECT count(*) FROM events) + (SELECT count(*) FROM files)";
             let found = store.read(|c| Ok(c.query_row(count, [], |row| row.get::<_, u32>(0))?)).await;
             assert_eq!(found.unwrap(), left, "after {days} days");

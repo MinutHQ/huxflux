@@ -227,4 +227,9 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         version: 19,
         sql: include_str!("../migrations/0019_secrets.sql"),
     },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 20,
+        sql: include_str!("../migrations/0020_times.sql"),
+    },
 ];

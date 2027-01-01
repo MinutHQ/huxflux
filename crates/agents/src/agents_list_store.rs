@@ -25,6 +25,7 @@ pub(crate) struct Listed {
     pub(crate) naming: NamingUse,
     /// Without requests for permission, which the policy has.
     pub(crate) marks: Marks,
+    pub(crate) active_at_ms: Option<i64>,
 }
 
 fn select() -> String {
@@ -38,6 +39,10 @@ fn select() -> String {
          (SELECT count(*) FROM agents_name_requests WHERE agent = a.id) AS requests,
          (SELECT coalesce(sum(tokens), 0) FROM agents_name_requests WHERE agent = a.id) AS naming_tokens,
          (SELECT failure FROM agents_name_requests WHERE agent = a.id ORDER BY position DESC LIMIT 1) AS failure,
+         max(coalesce(a.created_at_ms, 0),
+             coalesce((SELECT at_ms FROM agents_entries WHERE agent = a.id ORDER BY position DESC LIMIT 1), 0),
+             coalesce((SELECT ended_at_ms FROM agents_turns WHERE agent = a.id ORDER BY id DESC LIMIT 1), 0))
+             AS active_at_ms,
          l.turn, l.resets_at_ms, l.waiting, (SELECT harness FROM agents_turns WHERE id = l.turn) AS limited
          FROM agents a JOIN agents_harnesses h ON h.agent = a.id AND h.harness = a.harness
          LEFT JOIN agents_usage_limits l ON l.agent = a.id"
@@ -73,6 +78,7 @@ fn row(row: &Row<'_>) -> rusqlite::Result<Listed> {
             failure: parsed(row, "failure")?,
         },
         marks: marks_row(row)?,
+        active_at_ms: row.get::<_, Option<i64>>("active_at_ms")?.filter(|at| *at > 0),
     })
 }
 

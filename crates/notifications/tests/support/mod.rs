@@ -151,7 +151,8 @@ impl World {
     }
 
     pub(crate) async fn answer(&self, question: RequestId) {
-        self.run(move |tx| huxflux_agents::answer_question(tx, User, question, json!("a"))).await;
+        self.run(move |tx| huxflux_agents::answer_question(tx, User, question, json!({ "content": null })))
+            .await;
     }
 
     pub(crate) async fn workspace(&self, id: AgentId) -> WorkspaceId {

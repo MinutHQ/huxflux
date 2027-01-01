@@ -15,6 +15,7 @@ pub enum Form {
 /// Who draws it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = ShownBy)]
 pub enum Shown {
     /// The client itself, from the files. It never treats anything in them as code.
     ByClient,

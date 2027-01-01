@@ -77,6 +77,7 @@ pub struct LeftOut {
 
 /// What an import would do now. Nothing has changed yet.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = ImportPreview)]
 pub struct Preview {
     pub new: Counts,
     /// What an earlier import made. It is left as it is now.

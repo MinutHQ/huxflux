@@ -100,11 +100,15 @@ pub struct Agent {
     /// What it used so far, as far as the harness says.
     pub tokens: Tokens,
     pub reading: Reading,
+    /// When something last happened in the chat, or else when it was made. Sort lists by this. Missing for a chat that
+    /// was quiet since an earlier version of the hub.
+    pub active_at_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, Deserialize, ToSchema)]
 pub struct NewAgent {
     /// Without one, it is named after its message, and gets a better name as the work goes on.
+    #[schema(max_length = 100)]
     pub name: Option<String>,
     /// The first message. Without a name, there must be one.
     pub message: Option<NewMessage>,
@@ -251,6 +255,8 @@ pub struct LastTurn {
 pub struct Question {
     pub id: RequestId,
     pub turn: TurnId,
+    /// Its `kind` says what the user sees. A `permission` has a `tool_call` and `choices`, each with an `optionId`, a
+    /// `name` and a `kind` such as `allow_once`. A `form` has a `message` and a JSON Schema for its fields, `schema`.
     pub content: Value,
     pub answer: Option<Value>,
 }
@@ -264,6 +270,8 @@ pub struct Entry {
     pub seq: u64,
     pub id: EntryId,
     pub turn: TurnId,
+    /// When it began. Missing for what an earlier version of the hub saved.
+    pub at_ms: Option<i64>,
     /// `message` for a message to the agent, or `copied` where the conversation of another agent ends, or one from
     /// an earlier version, which has no `from`. Other kinds come from the harness.
     pub kind: String,

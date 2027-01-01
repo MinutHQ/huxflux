@@ -41,4 +41,5 @@ mod setup;
 mod stop_agent;
 mod support;
 mod tell_agent;
+mod times;
 mod upgrade;

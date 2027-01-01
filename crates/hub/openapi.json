@@ -1260,7 +1260,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Snapshot_Vec_Version"
+                  "$ref": "#/components/schemas/Snapshot_Vec_EarlierConversation"
                 }
               }
             }
@@ -1833,7 +1833,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Wanted"
+                "$ref": "#/components/schemas/WantedArtifact"
               }
             }
           },
@@ -2170,7 +2170,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewComment"
+                "$ref": "#/components/schemas/NewArtifactComment"
               }
             }
           },
@@ -2313,12 +2313,7 @@
             "content": {
               "application/octet-stream": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "$ref": "#/components/schemas/Binary"
                 }
               }
             }
@@ -2519,7 +2514,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewComment"
+                "$ref": "#/components/schemas/CommonNewComment"
               }
             }
           },
@@ -2804,7 +2799,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Wanted"
+                "$ref": "#/components/schemas/WantedVersion"
               }
             }
           },
@@ -3612,12 +3607,7 @@
             "content": {
               "application/octet-stream": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "$ref": "#/components/schemas/Binary"
                 }
               }
             }
@@ -3838,7 +3828,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Preview"
+                  "$ref": "#/components/schemas/ImportPreview"
                 }
               }
             }
@@ -4799,12 +4789,7 @@
           "content": {
             "application/octet-stream": {
               "schema": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 0
-                }
+                "$ref": "#/components/schemas/Binary"
               }
             }
           },
@@ -4815,12 +4800,7 @@
             "content": {
               "application/octet-stream": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0
-                  }
+                  "$ref": "#/components/schemas/Binary"
                 }
               }
             }
@@ -6753,7 +6733,7 @@
         }
       }
     },
-    "/v1/saved_work/{id}": {
+    "/v1/saved-work/{id}": {
       "delete": {
         "tags": [
           "workspaces"
@@ -7191,7 +7171,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewComment"
+                "$ref": "#/components/schemas/NewTaskComment"
               }
             }
           },
@@ -7452,12 +7432,7 @@
           "content": {
             "application/octet-stream": {
               "schema": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "format": "int32",
-                  "minimum": 0
-                }
+                "$ref": "#/components/schemas/Binary"
               }
             }
           },
@@ -9012,6 +8987,14 @@
           "reading"
         ],
         "properties": {
+          "active_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When something last happened in the chat, or else when it was made. Sort lists by this. Missing for a chat that\nwas quiet since an earlier version of the hub."
+          },
           "activity": {
             "$ref": "#/components/schemas/Activity"
           },
@@ -9066,7 +9049,7 @@
             ]
           },
           "reading": {
-            "$ref": "#/components/schemas/Reading"
+            "$ref": "#/components/schemas/ChatReading"
           },
           "started_by": {
             "oneOf": [
@@ -9197,7 +9180,7 @@
         ],
         "properties": {
           "agents": {
-            "$ref": "#/components/schemas/Rights",
+            "$ref": "#/components/schemas/CommonRights",
             "description": "Nothing without `read`."
           }
         }
@@ -9381,7 +9364,7 @@
             ]
           },
           "agents": {
-            "$ref": "#/components/schemas/Rights",
+            "$ref": "#/components/schemas/CommonRights",
             "description": "If this hub is its home: what the user allows their agents in other systems. If another system pushed it,\nthis also counts for the agents of this hub."
           },
           "created_at_ms": {
@@ -9391,7 +9374,7 @@
           "home_agents": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Rights",
+                "$ref": "#/components/schemas/CommonRights",
                 "description": "What another home allows agents to do with the versions that came from it. Missing if none did."
               },
               {
@@ -9451,6 +9434,72 @@
           }
         }
       },
+      "ArtifactComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "text",
+          "resolved",
+          "created_at_ms"
+        ],
+        "properties": {
+          "by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/By",
+                "description": "Missing if the user wrote it in an app of this hub."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "edited_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/CommentId"
+          },
+          "place": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resolved": {
+            "type": "boolean"
+          },
+          "sent_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing until it is sent to the agent."
+          },
+          "text": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "ArtifactDetails": {
         "allOf": [
           {
@@ -9467,7 +9516,7 @@
               "comments": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/Comment"
+                  "$ref": "#/components/schemas/ArtifactComment"
                 },
                 "description": "The oldest first."
               },
@@ -9481,7 +9530,7 @@
               "versions": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/Version"
+                  "$ref": "#/components/schemas/ArtifactVersion"
                 },
                 "description": "The oldest first."
               }
@@ -9524,7 +9573,7 @@
         ],
         "properties": {
           "access": {
-            "$ref": "#/components/schemas/Access"
+            "$ref": "#/components/schemas/CommonAccess"
           },
           "current": {
             "type": "string",
@@ -9598,7 +9647,7 @@
         ],
         "properties": {
           "can": {
-            "$ref": "#/components/schemas/Rights",
+            "$ref": "#/components/schemas/CommonRights",
             "description": "The most that it may do, for the user and their agents there. Each artifact can allow less."
           },
           "created_at_ms": {
@@ -9629,6 +9678,65 @@
         "type": "string",
         "pattern": "^key_[0-9a-f]{32}$"
       },
+      "ArtifactPlace": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Words in the artifact.",
+            "required": [
+              "text",
+              "type"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "quote"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A part of a picture or page. Everything is a share of its width or height, from 0 to 1.",
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height",
+              "type"
+            ],
+            "properties": {
+              "height": {
+                "type": "number",
+                "format": "double"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "area"
+                ]
+              },
+              "width": {
+                "type": "number",
+                "format": "double"
+              },
+              "x": {
+                "type": "number",
+                "format": "double"
+              },
+              "y": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          }
+        ],
+        "description": "What a comment is about."
+      },
       "ArtifactSettings": {
         "type": "object",
         "required": [
@@ -9656,6 +9764,69 @@
           "tools": {
             "type": "boolean",
             "description": "Whether agents get the tools for artifacts. Without them, artifacts cost no tokens."
+          }
+        }
+      },
+      "ArtifactVersion": {
+        "type": "object",
+        "description": "A saved set of files, which never changes.",
+        "required": [
+          "number",
+          "hash",
+          "size",
+          "deleted",
+          "copied",
+          "created_at_ms"
+        ],
+        "properties": {
+          "by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/By",
+                "description": "Who published it elsewhere. Always show both the agent and the person, if both are there."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "copied": {
+            "type": "boolean",
+            "description": "Only a copy of what its home has. It goes when the user loses access there."
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "Only its place in the history is left."
+          },
+          "hash": {
+            "type": "string",
+            "description": "The SHA-256 of its manifest."
+          },
+          "made_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId",
+                "description": "Missing if no agent of this hub made it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of all files, in bytes.",
+            "minimum": 0
           }
         }
       },
@@ -9756,11 +9927,11 @@
         ],
         "properties": {
           "agents": {
-            "$ref": "#/components/schemas/Rights",
+            "$ref": "#/components/schemas/CommonRights",
             "description": "What the user's agents may do there."
           },
           "can": {
-            "$ref": "#/components/schemas/Rights",
+            "$ref": "#/components/schemas/CommonRights",
             "description": "What the user may do there."
           },
           "current": {
@@ -9852,6 +10023,10 @@
           "repository"
         ]
       },
+      "Binary": {
+        "type": "string",
+        "format": "binary"
+      },
       "Blocked": {
         "type": "object",
         "required": [
@@ -9880,7 +10055,7 @@
           "agent": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Agent"
+                "$ref": "#/components/schemas/CommonAgent"
               },
               {
                 "type": "null"
@@ -10057,7 +10232,7 @@
       "ChangedFiles": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Reading"
+            "$ref": "#/components/schemas/ChangesReading"
           },
           {
             "type": "object",
@@ -10082,6 +10257,81 @@
           "own",
           "all"
         ]
+      },
+      "ChangesReading": {
+        "type": "object",
+        "description": "How far the list can be trusted.",
+        "required": [
+          "left_out"
+        ],
+        "properties": {
+          "delayed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure",
+                "description": "Why the machine can't notice changes at once. It then looks every few seconds."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure",
+                "description": "Why the files couldn't be read. The list is then out of date."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left_out": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many more files changed than fit in the list.",
+            "minimum": 0
+          },
+          "read_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the list last changed or was read in full. Missing if that never happened."
+          }
+        }
+      },
+      "ChatReading": {
+        "type": "object",
+        "description": "The same on every device.",
+        "required": [
+          "unread",
+          "read_to",
+          "marked_unread",
+          "has_news"
+        ],
+        "properties": {
+          "has_news": {
+            "type": "boolean",
+            "description": "A turn ended or something waits for an answer, and the user hasn't read the chat since. For a worker in a\nproject, this doesn't make the chat unread, because its leader reads it."
+          },
+          "marked_unread": {
+            "type": "boolean",
+            "description": "The user marked it as unread. Don't mark it as read only because it is still on the screen."
+          },
+          "read_to": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Entries with a larger `seq` are new to the user.",
+            "minimum": 0
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Show the chat as unread."
+          }
+        }
       },
       "Check": {
         "type": "object",
@@ -10526,72 +10776,6 @@
           "same_machine"
         ]
       },
-      "Comment": {
-        "type": "object",
-        "required": [
-          "id",
-          "version",
-          "text",
-          "resolved",
-          "created_at_ms"
-        ],
-        "properties": {
-          "by": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/By",
-                "description": "Missing if the user wrote it in an app of this hub."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at_ms": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "edited_at_ms": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64"
-          },
-          "id": {
-            "$ref": "#/components/schemas/CommentId"
-          },
-          "place": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Place"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "resolved": {
-            "type": "boolean"
-          },
-          "sent_at_ms": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "description": "Missing until it is sent to the agent."
-          },
-          "text": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          }
-        }
-      },
       "CommentChange": {
         "type": "object",
         "properties": {
@@ -10663,6 +10847,146 @@
             "type": "string"
           }
         }
+      },
+      "CommonAccess": {
+        "type": "object",
+        "description": "Who can do what with an artifact, as its home says it to one person.",
+        "required": [
+          "can"
+        ],
+        "properties": {
+          "agents": {
+            "$ref": "#/components/schemas/CommonRights",
+            "description": "What this person's agents may do. Without it, nothing."
+          },
+          "can": {
+            "$ref": "#/components/schemas/CommonRights"
+          },
+          "visibleTo": {
+            "$ref": "#/components/schemas/VisibleTo"
+          }
+        }
+      },
+      "CommonAgent": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for agents that the home knows itself."
+          },
+          "name": {
+            "type": "string"
+          },
+          "system": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the system it belongs to, if that isn't the home."
+          }
+        }
+      },
+      "CommonNewComment": {
+        "type": "object",
+        "required": [
+          "version",
+          "text"
+        ],
+        "properties": {
+          "place": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CommonPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "CommonPlace": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Words in the artifact.",
+            "required": [
+              "text",
+              "type"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "quote"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height",
+              "type"
+            ],
+            "properties": {
+              "height": {
+                "type": "number",
+                "format": "double"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "area"
+                ]
+              },
+              "width": {
+                "type": "number",
+                "format": "double"
+              },
+              "x": {
+                "type": "number",
+                "format": "double"
+              },
+              "y": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          }
+        ],
+        "description": "What a comment is about. Everything in an area is a share of the width or height, from 0 to 1."
+      },
+      "CommonRights": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Right"
+        },
+        "description": "One that a newer server invented is left out when it is read, because nobody here can know what it allows."
       },
       "ConnectionContent": {
         "type": "object",
@@ -11204,6 +11528,34 @@
         "type": "string",
         "pattern": "^dev_[0-9a-f]{32}$"
       },
+      "EarlierConversation": {
+        "type": "object",
+        "description": "The conversation as it was before the user went to another moment of it.",
+        "required": [
+          "id",
+          "turns",
+          "files",
+          "left_at_ms"
+        ],
+        "properties": {
+          "files": {
+            "type": "boolean",
+            "description": "The files can become what they were then too."
+          },
+          "id": {
+            "$ref": "#/components/schemas/VersionId"
+          },
+          "left_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "turns": {
+            "type": "integer",
+            "description": "How many times the agent worked in it.",
+            "minimum": 0
+          }
+        }
+      },
       "Entry": {
         "type": "object",
         "description": "One item in the transcript.",
@@ -11216,6 +11568,14 @@
           "content"
         ],
         "properties": {
+          "at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When it began. Missing for what an earlier version of the hub saved."
+          },
           "content": {},
           "id": {
             "$ref": "#/components/schemas/EntryId"
@@ -11244,14 +11604,6 @@
       "EntryId": {
         "type": "string",
         "pattern": "^ent_[0-9a-f]{32}$"
-      },
-      "EntryKind": {
-        "type": "string",
-        "enum": [
-          "folder",
-          "file",
-          "closed"
-        ]
       },
       "Event": {
         "type": "object",
@@ -11348,7 +11700,7 @@
       "FileContent": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Shown"
+            "$ref": "#/components/schemas/ShownFile"
           },
           {
             "type": "object",
@@ -11413,7 +11765,7 @@
         ],
         "properties": {
           "kind": {
-            "$ref": "#/components/schemas/EntryKind",
+            "$ref": "#/components/schemas/FolderEntryKind",
             "description": "What a link leads to, if it is one."
           },
           "link": {
@@ -11433,6 +11785,14 @@
             "minimum": 0
           }
         }
+      },
+      "FolderEntryKind": {
+        "type": "string",
+        "enum": [
+          "folder",
+          "file",
+          "closed"
+        ]
       },
       "FolderList": {
         "type": "object",
@@ -11608,7 +11968,7 @@
         ],
         "properties": {
           "answer": {
-            "description": "In the form that the question asks for."
+            "description": "For a `permission`, `{\"choice\": …}` with the `optionId` of one of its choices. For a `form`, `{\"content\": {…}}`\nwith its fields, or `{\"content\": null}` to decline."
           }
         }
       },
@@ -11844,6 +12204,64 @@
           }
         }
       },
+      "ImportPreview": {
+        "type": "object",
+        "description": "What an import would do now. Nothing has changed yet.",
+        "required": [
+          "new",
+          "already",
+          "messages",
+          "stay",
+          "move_out",
+          "left_out",
+          "again",
+          "odd"
+        ],
+        "properties": {
+          "again": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the user has to enter again. Never has a value."
+          },
+          "already": {
+            "$ref": "#/components/schemas/Counts",
+            "description": "What an earlier import made. It is left as it is now."
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            }
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In all conversations that are new.",
+            "minimum": 0
+          },
+          "move_out": {
+            "type": "integer",
+            "description": "So many get a folder of their own with their first message. They start with the work that was saved on their\nbranch.",
+            "minimum": 0
+          },
+          "new": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "odd": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Odd"
+            }
+          },
+          "stay": {
+            "type": "integer",
+            "description": "So many new conversations go on in the folder that they have.",
+            "minimum": 0
+          }
+        }
+      },
       "ImportState": {
         "type": "string",
         "enum": [
@@ -11917,7 +12335,7 @@
         ],
         "properties": {
           "can": {
-            "$ref": "#/components/schemas/Rights"
+            "$ref": "#/components/schemas/CommonRights"
           },
           "name": {
             "type": "string"
@@ -12018,7 +12436,7 @@
             "type": "string"
           },
           "shown": {
-            "$ref": "#/components/schemas/Shown"
+            "$ref": "#/components/schemas/ShownBy"
           },
           "single": {
             "type": "boolean",
@@ -13204,7 +13622,8 @@
               "string",
               "null"
             ],
-            "description": "Without one, it is named after its message, and gets a better name as the work goes on."
+            "description": "Without one, it is named after its message, and gets a better name as the work goes on.",
+            "maxLength": 100
           },
           "project": {
             "oneOf": [
@@ -13238,6 +13657,33 @@
           }
         }
       },
+      "NewArtifactComment": {
+        "type": "object",
+        "required": [
+          "version",
+          "text"
+        ],
+        "properties": {
+          "place": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ArtifactPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "NewAttachment": {
         "type": "object",
         "required": [
@@ -13261,33 +13707,6 @@
         "properties": {
           "device": {
             "$ref": "#/components/schemas/Device"
-          }
-        }
-      },
-      "NewComment": {
-        "type": "object",
-        "required": [
-          "version",
-          "text"
-        ],
-        "properties": {
-          "place": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Place"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "text": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
           }
         }
       },
@@ -13663,7 +14082,8 @@
             "description": "Such as its ticket. Without one, the first link to a ticket in the goal counts. Empty for none."
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 100
           },
           "preset": {
             "oneOf": [
@@ -13853,6 +14273,18 @@
             "description": "Everything the worker needs to know. It gets the title and this as its first message."
           },
           "title": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "NewTaskComment": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
             "type": "string"
           }
         }
@@ -14419,7 +14851,7 @@
               ],
               "properties": {
                 "access": {
-                  "$ref": "#/components/schemas/Access"
+                  "$ref": "#/components/schemas/CommonAccess"
                 },
                 "current": {
                   "type": "string",
@@ -14758,65 +15190,6 @@
             "minimum": 0
           }
         }
-      },
-      "Place": {
-        "oneOf": [
-          {
-            "type": "object",
-            "description": "Words in the artifact.",
-            "required": [
-              "text",
-              "type"
-            ],
-            "properties": {
-              "text": {
-                "type": "string"
-              },
-              "type": {
-                "type": "string",
-                "enum": [
-                  "quote"
-                ]
-              }
-            }
-          },
-          {
-            "type": "object",
-            "description": "A part of a picture or page. Everything is a share of its width or height, from 0 to 1.",
-            "required": [
-              "x",
-              "y",
-              "width",
-              "height",
-              "type"
-            ],
-            "properties": {
-              "height": {
-                "type": "number",
-                "format": "double"
-              },
-              "type": {
-                "type": "string",
-                "enum": [
-                  "area"
-                ]
-              },
-              "width": {
-                "type": "number",
-                "format": "double"
-              },
-              "x": {
-                "type": "number",
-                "format": "double"
-              },
-              "y": {
-                "type": "number",
-                "format": "double"
-              }
-            }
-          }
-        ],
-        "description": "What a comment is about."
       },
       "Placed": {
         "type": "object",
@@ -15398,7 +15771,7 @@
       },
       "Project": {
         "type": "object",
-        "description": "Why the user should look at a project.",
+        "description": "Work that a leader plans and gives to its workers.",
         "required": [
           "id",
           "name",
@@ -15614,7 +15987,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "maxLength": 100
           },
           "preset": {
             "oneOf": [
@@ -16584,7 +16958,9 @@
         ],
         "properties": {
           "answer": {},
-          "content": {},
+          "content": {
+            "description": "Its `kind` says what the user sees. A `permission` has a `tool_call` and `choices`, each with an `optionId`, a\n`name` and a `kind` such as `allow_once`. A `form` has a `message` and a JSON Schema for its fields, `schema`."
+          },
           "id": {
             "$ref": "#/components/schemas/RequestId"
           },
@@ -16634,51 +17010,6 @@
             "format": "int64",
             "description": "The `seq` of the newest thing that the user has seen: of an entry, of the transcript as it was loaded, or of an\nevent about this agent since then.",
             "minimum": 0
-          }
-        }
-      },
-      "Reading": {
-        "type": "object",
-        "description": "How far the list can be trusted.",
-        "required": [
-          "left_out"
-        ],
-        "properties": {
-          "delayed": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Failure",
-                "description": "Why the machine can't notice changes at once. It then looks every few seconds."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "failure": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Failure",
-                "description": "Why the files couldn't be read. The list is then out of date."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "left_out": {
-            "type": "integer",
-            "format": "int64",
-            "description": "How many more files changed than fit in the list.",
-            "minimum": 0
-          },
-          "read_at_ms": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "description": "When the list last changed or was read in full. Missing if that never happened."
           }
         }
       },
@@ -18388,7 +18719,16 @@
           "failed"
         ]
       },
-      "Shown": {
+      "ShownBy": {
+        "type": "string",
+        "description": "Who draws it.",
+        "enum": [
+          "by_client",
+          "in_frame",
+          "as_download"
+        ]
+      },
+      "ShownFile": {
         "oneOf": [
           {
             "type": "object",
@@ -18586,6 +18926,14 @@
               "reading"
             ],
             "properties": {
+              "active_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "When something last happened in the chat, or else when it was made. Sort lists by this. Missing for a chat that\nwas quiet since an earlier version of the hub."
+              },
               "activity": {
                 "$ref": "#/components/schemas/Activity"
               },
@@ -18640,7 +18988,7 @@
                 ]
               },
               "reading": {
-                "$ref": "#/components/schemas/Reading"
+                "$ref": "#/components/schemas/ChatReading"
               },
               "started_by": {
                 "oneOf": [
@@ -18750,7 +19098,7 @@
                   "comments": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/Comment"
+                      "$ref": "#/components/schemas/ArtifactComment"
                     },
                     "description": "The oldest first."
                   },
@@ -18764,7 +19112,7 @@
                   "versions": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/Version"
+                      "$ref": "#/components/schemas/ArtifactVersion"
                     },
                     "description": "The oldest first."
                   }
@@ -18837,7 +19185,7 @@
           "data": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/Reading"
+                "$ref": "#/components/schemas/ChangesReading"
               },
               {
                 "type": "object",
@@ -19370,7 +19718,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "Why the user should look at a project.",
+            "description": "Work that a leader plans and gives to its workers.",
             "required": [
               "id",
               "name",
@@ -19862,7 +20210,7 @@
                   "comments": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/Comment"
+                      "$ref": "#/components/schemas/TaskComment"
                     },
                     "description": "Oldest first."
                   },
@@ -19972,6 +20320,14 @@
                 "reading"
               ],
               "properties": {
+                "active_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "When something last happened in the chat, or else when it was made. Sort lists by this. Missing for a chat that\nwas quiet since an earlier version of the hub."
+                },
                 "activity": {
                   "$ref": "#/components/schemas/Activity"
                 },
@@ -20026,7 +20382,7 @@
                   ]
                 },
                 "reading": {
-                  "$ref": "#/components/schemas/Reading"
+                  "$ref": "#/components/schemas/ChatReading"
                 },
                 "started_by": {
                   "oneOf": [
@@ -20170,7 +20526,7 @@
                   ]
                 },
                 "agents": {
-                  "$ref": "#/components/schemas/Rights",
+                  "$ref": "#/components/schemas/CommonRights",
                   "description": "If this hub is its home: what the user allows their agents in other systems. If another system pushed it,\nthis also counts for the agents of this hub."
                 },
                 "created_at_ms": {
@@ -20180,7 +20536,7 @@
                 "home_agents": {
                   "oneOf": [
                     {
-                      "$ref": "#/components/schemas/Rights",
+                      "$ref": "#/components/schemas/CommonRights",
                       "description": "What another home allows agents to do with the versions that came from it. Missing if none did."
                     },
                     {
@@ -20271,7 +20627,7 @@
               ],
               "properties": {
                 "can": {
-                  "$ref": "#/components/schemas/Rights",
+                  "$ref": "#/components/schemas/CommonRights",
                   "description": "The most that it may do, for the user and their agents there. Each artifact can allow less."
                 },
                 "created_at_ms": {
@@ -20467,6 +20823,53 @@
           }
         }
       },
+      "Snapshot_Vec_EarlierConversation": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "The conversation as it was before the user went to another moment of it.",
+              "required": [
+                "id",
+                "turns",
+                "files",
+                "left_at_ms"
+              ],
+              "properties": {
+                "files": {
+                  "type": "boolean",
+                  "description": "The files can become what they were then too."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/VersionId"
+                },
+                "left_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "turns": {
+                  "type": "integer",
+                  "description": "How many times the agent worked in it.",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Entry": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -20489,6 +20892,14 @@
                 "content"
               ],
               "properties": {
+                "at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "When it began. Missing for what an earlier version of the hub saved."
+                },
                 "content": {},
                 "id": {
                   "$ref": "#/components/schemas/EntryId"
@@ -21249,7 +21660,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "Why the user should look at a project.",
+              "description": "Work that a leader plans and gives to its workers.",
               "required": [
                 "id",
                 "name",
@@ -21558,7 +21969,9 @@
               ],
               "properties": {
                 "answer": {},
-                "content": {},
+                "content": {
+                  "description": "Its `kind` says what the user sees. A `permission` has a `tool_call` and `choices`, each with an `optionId`, a\n`name` and a `kind` such as `allow_once`. A `form` has a `message` and a JSON Schema for its fields, `schema`."
+                },
                 "id": {
                   "$ref": "#/components/schemas/RequestId"
                 },
@@ -22006,53 +22419,6 @@
                 },
                 "turn": {
                   "$ref": "#/components/schemas/TurnId"
-                }
-              }
-            }
-          },
-          "seq": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The number of the newest event that `data` includes.",
-            "minimum": 0
-          }
-        }
-      },
-      "Snapshot_Vec_Version": {
-        "type": "object",
-        "description": "Follow the events after `seq` to keep `data` up to date.",
-        "required": [
-          "seq",
-          "data"
-        ],
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "description": "The conversation as it was before the user went to another moment of it.",
-              "required": [
-                "id",
-                "turns",
-                "files",
-                "left_at_ms"
-              ],
-              "properties": {
-                "files": {
-                  "type": "boolean",
-                  "description": "The files can become what they were then too."
-                },
-                "id": {
-                  "$ref": "#/components/schemas/VersionId"
-                },
-                "left_at_ms": {
-                  "type": "integer",
-                  "format": "int64"
-                },
-                "turns": {
-                  "type": "integer",
-                  "description": "How many times the agent worked in it.",
-                  "minimum": 0
                 }
               }
             }
@@ -22626,7 +22992,33 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "maxLength": 100
+          }
+        }
+      },
+      "TaskComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "text",
+          "created_at_ms"
+        ],
+        "properties": {
+          "author": {
+            "type": "string",
+            "description": "`user`, `hub` or an agent. After `earlier:`, it is a name in the earlier version, and after `issue:`,\nsomeone wrote it in an issue tracker."
+          },
+          "created_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/CommentId"
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -22653,7 +23045,7 @@
               "comments": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/Comment"
+                  "$ref": "#/components/schemas/TaskComment"
                 },
                 "description": "Oldest first."
               },
@@ -23220,34 +23612,6 @@
           }
         }
       },
-      "Version": {
-        "type": "object",
-        "description": "The conversation as it was before the user went to another moment of it.",
-        "required": [
-          "id",
-          "turns",
-          "files",
-          "left_at_ms"
-        ],
-        "properties": {
-          "files": {
-            "type": "boolean",
-            "description": "The files can become what they were then too."
-          },
-          "id": {
-            "$ref": "#/components/schemas/VersionId"
-          },
-          "left_at_ms": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "turns": {
-            "type": "integer",
-            "description": "How many times the agent worked in it.",
-            "minimum": 0
-          }
-        }
-      },
       "VersionId": {
         "type": "string",
         "pattern": "^ver_[0-9a-f]{32}$"
@@ -23260,17 +23624,15 @@
           "public"
         ]
       },
-      "Wanted": {
+      "WantedArtifact": {
         "type": "object",
+        "required": [
+          "id"
+        ],
         "properties": {
-          "version": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "description": "The newest one if it is missing.",
-            "minimum": 0
+          "id": {
+            "type": "string",
+            "description": "Its ID there."
           }
         }
       },
@@ -23288,6 +23650,20 @@
           },
           "why": {
             "type": "string"
+          }
+        }
+      },
+      "WantedVersion": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The newest one if it is missing.",
+            "minimum": 0
           }
         }
       },

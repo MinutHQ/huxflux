@@ -163,6 +163,7 @@ async fn there(
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[schema(as = WantedArtifact)]
 struct Wanted {
     /// Its ID there.
     id: String,

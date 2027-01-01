@@ -9,7 +9,10 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
-use utoipa::ToSchema;
+use utoipa::{
+    ToSchema,
+    openapi::{KnownFormat, ObjectBuilder, RefOr, Schema, SchemaFormat, Type},
+};
 
 use crate::{Command, Failed, web_command};
 
@@ -74,3 +77,17 @@ impl Web {
         Ok(Reply(self.store.write(move |tx| web_command::once(tx, &command, work)).await?))
     }
 }
+
+/// Describes a body that is the content of a file. Without it, the description would say that it is a list of numbers.
+pub struct Binary;
+
+impl utoipa::PartialSchema for Binary {
+    fn schema() -> RefOr<Schema> {
+        ObjectBuilder::new()
+            .schema_type(Type::String)
+            .format(Some(SchemaFormat::KnownFormat(KnownFormat::Binary)))
+            .into()
+    }
+}
+
+impl ToSchema for Binary {}

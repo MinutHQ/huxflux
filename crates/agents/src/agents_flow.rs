@@ -20,7 +20,7 @@ use crate::{
     agents_commands::too_early,
     agents_entry_store, agents_harness_store,
     agents_limits::is_held,
-    agents_model::{AgentRecord, Delivery, Message, MessageState, Turn, agent_not_found},
+    agents_model::{AgentRecord, Delivery, Entry, Message, MessageState, Turn, agent_not_found},
     agents_naming_flow::{first_message, name_line, turn_ended},
     agents_reading_store,
     agents_sessions::{HarnessSession, TurnResult},
@@ -208,9 +208,20 @@ fn tell_user(tx: &mut Tx<'_>, turn: &Turn, text: &str) -> Result<()> {
     let content = serde_json::json!({ "text": text });
     let entry = TurnEntry { turn: turn.id, id: EntryId::generate(), kind: "notice".into(), content };
     let content = Some(&entry.content);
-    agents_entry_store::add_entry(tx.connection(), turn.agent, turn.id, entry.id, &entry.kind, content)?;
+    agents_entry_store::add_entry(
+        tx.connection(),
+        Some(tx.now().as_millisecond()),
+        (turn.agent, turn.id),
+        entry.id,
+        &entry.kind,
+        content,
+    )?;
+    publish_entry(tx, turn.agent, &entry)
+}
+
+fn publish_entry(tx: &mut Tx<'_>, agent: AgentId, entry: &TurnEntry) -> Result<()> {
     tx.publish(NewEvent {
-        topic: format!("agent:{}", turn.agent),
+        topic: format!("agent:{agent}"),
         kind: "entry.added",
         actor: None,
         data: serde_json::to_value(entry)?,
@@ -270,7 +281,19 @@ pub(crate) fn deliver(tx: &mut Tx<'_>, message: &Message, turn: TurnId) -> Resul
     if message.state != MessageState::Waiting {
         return Ok(());
     }
-    agents_entry_store::add_entry(tx.connection(), message.agent, turn, message.id, "message", None)?;
+    agents_entry_store::add_entry(
+        tx.connection(),
+        Some(tx.now().as_millisecond()),
+        (message.agent, turn),
+        message.id,
+        "message",
+        None,
+    )?;
+    if let Some(Entry { id, turn, kind, content, .. }) =
+        agents_entry_store::entry(tx.connection(), message.id)?
+    {
+        publish_entry(tx, message.agent, &TurnEntry { turn, id, kind, content })?;
+    }
     set_message_state(tx, message, MessageState::Delivered)
 }
 

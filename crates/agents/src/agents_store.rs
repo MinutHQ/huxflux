@@ -34,10 +34,10 @@ pub(crate) fn many<T>(
     Ok(connection.prepare_cached(sql)?.query_map(params, read)?.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<()> {
+pub(crate) fn add_agent(connection: &Connection, created_at_ms: i64, agent: &AgentRecord) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, name_source, connection)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO agents (id, name, harness, machine, workspace, started_by, name_source, connection, created_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             agent.id.to_string(),
             agent.name,
@@ -47,6 +47,7 @@ pub(crate) fn add_agent(connection: &Connection, agent: &AgentRecord) -> Result<
             agent.started_by.map(|id| id.to_string()),
             agent.name_source.as_str(),
             agent.connection.map(|id| id.to_string()),
+            created_at_ms,
         ],
     )?;
     agents_harness_store::add(connection, agent.id, &agent.harness)?;

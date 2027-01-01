@@ -71,20 +71,23 @@ pub(crate) async fn key(
     Ok(key)
 }
 
-/// Only this user can read it.
+/// Only this user can read it, and it is there only once it is complete.
 async fn write_secret(path: &Path, content: &[u8]) -> anyhow::Result<()> {
     let mut options = tokio::fs::OpenOptions::new();
     options.create(true).truncate(true).write(true);
     #[cfg(unix)]
     options.mode(0o600);
-    let mut file = options.open(path).await.with_context(|| format!("write {}", path.display()))?;
+    let new = path.with_extension("new");
+    let mut file = options.open(&new).await.with_context(|| format!("write {}", new.display()))?;
     file.write_all(content).await?;
     file.sync_all().await?;
-    Ok(())
+    tokio::fs::rename(&new, path).await.with_context(|| format!("write {}", path.display()))
 }
 
 #[cfg(test)]
 mod tests {
+    use tokio::io::AsyncReadExt;
+
     use super::*;
 
     #[tokio::test]
@@ -98,5 +101,22 @@ mod tests {
         let _hub = next.unwrap();
         let error = claim(home.path()).await.unwrap_err();
         assert!(error.to_string().contains("another hub"), "{error}");
+    }
+
+    /// An app that starts together with its hub reads the file as soon as it is there.
+    #[tokio::test]
+    async fn nobody_reads_half_a_secret() {
+        let home = tempfile::tempdir().unwrap();
+        let path = home.path().join("secret");
+        write_secret(&path, b"earlier").await.unwrap();
+        let reader = tokio::fs::File::open(&path).await.unwrap();
+        write_secret(&path, b"new").await.unwrap();
+        let mut read = String::new();
+        { reader }.read_to_string(&mut read).await.unwrap();
+        let now = tokio::fs::read(&path).await.unwrap();
+        assert_eq!((read.as_str(), now.as_slice()), ("earlier", &b"new"[..]));
+        let mut left = tokio::fs::read_dir(home.path()).await.unwrap();
+        assert_eq!(left.next_entry().await.unwrap().unwrap().path(), path);
+        assert!(left.next_entry().await.unwrap().is_none(), "nothing is left over");
     }
 }

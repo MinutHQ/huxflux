@@ -25,7 +25,7 @@ async fn write(runner: &mut Runner, turn: TurnId, text: &str) {
 
 async fn ask(runner: &mut Runner, turn: TurnId) -> RequestId {
     let question = RequestId::generate();
-    let content = json!({ "kind": "permission" });
+    let content = json!({ "kind": "permission", "choices": [{ "optionId": "a" }] });
     runner.say(TURN_ASKED, &TurnAsked { turn, question, content }).await;
     question
 }
@@ -73,11 +73,11 @@ async fn a_failure_and_a_question_are_unread_but_not_what_the_user_stopped() {
     ask(&mut runner, turn).await;
     assert!(reading(&hub, agent).await.unread, "the second one is new");
     open(&hub, agent).await;
-    hub.write(move |tx| answer_question(tx, User, question, json!("a"))).await.unwrap();
+    hub.write(move |tx| answer_question(tx, User, question, json!({ "choice": "a" }))).await.unwrap();
     assert!(!reading(&hub, agent).await.unread);
     let third = ask(&mut runner, turn).await;
     assert!(reading(&hub, agent).await.unread);
-    hub.write(move |tx| answer_question(tx, User, third, json!("b"))).await.unwrap();
+    hub.write(move |tx| answer_question(tx, User, third, json!({ "choice": "a" }))).await.unwrap();
     assert!(!reading(&hub, agent).await.unread, "nothing waits any more");
     for _ in 0..2 {
         runner.expect::<Value>(ANSWER).await;

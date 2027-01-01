@@ -7,6 +7,7 @@ use utoipa::ToSchema;
 
 /// The same on every device.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = ChatReading)]
 pub struct Reading {
     /// Show the chat as unread.
     pub unread: bool,

@@ -30,6 +30,6 @@ async fn it_belongs_to_a_repository_and_fits() {
     assert_eq!(missing.unwrap_err().code(), "repository_not_found");
     for text in ["x".repeat(64 * 1024 + 1), "a\0b".into()] {
         let refused = hub.write(move |tx| set_setup_script(tx, User, id, script(&text))).await;
-        assert_eq!(refused.unwrap_err().code(), "invalid_setup");
+        assert_eq!(refused.unwrap_err().code(), "invalid_script");
     }
 }

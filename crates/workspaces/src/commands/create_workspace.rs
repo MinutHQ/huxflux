@@ -7,6 +7,7 @@ use rusqlite::Connection;
 use crate::{
     workspaces_lines_store,
     workspaces_model::{NewWorkspace, Workspace, WorkspaceState},
+    workspaces_queries,
     workspaces_reactions::save_and_publish,
     workspaces_store,
 };
@@ -30,6 +31,11 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
             own.check_machine(machine)?;
             base.or_else(|| own.machine.map(|_| own.line))
         }
+        None => base,
+    };
+    // A copy starts like the other workspace, and work in the user's folder from what is open there.
+    let base = match repository.filter(|_| base.is_none() && copy.is_none() && !direct) {
+        Some(id) => workspaces_queries::repository(tx.connection(), id)?.base,
         None => base,
     };
     let source = repository.map(|id| source(tx.connection(), machine, id)).transpose()?;
@@ -70,9 +76,8 @@ pub fn create_workspace(tx: &mut Tx<'_>, machine: MachineId, new: NewWorkspace) 
 
 /// Where the machine finds the repository.
 pub fn source(connection: &Connection, machine: MachineId, id: RepositoryId) -> Result<RepositorySource> {
-    let known = workspaces_store::repository_by_id(connection, id)?
-        .ok_or_else(|| Error::not_found("repository_not_found", "There is no such repository."))?;
-    let folder = workspaces_store::folder(connection, id, machine)?;
+    let known = workspaces_queries::repository(connection, id)?;
+    let folder = known.folders.into_iter().find(|one| one.machine == machine).map(|one| one.folder);
     if known.url.is_none() && folder.is_none() {
         let text = "This repository has no address and no folder on this machine.";
         return Err(Error::conflict("repository_not_on_machine", text));

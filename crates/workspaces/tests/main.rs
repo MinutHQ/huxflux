@@ -5,6 +5,7 @@
 mod add_repository;
 mod adopt_workspace;
 mod begin_workspace;
+mod change_repository;
 mod create_workspace;
 mod forget_saved_work;
 mod keep_saved_work;
@@ -18,5 +19,6 @@ mod rename_line;
 mod run_setup;
 mod set_project_line;
 mod set_repository_folder;
+mod set_run_script;
 mod set_setup_script;
 mod support;

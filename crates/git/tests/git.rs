@@ -1,4 +1,4 @@
-use crate::support::{commit_all, downloaded, from, git, head, line, place};
+use crate::support::{commit_all, downloaded, from, git, line, place};
 use huxflux_git::Git;
 use huxflux_testkit::{
     version_control::{change, write},
@@ -211,30 +211,6 @@ async fn another_program_that_adds_a_workspace_at_the_same_moment_does_no_harm()
 }
 
 #[tokio::test]
-async fn work_starts_from_the_newest_version_of_the_base() {
-    let place = place().await;
-    let copy = downloaded(&place).await;
-    write(&place.repository, "theirs.txt", "x").await;
-    let theirs = commit_all(&place.repository).await;
-    Git.fetch(&copy).await.unwrap();
-    let a = place.workspace("a");
-    Git.create_workspace(&a, &from(&copy, "a", None)).await.unwrap();
-    assert_eq!(head(&a).await, theirs, "not the local branch, which is older");
-
-    git(&copy, &["reset", "--quiet", "--hard", "origin/main"]).await;
-    let ours = commit_all(&copy).await;
-    let b = place.workspace("b");
-    Git.create_workspace(&b, &from(&copy, "b", Some("main"))).await.unwrap();
-    assert_eq!(head(&b).await, ours, "local commits are included");
-
-    let c = place.workspace("c");
-    Git.create_workspace(&c, &from(&copy, "c", Some(&theirs))).await.unwrap();
-    assert_eq!(head(&c).await, theirs);
-    let missing = Git.create_workspace(&place.workspace("d"), &from(&copy, "d", Some("nope"))).await;
-    assert_eq!(missing.unwrap_err().code(), "base_missing");
-}
-
-#[tokio::test]
 async fn a_repository_that_cannot_be_reached_leaves_nothing_behind() {
     let place = place().await;
     let copy = place.repository.with_file_name("copy");
@@ -250,7 +226,7 @@ async fn a_repository_that_cannot_be_reached_leaves_nothing_behind() {
     assert!(!copy.with_file_name("copy.unfinished").exists());
     assert!(!copy.join("half").exists());
     fs::rename(&place.repository, place.repository.with_file_name("moved")).await.unwrap();
-    assert_eq!(Git.fetch(&copy).await.unwrap_err().code(), "repository_unreachable");
+    assert_eq!(Git.fetch(&copy, None).await.unwrap_err().code(), "repository_unreachable");
     Git.create_workspace(&place.workspace("a"), &from(&copy, "a", None)).await.unwrap();
 }
 
@@ -260,7 +236,7 @@ async fn a_repository_without_commits_has_nothing_to_start_from() {
     let empty = place.repository.with_file_name("empty");
     fs::create_dir(&empty).await.unwrap();
     git(&empty, &["init", "--quiet"]).await;
-    Git.fetch(&empty).await.unwrap();
+    Git.fetch(&empty, None).await.unwrap();
     let refused = Git.create_workspace(&place.workspace("a"), &from(&empty, "a", None)).await;
     assert_eq!(refused.unwrap_err().code(), "base_missing");
 }

@@ -34,7 +34,7 @@ async fn it_has_only_one_version_to_start_from() {
     };
     let refused = place.system.create_workspace(&place.workspace("a"), &new).await;
     assert_eq!(refused.unwrap_err().code(), "not_supported");
-    let refused = place.system.fetch(&place.repository).await;
+    let refused = place.system.fetch(&place.repository, None).await;
     assert_eq!(refused.unwrap_err().code(), "not_supported");
 }
 

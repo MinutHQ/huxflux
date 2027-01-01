@@ -167,6 +167,8 @@ mod tests {
             id: RepositoryId::generate(),
             name: name.into(),
             url: url.map(Into::into),
+            base: None,
+            folders: Vec::new(),
         };
         let all = [
             repository("web", Some("https://github.com/acme/web")),

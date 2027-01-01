@@ -56,11 +56,16 @@ impl SetupState {
 
 /// `None` removes it.
 pub(crate) fn checked(script: SetupScript) -> Result<Option<SetupScript>> {
-    if script.script.len() > LONGEST || script.script.contains('\0') {
-        let text = "A setup script can have at most 64 KiB of text. Put a longer one into the repository.";
-        return Err(Error::invalid("invalid_setup", text));
+    Ok(checked_script(&script.script)?.is_some().then_some(script))
+}
+
+/// `None` if there is nothing in it.
+pub(crate) fn checked_script(script: &str) -> Result<Option<&str>> {
+    if script.len() > LONGEST || script.contains('\0') {
+        let text = "A script can have at most 64 KiB of text. Put a longer one into the repository.";
+        return Err(Error::invalid("invalid_script", text));
     }
-    Ok((!script.script.trim().is_empty()).then_some(script))
+    Ok((!script.trim().is_empty()).then_some(script))
 }
 
 /// It has ended, or never ran.

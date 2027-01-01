@@ -114,7 +114,13 @@ mod tests {
     use super::*;
 
     fn repository(name: &str, url: &str) -> Repository {
-        Repository { id: RepositoryId::generate(), name: name.into(), url: Some(url.into()) }
+        Repository {
+            id: RepositoryId::generate(),
+            name: name.into(),
+            url: Some(url.into()),
+            base: None,
+            folders: Vec::new(),
+        }
     }
 
     fn all() -> Vec<Repository> {

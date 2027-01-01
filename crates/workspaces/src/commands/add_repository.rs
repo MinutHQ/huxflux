@@ -5,7 +5,7 @@ use huxflux_store::{NewEvent, Tx};
 use crate::{
     workspaces_events::WorkspaceEvent,
     workspaces_model::{Repository, check_url},
-    workspaces_store,
+    workspaces_repositories_store,
 };
 
 /// Without an address, it can only be used on machines that have a folder for it.
@@ -19,12 +19,12 @@ pub fn add_repository(
     let name = check_name(name)?.to_owned();
     let url = url.map(check_url).transpose()?.map(ToOwned::to_owned);
     if let Some(url) = &url
-        && workspaces_store::url_is_known(tx.connection(), url)?
+        && workspaces_repositories_store::url_is_known(tx.connection(), url)?
     {
         return Err(Error::conflict("repository_exists", "This repository has already been added."));
     }
-    let repository = Repository { id: RepositoryId::generate(), name, url };
-    workspaces_store::add_repository(tx.connection(), &repository)?;
+    let repository = Repository { id: RepositoryId::generate(), name, url, base: None, folders: Vec::new() };
+    workspaces_repositories_store::add_repository(tx.connection(), &repository)?;
     tx.publish(NewEvent::new(
         format!("repository:{}", repository.id),
         Some(caller.name()),

@@ -1,11 +1,12 @@
-use huxflux_kernel::{Error, RepositoryId, Result};
+use huxflux_kernel::{RepositoryId, Result};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
     workspaces_events::WorkspaceEvent,
+    workspaces_queries,
     workspaces_setup::{SetupScript, checked},
-    workspaces_setup_store, workspaces_store,
+    workspaces_setup_store,
 };
 
 /// For workspaces that are made from now on. An empty script removes it.
@@ -17,9 +18,7 @@ pub fn set_setup_script(
 ) -> Result<()> {
     caller.require_user()?;
     let script = checked(script)?;
-    if workspaces_store::repository_by_id(tx.connection(), repository)?.is_none() {
-        return Err(Error::not_found("repository_not_found", "There is no such repository."));
-    }
+    workspaces_queries::repository(tx.connection(), repository)?;
     workspaces_setup_store::save_script(tx.connection(), repository, script.as_ref())?;
     tx.publish(NewEvent::new(
         format!("repository:{repository}"),

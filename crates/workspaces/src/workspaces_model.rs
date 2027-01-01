@@ -11,6 +11,17 @@ pub struct Repository {
     pub id: RepositoryId,
     pub name: String,
     pub url: Option<String>,
+    /// Where new work starts if nothing else is asked for, such as `develop` or `upstream/main`. Without one, it is
+    /// the main line of the repository.
+    pub base: Option<String>,
+    /// Where machines already had a copy. The others download their own.
+    pub folders: Vec<RepositoryFolder>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct RepositoryFolder {
+    pub machine: MachineId,
+    pub folder: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -130,7 +141,8 @@ pub struct Publication {
 pub struct NewWorkspace {
     pub repository: Option<RepositoryId>,
     pub line: Option<String>,
-    /// Without one, work in a project starts from the project's own line, once it has one.
+    /// Without one, work in a project starts from the project's own line, once it has one. Other work starts from the
+    /// base of the repository.
     pub base: Option<String>,
     pub project: Option<ProjectId>,
     /// Work in the repository's folder on the machine, on the line that is open there.
@@ -221,6 +233,10 @@ pub(crate) fn check_folder(folder: &str) -> Result<&str> {
         return Ok(if trimmed.is_empty() { folder } else { trimmed });
     }
     Err(Error::invalid("invalid_folder", "Use the full path of the folder."))
+}
+
+pub(crate) fn repository_not_found() -> Error {
+    Error::not_found("repository_not_found", "There is no such repository.")
 }
 
 #[cfg(test)]

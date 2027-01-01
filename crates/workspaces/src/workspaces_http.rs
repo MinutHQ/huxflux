@@ -1,5 +1,5 @@
 use axum::{Extension, Json, extract::State};
-use huxflux_kernel::{Error, MachineId, MergeId, RepositoryId, WorkspaceId};
+use huxflux_kernel::{Error, MergeId, WorkspaceId};
 use huxflux_machines::Live;
 use huxflux_policy::{Attempted, Caller};
 use huxflux_web::{Body, Command, Created, Failed, Id, Reply, Snapshot, Web};
@@ -10,23 +10,20 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{
-        add_repository::add_repository, forget_saved_work::delete_saved_work, merge_work::merge_work,
-        read_changes::read_changes, remove_workspace::remove_workspace,
-        set_repository_folder::set_repository_folder, set_setup_script::set_setup_script,
+        forget_saved_work::delete_saved_work, merge_work::merge_work, read_changes::read_changes,
+        remove_workspace::remove_workspace,
     },
     workspaces_changes::ChangedFiles,
     workspaces_merges::{Merge, NewMerge},
-    workspaces_model::{Repository, Work, Workspace},
-    workspaces_queries,
+    workspaces_model::{Work, Workspace},
+    workspaces_queries, workspaces_repositories_http,
     workspaces_rescue::{UnsavedWork, unsaved_in},
-    workspaces_setup::{Setup, SetupScript},
+    workspaces_setup::Setup,
 };
 
 pub fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new()
-        .routes(routes!(list_repositories, add))
-        .routes(routes!(set_folder))
-        .routes(routes!(get_script, set_script))
+        .merge(workspaces_repositories_http::routes())
         .routes(routes!(get_setup))
         .routes(routes!(list))
         .routes(routes!(get))
@@ -40,20 +37,6 @@ pub fn routes() -> OpenApiRouter<Web> {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-struct NewRepository {
-    name: String,
-    /// Without one, it can only be used on machines that have a folder for it.
-    url: Option<String>,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-struct NewFolder {
-    machine: MachineId,
-    /// The full path on that machine.
-    folder: String,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
 struct RemoveWorkspace {
     /// With `false`, its machine refuses if work would be lost.
     #[serde(default = "yes")]
@@ -62,61 +45,6 @@ struct RemoveWorkspace {
 
 fn yes() -> bool {
     true
-}
-
-/// List the repositories.
-#[utoipa::path(get, path = "/v1/repositories", tag = "workspaces",
-    responses((status = 200, body = Snapshot<Vec<Repository>>)))]
-async fn list_repositories(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Repository>>>, Failed> {
-    web.read(workspaces_queries::repositories).await
-}
-
-/// Add a repository.
-#[utoipa::path(post, path = "/v1/repositories", tag = "workspaces", request_body = NewRepository,
-    responses((status = 200, body = Created<RepositoryId>)))]
-async fn add(
-    State(web): State<Web>,
-    Extension(caller): Extension<Caller>,
-    Body(new, command): Body<NewRepository>,
-) -> Result<Reply, Failed> {
-    web.run(command, move |tx| Ok(Created { id: add_repository(tx, caller, &new.name, new.url.as_deref())? }))
-        .await
-}
-
-/// Say where a machine already has a copy of the repository.
-#[utoipa::path(post, path = "/v1/repositories/{id}/folder", tag = "workspaces",
-    params(("id" = RepositoryId, Path)), request_body = NewFolder, responses((status = 204)))]
-async fn set_folder(
-    State(web): State<Web>,
-    Extension(caller): Extension<Caller>,
-    Id(id): Id<RepositoryId>,
-    Body(new, command): Body<NewFolder>,
-) -> Result<Reply, Failed> {
-    web.run(command, move |tx| set_repository_folder(tx, caller, id, new.machine, &new.folder)).await
-}
-
-/// Get the script that makes new workspaces of the repository usable, if there is one.
-#[utoipa::path(get, path = "/v1/repositories/{id}/setup", tag = "workspaces",
-    params(("id" = RepositoryId, Path)), responses((status = 200, body = Snapshot<Option<SetupScript>>)))]
-async fn get_script(
-    State(web): State<Web>,
-    Id(id): Id<RepositoryId>,
-) -> Result<Json<Snapshot<Option<SetupScript>>>, Failed> {
-    web.read(move |connection| workspaces_queries::setup_script(connection, id)).await
-}
-
-/// Set the script that makes new workspaces of the repository usable, such as by installing packages.
-///
-/// It has the same limits as the agent. An empty one removes it.
-#[utoipa::path(post, path = "/v1/repositories/{id}/setup", tag = "workspaces",
-    params(("id" = RepositoryId, Path)), request_body = SetupScript, responses((status = 204)))]
-async fn set_script(
-    State(web): State<Web>,
-    Extension(caller): Extension<Caller>,
-    Id(id): Id<RepositoryId>,
-    Body(script, command): Body<SetupScript>,
-) -> Result<Reply, Failed> {
-    web.run(command, move |tx| set_setup_script(tx, caller, id, script)).await
 }
 
 /// Get how the setup script did in a workspace. Missing if there was none.

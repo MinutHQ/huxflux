@@ -5,14 +5,18 @@ use crate::{
     workspaces_changes::ChangedFiles,
     workspaces_earlier_store, workspaces_lines_store,
     workspaces_merges::Merge,
-    workspaces_model::{ProjectLine, Repository, Work, Workspace, check_folder},
-    workspaces_saved_store,
+    workspaces_model::{ProjectLine, Repository, Work, Workspace, check_folder, repository_not_found},
+    workspaces_repositories_store, workspaces_saved_store,
     workspaces_setup::{Setup, SetupScript, SetupState},
     workspaces_setup_store, workspaces_store,
 };
 
 pub fn repositories(connection: &Connection) -> Result<Vec<Repository>> {
-    workspaces_store::repositories(connection)
+    workspaces_repositories_store::repositories(connection)
+}
+
+pub fn repository(connection: &Connection, id: RepositoryId) -> Result<Repository> {
+    workspaces_repositories_store::repository_by_id(connection, id)?.ok_or_else(repository_not_found)
 }
 
 /// Whether a worker is in this folder of the user.
@@ -82,6 +86,16 @@ pub fn merges(connection: &Connection, id: WorkspaceId) -> Result<Vec<Merge>> {
 
 pub fn setup_script(connection: &Connection, repository: RepositoryId) -> Result<Option<SetupScript>> {
     workspaces_setup_store::script(connection, repository)
+}
+
+pub fn run_script(connection: &Connection, repository: RepositoryId) -> Result<Option<String>> {
+    workspaces_repositories_store::run_script(connection, repository)
+}
+
+/// What starts the program in this workspace.
+pub fn run_script_in(connection: &Connection, id: WorkspaceId) -> Result<Option<String>> {
+    let repository = workspaces_store::workspace(connection, id)?.and_then(|known| known.repository);
+    Ok(repository.map(|repository| run_script(connection, repository)).transpose()?.flatten())
 }
 
 /// `None` if no script ran there.

@@ -110,6 +110,43 @@ async fn an_app_finds_files_before_the_first_message() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_app_sets_up_a_repository_and_runs_its_program() {
+    let computer = Computer::new().await;
+    let _hub = computer.start(&["hub"]).await;
+    let _runner = computer.start(&["runner"]).await;
+    let client = computer.client().await;
+    let machine = machine(&client).await;
+    let id = repository(&computer, &client, &machine).await;
+    let settings = format!("/v1/repositories/{id}");
+    let change = async |base: Value| {
+        let content = json!({ "name": "shop", "base": base });
+        client.send(Method::PUT, &settings, &content).await.0.as_u16()
+    };
+    assert_eq!(change(json!("nothing")).await, 204);
+    let known = client.get("/v1/repositories").await.1[0].take();
+    assert_eq!((&known["name"], &known["base"]), (&json!("shop"), &json!("nothing")));
+    assert_eq!(known["folders"][0]["machine"], json!(machine));
+    let files = format!("{settings}/files?machine={machine}&text=a");
+    assert_eq!(client.refused(Method::GET, &files, &Value::Null).await, (404, "base_missing".into()));
+    assert_eq!(change(Value::Null).await, 204);
+
+    let new = json!({ "name": "worker", "harness": "fake", "machine": machine, "repository": id });
+    client.post("/v1/agents", &new).await;
+    let ready = until(&client, "/v1/workspaces", |all| all[0]["state"] == "ready").await;
+    let terminals = format!("/v1/workspaces/{}/terminals", ready[0]["id"].as_str().unwrap());
+    let run = json!({ "size": { "columns": 80, "rows": 24 }, "runs": "run_script" });
+    assert_eq!(client.refused(Method::POST, &terminals, &run).await, (409, "no_run_script".into()));
+
+    let script = json!({ "script": "echo serves $(ls); exec sleep 1000" });
+    client.post(&format!("{settings}/run-script"), &script).await;
+    assert_eq!(client.get(&format!("{settings}/run-script")).await.1, script);
+    let opened = client.post(&terminals, &run).await;
+    assert_eq!(opened["runs"], "run_script");
+    let output = format!("{terminals}/{}/output", opened["id"].as_str().unwrap());
+    printed(&mut client.follow_at(&output).await, "serves a.txt").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_app_uses_a_terminal_and_comes_back_to_it() {
     let bench = bench().await;
     // Agents have no limits in these tests, so neither has this one.

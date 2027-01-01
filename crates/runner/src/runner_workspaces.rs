@@ -126,7 +126,7 @@ impl Workspaces {
             Workspace { folder: self.home("workspaces").join(id.to_string()), notes: self.notes(id) };
         fs::create_dir_all(self.home("workspaces")).await?;
         let repository = if let Some(source) = repository {
-            self.repository(source).await?
+            self.repository(source, base.as_deref()).await?
         } else {
             // Copying an empty folder makes the workspace ours, so it is deleted with the worker.
             let empty = self.home("empty");
@@ -259,7 +259,7 @@ impl Workspaces {
     }
 
     /// The user's own copy if there is one, or else ours.
-    async fn repository(&self, source: RepositorySource) -> Result<PathBuf> {
+    async fn repository(&self, source: RepositorySource, base: Option<&str>) -> Result<PathBuf> {
         let folder = self.place(&source).await?;
         if source.folder.is_some_and(|own| Path::new(&own) == folder) {
             let system = self.tools.systems.detect(&folder).await?;
@@ -267,14 +267,14 @@ impl Workspaces {
                 let in_use = self.lock_for(&folder);
                 let _turn = in_use.lock().await;
                 // Without a connection, work starts from what is here.
-                system.fetch(&folder).await.ok();
+                system.fetch(&folder, base).await.ok();
             }
             return Ok(folder);
         }
         let url = source.url.ok_or_else(|| {
             Error::invalid("invalid_repository", "The repository has no address and no folder.")
         })?;
-        self.download(&folder, &url).await
+        self.download(&folder, &url, base).await
     }
 
     /// Where it is, or will be once it is downloaded.
@@ -299,11 +299,11 @@ impl Workspaces {
         find_before(&self.listings, system.as_ref(), &folder, base.as_deref(), search).await
     }
 
-    async fn download(&self, folder: &Path, url: &str) -> Result<PathBuf> {
+    async fn download(&self, folder: &Path, url: &str, base: Option<&str>) -> Result<PathBuf> {
         let in_use = self.lock_for(folder);
         let _turn = in_use.lock().await;
         if fs::try_exists(folder).await? {
-            self.tools.systems.detect(folder).await?.fetch(folder).await?;
+            self.tools.systems.detect(folder).await?.fetch(folder, base).await?;
         } else {
             self.tools.systems.download(url, folder).await?;
         }

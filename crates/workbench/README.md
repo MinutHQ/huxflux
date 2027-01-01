@@ -16,7 +16,7 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 | `GET file?path=` | A text (the first 1 MiB), an image (up to 4 MiB), or that it can't be shown |
 | `GET files?text=&limit=&folders=` | Files whose path has all the words, best first. Without the ignored ones. With `folders`, also folders, which end with a slash. |
 | `GET /v1/repositories/{id}/files?machine=&base=&text=&limit=&folders=` | The same before the first message, from the copy on that machine. It can be older than the repository. Without a copy: `no_copy_on_machine`. |
-| `GET terminals`, `POST terminals` | List them, or open one |
+| `GET terminals`, `POST terminals` | List them, or open one. With `"runs": "run_script"` it starts the repository's run script, or answers `no_run_script`. |
 | `GET terminals/{terminal}/output?after=` | What it prints, as Server-Sent Events. The `id` counts bytes, so a client continues where it was. |
 | `POST terminals/{terminal}/input`, `…/size` | Type, or say how large it is shown |
 | `DELETE terminals/{terminal}` | End it and what runs in it |
@@ -34,6 +34,7 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 
 - Links in a workspace are followed only if they stay in it. Others are shown as `closed`.
 - **A terminal reaches the same as the agent of the workspace.** An agent can leave a script there that does more than it could do itself, so running that outside of its limits must be the user's own choice: `"reach": "everything"`.
+- **A run script is a terminal like any other:** `runs` says which one it is, `ended` whether it has stopped, and closing the terminal stops it. The hub doesn't stop a second one, because two can be useful. So look in the list first, and show the one that is there.
 - **A commit first runs the repository's checks,** which are its `pre-commit` hooks. An agent can have written them, so they run where the agent of the workspace does and with the same access. Git itself runs outside with all hooks off, and other hooks never run.
 - **Checks may take 5 minutes.** Then they end with everything that they started, as when the user stops them or removes the workspace. They go on if only the app goes away. The codes are `checks_failed`, `checks_took_too_long`, `checks_stopped`, `commit_running`, and `limits_unavailable` if the access doesn't work there. The message has the last 4000 bytes that they printed. Show it, and offer to commit without them.
 - **A hook out of the agent's reach fails** and says so, such as one in the user's home for all repositories. It is never left out without a word.

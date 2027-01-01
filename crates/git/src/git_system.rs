@@ -24,7 +24,8 @@ use crate::{
     git_rescue::{bring_back, pack, unsaved},
     git_saves::{restore, save},
     git_send::{commit, prepare, push},
-    git_workspace::{copy, create, files_at_start, remove, since_s, state, use_folder},
+    git_starts::files_at_start,
+    git_workspace::{copy, create, remove, since_s, state, use_folder},
 };
 
 pub struct Git;
@@ -68,11 +69,17 @@ impl VersionControl for Git {
         Ok(())
     }
 
-    async fn fetch(&self, repository: &Path) -> Result<()> {
-        if git(repository, &["remote"], LOCAL).await?.text().lines().all(|remote| remote != "origin") {
+    async fn fetch(&self, repository: &Path, base: Option<&str>) -> Result<()> {
+        let remotes = git(repository, &["remote"], LOCAL).await?.text();
+        let is_from = |remote: &str| base?.strip_prefix(remote)?.strip_prefix('/');
+        let needed = remotes.lines().filter(|remote| *remote == "origin" || is_from(remote).is_some());
+        let mut arguments = vec!["fetch", "--quiet", "--prune", "--multiple"];
+        let options = arguments.len();
+        arguments.extend(needed);
+        if arguments.len() == options {
             return Ok(());
         }
-        let answer = ask(repository, &["fetch", "--quiet", "--prune", "origin"], NETWORK).await?;
+        let answer = ask(repository, &arguments, NETWORK).await?;
         if answer.succeeded { Ok(()) } else { Err(unreachable(&answer.problem)) }
     }
 

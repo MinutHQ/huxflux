@@ -9,6 +9,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | Item | What it does |
 |---|---|
 | `add_repository`, `set_repository_folder` | Add a repository by address, by a folder on a machine, or both |
+| `change_repository` | Its name, and the base where new work starts |
 | `create_workspace` | Starts preparing one. Part of starting an agent, which is where permission is checked. |
 | `adopt_workspace` | Goes on in a folder that already has work, such as a worktree of an earlier version |
 | `plan_workspace`, `begin_workspace` | For earlier work that may never go on: nothing happens on the machine until an agent has something to do |
@@ -19,20 +20,25 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `merge_work`, `merges` | Put the work into another line, and how that ended |
 | `changed_files`, `read_changes` | The list as last reported, and asking the machine to read it again |
 | `set_setup_script`, `setup_script` | What makes new workspaces of a repository usable, such as installing packages |
+| `set_run_script`, `run_script`, `run_script_in` | What starts the program in a workspace, such as a development server |
 | `begin_setup`, `run_setup` | Runs it once when a workspace is ready, or again because the user asked |
 | `setup`, `waits_for_setup` | How it did, and whether messages wait for it |
 | `Rescue` | Saves work that is only on a machine that is about to go, or says why it can't |
 | `Viewers` | Which workspaces apps show. Machines watch files only for those. |
 | `react` | Handles what a runner says. A feature further right calls it and learns whether the state changed. |
-| `repositories`, `repository_in`, `folder_is_used`, `workspace` | Reads |
+| `repositories`, `repository`, `repository_in`, `folder_is_used`, `workspace` | Reads |
 | `shown_workspaces` | Those that an app shows now |
 | `delete_saved_work`, `forget_old_work` | Deletes saved work, for the user or because its time is over |
 | `work_in` | Every line the work was on, everything that was published from it, and the saved files of unfinished work |
 | `workspaces_on` | Those with a folder on a machine |
 
-**Events:** `repository.added`, `repository.folder_set`, `repository.setup_script_changed`, `workspace.planned`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.browser_opened`, `workspace.browser_closed`, `workspace.processes_changed`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.saved`, `workspace.removing`, `workspace.removed`.
+**Events:** `repository.added`, `repository.changed`, `repository.folder_set`, `repository.setup_script_changed`, `repository.run_script_changed`, `workspace.planned`, `workspace.created`, `workspace.ready`, `workspace.failed`, `workspace.line_changed`, `workspace.published`, `workspace.changes`, `workspace.browser_opened`, `workspace.browser_closed`, `workspace.processes_changed`, `workspace.shown`, `workspace.merge_changed`, `workspace.setup_changed`, `workspace.saved`, `workspace.removing`, `workspace.removed`.
 
 **Changed files:** `workspace.changes` has only the difference: `files` to add or replace by path, and `gone`. `failure` means that the list is out of date, `delayed` that the machine looks only every few seconds. An app that goes away is remembered for ten seconds, so connecting again costs nothing. Those from before a restart of the hub are forgotten.
+
+**The base of a repository** is where new work starts if nothing else is asked for. In a project, the project's own line comes first. It doesn't count for a copy of another workspace or for work in the user's own folder. It can name another remote, such as `upstream/main`, which is then fetched too. That remote must exist in the folder on the machine: a copy that Huxflux downloaded has only `origin`, so there it fails with `base_missing`. Pushes still go to `origin`.
+
+**The run script** is only the user's, as the setup script is. It runs in a terminal that the user opens for it, see [workbench](../workbench/README.md).
 
 **Setup:** only the user writes the script. It runs with the agent's limits, in a terminal that can be watched and closed. Never in the user's own folder. With `wait`, messages stay in the queue until it has ended. If it fails, they go on, and the state and the end of its output say why. It starts over if the machine's program restarts, so it should be safe to repeat.
 

@@ -110,7 +110,9 @@ impl Place {
         let workspace = wait_while(&self.machine, agent, WorkspaceState::Preparing).await.id;
         let id = TerminalId::generate();
         let size = TerminalSize { columns: 80, rows: 24 };
-        self.ask::<Terminal>(OPEN_TERMINAL, &OpenTerminal { id, workspace, limits, size }).await.unwrap();
+        self.ask::<Terminal>(OPEN_TERMINAL, &OpenTerminal { id, workspace, script: None, limits, size })
+            .await
+            .unwrap();
         let place = TerminalPlace { workspace: Some(workspace), terminal: id };
         self.ask::<()>(WRITE_TERMINAL, &WriteTerminal { place, text: format!("{text}\r") }).await.unwrap();
         place

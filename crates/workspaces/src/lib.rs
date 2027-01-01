@@ -5,6 +5,7 @@ mod commands {
     pub(crate) mod add_repository;
     pub(crate) mod adopt_workspace;
     pub(crate) mod begin_workspace;
+    pub(crate) mod change_repository;
     pub(crate) mod create_workspace;
     pub(crate) mod forget_saved_work;
     pub(crate) mod keep_saved_work;
@@ -17,6 +18,7 @@ mod commands {
     pub(crate) mod run_setup;
     pub(crate) mod set_project_line;
     pub(crate) mod set_repository_folder;
+    pub(crate) mod set_run_script;
     pub(crate) mod set_setup_script;
 }
 mod workspaces_changes;
@@ -27,6 +29,8 @@ mod workspaces_merges;
 mod workspaces_model;
 mod workspaces_queries;
 mod workspaces_reactions;
+mod workspaces_repositories_http;
+mod workspaces_repositories_store;
 mod workspaces_rescue;
 mod workspaces_saved_store;
 mod workspaces_setup;
@@ -38,6 +42,7 @@ pub use commands::{
     add_repository::add_repository,
     adopt_workspace::adopt_workspace,
     begin_workspace::begin_workspace,
+    change_repository::change_repository,
     create_workspace::{create_workspace, source},
     forget_saved_work::{delete_saved_work, forget_old_work},
     merge_work::merge_work,
@@ -49,6 +54,7 @@ pub use commands::{
     run_setup::{begin_setup, run_setup},
     set_project_line::set_project_line,
     set_repository_folder::set_repository_folder,
+    set_run_script::set_run_script,
     set_setup_script::set_setup_script,
 };
 pub use workspaces_changes::{ChangedFiles, Reading};
@@ -56,12 +62,13 @@ pub use workspaces_events::WorkspaceEvent;
 pub use workspaces_http::routes;
 pub use workspaces_merges::{Merge, MergeState, NewMerge};
 pub use workspaces_model::{
-    EarlierWork, NewWorkspace, ProjectLine, Publication, Repository, SavedCopy, Work, Workspace,
-    WorkspaceState,
+    EarlierWork, NewWorkspace, ProjectLine, Publication, Repository, RepositoryFolder, SavedCopy, Work,
+    Workspace, WorkspaceState,
 };
 pub use workspaces_queries::{
-    changed_files, folder_is_used, merges, project_line, project_lines, repositories, repository_in, setup,
-    setup_script, shown_workspaces, waits_for_setup, work_in, workspace, workspaces, workspaces_on,
+    changed_files, folder_is_used, merges, project_line, project_lines, repositories, repository,
+    repository_in, run_script, run_script_in, setup, setup_script, shown_workspaces, waits_for_setup,
+    work_in, workspace, workspaces, workspaces_on,
 };
 pub use workspaces_reactions::react;
 pub use workspaces_rescue::{Rescue, UnsavedWork};
@@ -123,5 +130,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "workspaces",
         version: 11,
         sql: include_str!("../migrations/0011_moments.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 12,
+        sql: include_str!("../migrations/0012_repository_settings.sql"),
     },
 ];

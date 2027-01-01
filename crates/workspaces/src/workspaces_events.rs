@@ -20,12 +20,18 @@ pub enum WorkspaceEvent {
     /// There is a new repository.
     #[serde(rename = "repository.added")]
     RepositoryAdded(Repository),
+    /// It has another name or base.
+    #[serde(rename = "repository.changed")]
+    RepositoryChanged(Repository),
     /// Where a machine has this repository.
     #[serde(rename = "repository.folder_set")]
     RepositoryFolderSet { machine: MachineId, folder: String },
     /// What runs in each new workspace.
     #[serde(rename = "repository.setup_script_changed")]
     SetupScriptChanged(Option<SetupScript>),
+    /// What starts the program in a workspace.
+    #[serde(rename = "repository.run_script_changed")]
+    RunScriptChanged(Option<String>),
     /// There is a workspace, and its files come when they are needed.
     #[serde(rename = "workspace.planned")]
     Planned(Workspace),

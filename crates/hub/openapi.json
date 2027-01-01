@@ -7612,7 +7612,7 @@
           "workspaces"
         ],
         "summary": "List the repositories.",
-        "operationId": "list_repositories",
+        "operationId": "list",
         "responses": {
           "200": {
             "content": {
@@ -7661,6 +7661,49 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/repositories/{id}": {
+      "put": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Change the name of a repository, and where new work in it starts.",
+        "description": "The name is only shown, so nothing on a machine changes. Work that is going on keeps the base it has.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepositoryContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -7782,6 +7825,87 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/NewFolder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/repositories/{id}/run-script": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Get the script that starts the program in a workspace of the repository, if there is one.",
+        "operationId": "get_run_script",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Option_RunScript"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "Set the script that starts the program in a workspace, such as a development server. An empty one removes it.",
+        "description": "It runs when a terminal is opened with `\"runs\": \"run_script\"`, and ends with that terminal.",
+        "operationId": "change_run_script",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunScript"
               }
             }
           },
@@ -9941,7 +10065,8 @@
         "tags": [
           "workbench"
         ],
-        "summary": "Open a terminal in the folder of a workspace.",
+        "summary": "Open a terminal in the folder of a workspace, for a shell or for the run script of the repository.",
+        "description": "Opening a second one with the run script starts it a second time, so show the one that is open instead.",
         "operationId": "open",
         "parameters": [
           {
@@ -17368,7 +17493,13 @@
             "$ref": "#/components/schemas/RepositoryAddedEvent"
           },
           {
+            "$ref": "#/components/schemas/RepositoryChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/RepositoryFolderSetEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RepositoryRunScriptChangedEvent"
           },
           {
             "$ref": "#/components/schemas/RepositorySetupScriptChangedEvent"
@@ -17631,7 +17762,9 @@
             "remote.outside_set": "#/components/schemas/RemoteOutsideSetEvent",
             "remote.relay_set": "#/components/schemas/RemoteRelaySetEvent",
             "repository.added": "#/components/schemas/RepositoryAddedEvent",
+            "repository.changed": "#/components/schemas/RepositoryChangedEvent",
             "repository.folder_set": "#/components/schemas/RepositoryFolderSetEvent",
+            "repository.run_script_changed": "#/components/schemas/RepositoryRunScriptChangedEvent",
             "repository.setup_script_changed": "#/components/schemas/RepositorySetupScriptChangedEvent",
             "sandbox.awake": "#/components/schemas/SandboxAwakeEvent",
             "sandbox.changed": "#/components/schemas/SandboxChangedEvent",
@@ -20575,6 +20708,9 @@
         "properties": {
           "reach": {
             "$ref": "#/components/schemas/Reach"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/Runs"
           },
           "size": {
             "$ref": "#/components/schemas/TerminalSize"
@@ -24575,9 +24711,24 @@
         "type": "object",
         "required": [
           "id",
-          "name"
+          "name",
+          "folders"
         ],
         "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where new work starts if nothing else is asked for, such as `develop` or `upstream/main`. Without one, it is\nthe main line of the repository."
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryFolder"
+            },
+            "description": "Where machines already had a copy. The others download their own."
+          },
           "id": {
             "$ref": "#/components/schemas/RepositoryId"
           },
@@ -24608,6 +24759,26 @@
             "type": "string",
             "enum": [
               "repository.added"
+            ]
+          }
+        }
+      },
+      "RepositoryChangedEvent": {
+        "type": "object",
+        "description": "It has another name or base.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Repository",
+            "description": "It has another name or base."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "repository.changed"
             ]
           }
         }
@@ -24713,6 +24884,40 @@
           }
         ]
       },
+      "RepositoryContent": {
+        "type": "object",
+        "description": "Everything that can be changed about a repository. What you leave out is removed.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where new work starts, such as `develop` or `upstream/main`. Without one, it is the main line."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "RepositoryFolder": {
+        "type": "object",
+        "required": [
+          "machine",
+          "folder"
+        ],
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          }
+        }
+      },
       "RepositoryFolderSetEvent": {
         "type": "object",
         "description": "Where a machine has this repository.",
@@ -24766,6 +24971,29 @@
           },
           "repository": {
             "$ref": "#/components/schemas/RepositoryId"
+          }
+        }
+      },
+      "RepositoryRunScriptChangedEvent": {
+        "type": "object",
+        "description": "What starts the program in a workspace.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What starts the program in a workspace."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "repository.run_script_changed"
+            ]
           }
         }
       },
@@ -24963,6 +25191,17 @@
         },
         "additionalProperties": false
       },
+      "RunScript": {
+        "type": "object",
+        "required": [
+          "script"
+        ],
+        "properties": {
+          "script": {
+            "type": "string"
+          }
+        }
+      },
       "RunningProcess": {
         "type": "object",
         "description": "A program that runs, with everything that it started.",
@@ -25042,6 +25281,14 @@
             "$ref": "#/components/schemas/WorkspaceId"
           }
         }
+      },
+      "Runs": {
+        "type": "string",
+        "description": "What starts in the terminal.",
+        "enum": [
+          "shell",
+          "run_script"
+        ]
       },
       "RunsIn": {
         "type": "string",
@@ -27582,6 +27829,40 @@
                     "type": "integer",
                     "format": "int64",
                     "minimum": 0
+                  }
+                }
+              }
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Option_RunScript": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "script"
+                ],
+                "properties": {
+                  "script": {
+                    "type": "string"
                   }
                 }
               }
@@ -30567,9 +30848,24 @@
               "type": "object",
               "required": [
                 "id",
-                "name"
+                "name",
+                "folders"
               ],
               "properties": {
+                "base": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Where new work starts if nothing else is asked for, such as `develop` or `upstream/main`. Without one, it is\nthe main line of the repository."
+                },
+                "folders": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RepositoryFolder"
+                  },
+                  "description": "Where machines already had a copy. The others download their own."
+                },
                 "id": {
                   "$ref": "#/components/schemas/RepositoryId"
                 },
@@ -30978,6 +31274,9 @@
                 "limited": {
                   "type": "boolean",
                   "description": "Whether it reaches only what the agent of this workspace reaches."
+                },
+                "runs": {
+                  "$ref": "#/components/schemas/TerminalRuns"
                 },
                 "size": {
                   "$ref": "#/components/schemas/TerminalSize"
@@ -32099,6 +32398,9 @@
             "type": "boolean",
             "description": "Whether it reaches only what the agent of this workspace reaches."
           },
+          "runs": {
+            "$ref": "#/components/schemas/TerminalRuns"
+          },
           "size": {
             "$ref": "#/components/schemas/TerminalSize"
           },
@@ -32168,6 +32470,16 @@
             "minimum": 0
           }
         }
+      },
+      "TerminalRuns": {
+        "type": "string",
+        "description": "What a terminal is for.",
+        "enum": [
+          "shell",
+          "setup_script",
+          "run_script",
+          "sign_in"
+        ]
       },
       "TerminalSize": {
         "type": "object",

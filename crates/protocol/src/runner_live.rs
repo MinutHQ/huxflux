@@ -179,8 +179,24 @@ pub struct CollectedFile {
 pub struct OpenTerminal {
     pub id: TerminalId,
     pub workspace: WorkspaceId,
+    /// The run script of the repository. Otherwise a shell for the user.
+    #[serde(default)]
+    pub script: Option<String>,
     pub limits: Limits,
     pub size: TerminalSize,
+}
+
+/// What a terminal is for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TerminalRuns {
+    /// The user types there.
+    #[default]
+    Shell,
+    SetupScript,
+    RunScript,
+    /// The user signs in to a harness.
+    SignIn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -203,6 +219,8 @@ pub struct Terminal {
     pub id: TerminalId,
     /// Such as the name of the shell.
     pub title: String,
+    #[serde(default)]
+    pub runs: TerminalRuns,
     pub size: TerminalSize,
     /// Whether it reaches only what the agent of this workspace reaches.
     pub limited: bool,

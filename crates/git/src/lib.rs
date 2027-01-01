@@ -13,6 +13,7 @@ mod git_rescue;
 mod git_saves;
 mod git_send;
 mod git_stage;
+mod git_starts;
 mod git_system;
 mod git_workspace;
 

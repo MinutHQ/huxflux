@@ -71,7 +71,7 @@ async fn a_shell_that_waits_does_not_count_but_what_it_runs_does() {
 
 async fn open(machine: &Machine, workspace: WorkspaceId) -> TerminalPlace {
     let (id, size) = (TerminalId::generate(), TerminalSize { columns: 80, rows: 24 });
-    let new = OpenTerminal { id, workspace, limits: Limits::full(RunsIn::Machine), size };
+    let new = OpenTerminal { id, workspace, script: None, limits: Limits::full(RunsIn::Machine), size };
     let opened: Terminal = machine.hub.live.ask(machine.id, OPEN_TERMINAL, &new, SOON).await.unwrap();
     TerminalPlace { workspace: Some(workspace), terminal: opened.id }
 }

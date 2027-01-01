@@ -7,7 +7,8 @@ use huxflux_protocol::{
     LIST_FOLDER, READ_FILE, WorkspacePath,
 };
 use huxflux_web::{Failed, Id, Query, Web};
-use huxflux_workspaces::source;
+use huxflux_workspaces::{repository, source};
+use rusqlite::Connection;
 use serde::Deserialize;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -131,7 +132,11 @@ async fn search_before(
     caller.require_user()?;
     let search = search.checked()?;
     let base = base.map(checked).transpose()?;
-    let repository = web.store.read(move |connection| source(connection, machine, id)).await?;
+    let read = move |connection: &Connection| {
+        Ok((source(connection, machine, id)?, repository(connection, id)?.base))
+    };
+    let (repository, usual) = web.store.read(read).await?;
+    let base = base.or(usual);
     let content = FindInRepository { repository, base, search };
     Ok(Json(live.ask(machine, FIND_IN_REPOSITORY, &content, PATIENCE).await?))
 }

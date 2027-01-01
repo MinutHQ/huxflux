@@ -5,7 +5,8 @@ use huxflux_vcs::{Merge, Merged, Revision, Workspace};
 
 use crate::{
     git_command::{COPY_FILES, LOCAL, ask, commit, failed, git, worktree},
-    git_workspace::{check_name, find_start, repository, state},
+    git_starts::find_start,
+    git_workspace::{check_name, repository, state},
 };
 
 /// How often to start over when someone else moves the branch at the same moment.

@@ -23,8 +23,8 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Download))
     }
 
-    /// Gets what is new at the address that the repository came from, if any.
-    async fn fetch(&self, _repository: &Path) -> Result<()> {
+    /// Gets what is new at the address that the repository came from, if any, and where `base` comes from.
+    async fn fetch(&self, _repository: &Path, _base: Option<&str>) -> Result<()> {
         Err(self.missing(Capability::Download))
     }
 

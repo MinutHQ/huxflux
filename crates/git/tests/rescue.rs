@@ -159,7 +159,7 @@ async fn work_of_others_under_the_same_name_stays() {
     git(&place.repository, &["worktree", "add", "--quiet", &other.to_string_lossy(), "a"]).await;
     write(&other, "theirs.txt", "2").await;
     let theirs = commit_all(&other).await;
-    Git.fetch(&new.repository).await.unwrap();
+    Git.fetch(&new.repository, None).await.unwrap();
     Git.bring_back(&there, &new, &was, &files).await.unwrap();
     assert_eq!(Git.current_line(&there).await.unwrap().name.as_deref(), Some("a-2"));
     assert_eq!(git(&new.repository, &["rev-parse", "origin/a"]).await, theirs);
@@ -168,7 +168,7 @@ async fn work_of_others_under_the_same_name_stays() {
     Git.remove_workspace(&there, true).await.unwrap();
     git(&place.repository, &["worktree", "remove", "--force", &other.to_string_lossy()]).await;
     git(&place.repository, &["branch", "-D", "a"]).await;
-    Git.fetch(&new.repository).await.unwrap();
+    Git.fetch(&new.repository, None).await.unwrap();
     git(&new.repository, &["branch", "-D", "a-2"]).await;
     let old = git(&new.repository, &["rev-parse", "origin/HEAD"]).await;
     git(&new.repository, &["branch", "a", &old]).await;

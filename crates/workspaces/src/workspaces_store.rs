@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use crate::{
     workspaces_changes::Reading,
     workspaces_merges::{Merge, MergeState},
-    workspaces_model::{Publication, Repository, Workspace, WorkspaceState},
+    workspaces_model::{Publication, Workspace, WorkspaceState},
 };
 
 pub(crate) fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
@@ -23,10 +23,6 @@ pub(crate) fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>
 
 pub(crate) fn required<T>(value: Option<T>, column: &str) -> rusqlite::Result<T> {
     value.ok_or_else(|| rusqlite::Error::InvalidColumnName(format!("{column} is missing or unknown")))
-}
-
-fn repository(row: &Row<'_>) -> rusqlite::Result<Repository> {
-    Ok(Repository { id: required(parsed(row, "id")?, "id")?, name: row.get("name")?, url: row.get("url")? })
 }
 
 fn workspace_row(row: &Row<'_>) -> rusqlite::Result<Workspace> {
@@ -46,61 +42,6 @@ fn workspace_row(row: &Row<'_>) -> rusqlite::Result<Workspace> {
         folder: row.get("folder")?,
         failure: code.zip(message).map(|(code, message)| Failure { code, message }),
     })
-}
-
-pub(crate) fn repositories(connection: &Connection) -> Result<Vec<Repository>> {
-    let mut statement =
-        connection.prepare_cached("SELECT * FROM workspaces_repositories ORDER BY name, id")?;
-    let repositories = statement.query_map([], repository)?.collect::<rusqlite::Result<_>>()?;
-    Ok(repositories)
-}
-
-pub(crate) fn repository_by_id(connection: &Connection, id: RepositoryId) -> Result<Option<Repository>> {
-    let found = connection
-        .prepare_cached("SELECT * FROM workspaces_repositories WHERE id = ?1")?
-        .query_row([id.to_string()], repository)
-        .optional()?;
-    Ok(found)
-}
-
-pub(crate) fn url_is_known(connection: &Connection, url: &str) -> Result<bool> {
-    Ok(connection.prepare_cached("SELECT 1 FROM workspaces_repositories WHERE url = ?1")?.exists([url])?)
-}
-
-pub(crate) fn add_repository(connection: &Connection, repository: &Repository) -> Result<()> {
-    connection.execute(
-        "INSERT INTO workspaces_repositories (id, name, url) VALUES (?1, ?2, ?3)",
-        params![repository.id.to_string(), repository.name, repository.url],
-    )?;
-    Ok(())
-}
-
-pub(crate) fn folder(
-    connection: &Connection,
-    repository: RepositoryId,
-    machine: MachineId,
-) -> Result<Option<String>> {
-    let folder = connection
-        .prepare_cached(
-            "SELECT folder FROM workspaces_repository_folders WHERE repository = ?1 AND machine = ?2",
-        )?
-        .query_row([repository.to_string(), machine.to_string()], |row| row.get(0))
-        .optional()?;
-    Ok(folder)
-}
-
-pub(crate) fn save_folder(
-    connection: &Connection,
-    repository: RepositoryId,
-    machine: MachineId,
-    folder: &str,
-) -> Result<()> {
-    connection.execute(
-        "INSERT INTO workspaces_repository_folders (repository, machine, folder) VALUES (?1, ?2, ?3)
-         ON CONFLICT DO UPDATE SET folder = excluded.folder",
-        [&repository.to_string(), &machine.to_string(), folder],
-    )?;
-    Ok(())
 }
 
 pub(crate) fn workspaces(connection: &Connection) -> Result<Vec<Workspace>> {

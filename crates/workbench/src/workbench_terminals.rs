@@ -15,6 +15,7 @@ use huxflux_protocol::{
     ResizeTerminal, RunsIn, Terminal, TerminalPlace, TerminalSize, WRITE_TERMINAL, WriteTerminal,
 };
 use huxflux_web::{Failed, Id, Query, Sender, Snapshot, Web};
+use huxflux_workspaces::run_script_in;
 use serde::Deserialize;
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -41,6 +42,18 @@ struct NewTerminal {
     size: TerminalSize,
     #[serde(default)]
     reach: Reach,
+    #[serde(default)]
+    runs: Runs,
+}
+
+/// What starts in the terminal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum Runs {
+    #[default]
+    Shell,
+    /// The run script of the repository, as it is now. It ends with the terminal.
+    RunScript,
 }
 
 /// What programs in the terminal can reach.
@@ -112,7 +125,9 @@ async fn list(
     web.look(place.ask(LIST_TERMINALS, &ListTerminals { workspace: Some(workspace) }, PATIENCE)).await
 }
 
-/// Open a terminal in the folder of a workspace.
+/// Open a terminal in the folder of a workspace, for a shell or for the run script of the repository.
+///
+/// Opening a second one with the run script starts it a second time, so show the one that is open instead.
 #[utoipa::path(post, path = "/v1/workspaces/{id}/terminals", tag = "workbench", request_body = NewTerminal,
     params(("id" = WorkspaceId, Path)), responses((status = 200, body = Terminal)))]
 async fn open(
@@ -122,11 +137,20 @@ async fn open(
     Id(workspace): Id<WorkspaceId>,
     body: huxflux_web::Body<NewTerminal>,
 ) -> Result<Json<Terminal>, Failed> {
-    let huxflux_web::Body(NewTerminal { size, reach }, _) = body;
+    let huxflux_web::Body(NewTerminal { size, reach, runs }, _) = body;
     let place = Place::find(&web, live, caller, workspace).await?;
+    let script = if runs == Runs::RunScript {
+        let found = web.store.read(move |connection| run_script_in(connection, workspace)).await?;
+        Some(found.ok_or_else(|| {
+            Error::conflict("no_run_script", "Write a run script for this repository first.")
+        })?)
+    } else {
+        None
+    };
     place.wake(&web).await?;
     let limits = reach.limits(place.limits.clone());
-    let content = OpenTerminal { id: TerminalId::generate(), workspace, limits, size: checked(size)? };
+    let content =
+        OpenTerminal { id: TerminalId::generate(), workspace, script, limits, size: checked(size)? };
     Ok(Json(place.ask(OPEN_TERMINAL, &content, PATIENCE).await?))
 }
 

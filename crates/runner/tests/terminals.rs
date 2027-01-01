@@ -5,7 +5,7 @@ use huxflux_kernel::{AgentId, Result, TerminalId, WorkspaceId};
 use huxflux_protocol::{
     CLOSE_TERMINAL, LIST_TERMINALS, Limits, ListTerminals, OPEN_TERMINAL, OpenTerminal, READ_TERMINAL,
     RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, RunsIn, Terminal, TerminalEnd, TerminalOutput,
-    TerminalPlace, TerminalSize, WRITE_TERMINAL, WriteTerminal,
+    TerminalPlace, TerminalRuns, TerminalSize, WRITE_TERMINAL, WriteTerminal,
 };
 use huxflux_workspaces::WorkspaceState;
 use tokio::{
@@ -49,7 +49,7 @@ impl Place {
 
     async fn open_with(&self, limits: Limits) -> Result<Terminal> {
         let id = TerminalId::generate();
-        let new = OpenTerminal { id, workspace: self.workspace, limits, size: SIZE };
+        let new = OpenTerminal { id, workspace: self.workspace, script: None, limits, size: SIZE };
         self.ask(OPEN_TERMINAL, &new).await
     }
 
@@ -271,6 +271,7 @@ async fn asking_again_with_the_same_id_opens_one() {
     let new = OpenTerminal {
         id: TerminalId::generate(),
         workspace: place.workspace,
+        script: None,
         limits: Limits::full(RunsIn::Machine),
         size: SIZE,
     };
@@ -340,4 +341,20 @@ async fn closing_one_with_limits_ends_everything() {
         }
     };
     timeout(SOON, quiet).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_run_script_runs_in_the_folder_until_its_terminal_is_closed() {
+    let place = place().await;
+    let (id, limits) = (TerminalId::generate(), Limits::full(RunsIn::Machine));
+    let script = Some("echo in $(pwd); exec sleep 1000".into());
+    let new = OpenTerminal { id, workspace: place.workspace, script, limits, size: SIZE };
+    let opened: Terminal = place.ask(OPEN_TERMINAL, &new).await.unwrap();
+    assert_eq!((opened.runs, opened.title.as_str()), (TerminalRuns::RunScript, "Run"));
+    place.until(id, 0, &format!("in {}", place.folder.display())).await;
+    let shell = place.open().await;
+    let all: Vec<_> = place.list().await.iter().map(|one| (one.id, one.runs)).collect();
+    assert_eq!(all, [(id, TerminalRuns::RunScript), (shell, TerminalRuns::Shell)]);
+    place.ask::<()>(CLOSE_TERMINAL, &place.at(id)).await.unwrap();
+    assert_eq!(place.list().await.len(), 1);
 }

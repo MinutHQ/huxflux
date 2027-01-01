@@ -10,7 +10,7 @@ use std::{
 use huxflux_kernel::{Error, ErrorKind, Result, TerminalId, WorkspaceId};
 use huxflux_protocol::{
     Limits, OpenSignIn, OpenTerminal, RunSetup, SetupDone, Terminal, TerminalEnd, TerminalOutput,
-    TerminalPlace, TerminalSize,
+    TerminalPlace, TerminalRuns, TerminalSize,
 };
 use tokio::process::Command;
 
@@ -42,6 +42,7 @@ struct Open {
     /// Missing where the user signs in to a harness.
     workspace: Option<WorkspaceId>,
     title: String,
+    runs: TerminalRuns,
     limited: bool,
     started_at_ms: i64,
     /// The name of the shell, if a user types there.
@@ -53,8 +54,8 @@ struct Open {
 pub(crate) struct Start {
     pub(crate) id: TerminalId,
     pub(crate) workspace: WorkspaceId,
-    pub(crate) title: Option<String>,
-    /// Otherwise a shell for the user.
+    pub(crate) runs: TerminalRuns,
+    /// Missing for a shell.
     pub(crate) script: Option<String>,
     pub(crate) limits: Limits,
     pub(crate) size: TerminalSize,
@@ -67,9 +68,10 @@ impl Terminals {
 
     pub(crate) async fn open(
         &self,
-        OpenTerminal { id, workspace, limits, size }: OpenTerminal,
+        OpenTerminal { id, workspace, script, limits, size }: OpenTerminal,
     ) -> Result<Terminal> {
-        self.start(Start { id, workspace, title: None, script: None, limits, size }).await?;
+        let runs = if script.is_some() { TerminalRuns::RunScript } else { TerminalRuns::Shell };
+        self.start(Start { id, workspace, runs, script, limits, size }).await?;
         let opened = lock(&self.all).get(&id).map(|open| open.describe(id));
         opened.ok_or_else(gone)
     }
@@ -77,8 +79,8 @@ impl Terminals {
     /// Returns when the script has ended. Then the terminal still shows what it printed.
     pub(crate) async fn run_setup(&self, run: RunSetup) -> Result<SetupDone> {
         let RunSetup { workspace, terminal: id, script, limits } = run;
-        let (title, script) = (Some("Setup".into()), Some(script));
-        let session = self.start(Start { id, workspace, title, script, limits, size: SETUP_SIZE }).await?;
+        let (runs, script) = (TerminalRuns::SetupScript, Some(script));
+        let session = self.start(Start { id, workspace, runs, script, limits, size: SETUP_SIZE }).await?;
         let (TerminalEnd { exit }, output) = session.finished().await;
         let start = output.ceil_char_boundary(output.len().saturating_sub(SETUP_OUTPUT));
         Ok(SetupDone { exit, output: output.get(start..).unwrap_or_default().to_owned() })
@@ -86,21 +88,20 @@ impl Terminals {
 
     /// Starting one again with the same ID changes nothing.
     pub(crate) async fn start(&self, start: Start) -> Result<Session> {
-        let Start { id, workspace, title, script, limits, size } = start;
+        let Start { id, workspace, runs, script, limits, size } = start;
         let _turn = self.opening.lock().await;
         if let Some(open) = lock(&self.all).get(&id) {
             return Ok(open.session.clone());
         }
         self.make_room(Some(workspace))?;
         let place = self.tools.open(workspace).await?;
-        let (name, is_setup) = (id.to_string(), script.is_some());
+        let name = id.to_string();
         let spot = Spot {
             name: &name,
             folder: &place.workspace.folder,
             notes: Some(place.workspace.notes.clone()),
             more_folders: Vec::new(),
         };
-        let is_for_user = script.is_none();
         let limited = self.tools.limit_terminal(&limits, spot, script.as_deref()).await?;
         let (mut command, shell) = if let Some(ready) = &limited {
             let mut command = Command::new(&ready.program);
@@ -114,7 +115,7 @@ impl Terminals {
         };
         command.current_dir(&place.workspace.folder);
         let is_limited = limited.is_some();
-        let who = if is_setup { Who::Setup(id) } else { Who::Terminal(id) };
+        let who = if runs == TerminalRuns::SetupScript { Who::Setup(id) } else { Who::Terminal(id) };
         let started = self.tools.processes.starting(Starter { workspace, who }, is_limited);
         command.env(started.mark.0, &started.mark.1);
         started.reached_by(limited.as_ref().and_then(|ready| ready.back.clone()));
@@ -122,8 +123,13 @@ impl Terminals {
         let name = shell.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let open = Open {
             workspace: Some(workspace),
-            title: title.unwrap_or_else(|| name.clone()),
-            shell: is_for_user.then_some(name),
+            title: match runs {
+                TerminalRuns::SetupScript => "Setup".into(),
+                TerminalRuns::RunScript => "Run".into(),
+                TerminalRuns::Shell | TerminalRuns::SignIn => name.clone(),
+            },
+            shell: (runs == TerminalRuns::Shell).then_some(name),
+            runs,
             limited: is_limited,
             started_at_ms: jiff::Timestamp::now().as_millisecond(),
             session: session.clone(),
@@ -154,6 +160,7 @@ impl Terminals {
         let open = Open {
             workspace: None,
             title: format!("Sign in to {}", harness.title),
+            runs: TerminalRuns::SignIn,
             shell: None,
             limited: false,
             started_at_ms: jiff::Timestamp::now().as_millisecond(),
@@ -285,6 +292,7 @@ impl Open {
         Terminal {
             id,
             title: self.title.clone(),
+            runs: self.runs,
             size: self.session.size(),
             limited: self.limited,
             started_at_ms: self.started_at_ms,

@@ -2,6 +2,8 @@ import type { RecordStore } from "./record-store.ts"
 
 /** Something between the two systems may end a connection that says nothing for longer. */
 const LONGEST_SECONDS = 50
+/** With less, a client would ask all the time. */
+const SHORTEST_LIMIT = 1
 const LOOK_AGAIN_MS = 1000
 
 /** Waits for changes, until the time is over or nobody waits anymore. */
@@ -9,8 +11,9 @@ export class Waiting {
   readonly #until: number
   readonly #stop = new AbortController()
 
-  constructor(seconds: number, signal?: AbortSignal) {
-    this.#until = performance.now() + Math.min(seconds, LONGEST_SECONDS) * 1000
+  constructor(seconds: number, longest = LONGEST_SECONDS, signal?: AbortSignal) {
+    const allowed = Math.min(Math.max(longest, SHORTEST_LIMIT), LONGEST_SECONDS)
+    this.#until = performance.now() + Math.min(seconds, allowed) * 1000
     if (signal?.aborted) this.stop()
     signal?.addEventListener("abort", () => this.stop(), { signal: this.#stop.signal })
   }

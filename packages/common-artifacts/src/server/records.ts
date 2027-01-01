@@ -84,7 +84,7 @@ export class Records<Context> {
     { after, waitSeconds = 0, signal }: { after: string; waitSeconds?: number; signal?: AbortSignal },
   ): Promise<RecordChanges> {
     let { cursor: since = "" } = checkedPage({ cursor: after })
-    const waiting = new Waiting(waitSeconds, signal)
+    const waiting = new Waiting(waitSeconds, this.#host.longestWaitSeconds, signal)
     try {
       for (;;) {
         // Each time, because the access can be taken away meanwhile.

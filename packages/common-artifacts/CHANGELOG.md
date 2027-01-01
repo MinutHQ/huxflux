@@ -10,6 +10,10 @@ The first version: `client`, `format`, `server`, `testing` and `view`.
 
 For those who already build on it. The commit named here is the last one without the change.
 
+After `f80bb8c`:
+
+- New: `longestWaitSeconds` of your host, if requests can't stay open for 50 seconds. Nothing changes without it.
+
 After `95a72ea`:
 
 - New: saved data of pages. Add `data` to your host and to `offers`. `hostTests` has the option `data`, `serverTests` checks it if the server has it, the client has `data`, and `answerPage` in `view` lets a page use it. Nothing changes for a host without it.

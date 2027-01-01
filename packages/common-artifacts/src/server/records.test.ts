@@ -211,6 +211,21 @@ describe("waiting for changes", () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it("ends earlier if the host says so, but never so soon that others ask all the time", async () => {
+    parts.host.longestWaitSeconds = 20
+    const short = waitFor(ada, { waitSeconds: 30 }).answer
+    parts.host.longestWaitSeconds = 0
+    const shortest = waitFor(ada, { waitSeconds: 30 }).answer
+    await vi.advanceTimersByTimeAsync(900)
+    expect(shortest.news).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(shortest.news).toEqual([])
+    await vi.advanceTimersByTimeAsync(18_000)
+    expect(short.news).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(short.news).toEqual([])
+  })
+
   it("ends when the access is taken away", async () => {
     const { answer } = waitFor(kim, { waitSeconds: 30 })
     await vi.advanceTimersByTimeAsync(2000)

@@ -283,7 +283,7 @@ Optional too. Add `data` to your host, a `RecordStore`. Other systems only get i
 - `addRecord` checks in the order of `AddRecordResult`. A person and their agents count as one.
 - A removed record loses its value and its key, and stays as a note until `forgetRemovedRecords`. Then remember the position up to which something is forgotten, and return `null` for anything before it.
 - **`whenRecordsChange` is optional.** Without it, the SDK looks once a second for each request that waits. With it, such as with `LISTEN` in PostgreSQL, it only looks when something has happened. A signal too many does no harm, and a missed one delays the news by at most 50 seconds.
-- A request can stay open for up to 50 seconds. A proxy before your server has to allow that.
+- A request can stay open for up to 50 seconds. A proxy before your server has to allow that, or set `longestWaitSeconds` of your host to less.
 
 ### What the database needs
 

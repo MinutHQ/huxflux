@@ -1,7 +1,5 @@
 # Common Artifacts protocol
 
-**Working name.** "Common Artifacts" is already used by several projects, so the name must change before anything is published. See [Before we publish](#before-we-publish).
-
 An open protocol for artifacts made by agents: how one is described, shown, stored, and moved between systems. **Any server and any client can use it,** from a folder on a laptop to a service for millions of people. Huxflux and the general agent system are only the first two. A rule that is there for just one of them doesn't belong in it.
 
 ```

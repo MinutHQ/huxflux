@@ -15,6 +15,11 @@ export interface ArtifactHost<Context = unknown> {
   data?: RecordStore<Context>
   limits: Limits
   /**
+   * How long a request may wait for changes of saved data, from 1 to 50 seconds. 50 if you leave it out. It has to be
+   * shorter than what the proxies before your server allow for an answer that hasn't begun.
+   */
+  longestWaitSeconds?: number
+  /**
    * At least 32 random characters, for the IDs of people and agents that others see. If it changes, those IDs change.
    */
   idSecret: string

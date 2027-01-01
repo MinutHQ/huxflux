@@ -42,7 +42,17 @@ async fn create(State(web): State<Web>, Body(works, command): Body<bool>) -> Res
 
 impl Hub {
     async fn post(&self, sender: &str, key: Option<&str>, content: &str) -> (StatusCode, String) {
-        let mut request = Request::post("/").extension(Sender(sender.into()));
+        self.post_at("/", sender, key, content).await
+    }
+
+    async fn post_at(
+        &self,
+        at: &str,
+        sender: &str,
+        key: Option<&str>,
+        content: &str,
+    ) -> (StatusCode, String) {
+        let mut request = Request::post(at).extension(Sender(sender.into()));
         if let Some(key) = key {
             request = request.header("Idempotency-Key", key);
         }
@@ -74,6 +84,18 @@ async fn a_repeated_command_is_carried_out_once() {
     assert_eq!(hub.post("b", Some("k"), "true").await.1, r#"{"id":2}"#);
     assert_eq!(hub.post("a", None, "true").await.1, r#"{"id":3}"#);
     assert_eq!(hub.post("a", None, "true").await.1, r#"{"id":4}"#);
+}
+
+/// HTTP/2 always has the host in the address, and HTTP/1.1 usually hasn't.
+#[tokio::test]
+async fn a_command_is_the_same_one_however_it_came() {
+    let hub = hub();
+    let at_home = hub.post("a", Some("k"), "true").await;
+    assert_eq!(at_home.0, StatusCode::OK);
+    assert_eq!(hub.post_at("http://hub/", "a", Some("k"), "true").await, at_home);
+    assert_eq!(hub.done().await, 1);
+    let elsewhere = hub.post_at("/?other", "a", Some("k"), "true").await;
+    assert_eq!(elsewhere.0, StatusCode::CONFLICT, "another address is another command");
 }
 
 #[tokio::test]

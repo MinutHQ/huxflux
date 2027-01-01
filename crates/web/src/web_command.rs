@@ -41,7 +41,9 @@ async fn receive<S: Send + Sync>(request: Request, state: &S) -> Result<(Command
     };
     let sender = request.extensions().get::<Sender>().cloned();
     let mut hash = Sha256::new();
-    hash.update(format!("{} {}\n", request.method(), request.uri()));
+    // Without the host, which only some ways to the hub have here.
+    let path = request.uri().path_and_query().map_or("", |path| path.as_str());
+    hash.update(format!("{} {path}\n", request.method()));
     let bytes = Bytes::from_request(request, state)
         .await
         .map_err(|rejection| Error::invalid("invalid_body", rejection.body_text()))?;

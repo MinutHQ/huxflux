@@ -22,9 +22,11 @@ use huxflux_notifications::Ways;
 use huxflux_plugins::Plugins;
 use huxflux_previews::Previews;
 use huxflux_pulls::CodeHosts;
+use huxflux_releases::running_text;
 use huxflux_remote::Remote;
 use huxflux_sandboxes::Kinds;
 use huxflux_tools::Tools;
+use huxflux_updates::Updates;
 use huxflux_web::{Failed, Problem, Web};
 use huxflux_workspaces::Viewers;
 use serde::Serialize;
@@ -88,6 +90,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_plugins::routes())
         .merge(huxflux_remote::routes())
         .merge(huxflux_importer::routes())
+        .merge(huxflux_updates::routes())
         .merge(hub_events::routes())
         .split_for_parts();
     let (open, open_api) = OpenApiRouter::new()
@@ -149,6 +152,8 @@ pub(crate) struct Parts {
     pub(crate) here: Here,
     /// For what an import from the earlier version reads.
     pub(crate) copies: Copies,
+    /// Other versions of Huxflux.
+    pub(crate) updates: Updates,
 }
 
 pub(crate) fn routes(
@@ -192,6 +197,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.editing))
         .layer(Extension(parts.previews))
         .layer(Extension(parts.copies))
+        .layer(Extension(parts.updates))
         .layer(Extension(parts.here))
         .layer(Extension(Viewers::default()))
         .layer(Extension(parts.live))
@@ -212,5 +218,5 @@ struct Health {
 #[utoipa::path(get, path = "/v1/health", tag = "hub", security(()),
     responses((status = 200, body = Health)))]
 async fn health() -> Json<Health> {
-    Json(Health { version: env!("CARGO_PKG_VERSION").into() })
+    Json(Health { version: running_text().into() })
 }

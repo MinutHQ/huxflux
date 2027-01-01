@@ -8,6 +8,7 @@ mod cli_import;
 mod cli_launchd;
 mod cli_link;
 mod cli_log;
+mod cli_own_releases;
 mod cli_pairing;
 mod cli_plugins;
 mod cli_processes;
@@ -16,7 +17,10 @@ mod cli_remote;
 mod cli_sandboxes;
 mod cli_service;
 mod cli_settings;
+mod cli_settings_file;
+mod cli_switch;
 mod cli_systemd;
+mod cli_updates;
 
 use std::sync::Arc;
 
@@ -24,6 +28,7 @@ use anyhow::{Context, ensure};
 use clap::Parser;
 use huxflux_hub::{Hub, built_in_code_hosts, built_in_deciders, built_in_ways};
 use huxflux_kernel::{Supervisor, is_protected};
+use huxflux_releases::running_text;
 use huxflux_runner::Runner;
 use tokio::{
     runtime,
@@ -37,11 +42,13 @@ use crate::{
     cli_crashes::Crashes,
     cli_diagnose::diagnose,
     cli_link::Link,
-    cli_processes::{GRACE, start},
+    cli_processes::{GRACE, Stopped, start},
     cli_relay::forward,
     cli_remote::{set_outside, use_relay},
     cli_service::Given,
     cli_settings::{Arguments, Command, PluginCommand, Settings},
+    cli_switch::start_again,
+    cli_updates::{RunnerUpdates, ways},
 };
 
 fn main() -> anyhow::Result<()> {
@@ -61,7 +68,10 @@ fn main() -> anyhow::Result<()> {
     }
     // Reading the standard input can't be cancelled, and would keep the program open.
     runtime.shutdown_background();
-    result
+    match result? {
+        Stopped::Asked => Ok(()),
+        Stopped::ForUpdate(program) => start_again(&program),
+    }
 }
 
 /// Two rows of the code in each line, dark on light in most terminals.
@@ -70,8 +80,7 @@ fn qr_code(text: &str) -> anyhow::Result<String> {
     Ok(code.render::<qrcode::render::unicode::Dense1x2>().build())
 }
 
-#[expect(clippy::print_stdout, reason = "for the user, and for the process that started this one")]
-async fn run(arguments: Arguments, begun: Option<Arc<Begun>>) -> anyhow::Result<()> {
+async fn run(arguments: Arguments, begun: Option<Arc<Begun>>) -> anyhow::Result<Stopped> {
     let settings = Settings::load(&arguments).await;
     if let (Err(_), Some(begun), true) = (&settings, &begun, arguments.in_background) {
         Crashes::new(begun, &arguments.home()?, true).start_failed().await;
@@ -80,6 +89,12 @@ async fn run(arguments: Arguments, begun: Option<Arc<Begun>>) -> anyhow::Result<
     if let Some(begun) = begun {
         return keep_running(settings, arguments, &begun).await;
     }
+    carry_out(settings, arguments).await?;
+    Ok(Stopped::Asked)
+}
+
+#[expect(clippy::print_stdout, reason = "for the user")]
+async fn carry_out(settings: Settings, arguments: Arguments) -> anyhow::Result<()> {
     match arguments.command.unwrap_or(Command::Start) {
         Command::Start | Command::Hub | Command::Runner(_) => Ok(()),
         Command::Service { command } => {
@@ -133,15 +148,18 @@ async fn run(arguments: Arguments, begun: Option<Arc<Begun>>) -> anyhow::Result<
 
 /// Until it is asked to stop.
 #[expect(clippy::print_stdout, reason = "for the process that started this one")]
-async fn keep_running(settings: Settings, arguments: Arguments, begun: &Begun) -> anyhow::Result<()> {
+async fn keep_running(settings: Settings, arguments: Arguments, begun: &Begun) -> anyhow::Result<Stopped> {
     let stop = begun.stop.clone();
     match arguments.command {
         Some(Command::Hub) => {
-            let Some(hub) = stop.run_until_cancelled(open_hub(&settings, begun)).await else { return Ok(()) };
+            let Some(hub) = stop.run_until_cancelled(open_hub(&settings, begun, arguments.has_parent)).await
+            else {
+                return Ok(Stopped::Asked);
+            };
             let hub = hub?;
             println!("{}", cli_settings::url(hub.address()));
             begun.ready();
-            hub.run(stop.cancelled()).await
+            hub.run(stop.cancelled()).await?;
         }
         Some(Command::Runner(given)) => {
             let mut settings = settings;
@@ -150,27 +168,35 @@ async fn keep_running(settings: Settings, arguments: Arguments, begun: &Begun) -
                 settings.reached_at = Some(forward(way, &mut forwarding).await?);
             }
             let Some(link) = stop.run_until_cancelled(Link::prepare(&settings, given)).await else {
-                return Ok(());
+                return Ok(Stopped::Asked);
             };
             let link = link?;
             let mut setup = settings.runner(link.token())?;
             // Next to a hub, that one finds them in the same folder.
             setup.blackbox = begun.alone.as_ref().map(|_| begun.blackbox.clone());
+            let updates = RunnerUpdates::prepare(&settings, arguments.has_parent, stop.clone()).await?;
+            let updates = Arc::new(updates);
+            setup.updates = Some(Arc::<RunnerUpdates>::clone(&updates));
+            running_text().clone_into(&mut setup.version);
             let (runner, buffer) = Runner::open(setup)?;
             println!("ready");
             begun.ready();
             let link = link.with(runner);
-            Supervisor::new(GRACE).with(buffer).with(link).run(stop.cancelled()).await
+            Supervisor::new(GRACE).with(buffer).with(link).run(stop.cancelled()).await?;
+            if let Some(next) = updates.next() {
+                return Ok(Stopped::ForUpdate(next));
+            }
         }
         _ => {
             let crashes = Crashes::new(begun, &settings.home, arguments.in_background);
             let log = begun.log.clone().context("there is no log")?;
-            start(&settings, &arguments.log, log, crashes, stop.cancelled()).await
+            return start(&settings, &arguments.log, log, crashes, stop.cancelled()).await;
         }
     }
+    Ok(Stopped::Asked)
 }
 
-async fn open_hub(settings: &Settings, begun: &Begun) -> anyhow::Result<Hub> {
+async fn open_hub(settings: &Settings, begun: &Begun, has_parent: bool) -> anyhow::Result<Hub> {
     let hub = Hub::open(settings.hub()).await?.with_code_hosts(built_in_code_hosts());
     let hub = hub.with_ways(built_in_ways(&settings.hub().home).await?);
     let hub = hub.with_deciders(built_in_deciders()?);
@@ -178,5 +204,6 @@ async fn open_hub(settings: &Settings, begun: &Begun) -> anyhow::Result<Hub> {
     let hub = hub.with_supplies(settings.supplies()?, settings.address.clone());
     let (blackbox, log) = (begun.blackbox.clone(), Some(begun.log_file.clone()));
     let hub = hub.with_crashes(blackbox, log, Arc::clone(&begun.crash_saved));
+    let hub = hub.with_updates(ways(settings, has_parent).await?);
     Ok(hub.with_sandboxes(kinds).with_plugins(Arc::new(settings.plugin_limits()?)))
 }

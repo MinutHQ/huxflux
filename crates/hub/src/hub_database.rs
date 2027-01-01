@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::ensure;
 use huxflux_store::Migration;
+use tokio::task::spawn_blocking;
 
 use crate::hub_home;
 
@@ -43,6 +44,7 @@ pub(crate) fn migrations() -> Vec<Migration> {
         huxflux_exchange::MIGRATIONS,
         huxflux_editing::MIGRATIONS,
         huxflux_importer::MIGRATIONS,
+        huxflux_updates::MIGRATIONS,
         HUB,
     ]
     .concat()
@@ -63,4 +65,18 @@ pub async fn forget_secrets(home: &Path) -> anyhow::Result<()> {
         huxflux_exchange::FORGET_SECRETS,
     ];
     huxflux_store::forget_secrets(&database, &migrations(), &forget)
+}
+
+/// Before another version changes it. The hub must not be running.
+pub async fn copy_database(home: &Path, to: PathBuf) -> anyhow::Result<()> {
+    let _lock = hub_home::claim(home).await?;
+    let database = file(home);
+    spawn_blocking(move || huxflux_store::copy_database(&database, &to)).await?
+}
+
+/// After another version failed. Does nothing if there is no copy. The hub must not be running.
+pub async fn go_back_to(copy: PathBuf, home: &Path) -> anyhow::Result<()> {
+    let _lock = hub_home::claim(home).await?;
+    let database = file(home);
+    spawn_blocking(move || huxflux_store::go_back_to(&copy, &database)).await?
 }

@@ -52,6 +52,11 @@ pub fn is_active(connection: &Connection, id: AgentId) -> Result<bool> {
     Ok(machines.iter().any(|machine| machine.id == agent.machine) && has_workspace(connection, &agent)?)
 }
 
+/// How many agents have a turn, also those that wait for the user in it.
+pub fn agents_at_work(connection: &Connection) -> Result<u32> {
+    agents_store::active_turns(connection)
+}
+
 pub(crate) fn has_workspace(connection: &Connection, agent: &AgentRecord) -> Result<bool> {
     let state = workspace(connection, agent.workspace)?.map(|workspace| workspace.state);
     Ok(matches!(state, Some(WorkspaceState::Planned | WorkspaceState::Preparing | WorkspaceState::Ready)))

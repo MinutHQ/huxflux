@@ -9449,6 +9449,150 @@
         }
       }
     },
+    "/v1/updates": {
+      "get": {
+        "tags": [
+          "updates"
+        ],
+        "summary": "Get the version of everything, what is available, and how far an update is.",
+        "description": "Load it again after `updates.changed`. During a change of the hub's version, requests fail for a few seconds.",
+        "operationId": "get_state",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_UpdateState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "updates"
+        ],
+        "summary": "Choose which versions you get, and what happens by itself. Only the user can.",
+        "operationId": "change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeUpdates"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/updates/install": {
+      "post": {
+        "tags": [
+          "updates"
+        ],
+        "summary": "Install the newest version, and go back if it doesn't start. Only the user can.",
+        "description": "If the hub has it already, machines no longer wait for programs to end, only for agents.",
+        "operationId": "install",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "updates"
+        ],
+        "summary": "Take back an update that you asked for, as long as the hub hasn't changed to it.",
+        "operationId": "cancel",
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/updates/look": {
+      "post": {
+        "tags": [
+          "updates"
+        ],
+        "summary": "Look for a new version now, and get the same as from `GET /v1/updates`.",
+        "operationId": "look",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_UpdateState"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/uploads": {
       "post": {
         "tags": [
@@ -13834,6 +13978,48 @@
         ],
         "description": "Only `user` has the user's own words."
       },
+      "Automatic": {
+        "type": "string",
+        "description": "What happens by itself.",
+        "enum": [
+          "install",
+          "look",
+          "nothing"
+        ]
+      },
+      "Available": {
+        "type": "object",
+        "required": [
+          "version",
+          "released_at_ms",
+          "notes"
+        ],
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            }
+          },
+          "released_at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in milliseconds."
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Of the download for this computer, in bytes. Missing if there is none for it.",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "Binary": {
         "type": "string",
         "format": "binary"
@@ -14141,6 +14327,32 @@
           }
         }
       },
+      "ChangeUpdates": {
+        "type": "object",
+        "description": "What you leave out stays as it is.",
+        "properties": {
+          "automatic": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Automatic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Channel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "ChangedFiles": {
         "allOf": [
           {
@@ -14245,6 +14457,14 @@
             "description": "When the list last changed or was read in full. Missing if that never happened."
           }
         }
+      },
+      "Channel": {
+        "type": "string",
+        "description": "Which versions the user wants.",
+        "enum": [
+          "stable",
+          "beta"
+        ]
       },
       "ChatReading": {
         "type": "object",
@@ -17656,6 +17876,22 @@
           }
         }
       },
+      "InstallUpdate": {
+        "type": "object",
+        "required": [
+          "version",
+          "when"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The one that you showed the user. If there is another one by now, this fails."
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        }
+      },
       "Key": {
         "type": "object",
         "required": [
@@ -18307,6 +18543,9 @@
             "$ref": "#/components/schemas/TurnChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/UpdatesChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/UsageCostAddedEvent"
           },
           {
@@ -18527,6 +18766,7 @@
             "task.created": "#/components/schemas/TaskCreatedEvent",
             "task.moved": "#/components/schemas/TaskMovedEvent",
             "turn.changed": "#/components/schemas/TurnChangedEvent",
+            "updates.changed": "#/components/schemas/UpdatesChangedEvent",
             "usage.cost_added": "#/components/schemas/UsageCostAddedEvent",
             "usage.limits_changed": "#/components/schemas/UsageLimitsChangedEvent",
             "user.tag_dismissed": "#/components/schemas/UserTagDismissedEvent",
@@ -18617,6 +18857,35 @@
           "mapping": {
             "form": "#/components/schemas/FormQuestion",
             "permission": "#/components/schemas/PermissionQuestion"
+          }
+        }
+      },
+      "LastUpdate": {
+        "type": "object",
+        "description": "How the last change of the hub's version went.",
+        "required": [
+          "from",
+          "to",
+          "at_ms"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix time in milliseconds."
+          },
+          "from": {
+            "type": "string"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the hub went back to `from`, for the user. Everything is as it was before. Missing if it went well."
+          },
+          "to": {
+            "type": "string"
           }
         }
       },
@@ -19487,6 +19756,39 @@
             "enum": [
               "machine.renamed"
             ]
+          }
+        }
+      },
+      "MachineVersion": {
+        "type": "object",
+        "required": [
+          "machine",
+          "version"
+        ],
+        "properties": {
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it stays as it is, for the user."
+          },
+          "step": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateStep",
+                "description": "Missing if nothing is going on there."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "string"
           }
         }
       },
@@ -21660,6 +21962,21 @@
         "properties": {
           "agent": {
             "$ref": "#/components/schemas/AgentId"
+          }
+        }
+      },
+      "Note": {
+        "type": "object",
+        "required": [
+          "title",
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -29640,6 +29957,116 @@
           }
         }
       },
+      "Snapshot_UpdateState": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Everything about versions.",
+            "required": [
+              "version",
+              "channel",
+              "automatic",
+              "machines"
+            ],
+            "properties": {
+              "automatic": {
+                "$ref": "#/components/schemas/Automatic"
+              },
+              "available": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Available",
+                    "description": "Missing if this is the newest."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cannot": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why this hub can't update itself, for the user. Then it still says what is available, if it can find out."
+              },
+              "channel": {
+                "$ref": "#/components/schemas/Channel"
+              },
+              "checked_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Unix time in milliseconds. Missing until it looked for the first time."
+              },
+              "last": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/LastUpdate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "machines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MachineVersion"
+                },
+                "description": "Those that were connected at least once."
+              },
+              "problem": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why looking or downloading failed the last time, for the user."
+              },
+              "step": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UpdateStep",
+                    "description": "How far the hub itself is. Missing if nothing is going on."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "version": {
+                "type": "string",
+                "description": "What the hub runs now."
+              },
+              "wanted": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/When",
+                    "description": "What the user asked for, until it is done."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_AccountLimits": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -34149,6 +34576,176 @@
           }
         }
       },
+      "UpdateState": {
+        "type": "object",
+        "description": "Everything about versions.",
+        "required": [
+          "version",
+          "channel",
+          "automatic",
+          "machines"
+        ],
+        "properties": {
+          "automatic": {
+            "$ref": "#/components/schemas/Automatic"
+          },
+          "available": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Available",
+                "description": "Missing if this is the newest."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cannot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why this hub can't update itself, for the user. Then it still says what is available, if it can find out."
+          },
+          "channel": {
+            "$ref": "#/components/schemas/Channel"
+          },
+          "checked_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Unix time in milliseconds. Missing until it looked for the first time."
+          },
+          "last": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LastUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "machines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MachineVersion"
+            },
+            "description": "Those that were connected at least once."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why looking or downloading failed the last time, for the user."
+          },
+          "step": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateStep",
+                "description": "How far the hub itself is. Missing if nothing is going on."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "string",
+            "description": "What the hub runs now."
+          },
+          "wanted": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/When",
+                "description": "What the user asked for, until it is done."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "UpdateStep": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "In bytes.",
+            "required": [
+              "done",
+              "size",
+              "kind"
+            ],
+            "properties": {
+              "done": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "downloading"
+                ]
+              },
+              "size": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Ready, and waits until nobody is disturbed.",
+            "required": [
+              "agents",
+              "programs",
+              "kind"
+            ],
+            "properties": {
+              "agents": {
+                "type": "integer",
+                "format": "int32",
+                "description": "How many work at the moment.",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              },
+              "programs": {
+                "type": "integer",
+                "format": "int32",
+                "description": "How many programs still run that agents or terminals started.",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Back in a few seconds.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "starting"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "How far an update is."
+      },
       "UpdateWith": {
         "type": "string",
         "enum": [
@@ -34219,6 +34816,26 @@
             }
           }
         ]
+      },
+      "UpdatesChangedEvent": {
+        "type": "object",
+        "description": "Something in the state of updates is different, such as how far a download is.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Something in the state of updates is different, such as how far a download is."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "updates.changed"
+            ]
+          }
+        }
       },
       "Upload": {
         "type": "object",
@@ -34528,6 +35145,13 @@
             "minimum": 0
           }
         }
+      },
+      "When": {
+        "type": "string",
+        "enum": [
+          "now",
+          "idle"
+        ]
       },
       "Words": {
         "type": "object",

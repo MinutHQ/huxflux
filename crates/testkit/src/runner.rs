@@ -16,6 +16,7 @@ use tokio::{sync::mpsc, time::timeout};
 pub struct Runner {
     store: Store,
     machine: MachineId,
+    version: String,
     spool: SpoolId,
     newest: u64,
     commands: VecDeque<RunnerCommand>,
@@ -40,11 +41,12 @@ impl Link {
 }
 
 impl Runner {
-    pub(crate) async fn connect(hub: &crate::Hub, machine: MachineId) -> Self {
+    pub(crate) async fn connect(hub: &crate::Hub, machine: MachineId, version: &str) -> Self {
         let link = hub.link(machine);
         let mut runner = Self {
             store: hub.store.clone(),
             machine,
+            version: version.into(),
             spool: SpoolId::generate(),
             newest: 0,
             commands: VecDeque::new(),
@@ -64,7 +66,7 @@ impl Runner {
     async fn greet(&mut self) {
         let hello = Hello {
             protocol: PROTOCOL_VERSION,
-            version: "test".into(),
+            version: self.version.clone(),
             spool: self.spool,
             newest_event: self.newest,
             capabilities: vec![],
@@ -86,6 +88,16 @@ impl Runner {
             let answer = LiveAnswer { id: question.id, data, failure: None };
             self.link.sender.send(RunnerMessage::Answer(answer)).await.unwrap();
             return question;
+        }
+    }
+
+    /// Waits for the next question of the hub and says why it can't be answered.
+    pub async fn refuse(&mut self, code: &str) {
+        loop {
+            let HubMessage::Ask(question) = self.hear().await else { continue };
+            let failure = Failure { code: code.into(), message: "It didn't work.".into() };
+            let answer = LiveAnswer { id: question.id, data: Value::Null, failure: Some(failure) };
+            return self.link.sender.send(RunnerMessage::Answer(answer)).await.unwrap();
         }
     }
 

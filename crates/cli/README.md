@@ -43,6 +43,16 @@ Arguments go before environment variables, and those before `settings.json` in t
 
 The tests use the real launchd on GitHub's Macs. On Linux they use a small stand-in for `systemctl`, and nobody has tried a real systemd yet, except that it accepts the file.
 
+## Updates
+
+[updates](../updates/README.md) says what happens when. This program does the change, because it starts the hub and the runner.
+
+- **Only an installed version updates itself:** one in `programs/versions` in the home folder, which `programs/current` leads to. One that you built, or that a package manager installed, says so.
+- **The old version comes back by itself** if the new one doesn't get ready, or ends within 10 seconds after that. Also if the computer was turned off in between.
+- **When agents are idle, the main program goes on as the new version,** with the same process id, so a service sees no end.
+- **A runner on another computer does the same.** Its new version is the one to start next time only after it reached the hub.
+- **Your own versions:** `"updates": { "from": "https://example.com/huxflux/", "key": "<public key of minisign>" }` in `settings.json`. [releases](../releases/README.md) says what has to be there.
+
 ## Crashes
 
 **Nothing is ever sent to the makers of Huxflux, and there is no setting for it.**
@@ -68,7 +78,3 @@ The tests use the real launchd on GitHub's Macs. On Linux they use a small stand
 ```
 cargo test --release -p huxflux-cli --test all -- budgets --ignored --nocapture
 ```
-
-## Not here yet
-
-Updating itself.

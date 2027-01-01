@@ -15,7 +15,7 @@ use crate::cli_crashes::log_of;
 
 /// Returns what to tell the user.
 pub(crate) fn diagnose(home: &Path, to: Option<PathBuf>) -> anyhow::Result<String> {
-    let blackbox = Blackbox::new(home, About::here(env!("CARGO_PKG_VERSION")));
+    let blackbox = Blackbox::new(home, About::here(huxflux_releases::running_text()));
     let reports = blackbox.reports();
     let mut log = Vec::new();
     for part in [CrashedPart::Hub, CrashedPart::Runner, CrashedPart::Main] {

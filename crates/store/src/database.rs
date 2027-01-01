@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use anyhow::Context;
+use anyhow::{Context, ensure};
 use huxflux_kernel::{Error, ErrorKind, Result, Service};
 use huxflux_protocol::Event;
 use rusqlite::{Connection, OpenFlags, config::DbConfig};
@@ -144,6 +144,40 @@ pub fn forget_secrets(path: &Path, migrations: &[Migration], forget: &[&str]) ->
     vault.help(&connection)?;
     migrations::run(&mut connection, migrations)?;
     leave_no_traces(&connection)
+}
+
+/// Copies a database that nobody has open, for going back to it.
+#[expect(clippy::disallowed_methods, reason = "it blocks anyway, and callers know")]
+pub fn copy_database(path: &Path, to: &Path) -> anyhow::Result<()> {
+    let connection = writable(path)?;
+    // One file is left then, which can take the place of another in one step.
+    let is_busy: bool = connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
+    ensure!(!is_busy, "{} is in use", path.display());
+    connection.close().map_err(|(_, error)| error)?;
+    std::fs::copy(path, to).with_context(|| format!("copy {} to {}", path.display(), to.display()))?;
+    std::fs::File::open(to)?.sync_all()?;
+    Ok(())
+}
+
+/// Puts a copy back, and can do that again if it was interrupted. Keeps the newer one if nothing changed its tables,
+/// because what was saved since is only there.
+#[expect(clippy::disallowed_methods, reason = "it blocks anyway, and callers know")]
+pub fn go_back_to(copy: &Path, path: &Path) -> anyhow::Result<()> {
+    if !copy.exists() {
+        return Ok(());
+    }
+    if migrations::applied(path).is_ok_and(|new| migrations::applied(copy).is_ok_and(|old| old == new)) {
+        return Ok(std::fs::remove_file(copy)?);
+    }
+    for kind in ["-wal", "-shm"] {
+        let mut extra = path.as_os_str().to_owned();
+        extra.push(kind);
+        match std::fs::remove_file(extra) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+    }
+    Ok(std::fs::rename(copy, path)?)
 }
 
 fn writable(path: &Path) -> anyhow::Result<Connection> {

@@ -66,11 +66,15 @@ impl Hub {
     }
 
     pub async fn connect(&self, machine: MachineId) -> Runner {
-        Runner::connect(self, machine).await
+        self.connect_with_version(machine, "test").await
     }
 
     pub(crate) fn listener(&self) -> Arc<dyn Listener> {
         Arc::clone(&self.listener)
+    }
+
+    pub async fn connect_with_version(&self, machine: MachineId, version: &str) -> Runner {
+        Runner::connect(self, machine, version).await
     }
 
     /// The kinds of all events about `topic`, such as `agent:agt_…`.

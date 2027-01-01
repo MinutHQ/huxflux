@@ -7,6 +7,7 @@ use huxflux_crashes::Here;
 use huxflux_kernel::{Result, Service};
 use huxflux_notifications::{Alarm, Ways, alarm};
 use huxflux_push::{Email, HubKey, WebPush, Webhook};
+use huxflux_releases::running_text;
 use huxflux_store::{SealedFile, Store};
 use jiff::Timestamp;
 use rusqlite::Connection;
@@ -29,7 +30,7 @@ const TOPICS: [&str; 2] = ["notifications", "notification-device:"];
 
 /// Until the program says where else they are.
 pub(crate) fn here(home: &Path) -> Here {
-    let blackbox = Blackbox::new(home, About::here(env!("CARGO_PKG_VERSION")));
+    let blackbox = Blackbox::new(home, About::here(running_text()));
     Here { blackbox, log: None, secrets: Arc::new(secrets) }
 }
 

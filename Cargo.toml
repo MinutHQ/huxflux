@@ -50,6 +50,7 @@ huxflux-protocol = { path = "crates/protocol" }
 huxflux-pulls = { path = "crates/pulls" }
 huxflux-push = { path = "crates/push" }
 huxflux-relay = { path = "crates/relay" }
+huxflux-releases = { path = "crates/releases" }
 huxflux-remote = { path = "crates/remote" }
 huxflux-runner = { path = "crates/runner" }
 huxflux-sandbox = { path = "crates/sandbox" }
@@ -61,6 +62,7 @@ huxflux-tasks = { path = "crates/tasks" }
 huxflux-testkit = { path = "crates/testkit" }
 huxflux-tools = { path = "crates/tools" }
 huxflux-tunnel = { path = "crates/tunnel" }
+huxflux-updates = { path = "crates/updates" }
 huxflux-usage = { path = "crates/usage" }
 huxflux-viewer = { path = "crates/viewer" }
 huxflux-vcs = { path = "crates/vcs" }
@@ -78,6 +80,7 @@ boon = "0.6"
 clap = { version = "4", features = ["derive", "env"] }
 crc32fast = "1.5"
 fastrand = "2"
+flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4"
 http-body-util = "0.1"
@@ -86,6 +89,8 @@ hyper-util = { version = "0.1", default-features = false, features = ["service",
 jiff = { version = "0.2", features = ["serde"] }
 lettre = { version = "0.11.27", default-features = false, features = ["aws-lc-rs", "builder", "rustls-native-certs", "serde", "smtp-transport", "tokio1-rustls"] }
 loro = { version = "1.21", default-features = false }
+minisign = "0.11"
+minisign-verify = "0.3"
 notify = "9"
 percent-encoding = "2"
 pty-process = { version = "0.5", features = ["async"] }
@@ -97,10 +102,12 @@ rusqlite = { version = "0.41", features = ["bundled", "fallible_uint", "function
 rustix = { version = "1", features = ["fs", "param", "process"] }
 rustls = { version = "0.23", default-features = false, features = ["std"] }
 rustls-native-certs = "0.8"
+semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 similar = "2"
+tar = { version = "0.4", default-features = false }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 # The same version as axum uses.

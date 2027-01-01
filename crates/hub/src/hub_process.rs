@@ -1,4 +1,10 @@
-use std::{fs::File, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    fs::File,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use anyhow::Context;
 use axum::serve::ListenerExt;
@@ -22,12 +28,14 @@ use huxflux_plugins::{NoLimits, Plugins, PluginsService};
 use huxflux_previews::{OnMachines, Previews, PreviewsService};
 use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
+use huxflux_releases::{Programs, running};
 use huxflux_remote::{Admitted, Remote};
 use huxflux_sandboxes::{Kinds, SandboxesService};
 use huxflux_store::{Clock, Store, StoreService};
 use huxflux_tasks::TasksListener;
 use huxflux_tools::{Tool, Tools, offer_tools};
 use huxflux_tunnel::Identity;
+use huxflux_updates::{Updates, UpdatesService, Ways as UpdateWays};
 use huxflux_usage::UsageListener;
 use huxflux_web::Web;
 use huxflux_workspaces::{Rescue, Viewers};
@@ -47,6 +55,7 @@ use crate::{
     hub_plugin_sandbox::{Given, Supplies},
     hub_plugins::Added,
     hub_surroundings::Around,
+    hub_tools::own_tools,
     hub_upkeep::Upkeep,
 };
 
@@ -123,6 +132,7 @@ impl Hub {
             editing: Editing::new(store.clone(), files.clone()),
             here: hub_crashes::here(&settings.home),
             copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
+            updates: no_updates(&settings.home),
         };
         Ok(Self {
             settings,
@@ -205,6 +215,13 @@ impl Hub {
         self
     }
 
+    /// How this hub and its machines get other versions.
+    #[must_use]
+    pub fn with_updates(mut self, updates: Updates) -> Self {
+        self.parts.updates = updates;
+        self
+    }
+
     pub async fn run(mut self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
         let ((ways, more_ways), (hosts, more_hosts)) = (watch::channel(vec![]), watch::channel(vec![]));
         self.parts.ways = self.parts.ways.with_added(more_ways);
@@ -252,6 +269,12 @@ impl Hub {
         let connections = ConnectionsService { store: self.store.clone() };
         let callbacks = CallbacksService::new(self.store.clone(), self.files.clone(), self.parts.outbound);
         let connect = ConnectService(self.store.clone());
+        let updates = UpdatesService {
+            store: self.store.clone(),
+            live: self.parts.live.clone(),
+            updates: self.parts.updates.clone(),
+            not_before_ms: 0,
+        };
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
@@ -272,6 +295,7 @@ impl Hub {
             .with(previews)
             .with(importer)
             .with(sandboxes)
+            .with(updates)
             .with(PluginsService(self.parts.plugins))
             .with(added)
             .with(api)
@@ -280,20 +304,20 @@ impl Hub {
     }
 }
 
+/// Until the program says how.
+fn no_updates(home: &Path) -> Updates {
+    Updates::new(UpdateWays {
+        version: running(),
+        source: None,
+        programs: Programs::new(home),
+        cannot: Some("This hub can't update itself.".into()),
+        order: Arc::new(|_| ()),
+    })
+}
+
 /// Machines elsewhere come through a relay only while they are the user's sandboxes.
 const ADMITTED: Admitted =
     Admitted { machines: huxflux_sandboxes::admitted_machines, topic: huxflux_sandboxes::TOPIC };
-
-fn own_tools(live: &Live, files: &Files, exchange: &Exchange) -> Vec<Box<dyn Tool>> {
-    let mut tools = huxflux_tasks::tools(huxflux_projects::may_start);
-    let artifacts = huxflux_artifacts::tools(live, files).into_iter();
-    tools.extend(artifacts.map(|tool| huxflux_exchange::with_homes(tool, exchange)));
-    tools.extend(huxflux_exchange::tools(exchange));
-    tools.extend(huxflux_projects::tools());
-    tools.extend(huxflux_agents::tools());
-    tools.extend(huxflux_sites::tools());
-    tools
-}
 
 struct Api {
     web: Web,
@@ -351,48 +375,5 @@ impl Service for Api {
         tasks.close();
         tasks.wait().await;
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use huxflux_tools::Role;
-
-    use super::*;
-
-    fn described(role: Role) -> Vec<String> {
-        let folder = tempfile::tempdir().unwrap();
-        let files = Files::open(folder.path(), Limits::default()).unwrap();
-        let (store, _service) = Store::open(&folder.path().join("hub.db"), &[]).unwrap();
-        let exchange = Exchange::new(Web::new(store), files.clone()).unwrap();
-        let tools = Tools::new(own_tools(&Live::default(), &files, &exchange), is_active).unwrap();
-        tools.definitions(role).map(|tool| tool.described().to_string()).collect()
-    }
-
-    /// They are off until another server is connected, and until a page saves something.
-    const WHEN_NEEDED: [&str; 2] = [r#""name":"push_artifact""#, r#""name":"artifact_data""#];
-
-    /// Every conversation of every worker pays for these. A token is about four characters.
-    #[test]
-    fn the_tools_of_every_worker_cost_less_than_a_thousand_tokens() {
-        for (role, most) in [(Role::Worker, 4000), (Role::Leader, 8000)] {
-            let (optional, always): (Vec<_>, Vec<_>) = described(role)
-                .into_iter()
-                .partition(|tool| WHEN_NEEDED.iter().any(|name| tool.contains(name)));
-            assert_eq!(optional.len(), WHEN_NEEDED.len());
-            let size = |tools: &[String]| tools.iter().map(String::len).sum::<usize>();
-            assert!(size(&always) < most, "{role:?}: {} characters", size(&always));
-            assert!(size(&optional) < 1000, "{role:?}: {} characters more", size(&optional));
-        }
-    }
-
-    /// They come before everything else, so a model reads the whole conversation again if they vary.
-    #[test]
-    fn the_tools_are_the_same_in_every_conversation() {
-        let (worker, leader) = (described(Role::Worker), described(Role::Leader));
-        assert_eq!(described(Role::Worker), worker);
-        assert_eq!(described(Role::Leader), leader);
-        let shared: Vec<_> = leader.iter().filter(|tool| worker.contains(tool)).cloned().collect();
-        assert_eq!(shared, worker, "a new leader keeps its tools as they were, in the same order");
     }
 }

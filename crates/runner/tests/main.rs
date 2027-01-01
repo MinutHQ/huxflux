@@ -48,6 +48,7 @@ mod terminals;
 mod tokens;
 mod tools;
 mod turns;
+mod updates;
 mod workspaces;
 
 huxflux_testkit::fake_agent!();

@@ -1,5 +1,7 @@
+use std::path::Path;
+
 use anyhow::{Context, ensure};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 
 /// One schema change. Applied once, in the order given, and never edited after release.
@@ -35,6 +37,14 @@ pub(crate) fn run(connection: &mut Connection, migrations: &[Migration]) -> anyh
             .with_context(|| format!("migration {} {}", migration.feature, migration.version))?;
     }
     Ok(())
+}
+
+/// What a database has been through.
+pub(crate) fn applied(path: &Path) -> anyhow::Result<Vec<(String, String)>> {
+    let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    let mut all = connection.prepare("SELECT feature, checksum FROM migrations ORDER BY feature, version")?;
+    let all = all.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(all.collect::<Result<_, _>>()?)
 }
 
 fn apply(connection: &mut Connection, migration: &Migration) -> anyhow::Result<()> {

@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    env::{consts::EXE_SUFFIX, current_exe, home_dir, split_paths, var_os},
+    env::{consts::EXE_SUFFIX, home_dir, split_paths, var_os},
     io::ErrorKind,
     net::{Ipv4Addr, Ipv6Addr, SocketAddr},
     path::PathBuf,
@@ -14,26 +14,28 @@ use huxflux_hub::{Limits, Supplies};
 use huxflux_kernel::Token;
 use huxflux_pages::{Driver, Programs};
 use huxflux_protocol::{Host, RunsIn};
+use huxflux_releases::{Key, Source, running_program, running_text};
 use huxflux_runner::FileServer;
 use huxflux_sandbox::Tool;
-use serde::Deserialize;
 use tokio::sync::watch;
 use url::Url;
 
 use crate::{
     cli_api::http_client,
     cli_import::ImportArguments,
+    cli_own_releases::{KEY, PLACE},
     cli_pairing::RunnerArguments,
     cli_plugins::PluginLimits,
     cli_sandboxes::{IN_SANDBOX, SHARED_LOGINS},
     cli_service::ServiceCommand,
+    cli_settings_file::{OwnUpdates, SettingsFile},
 };
 
 const DEFAULT_ADDRESS: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 4380);
 
 /// Runs coding agents on your machines. Without a command, it starts everything on this computer.
 #[derive(Debug, Parser)]
-#[command(name = "huxflux", version)]
+#[command(name = "huxflux", version = running_text())]
 pub(crate) struct Arguments {
     /// The folder for settings and data [default: .huxflux in your home folder]
     #[arg(long, env = "HUXFLUX_HOME", global = true)]
@@ -127,45 +129,6 @@ pub(crate) enum Device {
     Client,
 }
 
-/// Content of `settings.json`. Arguments and the environment go before it.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-struct SettingsFile {
-    listen: Option<SocketAddr>,
-    hub: Option<Url>,
-    /// Where sandboxes elsewhere reach this hub, such as `https://hub.example.com`. Otherwise they use its relay.
-    address: Option<Url>,
-    /// Has `huxflux` and `hux` for Linux, if this computer runs something else.
-    linux_programs: Option<PathBuf>,
-    /// More coding agents, or other ways to start the known ones.
-    harnesses: Vec<serde_json::Value>,
-    /// Where an agent is, by name, if it isn't in `PATH`.
-    programs: BTreeMap<String, PathBuf>,
-    /// For the files that the hub stores.
-    files: FileLimits,
-    /// Where the browser for agents is, if it isn't in one of the usual places.
-    browser: Programs,
-    /// What controls that browser, instead of the built-in choice.
-    browser_driver: Option<Driver>,
-}
-
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-struct FileLimits {
-    max_file_mb: Option<u32>,
-    max_total_gb: Option<u32>,
-}
-
-impl FileLimits {
-    fn limits(self) -> Limits {
-        let default = Limits::default();
-        Limits {
-            max_file: self.max_file_mb.map_or(default.max_file, |size| u64::from(size) << 20),
-            max_total: self.max_total_gb.map_or(default.max_total, |size| u64::from(size) << 30),
-        }
-    }
-}
-
 /// Read once, when the program starts.
 #[derive(Clone, Debug)]
 pub(crate) struct Settings {
@@ -181,6 +144,7 @@ pub(crate) struct Settings {
     programs: BTreeMap<String, PathBuf>,
     files: Limits,
     browser: (Programs, Option<Driver>),
+    updates: Option<OwnUpdates>,
 }
 
 impl Settings {
@@ -214,6 +178,7 @@ impl Settings {
             programs: file.programs,
             files: file.files.limits(),
             browser: (file.browser, file.browser_driver),
+            updates: file.updates,
         })
     }
 
@@ -231,7 +196,16 @@ impl Settings {
             programs: BTreeMap::new(),
             files: Limits::default(),
             browser: Default::default(),
+            updates: None,
         }
+    }
+
+    /// Where new versions come from.
+    pub(crate) fn source(&self) -> anyhow::Result<Source> {
+        let own = |own: &OwnUpdates| Source::new(own.from.clone(), vec![Key::new(&own.key)?]);
+        let source =
+            self.updates.as_ref().map_or_else(|| Source::new(PLACE.parse()?, vec![Key::new(KEY)?]), own);
+        source.map_err(|error| anyhow::anyhow!("updates: {error}"))
     }
 
     pub(crate) fn path(&self) -> &[PathBuf] {
@@ -277,7 +251,7 @@ impl Settings {
     }
 
     pub(crate) fn supplies(&self) -> anyhow::Result<Supplies> {
-        let own = || Ok::<_, std::io::Error>(current_exe()?.canonicalize()?.with_file_name(""));
+        let own = || Ok::<_, std::io::Error>(running_program()?.with_file_name(""));
         let programs = self.linux_programs.clone().map_or_else(own, Ok)?;
         Ok(Supplies { programs, harnesses: self.harness_hosts() })
     }
@@ -326,7 +300,7 @@ impl Settings {
 
 /// Next to this program, also if the user started it through a link.
 fn hux() -> std::io::Result<PathBuf> {
-    Ok(current_exe()?.canonicalize()?.with_file_name(format!("hux{EXE_SUFFIX}")))
+    Ok(running_program()?.with_file_name(format!("hux{EXE_SUFFIX}")))
 }
 
 /// Where a program on this computer reaches a hub that listens on `address`.
@@ -380,6 +354,16 @@ mod tests {
         assert_eq!(limits, Limits { max_file: 1024 * 1024, ..Limits::default() });
         let setup = load(file, &[]).await.unwrap().runner(token()).unwrap();
         assert_eq!(setup.programs["claude"], PathBuf::from("/opt/claude"));
+    }
+
+    #[tokio::test]
+    async fn updates_come_from_us_or_from_where_the_user_says() {
+        assert!(load(None, &[]).await.unwrap().source().is_ok());
+        let source = |from: &str| format!(r#"{{ "updates": {{ "from": "{from}", "key": "{KEY}" }} }}"#);
+        for (from, is_fine) in [("https://example.com/huxflux", true), ("http://example.com", false)] {
+            let settings = load(Some(&source(from)), &[]).await.unwrap();
+            assert_eq!(settings.source().is_ok(), is_fine, "{from}");
+        }
     }
 
     #[tokio::test]

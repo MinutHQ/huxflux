@@ -9,7 +9,7 @@ mod vault;
 mod writer;
 
 pub use clock::Clock;
-pub use database::{Store, StoreService, forget_secrets};
+pub use database::{Store, StoreService, copy_database, forget_secrets, go_back_to};
 pub use events::{
     Happened, NewEvent, Replay, current_seq, events_about, events_after, forget_events, last_event_ms,
     next_seq,

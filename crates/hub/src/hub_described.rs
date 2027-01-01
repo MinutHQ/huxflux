@@ -25,6 +25,7 @@ use huxflux_sandboxes::SandboxEvent;
 use huxflux_sites::SiteEvent;
 use huxflux_store::Happened;
 use huxflux_tasks::TaskEvent;
+use huxflux_updates::UpdateEvent;
 use huxflux_usage::UsageEvent;
 use huxflux_workspaces::WorkspaceEvent;
 use serde_json::Value;
@@ -68,6 +69,7 @@ pub(crate) fn describe(components: &mut Components) {
     events.add_events::<SandboxEvent>();
     events.add_events::<SiteEvent>();
     events.add_events::<TaskEvent>();
+    events.add_events::<UpdateEvent>();
     events.add_events::<UsageEvent>();
     events.add_events::<WorkspaceEvent>();
     events.describe("KnownEvent", EVENTS, components);

@@ -23,6 +23,7 @@ mod runner_screen;
 mod runner_send;
 mod runner_servers;
 mod runner_setup;
+mod runner_updates;
 mod runner_usage;
 mod runner_work;
 
@@ -87,6 +88,7 @@ pub use runner_servers::{
     READ_STREAM, READ_WAIT_MS, SHOW_PLACE, ServerStream, ShownPlace, StreamPart, WRITE_STREAM, WriteStream,
 };
 pub use runner_setup::{RUN_SETUP, RunSetup, SetupDone};
+pub use runner_updates::{MachineUpdate, SignedRelease, UPDATE_MACHINE, UpdateMachine, UpdateStep};
 pub use runner_usage::{
     Cost, HARNESS_LIMITS, HarnessLimits, LimitPool, Meter, TURN_CONTEXT, TURN_COST, TURN_TOKENS, TokenUse,
     TurnContext, TurnCost, TurnTokens,

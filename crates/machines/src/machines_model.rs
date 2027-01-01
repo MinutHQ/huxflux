@@ -37,8 +37,11 @@ pub(crate) fn resume(spool: Option<SpoolId>, last_event: u64, hello: &Hello) -> 
     }
 }
 
+/// A machine gets its update only after the hub has changed, so the version before must still be able to connect.
+const OLDEST_PROTOCOL: u32 = 2;
+
 pub(crate) fn check_protocol(hello: &Hello) -> Result<()> {
-    if hello.protocol == PROTOCOL_VERSION {
+    if (OLDEST_PROTOCOL..=PROTOCOL_VERSION).contains(&hello.protocol) {
         return Ok(());
     }
     let (theirs, ours) = (hello.protocol, PROTOCOL_VERSION);
@@ -79,7 +82,13 @@ mod tests {
 
     #[test]
     fn another_protocol_version_is_refused() {
-        let hello = Hello { protocol: PROTOCOL_VERSION + 1, ..hello(SpoolId::generate(), 0) };
-        assert_eq!(check_protocol(&hello).map_err(|error| error.code()), Err("unsupported_protocol"));
+        let check = |protocol| {
+            let hello = Hello { protocol, ..hello(SpoolId::generate(), 0) };
+            check_protocol(&hello).map_err(|error| error.code())
+        };
+        assert_eq!((check(OLDEST_PROTOCOL), check(PROTOCOL_VERSION)), (Ok(()), Ok(())));
+        for other in [OLDEST_PROTOCOL - 1, PROTOCOL_VERSION + 1] {
+            assert_eq!(check(other), Err("unsupported_protocol"));
+        }
     }
 }

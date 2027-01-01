@@ -44,6 +44,7 @@ mod service;
 mod support;
 mod tasks;
 mod tools;
+mod updates;
 mod usage;
 mod vercel;
 mod workbench;

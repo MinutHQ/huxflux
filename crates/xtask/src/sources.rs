@@ -11,6 +11,8 @@ const VAGUE_NAMES: &[&str] = &["utils", "util", "helpers", "common", "misc", "ty
 const PRODUCTS: &[&str] =
     &["git", "github", "gitlab", "jujutsu", "jev", "kev", "linear", "jira", "vercel", "modal"];
 const MAY_NAME_PRODUCTS: &[&str] = &[
+    // The address where its own versions are.
+    "crates/cli/src/cli_own_releases.rs",
     // Makes repositories for agents to work in.
     "crates/example/src/example_repositories.rs",
     "crates/git/",

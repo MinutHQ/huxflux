@@ -129,6 +129,9 @@ impl Runner {
         self.buffer().acknowledge(sent).await?;
         self.buffer().add(Write::Running).await?;
         self.report_abilities().await?;
+        if let Some(updates) = &self.tools.setup.updates {
+            updates.works().await;
+        }
         self.tools.report_crashes().await?;
 
         // Nobody can ask for them on another connection.

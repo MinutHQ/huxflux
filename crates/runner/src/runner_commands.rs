@@ -33,6 +33,7 @@ use crate::{
     runner_streams::Streams,
     runner_systems::built_in,
     runner_terminals::Terminals,
+    runner_updates::Update,
     runner_work::Work,
     runner_workspaces::Workspaces,
 };
@@ -41,10 +42,11 @@ use crate::{
 #[derive(Clone)]
 pub struct Runner {
     pub(crate) tools: Arc<Tools>,
-    agents: Arc<Agents>,
+    pub(crate) agents: Arc<Agents>,
     pub(crate) workspaces: Arc<Workspaces>,
     asking: Arc<Asking>,
     pub(crate) terminals: Arc<Terminals>,
+    pub(crate) update: Arc<Update>,
 }
 
 pub(crate) struct Tools {
@@ -147,6 +149,7 @@ impl Runner {
             workspaces: Arc::new(Workspaces::new(Arc::clone(&tools))),
             asking: Arc::new(Asking::new(Arc::clone(&tools))),
             terminals: Arc::new(Terminals::new(Arc::clone(&tools))),
+            update: Arc::default(),
             tools,
         };
         runner.workspaces.follow_all(known);

@@ -81,6 +81,11 @@ impl Agents {
         Ok(())
     }
 
+    /// How many have a turn.
+    pub(crate) fn working(&self) -> u32 {
+        u32::try_from(lock(&self.known).turns.len()).unwrap_or(u32::MAX)
+    }
+
     /// Ends the idle programs that work in this folder.
     pub(crate) fn leave(&self, folder: &Path) -> Result<()> {
         let mut known = lock(&self.known);

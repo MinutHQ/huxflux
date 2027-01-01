@@ -5,7 +5,9 @@
 use std::{path::Path, time::Duration};
 
 use huxflux_kernel::{Error, Result, Supervisor};
-use huxflux_store::{Migration, NewEvent, Replay, Store, Tx, current_seq, events_about};
+use huxflux_store::{
+    Migration, NewEvent, Replay, Store, Tx, copy_database, current_seq, events_about, go_back_to,
+};
 use rusqlite::StatementStatus;
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle};
@@ -216,4 +218,50 @@ async fn what_was_deleted_is_gone_from_the_files() {
         let bytes = tokio::fs::read(file.path()).await.unwrap();
         assert!(!bytes.windows(18).any(|part| part == b"planted-0123456789"));
     }
+}
+
+const LATER: Migration = Migration {
+    feature: "notes",
+    version: 2,
+    sql: "ALTER TABLE notes RENAME TO thoughts; INSERT INTO thoughts VALUES ('from the new version');",
+};
+
+/// A version that only fixes something must not cost what the user did while it was tried.
+#[tokio::test]
+async fn going_back_undoes_only_a_change_of_the_tables() {
+    for (later, expected) in [(None, vec!["before", "during"]), (Some(LATER), vec!["before"])] {
+        let directory = tempfile::tempdir().unwrap();
+        let (path, copy) = (directory.path().join("hub.db"), directory.path().join("before.db"));
+        let old = start(directory.path());
+        old.store.write(|tx| add(tx, "before")).await.unwrap();
+        old.stop.send(()).unwrap();
+        old.supervisor.await.unwrap().unwrap();
+        drop(old.store);
+        copy_database(&path, &copy).unwrap();
+        if let Some(later) = later {
+            drop(Store::open(&path, &[NOTES, later]).unwrap());
+        } else {
+            let new = start(directory.path());
+            new.store.write(|tx| add(tx, "during")).await.unwrap();
+            new.stop.send(()).unwrap();
+            new.supervisor.await.unwrap().unwrap();
+        }
+        go_back_to(&copy, &path).unwrap();
+        assert!(!copy.exists());
+        let again = start(directory.path());
+        assert_eq!(notes(&again.store).await, expected);
+        go_back_to(&copy, &path).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn going_back_works_if_the_new_version_broke_the_database() {
+    let directory = tempfile::tempdir().unwrap();
+    let (path, copy) = (directory.path().join("hub.db"), directory.path().join("before.db"));
+    drop(Store::open(&path, &[NOTES]).unwrap());
+    copy_database(&path, &copy).unwrap();
+    tokio::fs::write(&path, "broken").await.unwrap();
+    tokio::fs::write(directory.path().join("hub.db-wal"), "broken").await.unwrap();
+    go_back_to(&copy, &path).unwrap();
+    assert_eq!(notes(&start(directory.path()).store).await, [""; 0]);
 }

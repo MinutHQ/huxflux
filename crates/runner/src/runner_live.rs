@@ -7,8 +7,8 @@ use huxflux_protocol::{
     LIST_FOLDER, LIST_PROCESSES, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer, LiveQuestion,
     OPEN_SIGN_IN, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_STREAM, READ_TERMINAL,
     RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, SAVE_WORK, SHOW_PLACE, SIGN_OUT, STOP_CHECKS,
-    STOP_PROCESS, ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, UPDATE_WORK, USE_SCREEN,
-    WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
+    STOP_PROCESS, ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, UPDATE_MACHINE, UPDATE_WORK,
+    USE_SCREEN, WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -126,6 +126,7 @@ impl Runner {
                 let server = processes.connect(content(kind, data)?).await?;
                 answer(streams.add(server)?)
             }
+            UPDATE_MACHINE => answer(self.update(content(kind, data)?).await?),
             SHOW_PLACE => answer(show_place().await?),
             READ_STREAM => {
                 let ServerStream { stream } = content(kind, data)?;

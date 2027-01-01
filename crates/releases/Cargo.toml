@@ -1,0 +1,38 @@
+[package]
+name = "huxflux-releases"
+description = "Gets new versions of Huxflux, checks who made them, and keeps them beside each other"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+huxflux-kernel.workspace = true
+huxflux-protocol.workspace = true
+jiff.workspace = true
+minisign-verify.workspace = true
+reqwest.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tar.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "process"] }
+tracing.workspace = true
+url.workspace = true
+utoipa.workspace = true
+
+[dev-dependencies]
+huxflux-testkit.workspace = true
+tempfile.workspace = true

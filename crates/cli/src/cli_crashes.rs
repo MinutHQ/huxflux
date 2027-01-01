@@ -66,6 +66,8 @@ pub(crate) struct Ended {
     pub(crate) log: Vec<String>,
     pub(crate) was_ready: bool,
     pub(crate) was_steady: bool,
+    /// The version before it is started again.
+    pub(crate) is_trial: bool,
 }
 
 /// For the process that starts the others again.
@@ -90,10 +92,10 @@ impl Crashes {
     /// Ends soon, whatever happens, because nothing is started again before that.
     pub(crate) async fn ended(&self, ended: Ended) {
         let (part, is_start) = (ended.part, !ended.was_ready);
-        if is_start && !self.in_background {
+        if is_start && !ended.is_trial && !self.in_background {
             return;
         }
-        let is_failed_start = part == CrashedPart::Hub && !ended.was_steady;
+        let is_failed_start = part == CrashedPart::Hub && !ended.was_steady && !ended.is_trial;
         if is_crash(ended.status) && !(is_start && self.is_another_hub_running()) {
             let (blackbox, log_file) = (self.blackbox.clone(), self.log_file.clone());
             let saving = spawn_blocking(move || {
@@ -208,7 +210,7 @@ impl Alone {
 
 /// What every process of ours does first. The reports of all are in the same folder.
 pub(crate) fn blackbox(home: &Path) -> Blackbox {
-    let blackbox = Blackbox::new(home, About::here(env!("CARGO_PKG_VERSION")));
+    let blackbox = Blackbox::new(home, About::here(huxflux_releases::running_text()));
     watch_panics(blackbox.clone());
     blackbox
 }

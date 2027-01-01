@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, path::PathBuf, time::Duration};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc, time::Duration};
 
 use huxflux_blackbox::Blackbox;
 use huxflux_harness::Harnesses;
@@ -7,7 +7,9 @@ use huxflux_sandbox::Tool;
 use huxflux_watcher::Watcher;
 use reqwest::Client;
 
-use crate::{runner_credentials::Switches, runner_files::FileServer, runner_hux::Hux};
+use crate::{
+    runner_credentials::Switches, runner_files::FileServer, runner_hux::Hux, runner_updates::Updates,
+};
 
 #[derive(Clone, Debug)]
 pub struct Setup {
@@ -57,6 +59,8 @@ pub struct Setup {
     /// Reports about earlier crashes, if nobody else tells the hub about them.
     pub blackbox: Option<Blackbox>,
     pub version: String,
+    /// Gets other versions, if this program can do that.
+    pub updates: Option<Arc<dyn Updates>>,
     pub watcher: Watcher,
 }
 
@@ -87,6 +91,7 @@ impl Setup {
             max_buffer: 256 * 1024 * 1024,
             blackbox: None,
             version: env!("CARGO_PKG_VERSION").into(),
+            updates: None,
             watcher: Watcher::new(),
         }
     }

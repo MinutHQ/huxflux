@@ -38,6 +38,7 @@ huxflux-kernel.workspace = true
 huxflux-pages.workspace = true
 huxflux-plugins.workspace = true
 huxflux-protocol.workspace = true
+huxflux-releases.workspace = true
 huxflux-runner.workspace = true
 huxflux-sandbox.workspace = true
 huxflux-sandboxes.workspace = true

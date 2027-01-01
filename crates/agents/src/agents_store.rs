@@ -155,6 +155,12 @@ pub(crate) fn active_turns_on(connection: &Connection, machine: MachineId) -> Re
     many(connection, &sql, [machine.to_string()], turn_row)
 }
 
+/// On all machines, also turns that wait for the user.
+pub(crate) fn active_turns(connection: &Connection) -> Result<u32> {
+    let sql = "SELECT count(*) FROM agents_turns WHERE ended = 0";
+    Ok(connection.prepare_cached(sql)?.query_row([], |row| row.get(0))?)
+}
+
 /// When its machine last began a turn.
 pub(crate) fn last_start_of(connection: &Connection, agent: AgentId) -> Result<Option<i64>> {
     let sql = "SELECT max(started_at_ms) FROM agents_turns WHERE agent = ?1 AND copied = 0";

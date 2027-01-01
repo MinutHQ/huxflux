@@ -10,6 +10,7 @@ use anyhow::Context;
 use huxflux_docker::{Docker, Exits, LOGINS, Opened, Program};
 use huxflux_kernel::Result;
 use huxflux_protocol::Host;
+use huxflux_releases::running_program;
 use huxflux_sandbox::{Credential, Exit, Rules};
 use huxflux_sandboxes::{Blueprint, Kinds};
 use url::Url;
@@ -73,7 +74,7 @@ impl Exits for Ways {
 
 /// `address` is where the hub listens.
 pub(crate) async fn kinds(settings: &Settings, address: SocketAddr) -> anyhow::Result<Kinds> {
-    let program = tokio::fs::canonicalize(std::env::current_exe()?).await?;
+    let program = running_program()?;
     let home = settings.hub().home;
     let reached: Url = url(address).parse()?;
     let hub = reached.socket_addrs(|| None)?.first().copied().context("the hub has no address")?;

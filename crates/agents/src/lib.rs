@@ -130,9 +130,10 @@ pub use agents_moving::leave_machine;
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
 pub use agents_queries::{
-    accounts_at_limit, agent, agent_in, agents, agents_in_list, context, files, had_turn, is_active,
-    last_turns, naming, new_line_name, open_questions, points, quiet_since, said_in, said_last, settings,
-    switch_cost, transcript, turn_on, turn_result, turn_started_by, user_message, versions, waiting_messages,
+    accounts_at_limit, agent, agent_in, agents, agents_at_work, agents_in_list, context, files, had_turn,
+    is_active, last_turns, naming, new_line_name, open_questions, points, quiet_since, said_in, said_last,
+    settings, switch_cost, transcript, turn_on, turn_result, turn_started_by, user_message, versions,
+    waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
 pub use agents_reading::Reading;

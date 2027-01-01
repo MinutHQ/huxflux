@@ -13,6 +13,8 @@ const HUB_SIDE: &[&str] = &[
     "documents",
     "tunnel",
     "protocol",
+    // Programs on the disk and on the network. The program and other machines use it too.
+    "releases",
     // What a process leaves behind when it ends unexpectedly. The runner uses it too.
     "blackbox",
     "store",
@@ -46,6 +48,8 @@ const HUB_SIDE: &[&str] = &[
     "exchange",
     // Moves an earlier version's data into the features before it.
     "importer",
+    // Looks for new versions of everything before it.
+    "updates",
     // Behind the code host standard, so only the hub may know it.
     "github",
     // Behind the standard for deciders, for the same reason.
@@ -87,6 +91,7 @@ pub(crate) const FEATURES: &[&str] = &[
     "connections",
     "exchange",
     "importer",
+    "updates",
 ];
 
 /// These run outside the hub and must never pull in its code.

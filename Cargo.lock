@@ -1417,6 +1417,7 @@ dependencies = [
  "huxflux-runner",
  "huxflux-sandbox",
  "huxflux-sandboxes",
+ "huxflux-sdk",
  "huxflux-testkit",
  "huxflux-tools",
  "huxflux-tunnel",
@@ -2444,6 +2445,7 @@ dependencies = [
 name = "huxflux-sdk"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "aws-lc-rs",
  "axum",
  "base64 0.22.1",
@@ -2461,6 +2463,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
  "tokio-util",
  "tracing",
  "url",
@@ -2674,6 +2677,7 @@ dependencies = [
 name = "huxflux-viewer"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "bytes",
  "futures-util",
  "http-body-util",

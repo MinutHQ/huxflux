@@ -108,6 +108,15 @@ func check(in folder: URL) async throws {
     try expect(hash.count == 64, hash)
     print("A file arrived.")
 
+    let about = try await hub!.get(path: "/v1/agents/\(id)")
+    guard let at = about.range(of: #"wsp_\w+"#, options: .regularExpression) else { throw Wrong(what: about) }
+    var localhost: Localhost? = try hub!.localhost(workspace: String(about[at]), ports: nil)
+    while try await localhost!.next().status != .on {}
+    try await localhost!.choose(ports: [9])
+    while try await !localhost!.next().ports.contains(where: { $0.port == 9 && $0.state == .waiting }) {}
+    localhost = nil
+    print("It used a workspace as localhost.")
+
     sdk!.setActive(isActive: false)
     try await Task.sleep(nanoseconds: 300_000_000)
     _ = try? await waiting.value

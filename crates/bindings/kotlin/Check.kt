@@ -96,6 +96,14 @@ suspend fun check(folder: Path) = coroutineScope {
     check(upload.finish().length == 64 && upload.done() == 3_000_000UL)
     println("A file arrived.")
 
+    val workspace = checkNotNull(Regex("wsp_\\w+").find(hub.get("/v1/agents/$id"))).value
+    hub.localhost(workspace, null).use { localhost ->
+        while (localhost.next().status != LocalhostStatus.On) {}
+        localhost.choose(listOf(9u.toUShort()))
+        while (localhost.next().ports.none { it.port == 9u.toUShort() && it.state == PortState.Waiting }) {}
+    }
+    println("It used a workspace as localhost.")
+
     sdk.setActive(false)
     delay(300)
     listOf(upload, following, hub, sdk).forEach { (it as AutoCloseable).close() }

@@ -2,15 +2,23 @@
 //! name, because not every computer has a browser: `--run-ignored only -E 'test(/^browsers::/)'`.
 #![cfg(target_os = "linux")]
 
-use std::process::Stdio;
+use std::{process::Stdio, time::Duration};
 
 use huxflux_relay::{Limits, Relay, routes};
 use huxflux_testkit::{Client, Phone, identity};
 use reqwest::Method;
 use serde_json::{Value, json};
-use tokio::{fs, net::TcpListener, time::timeout};
+use tokio::{
+    fs,
+    net::TcpListener,
+    process::Command,
+    time::{sleep, timeout},
+};
 
-use crate::support::{Computer, SOON, agent, machine, say, transcript, until};
+use crate::{
+    localhost::Elsewhere,
+    support::{Computer, SOON, agent, machine, say, transcript, until},
+};
 
 /// The worker's own address is the only one that a page finds on `localhost`.
 const SCRIPT: &str = r#"shell mkdir site; echo '<title>Mine</title><button onclick="this.after(`Pressed`)">Press</button>' > site/index.html
@@ -205,4 +213,30 @@ async fn a_picture_of_the_page_counts_for_a_task() {
     assert_eq!((&shown["title"], &shown["artifact_kind"]), (&json!("The form"), &json!("image")));
     assert!(said.iter().any(|(_, text)| text.contains("Published as artifact 1")), "{said:?}");
     assert!(said.iter().any(|(_, text)| text.contains("In here: site\n")), "no new file: {said:?}");
+}
+
+/// Cookies, a redirect and a strict list for CORS, as the user's own browser sees them on another computer.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a browser"]
+async fn a_website_with_an_api_works_in_the_users_browser() {
+    let place = Elsewhere::new().await;
+    let (_used, _) = place.both().await;
+    let profile = tempfile::TempDir::new().unwrap();
+    let mut chrome = Command::new("google-chrome-stable");
+    chrome.args(["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--no-proxy-server"]);
+    chrome.arg(format!("--user-data-dir={}", profile.path().display())).arg("--remote-debugging-port=0");
+    chrome.arg(format!("http://localhost:{}/", place.site)).stdout(Stdio::null()).stderr(Stdio::null());
+    let _chrome = chrome.kill_on_drop(true).spawn().unwrap();
+    let said = async {
+        loop {
+            match fs::read_to_string(place.folder.join("said")).await {
+                Ok(said) if !said.is_empty() => return said,
+                _ => sleep(Duration::from_millis(20)).await,
+            }
+        }
+    };
+    let said = timeout(SOON, said).await.unwrap();
+    let (site, api) = (place.site, place.api);
+    let expected = format!("http://localhost:{site} http://localhost:{api}/welcome welcome known event0");
+    assert_eq!(said, expected);
 }

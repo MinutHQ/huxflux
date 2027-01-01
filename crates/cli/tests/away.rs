@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use futures_util::future::join_all;
-use huxflux_testkit::{Phone, identity};
+use huxflux_testkit::{Client, Phone, identity};
 use huxflux_tunnel::{App, Link};
 use huxflux_viewer::{Hub, LocalName, Shown as Viewed, Wanted};
 use reqwest::Method;
@@ -18,7 +18,7 @@ use tokio::{
 };
 
 use crate::{
-    previews::{BIG, Shown, echoes, serve},
+    previews::{BIG, Shown, echoes, serve, until_ended},
     remote::relay,
     support::{SOON, until},
     workbench::{Bench, bench},
@@ -80,8 +80,12 @@ async fn browser(viewed: &Viewed, link: &str) -> Shown {
 }
 
 async fn pair(bench: &Bench) -> (App, String, String) {
-    until(&bench.client, "/v1/remote", |remote| remote["state"] == "connected").await;
-    let link = bench.client.post("/v1/remote/links", &Value::Null).await;
+    pair_with(&bench.client).await
+}
+
+pub(crate) async fn pair_with(client: &Client) -> (App, String, String) {
+    until(client, "/v1/remote", |remote| remote["state"] == "connected").await;
+    let link = client.post("/v1/remote/links", &Value::Null).await;
     let link: Link = link["link"].as_str().unwrap().parse().unwrap();
     let mut phone = Phone::new(&link, identity()).await;
     let id = phone.pair(&link).await;
@@ -180,7 +184,7 @@ async fn only_the_browser_with_the_link_gets_in_and_only_until_it_ends() {
     let mut socket = shown.socket().await;
     let path = format!("/v1/clients/{}", away.client);
     away.bench.client.send(Method::DELETE, &path, &Value::Null).await;
-    assert!(!echoes(&mut socket).await, "it ends with the access of the app");
+    until_ended(&mut socket).await;
     assert_eq!(shown.get_anew("/").await.status().as_u16(), 502);
     let gone = async {
         let list = async || away.bench.client.get("/v1/previews").await.1;
@@ -226,7 +230,7 @@ async fn a_slow_preview_holds_up_neither_the_app_nor_other_previews() {
 }
 
 /// A way to the relay that can be cut, as when a phone loses its network.
-async fn cuttable(app: &mut App) -> watch::Sender<bool> {
+pub(crate) async fn cuttable(app: &mut App) -> watch::Sender<bool> {
     let relay = app.relay.socket_addrs(|| None).unwrap()[0];
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     app.relay = format!("http://{}/", listener.local_addr().unwrap()).parse().unwrap();

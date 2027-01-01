@@ -155,6 +155,11 @@ pub(crate) async fn echoes(socket: &mut TcpStream) -> bool {
     asked.is_ok() && heard.is_ok() && &echo == b"reload"
 }
 
+/// For what the hub hears of only a moment after the answer.
+pub(crate) async fn until_ended(socket: &mut TcpStream) {
+    timeout(SOON, async { while echoes(socket).await {} }).await.expect("the connection ends");
+}
+
 /// Starts the server in a terminal, as a user does, and says what to open.
 pub(crate) async fn serve(bench: &Bench) -> Value {
     fs::write(bench.folder.join("server.py"), SERVER).await.unwrap();

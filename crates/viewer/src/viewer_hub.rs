@@ -154,7 +154,7 @@ impl Hub {
     }
 }
 
-fn whole(content: Bytes) -> Outgoing {
+pub(crate) fn whole(content: Bytes) -> Outgoing {
     Full::new(content).map_err(|never| match never {}).boxed_unsync()
 }
 

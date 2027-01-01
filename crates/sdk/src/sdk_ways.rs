@@ -67,7 +67,7 @@ pub(crate) struct Ways {
 /// `number` is new each time, so that the same way made again isn't the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Way {
-    through_relay: bool,
+    pub(crate) through_relay: bool,
     number: u32,
 }
 
@@ -216,7 +216,7 @@ impl Ways {
     }
 
     /// Waits only if nobody knows yet whether there is a way.
-    async fn way_now(&self) -> Result<Way, Failure> {
+    pub(crate) async fn way_now(&self) -> Result<Way, Failure> {
         let mut state = self.state.subscribe();
         loop {
             if let Some(way) = *self.used.borrow() {
@@ -243,8 +243,22 @@ impl Ways {
 
     /// An answer that is read bit by bit.
     pub(crate) async fn start(&self, ask: Ask) -> Result<Response<Content>, Failure> {
-        let way = self.way_now().await?;
+        self.start_over(self.way_now().await?, ask).await
+    }
+
+    pub(crate) async fn start_over(&self, way: Way, ask: Ask) -> Result<Response<Content>, Failure> {
         self.while_open(way, async { self.check(self.send_over(way, ask).await?).await }).await
+    }
+
+    /// Waits until another way is in use, or none.
+    pub(crate) async fn left(&self, way: Way) {
+        drop(self.used.subscribe().wait_for(|used| *used != Some(way)).await);
+    }
+
+    /// With the token, for a connection that is no request.
+    pub(crate) fn at_home(&self) -> Option<(Client, &str, &Token)> {
+        let Home { http, url, .. } = self.home.as_ref()?;
+        Some((http.clone(), url.as_str().trim_end_matches('/'), &self.token))
     }
 
     async fn while_open<T>(

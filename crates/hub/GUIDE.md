@@ -209,6 +209,23 @@ If the hub can't be reached, answer with the code `unavailable`. Close the web v
 
 **Comments** on any artifact with a home, here or elsewhere, are at `/v1/artifacts/{id}/home/comments`. If there is `next`, ask again with it as `cursor`.
 
+## Use a workspace as localhost
+
+A worker on another computer runs a website at port 3000 and its API at 4000. With this, both are at `localhost:3000` and `localhost:4000` on the user's own device, so sign-in, cookies and CORS work as they do there. Only a native app can do it, because a web page can't open ports. `Hub::localhost` of the [SDK](../sdk/README.md) does everything, for Swift and Kotlin too.
+
+- **Let the user turn it on,** for one workspace. Say before that any program and website on this device can then reach these ports, as with any local development server. To only look at a page, offer a [preview](../previews/README.md), which is protected.
+- **Ask which ports:** some, or all of this workspace, also those that open later.
+- **Show each port with its state.** If it is taken on this device, offer the free one and say that fixed addresses in the app won't lead there. Never stop the other program. `AlreadyHere` means that the workspace is on this computer: say that nothing is needed.
+- **Show that it is on,** with a button to end it. `GET /v1/localhost` lists all devices that have it on, and `localhost.opened` and `localhost.closed` say when that changes.
+- **On a phone** it works only while the app is open.
+
+Without the SDK: `POST /v1/localhost` and read the answer for as long as it should be on. It [says which ports are open](../previews/README.md#use-as-localhost). Each connection to a port here becomes one request.
+
+```sh
+WORKSPACE=$(ask "$HUB/v1/agents/$AGENT" | jq -r .data.workspace)
+grep -m1 '^event: ports' < <(ask -N "$HUB/v1/localhost" --json "{\"workspace\": \"$WORKSPACE\"}")
+```
+
 ## Upload a file
 
 A file is known by the SHA-256 of its content. Say what you have, send what is missing, and then name it in a message:

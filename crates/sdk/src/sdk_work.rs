@@ -56,6 +56,12 @@ impl Work {
         self.0.spawn(work).await.map_err(Problem::of)?
     }
 
+    /// For code that starts work by itself.
+    pub(crate) fn within<T>(&self, start: impl FnOnce() -> T) -> T {
+        let _here = self.0.enter();
+        start()
+    }
+
     pub(crate) fn start<T: Send + 'static>(
         &self,
         work: impl Future<Output = T> + Send + 'static,

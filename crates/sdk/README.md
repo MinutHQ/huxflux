@@ -14,6 +14,7 @@ What every app needs to talk to a hub: the Mac, iOS and Android apps [through Sw
 | `Hub::register_phone`, `open_notification` | Notifications on a phone |
 | `Hub::preview` | A server of an agent on this device, through the [viewer](../viewer/README.md) |
 | `Hub::page_data` | What the page of an artifact saves, and whether the user lets it. See the [guide](../hub/GUIDE.md#pages-that-save-something) |
+| `Hub::localhost` | [Ports of a workspace at `localhost`](../viewer/README.md#the-same-ports-as-in-the-workspace) of this device, at home or through the relay |
 | `Sdk::sign_in` | For a relay that asks who the user is |
 | `Sdk::network_changed`, `set_active` | What only the system can tell the app. Call both |
 | `Keys` | The app's part: one secret in the system's keychain |
@@ -77,6 +78,7 @@ Only the transcript of a chat is kept up to date from events alone. Everything e
 | `not_followable`, `unclear_answer`, `too_large` | The answer is something else than expected |
 | `unreadable` | A notification for another app |
 | `no_web_push`, `push_unavailable`, `no_relay` | Something isn't set up |
+| `localhost_off` | It has ended. Why is in the last state |
 | `internal` | A mistake in the SDK. Please report it |
 
 ## Measured

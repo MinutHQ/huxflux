@@ -92,7 +92,10 @@ async fn an_agent_uses_a_tool_once_the_user_allows_it() {
     let as_agent = Client::new(&url, Some(token.clone()));
     let policy = json!({ "scope": "default", "preset": "autonomous" });
     let settings = json!({ "settings": { "mode": "auto" } });
+    let (_, state) = client.get(&format!("/v1/agents/{agent}")).await;
+    let localhost = json!({ "workspace": state["workspace"] });
     for (path, content) in [
+        ("/v1/localhost", &localhost),
         (answer.as_str(), &approve),
         ("/v1/policy/preset", &policy),
         (&format!("/v1/agents/{agent}/settings"), &settings),

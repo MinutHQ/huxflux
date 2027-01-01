@@ -67,10 +67,12 @@ impl Example {
         tasks.push(tokio::spawn(Box::new(buffer).run(stop.clone())));
         let (hub, stopped) = (address.to_string(), stop.clone());
         tasks.push(tokio::spawn(async move {
-            tokio::select! {
-                () = stopped.cancelled() => Ok(()),
-                ended = example_link::connect(&runner, &hub, &runner_token) => ended.context("the runner"),
-            }
+            let ended = tokio::select! {
+                () = stopped.cancelled() => return Ok(()),
+                ended = example_link::connect(&runner, &hub, &runner_token) => ended,
+            };
+            // When everything stops, the others can be faster.
+            if stopped.is_cancelled() { Ok(()) } else { ended.context("the runner") }
         }));
         // The scripted agents do nothing that needs limits.
         let access = json!({ "scope": "default", "access": { "isolation": "as_you" } });

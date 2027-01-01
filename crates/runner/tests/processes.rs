@@ -19,8 +19,12 @@ use crate::{
     support::{Choice, FULL, LIMITED, Machine, SOON, limit, remove, wait_while, workspace_of},
 };
 
+/// Python's own server for files. It asks for the name of its address before it listens, and on some Macs nobody
+/// answers, so here it takes the address as the name.
 pub(crate) fn server(port: u16) -> String {
-    format!("python3 -u -m http.server {port} --bind 127.0.0.1")
+    let code =
+        "import runpy, socket; socket.getfqdn = str; runpy.run_module('http.server', run_name='__main__')";
+    format!("python3 -u -c \"{code}\" {port} --bind 127.0.0.1")
 }
 
 pub(crate) fn in_background(command: &str) -> String {
@@ -72,7 +76,7 @@ impl Place {
             }
         };
         let result = timeout(SOON, waiting).await;
-        assert!(result.is_ok(), "{last:?}\n{}", last.iter().map(what_it_does).collect::<String>());
+        assert!(result.is_ok(), "{last:?}");
         last
     }
 
@@ -99,18 +103,6 @@ impl Place {
         self.ask::<()>(WRITE_TERMINAL, &WriteTerminal { place, text: format!("{text}\r") }).await.unwrap();
         place
     }
-}
-
-/// What holds a program up can only be seen where the test runs.
-fn what_it_does(one: &RunningProcess) -> String {
-    let pid = u32::from_str_radix(one.id.split_once('-').unwrap().1, 16).unwrap();
-    let script = format!(
-        "ps -o pid,ppid,pgid,tpgid,stat,time,command -p {pid}; ls -l /proc/{pid}/fd || lsof -nP -p {pid} | tail -12
-         sample {pid} 1 -mayDie | grep -A 40 'Call graph'"
-    );
-    #[expect(clippy::disallowed_methods, reason = "a test may wait for it")]
-    let shown = std::process::Command::new("sh").args(["-c", &script]).output().unwrap();
-    String::from_utf8_lossy(&shown.stdout).into_owned()
 }
 
 fn serves(one: &RunningProcess, port: u16) -> bool {
@@ -199,7 +191,7 @@ async fn a_server_is_listed_with_its_agent_and_clients_hear_of_it() {
     let all: Vec<_> = place.all().await.into_iter().map(|one| one.id).collect();
     assert_eq!(all, std::slice::from_ref(&shown.id));
     assert_eq!((shown.started_by, shown.terminal), (StartedBy::Agent, None));
-    assert_eq!(shown.name, format!("http.server {port}"));
+    assert!(shown.command.ends_with(&format!(" {port} --bind 127.0.0.1")), "{}", shown.command);
     assert_eq!(shown.ports, [OpenPort { port, reach: PortReach::ThisComputer }]);
     let until_news = async |count| {
         while news().await < count {

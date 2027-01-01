@@ -186,8 +186,9 @@ async fn the_description_that_is_released_fits_the_script_and_the_program() {
     let program = script("2.0.0", "");
     fs::write(folder.join(&name), archive(&[("huxflux", &program), ("hux", b"#!/bin/sh\n")])).unwrap();
     let describing = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/describe-server-release.mjs");
-    let (worked, said) = new.run("node", &[describing, "2.0.0", folder.to_str().unwrap()]).await;
-    assert!(worked, "{said}");
+    // Where it is depends on the computer, so this one has the usual `PATH`.
+    let described = Command::new("node").args([describing, "2.0.0"]).arg(&folder).output().await.unwrap();
+    assert!(described.status.success(), "{described:?}");
     new.releases.put(&format!("server-stable/{name}"), &fs::read(folder.join(name)).unwrap());
     for channel in ["stable", "beta"] {
         let described = folder.join(format!("server-{channel}/release.json"));

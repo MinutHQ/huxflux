@@ -17,6 +17,16 @@ pub(crate) fn new_code() -> Result<String> {
     Ok(format!("{}-{}", half(), half()))
 }
 
+/// Short, because it only has to differ from the few that wait at the same time.
+pub(crate) fn new_short_code() -> Result<String> {
+    Ok(new_code()?.chars().take(4).collect())
+}
+
+/// Accepts a code however the user typed it.
+pub(crate) fn is_same_code(code: &str, typed: &str) -> bool {
+    hash_code(code) == hash_code(typed)
+}
+
 pub fn hash_token(token: &str) -> String {
     hash_secret(token)
 }

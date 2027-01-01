@@ -750,5 +750,9 @@
   {
     "file": "full/connections.json",
     "get": "/v1/connections"
+  },
+  {
+    "file": "full/connect-requests.json",
+    "get": "/v1/connect-requests"
   }
 ]

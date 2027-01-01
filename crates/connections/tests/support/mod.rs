@@ -224,7 +224,7 @@ impl World {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let web = Web::new(self.hub.store.clone());
-        let app = routes(&web, &self.hub.files).with_state(web);
+        let app = routes(&web, &self.hub.files, self.outbound.clone()).with_state(web);
         tokio::spawn(async move { axum::serve(listener, app).await });
         url
     }

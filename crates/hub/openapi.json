@@ -3272,6 +3272,118 @@
         }
       }
     },
+    "/v1/connect-requests": {
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "List the systems that ask whether they may connect.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_ConnectRequest"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/connect-requests/{id}/allow": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Let a system connect, with these rights.",
+        "operationId": "allow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConnectRequestId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowConnect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_ConnectionId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/connect-requests/{id}/decline": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Refuse a system that asks whether it may connect.",
+        "operationId": "decline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ConnectRequestId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/connections": {
       "get": {
         "tags": [
@@ -10170,6 +10282,38 @@
           }
         }
       },
+      "AllowConnect": {
+        "type": "object",
+        "description": "The connection that the system gets. Tell the user that whoever can use this agent in its own system can do here\nwhat these rights allow.",
+        "required": [
+          "code",
+          "name",
+          "rights"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The user reads this on the page in their browser. Without that page, they should decline."
+          },
+          "name": {
+            "type": "string"
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FileHash",
+                "description": "What came with the request, or another one as for `/v1/connections`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rights": {
+            "$ref": "#/components/schemas/Rights"
+          }
+        }
+      },
       "Allowed": {
         "type": "object",
         "required": [
@@ -13012,6 +13156,100 @@
         },
         "description": "One that a newer server invented is left out when it is read, because nobody here can know what it allows."
       },
+      "ConnectRequest": {
+        "type": "object",
+        "description": "Another system asks whether it may start chats and work here. Show `address` and `returns_to`, because anybody can\nuse any name and picture.",
+        "required": [
+          "id",
+          "name",
+          "returns_to",
+          "asked_at_ms",
+          "ends_at_ms"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the system proved that it is at home, such as `agents.example.com`. Missing if nobody checked who it is."
+          },
+          "asked_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ends_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ConnectRequestId"
+          },
+          "name": {
+            "type": "string",
+            "description": "What it calls itself. The user can choose another name and picture."
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FileHash",
+                "description": "Load it from `/v1/files/{hash}`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "returns_to": {
+            "type": "string",
+            "description": "The host that gets the access, such as `agents.example.com`, or `localhost` for a program on the computer with\nthe browser."
+          }
+        }
+      },
+      "ConnectRequestAskedEvent": {
+        "type": "object",
+        "description": "Another system asks whether it may connect.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ConnectRequest",
+            "description": "Another system asks whether it may connect."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "connect_request.asked"
+            ]
+          }
+        }
+      },
+      "ConnectRequestEndedEvent": {
+        "type": "object",
+        "description": "It doesn't wait for the user any more, because they decided or it took too long.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "It doesn't wait for the user any more, because they decided or it took too long."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "connect_request.ended"
+            ]
+          }
+        }
+      },
+      "ConnectRequestId": {
+        "type": "string",
+        "pattern": "^cnr_[0-9a-f]{32}$"
+      },
       "ConnectionAddedEvent": {
         "type": "object",
         "description": "An outside agent may connect.",
@@ -13099,6 +13337,26 @@
             "type": "string",
             "enum": [
               "connection.removed"
+            ]
+          }
+        }
+      },
+      "ConnectionSignedOutEvent": {
+        "type": "object",
+        "description": "An outside agent signed out, or somebody came with its old access. It has to ask the user again to connect.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "An outside agent signed out, or somebody came with its old access. It has to ask the user again to connect."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "connection.signed_out"
             ]
           }
         }
@@ -13370,6 +13628,19 @@
           "id": {
             "type": "string",
             "pattern": "^cmt_[0-9a-f]{32}$"
+          }
+        }
+      },
+      "Created_ConnectionId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^con_[0-9a-f]{32}$"
           }
         }
       },
@@ -15203,6 +15474,12 @@
             "$ref": "#/components/schemas/CodeHostChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/ConnectRequestAskedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectRequestEndedEvent"
+          },
+          {
             "$ref": "#/components/schemas/ConnectionAddedEvent"
           },
           {
@@ -15210,6 +15487,9 @@
           },
           {
             "$ref": "#/components/schemas/ConnectionRemovedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ConnectionSignedOutEvent"
           },
           {
             "$ref": "#/components/schemas/ConnectionToldEvent"
@@ -15572,9 +15852,12 @@
             "client.added": "#/components/schemas/ClientAddedEvent",
             "client.removed": "#/components/schemas/ClientRemovedEvent",
             "code_host.changed": "#/components/schemas/CodeHostChangedEvent",
+            "connect_request.asked": "#/components/schemas/ConnectRequestAskedEvent",
+            "connect_request.ended": "#/components/schemas/ConnectRequestEndedEvent",
             "connection.added": "#/components/schemas/ConnectionAddedEvent",
             "connection.changed": "#/components/schemas/ConnectionChangedEvent",
             "connection.removed": "#/components/schemas/ConnectionRemovedEvent",
+            "connection.signed_out": "#/components/schemas/ConnectionSignedOutEvent",
             "connection.told": "#/components/schemas/ConnectionToldEvent",
             "credential.changed": "#/components/schemas/CredentialChangedEvent",
             "credential.created": "#/components/schemas/CredentialCreatedEvent",
@@ -17410,6 +17693,7 @@
           "question",
           "mention",
           "talk",
+          "connect",
           "secret",
           "proposal",
           "sign_in",
@@ -26448,6 +26732,75 @@
                 }
               ],
               "description": "A code host and how the hub gets on with it."
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_ConnectRequest": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Another system asks whether it may start chats and work here. Show `address` and `returns_to`, because anybody can\nuse any name and picture.",
+              "required": [
+                "id",
+                "name",
+                "returns_to",
+                "asked_at_ms",
+                "ends_at_ms"
+              ],
+              "properties": {
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Where the system proved that it is at home, such as `agents.example.com`. Missing if nobody checked who it is."
+                },
+                "asked_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "ends_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ConnectRequestId"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "What it calls itself. The user can choose another name and picture."
+                },
+                "picture": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FileHash",
+                      "description": "Load it from `/v1/files/{hash}`."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "returns_to": {
+                  "type": "string",
+                  "description": "The host that gets the access, such as `agents.example.com`, or `localhost` for a program on the computer with\nthe browser."
+                }
+              }
             }
           },
           "seq": {

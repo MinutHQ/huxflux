@@ -27,7 +27,7 @@ pub(crate) fn routes(keep_picture: KeepPicture) -> OpenApiRouter<Web> {
 }
 
 /// Kept for good, because old messages still show it.
-fn keep(
+pub(crate) fn keep(
     tx: &mut Tx<'_>,
     keep_picture: KeepPicture,
     id: ConnectionId,
@@ -39,11 +39,11 @@ fn keep(
 /// How it is shown, and all of its rights. Tell the user that whoever can use this agent in its own system can do here
 /// what these rights allow.
 #[derive(Debug, Deserialize, ToSchema)]
-struct ConnectionContent {
-    name: String,
+pub(crate) struct ConnectionContent {
+    pub(crate) name: String,
     /// The hash of a PNG, JPEG, GIF or WebP of at most 1 MB that was uploaded with `/v1/uploads`. Without one, it has none.
-    picture: Option<FileHash>,
-    rights: Rights,
+    pub(crate) picture: Option<FileHash>,
+    pub(crate) rights: Rights,
 }
 
 #[derive(Debug, Serialize, ToSchema)]

@@ -21,6 +21,9 @@ pub enum Kind {
     Mention,
     /// A bot and a worker wrote each other ten messages, and wait for the user.
     Talk,
+    /// Another system asks whether it may start chats and work here. Show a form like the one for a new connection, and
+    /// send it to `answer_at` with the code from the page in the user's browser. Strangers can ask too.
+    Connect,
     /// An agent needs a password or key. Only the form for it takes one, never a message.
     Secret,
     /// A leader proposes a project or other limits.
@@ -52,11 +55,12 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Approval,
         Self::Question,
         Self::Mention,
         Self::Talk,
+        Self::Connect,
         Self::Secret,
         Self::Proposal,
         Self::SignIn,
@@ -79,6 +83,7 @@ impl Kind {
             Self::Question => "question",
             Self::Mention => "mention",
             Self::Talk => "talk",
+            Self::Connect => "connect",
             Self::Secret => "secret",
             Self::Proposal => "proposal",
             Self::TokensUsedUp => "tokens_used_up",

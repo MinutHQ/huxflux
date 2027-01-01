@@ -133,6 +133,7 @@ impl<'a> Story<'a> {
                 self.post(&path, &json!({ "text": text })).await?;
             }
             "outside" => self.outside(rest).await?,
+            "connect" => self.connect(rest).await?,
             "read" => {
                 let path = format!("/v1/agents/{}/read", self.id(rest)?);
                 self.post(&path, &json!({ "to": self.heard.newest() })).await?;
@@ -248,6 +249,22 @@ impl<'a> Story<'a> {
         let reply: Value = request.json(&content).send().await?.error_for_status()?.json().await?;
         let known = reply["task"]["contextId"].as_str().context("it has no chat")?;
         self.names.insert(chat.into(), known.into());
+        Ok(())
+    }
+
+    /// A system with this name asks whether it may connect. Nobody allows it.
+    async fn connect(&self, name: &str) -> anyhow::Result<()> {
+        let (client, back) = (Client::new(self.example.client.url(), None), "https://agents.example/back");
+        let about = json!({ "client_name": name, "redirect_uris": [back] });
+        let client_id = client.post("/oauth/register", &about).await;
+        let client_id = client_id["client_id"].as_str().context("it has no ID")?;
+        let challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+        // None of these has a character that an address can't have.
+        let path = format!(
+            "/oauth/authorize?client_id={client_id}&redirect_uri={back}&response_type=code&code_challenge={challenge}\
+             &code_challenge_method=S256"
+        );
+        client.request(Method::GET, &path).send().await?.error_for_status()?;
         Ok(())
     }
 

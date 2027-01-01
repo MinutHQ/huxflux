@@ -4,18 +4,21 @@ use std::{
     time::Duration,
 };
 
-use huxflux_access::{CONNECTION_REMOVED, rights};
+use huxflux_access::{ends_visits, rights};
 use huxflux_files::Files;
 use huxflux_kernel::{ConnectionId, Error, ErrorKind, OutsideRequestId, Result};
 use huxflux_protocol::Event;
 use huxflux_web::Web;
 use rusqlite::Connection;
 use tokio::{
-    sync::broadcast::{Receiver, error::RecvError},
+    sync::{
+        Semaphore,
+        broadcast::{Receiver, error::RecvError},
+    },
     time::timeout,
 };
 
-use crate::{connections_model::Progress, connections_queries::progress};
+use crate::{connections_model::Progress, connections_outbound::Outbound, connections_queries::progress};
 
 /// Answers that one connection can have open at once. Each holds a place in memory until it ends.
 const MOST_ANSWERS: usize = 16;
@@ -35,6 +38,9 @@ pub(crate) struct Desk {
     pub(crate) web: Web,
     pub(crate) files: Files,
     pub(crate) waiting: Waiting,
+    pub(crate) outbound: Outbound,
+    /// Places for what loads something that a stranger named.
+    pub(crate) loading: Arc<Semaphore>,
 }
 
 #[derive(Clone, Default)]
@@ -139,7 +145,7 @@ impl NewsOf {
                 heard = self.live.recv() => heard,
             };
             match heard {
-                Ok(event) if event.topic == self.topic => return event.kind != CONNECTION_REMOVED,
+                Ok(event) if event.topic == self.topic => return !ends_visits(&event.kind),
                 Ok(_) => {}
                 Err(RecvError::Lagged(_)) => return true,
                 Err(RecvError::Closed) => return false,

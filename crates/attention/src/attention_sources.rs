@@ -1,5 +1,6 @@
 //! Where the list comes from. To add a source, write a function that reads its feature and add it to `SOURCES`.
 
+use huxflux_access::connect_requests;
 use huxflux_agents::{
     LastTurn, TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions, secret_choices,
     waiting_secrets,
@@ -30,6 +31,7 @@ pub(crate) const SOURCES: &[Source] = &[
     questions,
     mentions,
     talks,
+    connecting,
     secrets,
     usage_limits,
     failures,
@@ -73,6 +75,26 @@ fn questions(connection: &Connection) -> Result<Vec<Need>> {
         }));
     }
     Ok(needs)
+}
+
+/// Only declining is complete here, because the user has to choose rights to allow it.
+fn connecting(connection: &Connection) -> Result<Vec<Need>> {
+    let need = |request: huxflux_access::ConnectRequest| {
+        let at = format!("/v1/connect-requests/{}", request.id);
+        let who = match &request.address {
+            Some(address) => format!("It is at home at {address}."),
+            None => format!("Nobody has checked who it is. It is at {}.", request.returns_to),
+        };
+        let text = format!(
+            "Wants to start chats and work here. {who} Allow it only if you see its code in your browser."
+        );
+        Need {
+            answers: vec![Answer::post("Decline", format!("{at}/decline"), json!({}))],
+            answer_at: Some(format!("{at}/allow")),
+            ..Need::new(Kind::Connect, request.id.to_string(), request.name, text)
+        }
+    };
+    Ok(connect_requests(connection)?.into_iter().map(need).collect())
 }
 
 fn secrets(connection: &Connection) -> Result<Vec<Need>> {

@@ -1,5 +1,4 @@
-//! The only way from the hub to an address of an outside agent. Its user approved the address, but not what the
-//! name behind it can lead to.
+//! The only way from the hub to an address of another system. What the name behind it leads to is checked each time.
 
 use std::{
     error::Error as _,
@@ -112,14 +111,18 @@ impl Failure {
 }
 
 #[derive(Clone)]
-pub struct Outbound(Client);
+pub struct Outbound {
+    client: Client,
+    /// Tests have the documents of strangers on this computer.
+    loads_here: bool,
+}
 
 impl Outbound {
     pub fn new() -> Result<Self> {
-        Self::with(Arc::new(SystemNames), Vec::new())
+        Ok(Self { loads_here: false, ..Self::with(Arc::new(SystemNames), Vec::new())? })
     }
 
-    /// With other names, and with certificates that count in addition to the usual ones.
+    /// For tests: with other names, and with certificates that count in addition to the usual ones.
     pub fn with(names: Arc<dyn Names>, trusted: Vec<Certificate>) -> Result<Self> {
         let client = Client::builder()
             .timeout(LONGEST_CALL)
@@ -130,12 +133,32 @@ impl Outbound {
             .no_proxy()
             .dns_resolver(PublicNames(names))
             .tls_certs_merge(trusted);
-        Ok(Self(client.build().map_err(Error::internal)?))
+        Ok(Self { client: client.build().map_err(Error::internal)?, loads_here: true })
     }
 
     /// `None` if this address is in a private network.
     pub(crate) fn post(&self, address: &Url) -> Option<RequestBuilder> {
-        may_reach(address).then(|| self.0.post(address.clone()))
+        may_reach(address).then(|| self.client.post(address.clone()))
+    }
+
+    /// Something small that a stranger names, so it can only be on the internet. `None` if it can't be had.
+    pub(crate) async fn load(&self, address: &Url, most_bytes: usize) -> Option<Vec<u8>> {
+        let is_outside = address.scheme() == "https" && (self.loads_here || !is_this_computer(address));
+        if !is_outside || !may_reach(address) {
+            return None;
+        }
+        let mut answer = self.client.get(address.clone()).send().await.ok()?;
+        if answer.status() != StatusCode::OK {
+            return None;
+        }
+        let mut content = Vec::new();
+        while let Some(part) = answer.chunk().await.ok()? {
+            content.extend_from_slice(&part);
+            if content.len() > most_bytes {
+                return None;
+            }
+        }
+        Some(content)
     }
 }
 
@@ -155,6 +178,24 @@ mod tests {
         assert!(may("http://127.0.0.1:1") && may("https://localhost:1") && may("https://[::1]"));
         for wrong in ["10.0.0.1", "0xa9fea9fe", "3232235777", "[::ffff:10.0.0.1]", "[fc00::1]", "0.0.0.0"] {
             assert!(!may(&format!("https://{wrong}/x")), "{wrong}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_stranger_cannot_make_the_hub_look_around_at_home() {
+        let port = huxflux_testkit::SecurePort::open().await;
+        let (at, trusted) = (port.port(), Certificate::from_pem(port.certificate.as_bytes()).unwrap());
+        let app = axum::Router::new().fallback(async || "secret");
+        tokio::spawn(async move { axum::serve(port, app).await });
+        let test = Outbound::with(Arc::new(SystemNames), vec![trusted]).unwrap();
+        let address: Url = format!("https://localhost:{at}/x").parse().unwrap();
+        assert_eq!(test.load(&address, 6).await.unwrap(), b"secret");
+        assert_eq!(test.load(&address, 5).await, None, "too much");
+        let real = Outbound { loads_here: false, ..test };
+        assert_eq!(real.load(&address, 6).await, None);
+        for wrong in ["http://a.dev/x", "https://10.0.0.1/x", "https://[::1]/x", "https://169.254.169.254/x"]
+        {
+            assert_eq!(real.load(&wrong.parse().unwrap(), 6).await, None, "{wrong}");
         }
     }
 

@@ -122,6 +122,8 @@ ids! {
     ClientId = "cln";
     /// An agent system outside Huxflux that gives work to the hub's agents.
     ConnectionId = "con";
+    /// Another system that asks the user whether it may connect.
+    ConnectRequestId = "cnr";
     /// Work that an outside agent asked for.
     OutsideRequestId = "orq";
     /// Another system that artifacts are exchanged with.

@@ -3,8 +3,8 @@
 use std::{collections::BTreeSet, path::Path, process::Stdio, sync::Arc, time::Duration};
 
 use crate::support::{User, World, form, receiver::trusting};
-use axum::{body::Bytes, http::HeaderMap, routing::post};
-use huxflux_access::Rights;
+use axum::{Router, body::Bytes, extract::Path as Part, http::HeaderMap, routing::post};
+use huxflux_access::{Rights, allow_connect, connect_requests};
 use huxflux_connections::routes;
 use huxflux_protocol::{
     ANSWER, GiveAnswer, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, RunnerCommand, START_TURN, STOP_TURN,
@@ -15,6 +15,7 @@ use huxflux_store::Tx;
 use huxflux_testkit::{SecurePort, WebAddresses, identity};
 use huxflux_web::Web;
 use serde::de::DeserializeOwned;
+use serde_json::json;
 use tempfile::NamedTempFile;
 use tokio::{net::TcpListener, process::Command};
 
@@ -57,6 +58,8 @@ async fn play(mut world: World) {
     }
 }
 
+const CONNECT: &str = "connect.check.ts";
+
 /// How a program reaches the hub.
 enum Way {
     Near,
@@ -78,7 +81,7 @@ async fn web_address(world: &World, places: &WebAddresses) -> String {
     };
     world.run(turn_on).await.unwrap();
     let (remote, web) = (Remote::new(identity(), Arc::default()), Web::new(world.hub.store.clone()));
-    let api = routes(&web, &world.hub.files).with_state(web.clone());
+    let api = routes(&web, &world.hub.files, world.outbound.clone()).with_state(web.clone());
     let admitted = Admitted { machines: |_| Ok(vec![]), topic: "none" };
     tokio::spawn(huxflux_remote::serve(web, remote.clone(), api, admitted));
     let open = async {
@@ -115,6 +118,32 @@ async fn port_for_a_program() -> u16 {
     panic!("no port is free");
 }
 
+/// A document of a system that wants to connect, at an address that the hub trusts here.
+async fn serve_document(front: SecurePort, id: String) {
+    let document = json!({
+        "client_id": id, "client_name": "Agents", "redirect_uris": ["http://127.0.0.1/back"],
+        "token_endpoint_auth_method": "none",
+    });
+    let document = document.to_string();
+    axum::serve(front, Router::new().fallback(async move || document)).await.unwrap();
+}
+
+/// A user who types the code that a page shows into their app. Returns the address for that.
+async fn user(world: &World) -> String {
+    let (store, rights) = (world.hub.store.clone(), crate::support::rights(world.machine));
+    let allow = async move |Part(code): Part<String>| {
+        let allow = store.write(move |tx| {
+            let id = connect_requests(tx.connection())?.pop().unwrap().id;
+            allow_connect(tx, User, id, &code, ("Agents", None, rights)).map(drop)
+        });
+        allow.await.unwrap();
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, Router::new().route("/{code}", post(allow))).await });
+    address
+}
+
 async fn run(program: &str) {
     run_with(program, "hello").await;
 }
@@ -131,8 +160,14 @@ async fn run_from(program: &str, text: &str, way: Way) {
     let callback = format!("http://127.0.0.1:{port}/told");
     let front = SecurePort::open().await;
     let webhook = format!("https://localhost:{}/told", front.port());
+    let document = format!("https://localhost:{}/client.json", front.port());
     world.outbound = trusting(&front);
-    tokio::spawn(stand_in_front(front, port));
+    if program == CONNECT {
+        tokio::spawn(serve_document(front, document.clone()));
+    } else {
+        tokio::spawn(stand_in_front(front, port));
+    }
+    let user = user(&world).await;
     let callbacks = BTreeSet::from([callback.parse().unwrap(), webhook.parse().unwrap()]);
     let usual = crate::support::rights(world.machine);
     world.allow(Rights { workers: 10, tokens: 1_000_000, callbacks, ..usual }).await;
@@ -149,6 +184,7 @@ async fn run_from(program: &str, text: &str, way: Way) {
     node.args(["--import", FIND]).env("NODE_EXTRA_CA_CERTS", trusted.path());
     node.args([program, text]).current_dir(folder).env("HUXFLUX_URL", url).env("HUXFLUX_KEY", key);
     node.env("HUXFLUX_CALLBACK", callback).env("HUXFLUX_WEBHOOK", webhook).env("PORT", port.to_string());
+    node.env("HUXFLUX_DOCUMENT", document).env("HUXFLUX_USER", user);
     let node = node.env("NO_PROXY", "127.0.0.1").stdin(Stdio::null()).kill_on_drop(true).output();
     let output = tokio::select! {
         output = node => output.unwrap(),
@@ -186,4 +222,10 @@ async fn the_official_client_of_a2a_works() {
 #[ignore = "needs the clients from npm"]
 async fn the_example_for_a2a_works() {
     run("a2a.ts").await;
+}
+
+#[tokio::test]
+#[ignore = "needs the clients from npm"]
+async fn official_and_ordinary_clients_can_sign_in() {
+    run(CONNECT).await;
 }

@@ -68,7 +68,7 @@ pub(crate) async fn admit(
     headers: &HeaderMap,
     query: &BTreeMap<String, String>,
 ) -> Result<OutsideAgent, Refusal> {
-    let me = enter(desk, headers).await?;
+    let me = enter(desk, headers, "/a2a").await?;
     let asked = headers.get("a2a-version").and_then(|version| version.to_str().ok());
     let asked = asked.or_else(|| query.get("A2A-Version").map(String::as_str)).unwrap_or_default();
     if asked.trim() == VERSION {

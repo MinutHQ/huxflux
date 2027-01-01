@@ -24,7 +24,7 @@ pub use commands::{
 };
 pub use files_disk::Files;
 pub use files_http::routes;
-pub use files_model::{Limits, StoredFile, Upload, Who, attachment};
+pub use files_model::{Limits, StoredFile, Upload, Who, attachment, is_picture};
 pub use files_queries::{file_for, uses_of};
 pub use files_receive::receive_file;
 pub use files_zip::ZipEntry;

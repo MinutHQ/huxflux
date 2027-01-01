@@ -2,10 +2,10 @@ use axum::{
     Json,
     body::Bytes,
     extract::State,
-    http::{HeaderMap, StatusCode, header::WWW_AUTHENTICATE},
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use huxflux_access::{OutsideAgent, authenticate_connection, bearer};
+use huxflux_access::{OutsideAgent, Visit, authenticate_visit};
 use huxflux_kernel::{Error, ErrorKind, OutsideRequestId, Result};
 use huxflux_tools::{McpHeaders, McpRefusal, McpRequest};
 use huxflux_web::Failed;
@@ -27,26 +27,16 @@ const MISSING_CAPABILITY: i64 = -32021;
 const NOT_FOUND: i64 = -32602;
 const HOPS: &str = "/_meta/huxflux~1hops";
 
-/// Who has this key. Checked for every request, because the key can be taken back at any time.
-pub(crate) async fn enter(desk: &Desk, headers: &HeaderMap) -> Result<OutsideAgent> {
-    let token = bearer(headers)?.to_owned();
-    desk.web.store.read(move |connection| authenticate_connection(connection, &token)).await
-}
-
-/// Tells a client that a key belongs in the header.
-pub(crate) fn refuse(error: Error) -> Response {
-    let is_unknown = error.kind() == ErrorKind::Unauthenticated;
-    let mut response = Failed(error).into_response();
-    if is_unknown {
-        response.headers_mut().insert(WWW_AUTHENTICATE, axum::http::HeaderValue::from_static("Bearer"));
-    }
-    response
+/// Who comes to what is at `path`. Checked for every request, because the user can end it at any time.
+pub(crate) async fn enter(desk: &Desk, headers: &HeaderMap, path: &str) -> Result<OutsideAgent> {
+    let (visit, now_ms) = (Visit::new(headers, path)?, desk.web.store.clock.now().as_millisecond());
+    desk.web.store.read(move |connection| authenticate_visit(connection, &visit, now_ms)).await
 }
 
 pub(crate) async fn serve(State(desk): State<Desk>, headers: HeaderMap, body: Bytes) -> Response {
-    let me = match enter(&desk, &headers).await {
+    let me = match enter(&desk, &headers, "/mcp").await {
         Ok(me) => me,
-        Err(error) => return refuse(error),
+        Err(error) => return Failed(error).into_response(),
     };
     let header = |name: &str| headers.get(name)?.to_str().ok();
     let request = match McpRequest::read(&body, header, McpHeaders::Needed) {

@@ -230,6 +230,31 @@
       "title": "Write an invitation to the spring tour."
     },
     {
+      "agent": null,
+      "answer_at": "/v1/connect-requests/cnr_00000000000000000000000000000255/allow",
+      "answers": [
+        {
+          "address": "/v1/connect-requests/cnr_00000000000000000000000000000255/decline",
+          "body": {},
+          "destroys": false,
+          "inputs": [],
+          "label": "Decline",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
+      "asked_by": null,
+      "dismiss_at": null,
+      "key": "cnr_00000000000000000000000000000255",
+      "kind": "connect",
+      "project": null,
+      "pull": null,
+      "since_ms": 1772447884000,
+      "task": null,
+      "text": "Wants to start chats and work here. Nobody has checked who it is. It is at agents.example. Allow it only if you see its code in your browser.",
+      "title": "Travel planner"
+    },
+    {
       "agent": "agt_000000000000000000000000000001c1",
       "answer_at": "/v1/secret-requests/req_000000000000000000000000000001c7/answer",
       "answers": [
@@ -824,5 +849,5 @@
       "title": "Accessible buttons"
     }
   ],
-  "seq": 1465
+  "seq": 1467
 }

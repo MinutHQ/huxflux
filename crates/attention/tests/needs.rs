@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::support::{User, World, one, said};
+use huxflux_access::{NewConnectRequest, ask_to_connect};
 use huxflux_agents::{
     agent, answer_question, create_agent, dismiss_failure, mark_read, send_message, stop_agent,
 };
@@ -350,4 +351,30 @@ async fn a_task_can_go_on_without_one_that_was_closed() {
     let need = world.needs().await.remove(0);
     assert_eq!((need.kind, need.task), (Kind::Stuck, Some(id)));
     assert_eq!(need.answers[0].body, Some(json!({ "depends_on": [open] })));
+}
+
+#[tokio::test]
+async fn a_system_that_wants_to_connect_says_whether_anybody_checked_it() {
+    let world = World::new().await;
+    for address in [Some("agents.example".to_owned()), None] {
+        let asked = NewConnectRequest {
+            client: "x".into(),
+            address,
+            name: "Helper".into(),
+            picture: None,
+            redirect: "https://back.example/done".parse().unwrap(),
+            state: None,
+            challenge: "x".into(),
+            audience: "https://hub.example".into(),
+        };
+        world.run(move |tx| ask_to_connect(tx, &asked)).await;
+    }
+    let needs = world.needs().await;
+    assert!(needs.iter().all(|need| (need.kind, need.title.as_str()) == (Kind::Connect, "Helper")));
+    assert!(needs.iter().any(|need| need.text.contains("at home at agents.example.")));
+    let unknown = needs.iter().find(|need| need.text.contains("Nobody has checked")).unwrap();
+    assert!(unknown.text.contains("back.example"), "{}", unknown.text);
+    let at = format!("/v1/connect-requests/{}", unknown.key);
+    assert_eq!(unknown.answer_at, Some(format!("{at}/allow")));
+    assert_eq!((unknown.answers.len(), &unknown.answers[0].address), (1, &format!("{at}/decline")));
 }

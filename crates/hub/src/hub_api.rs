@@ -9,6 +9,7 @@ use axum::{
 };
 use huxflux_access::{Attempts, require_client};
 use huxflux_artifacts::Views;
+use huxflux_connections::Outbound;
 use huxflux_decisions::Deciders;
 use huxflux_exchange::{Exchange, ask_home_first};
 use huxflux_files::Files;
@@ -136,6 +137,8 @@ pub(crate) struct Parts {
     pub(crate) views: Views,
     /// Artifacts on other servers.
     pub(crate) exchange: Exchange,
+    /// The way to addresses of other systems.
+    pub(crate) outbound: Outbound,
     /// For what an import from the earlier version reads.
     pub(crate) copies: Copies,
 }
@@ -164,7 +167,7 @@ pub(crate) fn routes(
         .merge(huxflux_machines::runner_routes(listener, parts.live.clone(), timing))
         .merge(huxflux_agents::machine_routes())
         .merge(huxflux_tools::routes(tools))
-        .merge(huxflux_connections::routes(&web, &files))
+        .merge(huxflux_connections::routes(&web, &files, parts.outbound))
         .merge(huxflux_exchange::home_routes(&web))
         .merge(huxflux_artifacts::view_routes())
         .fallback(not_found)

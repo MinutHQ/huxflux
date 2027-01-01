@@ -17,6 +17,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     access_artifact_keys_http,
     access_attempts::Attempts,
+    access_connect_http,
     access_connections_http::{self, KeepPicture},
     access_model::{Client, Device, PairingCode},
     access_mutes_http, access_queries,
@@ -56,6 +57,7 @@ pub fn routes(keep_picture: KeepPicture) -> OpenApiRouter<Web> {
         .routes(routes!(list))
         .routes(routes!(remove))
         .merge(access_connections_http::routes(keep_picture))
+        .merge(access_connect_http::routes(keep_picture))
         .merge(access_mutes_http::routes())
         .merge(access_artifact_keys_http::routes())
 }

@@ -64,9 +64,9 @@ impl Topic {
         )
     }
 
-    /// Unless the user chose something else.
+    /// Unless the user chose something else. Strangers can ask to connect, and can't make a phone ring.
     pub(crate) const fn is_wanted(self) -> bool {
-        !matches!(self, Self::News(News::CheckFailed))
+        !matches!(self, Self::News(News::CheckFailed) | Self::Need(Kind::Connect))
     }
 }
 
@@ -185,6 +185,13 @@ mod tests {
             assert_eq!(serde_json::from_value::<Topic>(json!(name)).unwrap(), topic);
         }
         assert_eq!(Topic::parse("other"), None);
+    }
+
+    #[test]
+    fn strangers_make_no_phone_ring() {
+        for (topic, expected) in [("connect", false), ("check_failed", false), ("question", true)] {
+            assert_eq!(Topic::parse(topic).unwrap().is_wanted(), expected, "{topic}");
+        }
     }
 
     #[test]

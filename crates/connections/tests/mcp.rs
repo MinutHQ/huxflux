@@ -147,7 +147,7 @@ async fn a_key_that_was_taken_back_ends_also_what_waits() {
     assert!(status == 401 || is_told, "{status} {answer}");
     let response = client.request(Method::POST, "/mcp").body("{}").send().await.unwrap();
     assert_eq!(response.status(), 401);
-    assert_eq!(response.headers()["www-authenticate"], "Bearer");
+    assert!(response.headers().contains_key("www-authenticate"));
 }
 
 #[tokio::test]

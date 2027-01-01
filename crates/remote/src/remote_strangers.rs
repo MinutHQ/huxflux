@@ -12,7 +12,7 @@ use axum::{
     middleware::{Next, from_fn, from_fn_with_state},
     response::{IntoResponse, Response},
 };
-use huxflux_access::{authenticate_connection, bearer};
+use huxflux_access::{Visit, authenticate_visit, challenge};
 use huxflux_kernel::{Error, ErrorKind, Result};
 use huxflux_tunnel::Bytes;
 use huxflux_web::{Failed, Web};
@@ -100,7 +100,16 @@ enum Answer {
 /// The path is compared as it came, which the hub's router does too.
 fn answer(path: &str) -> Answer {
     match path {
-        "/.well-known/agent-card.json" => Answer::ToAnybody,
+        "/.well-known/agent-card.json"
+        | "/.well-known/oauth-authorization-server"
+        | "/.well-known/oauth-protected-resource"
+        | "/.well-known/oauth-protected-resource/mcp"
+        | "/.well-known/oauth-protected-resource/a2a"
+        | "/oauth/authorize"
+        | "/oauth/token"
+        | "/oauth/revoke"
+        | "/oauth/register" => Answer::ToAnybody,
+        _ if path.strip_prefix("/oauth/wait/").is_some_and(|page| !page.contains('/')) => Answer::ToAnybody,
         "/mcp" => Answer::WithKey,
         _ if path.starts_with("/a2a/") => Answer::WithKey,
         _ => Answer::Nothing,
@@ -115,7 +124,7 @@ fn routes(web: Web, api: Router, address: WebAddress, proved: Arc<Notify>) -> Ro
         .layer(from_fn(move |request, next| say_address(address.clone(), request, next)))
 }
 
-/// Before the content is read, so that nobody without a key can make the hub keep anything.
+/// Before the content is read. What is open to anybody takes little, and keeps only a few requests for minutes.
 async fn check(State((web, proved)): State<(Web, Arc<Notify>)>, request: Request, next: Next) -> Response {
     match answer(request.uri().path()) {
         Answer::ToAnybody => return next.run(request).await,
@@ -125,10 +134,12 @@ async fn check(State((web, proved)): State<(Web, Arc<Notify>)>, request: Request
             return Failed(error).into_response();
         }
     }
-    let known = match bearer(request.headers()) {
-        Ok(key) => {
-            let key = key.to_owned();
-            web.store.read(move |connection| authenticate_connection(connection, &key)).await.map(drop)
+    let (headers, path) = (request.headers(), request.uri().path());
+    let how = challenge(headers, path);
+    let known = match Visit::new(headers, path) {
+        Ok(visit) => {
+            let now_ms = web.store.clock.now().as_millisecond();
+            web.store.read(move |connection| authenticate_visit(connection, &visit, now_ms)).await.map(drop)
         }
         Err(error) => Err(error),
     };
@@ -140,7 +151,7 @@ async fn check(State((web, proved)): State<(Web, Arc<Notify>)>, request: Request
     let mut refusal = Failed(error).into_response();
     if is_unknown {
         let headers = refusal.headers_mut();
-        headers.insert(WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+        headers.insert(WWW_AUTHENTICATE, how);
         headers.insert(CONNECTION, HeaderValue::from_static("close"));
     }
     refusal
@@ -220,13 +231,34 @@ mod tests {
 
     #[test]
     fn only_what_is_for_outside_agents_is_reached() {
-        assert_eq!(answer("/.well-known/agent-card.json"), Answer::ToAnybody);
+        for path in [
+            "/.well-known/agent-card.json",
+            "/.well-known/oauth-authorization-server",
+            "/.well-known/oauth-protected-resource/mcp",
+            "/oauth/authorize",
+            "/oauth/token",
+            "/oauth/wait/x",
+        ] {
+            assert_eq!(answer(path), Answer::ToAnybody, "{path}");
+        }
         for path in ["/mcp", "/a2a/message:send", "/a2a/tasks/one:subscribe"] {
             assert_eq!(answer(path), Answer::WithKey, "{path}");
         }
-        for path in
-            ["", "/", "/a2a", "/mcp/", "/mcpx", "/v1/tasks", "/v1/mcp", "//mcp", "/tools/mcp", "/%6dcp"]
-        {
+        for path in [
+            "",
+            "/",
+            "/a2a",
+            "/mcp/",
+            "/mcpx",
+            "/v1/tasks",
+            "/v1/mcp",
+            "//mcp",
+            "/tools/mcp",
+            "/%6dcp",
+            "/oauth",
+            "/v1/connect-requests",
+            "/oauth/../v1/agents",
+        ] {
             assert_eq!(answer(path), Answer::Nothing, "{path}");
         }
     }

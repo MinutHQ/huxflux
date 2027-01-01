@@ -50,7 +50,7 @@ Other agent systems [reach the hub](../connections/GUIDE.md) with ordinary clien
 
 `huxflux remote --outside on` turns it on and shows the address, or `POST /v1/remote/outside` with `{ "on": true }`. `outside` in `GET /v1/remote` says how it goes: `off`, `connecting`, `not_offered` by this relay, `preparing` the certificate, or `open`.
 
-- **Only `/mcp`, `/a2a/…` and `/.well-known/agent-card.json` answer.** All but the card need the key of a connection, which is checked before the content is read. An app's token opens nothing, and nothing of `/v1` is there. A connection without a valid key ends after a minute.
+- **Only `/mcp`, `/a2a/…`, `/.well-known/agent-card.json` and what [signing in](../connections/README.md#signing-in) needs answer.** `/mcp` and `/a2a/…` need the key or a token of a connection, which is checked before the content is read. An app's token opens nothing, and nothing of `/v1` is there. A connection without a valid key ends after a minute.
 - **The name is random and belongs to this hub.** The relay makes it from the hub's secret, so nobody else can get it, even after the hub is gone. Another relay gives another name, and the user has to turn it on again there. Turning it off and on keeps the name.
 - **The address isn't secret,** because all certificates are listed publicly. The keys are what protects the hub.
 - **The certificate** comes from Let's Encrypt, or from the issuer the user names. Turning it on accepts the issuer's terms. The hub makes the key and never sends it anywhere. The issuer checks the name with TLS-ALPN-01, for which it opens a connection through the relay to the hub.
@@ -71,7 +71,7 @@ Other agent systems [reach the hub](../connections/GUIDE.md) with ordinary clien
 |---|---|---|
 | runs or takes over the relay | see when a hub and how many apps are connected, their network addresses and how much they send. With sign-in, also the user's email address and the names of their devices and hubs. Show wrong names in the list. Stop or delay everything. Block pairing for a while with wrong codes | read or change anything, pretend to be the hub or an app, learn an app's key, get into the account at the identity provider |
 | runs or takes over the relay, and the web address is on | the same for agents outside. Get a certificate for the hub's name, and then read and change what they and the hub say, and use their keys. It can be noticed on the public lists | reach anything but the paths for agents outside |
-| finds the hub's web address, such as on those lists | read the agent card, try keys, and use up the room for strangers | reach anything else without a key, or take the room of apps |
+| finds the hub's web address, such as on those lists | read the agent card, try keys, and use up the room for strangers. Ask to connect, which the user sees in "Needs you", and keep others from asking meanwhile | reach anything else without a key, get in without the code from the user's own browser, make a phone ring unless the user wants that, or take the room of apps |
 | steals the key of a connection | with the web address on, use it from anywhere until the user removes it | do more than this connection may |
 | takes over the identity provider, or the user's account there | use the relay as the user: see the names of their hubs, open connections to them, and take up their room | reach anything but pairing on a hub. Pairing needs the link |
 | has an account of their own at the relay | find only their own hubs | learn whether another person's hub exists |

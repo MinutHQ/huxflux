@@ -99,6 +99,11 @@ pub(crate) fn image_type(start: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// One that apps and browsers can show.
+pub fn is_picture(content: &[u8]) -> bool {
+    image_type(content).is_some()
+}
+
 /// To save it under this name, instead of showing it.
 pub fn attachment(name: &str) -> String {
     disposition(false, Some(name))

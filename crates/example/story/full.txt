@@ -128,6 +128,7 @@ minutes 1
 # The hub looks at all sandboxes and pull requests now, and not at some time of its own.
 post servers=/v1/profiles {"name": "Test server"}
 put /v1/profiles/{servers} {"name": "Test servers"}
+connect Travel planner
 refresh account-pull
 save-lists full
 save-chat full/chats/long {long}
@@ -142,3 +143,4 @@ save-project full/project {reached}
 save full/approvals /v1/approvals
 save full/secret-requests /v1/secret-requests
 save full/connections /v1/connections
+save full/connect-requests /v1/connect-requests

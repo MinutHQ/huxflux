@@ -15,9 +15,32 @@ HUXFLUX_URL=http://127.0.0.1:4380 HUXFLUX_KEY=… node a2a.ts "Fix the failing t
 - [`examples/a2a.ts`](./examples/a2a.ts): the same over A2A.
 - [`examples/events.ts`](./examples/events.ts): lets the hub call it when an agent asks or is done, and checks the signature. It needs `HUXFLUX_WEBHOOK` too.
 
+## Connect
+
+The user presses "Connect Huxflux" in your system and allows it in their own Huxflux app. Nothing is copied. This is the sign-in of the MCP specification (OAuth 2.1), and it is the same for A2A, so use an ordinary library.
+
+**What you need from the user is one thing:** the address of their hub, which your system and their browser can reach. That is the address of the [relay](#reach-a-hub-at-home) or their own with HTTPS. `http://127.0.0.1:4380` works only for a program on the hub's computer.
+
+- **MCP:** give the official client an `authProvider`, and it does the rest at `https://<hub>/mcp`.
+- **A2A:** the card has the addresses, in `securitySchemes.connect`. Ask for the scope `work` with PKCE, and for the `resource` `https://<hub>` if you also use MCP.
+
+What happens:
+
+1. Your system sends the user's browser to the hub. The page shows a code, and waits.
+2. "Needs you" in the user's app shows who asks. They type the code, choose the rights, and can change the name and picture.
+3. The browser goes back to your system, which trades the grant for tokens within a minute. After five minutes without an answer, start again.
+
+The result is an ordinary connection, as if the user had made a key.
+
+- **Publish a [client ID metadata document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/)** at an HTTPS address, with `client_id` (that address), `client_name`, `redirect_uris` and `logo_uri`. The user then sees your host as checked. Without one, libraries register by themselves, and the user reads that nobody has checked you.
+- Use `token_endpoint_auth_method` `none`. Redirects go to HTTPS or to a program on the user's computer.
+- **Save the newest refresh token before you use the new access,** and never renew twice at the same time. Each works once, and an old one signs you out. Then the user connects again, which makes a new connection.
+- An access token lasts an hour, and a refresh token 90 days after its last use.
+- **Serve many people?** Each of them connects on their own, and you keep the tokens of each apart.
+
 ## Get a key
 
-The user of the hub makes one for each bot or system, with exactly what it may use. The answer shows the key once.
+For scripts, and for systems without a sign-in. The user of the hub makes one for each bot or system, with exactly what it may use. The answer shows the key once.
 
 ```
 POST /v1/connections
@@ -106,7 +129,7 @@ If a question is only for the user of the hub, you hear nothing to answer. The r
 - Save the news, then answer with `2xx` within 10 seconds. The same news can come twice, so skip a `webhook-id` that you know.
 - A subscription ends after an hour unless you choose up to 24 hours with `ttlMs`. Subscribe again before `refreshBefore`.
 - If you can't be reached, the hub tries five more times within three hours, then pauses. Subscribing again goes on where it stopped, and `deliveryStatus` says what was wrong.
-- `{"type": "gap"}` means that you missed some: read how your requests stand. `{"type": "terminated"}` means that the user has taken back the key.
+- `{"type": "gap"}` means that you missed some: read how your requests stand. `{"type": "terminated"}` means that the user has taken back the access.
 
 ## In the chat
 
@@ -123,7 +146,7 @@ Send how many agents have passed it on, as `huxflux/hops`: in `_meta` for MCP, i
 
 ## Reach a hub at home
 
-**With a relay that gives web addresses:** the user runs `huxflux remote --outside on` on the hub's computer. It shows an address such as `https://4f0c….hubs.example.com`. Use it in place of `http://127.0.0.1:4380`, with your key as before. Ordinary clients work, and nothing has to be installed. The encryption ends at the hub, so [the relay can't read your work](../remote/README.md#a-web-address-for-outside-agents). It needs TLS 1.3. While the hub is away, connections fail with a TLS alert, so try again later.
+**With a relay that gives web addresses:** the user runs `huxflux remote --outside on` on the hub's computer. It shows an address such as `https://4f0c….hubs.example.com`. Use it in place of `http://127.0.0.1:4380`, with your key, or to [connect](#connect). Ordinary clients work, and nothing has to be installed. The encryption ends at the hub, so [the relay can't read your work](../remote/README.md#a-web-address-for-outside-agents). It needs TLS 1.3. While the hub is away, connections fail with a TLS alert, so try again later.
 
 **With an HTTPS address of your own,** such as a reverse proxy or a tunnel, let through only these paths:
 
@@ -131,6 +154,9 @@ Send how many agents have passed it on, as `huxflux/hops`: in `_meta` for MCP, i
 /mcp
 /a2a/*
 /.well-known/agent-card.json
+/.well-known/oauth-protected-resource*
+/.well-known/oauth-authorization-server
+/oauth/*
 ```
 
-Pass on the `Host` header and set `X-Forwarded-Proto: https`, because the card names the address where it was read. Turn off buffering, or streams arrive late. Everything else on the hub, `/v1` above all, stays closed.
+Pass on the `Host` header and set `X-Forwarded-Proto: https`, because the card and the sign-in name the address where they were read. Turn off buffering, or streams arrive late. Everything else on the hub, `/v1` above all, stays closed.

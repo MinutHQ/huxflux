@@ -258,7 +258,7 @@ An outside agent needs an address that it can open with an ordinary client. The 
 - **Names are random and stay with the hub.** Certificates are listed publicly, so a chosen name would tell everybody. The name comes from the hub's secret at this relay. So nobody else can get it, the relay saves nothing, and it is never given out again. Choosing another relay makes a new one.
 - **The hub gets its certificate by itself** with ACME and the challenge TLS-ALPN-01. It is part of the TLS connection to port 443, so it passes the relay like everything else. The user chooses the issuer, which is Let's Encrypt if they don't.
 - **It renews after two thirds of a certificate's life.** A hub that was away does it when it is back. Failures wait longer each time, also across restarts, because issuers limit them.
-- **Only what is for outside agents answers there:** `/mcp`, `/a2a/*` and the agent card. All but the card need the key of a connection, checked before anything else is read. Nothing of `/v1` is there.
+- **Only what is for outside agents answers there:** `/mcp`, `/a2a/*`, the agent card and what signing in needs. The first two need the key or a token of a connection, checked before anything else is read. Nothing of `/v1` is there.
 - **Off until the user turns it on,** and off again with another relay.
 - **Strangers get their own limits,** for each hub and each network address, so they can't take the room of apps.
 - **It needs port 443 without anything in front that ends HTTPS.** One port can serve both: the relay passes connections for every other name on to whatever provides HTTPS for its own address.

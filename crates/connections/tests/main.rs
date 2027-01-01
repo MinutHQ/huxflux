@@ -18,6 +18,7 @@ mod mcp;
 mod mcp_events;
 mod mcp_listen;
 mod mcp_tasks;
+mod oauth;
 mod refresh;
 mod remove_callback;
 mod reply;

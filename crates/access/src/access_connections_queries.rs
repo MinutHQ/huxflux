@@ -3,9 +3,12 @@ use huxflux_protocol::BotAuthor;
 use rusqlite::Connection;
 
 use crate::{
+    access_connect_model::is_for,
+    access_connect_store,
     access_connections_model::{OutsideAgent, Rights},
     access_connections_store,
     access_secrets::hash_token,
+    access_visit::Visit,
 };
 
 /// Those that still have a key.
@@ -15,10 +18,21 @@ pub fn connections(connection: &Connection) -> Result<Vec<OutsideAgent>> {
 
 /// The outside agent that a key belongs to. A key of an app or an agent isn't one of these.
 pub fn authenticate_connection(connection: &Connection, token: &str) -> Result<OutsideAgent> {
-    access_connections_store::with_token(connection, &hash_token(token))?.ok_or_else(|| {
-        let text = "This key is wrong or was taken back.";
-        Error::new(ErrorKind::Unauthenticated, "unknown_connection", text)
-    })
+    access_connections_store::with_token(connection, &hash_token(token))?.ok_or_else(unknown)
+}
+
+fn unknown() -> Error {
+    let text = "This key is wrong, has ended or was taken back.";
+    Error::new(ErrorKind::Unauthenticated, "unknown_connection", text)
+}
+
+/// The same for a token that a system got by signing in, which works only at the address that it is for.
+pub fn authenticate_visit(connection: &Connection, visit: &Visit, now_ms: i64) -> Result<OutsideAgent> {
+    let found = access_connect_store::of_token(connection, &hash_token(&visit.token), now_ms)?;
+    match found.filter(|(.., audience)| is_for(audience, &visit.address)) {
+        Some((id, ..)) => access_connections_store::find(connection, id)?.ok_or_else(unknown),
+        None => authenticate_connection(connection, &visit.token),
+    }
 }
 
 /// What it may do now. Read this in the transaction that does it, because the user can change it at any time.

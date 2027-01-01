@@ -1,42 +1,54 @@
 use axum::{
-    http::{
-        HeaderMap, HeaderValue,
-        header::{CACHE_CONTROL, HOST},
-        uri::Authority,
-    },
+    http::{HeaderMap, HeaderValue, header::CACHE_CONTROL},
     response::{IntoResponse, Response},
 };
-use huxflux_access::Rights;
-use huxflux_kernel::Result;
+use huxflux_access::{Rights, SCOPE, origin};
+use huxflux_kernel::{Result, is_protected};
 use rusqlite::Connection;
 use serde_json::{Value, json};
+use url::Url;
 
 use crate::connections_places::Choices;
 
 pub(crate) const VERSION: &str = "1.0";
 
-/// Where the caller reached this hub. A hub doesn't know its own address, because a proxy can be in front.
-fn address(headers: &HeaderMap) -> String {
-    let text = |name: &str| headers.get(name)?.to_str().ok();
-    let host = text(HOST.as_str()).and_then(|host| host.parse::<Authority>().ok());
-    let host = host.map_or_else(|| "localhost".to_owned(), |host| host.to_string());
-    let is_protected = text("x-forwarded-proto") == Some("https");
-    format!("{}://{host}/a2a", if is_protected { "https" } else { "http" })
+/// Either a key, or signing in where nobody else can read along. Both end in the same kind of connection.
+fn ways_in(origin: &str) -> (Value, Value) {
+    let key = json!({ "httpAuthSecurityScheme": {
+        "scheme": "Bearer", "description": "A key that the user of this hub made for you",
+    }});
+    let with_key = json!({ "schemes": { "key": { "list": [] } } });
+    if !Url::parse(origin).is_ok_and(|origin| is_protected(&origin)) {
+        return (json!({ "key": key }), json!([with_key]));
+    }
+    let connect = json!({ "oauth2SecurityScheme": {
+        "description": "The user of this hub allows it in their app",
+        "flows": { "authorizationCode": {
+            "authorizationUrl": format!("{origin}/oauth/authorize"),
+            "tokenUrl": format!("{origin}/oauth/token"),
+            "refreshUrl": format!("{origin}/oauth/token"),
+            "scopes": { SCOPE: "Start chats and work, within what the user allows" },
+            "pkceRequired": true,
+        }},
+        "oauth2MetadataUrl": format!("{origin}/.well-known/oauth-authorization-server"),
+    }});
+    let with_connect = json!({ "schemes": { "connect": { "list": [SCOPE] } } });
+    (json!({ "key": key, "connect": connect }), json!([with_key, with_connect]))
 }
 
 fn card(headers: &HeaderMap, description: &str, skills: &Value) -> Value {
+    let origin = origin(headers);
+    let (schemes, ways) = ways_in(&origin);
     json!({
         "name": "Huxflux",
         "description": description,
         "version": env!("CARGO_PKG_VERSION"),
         "supportedInterfaces": [
-            { "url": address(headers), "protocolBinding": "HTTP+JSON", "protocolVersion": VERSION },
+            { "url": format!("{origin}/a2a"), "protocolBinding": "HTTP+JSON", "protocolVersion": VERSION },
         ],
         "capabilities": { "streaming": true, "pushNotifications": true, "extendedAgentCard": true },
-        "securitySchemes": { "key": { "httpAuthSecurityScheme": {
-            "scheme": "Bearer", "description": "A key that the user of this hub made for you",
-        }}},
-        "securityRequirements": [{ "schemes": { "key": { "list": [] } } }],
+        "securitySchemes": schemes,
+        "securityRequirements": ways,
         "defaultInputModes": ["text/plain", "application/json"],
         "defaultOutputModes": ["text/plain", "application/json"],
         "skills": skills,
@@ -78,21 +90,4 @@ pub(crate) fn own(connection: &Connection, rights: &Rights, headers: &HeaderMap)
         skills.push(skill("project", "Start a project", &with("project", what)));
     }
     Ok(card(headers, &how, &json!(skills)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_address_is_where_the_caller_came_from() {
-        let mut headers = HeaderMap::new();
-        assert_eq!(address(&headers), "http://localhost/a2a");
-        headers.insert(HOST, HeaderValue::from_static("hub.example.com:8443"));
-        assert_eq!(address(&headers), "http://hub.example.com:8443/a2a");
-        headers.insert("x-forwarded-proto", HeaderValue::from_static("https"));
-        assert_eq!(address(&headers), "https://hub.example.com:8443/a2a");
-        headers.insert(HOST, HeaderValue::from_static("a/b?c"));
-        assert_eq!(address(&headers), "https://localhost/a2a");
-    }
 }

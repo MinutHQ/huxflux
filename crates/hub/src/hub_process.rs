@@ -6,7 +6,7 @@ use huxflux_access::Attempts;
 use huxflux_agents::{AgentsListener, UsageService, is_active};
 use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
-use huxflux_connections::{CallbacksService, ConnectionsService, Outbound};
+use huxflux_connections::{CallbacksService, ConnectService, ConnectionsService, Outbound};
 use huxflux_decisions::Deciders;
 use huxflux_exchange::{Exchange, ExchangeService};
 use huxflux_files::{Files, Limits};
@@ -108,6 +108,7 @@ impl Hub {
             live,
             views: Views::default(),
             exchange: Exchange::new(web.clone(), files.clone()).map_err(failed)?,
+            outbound: Outbound::new().map_err(failed)?,
             copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
         };
         Ok(Self {
@@ -222,8 +223,8 @@ impl Hub {
             SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(around) };
         let exchange = ExchangeService(self.parts.exchange.clone());
         let connections = ConnectionsService { store: self.store.clone() };
-        let outbound = Outbound::new().map_err(|error| anyhow::anyhow!("{error}"))?;
-        let callbacks = CallbacksService::new(self.store.clone(), self.files.clone(), outbound);
+        let callbacks = CallbacksService::new(self.store.clone(), self.files.clone(), self.parts.outbound);
+        let connect = ConnectService(self.store.clone());
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
@@ -234,6 +235,7 @@ impl Hub {
             .with(attention)
             .with(connections)
             .with(callbacks)
+            .with(connect)
             .with(exchange)
             .with(notifications)
             .with(usage)

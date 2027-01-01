@@ -154,6 +154,14 @@ So you don't need to know the `kind`. Show `title`, `text` and a button for each
 
 If you don't know the `kind` of an input that is needed, leave out that answer.
 
+### Another system wants to connect
+
+The kind `connect` needs a screen of your own, the one for a new connection. `GET /v1/connect-requests` has the `name` and `picture` that the system suggests, its checked `address` or none, and `ends_at_ms`.
+
+- **Ask for the code** that the page in the user's browser shows. Never fill it in, or show one yourself.
+- **Say clearly if there is no `address`.** Then nobody has checked who it is.
+- **Send the name, picture, rights and `code`** to `answer_at`. `wrong_code` means that the user has another page open, or that somebody else asked.
+
 ## Let a worker use the user's Chrome
 
 The user can let one worker use a tab of its own in the Chrome where they are signed in. [009](../../plans/009-browser-control.md#the-users-browser) has the rules.

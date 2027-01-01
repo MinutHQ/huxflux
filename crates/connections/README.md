@@ -8,7 +8,8 @@ Work that agent systems outside Huxflux ask for, over standard protocols. Such a
 
 | Item | What it does |
 |---|---|
-| `routes` | `/mcp` and `/a2a`, which accept only keys of connections, and the public agent card |
+| `routes` | `/mcp` and `/a2a`, which accept only keys and tokens of connections, the public agent card, and signing in |
+| `ConnectService` | Ends requests to connect that the user didn't answer in time |
 | `ask`, `add_words`, `answer`, `reply`, `stop_request` | What an outside agent can do. `reply` answers or adds, whichever fits. |
 | `add_callback`, `remove_callback` | An address that hears when a request changes, for A2A |
 | `subscribe`, `unsubscribe` | An address that gets events, for MCP |
@@ -57,6 +58,25 @@ Version 2026-07-28, and 2025-11-25, 2025-06-18 and 2025-03-26 for older clients.
 - **What the user and an agent say to each other directly isn't told,** not even that it happened.
 - **Each change of a pull request is told once,** and the result of its checks once for each commit. Running checks again is only news if they end differently.
 
+## Signing in
+
+OAuth 2.1 as [MCP asks for it](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), for MCP and A2A alike. The state is in [access](../access), and here are the addresses and the page.
+
+| Address | What |
+|---|---|
+| `/.well-known/oauth-protected-resource`, `…/mcp`, `…/a2a` | RFC 9728. Every 401 names it. |
+| `/.well-known/oauth-authorization-server` | RFC 8414 |
+| `/oauth/authorize`, `/oauth/wait/{page}` | Start, and the page that waits for the user |
+| `/oauth/token`, `/oauth/revoke` | Tokens |
+| `/oauth/register` | RFC 7591, for clients without a document of their own. MCP is giving it up, but common clients still use it. |
+
+- **Only where nobody can read along:** with HTTPS, or on this computer.
+- **The page can't allow anything.** It doesn't know who looks at it. It shows a code, which the user types into an app.
+- **A client is the address of its document,** whose host is shown to the user as checked. Name and logo are suggestions. One that registered instead has proved nothing, and the user is told so. Nothing is saved for it: its ID contains what it said.
+- **Documents and logos are loaded like callbacks:** never from a private network, without redirects, and two at once.
+- **Wrong requests are answered on the page,** never with a redirect, so the hub can't be used to send people elsewhere. After declining there is only a link.
+- **The whole hub is one resource too.** A token for `https://hub` opens MCP and A2A, one for `https://hub/mcp` only that.
+
 ## Calling an address
 
 A2A and MCP share this.
@@ -86,5 +106,5 @@ Version 1.0 in its HTTP and JSON form, with streams and push notifications. An A
 
 - Files in messages of A2A, its JSON-RPC and gRPC forms, signed cards, and the history of a task.
 - Work that our agents hand to others over A2A.
-- Signing in with OAuth. The user makes a key and gives it to the other system.
+- For signing in: clients with a secret or a key of their own (`private_key_jwt`), tokens bound to a client (DPoP), and more than one scope. The user chooses the rights instead.
 - Outside events that start work here.

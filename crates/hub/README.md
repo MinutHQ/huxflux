@@ -15,7 +15,8 @@ To build an app with it, start with [GUIDE.md](./GUIDE.md).
 | `/v1/clients/pair`, `/v1/machines/pair`, `/v1/health`, `/v1/openapi.json` | Anyone |
 | `/v1/runner` | Machines, with their own token |
 | `/v1/mcp` | Agents, with their own token. For their [tools](../tools/README.md). |
-| `/mcp`, `/a2a`, `/.well-known/agent-card.json` | [Outside agents](../connections), with a key that the user made |
+| `/mcp`, `/a2a`, `/.well-known/agent-card.json` | [Outside agents](../connections), with a key that the user made or after signing in |
+| `/oauth/…`, `/.well-known/oauth-…` | [Signing in](../connections/README.md#signing-in) for them |
 | `/v1/uploads`, `/v1/files` | Paired clients and machines. Each [file](../files) says who may read it. |
 | `/common-artifacts/v1` | [Other systems](../exchange), with a key that the user made, and paired clients |
 | `/view/…` | Whoever has an address that a client asked for. Shows one [artifact](../artifacts) for an hour. |

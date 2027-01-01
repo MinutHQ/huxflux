@@ -11,9 +11,10 @@ use huxflux_protocol::NO_SECRET;
 use crate::{
     sandbox_credentials::Opener,
     sandbox_door::{Answers, Door, Stream},
-    sandbox_process::{PROXY_PORT, TOOLS_PORT, surroundings, trusted_in},
+    sandbox_process::{PROXY_PORT, TOOLS_PORT, trusted_in},
     sandbox_proxy::Proxy,
     sandbox_rules::Rules,
+    sandbox_surroundings::surroundings,
 };
 
 /// Closes when it is dropped.
@@ -58,7 +59,7 @@ impl Exit {
         for name in trusted_in()? {
             environment.insert(name, format!("{seen_at}/certificates.pem"));
         }
-        environment.extend(surroundings(home, Path::new("/tmp"), PROXY_PORT));
+        environment.extend(surroundings(home, (Path::new("/tmp"), &[]), PROXY_PORT));
         let doors = [
             Door::named(&folder.join("proxy"), Arc::new(Proxy { rules, opener: Some(opener), trial: None }))
                 .await?,

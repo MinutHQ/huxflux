@@ -23,6 +23,8 @@ pub struct Places {
     pub locked: Vec<Locked>,
     /// Links in the user's home, and what they lead to. That has to be in one of the others.
     pub links: Vec<(PathBuf, PathBuf)>,
+    /// Variables that lead to its folder for temporary files, besides `TMPDIR`.
+    pub temporary: Vec<String>,
     pub on_mac: OnMac,
 }
 

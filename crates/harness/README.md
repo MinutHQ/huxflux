@@ -61,6 +61,10 @@ With limited access, an agent must not open the conversations of the user or of 
 - With Gemini, logins for the user's own MCP servers that are in a file aren't found.
 - Like on Linux, they are apart for each workspace. Without limits, nothing is.
 
+## Temporary files on a Mac
+
+With limited access, `/tmp` is closed on a Mac, because all programs share it. `TMPDIR` leads to a folder of the agent's own. For a harness that doesn't use it, `needs.temporary` names the variables that it does use. Claude has `CLAUDE_CODE_TMPDIR`, and without it ends with "EPERM: operation not permitted, open '/tmp/claude-501'".
+
 ## A login in the Keychain
 
 On a Mac, limited access closes the Keychain. Huxflux never reads a harness's login, with this one exception that the user approved: **if a harness with limits asks for its own login, the runner gets that entry from the Keychain and gives it to that program, or replaces it when the harness renews it.** It works only for the entries that `keychain` names in the harness's entry. This comes from Huxflux or the user's settings. A plugin can't set it.

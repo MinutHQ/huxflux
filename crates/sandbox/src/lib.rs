@@ -14,6 +14,7 @@ mod sandbox_places;
 mod sandbox_process;
 mod sandbox_proxy;
 mod sandbox_rules;
+mod sandbox_surroundings;
 mod sandbox_tools;
 
 pub use sandbox_back::{Back, Localhost};

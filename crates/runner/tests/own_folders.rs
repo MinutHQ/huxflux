@@ -121,3 +121,12 @@ async fn an_agent_can_not_replace_the_settings_that_it_finds() {
         assert_eq!(fs::read_to_string(home.join("settings.json")).await.unwrap(), "{}\n");
     }
 }
+
+#[tokio::test]
+async fn a_harness_that_does_not_use_tmpdir_has_a_folder_for_temporary_files_too() {
+    let needs = Needs { temporary: vec!["FAKE_TMP".into()], ..Needs::default() };
+    let machine = limited(|setup| harness(setup, &Harness { needs: Some(needs), ..fake("fake", "") })).await;
+    let agent = machine.agent().await;
+    let write = r#"shell mkdir "$FAKE_TMP/a" && echo x > "$FAKE_TMP/a/b" && cat "$TMPDIR/a/b""#;
+    assert_eq!(said(&machine, agent, write).await, "x\n[0]");
+}

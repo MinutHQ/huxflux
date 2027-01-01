@@ -109,6 +109,7 @@ impl Tools {
         places.protect.extend(extra.protect);
         places.instead.extend(extra.instead);
         places.links = extra.links;
+        places.temporary = extra.temporary;
         places.on_mac = extra.on_mac;
         let url = extra.tools.as_ref().and_then(|url| url.parse::<Url>().ok());
         let rules = Rules {
@@ -201,6 +202,7 @@ pub(crate) struct Extra {
     pub(crate) protect: Vec<Protected>,
     pub(crate) instead: Vec<Instead>,
     pub(crate) links: Vec<(PathBuf, PathBuf)>,
+    pub(crate) temporary: Vec<String>,
     pub(crate) on_mac: OnMac,
     pub(crate) sockets: Vec<PathBuf>,
     pub(crate) hosts: Vec<Host>,

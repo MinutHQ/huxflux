@@ -103,6 +103,7 @@
           ]
         }
       },
+      "temporary": ["CLAUDE_CODE_TMPDIR"],
       "hosts": [
         "api.anthropic.com",
         "claude.ai",

@@ -95,6 +95,9 @@ pub struct Needs {
     /// is told.
     #[serde(default)]
     pub closed_login: Option<String>,
+    /// Variables for its folder for temporary files, if it doesn't use `TMPDIR`. `/tmp` is closed on a Mac.
+    #[serde(default)]
+    pub temporary: Vec<String>,
 }
 
 /// Names in one of its folders. One that ends with `/` is a folder. What isn't listed can only be read.

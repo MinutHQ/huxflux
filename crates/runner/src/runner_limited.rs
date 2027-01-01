@@ -49,7 +49,8 @@ impl Tools {
         })?;
         let harness = adapter(&self.setup, harness).await?;
         let hosts = needs.hosts.clone();
-        let mut extra = Extra { hosts, back: true, ..Extra::default() };
+        let temporary = needs.temporary.clone();
+        let mut extra = Extra { hosts, temporary, back: true, ..Extra::default() };
         let mut environment = harness.environment.clone();
         let program = self.let_read_programs(&harness, &mut extra, &mut environment).await?;
         let apart = needs.apart.as_ref().filter(|_| NEEDS_APART && account == Account::First);

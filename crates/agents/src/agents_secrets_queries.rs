@@ -1,5 +1,4 @@
 use huxflux_kernel::{AgentId, Result};
-use huxflux_protocol::Isolation;
 use huxflux_sandboxes::{Kinds, hides_credentials, is_sandbox};
 use rusqlite::Connection;
 use serde::Serialize;
@@ -73,6 +72,6 @@ pub(crate) fn place_of(connection: &Connection, kinds: &Kinds, agent: &AgentReco
     if let Some(can_hide) = hides_credentials(connection, kinds, agent.machine)? {
         return Ok(Place::Sandbox { can_hide });
     }
-    let is_free = reach(connection, agent.id)?.isolation == Isolation::AsYou;
+    let is_free = reach(connection, agent.id)?.is_unlimited();
     Ok(if is_free { Place::Free } else { Place::Restricted })
 }

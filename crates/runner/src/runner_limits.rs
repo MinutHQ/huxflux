@@ -8,7 +8,7 @@ use std::{
 use huxflux_harness::{Harness, Launch, OwnFolder, ToolServer};
 use huxflux_hux::SOCKET;
 use huxflux_kernel::{Error, Result};
-use huxflux_protocol::{Host, Isolation, IsolationWay, Limits};
+use huxflux_protocol::{AccessLevel, AccessWay, Host, Limits, RunsIn};
 use huxflux_sandbox::{
     Instead, Locked, Places, Protected, Ready, Restricted, Rules, ToolsAddress, chosen_folder,
 };
@@ -49,24 +49,31 @@ pub(crate) struct Limited {
 }
 
 impl Tools {
-    /// Which ways to limit agents work here.
-    pub(crate) async fn isolation(&self) -> Vec<IsolationWay> {
-        let own = self.setup.sandbox;
-        let restricted = match &self.setup.restricted {
-            _ if own.is_some() => Some(later(Isolation::Restricted).to_owned()),
+    /// What agents here can be given. Someone outside holds the limits of a sandbox, so both levels work there.
+    pub(crate) async fn access(&self) -> Vec<AccessWay> {
+        let runs_in = self.setup.sandbox.unwrap_or_default();
+        let limited = match &self.setup.restricted {
+            _ if self.setup.sandbox.is_some() => None,
             Some(tool) => tool.check().await.err(),
             None => Some("This machine has no way to restrict programs that Huxflux knows.".to_owned()),
         };
-        let sandbox = |isolation| {
-            let problem = (own != Some(isolation)).then(|| later(isolation).to_owned());
-            IsolationWay { isolation, problem }
-        };
         vec![
-            IsolationWay { isolation: Isolation::AsYou, problem: None },
-            IsolationWay { isolation: Isolation::Restricted, problem: restricted },
-            sandbox(Isolation::LocalSandbox),
-            sandbox(Isolation::CloudSandbox),
+            AccessWay { runs_in, level: AccessLevel::Limited, problem: limited },
+            AccessWay { runs_in, level: AccessLevel::Full, problem: None },
         ]
+    }
+
+    /// Whether nothing has to be added here. An error if this isn't the place that was chosen.
+    fn needs_no_limits(&self, limits: &Limits) -> Result<bool> {
+        // In a sandbox, full access to a machine is less than what was chosen.
+        if limits.is_unlimited() {
+            return Ok(true);
+        }
+        let here = self.setup.sandbox.unwrap_or_default();
+        if limits.runs_in != here {
+            return Err(Error::conflict("limits_unavailable", elsewhere(limits.runs_in)));
+        }
+        Ok(here != RunsIn::Machine)
     }
 
     /// `None` if it has no limits. Never something weaker than what was asked for.
@@ -78,11 +85,8 @@ impl Tools {
         extra: Extra,
     ) -> Result<Option<Ready>> {
         let refused = |why: &str| Error::conflict("limits_unavailable", why);
-        match limits.isolation {
-            Isolation::AsYou => return Ok(None),
-            own if self.setup.sandbox == Some(own) => return Ok(None),
-            Isolation::Restricted if self.setup.sandbox.is_none() => {}
-            other => return Err(refused(later(other))),
+        if self.needs_no_limits(limits)? {
+            return Ok(None);
         }
         let tool = self.setup.restricted.as_ref();
         let tool = tool.ok_or_else(|| refused("This machine can't restrict what an agent reaches."))?;
@@ -174,8 +178,7 @@ impl Tools {
         place: Spot<'_>,
         tools: Option<ToolServer>,
     ) -> Result<Option<Limited>> {
-        let is_held_outside = self.setup.sandbox == Some(limits.isolation);
-        if limits.isolation == Isolation::AsYou || is_held_outside {
+        if self.needs_no_limits(limits)? {
             return Ok(None);
         }
         let needs = harness.needs.as_ref().ok_or_else(|| {
@@ -327,15 +330,18 @@ pub(crate) fn replaced(path: &Path) -> Error {
 /// The user's own can be somewhere that is closed, and so are its settings.
 const ANY_SHELL: &str = "command -v bash >/dev/null && exec bash; exec sh";
 
-fn later(isolation: Isolation) -> &'static str {
-    match isolation {
-        Isolation::LocalSandbox => {
+fn elsewhere(wanted: RunsIn) -> &'static str {
+    match wanted {
+        RunsIn::LocalSandbox => {
             "This machine isn't a sandbox on your computer. Make one, and let the agent work there."
         }
-        Isolation::CloudSandbox => {
+        RunsIn::CloudSandbox => {
             "This machine isn't a sandbox at a cloud service. Make one, and let the agent work there."
         }
-        _ => "Agents in a sandbox have its limits. Choose the kind of sandbox that this machine is.",
+        RunsIn::Machine => {
+            "This machine is a sandbox, which has limits of its own. Choose the sandbox as the place where the agent \
+             runs."
+        }
     }
 }
 

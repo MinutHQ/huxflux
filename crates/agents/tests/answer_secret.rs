@@ -4,7 +4,7 @@ use huxflux_agents::{SecretAnswer, answer_secret, reach, waiting_messages, waiti
 use huxflux_kernel::{AgentId, CredentialId, RequestId};
 use huxflux_policy::{Caller, Scope};
 use huxflux_profiles::{Access, CredentialContent, NewCredential, SentAs, create_credential, set_access};
-use huxflux_protocol::{Ability, Isolation};
+use huxflux_protocol::{Ability, AccessLevel, RunsIn};
 use huxflux_sandboxes::{Abilities, Kinds, NewSandbox, create_sandbox, sandboxes};
 use huxflux_testkit::Hub;
 use huxflux_workspaces::remove_workspace;
@@ -39,8 +39,8 @@ fn hidden(to: &str) -> Value {
     given(&["api.example.com"], &json!("bearer"), to)
 }
 
-async fn as_you(hub: &Hub) {
-    let access = Access { isolation: Isolation::AsYou, profile: None, browser: false };
+async fn full(hub: &Hub) {
+    let access = Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: false };
     hub.write(move |tx| set_access(tx, Caller::User, Scope::Default, Some(access))).await.unwrap();
 }
 
@@ -92,7 +92,7 @@ async fn the_hosts_are_what_the_user_says_and_not_what_the_agent_wants() {
 async fn without_limits_it_is_only_given_if_the_agent_may_read_it() {
     let hub = hub();
     let (agent, _runner) = ready_agent(&hub).await;
-    as_you(&hub).await;
+    full(&hub).await;
     let id = request(&hub, agent, token("api.example.com")).await;
     assert_eq!(answer(&hub, Caller::User, id, hidden("worker")).await, Err("cannot_hide".into()));
     let count = |c: &rusqlite::Connection| {
@@ -117,6 +117,7 @@ async fn in_a_sandbox_it_is_for_all_who_work_there() {
         name: "Box".into(),
         kind: "none".into(),
         image: "image".into(),
+        level: AccessLevel::Limited,
         profile: None,
         minutes: None,
         pause_minutes: None,
@@ -124,7 +125,8 @@ async fn in_a_sandbox_it_is_for_all_who_work_there() {
     let known = kinds.clone();
     hub.write(move |tx| create_sandbox(tx, Caller::User, &known, new)).await.unwrap();
     let machine = hub.read(sandboxes).await[0].machine;
-    let access = Access { isolation: Isolation::LocalSandbox, profile: None, browser: false };
+    let access =
+        Access { runs_in: RunsIn::LocalSandbox, level: AccessLevel::Limited, profile: None, browser: false };
     hub.write(move |tx| set_access(tx, Caller::User, Scope::Default, Some(access))).await.unwrap();
     let agent = create(&hub, Caller::User, machine).await;
     let mut runner = hub.connect(machine).await;

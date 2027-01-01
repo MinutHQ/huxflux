@@ -8,7 +8,7 @@ use huxflux_kernel::{Error, MachineId, ProfileId, Result, SandboxId, Service};
 use huxflux_machines::{Listener, pair_machine, send_command};
 use huxflux_policy::Caller;
 use huxflux_profiles::{ProfileContent, create_profile};
-use huxflux_protocol::{Ability, Isolation, Network, RunnerEvent, START_TURN};
+use huxflux_protocol::{Ability, AccessLevel, Network, RunnerEvent, RunsIn, START_TURN};
 use huxflux_sandboxes::{
     Abilities, Blueprint, Door, Found, Kinds, NewSandbox, Sandbox, SandboxKind, SandboxesService, Saving,
     Surroundings, create_sandbox, sandboxes, set_saving_for_all,
@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 /// A service that does everything for its limits, and forgets files.
 fn cloud() -> Abilities {
     let can = vec![Ability::ChosenHosts, Ability::ChosenPorts, Ability::HiddenCredentials];
-    Abilities { isolation: Isolation::CloudSandbox, can, longest_minutes: Some(600) }
+    Abilities { runs_in: RunsIn::CloudSandbox, can, longest_minutes: Some(600) }
 }
 
 struct Nobody;
@@ -109,7 +109,6 @@ impl Pretend {
         self.0.lock().unwrap().surprise = Some(store);
     }
 
-    /// Its files stay when it stops.
     pub(crate) fn keep_files(&self) {
         self.0.lock().unwrap().abilities.as_mut().unwrap().can.push(Ability::KeptFiles);
     }
@@ -289,6 +288,7 @@ pub(crate) fn new(profile: Option<ProfileId>) -> NewSandbox {
         name: "Box".into(),
         kind: "pretend".into(),
         image: "image".into(),
+        level: AccessLevel::Limited,
         profile,
         minutes: None,
         pause_minutes: Some(10),

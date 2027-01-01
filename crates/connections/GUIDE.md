@@ -25,7 +25,7 @@ POST /v1/connections
   "name": "Support agents",
   "rights": {
     "repositories": ["<id>"], "machines": ["<id>"], "harnesses": ["claude"],
-    "access": { "isolation": "restricted" },
+    "access": { "runs_in": "machine", "level": "limited" },
     "workers": 3, "tokens": 2000000,
     "projects": false, "answers_permissions": false,
     "callbacks": ["https://agents.example.com/huxflux"]
@@ -33,6 +33,7 @@ POST /v1/connections
 }
 ```
 
+- `runs_in` is `machine`, `local_sandbox` or `cloud_sandbox`. `level` is `limited`, or `full` for everything in that place.
 - `PUT /v1/connections/{id}` changes the rights, and `DELETE` takes the key back. Both count at once. A removed key also stops the work.
 - **Serve many customers?** Make one connection for each. A connection sees all of its own work, so a shared key lets your customers' agents see each other's.
 - Keep the key on your server. Never put it into a prompt.

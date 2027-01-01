@@ -32,7 +32,7 @@ pub use known::{
     ContentBlock, Copied, ItemKind, KnownEntry, KnownQuestion, Notice, PermissionChoice, Plan, PlanStep,
     SentMessage, StoredContent, ToolCall, ToolContent, ToolPlace, Words,
 };
-pub use limits::{ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network};
+pub use limits::{AccessLevel, AccessWay, KnownAccess, Limits, MACHINE_ACCESS, Network, RunsIn};
 pub use runner::{
     COMMAND_DONE, COMMAND_FAILED, Hello, HubMessage, PROTOCOL_VERSION, RunnerCommand, RunnerEvent,
     RunnerMessage,

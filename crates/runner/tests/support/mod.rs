@@ -14,7 +14,7 @@ use huxflux_harness::{Harness, Harnesses, Questions, ToolsAs};
 use huxflux_kernel::{AgentId, EntryId, MachineId, RepositoryId, Result, Supervisor};
 use huxflux_policy::{Attempted, Caller, Scope};
 use huxflux_profiles::{Access, set_access};
-use huxflux_protocol::Isolation;
+use huxflux_protocol::{AccessLevel, RunsIn};
 use huxflux_runner::{Channel, Ended, FileServer, Runner, Setup, Timing};
 use huxflux_tasks::TasksListener;
 use huxflux_testkit::{
@@ -114,7 +114,7 @@ impl Machine {
         let hub = huxflux_testkit::hub_with_files(&migrations, |files| {
             UsageListener(TasksListener(AgentsListener::new(files.clone())))
         });
-        limit(&hub, Isolation::AsYou).await;
+        limit(&hub, FULL).await;
         let (id, token) = hub.pair_with_token().await;
         let files = TempDir::new().unwrap();
         let mut setup = setup(files.path(), quirks);
@@ -233,9 +233,15 @@ impl Machine {
     }
 }
 
-/// How all agents are limited, unless a test says something else about one.
-pub(crate) async fn limit(hub: &Hub, isolation: Isolation) {
-    let access = Some(Access { isolation, profile: None, browser: false });
+pub(crate) type Choice = (RunsIn, AccessLevel);
+pub(crate) const FULL: Choice = (RunsIn::Machine, AccessLevel::Full);
+pub(crate) const LIMITED: Choice = (RunsIn::Machine, AccessLevel::Limited);
+pub(crate) const LOCAL: Choice = (RunsIn::LocalSandbox, AccessLevel::Limited);
+pub(crate) const CLOUD: Choice = (RunsIn::CloudSandbox, AccessLevel::Limited);
+
+/// What all agents can access, unless a test says something else about one.
+pub(crate) async fn limit(hub: &Hub, (runs_in, level): Choice) {
+    let access = Some(Access { runs_in, level, profile: None, browser: false });
     hub.write(move |tx| set_access(tx, Caller::User, Scope::Default, access)).await.unwrap();
 }
 

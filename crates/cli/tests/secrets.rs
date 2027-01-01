@@ -21,10 +21,10 @@ async fn files_with(home: &Path, text: &str) -> String {
 
 async fn limit(client: &Client) {
     client.post("/v1/access", &json!({ "scope": "default", "access": null })).await;
-    let known = |machines: &Value| machines[0]["isolation"].as_array().is_some_and(|ways| !ways.is_empty());
+    let known = |machines: &Value| machines[0]["access"].as_array().is_some_and(|ways| !ways.is_empty());
     let machines = until(client, "/v1/machines", known).await;
-    let ways = machines[0]["isolation"].as_array().unwrap();
-    let way = ways.iter().find(|way| way["isolation"] == "restricted").unwrap();
+    let ways = machines[0]["access"].as_array().unwrap();
+    let way = ways.iter().find(|way| way["level"] == "limited").unwrap();
     assert_eq!(way["problem"], json!(null), "the limits can't be tested here, which is not a pass");
 }
 

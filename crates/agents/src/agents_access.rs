@@ -1,8 +1,10 @@
 use huxflux_kernel::{AgentId, CredentialId, Error, MachineId, Result};
 use huxflux_policy::{Scope, Subject};
-use huxflux_profiles::{AccessInfo, access_in, credential_header, limits_of, limits_on};
+use huxflux_profiles::{
+    AccessInfo, access_in, check_reach, chosen_limits, credential_header, limits_of, limits_on,
+};
 use huxflux_protocol::{CredentialHeader, Limits};
-use huxflux_sandboxes::is_sandbox;
+use huxflux_sandboxes::{is_sandbox, reach_on};
 use huxflux_tools::role;
 use rusqlite::Connection;
 
@@ -24,6 +26,18 @@ pub fn reach(connection: &Connection, agent: AgentId) -> Result<Limits> {
 pub fn access(connection: &Connection, agent: AgentId) -> Result<AccessInfo> {
     agents_store::agent(connection, agent)?.ok_or_else(agent_not_found)?;
     access_in(connection, Scope::Agent(agent), Some(subject(connection, agent)?))
+}
+
+/// Two agents with the same choice can still reach different things, because they work in different sandboxes or on
+/// different machines. So their places are compared too.
+pub(crate) fn check_within(connection: &Connection, leader: Subject, worker: Subject) -> Result<()> {
+    let place = |of: Subject| {
+        let machine = agents_store::agent(connection, of.agent)?.ok_or_else(agent_not_found)?.machine;
+        let reach = reach_on(connection, machine, chosen_limits(connection, of)?)?;
+        Ok::<_, Error>((machine, reach))
+    };
+    let ((from, has), (to, gets)) = (place(leader)?, place(worker)?);
+    check_reach(&gets, &has, from == to)
 }
 
 /// A machine gets a credential only while one of its agents may use it.

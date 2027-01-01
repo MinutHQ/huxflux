@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 use huxflux_harness::Harnesses;
-use huxflux_protocol::Isolation;
+use huxflux_protocol::RunsIn;
 use huxflux_sandbox::Tool;
 use huxflux_watcher::Watcher;
 use reqwest::Client;
@@ -17,7 +17,7 @@ pub struct Setup {
     /// Folders that no agent with limits may see or get, because Huxflux keeps its data there.
     pub private: Vec<PathBuf>,
     /// The kind of sandbox that it runs in, whose limits are held from outside. So it adds none.
-    pub sandbox: Option<Isolation>,
+    pub sandbox: Option<RunsIn>,
     /// Has a folder for the login of each harness, which all sandboxes share.
     pub logins: Option<PathBuf>,
     /// What limits agents on this machine.

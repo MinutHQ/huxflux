@@ -18,7 +18,7 @@ async fn a_key_opens_what_is_for_outside_agents_and_nothing_else() {
     let home = hub().await;
     let (machine, _) = home.client.pair_machine("laptop").await;
     let rights = json!({
-        "repositories": [], "machines": [machine], "harnesses": ["claude"], "access": { "isolation": "as_you" }, "workers": 1, "tokens": 1000,
+        "repositories": [], "machines": [machine], "harnesses": ["claude"], "access": { "runs_in": "machine", "level": "full" }, "workers": 1, "tokens": 1000,
     });
     let new = json!({ "name": "planner", "rights": rights });
     let made = home.client.post("/v1/connections", &new).await;

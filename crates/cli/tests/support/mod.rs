@@ -89,7 +89,12 @@ impl Computer {
         timeout(SOON, answers).await.expect("the hub should answer");
         let client = Client::new(&url, Some(tokio::fs::read_to_string(token).await.unwrap()));
         // Most tests look at what an agent does to this computer.
-        client.post("/v1/access", &json!({ "scope": "default", "access": { "isolation": "as_you" } })).await;
+        client
+            .post(
+                "/v1/access",
+                &json!({ "scope": "default", "access": { "runs_in": "machine", "level": "full" } }),
+            )
+            .await;
         client
     }
 }

@@ -43,13 +43,13 @@ async fn limited_with(quirks: &str, script: &str, service: Option<&Service>) -> 
         let credential = client.post("/v1/credentials", &new).await["id"].clone();
         let new = json!({ "name": "With service", "credentials": [credential] });
         let profile = client.post("/v1/profiles", &new).await["id"].clone();
-        access = json!({ "isolation": "restricted", "profile": profile });
+        access = json!({ "runs_in": "machine", "level": "limited", "profile": profile });
     }
     client.post("/v1/access", &json!({ "scope": "default", "access": access })).await;
-    let known = |machines: &Value| machines[0]["isolation"].as_array().is_some_and(|ways| !ways.is_empty());
+    let known = |machines: &Value| machines[0]["access"].as_array().is_some_and(|ways| !ways.is_empty());
     let machines = until(&client, "/v1/machines", known).await;
-    let ways = machines[0]["isolation"].as_array().unwrap();
-    let way = ways.iter().find(|way| way["isolation"] == "restricted").unwrap();
+    let ways = machines[0]["access"].as_array().unwrap();
+    let way = ways.iter().find(|way| way["level"] == "limited").unwrap();
     assert_eq!(way["problem"], json!(null), "the limits can't be tested here, which is not a pass");
 
     let new = json!({ "name": "worker", "harness": "fake", "machine": machine });
@@ -63,7 +63,7 @@ async fn limited_with(quirks: &str, script: &str, service: Option<&Service>) -> 
     };
     until(&client, &format!("{path}/transcript"), done).await;
     let (_, about) = client.get(&format!("{path}/access")).await;
-    assert_eq!(about["applies"]["isolation"], "restricted");
+    assert_eq!(about["applies"]["level"], "limited");
     let said = transcript(&client, &agent).await.into_iter().skip(1).map(|(_, text)| text + "\n").collect();
     (said, Started { computer, client, _runner: runner })
 }

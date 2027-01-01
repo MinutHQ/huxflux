@@ -3,7 +3,7 @@
 use std::{sync::Arc, time::Duration};
 
 use huxflux_kernel::{Error, MachineId, Result, SandboxId, Token};
-use huxflux_protocol::{Ability, CredentialHeader, Host, Isolation, Limits, UsedCredential};
+use huxflux_protocol::{Ability, CredentialHeader, Host, Limits, RunsIn, UsedCredential};
 use huxflux_store::Tx;
 use rusqlite::Connection;
 use tokio::{sync::watch, time::timeout};
@@ -61,7 +61,7 @@ pub struct Found {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Abilities {
     /// `CloudSandbox` for one that isn't on the user's computer, and so costs money while it runs.
-    pub isolation: Isolation,
+    pub runs_in: RunsIn,
     pub can: Vec<Ability>,
     /// The most that the service lets one run.
     pub longest_minutes: Option<u32>,
@@ -70,7 +70,7 @@ pub struct Abilities {
 impl Abilities {
     /// For a kind on the hub's own computer, whose limits the hub holds.
     pub fn local() -> Self {
-        Self { isolation: Isolation::LocalSandbox, can: Ability::ALL.to_vec(), longest_minutes: None }
+        Self { runs_in: RunsIn::LocalSandbox, can: Ability::ALL.to_vec(), longest_minutes: None }
     }
 
     pub(crate) fn can(&self, ability: Ability) -> bool {
@@ -78,7 +78,7 @@ impl Abilities {
     }
 
     pub(crate) fn is_away(&self) -> bool {
-        self.isolation == Isolation::CloudSandbox
+        self.runs_in == RunsIn::CloudSandbox
     }
 }
 

@@ -4,8 +4,8 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use huxflux_kernel::{AgentId, Result};
 use huxflux_protocol::{
-    CLOSE_STREAM, CONNECT_SERVER, ConnectServer, FIND_SERVER, FindServer, FoundServer, Isolation,
-    READ_STREAM, ServerStream, StreamPart, WRITE_STREAM, WriteStream,
+    CLOSE_STREAM, CONNECT_SERVER, ConnectServer, FIND_SERVER, FindServer, FoundServer, READ_STREAM,
+    ServerStream, StreamPart, WRITE_STREAM, WriteStream,
 };
 use huxflux_testkit::Port;
 use tokio::time::{Duration, sleep, timeout};
@@ -13,7 +13,7 @@ use tokio::time::{Duration, sleep, timeout};
 use crate::{
     limits::said,
     processes::{Place, in_background, server},
-    support::SOON,
+    support::{FULL, LIMITED, SOON},
 };
 
 /// Everybody serves a file with their own word.
@@ -61,7 +61,7 @@ async fn until_word(place: &Place, wanted: &ConnectServer) -> String {
 
 #[tokio::test]
 async fn each_agent_with_limits_has_its_own_server_at_the_same_port() {
-    let place = Place::new(Isolation::Restricted, |_| {}).await;
+    let place = Place::new(LIMITED, |_| {}).await;
     let (one, two) = (place.machine.agent().await, place.machine.agent().await);
     let first = serve(&place, one, "one", &server(3000), 3000).await;
     let mark = said(&place.machine, one, "shell printenv HUXFLUX_STARTED_BY").await;
@@ -85,7 +85,7 @@ async fn each_agent_with_limits_has_its_own_server_at_the_same_port() {
 
 #[tokio::test]
 async fn without_limits_a_port_is_followed_only_to_the_same_agent() {
-    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let place = Place::new(FULL, |_| {}).await;
     let (one, two) = (place.machine.agent().await, place.machine.agent().await);
     let held = Port::hold();
     let port = held.address.port();
@@ -112,7 +112,7 @@ async fn without_limits_a_port_is_followed_only_to_the_same_agent() {
 
 #[tokio::test]
 async fn a_program_that_nobody_here_started_is_never_reached() {
-    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let place = Place::new(FULL, |_| {}).await;
     let agent = place.machine.agent().await;
     said(&place.machine, agent, "shell true").await;
     // Such as another service of the user.
@@ -131,7 +131,7 @@ async fn a_program_that_nobody_here_started_is_never_reached() {
 
 #[tokio::test]
 async fn streams_end_with_the_connection_of_the_machine() {
-    let mut place = Place::new(Isolation::AsYou, |_| {}).await;
+    let mut place = Place::new(FULL, |_| {}).await;
     let agent = place.machine.agent().await;
     let held = Port::hold();
     let port = held.address.port();

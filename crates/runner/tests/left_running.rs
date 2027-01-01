@@ -5,21 +5,21 @@ use std::time::Duration;
 
 use huxflux_agents::{Activity, Delivery};
 use huxflux_kernel::AgentId;
-use huxflux_protocol::{Isolation, RunningProcess};
+use huxflux_protocol::RunningProcess;
 use huxflux_testkit::Port;
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::{
     limits::said,
     processes::{Place, runs, server},
-    support::SOON,
+    support::{Choice, FULL, LIMITED, SOON},
 };
 
 /// Several times as long as it may be idle.
 const LONG: Duration = Duration::from_secs(2);
 
-async fn place(isolation: Isolation) -> Place {
-    Place::new(isolation, |setup| setup.idle = Duration::from_millis(300)).await
+async fn place(choice: Choice) -> Place {
+    Place::new(choice, |setup| setup.idle = Duration::from_millis(300)).await
 }
 
 /// Two numbers that this computer knows of something that the agent runs now: that itself, and the agent's program.
@@ -59,8 +59,8 @@ async fn until_ended(program: &str) {
     assert!(timeout(SOON, waiting).await.is_ok(), "nothing holds {program} any more");
 }
 
-async fn stays_until_it_is_done(isolation: Isolation) {
-    let place = place(isolation).await;
+async fn stays_until_it_is_done(choice: Choice) {
+    let place = place(choice).await;
     let agent = place.machine.agent().await;
     let began = Instant::now();
     // It listens on nothing.
@@ -74,17 +74,17 @@ async fn stays_until_it_is_done(isolation: Isolation) {
 
 #[tokio::test]
 async fn an_idle_agent_stays_until_its_work_is_done() {
-    stays_until_it_is_done(Isolation::AsYou).await;
+    stays_until_it_is_done(FULL).await;
 }
 
 #[tokio::test]
 async fn an_idle_agent_with_limits_stays_until_its_work_is_done() {
-    stays_until_it_is_done(Isolation::Restricted).await;
+    stays_until_it_is_done(LIMITED).await;
 }
 
 /// The agent talks with the first one, and never asks how the second one ended.
-async fn helpers_and_zombies_hold_nothing(isolation: Isolation) {
-    let place = place(isolation).await;
+async fn helpers_and_zombies_hold_nothing(choice: Choice) {
+    let place = place(choice).await;
     let (agent, other) = (place.machine.agent().await, place.machine.agent().await);
     let (of_other, program_of_other) = left(&place, other, "leave exec sleep 60", "sleep 60").await;
     let (work, program) = left(&place, agent, "helper cat\nleave sleep 3.75", "sleep 3.75").await;
@@ -98,17 +98,17 @@ async fn helpers_and_zombies_hold_nothing(isolation: Isolation) {
 
 #[tokio::test]
 async fn helpers_and_zombies_do_not_hold_an_idle_agent() {
-    helpers_and_zombies_hold_nothing(Isolation::AsYou).await;
+    helpers_and_zombies_hold_nothing(FULL).await;
 }
 
 #[tokio::test]
 async fn helpers_and_zombies_do_not_hold_an_idle_agent_with_limits() {
-    helpers_and_zombies_hold_nothing(Isolation::Restricted).await;
+    helpers_and_zombies_hold_nothing(LIMITED).await;
 }
 
 #[tokio::test]
 async fn the_idle_time_begins_when_nothing_runs_any_more() {
-    let place = Place::new(Isolation::AsYou, |setup| setup.idle = Duration::from_secs(3)).await;
+    let place = Place::new(FULL, |setup| setup.idle = Duration::from_secs(3)).await;
     let agent = place.machine.agent().await;
     let held = Port::hold();
     let port = held.address.port();
@@ -125,7 +125,7 @@ async fn the_idle_time_begins_when_nothing_runs_any_more() {
 
 #[tokio::test]
 async fn what_runs_long_for_an_idle_agent_gets_a_notice_and_goes_on() {
-    let place = Place::new(Isolation::AsYou, |setup| setup.notice = Duration::from_secs(1)).await;
+    let place = Place::new(FULL, |setup| setup.notice = Duration::from_secs(1)).await;
     let agent = place.machine.agent().await;
     place.machine.say(agent, "leave exec sleep 3000\nwait").await;
     let found = place.until(agent, |found| found.len() == 1).await;

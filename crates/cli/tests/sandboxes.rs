@@ -67,7 +67,8 @@ impl Boxed {
         for _ in 0..count {
             boxed.add().await;
         }
-        let access = json!({ "scope": "default", "access": { "isolation": "local_sandbox" } });
+        let access =
+            json!({ "scope": "default", "access": { "runs_in": "local_sandbox", "level": "limited" } });
         boxed.client.post("/v1/access", &access).await;
         boxed
     }
@@ -96,7 +97,7 @@ impl Boxed {
         client.post(&format!("/v1/sandboxes/{id}/start"), &json!({})).await;
         let ready = |all: &Value| {
             let one = all.as_array().unwrap().iter().find(|one| one["id"] == machine.as_str()).unwrap();
-            let ways = one["isolation"].as_array();
+            let ways = one["access"].as_array();
             one["connected"] == true && ways.is_some_and(|ways| !ways.is_empty())
         };
         until(client, "/v1/machines", ready).await;
@@ -189,10 +190,13 @@ async fn the_proxy_outside_is_the_only_way_and_refuses_what_is_not_allowed() {
 async fn fewer_limits_are_never_given_instead_and_nothing_is_left() {
     let sandbox = Boxed::new(1).await;
     let machines = sandbox.client.get("/v1/machines").await.1;
-    let ways = machines[0]["isolation"].as_array().unwrap();
-    let problem = |name: &str| ways.iter().find(|way| way["isolation"] == name).unwrap()["problem"].clone();
-    assert_eq!(problem("local_sandbox"), json!(null));
-    assert!(problem("restricted").is_string());
+    let ways = machines[0]["access"].as_array().unwrap();
+    let known: Vec<_> = ways.iter().map(|way| (&way["runs_in"], &way["level"], &way["problem"])).collect();
+    let sandbox_kind = json!("local_sandbox");
+    assert_eq!(
+        known,
+        [(&sandbox_kind, &json!("limited"), &json!(null)), (&sandbox_kind, &json!("full"), &json!(null))]
+    );
     let mode = "{{.HostConfig.NetworkMode}} {{.HostConfig.Privileged}}";
     assert_eq!(sandbox.inspect(mode).await, "none false");
 

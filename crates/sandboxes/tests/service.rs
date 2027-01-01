@@ -7,7 +7,7 @@ use huxflux_profiles::{
     CredentialContent, GivenTo, NewCredential, ProfileContent, SentAs, create_credential, give_credential,
     remove_profile, update_profile,
 };
-use huxflux_protocol::{Isolation, Network};
+use huxflux_protocol::{Network, RunsIn};
 use huxflux_sandboxes::run_sandbox;
 use huxflux_store::Tx;
 
@@ -20,7 +20,7 @@ async fn its_runner_gets_a_token_that_only_the_sandbox_knows() {
     world.create(None).await;
     let machine = world.until(|all| all[0].is_running).await[0].machine;
     let blueprint = world.kind.last();
-    assert_eq!(blueprint.limits.isolation, Isolation::LocalSandbox);
+    assert_eq!(blueprint.limits.runs_in, RunsIn::LocalSandbox);
     let token = blueprint.token.unwrap();
     let known = world.hub.read(move |connection| authenticate(connection, token.reveal())).await;
     assert_eq!(known.id, machine);

@@ -1,5 +1,5 @@
 use huxflux_kernel::{Error, MachineId, ProfileId, Result, SandboxId, check_name};
-use huxflux_protocol::Isolation;
+use huxflux_protocol::{AccessLevel, RunsIn};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -19,7 +19,11 @@ pub struct Sandbox {
     pub name: String,
     pub kind: String,
     pub image: String,
-    /// What can be reached from inside. Without one, the built-in profile.
+    /// On this computer, or at a cloud service.
+    pub runs_in: RunsIn,
+    /// What all who work in it can access at most. Full is the whole internet, and nothing in the user's own network.
+    pub level: AccessLevel,
+    /// What limited allows. Without one, the built-in profile.
     pub profile: Option<ProfileId>,
     /// Whether the user wants it to run.
     pub is_wanted: bool,
@@ -98,6 +102,10 @@ pub struct NewSandbox {
     pub kind: String,
     /// What it starts from. Needs the coding agents and tools that are to be used in it.
     pub image: String,
+    /// What all who work in it can access at most. Full is the whole internet, and nothing in the user's own network.
+    #[serde(default)]
+    pub level: AccessLevel,
+    /// What limited allows. Without one, the built-in profile.
     #[serde(default)]
     pub profile: Option<ProfileId>,
     /// The most minutes that it runs. One that costs money always has an end, by default after four hours.
@@ -120,8 +128,8 @@ pub struct KindInfo {
     pub title: String,
     /// Why it doesn't work here, and what to do.
     pub problem: Option<String>,
-    /// Which agents can work in it: those with this way to limit them. At a cloud service, it costs money while it runs.
-    pub isolation: Isolation,
+    /// On this computer, or at a cloud service, where it costs money while it runs.
+    pub runs_in: RunsIn,
     /// What it can't do, for people. Show it before one is made.
     pub cannot: Vec<String>,
     pub longest_minutes: Option<u32>,
@@ -204,6 +212,8 @@ mod tests {
             name: "a".into(),
             kind: "b".into(),
             image: "c".into(),
+            runs_in: RunsIn::LocalSandbox,
+            level: AccessLevel::Limited,
             profile: None,
             is_wanted: true,
             is_running: true,
@@ -266,6 +276,7 @@ mod tests {
                 name: "a".into(),
                 kind: "b".into(),
                 image: image.into(),
+                level: AccessLevel::Limited,
                 profile: None,
                 minutes: None,
                 pause_minutes: None,

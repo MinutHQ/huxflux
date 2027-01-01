@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{LiveAnswer, LiveQuestion};
 
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// The runner carried out a command. It must remember the command until the hub acknowledges this event.
 pub const COMMAND_DONE: &str = "command.done";

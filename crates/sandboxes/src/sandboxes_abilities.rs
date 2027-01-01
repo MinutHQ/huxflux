@@ -51,8 +51,8 @@ impl Abilities {
         };
         if !self.can(Ability::ChosenHosts) && limits.network != Network::Everything {
             return refused(
-                "can't close the network, so agents there could reach everything. Choose a profile that allows \
-                 that, or another kind of sandbox.",
+                "can't close the network, so agents there could reach everything. Choose full access, or another \
+                 kind of sandbox.",
             );
         }
         if let Some(host) = hosts.iter().find(|host| !self.can(Ability::ChosenPorts) && host.port().is_some())
@@ -79,7 +79,7 @@ impl Abilities {
         let is_chosen = self.can(Ability::ChosenHosts);
         let network = if is_chosen { Network::Hosts(used.hosts.clone()) } else { Network::Everything };
         let credentials = vec![used.clone()];
-        self.check(title, &Limits { isolation: self.isolation, network, credentials, ..Limits::default() })
+        self.check(title, &Limits { runs_in: self.runs_in, network, credentials, ..Limits::default() })
     }
 
     pub(crate) fn missing(&self) -> Vec<String> {
@@ -100,7 +100,7 @@ impl Abilities {
 
 #[cfg(test)]
 mod tests {
-    use huxflux_protocol::Isolation;
+    use huxflux_protocol::RunsIn;
 
     use super::*;
 
@@ -118,7 +118,7 @@ mod tests {
 
     fn cloud(missing: Ability) -> Abilities {
         let can = Ability::ALL.into_iter().filter(|ability| *ability != missing).collect();
-        Abilities { isolation: Isolation::CloudSandbox, longest_minutes: Some(100), can }
+        Abilities { runs_in: RunsIn::CloudSandbox, longest_minutes: Some(100), can }
     }
 
     #[test]

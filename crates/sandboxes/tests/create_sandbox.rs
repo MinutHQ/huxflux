@@ -1,6 +1,6 @@
 use huxflux_kernel::{AgentId, ProfileId};
 use huxflux_policy::{Caller, Subject};
-use huxflux_protocol::{Isolation, Limits, Network};
+use huxflux_protocol::{Limits, Network, RunsIn};
 use huxflux_sandboxes::{NewSandbox, check_fits, create_sandbox, is_sandbox};
 
 use crate::support::{World, new};
@@ -32,13 +32,13 @@ async fn an_agent_that_may_reach_less_can_not_work_there() {
     let profile = world.profile(Network::Hosts(vec!["a.dev".parse().unwrap()])).await;
     world.create(Some(profile)).await;
     let machine = world.all().await[0].machine;
-    let limits = |isolation, network| Limits { isolation, network, ..Limits::default() };
+    let limits = |runs_in, network| Limits { runs_in, network, ..Limits::default() };
     for (agent, fits) in [
-        (Limits::as_you(), true),
-        (limits(Isolation::LocalSandbox, Network::Everything), true),
-        (limits(Isolation::LocalSandbox, Network::Hosts(vec!["a.dev".parse().unwrap()])), true),
-        (limits(Isolation::LocalSandbox, Network::Hosts(vec!["b.dev".parse().unwrap()])), false),
-        (limits(Isolation::LocalSandbox, Network::Nothing), false),
+        (Limits::full(RunsIn::Machine), true),
+        (limits(RunsIn::LocalSandbox, Network::Everything), true),
+        (limits(RunsIn::LocalSandbox, Network::Hosts(vec!["a.dev".parse().unwrap()])), true),
+        (limits(RunsIn::LocalSandbox, Network::Hosts(vec!["b.dev".parse().unwrap()])), false),
+        (limits(RunsIn::LocalSandbox, Network::Nothing), false),
     ] {
         let checked = {
             let agent = agent.clone();

@@ -9,7 +9,7 @@ use std::{
 };
 
 use huxflux_kernel::{Result, SandboxId};
-use huxflux_protocol::{Ability, Isolation};
+use huxflux_protocol::{Ability, RunsIn};
 use huxflux_pulls::{
     Answer, Blocker, Changes, CodeHost, Description, Details, FoundRepository, HostCapability, HostError,
     HostErrorKind, MergeMethod, MergeOrder, MergeState, Merging, PullState, Request, Summary,
@@ -223,7 +223,7 @@ impl SandboxKind for ExampleSandboxes {
 
     fn abilities(&self) -> Abilities {
         Abilities {
-            isolation: Isolation::LocalSandbox,
+            runs_in: RunsIn::LocalSandbox,
             can: Ability::ALL.to_vec(),
             longest_minutes: Some(24 * 60),
         }

@@ -3,6 +3,7 @@
 #![expect(clippy::panic, clippy::unwrap_used, reason = "a failed test should stop here")]
 
 mod access;
+mod access_of_workers;
 mod answer_approval;
 mod answer_limit;
 mod answer_question;

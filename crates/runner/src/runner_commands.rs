@@ -7,10 +7,10 @@ use anyhow::Context;
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
     ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, FORGET_CREDENTIAL, Failure, FetchFile,
-    ForgetCredential, GiveAnswer, HARNESSES, ISOLATION, KnownHarness, KnownHarnesses, KnownIsolation, MERGE,
-    PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES, RUN_SETUP,
-    RemoveWorkspace, RestoreFiles, RunnerCommand, SEND_INPUT, SET_HARNESSES, START_TURN, STOP_TURN,
-    SendInput, SetHarnesses, StopTurn,
+    ForgetCredential, GiveAnswer, HARNESSES, KnownAccess, KnownHarness, KnownHarnesses, MACHINE_ACCESS,
+    MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES,
+    RUN_SETUP, RemoveWorkspace, RestoreFiles, RunnerCommand, SEND_INPUT, SET_HARNESSES, START_TURN,
+    STOP_TURN, SendInput, SetHarnesses, StopTurn,
 };
 use huxflux_vcs::Systems;
 use serde::{Serialize, de::DeserializeOwned};
@@ -155,8 +155,8 @@ impl Runner {
         }
         let data = serde_json::to_value(KnownHarnesses { harnesses })?;
         self.tools.buffer.add(Write::Event { kind: HARNESSES, data }).await?;
-        let data = serde_json::to_value(KnownIsolation { ways: self.tools.isolation().await })?;
-        self.tools.buffer.add(Write::Event { kind: ISOLATION, data }).await
+        let data = serde_json::to_value(KnownAccess { ways: self.tools.access().await })?;
+        self.tools.buffer.add(Write::Event { kind: MACHINE_ACCESS, data }).await
     }
 
     /// Starts the work and returns. The hub repeats commands until it has the result, so known ones are ignored.

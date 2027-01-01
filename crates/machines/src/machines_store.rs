@@ -1,5 +1,5 @@
 use huxflux_kernel::{CommandId, MachineId, Result, SpoolId};
-use huxflux_protocol::{IsolationWay, KnownHarness, RunnerCommand};
+use huxflux_protocol::{AccessWay, KnownHarness, RunnerCommand};
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
@@ -25,7 +25,7 @@ fn machine(row: &Row<'_>) -> rusqlite::Result<Machine> {
         last_seen_at_ms: row.get("last_seen_at_ms")?,
         version: row.get("version")?,
         harnesses: serde_json::from_str(&row.get::<_, String>("harnesses")?).map_err(broken)?,
-        isolation: serde_json::from_str(&row.get::<_, String>("isolation")?).map_err(broken)?,
+        access: serde_json::from_str(&row.get::<_, String>("access")?).map_err(broken)?,
     })
 }
 
@@ -116,8 +116,8 @@ pub(crate) fn save_offered(connection: &Connection, id: MachineId, harnesses: &s
     Ok(connection.execute(sql, params![id.to_string(), harnesses])? > 0)
 }
 
-pub(crate) fn save_isolation(connection: &Connection, id: MachineId, ways: &[IsolationWay]) -> Result<bool> {
-    let sql = "UPDATE machines SET isolation = ?2 WHERE id = ?1 AND isolation <> ?2";
+pub(crate) fn save_access(connection: &Connection, id: MachineId, ways: &[AccessWay]) -> Result<bool> {
+    let sql = "UPDATE machines SET access = ?2 WHERE id = ?1 AND access <> ?2";
     Ok(connection.execute(sql, params![id.to_string(), serde_json::to_string(ways)?])? > 0)
 }
 

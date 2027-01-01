@@ -1,6 +1,6 @@
 use huxflux_kernel::{Error, MachineId, Result, SandboxId};
-use huxflux_profiles::{credential_header, given_on, limits_of_sandbox, may_work_in};
-use huxflux_protocol::{Ability, Limits, UsedCredential};
+use huxflux_profiles::{Access, credential_header, given_on, limits_of_sandbox, may_work_in, with_given_on};
+use huxflux_protocol::{Ability, Limits, RunsIn, UsedCredential};
 use huxflux_store::{NewEvent, Tx};
 use rusqlite::Connection;
 
@@ -54,15 +54,41 @@ pub fn check_credential(
 /// A sandbox has the same limits for all who work in it, so an agent that may reach less can't work there.
 pub fn check_fits(connection: &Connection, machine: MachineId, agent: &Limits) -> Result<()> {
     let Some(sandbox) = sandboxes_store::on_machine(connection, machine)? else { return Ok(()) };
-    // Its machine has said already which kind of sandbox it is.
-    if may_work_in(agent, &limits_of_sandbox(connection, sandbox.profile, agent.isolation)?) {
+    // A sandbox is less than what it may have, so that is no mistake.
+    if agent.is_unlimited() {
+        return Ok(());
+    }
+    // Asked of this hub, because what runs in there could say anything.
+    if agent.runs_in != sandbox.runs_in {
+        let text = match sandbox.runs_in {
+            RunsIn::CloudSandbox => "This machine is a sandbox at a cloud service. Choose that as the place.",
+            _ => "This machine is a sandbox on your computer. Choose that as the place.",
+        };
+        return Err(Error::conflict("limits_unavailable", text));
+    }
+    if may_work_in(agent, &limits_of_sandbox(connection, access_of(&sandbox))?) {
         return Ok(());
     }
     Err(Error::conflict(
         "sandbox_reaches_more",
-        "This sandbox can reach more than the agent may. Give the agent the same profile with a sandbox as its limit, or \
-         choose another sandbox.",
+        "This sandbox can reach more than the agent may. Give the agent full access in its sandbox or the same profile, \
+         or choose another sandbox.",
     ))
+}
+
+/// What an agent with these limits reaches on this machine. In a sandbox, that is what the sandbox can,
+/// whatever the agent was given.
+pub fn reach_on(connection: &Connection, machine: MachineId, own: Limits) -> Result<Limits> {
+    let Some(sandbox) = sandboxes_store::on_machine(connection, machine)? else { return Ok(own) };
+    let all = limits_of_sandbox(connection, access_of(&sandbox))?;
+    let mut all = with_given_on(connection, machine, all)?;
+    all.readable = own.readable;
+    Ok(Limits { browser: own.browser, ..all })
+}
+
+fn access_of(sandbox: &Sandbox) -> Access {
+    let Sandbox { runs_in, level, profile, .. } = *sandbox;
+    Access { runs_in, level, profile, browser: false }
 }
 
 pub(crate) fn found(connection: &Connection, id: SandboxId) -> Result<Sandbox> {
@@ -76,7 +102,7 @@ pub(crate) fn blueprint(
     kind: &dyn SandboxKind,
     sandbox: Sandbox,
 ) -> Result<Blueprint> {
-    let mut limits = limits_of_sandbox(connection, sandbox.profile, kind.abilities().isolation)?;
+    let mut limits = limits_of_sandbox(connection, access_of(&sandbox))?;
     // The profile can have changed since the sandbox was made.
     kind.abilities().check(kind.title(), &limits)?;
     for used in given_on(connection, sandbox.machine)? {

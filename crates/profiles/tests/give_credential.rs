@@ -7,7 +7,7 @@ use huxflux_profiles::{
 };
 use huxflux_protocol::Limits;
 
-use crate::support::{AS_YOU, Hub, credential, hub, restricted, someone};
+use crate::support::{FULL, Hub, credential, hub, restricted, someone};
 
 async fn save(hub: &Hub, new: NewCredential) -> CredentialId {
     hub.write(move |tx| create_credential(tx, Caller::User, new)).await.unwrap()
@@ -76,7 +76,7 @@ async fn without_limits_only_what_programs_read_is_given() {
         let id = save(&hub, new).await;
         give(&hub, id, GivenTo::Agent(agent.agent)).await;
     }
-    for (access, hidden) in [(AS_YOU, 0), (restricted(None), 1)] {
+    for (access, hidden) in [(FULL, 0), (restricted(None), 1)] {
         hub.set(Scope::Default, access).await;
         let limits = hub.read(move |c| limits_of(c, agent)).await;
         assert_eq!((limits.credentials.len(), limits.readable.len()), (hidden, 1));

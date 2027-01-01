@@ -3,8 +3,8 @@ use std::{path::PathBuf, time::Duration};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use huxflux_kernel::{AgentId, Result, TerminalId, WorkspaceId};
 use huxflux_protocol::{
-    CLOSE_TERMINAL, Isolation, LIST_TERMINALS, Limits, ListTerminals, OPEN_TERMINAL, OpenTerminal,
-    READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, Terminal, TerminalEnd, TerminalOutput,
+    CLOSE_TERMINAL, LIST_TERMINALS, Limits, ListTerminals, OPEN_TERMINAL, OpenTerminal, READ_TERMINAL,
+    RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, RunsIn, Terminal, TerminalEnd, TerminalOutput,
     TerminalPlace, TerminalSize, WRITE_TERMINAL, WriteTerminal,
 };
 use huxflux_workspaces::WorkspaceState;
@@ -54,7 +54,7 @@ impl Place {
     }
 
     async fn open(&self) -> TerminalId {
-        self.open_with(Limits::as_you()).await.unwrap().id
+        self.open_with(Limits::full(RunsIn::Machine)).await.unwrap().id
     }
 
     fn at(&self, terminal: TerminalId) -> TerminalPlace {
@@ -239,7 +239,7 @@ async fn terminals_end_with_their_workspace_or_the_runner() {
     assert_eq!(removed.state, WorkspaceState::Removed, "{:?}", removed.failure);
     until_gone(&shell).await;
     assert!(!place.folder.exists());
-    assert_eq!(code(place.open_with(Limits::as_you()).await), "workspace_missing");
+    assert_eq!(code(place.open_with(Limits::full(RunsIn::Machine)).await), "workspace_missing");
     place.machine.shut_down().await;
 }
 
@@ -250,7 +250,7 @@ async fn there_can_not_be_too_many() {
     for _ in 0..10 {
         all.push(place.open().await);
     }
-    assert_eq!(code(place.open_with(Limits::as_you()).await), "too_many_terminals");
+    assert_eq!(code(place.open_with(Limits::full(RunsIn::Machine)).await), "too_many_terminals");
     place.write(all[3], "exit\r").await.unwrap();
     place.ended(all[3]).await;
     let new = place.open().await;
@@ -266,7 +266,7 @@ async fn asking_again_with_the_same_id_opens_one() {
     let new = OpenTerminal {
         id: TerminalId::generate(),
         workspace: place.workspace,
-        limits: Limits::as_you(),
+        limits: Limits::full(RunsIn::Machine),
         size: SIZE,
     };
     let (first, second) =
@@ -292,8 +292,7 @@ async fn a_terminal_has_the_limits_of_the_agent() {
     let secret = place.machine.files.path().join("secret");
     let look = format!("cat {}; echo looked$((1 + 1))\r", secret.display());
 
-    let id =
-        place.open_with(Limits { isolation: Isolation::Restricted, ..Limits::default() }).await.unwrap().id;
+    let id = place.open_with(Limits::default()).await.unwrap().id;
     place.write(id, &look).await.unwrap();
     let (_, text) = place.until(id, 0, "looked2").await;
     assert!(text.contains("No such file") && !text.contains("the-users-secret"), "{text}");
@@ -318,8 +317,7 @@ async fn a_terminal_has_the_limits_of_the_agent() {
 #[tokio::test]
 async fn closing_one_with_limits_ends_everything() {
     let place = place_on(limited(|_| {}).await).await;
-    let id =
-        place.open_with(Limits { isolation: Isolation::Restricted, ..Limits::default() }).await.unwrap().id;
+    let id = place.open_with(Limits::default()).await.unwrap().id;
     let stays = "(trap '' HUP; while true; do date +%s%N > beat; sleep 0.01; done) & echo on$((1 + 1))\r";
     place.write(id, stays).await.unwrap();
     place.until(id, 0, "on2").await;

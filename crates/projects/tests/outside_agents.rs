@@ -9,11 +9,12 @@ use huxflux_profiles::Access;
 use huxflux_projects::{
     NewLeader, NewProject, ProjectLeader, ProjectState, create_project, move_project, set_leader,
 };
-use huxflux_protocol::Isolation;
+use huxflux_protocol::{AccessLevel, RunsIn};
 use huxflux_testkit::Hub;
 use serde_json::json;
 
-const SANDBOX: Access = Access { isolation: Isolation::LocalSandbox, profile: None, browser: false };
+const SANDBOX: Access =
+    Access { runs_in: RunsIn::LocalSandbox, level: AccessLevel::Limited, profile: None, browser: false };
 
 fn rights(machine: MachineId, projects: bool) -> Rights {
     Rights {
@@ -83,7 +84,7 @@ async fn a_project_needs_the_right_and_stays_within_it() {
     let known = hub.read(move |read| agent(read, leader)).await;
     assert_eq!(known.connection, Some(connection));
     let limits = hub.read(move |read| reach(read, leader)).await;
-    assert_eq!(limits.isolation, Isolation::LocalSandbox);
+    assert_eq!(limits.runs_in, RunsIn::LocalSandbox);
 }
 
 #[tokio::test]

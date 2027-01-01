@@ -12,7 +12,7 @@ use huxflux_machines::Live;
 use huxflux_policy::Caller;
 use huxflux_protocol::{
     CLOSE_TERMINAL, LIST_TERMINALS, Limits, ListTerminals, OPEN_TERMINAL, OpenTerminal, RESIZE_TERMINAL,
-    ResizeTerminal, Terminal, TerminalPlace, TerminalSize, WRITE_TERMINAL, WriteTerminal,
+    ResizeTerminal, RunsIn, Terminal, TerminalPlace, TerminalSize, WRITE_TERMINAL, WriteTerminal,
 };
 use huxflux_web::{Failed, Id, Query, Sender, Snapshot, Web};
 use serde::Deserialize;
@@ -50,7 +50,7 @@ enum Reach {
     /// The same as the agent of this workspace. Fails if its machine can't limit programs like that.
     #[default]
     Agent,
-    /// Everything that the user's account can, as in a terminal of their own.
+    /// Everything that the user's account can, as in a terminal of their own. In a sandbox, everything in there.
     Everything,
 }
 
@@ -58,7 +58,7 @@ impl Reach {
     fn limits(self, of_agent: Limits) -> Limits {
         match self {
             Self::Agent => of_agent,
-            Self::Everything => Limits::as_you(),
+            Self::Everything => Limits::full(RunsIn::Machine),
         }
     }
 }
@@ -200,10 +200,10 @@ mod tests {
             let new: NewTerminal = serde_json::from_str(&text).unwrap();
             new.reach.limits(Limits::default())
         };
-        assert_ne!(Limits::default(), Limits::as_you());
+        assert_ne!(Limits::default(), Limits::full(RunsIn::Machine));
         for reach in ["", r#", "reach": "agent""#] {
             assert_eq!(limits(reach), Limits::default(), "{reach}");
         }
-        assert_eq!(limits(r#", "reach": "everything""#), Limits::as_you());
+        assert_eq!(limits(r#", "reach": "everything""#), Limits::full(RunsIn::Machine));
     }
 }

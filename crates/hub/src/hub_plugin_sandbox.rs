@@ -4,7 +4,7 @@ use std::{path::PathBuf, time::Duration};
 
 use huxflux_kernel::{Error, MachineId, Result, SandboxId};
 use huxflux_plugins::{Fault, Manifest, PluginId, Plugins, SandboxesEntry};
-use huxflux_protocol::{Host, Isolation, NO_SECRET, Network};
+use huxflux_protocol::{Host, NO_SECRET, Network, RunsIn};
 use huxflux_sandboxes::{Abilities, Blueprint, FILES_LOST, Found, SandboxKind, Surroundings, WayHome};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -102,7 +102,7 @@ impl SandboxKind for PluginSandbox {
 
     fn abilities(&self) -> Abilities {
         Abilities {
-            isolation: Isolation::CloudSandbox,
+            runs_in: RunsIn::CloudSandbox,
             can: self.about.can.clone(),
             longest_minutes: Some(self.about.longest_minutes),
         }

@@ -19,10 +19,10 @@ Runners: pairing, their connection, and the commands and events that travel over
 | `put_to_sleep` | Commands for it wait until a new runner has come, because the hub is about to stop it |
 | `disconnect_all` | Call it when the hub starts |
 | `routes`, `open_routes`, `runner_routes` | The API, and the WebSocket for runners |
-| `check_isolation` | Whether a machine can limit an agent that way. The error says what is missing. |
+| `check_access` | Whether a machine can give an agent this access. The error says what is missing. |
 | `harness_title` | What people call a harness, whichever machine has it |
 | `machines`, `authenticate`, `waiting_work` | Reads |
 
-**Events:** `machine.paired`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.asleep`, `machine.harnesses_changed`, `machine.isolation_changed`, `machine.command_queued`, `machine.event_skipped`.
+**Events:** `machine.paired`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.asleep`, `machine.harnesses_changed`, `machine.access_changed`, `machine.command_queued`, `machine.event_skipped`.
 
 **Not here yet:** cloud sandboxes.

@@ -1,15 +1,15 @@
 use huxflux_kernel::{ProfileId, ProjectId};
 use huxflux_policy::{Caller, Scope};
 use huxflux_profiles::{Access, access_in, access_of, limits_of, set_access};
-use huxflux_protocol::{Isolation, Limits, Network};
+use huxflux_protocol::{AccessLevel, Limits, Network, RunsIn};
 
-use crate::support::{AS_YOU, content, hub, restricted, someone};
+use crate::support::{FULL, content, hub, restricted, someone};
 
 #[tokio::test]
 async fn without_a_choice_agents_are_restricted() {
     let (hub, agent) = (hub(), someone(None));
     let limits = hub.read(move |connection| limits_of(connection, agent)).await;
-    assert_eq!(limits.isolation, Isolation::Restricted);
+    assert_eq!((limits.runs_in, limits.level), (RunsIn::Machine, AccessLevel::Limited));
     assert_eq!(limits.change, [] as [String; 0]);
     assert!(matches!(limits.network, Network::Hosts(hosts) if !hosts.is_empty()));
 }
@@ -20,7 +20,7 @@ async fn the_closest_choice_counts() {
     let (hub, agent) = (hub(), someone(Some(project)));
     let id = hub.profile(content("Docs", &[], Network::Nothing)).await;
     let steps = [
-        (Scope::Default, AS_YOU),
+        (Scope::Default, FULL),
         (Scope::Project(project), restricted(None)),
         (Scope::Agent(agent.agent), restricted(Some(id))),
     ];
@@ -34,14 +34,14 @@ async fn the_closest_choice_counts() {
     assert_eq!((info.chosen, info.applies), (None, restricted(None)));
 
     let other = someone(None);
-    assert_eq!(hub.read(move |connection| limits_of(connection, other)).await, Limits::as_you());
+    assert_eq!(hub.read(move |connection| limits_of(connection, other)).await, Limits::full(RunsIn::Machine));
 }
 
 #[tokio::test]
 async fn an_agent_can_not_choose_and_a_profile_must_exist() {
     let (hub, agent) = (hub(), someone(None));
     let scope = Scope::Agent(agent.agent);
-    for access in [Some(AS_YOU), Some(restricted(None)), None] {
+    for access in [Some(FULL), Some(restricted(None)), None] {
         let error =
             hub.write(move |tx| set_access(tx, Caller::Agent(agent), scope, access)).await.unwrap_err();
         assert_eq!(error.code(), "user_only");
@@ -56,14 +56,14 @@ async fn a_browser_is_off_until_the_user_turns_it_on() {
     let (hub, agent) = (hub(), someone(None));
     let has_browser = async || hub.read(move |connection| limits_of(connection, agent)).await.browser;
     assert!(!has_browser().await);
-    for access in [restricted(None), AS_YOU] {
+    for access in [restricted(None), FULL] {
         for browser in [false, true] {
             hub.set(Scope::Default, Access { browser, ..access }).await;
             assert_eq!(has_browser().await, browser);
         }
     }
     // A choice that says nothing about it turns it off again.
-    let access: Access = serde_json::from_str(r#"{ "isolation": "as_you" }"#).unwrap();
+    let access: Access = serde_json::from_str(r#"{ "runs_in": "machine", "level": "full" }"#).unwrap();
     hub.set(Scope::Agent(agent.agent), access).await;
     assert!(!has_browser().await);
 }

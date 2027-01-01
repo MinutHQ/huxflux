@@ -9,14 +9,14 @@ use huxflux_kernel::AgentId;
 use huxflux_pages::{Driver, Programs};
 use huxflux_policy::{Caller::User, Scope};
 use huxflux_profiles::{Access, set_access};
-use huxflux_protocol::Isolation;
+use huxflux_protocol::RunsIn;
 use huxflux_runner::Setup;
 use tokio::time::{sleep, timeout};
 
 use crate::{
     hux::{command, hux, sockets},
     limits::{limits, said},
-    support::{Machine, SOON},
+    support::{Choice, FULL, LIMITED, Machine, SOON},
     tools::with_tools,
 };
 
@@ -38,8 +38,8 @@ fn with_browser(setup: &mut Setup) {
     setup.driver = Some(Driver::built_in().unwrap());
 }
 
-async fn turn_on(machine: &Machine, isolation: Isolation) {
-    let access = Some(Access { isolation, profile: None, browser: true });
+async fn turn_on(machine: &Machine, (runs_in, level): Choice) {
+    let access = Some(Access { runs_in, level, profile: None, browser: true });
     machine.hub.write(move |tx| set_access(tx, User, Scope::Default, access)).await.unwrap();
 }
 
@@ -77,7 +77,7 @@ async fn without_the_users_choice_an_agent_hears_of_no_browser() {
 async fn an_agent_uses_a_browser_when_the_user_turned_it_on() {
     let machine = with_tools("", with_browser).await;
     let agent = machine.agent().await;
-    turn_on(&machine, Isolation::AsYou).await;
+    turn_on(&machine, FULL).await;
     assert_eq!(said(&machine, agent, "tools\nnote").await, format!("knock{HINT}"));
     assert_eq!(notices(&machine, agent).await, [] as [String; 0], "browsers can't be tested here");
     let found = sockets(&machine).await;
@@ -107,7 +107,7 @@ async fn an_agent_uses_a_browser_when_the_user_turned_it_on() {
 #[ignore = "needs a system where a browser can make its own sandbox"]
 async fn it_also_works_without_tools_of_the_hub_and_with_commands_only() {
     let machine = Machine::start("", with_browser).await;
-    turn_on(&machine, Isolation::Restricted).await;
+    turn_on(&machine, LIMITED).await;
     let agent = machine.agent().await;
     assert!(said(&machine, agent, "note").await.contains(HINT));
     let (code, list) = command(&sockets(&machine).await[0], &[]).await;
@@ -122,7 +122,7 @@ async fn it_also_works_without_tools_of_the_hub_and_with_commands_only() {
         setup.harnesses.add(&fake.unwrap()).unwrap();
     })
     .await;
-    turn_on(&machine, Isolation::AsYou).await;
+    turn_on(&machine, FULL).await;
     let agent = machine.agent().await;
     let told = said(&machine, agent, "note").await;
     assert!(told.contains("Tools of Huxflux") && !told.contains(HINT), "one hint is enough: {told}");
@@ -135,7 +135,7 @@ async fn has_none(change: impl FnOnce(&mut Setup), expected: &str) {
         change(setup);
     })
     .await;
-    turn_on(&machine, Isolation::AsYou).await;
+    turn_on(&machine, FULL).await;
     let agent = machine.agent().await;
     assert_eq!(said(&machine, agent, "say x\nnote").await, "x");
     let notices = notices(&machine, agent).await;
@@ -145,7 +145,7 @@ async fn has_none(change: impl FnOnce(&mut Setup), expected: &str) {
 #[tokio::test]
 async fn there_is_no_browser_where_it_could_not_be_limited() {
     has_none(|setup| setup.restricted = None, "can't restrict").await;
-    has_none(|setup| setup.sandbox = Some(Isolation::LocalSandbox), "in a sandbox").await;
+    has_none(|setup| setup.sandbox = Some(RunsIn::LocalSandbox), "in a sandbox").await;
 }
 
 #[tokio::test]

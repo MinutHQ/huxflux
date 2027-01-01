@@ -1,6 +1,6 @@
 use huxflux_kernel::{CredentialId, Error, MachineId, ProfileId, Result};
 use huxflux_policy::{Scope, Subject};
-use huxflux_protocol::{CredentialHeader, Isolation, Limits, UsedCredential};
+use huxflux_protocol::{AccessLevel, CredentialHeader, Limits, RunsIn, UsedCredential};
 use huxflux_store::Tx;
 use rusqlite::Connection;
 
@@ -8,7 +8,7 @@ use crate::{
     profiles_credentials::{Credential, CredentialUse, Used},
     profiles_credentials_store,
     profiles_given::GivenTo,
-    profiles_model::{Access, AccessInfo, Profile, ProfileContent, add, is_within},
+    profiles_model::{Access, AccessInfo, Profile, ProfileContent, add, excess},
     profiles_standard::standard,
     profiles_store,
     profiles_words::meaning,
@@ -19,7 +19,7 @@ pub fn profiles(connection: &Connection) -> Result<Vec<Profile>> {
     let own = profiles_store::profiles(connection)?.into_iter().map(|(id, content)| (Some(id), content));
     let all = [(None, standard()?)].into_iter().chain(own);
     all.map(|(id, content)| {
-        let limits = content.limits(Access::default().isolation, used(connection, &content)?);
+        let limits = content.limits(Access::default().runs_in, used(connection, &content)?);
         Ok(Profile { id, content, meaning: meaning(&limits) })
     })
     .collect()
@@ -32,11 +32,12 @@ pub(crate) fn content(connection: &Connection, id: Option<ProfileId>) -> Result<
 }
 
 pub(crate) fn limits(connection: &Connection, access: Access) -> Result<Limits> {
-    let limits = if access.isolation == Isolation::AsYou {
-        Limits::as_you()
-    } else {
-        let content = content(connection, access.profile)?;
-        content.limits(access.isolation, used(connection, &content)?)
+    let limits = match access.level {
+        AccessLevel::Full => Limits::full(access.runs_in),
+        AccessLevel::Limited => {
+            let content = content(connection, access.profile)?;
+            content.limits(access.runs_in, used(connection, &content)?)
+        }
     };
     Ok(Limits { browser: access.browser, ..limits })
 }
@@ -66,7 +67,12 @@ pub fn limits_of(connection: &Connection, subject: Subject) -> Result<Limits> {
 
 /// The same on a machine. In a sandbox, it also has what all who work there have.
 pub fn limits_on(connection: &Connection, subject: Subject, machine: MachineId) -> Result<Limits> {
-    with_given(connection, limits_of(connection, subject)?, &[GivenTo::Machine(machine)])
+    with_given_on(connection, machine, limits_of(connection, subject)?)
+}
+
+/// With what all who work in this sandbox were given.
+pub fn with_given_on(connection: &Connection, machine: MachineId, limits: Limits) -> Result<Limits> {
+    with_given(connection, limits, &[GivenTo::Machine(machine)])
 }
 
 /// The widest first. If two are for the same place, the last one counts.
@@ -89,7 +95,7 @@ fn with_given(connection: &Connection, mut limits: Limits, to: &[GivenTo]) -> Re
 /// What a sandbox gets besides its profile. Has to be added outside of it.
 pub fn given_on(connection: &Connection, machine: MachineId) -> Result<Vec<UsedCredential>> {
     let to = [GivenTo::Everyone, GivenTo::Machine(machine)];
-    let limits = Limits { isolation: Isolation::LocalSandbox, ..Limits::default() };
+    let limits = Limits { runs_in: RunsIn::LocalSandbox, ..Limits::default() };
     Ok(with_given(connection, limits, &to)?.credentials)
 }
 
@@ -122,13 +128,14 @@ pub fn credential(connection: &Connection, id: CredentialId) -> Result<Credentia
     profiles_credentials_store::credential(connection, id)
 }
 
-/// What a sandbox with this profile can reach, whoever works in it. An error if the profile is gone.
-pub fn limits_of_sandbox(
-    connection: &Connection,
-    profile: Option<ProfileId>,
-    isolation: Isolation,
-) -> Result<Limits> {
-    limits(connection, Access { isolation, profile, browser: false })
+/// What a sandbox with this access can reach, whoever works in it. An error if its profile is gone.
+pub fn limits_of_sandbox(connection: &Connection, access: Access) -> Result<Limits> {
+    limits(connection, access)
+}
+
+/// What the user chose for an agent, without what it was given besides.
+pub fn chosen_limits(connection: &Connection, subject: Subject) -> Result<Limits> {
+    limits(connection, access_of(connection, subject)?)
 }
 
 /// `subject` is needed for an agent, because this doesn't know its project.
@@ -153,9 +160,24 @@ pub fn credential_header(connection: &Connection, id: CredentialId) -> Result<Cr
     profiles_credentials_store::header(connection, id)
 }
 
-/// Whether an agent with these limits may work in a sandbox with those. Folders don't matter, because a sandbox has
-/// none of the user's.
+/// Whether an agent with these limits may work in a sandbox with those. Full access is everything in the sandbox, whatever
+/// that has.
 pub fn may_work_in(agent: &Limits, sandbox: &Limits) -> bool {
-    let without_folders = Limits { read: Vec::new(), change: Vec::new(), ..sandbox.clone() };
-    is_within(&without_folders, agent)
+    agent.level == AccessLevel::Full || excess(sandbox, agent).is_none()
+}
+
+/// Refuses a worker that could reach more than the agent that starts it. Both with what their places add.
+pub fn check_reach(worker: &Limits, leader: &Limits, same_machine: bool) -> Result<()> {
+    // Full access is to one machine, and says nothing about the user's others.
+    let is_elsewhere = worker.is_unlimited() && !same_machine;
+    let more = if is_elsewhere { Some("it would have full access to another machine") } else { None };
+    more.or_else(|| excess(worker, leader)).map_or(Ok(()), |why| Err(more_access(why)))
+}
+
+pub(crate) fn more_access(why: &str) -> Error {
+    let text = format!(
+        "A worker can't get more access than the agent that starts it: {why}. The user can start this worker, or change \
+         what one of you can access."
+    );
+    Error::denied("more_access", text)
 }

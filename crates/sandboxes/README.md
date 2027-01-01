@@ -14,7 +14,7 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 | `create_sandbox`, `run_sandbox`, `remove_sandbox`, `keep_unknown`, `set_pause`, `wake_sandbox` | What the user wants. Agents can't do any of it. |
 | `note_user` | The user sent work to this machine, so a paused one gets its full time when it wakes |
 | `SandboxesService` | Makes it so |
-| `check_fits` | Whether an agent may work on this machine |
+| `check_fits`, `reach_on` | Whether an agent may work on this machine, and what it can really reach there |
 | `sandboxes`, `is_sandbox`, `unknown_sandboxes` | Reads |
 | `admitted_machines` | Whose runners the hub lets through its relay |
 
@@ -34,7 +34,7 @@ Machines that the hub makes for agents, as described in [008](../../plans/008-ac
 - **What can't be saved keeps the sandbox,** if it should be saved. `at_risk` says why, and "Needs you" too. The user can then delete it with `discard_work`. Only the end of its time isn't moved by this, so ten minutes before, the service tries whether saving will work and says what is at risk.
 - **Nobody can look into a stopped one.** So `is_saved` remembers whether something was left in it. If so, or if it ended by itself, a delete that should save first asks the user to start it, or to discard what is in it.
 - **What a kind can't hold is refused** before one is made, and again if the profile changes. `cannot` in the list says it in plain words.
-- **It has one profile for all who work in it.** An agent that may reach less than the sandbox can't work there. This is checked when it is made and at every turn. Folders don't count, because none of the user's are in it.
+- **It has one access for all who work in it:** limited by a profile, or full, which is the whole internet and nothing in the user's own network. An agent that may reach less than the sandbox can't work there. One with full access can, and gets what the sandbox has. This is checked when it is made and at every turn. Folders don't count, because none of the user's are in it.
 - **A changed profile applies at once,** without ending what runs. Only names of new credentials appear at the next start.
 - **When limits can't be applied, nothing can be reached.** Without its profile, a sandbox is stopped. It never gets another one instead.
 - **Credentials never get in.** The hub's proxy adds them. The runner inside is refused if it asks for one, except for a secret that the user gave for programs to read.

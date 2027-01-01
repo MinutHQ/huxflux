@@ -42,7 +42,7 @@ pub use sandboxes_kind::{
 };
 pub use sandboxes_model::{Fate, KindInfo, NewSandbox, Overview, Sandbox, Stage, Unknown};
 pub use sandboxes_queries::{
-    admitted_machines, check_credential, check_fits, hides_credentials, is_sandbox, sandboxes,
+    admitted_machines, check_credential, check_fits, hides_credentials, is_sandbox, reach_on, sandboxes,
     unknown_sandboxes,
 };
 pub use sandboxes_saving::{Saving, SavingChoice, saving};
@@ -81,5 +81,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "sandboxes",
         version: 6,
         sql: include_str!("../migrations/0006_saving.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "sandboxes",
+        version: 7,
+        sql: include_str!("../migrations/0007_access.sql"),
     },
 ];

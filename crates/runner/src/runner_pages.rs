@@ -6,7 +6,7 @@ use base64::{Engine, prelude::BASE64_STANDARD};
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_live::Screens;
 use huxflux_pages::{Driver, Pages, Part, Place};
-use huxflux_protocol::{Isolation, Network, StartTurn, WorkspaceBrowser};
+use huxflux_protocol::{StartTurn, WorkspaceBrowser};
 use huxflux_sandbox::Rules;
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -41,11 +41,8 @@ pub(crate) async fn pages(tools: &Tools, start: &StartTurn) -> Result<Option<Pag
         scratch: setup.home.join("restricted"),
         idle: setup.idle,
     };
-    let network = match limits.isolation {
-        // Still without the user's own network, because the pages are not the agent.
-        Isolation::AsYou => Network::Everything,
-        _ => limits.network.clone(),
-    };
+    // Without the user's own network, whatever the agent has, because the pages are not the agent.
+    let network = limits.network.clone();
     let rules = Rules { network, hub: hub_of(setup), ..Rules::default() };
     let session = tools.screens.open(start.workspace, "The agent has no page open.");
     let is_open = session.is_open();

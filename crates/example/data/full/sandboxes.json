@@ -4,10 +4,10 @@
       {
         "can_pause": false,
         "cannot": [],
-        "isolation": "local_sandbox",
         "longest_minutes": 1440,
         "name": "example",
         "problem": null,
+        "runs_in": "local_sandbox",
         "title": "Example sandbox"
       }
     ],
@@ -22,12 +22,14 @@
         "is_wanted": true,
         "kind": "example",
         "left_ms": null,
+        "level": "limited",
         "machine": "mch_00000000000000000000000000000247",
         "minutes": 8,
         "name": "Test machine",
         "pause_minutes": null,
         "problem": null,
         "profile": null,
+        "runs_in": "local_sandbox",
         "saving": {
           "on_delete": null,
           "on_loss": null

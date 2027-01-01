@@ -2,7 +2,7 @@ use crate::support::{create, hub, load, on_line, repository};
 use huxflux_kernel::{CommandId, RepositoryId, WorkspaceId};
 use huxflux_policy::Caller::User;
 use huxflux_protocol::{
-    Limits, PREPARE_WORKSPACE, PrepareWorkspace, RUN_SETUP, RunSetup, SetupDone, WorkspacePrepared,
+    Limits, PREPARE_WORKSPACE, PrepareWorkspace, RUN_SETUP, RunSetup, RunsIn, SetupDone, WorkspacePrepared,
 };
 use huxflux_testkit::{Hub, Runner};
 use huxflux_workspaces::{
@@ -32,7 +32,7 @@ async fn ready(hub: &Hub, change: impl FnOnce(&mut NewWorkspace)) -> (WorkspaceI
 
 async fn begin(hub: &Hub, id: WorkspaceId) {
     let workspace = load(hub, id).await;
-    hub.write(move |tx| begin_setup(tx, &workspace, Limits::as_you())).await.unwrap();
+    hub.write(move |tx| begin_setup(tx, &workspace, Limits::full(RunsIn::Machine))).await.unwrap();
 }
 
 async fn again(hub: &Hub, id: WorkspaceId) -> &'static str {
@@ -62,7 +62,10 @@ async fn it_runs_once_by_itself_and_again_when_asked() {
     write_script(&hub, repository, "install", true).await;
     begin(&hub, id).await;
     let (command, run) = runner.expect::<RunSetup>(RUN_SETUP).await;
-    assert_eq!((run.workspace, run.script.as_str(), run.limits), (id, "install", Limits::as_you()));
+    assert_eq!(
+        (run.workspace, run.script.as_str(), run.limits),
+        (id, "install", Limits::full(RunsIn::Machine))
+    );
     assert!(waits(&hub, id).await);
     assert_eq!(again(&hub, id).await, "setup_running");
     done(&mut runner, command, Some(0)).await;

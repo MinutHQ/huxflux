@@ -74,8 +74,8 @@ impl Example {
             // When everything stops, the others can be faster.
             if stopped.is_cancelled() { Ok(()) } else { ended.context("the runner") }
         }));
-        // The scripted agents do nothing that needs limits.
-        let access = json!({ "scope": "default", "access": { "isolation": "as_you" } });
+        // The scripted agents do nothing that could do harm.
+        let access = json!({ "scope": "default", "access": { "runs_in": "machine", "level": "full" } });
         client.post("/v1/access", &access).await;
         Ok(Self { address, client, machine, token, clock, hosts, folder, stop, tasks })
     }

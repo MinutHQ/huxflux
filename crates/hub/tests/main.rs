@@ -25,4 +25,5 @@ mod remote_sign_in;
 mod sealed;
 mod support;
 mod tasks;
+mod upgraded_access;
 mod without_trackers;

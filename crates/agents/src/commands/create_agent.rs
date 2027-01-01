@@ -1,6 +1,6 @@
 use huxflux_access::rights;
 use huxflux_kernel::{AgentId, Error, ProjectId, Result, check_name};
-use huxflux_machines::{check_isolation, harness_title};
+use huxflux_machines::{check_access, harness_title};
 use huxflux_policy::{Action, Attempt, Attempted, Caller, Decision, Subject, authorize, copy_levels};
 use huxflux_profiles::{access_of, give_access, limits_of};
 use huxflux_sandboxes::check_fits;
@@ -9,6 +9,7 @@ use huxflux_tools::{Role, role, set_role};
 use huxflux_workspaces::{NewWorkspace, create_workspace};
 
 use crate::{
+    agents_access::check_within,
     agents_choices::{Choice, category_of},
     agents_commands::{as_words, expected, is_command},
     agents_commands_store::Place,
@@ -91,8 +92,12 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, mut new: NewAgent) -> Resul
     }
     let subject = Subject { agent: id, project };
     give_access(tx, caller, subject, new.access)?;
-    check_isolation(tx.connection(), new.machine, access_of(tx.connection(), subject)?.isolation)?;
+    let access = access_of(tx.connection(), subject)?;
+    check_access(tx.connection(), new.machine, access.runs_in, access.level)?;
     check_fits(tx.connection(), new.machine, &limits_of(tx.connection(), subject)?)?;
+    if let Caller::Agent(leader) = caller {
+        check_within(tx.connection(), leader, subject)?;
+    }
     if let Some(message) = new.message {
         send_message(tx, caller, id, message)?;
     }

@@ -66,7 +66,7 @@ async fn a_message_and_the_user_wake_it_and_its_files_are_there() {
     });
     write_settings(&home.join(".huxflux"), &json!({ "harnesses": [fake] })).await;
     cloud.start(&path).await;
-    let access = json!({ "scope": "default", "access": { "isolation": "cloud_sandbox" } });
+    let access = json!({ "scope": "default", "access": { "runs_in": "cloud_sandbox", "level": "limited" } });
     client.post("/v1/access", &access).await;
     let agent = agent(client, &machine).await;
     let entries = format!("/v1/agents/{agent}/transcript");
@@ -143,7 +143,10 @@ impl Forgetful {
         cloud.stop(&path).await;
         cloud.start(&path).await;
         client
-            .post("/v1/access", &json!({ "scope": "default", "access": { "isolation": "cloud_sandbox" } }))
+            .post(
+                "/v1/access",
+                &json!({ "scope": "default", "access": { "runs_in": "cloud_sandbox", "level": "limited" } }),
+            )
             .await;
         let agent = agent(client, &machine).await;
         let entries = format!("/v1/agents/{agent}/transcript");

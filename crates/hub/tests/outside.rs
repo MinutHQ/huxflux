@@ -41,7 +41,7 @@ async fn agents_outside_reach_only_their_part_and_only_once_the_user_allowed_it(
     let (machine, machine_key) = home.client.pair_machine("laptop").await;
     let rights = json!({
         "repositories": [], "machines": [machine], "harnesses": ["claude"],
-        "access": { "isolation": "as_you" }, "workers": 1, "tokens": 1000,
+        "access": { "runs_in": "machine", "level": "full" }, "workers": 1, "tokens": 1000,
     });
     let made = home.client.post("/v1/connections", &json!({ "name": "planner", "rights": rights })).await;
     let key = made["key"].as_str().unwrap();

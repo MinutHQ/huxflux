@@ -1,6 +1,6 @@
 //! Says what limits mean, so that every app tells the user the same. Pure.
 
-use huxflux_protocol::{Isolation, Limits, Network};
+use huxflux_protocol::{AccessLevel, Limits, Network, RunsIn};
 
 /// Longer lists are shown shortened. The profile has all of it.
 const SHOWN: usize = 5;
@@ -22,19 +22,40 @@ pub(crate) fn meaning(limits: &Limits) -> Vec<String> {
 }
 
 fn without_browser(limits: &Limits) -> Vec<String> {
-    let place = match limits.isolation {
-        Isolation::AsYou => {
-            return vec![
-                "It can do everything that you can on its machine: read and change all your files, use your \
-                 passwords and reach every network."
-                    .into(),
-            ];
+    if limits.is_unlimited() {
+        return vec![
+            "It can do everything that you can on its machine: read and change all your files, use your passwords \
+             and reach every network."
+                .into(),
+        ];
+    }
+    let mut meaning = match limits.runs_in {
+        RunsIn::Machine => on_machine(limits),
+        RunsIn::LocalSandbox => {
+            vec!["It runs in a sandbox on your computer, and sees none of your files there.".to_owned()]
         }
-        Isolation::Restricted => "It runs on its machine, but sees only what is listed here.",
-        Isolation::LocalSandbox => "It runs in a sandbox on your computer, with only what is listed here.",
-        Isolation::CloudSandbox => "It runs in a sandbox at a cloud service, away from your computer.",
+        RunsIn::CloudSandbox => {
+            vec!["It runs in a sandbox at a cloud service, away from your computer.".to_owned()]
+        }
     };
-    let mut meaning = vec![place.to_owned()];
+    meaning.push(if limits.level == AccessLevel::Full {
+        "It can do everything in that sandbox, and reach what the sandbox can: at most the whole internet, and \
+         nothing on your own network unless you opened it for the sandbox."
+            .into()
+    } else {
+        network(&limits.network)
+    });
+    for credential in &limits.credentials {
+        let hosts: Vec<_> = credential.hosts.iter().map(ToString::to_string).collect();
+        let (name, hosts) = (&credential.name, listed(&hosts));
+        meaning.push(format!("It can use {name} as you at {hosts}, without seeing the password."));
+    }
+    meaning.push("It uses the login of its harness in that place, and could read it.".into());
+    meaning
+}
+
+fn on_machine(limits: &Limits) -> Vec<String> {
+    let mut meaning = vec!["It runs on its machine, but sees only what is listed here.".to_owned()];
     meaning.push(match limits.change.as_slice() {
         [] => "It can change only its workspace.".into(),
         folders => format!("It can change its workspace and {}.", listed(folders)),
@@ -42,24 +63,22 @@ fn without_browser(limits: &Limits) -> Vec<String> {
     if !limits.read.is_empty() {
         meaning.push(format!("It can read {}.", listed(&limits.read)));
     }
+    meaning
+}
+
+fn network(network: &Network) -> String {
     let own = "the service of its own harness";
-    meaning.push(match &limits.network {
+    match network {
         Network::Hosts(hosts) if !hosts.is_empty() => {
             let hosts: Vec<_> = hosts.iter().map(ToString::to_string).collect();
             format!("It can reach {own} and {}. It could send your code to these.", listed(&hosts))
         }
         Network::Nothing | Network::Hosts(_) => format!("On the internet, it can reach only {own}."),
         Network::Everything => {
-            "It can reach the whole internet, so it could send your code anywhere. Your own network is closed.".into()
+            "It can reach the whole internet, so it could send your code anywhere. Your own network is closed."
+                .into()
         }
-    });
-    for credential in &limits.credentials {
-        let hosts: Vec<_> = credential.hosts.iter().map(ToString::to_string).collect();
-        let (name, hosts) = (&credential.name, listed(&hosts));
-        meaning.push(format!("It can use {name} as you at {hosts}, without seeing the password."));
     }
-    meaning.push("It uses the login of its harness on that machine, and could read it.".into());
-    meaning
 }
 
 fn listed(items: &[String]) -> String {
@@ -91,7 +110,8 @@ mod tests {
             variables: Vec::new(),
         }];
         let limits = Limits {
-            isolation: Isolation::Restricted,
+            runs_in: RunsIn::Machine,
+            level: AccessLevel::Limited,
             read: folders(7),
             change: folders(2),
             network,
@@ -105,8 +125,8 @@ mod tests {
         assert!(text.contains("harness and a.dev."), "{text}");
         assert!(text.contains("use Packages as you at b.dev, without"), "{text}");
         assert!(text.contains("a browser of its own"), "{text}");
-        let as_you = meaning(&Limits::as_you()).concat();
-        assert!(as_you.contains("everything") && !as_you.contains("browser"));
+        let full = meaning(&Limits::full(RunsIn::Machine)).concat();
+        assert!(full.contains("everything") && !full.contains("browser"));
         assert!(meaning(&Limits::default()).concat().contains("reach only"));
     }
 }

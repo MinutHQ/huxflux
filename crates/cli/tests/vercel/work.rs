@@ -73,7 +73,8 @@ impl Work {
         let (computer, server) = (Computer::new().await, GitServer::start().await);
         reachable(&computer).await;
         let cloud = Cloud::new(&computer, &Way::Direct).await;
-        let access = json!({ "scope": "default", "access": { "isolation": "cloud_sandbox" } });
+        let access =
+            json!({ "scope": "default", "access": { "runs_in": "cloud_sandbox", "level": "limited" } });
         cloud.client.post("/v1/access", &access).await;
         Self { cloud, server, computer }
     }

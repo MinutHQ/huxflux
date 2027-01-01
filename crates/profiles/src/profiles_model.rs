@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use huxflux_kernel::{CredentialId, Error, ProfileId, Result, check_name};
-use huxflux_protocol::{Host, Isolation, Limits, Network};
+use huxflux_protocol::{AccessLevel, Host, Limits, Network, RunsIn};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -40,12 +40,13 @@ pub struct ProfileContent {
     pub credentials: Vec<CredentialId>,
 }
 
-/// How an agent is limited, and what it can reach then.
+/// Where an agent runs, and what it can access there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Access {
-    pub isolation: Isolation,
-    /// Without one, the built-in one. Without limits, it has no effect.
+    pub runs_in: RunsIn,
+    pub level: AccessLevel,
+    /// What limited allows. Without one, the built-in one. It has no effect on full access.
     #[serde(default)]
     pub profile: Option<ProfileId>,
     /// Lets it open web pages in a browser on its machine, to test what it builds. Not the user's own browser.
@@ -80,9 +81,13 @@ impl ProfileContent {
         Ok(Self { name, ..self })
     }
 
-    pub(crate) fn limits(&self, isolation: Isolation, credentials: Vec<Used>) -> Limits {
+    pub(crate) fn limits(&self, runs_in: RunsIn, credentials: Vec<Used>) -> Limits {
         let Self { read, change, network, .. } = self.clone();
-        let mut limits = Limits { isolation, read, change, network, ..Limits::default() };
+        let mut limits = Limits { runs_in, network, ..Limits::default() };
+        // A sandbox has none of the user's folders.
+        if runs_in == RunsIn::Machine {
+            (limits.read, limits.change) = (read, change);
+        }
         for used in credentials {
             add(&mut limits, used);
         }
@@ -90,12 +95,11 @@ impl ProfileContent {
     }
 }
 
-/// Without limits, nothing could hide a credential, so only readable ones are added.
+/// With full access to a machine, nothing could hide a credential, so only readable ones are added.
 pub(crate) fn add(limits: &mut Limits, used: Used) {
     match used {
         Used::Hidden(used) => {
-            if limits.isolation != Isolation::AsYou && !limits.credentials.iter().any(|one| one.id == used.id)
-            {
+            if !limits.is_unlimited() && !limits.credentials.iter().any(|one| one.id == used.id) {
                 limits.credentials.push(used);
             }
         }
@@ -120,28 +124,39 @@ fn check_folder(folder: &str) -> Result<()> {
     Ok(())
 }
 
-/// Whether an agent with `limits` can reach nothing that one with `others` can't.
-pub(crate) fn is_within(limits: &Limits, others: &Limits) -> bool {
-    // The user turns it on, also for agents without limits.
+/// The first thing that an agent with `limits` can access and one with `others` can't. Neither level covers the other:
+/// full access to a sandbox has none of the user's files, and full access to a machine has no hidden credentials.
+pub(crate) fn excess(limits: &Limits, others: &Limits) -> Option<&'static str> {
+    // The user gives these one by one, so full access doesn't include them.
     if limits.browser && !others.browser {
-        return false;
+        return Some("it would have a browser");
     }
-    if others.isolation == Isolation::AsYou {
-        return true;
+    let has_credentials =
+        limits.credentials.iter().all(|used| others.credentials.iter().any(|other| other.id == used.id));
+    let has_secrets =
+        limits.readable.iter().all(|secret| others.readable.iter().any(|other| other.id == secret.id));
+    if !has_credentials || !has_secrets {
+        return Some("it could use a password or key that you can't use");
     }
-    let is_kept = match others.isolation {
-        Isolation::AsYou | Isolation::Restricted => limits.isolation != Isolation::AsYou,
-        // Sandboxes hide more of the machine than a restricted process.
-        Isolation::LocalSandbox | Isolation::CloudSandbox => limits.isolation == others.isolation,
-    };
+    // A sandbox hides the machine, and each kind is somewhere else.
+    if others.runs_in != RunsIn::Machine && limits.runs_in != others.runs_in {
+        return Some("it would run outside of your kind of sandbox");
+    }
+    if others.is_unlimited() {
+        return None;
+    }
+    if limits.is_unlimited() {
+        return Some("it would have full access to its machine");
+    }
     let is_in =
         |folder: &String, places: &[String]| places.iter().any(|place| Path::new(folder).starts_with(place));
-    is_kept
-        && limits.read.iter().all(|folder| is_in(folder, &others.read) || is_in(folder, &others.change))
-        && limits.change.iter().all(|folder| is_in(folder, &others.change))
-        && reaches_no_more(&limits.network, &others.network)
-        && limits.credentials.iter().all(|used| others.credentials.iter().any(|other| other.id == used.id))
-        && limits.readable.iter().all(|secret| others.readable.iter().any(|other| other.id == secret.id))
+    if !limits.read.iter().all(|folder| is_in(folder, &others.read) || is_in(folder, &others.change))
+        || !limits.change.iter().all(|folder| is_in(folder, &others.change))
+    {
+        return Some("it could open folders that you can't open");
+    }
+    (!reaches_no_more(&limits.network, &others.network))
+        .then_some("it could reach places on the network that you can't reach")
 }
 
 fn reaches_no_more(network: &Network, other: &Network) -> bool {
@@ -159,47 +174,99 @@ fn reaches_no_more(network: &Network, other: &Network) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use huxflux_protocol::UsedCredential;
+    use huxflux_protocol::{ReadableSecret, UsedCredential};
 
     use super::*;
 
-    fn limits(isolation: Isolation, read: &[&str], change: &[&str], hosts: Option<&[&str]>) -> Limits {
+    fn limits(runs_in: RunsIn, read: &[&str], change: &[&str], hosts: Option<&[&str]>) -> Limits {
         let folders = |folders: &[&str]| folders.iter().map(ToString::to_string).collect();
         let network = hosts.map_or(Network::Everything, |hosts| {
             Network::Hosts(hosts.iter().map(|host| host.parse().unwrap()).collect())
         });
-        Limits { isolation, read: folders(read), change: folders(change), network, ..Limits::default() }
+        Limits { runs_in, read: folders(read), change: folders(change), network, ..Limits::default() }
+    }
+
+    fn fits(worker: &Limits, leader: &Limits) -> bool {
+        excess(worker, leader).is_none()
+    }
+
+    /// Written out by hand, because this is the rule itself. Rows are leaders, and columns are workers in the same order.
+    #[test]
+    fn every_place_and_level_has_its_answer() {
+        use RunsIn::{CloudSandbox, LocalSandbox, Machine};
+        let some = |runs_in| limits(runs_in, &[], &[], Some(&["a.dev"]));
+        let all = [
+            some(Machine),
+            limits(Machine, &[], &[], None),
+            Limits::full(Machine),
+            some(LocalSandbox),
+            Limits::full(LocalSandbox),
+            some(CloudSandbox),
+            Limits::full(CloudSandbox),
+        ];
+        let expected = ["1001010", "1101111", "1111111", "0001000", "0001100", "0000010", "0000011"];
+        for (leader, row) in all.iter().zip(expected) {
+            let answers: String =
+                all.iter().map(|worker| if fits(worker, leader) { '1' } else { '0' }).collect();
+            assert_eq!(answers, row, "{leader:?}");
+        }
+    }
+
+    #[test]
+    fn full_access_includes_no_browser_and_no_secret_in_any_place() {
+        for runs_in in [RunsIn::Machine, RunsIn::LocalSandbox, RunsIn::CloudSandbox] {
+            let leader = Limits::full(runs_in);
+            let secret = ReadableSecret {
+                id: CredentialId::generate(),
+                version: 1,
+                name: "B".into(),
+                variable: "KEY".into(),
+            };
+            let used = UsedCredential {
+                id: CredentialId::generate(),
+                version: 1,
+                name: "A".into(),
+                hosts: Vec::new(),
+                variables: Vec::new(),
+            };
+            for level in [AccessLevel::Limited, AccessLevel::Full] {
+                let worker = || Limits { runs_in, level, ..Limits::default() };
+                assert!(fits(&worker(), &leader));
+                assert!(!fits(&Limits { browser: true, ..worker() }, &leader));
+                assert!(!fits(&Limits { credentials: vec![used.clone()], ..worker() }, &leader));
+                assert!(!fits(&Limits { readable: vec![secret.clone()], ..worker() }, &leader));
+            }
+        }
     }
 
     #[test]
     fn a_leader_can_not_give_more_than_it_has() {
-        use Isolation::{AsYou, LocalSandbox, Restricted};
-        let leader = limits(Restricted, &["~/docs"], &["~/code"], Some(&["*.example.com", "a.dev:22"]));
+        use RunsIn::{LocalSandbox, Machine};
+        let leader = limits(Machine, &["~/docs"], &["~/code"], Some(&["*.example.com", "a.dev:22"]));
         for (worker, expected) in [
             (leader.clone(), true),
-            (limits(Restricted, &["~/docs/x", "~/code"], &["~/code/a"], Some(&["b.example.com"])), true),
+            (limits(Machine, &["~/docs/x", "~/code"], &["~/code/a"], Some(&["b.example.com"])), true),
             (limits(LocalSandbox, &[], &[], Some(&[])), true),
-            (limits(AsYou, &[], &[], Some(&[])), false),
-            (limits(Restricted, &["~/docs2"], &[], Some(&[])), false),
-            (limits(Restricted, &[], &["~/docs"], Some(&[])), false),
-            (limits(Restricted, &[], &[], Some(&["example.com"])), false),
-            (limits(Restricted, &[], &[], Some(&["a.dev"])), false),
-            (limits(Restricted, &[], &[], None), false),
+            (limits(Machine, &["~/docs2"], &[], Some(&[])), false),
+            (limits(Machine, &[], &["~/docs"], Some(&[])), false),
+            (limits(Machine, &[], &[], Some(&["example.com"])), false),
+            (limits(Machine, &[], &[], Some(&["a.dev"])), false),
+            (limits(Machine, &[], &[], None), false),
         ] {
-            assert_eq!(is_within(&worker, &leader), expected, "{worker:?}");
+            assert_eq!(fits(&worker, &leader), expected, "{worker:?}");
         }
-        let all = limits(Restricted, &[], &[], None);
-        assert!(is_within(&limits(Restricted, &[], &[], Some(&["a.dev"])), &all));
-        assert!(!is_within(&limits(Restricted, &[], &[], Some(&["localhost:5432"])), &all));
-        assert!(!is_within(&all, &limits(LocalSandbox, &[], &[], None)));
-        assert!(is_within(&limits(AsYou, &["~/x"], &[], None), &Limits::as_you()));
+        let all = limits(Machine, &[], &[], None);
+        assert!(fits(&limits(Machine, &[], &[], Some(&["a.dev"])), &all));
+        assert!(!fits(&limits(Machine, &[], &[], Some(&["localhost:5432"])), &all));
+        assert!(!fits(&all, &limits(LocalSandbox, &[], &[], None)));
+        assert!(fits(&limits(Machine, &["~/x"], &[], None), &Limits::full(Machine)));
     }
 
     #[test]
     fn a_leader_can_not_give_a_browser_that_it_does_not_have() {
-        let with = |browser| Limits { browser, ..Limits::as_you() };
-        assert!(is_within(&with(true), &with(true)) && is_within(&with(false), &with(true)));
-        assert!(!is_within(&with(true), &with(false)));
+        let with = |browser| Limits { browser, ..Limits::full(RunsIn::Machine) };
+        assert!(fits(&with(true), &with(true)) && fits(&with(false), &with(true)));
+        assert!(!fits(&with(true), &with(false)));
     }
 
     #[test]
@@ -215,8 +282,8 @@ mod tests {
             Limits { credentials: ids.iter().map(used).collect(), ..Limits::default() }
         };
         let (one, other) = (CredentialId::generate(), CredentialId::generate());
-        assert!(is_within(&with(&[one]), &with(&[other, one])) && is_within(&with(&[]), &with(&[one])));
-        assert!(!is_within(&with(&[one, other]), &with(&[one])));
+        assert!(fits(&with(&[one]), &with(&[other, one])) && fits(&with(&[]), &with(&[one])));
+        assert!(!fits(&with(&[one, other]), &with(&[one])));
     }
 
     #[test]

@@ -1,9 +1,9 @@
 use huxflux_kernel::{Error, MachineId, Result};
-use huxflux_protocol::{COMMAND_DONE, COMMAND_FAILED, HARNESSES, ISOLATION, RunnerEvent};
+use huxflux_protocol::{COMMAND_DONE, COMMAND_FAILED, HARNESSES, MACHINE_ACCESS, RunnerEvent};
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
-    commands::{save_harnesses::save_harnesses, save_isolation::save_isolation},
+    commands::{save_access::save_access, save_harnesses::save_harnesses},
     machines_connection::Listener,
     machines_events::MachineEvent,
     machines_store,
@@ -26,7 +26,7 @@ pub(crate) fn receive_events(
         finish_command(tx, machine, event)?;
         match event.kind.as_str() {
             HARNESSES => save_harnesses(tx, machine, &event.content()?)?,
-            ISOLATION => save_isolation(tx, machine, &event.content()?)?,
+            MACHINE_ACCESS => save_access(tx, machine, &event.content()?)?,
             _ => {}
         }
         listener.received(tx, machine, event)?;

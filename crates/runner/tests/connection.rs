@@ -7,8 +7,8 @@ use huxflux_kernel::{AgentId, CommandId, EntryId, RepositoryId, Result, TurnId, 
 use huxflux_protocol::{
     AGENT_TOKEN, ASK, Ask, COMMAND_DONE, COMMAND_FAILED, Failure, HARNESSES, Hello, HubMessage, Input,
     KnownHarnesses, Limits, PREPARE_WORKSPACE, PrepareWorkspace, RUNNING, RepositorySource, RunnerCommand,
-    RunnerEvent, RunnerMessage, Running, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn, StopTurn,
-    TURN_ENDED, WORKSPACE_LINE, WorkspaceLine, WorkspacePrepared,
+    RunnerEvent, RunnerMessage, Running, RunsIn, SEND_INPUT, START_TURN, STOP_TURN, SendInput, StartTurn,
+    StopTurn, TURN_ENDED, WORKSPACE_LINE, WorkspaceLine, WorkspacePrepared,
 };
 use huxflux_runner::{Channel, Ended, Runner, Setup, Timing};
 use serde::Serialize;
@@ -91,7 +91,7 @@ fn start_turn(folder: &TempDir, text: &str) -> StartTurn {
         settings: BTreeMap::new(),
         tools: Vec::new(),
         message: Input { id: EntryId::generate(), text: text.into(), files: Vec::new(), command: false },
-        limits: Limits::as_you(),
+        limits: Limits::full(RunsIn::Machine),
     }
 }
 

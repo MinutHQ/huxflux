@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use huxflux_kernel::{TerminalId, WorkspaceId};
 use huxflux_protocol::{
-    LOOK_FOR_PROCESSES, Limits, OPEN_TERMINAL, OpenTerminal, StillRunning, Terminal, TerminalPlace,
+    LOOK_FOR_PROCESSES, Limits, OPEN_TERMINAL, OpenTerminal, RunsIn, StillRunning, Terminal, TerminalPlace,
     TerminalSize, WRITE_TERMINAL, WriteTerminal,
 };
 use huxflux_workspaces::WorkspaceState;
@@ -71,7 +71,7 @@ async fn a_shell_that_waits_does_not_count_but_what_it_runs_does() {
 
 async fn open(machine: &Machine, workspace: WorkspaceId) -> TerminalPlace {
     let (id, size) = (TerminalId::generate(), TerminalSize { columns: 80, rows: 24 });
-    let new = OpenTerminal { id, workspace, limits: Limits::as_you(), size };
+    let new = OpenTerminal { id, workspace, limits: Limits::full(RunsIn::Machine), size };
     let opened: Terminal = machine.hub.live.ask(machine.id, OPEN_TERMINAL, &new, SOON).await.unwrap();
     TerminalPlace { workspace, terminal: opened.id }
 }

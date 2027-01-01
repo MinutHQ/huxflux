@@ -4,16 +4,18 @@
 use std::{os::unix::fs::PermissionsExt, path::Path};
 
 use crate::{
-    support::{Machine, add, fake, git, limit, repository, wait_while, workspace_of},
+    support::{
+        CLOUD, FULL, LIMITED, LOCAL, Machine, add, fake, git, limit, repository, wait_while, workspace_of,
+    },
     tools::with_tools,
 };
 use huxflux_agents::NewAgent;
 use huxflux_harness::{Harness, LoginAt, Needs, OwnFolder, SharedLogin};
 use huxflux_hux::{INSIDE, run_inside};
-use huxflux_kernel::AgentId;
+use huxflux_kernel::{AgentId, ProfileId};
 use huxflux_policy::{Caller::User, Scope};
 use huxflux_profiles::{Access, ProfileContent, create_profile, set_access};
-use huxflux_protocol::{Isolation, Network};
+use huxflux_protocol::{AccessLevel, Network, RunsIn};
 use huxflux_runner::Setup;
 use huxflux_sandbox::Tool;
 use huxflux_workspaces::WorkspaceState;
@@ -53,7 +55,7 @@ pub(crate) async fn limited(change: impl FnOnce(&mut Setup)) -> Machine {
         panic!("The limits can't be tested here, which is not a pass. {why}");
     }
     fs::write(machine.files.path().join("secret"), SECRET).await.unwrap();
-    limit(&machine.hub, Isolation::Restricted).await;
+    limit(&machine.hub, LIMITED).await;
     machine
 }
 
@@ -63,6 +65,10 @@ pub(crate) async fn said(machine: &Machine, agent: AgentId, message: &str) -> St
     let outcome = machine.outcome(agent).await;
     assert_eq!(outcome.0, "finished", "{outcome:?}");
     machine.texts(agent).await.pop().unwrap()
+}
+
+fn limited_by(profile: Option<ProfileId>) -> Access {
+    Access { runs_in: RunsIn::Machine, level: AccessLevel::Limited, profile, browser: false }
 }
 
 fn read(path: &Path) -> String {
@@ -90,8 +96,7 @@ async fn let_read(machine: &Machine, agent: AgentId, path: &str) {
     let profile = ProfileContent { name: "Mine".into(), read, ..ProfileContent::default() };
     let choose = move |tx: &mut huxflux_store::Tx<'_>| {
         let profile = Some(create_profile(tx, User, profile)?);
-        let access = Access { isolation: Isolation::Restricted, profile, browser: false };
-        set_access(tx, User, Scope::Agent(agent), Some(access))
+        set_access(tx, User, Scope::Agent(agent), Some(limited_by(profile)))
     };
     machine.hub.write(choose).await.unwrap();
 }
@@ -115,9 +120,9 @@ async fn a_new_choice_applies_from_the_next_turn() {
     let machine = limited(|_| {}).await;
     let (agent, secret) = (machine.agent().await, machine.files.path().join("secret"));
     assert!(!said(&machine, agent, &read(&secret)).await.contains(SECRET));
-    limit(&machine.hub, Isolation::AsYou).await;
+    limit(&machine.hub, FULL).await;
     assert!(said(&machine, agent, &read(&secret)).await.contains(SECRET));
-    limit(&machine.hub, Isolation::Restricted).await;
+    limit(&machine.hub, LIMITED).await;
     assert!(!said(&machine, agent, &read(&secret)).await.contains(SECRET));
 
     let_read(&machine, agent, "~/secret").await;
@@ -136,11 +141,11 @@ async fn an_agent_never_starts_with_fewer_limits_than_chosen() {
     let agent = machine.agent().await;
     wait_while(&machine, agent, WorkspaceState::Preparing).await;
     let marker = machine.files.path().join("started");
-    for isolation in [Isolation::Restricted, Isolation::LocalSandbox, Isolation::CloudSandbox] {
-        limit(&machine.hub, isolation).await;
+    for choice in [LIMITED, LOCAL, CLOUD, (RunsIn::LocalSandbox, AccessLevel::Full)] {
+        limit(&machine.hub, choice).await;
         machine.say(agent, &format!("shell touch {}", marker.display())).await;
         let outcome = machine.outcome(agent).await;
-        assert_eq!(outcome, ("failed".into(), Some("limits_unavailable".into())), "{isolation:?}");
+        assert_eq!(outcome, ("failed".into(), Some("limits_unavailable".into())), "{choice:?}");
     }
     assert!(!fs::try_exists(marker).await.unwrap());
     let sql = "SELECT failure_message FROM agents_turns ORDER BY id LIMIT 1";
@@ -152,19 +157,22 @@ async fn an_agent_never_starts_with_fewer_limits_than_chosen() {
 /// Someone outside holds the limits there, so only an agent that was given those may start.
 #[tokio::test]
 async fn in_a_sandbox_only_its_own_limits_are_accepted() {
-    for (own, other) in [
-        (Isolation::LocalSandbox, Isolation::CloudSandbox),
-        (Isolation::CloudSandbox, Isolation::LocalSandbox),
-    ] {
+    for (own, other) in
+        [(RunsIn::LocalSandbox, RunsIn::CloudSandbox), (RunsIn::CloudSandbox, RunsIn::LocalSandbox)]
+    {
         let machine = limited(|setup| setup.sandbox = Some(own)).await;
-        limit(&machine.hub, own).await;
+        limit(&machine.hub, (own, AccessLevel::Limited)).await;
         let agent = machine.agent().await;
-        assert!(said(&machine, agent, "shell echo $((40 + 2))").await.contains("42"));
-        for isolation in [Isolation::Restricted, other] {
-            limit(&machine.hub, isolation).await;
+        // Full access to a machine is less here than what the user chose.
+        for choice in [(own, AccessLevel::Limited), (own, AccessLevel::Full), FULL] {
+            limit(&machine.hub, choice).await;
+            assert!(said(&machine, agent, "shell echo $((40 + 2))").await.contains("42"), "{choice:?}");
+        }
+        for choice in [LIMITED, (other, AccessLevel::Limited), (other, AccessLevel::Full)] {
+            limit(&machine.hub, choice).await;
             machine.say(agent, "say x").await;
             let outcome = machine.outcome(agent).await;
-            assert_eq!(outcome, ("failed".into(), Some("limits_unavailable".into())), "{isolation:?}");
+            assert_eq!(outcome, ("failed".into(), Some("limits_unavailable".into())), "{choice:?}");
         }
     }
 }
@@ -179,7 +187,7 @@ async fn in_a_sandbox_the_login_is_shared_and_nothing_else() {
         Harness { shared_login: Some(shared(LoginAt::Link(".mine/login".into()))), ..fake("linked", "") };
     let machine = with_tools("", |setup| {
         limits(setup);
-        setup.sandbox = Some(Isolation::LocalSandbox);
+        setup.sandbox = Some(RunsIn::LocalSandbox);
         setup.user_home = setup.home.join("user");
         setup.logins = Some(setup.home.join("logins"));
         for one in [&moved, &linked] {
@@ -187,7 +195,7 @@ async fn in_a_sandbox_the_login_is_shared_and_nothing_else() {
         }
     })
     .await;
-    limit(&machine.hub, Isolation::LocalSandbox).await;
+    limit(&machine.hub, LOCAL).await;
     let (home, logins) = (machine.setup.user_home.clone(), machine.setup.logins.clone().unwrap());
     fs::create_dir_all(logins.join("linked")).await.unwrap();
     fs::create_dir_all(logins.join("moved")).await.unwrap();
@@ -299,12 +307,7 @@ async fn an_adapter_is_installed_where_no_agent_can_change_it() {
     let profile = ProfileContent { name: "Mine".into(), read: vec![folder], ..ProfileContent::default() };
     let choose = move |tx: &mut huxflux_store::Tx<'_>| {
         let profile = Some(create_profile(tx, User, profile)?);
-        set_access(
-            tx,
-            User,
-            Scope::Default,
-            Some(Access { isolation: Isolation::Restricted, profile, browser: false }),
-        )
+        set_access(tx, User, Scope::Default, Some(limited_by(profile)))
     };
     machine.hub.write(choose).await.unwrap();
     let agent = machine.agent().await;
@@ -328,12 +331,7 @@ async fn the_network_is_what_the_profile_says() {
     let profile = ProfileContent { name: "Local".into(), network, ..ProfileContent::default() };
     let choose = move |tx: &mut huxflux_store::Tx<'_>| {
         let profile = Some(create_profile(tx, User, profile)?);
-        set_access(
-            tx,
-            User,
-            Scope::Agent(agent),
-            Some(Access { isolation: Isolation::Restricted, profile, browser: false }),
-        )
+        set_access(tx, User, Scope::Agent(agent), Some(limited_by(profile)))
     };
     machine.hub.write(choose).await.unwrap();
     assert!(said(&machine, agent, &ask).await.contains("reached"));

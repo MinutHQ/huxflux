@@ -11,15 +11,17 @@ use huxflux_profiles::{
     set_access, update_credential, update_profile,
 };
 use huxflux_protocol::{
-    ISOLATION, Isolation, IsolationWay, KnownIsolation, Limits, Network, START_TURN, StartTurn,
+    AccessLevel, AccessWay, KnownAccess, Limits, MACHINE_ACCESS, Network, RunsIn, START_TURN, StartTurn,
 };
 use huxflux_sandboxes::{
     Abilities, Blueprint, Found, Kinds, NewSandbox, SandboxKind, create_sandbox, sandboxes,
 };
 use huxflux_testkit::Hub;
 
-const AS_YOU: Access = Access { isolation: Isolation::AsYou, profile: None, browser: false };
-const SANDBOX: Access = Access { isolation: Isolation::LocalSandbox, profile: None, browser: false };
+const FULL: Access =
+    Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: false };
+const SANDBOX: Access =
+    Access { runs_in: RunsIn::LocalSandbox, level: AccessLevel::Limited, profile: None, browser: false };
 
 async fn choose(hub: &Hub, scope: Scope, access: Access) {
     hub.write(move |tx| set_access(tx, Caller::User, scope, Some(access))).await.unwrap();
@@ -31,13 +33,17 @@ async fn every_turn_starts_with_what_applies_then() {
     let (agent, mut runner) = ready_agent(&hub).await;
     say(&hub, agent, "one").await;
     let (_, first) = runner.expect::<StartTurn>(START_TURN).await;
-    assert_eq!(first.limits.isolation, Isolation::Restricted, "without any choice");
+    assert_eq!(
+        (first.limits.runs_in, first.limits.level),
+        (RunsIn::Machine, AccessLevel::Limited),
+        "without any choice"
+    );
     assert!(matches!(first.limits.network, Network::Hosts(hosts) if !hosts.is_empty()));
 
-    choose(&hub, Scope::Agent(agent), AS_YOU).await;
-    assert_eq!(hub.read(move |connection| reach(connection, agent)).await, Limits::as_you());
+    choose(&hub, Scope::Agent(agent), FULL).await;
+    assert_eq!(hub.read(move |connection| reach(connection, agent)).await, Limits::full(RunsIn::Machine));
     let about = hub.read(move |connection| access(connection, agent)).await;
-    assert_eq!((about.chosen, about.applies), (Some(AS_YOU), AS_YOU));
+    assert_eq!((about.chosen, about.applies), (Some(FULL), FULL));
     assert!(about.meaning[0].contains("everything that you can"));
 }
 
@@ -47,15 +53,15 @@ async fn a_worker_never_gets_more_than_its_leader_has() {
     let machine = hub.pair().await;
     let leader = create(&hub, Caller::User, machine).await;
     let caller = lead(&hub, leader).await;
-    let more = NewAgent { access: Some(AS_YOU), ..new_agent(machine, "more") };
+    let more = NewAgent { access: Some(FULL), ..new_agent(machine, "more") };
     let refused = hub.write(move |tx| create_agent(tx, caller, more)).await.unwrap_err();
     assert_eq!(refused.code(), "more_access");
 
-    choose(&hub, Scope::Default, AS_YOU).await;
+    choose(&hub, Scope::Default, FULL).await;
     choose(&hub, Scope::Agent(leader), SANDBOX).await;
     let worker = create(&hub, caller, machine).await;
     let limits = hub.read(move |connection| reach(connection, worker)).await;
-    assert_eq!(limits.isolation, Isolation::LocalSandbox);
+    assert_eq!(limits.runs_in, RunsIn::LocalSandbox);
 }
 
 #[tokio::test]
@@ -64,13 +70,13 @@ async fn a_machine_that_can_not_limit_agents_gets_none() {
     let machine = hub.pair().await;
     let mut runner = hub.connect(machine).await;
     let problem = Some("Install bubblewrap.".to_owned());
-    let ways = vec![IsolationWay { isolation: Isolation::Restricted, problem }];
-    runner.say(ISOLATION, &KnownIsolation { ways }).await;
+    let ways = vec![AccessWay { runs_in: RunsIn::Machine, level: AccessLevel::Limited, problem }];
+    runner.say(MACHINE_ACCESS, &KnownAccess { ways }).await;
     let new = new_agent(machine, "worker");
     let refused = hub.write(move |tx| create_agent(tx, Caller::User, new)).await.unwrap_err();
     assert_eq!((refused.code(), refused.to_string().contains("Install")), ("limits_unavailable", true));
 
-    let new = NewAgent { access: Some(AS_YOU), ..new_agent(machine, "worker") };
+    let new = NewAgent { access: Some(FULL), ..new_agent(machine, "worker") };
     let started = hub.write(move |tx| create_agent(tx, Caller::User, new)).await.unwrap();
     assert!(matches!(started, Attempted::Done(_)));
     prepare(&mut runner).await;
@@ -81,16 +87,20 @@ async fn a_copy_has_the_limits_of_the_original() {
     let hub = hub();
     let machine = hub.pair().await;
     let agent = create(&hub, Caller::User, machine).await;
-    choose(&hub, Scope::Default, AS_YOU).await;
+    choose(&hub, Scope::Default, FULL).await;
     choose(&hub, Scope::Agent(agent), SANDBOX).await;
     let new = || NewCopy { before: None, files: false, name: None };
     let copied = hub.write(move |tx| copy_agent(tx, Caller::User, agent, new())).await.unwrap();
     let limits = hub.read(move |connection| reach(connection, copied)).await;
-    assert_eq!(limits.isolation, Isolation::LocalSandbox);
+    assert_eq!(limits.runs_in, RunsIn::LocalSandbox);
 
     let mut runner = hub.connect(machine).await;
-    let ways = vec![IsolationWay { isolation: Isolation::LocalSandbox, problem: Some("No Docker.".into()) }];
-    runner.say(ISOLATION, &KnownIsolation { ways }).await;
+    let ways = vec![AccessWay {
+        runs_in: RunsIn::LocalSandbox,
+        level: AccessLevel::Limited,
+        problem: Some("No Docker.".into()),
+    }];
+    runner.say(MACHINE_ACCESS, &KnownAccess { ways }).await;
     let refused = hub.write(move |tx| copy_agent(tx, Caller::User, agent, new())).await.unwrap_err();
     assert_eq!(refused.code(), "limits_unavailable");
 }
@@ -123,7 +133,12 @@ async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
     choose(
         &hub,
         Scope::Agent(agent),
-        Access { isolation: Isolation::Restricted, profile: Some(profile), browser: false },
+        Access {
+            runs_in: RunsIn::Machine,
+            level: AccessLevel::Limited,
+            profile: Some(profile),
+            browser: false,
+        },
     )
     .await;
     let (status, header) = get(&token).await;
@@ -154,7 +169,7 @@ async fn a_machine_gets_a_credential_only_while_its_agents_may_use_it() {
     choose(
         &hub,
         Scope::Agent(agent),
-        Access { isolation: Isolation::AsYou, profile: Some(profile), browser: false },
+        Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: Some(profile), browser: false },
     )
     .await;
     assert_eq!(get(&token).await.0, 403);
@@ -171,6 +186,7 @@ async fn an_agent_works_in_a_sandbox_only_while_that_can_not_reach_more() {
         name: "Box".into(),
         kind: "none".into(),
         image: "image".into(),
+        level: AccessLevel::Limited,
         profile: Some(profile),
         minutes: None,
         pause_minutes: None,
@@ -178,7 +194,12 @@ async fn an_agent_works_in_a_sandbox_only_while_that_can_not_reach_more() {
     hub.write(move |tx| create_sandbox(tx, Caller::User, &kinds, new)).await.unwrap();
     let machine = hub.read(sandboxes).await[0].machine;
 
-    let own = Access { isolation: Isolation::LocalSandbox, profile: Some(profile), browser: false };
+    let own = Access {
+        runs_in: RunsIn::LocalSandbox,
+        level: AccessLevel::Limited,
+        profile: Some(profile),
+        browser: false,
+    };
     choose(&hub, Scope::Default, own).await;
     let agent = create(&hub, Caller::User, machine).await;
     let mut runner = hub.connect(machine).await;

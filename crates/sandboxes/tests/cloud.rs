@@ -5,7 +5,7 @@ use std::{sync::Arc, time::Duration};
 use huxflux_machines::{authenticate, pair_machine};
 use huxflux_policy::Caller;
 use huxflux_profiles::{ProfileContent, update_profile};
-use huxflux_protocol::{Isolation, Network};
+use huxflux_protocol::{Network, RunsIn};
 use huxflux_sandboxes::{NewSandbox, Stage, admitted_machines, create_sandbox, remove_sandbox, run_sandbox};
 
 use crate::support::{World, new};
@@ -19,7 +19,7 @@ async fn its_runner_comes_with_a_code_that_works_once() {
     world.create(None).await;
     let machine = world.until(|all| all[0].is_running).await[0].machine;
     let blueprint = world.kind.last();
-    assert_eq!(blueprint.limits.isolation, Isolation::CloudSandbox);
+    assert_eq!(blueprint.limits.runs_in, RunsIn::CloudSandbox);
     assert!(blueprint.token.is_none(), "a service could keep what it is given");
     let home = blueprint.home.unwrap();
     assert_eq!(home.hub.address, "https://hub.example");

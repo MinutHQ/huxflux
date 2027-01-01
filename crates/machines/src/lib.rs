@@ -10,8 +10,8 @@ mod commands {
     pub(crate) mod put_to_sleep;
     pub(crate) mod receive_events;
     pub(crate) mod remove_machine;
+    pub(crate) mod save_access;
     pub(crate) mod save_harnesses;
-    pub(crate) mod save_isolation;
     pub(crate) mod send_command;
     pub(crate) mod withdraw_command;
 }
@@ -38,7 +38,7 @@ pub use machines_http::{open_routes, routes, runner_routes};
 pub use machines_live::Live;
 pub use machines_model::Machine;
 pub use machines_queries::{
-    authenticate, check_isolation, harness_title, machines, waiting_work, waits_for_runner,
+    authenticate, check_access, harness_title, machines, waiting_work, waits_for_runner,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -66,5 +66,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "machines",
         version: 5,
         sql: include_str!("../migrations/0005_asleep.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "machines",
+        version: 6,
+        sql: include_str!("../migrations/0006_access.sql"),
     },
 ];

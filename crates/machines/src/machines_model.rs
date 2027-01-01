@@ -1,5 +1,5 @@
 use huxflux_kernel::{Error, MachineId, Result, SpoolId};
-use huxflux_protocol::{Hello, IsolationWay, KnownHarness, PROTOCOL_VERSION};
+use huxflux_protocol::{AccessWay, Hello, KnownHarness, PROTOCOL_VERSION};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -15,8 +15,8 @@ pub struct Machine {
     pub version: Option<String>,
     /// The coding agents it knows, as it last reported them.
     pub harnesses: Vec<KnownHarness>,
-    /// The ways to limit agents there, and what is missing for those that don't work.
-    pub isolation: Vec<IsolationWay>,
+    /// Where agents on it run and how much they can access there, and what is missing for what doesn't work.
+    pub access: Vec<AccessWay>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

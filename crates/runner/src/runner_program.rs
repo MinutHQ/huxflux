@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, future::pending, path::PathBuf, pin::pin, sync:
 
 use huxflux_harness::{Harness, Message, Output, Session, Start, ToolServer, ToolsAs};
 use huxflux_kernel::{Error, Result, command_word};
-use huxflux_protocol::{Input, Isolation, Limits, StartTurn};
+use huxflux_protocol::{Input, Limits, RunsIn, StartTurn};
 use huxflux_sandbox::Ready;
 use serde_json::Value;
 use tokio::{fs, sync::mpsc};
@@ -77,7 +77,7 @@ impl Program {
             notes: Some(tools.setup.home.join("notes").join(start.workspace.to_string())),
             more_folders: vec![files.clone()],
         };
-        let is_limited = start.limits.isolation == Isolation::Restricted;
+        let is_limited = start.limits.runs_in == RunsIn::Machine && !start.limits.is_unlimited();
         let who = Who::Agent(start.agent);
         let started = tools.processes.starting(Starter { workspace: start.workspace, who }, is_limited);
         harness.environment.extend(readable(&tools.setup, &start.limits).await?);

@@ -38,8 +38,8 @@ pub use profiles_given::GivenTo;
 pub use profiles_http::routes;
 pub use profiles_model::{Access, AccessInfo, Profile, ProfileContent};
 pub use profiles_queries::{
-    access_in, access_of, credential, credential_header, credential_uses, given_on, limits_of,
-    limits_of_sandbox, limits_on, may_work_in, note_turn, profiles,
+    access_in, access_of, check_reach, chosen_limits, credential, credential_header, credential_uses,
+    given_on, limits_of, limits_of_sandbox, limits_on, may_work_in, note_turn, profiles, with_given_on,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -72,6 +72,11 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "profiles",
         version: 6,
         sql: include_str!("../migrations/0006_last_turn.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "profiles",
+        version: 7,
+        sql: include_str!("../migrations/0007_runs_in.sql"),
     },
 ];
 

@@ -1,7 +1,7 @@
 use huxflux_kernel::{Result, SandboxId};
 use huxflux_machines::add_machine;
 use huxflux_policy::Caller;
-use huxflux_profiles::limits_of_sandbox;
+use huxflux_profiles::{Access, limits_of_sandbox};
 use huxflux_store::Tx;
 
 use crate::{
@@ -15,10 +15,11 @@ use crate::{
 /// Saves what is wanted. The service then makes it.
 pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSandbox) -> Result<SandboxId> {
     caller.require_user()?;
-    let NewSandbox { name, kind, image, profile, minutes, pause_minutes } = new.checked()?;
+    let NewSandbox { name, kind, image, level, profile, minutes, pause_minutes } = new.checked()?;
     let known = kinds.find(&kind)?;
     let abilities = known.abilities();
-    let limits = limits_of_sandbox(tx.connection(), profile, abilities.isolation)?;
+    let runs_in = abilities.runs_in;
+    let limits = limits_of_sandbox(tx.connection(), Access { runs_in, level, profile, browser: false })?;
     abilities.check(known.title(), &limits)?;
     let (minutes, pause_minutes) = (abilities.minutes(minutes)?, abilities.pause(pause_minutes)?);
     let (id, machine) = (SandboxId::generate(), add_machine(tx, caller, &name)?);
@@ -28,6 +29,8 @@ pub fn create_sandbox(tx: &mut Tx<'_>, caller: Caller, kinds: &Kinds, new: NewSa
         name,
         kind,
         image,
+        runs_in,
+        level,
         profile,
         is_wanted: true,
         is_running: false,

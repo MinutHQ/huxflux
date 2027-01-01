@@ -193,7 +193,7 @@ async fn a_worker_comes_and_goes(computer: &Computer, way: &Way) {
     let (client, server) = (&cloud.client, &cloud.server);
     let kinds = client.get("/v1/sandboxes").await.1["kinds"].take();
     let kind = kinds.as_array().unwrap().iter().find(|kind| kind["name"] == PLUGIN).unwrap();
-    assert_eq!(kind["isolation"], "cloud_sandbox");
+    assert_eq!(kind["runs_in"], "cloud_sandbox");
     assert_eq!(kind["cannot"].as_array().unwrap().len(), 2, "{kind}");
 
     let (path, _) = cloud.sandbox().await;

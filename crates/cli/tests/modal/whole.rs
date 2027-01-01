@@ -122,7 +122,10 @@ async fn after_a_failed_snapshot_its_agent_goes_on_with_what_the_hub_has() {
     });
     write_settings(&place.home(0).await.join(".huxflux"), &json!({ "harnesses": [fake] })).await;
     client
-        .post("/v1/access", &json!({ "scope": "default", "access": { "isolation": "cloud_sandbox" } }))
+        .post(
+            "/v1/access",
+            &json!({ "scope": "default", "access": { "runs_in": "cloud_sandbox", "level": "limited" } }),
+        )
         .await;
     place.stop(&path).await;
     place.start(&path).await;

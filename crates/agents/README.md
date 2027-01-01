@@ -112,7 +112,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - An agent asks with the tool `ask_for_secret`, also as `hux ask_for_secret`: what, why and for which hosts. For anything else, such as an email address, it asks a normal question.
 - The user's answer goes to `/v1/secret-requests/{id}/answer` and into a credential, never into a message, an event or an error. The agent hears only ready, refused or later.
 - **The request is only a suggestion.** Hosts, header and who gets it are what the user sends. The agent's words are cleaned of marks that hide something, and an app has to show them as the agent's. Using a saved credential never changes its hosts.
-- **Nothing is promised that isn't true.** Without limits, or in a sandbox that can't add it from outside, only a secret that programs read can be given, and the answer says why. In a sandbox, it is for all who work there, because they can't be kept apart.
+- **Nothing is promised that isn't true.** With full access to a machine, or in a sandbox that can't add it from outside, only a secret that programs read can be given, and the answer says why. In a sandbox, it is for all who work there, because they can't be kept apart.
 - The turn after the answer has it. The runner replaces the program for that and goes on with the same conversation, because what a program trusts is set when it starts. A running sandbox has it within seconds.
 - **Deleting counts at once:** the machine stops adding it to requests, also in open connections. If the machine is away, that waits until it is back. What programs could read can't be taken back, so the user has to change it at the service.
 - Asking again for the same changes nothing, and after a no it is refused. Five can wait at once.

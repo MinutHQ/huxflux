@@ -49,7 +49,7 @@ async fn overview(
             name: kind.name().into(),
             title: kind.title().into(),
             problem,
-            isolation: abilities.isolation,
+            runs_in: abilities.runs_in,
             cannot: abilities.missing(),
             longest_minutes: abilities.longest_minutes,
             can_pause: abilities.can_pause(),
@@ -62,7 +62,7 @@ async fn overview(
     .await
 }
 
-/// Make a sandbox. It becomes a machine for agents that have this kind of isolation as their limit.
+/// Make a sandbox. It becomes a machine for agents that run in this kind of place.
 #[utoipa::path(post, path = "/v1/sandboxes", tag = "sandboxes", request_body = NewSandbox,
     responses((status = 200, body = Created<SandboxId>)))]
 async fn create(

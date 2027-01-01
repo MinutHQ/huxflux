@@ -80,7 +80,7 @@ async fn remove(
     web.run(command, move |tx| remove_profile(tx, caller, id)).await
 }
 
-/// Get how agents are limited by default or in a project. Each agent has its own address for this.
+/// Get where agents run and what they can access, by default or in a project. Each agent has its own address for this.
 #[utoipa::path(get, path = "/v1/access", tag = "access", params(Where),
     responses((status = 200, body = Snapshot<AccessInfo>)))]
 async fn get_access(
@@ -91,7 +91,7 @@ async fn get_access(
     web.read(move |connection| profiles_queries::access_in(connection, scope, None)).await
 }
 
-/// Choose how agents are limited: by default, in a project, or one agent. Applies from their next turn on.
+/// Choose where agents run and what they can access: by default, in a project, or one agent. Applies from their next turn on.
 #[utoipa::path(post, path = "/v1/access", tag = "access", request_body = ChooseAccess,
     responses((status = 204)))]
 async fn choose_access(

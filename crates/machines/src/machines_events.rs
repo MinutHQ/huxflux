@@ -1,7 +1,7 @@
 //! What the log says about this feature, and so what apps and the description of the API get.
 
 use huxflux_kernel::CommandId;
-use huxflux_protocol::{KnownHarnesses, KnownIsolation};
+use huxflux_protocol::{KnownAccess, KnownHarnesses};
 use huxflux_store::Happened;
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -28,9 +28,9 @@ pub enum MachineEvent {
     /// Which coding agents it has.
     #[serde(rename = "machine.harnesses_changed")]
     HarnessesChanged(KnownHarnesses),
-    /// How it can keep agents away from the rest of it.
-    #[serde(rename = "machine.isolation_changed")]
-    IsolationChanged(KnownIsolation),
+    /// What agents there can be given.
+    #[serde(rename = "machine.access_changed")]
+    AccessChanged(KnownAccess),
     /// For the hub itself. A machine has something to do.
     #[serde(rename = "machine.command_queued")]
     CommandQueued { id: CommandId, kind: String },

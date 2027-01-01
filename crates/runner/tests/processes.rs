@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use huxflux_kernel::{AgentId, Result, TerminalId, WorkspaceId};
 use huxflux_protocol::{
-    CLOSE_TERMINAL, Isolation, LIST_PROCESSES, Limits, ListProcesses, OPEN_TERMINAL, OpenPort, OpenTerminal,
-    PortReach, RunningProcess, STOP_PROCESS, StartedBy, StopProcess, Terminal, TerminalPlace, TerminalSize,
+    CLOSE_TERMINAL, LIST_PROCESSES, Limits, ListProcesses, OPEN_TERMINAL, OpenPort, OpenTerminal, PortReach,
+    RunningProcess, RunsIn, STOP_PROCESS, StartedBy, StopProcess, Terminal, TerminalPlace, TerminalSize,
     WRITE_TERMINAL, WriteTerminal,
 };
 use huxflux_runner::Setup;
@@ -16,7 +16,7 @@ use tokio::time::{sleep, timeout};
 
 use crate::{
     limits::{limited, said},
-    support::{Machine, SOON, limit, remove, wait_while, workspace_of},
+    support::{Choice, FULL, LIMITED, Machine, SOON, limit, remove, wait_while, workspace_of},
 };
 
 pub(crate) fn server(port: u16) -> String {
@@ -33,9 +33,9 @@ pub(crate) struct Place {
 
 impl Place {
     /// Its agents have the limits of a restricted process, or none.
-    pub(crate) async fn new(isolation: Isolation, change: impl FnOnce(&mut Setup)) -> Self {
+    pub(crate) async fn new(choice: Choice, change: impl FnOnce(&mut Setup)) -> Self {
         let machine = limited(change).await;
-        limit(&machine.hub, isolation).await;
+        limit(&machine.hub, choice).await;
         Self { machine }
     }
 
@@ -122,8 +122,8 @@ async fn program_of(place: &Place, agent: AgentId, server: &RunningProcess) -> S
     pid.to_string()
 }
 
-async fn stays_while_its_server_listens(isolation: Isolation) {
-    let place = Place::new(isolation, |setup| setup.idle = Duration::from_millis(300)).await;
+async fn stays_while_its_server_listens(choice: Choice) {
+    let place = Place::new(choice, |setup| setup.idle = Duration::from_millis(300)).await;
     let agent = place.machine.agent().await;
     let held = Port::hold();
     let port = held.address.port();
@@ -146,17 +146,17 @@ async fn stays_while_its_server_listens(isolation: Isolation) {
 
 #[tokio::test]
 async fn an_idle_agent_stays_while_its_server_listens() {
-    stays_while_its_server_listens(Isolation::AsYou).await;
+    stays_while_its_server_listens(FULL).await;
 }
 
 #[tokio::test]
 async fn an_idle_agent_with_limits_stays_while_its_server_listens() {
-    stays_while_its_server_listens(Isolation::Restricted).await;
+    stays_while_its_server_listens(LIMITED).await;
 }
 
 #[tokio::test]
 async fn a_server_is_listed_with_its_agent_and_clients_hear_of_it() {
-    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let place = Place::new(FULL, |_| {}).await;
     let (agent, other) = (place.machine.agent().await, place.machine.agent().await);
     said(&place.machine, agent, "shell true").await;
     said(&place.machine, other, "shell true").await;
@@ -193,12 +193,12 @@ async fn a_server_is_listed_with_its_agent_and_clients_hear_of_it() {
 
 #[tokio::test]
 async fn a_server_in_a_terminal_leads_back_to_the_terminal() {
-    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let place = Place::new(FULL, |_| {}).await;
     let agent = place.machine.agent().await;
     let held = Port::hold();
     let port = held.address.port();
-    for limits in [Limits::as_you(), Limits { isolation: Isolation::Restricted, ..Limits::default() }] {
-        let is_limited = limits.isolation == Isolation::Restricted;
+    for limits in [Limits::full(RunsIn::Machine), Limits::default()] {
+        let is_limited = (limits.runs_in, limits.level) == LIMITED;
         let terminal = place.terminal(agent, limits, "true").await;
         sleep(Duration::from_millis(300)).await;
         assert_eq!(place.all().await, [], "a shell that waits is no program");
@@ -215,12 +215,12 @@ async fn a_server_in_a_terminal_leads_back_to_the_terminal() {
 
 #[tokio::test]
 async fn what_outlives_its_terminal_can_still_be_found() {
-    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let place = Place::new(FULL, |_| {}).await;
     let agent = place.machine.agent().await;
     let held = Port::hold();
     let port = held.address.port();
     let text = format!("setsid {} & sleep 0.2; exit", server(port));
-    place.terminal(agent, Limits::as_you(), &text).await;
+    place.terminal(agent, Limits::full(RunsIn::Machine), &text).await;
     place.until(agent, |found| found.iter().any(|one| serves(one, port) && one.terminal.is_none())).await;
     let shown = place.until_serving(agent, port).await;
     place.stop(shown.workspace, &shown).await.unwrap();
@@ -229,7 +229,7 @@ async fn what_outlives_its_terminal_can_still_be_found() {
 
 #[tokio::test]
 async fn agents_with_limits_have_the_same_port_and_can_not_name_another() {
-    let place = Place::new(Isolation::Restricted, |_| {}).await;
+    let place = Place::new(LIMITED, |_| {}).await;
     let (one, two) = (place.machine.agent().await, place.machine.agent().await);
     let mark = said(&place.machine, one, "shell printenv HUXFLUX_STARTED_BY").await;
     let mark = mark.lines().next().unwrap();
@@ -245,7 +245,7 @@ async fn agents_with_limits_have_the_same_port_and_can_not_name_another() {
 
 #[tokio::test]
 async fn what_runs_ends_with_its_workspace() {
-    let place = Place::new(Isolation::AsYou, |_| {}).await;
+    let place = Place::new(FULL, |_| {}).await;
     let (agent, other) = (place.machine.agent().await, place.machine.agent().await);
     let held = [Port::hold(), Port::hold()];
     let ports = held.each_ref().map(|held| held.address.port());

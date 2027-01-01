@@ -1,6 +1,18 @@
 {
   "data": [
     {
+      "access": [
+        {
+          "level": "limited",
+          "problem": "This machine has no way to restrict programs that Huxflux knows.",
+          "runs_in": "machine"
+        },
+        {
+          "level": "full",
+          "problem": null,
+          "runs_in": "machine"
+        }
+      ],
       "asleep": false,
       "connected": true,
       "harnesses": [
@@ -20,24 +32,6 @@
         }
       ],
       "id": "mch_00000000000000000000000000000002",
-      "isolation": [
-        {
-          "isolation": "as_you",
-          "problem": null
-        },
-        {
-          "isolation": "restricted",
-          "problem": "This machine has no way to restrict programs that Huxflux knows."
-        },
-        {
-          "isolation": "local_sandbox",
-          "problem": "This machine isn't a sandbox on your computer. Make one, and let the agent work there."
-        },
-        {
-          "isolation": "cloud_sandbox",
-          "problem": "This machine isn't a sandbox at a cloud service. Make one, and let the agent work there."
-        }
-      ],
       "last_seen_at_ms": 1772434800000,
       "name": "Studio computer",
       "version": "0.0.0"

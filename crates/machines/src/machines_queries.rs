@@ -1,6 +1,6 @@
 use huxflux_access::hash_token;
 use huxflux_kernel::{Error, ErrorKind, MachineId, Result};
-use huxflux_protocol::Isolation;
+use huxflux_protocol::{AccessLevel, RunsIn};
 use rusqlite::Connection;
 
 use crate::{machines_model::Machine, machines_store};
@@ -34,15 +34,27 @@ pub fn waiting_work(connection: &Connection, id: MachineId) -> Result<Vec<String
 }
 
 /// Refuses early what the machine would refuse. One that hasn't said yet decides when the agent starts.
-pub fn check_isolation(connection: &Connection, id: MachineId, wanted: Isolation) -> Result<()> {
-    let ways =
-        machines_store::machine_with_id(connection, id)?.map(|machine| machine.isolation).unwrap_or_default();
-    if ways.is_empty() || wanted == Isolation::AsYou {
+pub fn check_access(
+    connection: &Connection,
+    id: MachineId,
+    runs_in: RunsIn,
+    level: AccessLevel,
+) -> Result<()> {
+    let ways = machines_store::machine_with_id(connection, id)?.map(|machine| machine.access);
+    let ways = ways.unwrap_or_default();
+    // Full access to a machine also counts in a sandbox, where it is less.
+    if ways.is_empty() || (runs_in, level) == (RunsIn::Machine, AccessLevel::Full) {
         return Ok(());
     }
     let refused = |why: &str| Err(Error::conflict("limits_unavailable", why.to_owned()));
-    match ways.into_iter().find(|way| way.isolation == wanted) {
-        None => refused("This machine doesn't offer this way to limit agents. Choose another one."),
+    match ways.into_iter().find(|way| (way.runs_in, way.level) == (runs_in, level)) {
         Some(way) => way.problem.map_or(Ok(()), |problem| refused(&problem)),
+        None => refused(match runs_in {
+            RunsIn::Machine => {
+                "This machine is a sandbox. Choose the sandbox as the place where the agent runs."
+            }
+            RunsIn::LocalSandbox => "This machine isn't a sandbox on your computer. Choose one that is.",
+            RunsIn::CloudSandbox => "This machine isn't a sandbox at a cloud service. Choose one that is.",
+        }),
     }
 }

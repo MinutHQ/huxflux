@@ -14,7 +14,7 @@
         "tags": [
           "access"
         ],
-        "summary": "Get how agents are limited by default or in a project. Each agent has its own address for this.",
+        "summary": "Get where agents run and what they can access, by default or in a project. Each agent has its own address for this.",
         "operationId": "get_access",
         "parameters": [
           {
@@ -53,7 +53,7 @@
         "tags": [
           "access"
         ],
-        "summary": "Choose how agents are limited: by default, in a project, or one agent. Applies from their next turn on.",
+        "summary": "Choose where agents run and what they can access: by default, in a project, or one agent. Applies from their next turn on.",
         "operationId": "choose_access",
         "requestBody": {
           "content": {
@@ -6439,7 +6439,7 @@
         "tags": [
           "sandboxes"
         ],
-        "summary": "Make a sandbox. It becomes a machine for agents that have this kind of isolation as their limit.",
+        "summary": "Make a sandbox. It becomes a machine for agents that run in this kind of place.",
         "operationId": "create",
         "requestBody": {
           "content": {
@@ -8723,28 +8723,32 @@
     "schemas": {
       "Access": {
         "type": "object",
-        "description": "How an agent is limited, and what it can reach then.",
+        "description": "Where an agent runs, and what it can access there.",
         "required": [
-          "isolation"
+          "runs_in",
+          "level"
         ],
         "properties": {
           "browser": {
             "type": "boolean",
             "description": "Lets it open web pages in a browser on its machine, to test what it builds. Not the user's own browser."
           },
-          "isolation": {
-            "$ref": "#/components/schemas/Isolation"
+          "level": {
+            "$ref": "#/components/schemas/AccessLevel"
           },
           "profile": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ProfileId",
-                "description": "Without one, the built-in one. Without limits, it has no effect."
+                "description": "What limited allows. Without one, the built-in one. It has no effect on full access."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "runs_in": {
+            "$ref": "#/components/schemas/RunsIn"
           }
         },
         "additionalProperties": false
@@ -8816,6 +8820,37 @@
               "type": "string"
             },
             "description": "What that means, for people. One sentence each."
+          }
+        }
+      },
+      "AccessLevel": {
+        "type": "string",
+        "description": "How much an agent can access in the place where it runs.",
+        "enum": [
+          "limited",
+          "full"
+        ]
+      },
+      "AccessWay": {
+        "type": "object",
+        "description": "One choice that a machine knows. What isn't listed doesn't exist there.",
+        "required": [
+          "runs_in",
+          "level"
+        ],
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/AccessLevel"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it doesn't work there, and what to do about that. Missing if it works."
+          },
+          "runs_in": {
+            "$ref": "#/components/schemas/RunsIn"
           }
         }
       },
@@ -14130,33 +14165,6 @@
           }
         }
       },
-      "Isolation": {
-        "type": "string",
-        "enum": [
-          "as_you",
-          "restricted",
-          "local_sandbox",
-          "cloud_sandbox"
-        ]
-      },
-      "IsolationWay": {
-        "type": "object",
-        "required": [
-          "isolation"
-        ],
-        "properties": {
-          "isolation": {
-            "$ref": "#/components/schemas/Isolation"
-          },
-          "problem": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Why it doesn't work there, and what to do about that. Missing if it works."
-          }
-        }
-      },
       "Key": {
         "type": "object",
         "required": [
@@ -14286,6 +14294,21 @@
           "single": {
             "type": "boolean",
             "description": "Whether it is only that one file."
+          }
+        }
+      },
+      "KnownAccess": {
+        "type": "object",
+        "description": "Content of `runner.access`.",
+        "required": [
+          "ways"
+        ],
+        "properties": {
+          "ways": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessWay"
+            }
           }
         }
       },
@@ -14508,6 +14531,9 @@
             "$ref": "#/components/schemas/ImportChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/MachineAccessChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/MachineAsleepEvent"
           },
           {
@@ -14524,9 +14550,6 @@
           },
           {
             "$ref": "#/components/schemas/MachineHarnessesChangedEvent"
-          },
-          {
-            "$ref": "#/components/schemas/MachineIsolationChangedEvent"
           },
           {
             "$ref": "#/components/schemas/MachinePairedEvent"
@@ -14822,13 +14845,13 @@
             "grant.recorded": "#/components/schemas/GrantRecordedEvent",
             "grant.revoked": "#/components/schemas/GrantRevokedEvent",
             "import.changed": "#/components/schemas/ImportChangedEvent",
+            "machine.access_changed": "#/components/schemas/MachineAccessChangedEvent",
             "machine.asleep": "#/components/schemas/MachineAsleepEvent",
             "machine.command_queued": "#/components/schemas/MachineCommandQueuedEvent",
             "machine.connected": "#/components/schemas/MachineConnectedEvent",
             "machine.disconnected": "#/components/schemas/MachineDisconnectedEvent",
             "machine.event_skipped": "#/components/schemas/MachineEventSkippedEvent",
             "machine.harnesses_changed": "#/components/schemas/MachineHarnessesChangedEvent",
-            "machine.isolation_changed": "#/components/schemas/MachineIsolationChangedEvent",
             "machine.paired": "#/components/schemas/MachinePairedEvent",
             "machine.removed": "#/components/schemas/MachineRemovedEvent",
             "message.changed": "#/components/schemas/MessageChangedEvent",
@@ -14952,21 +14975,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/KnownHarness"
-            }
-          }
-        }
-      },
-      "KnownIsolation": {
-        "type": "object",
-        "description": "Content of `runner.isolation`.",
-        "required": [
-          "ways"
-        ],
-        "properties": {
-          "ways": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/IsolationWay"
             }
           }
         }
@@ -15252,9 +15260,16 @@
           "connected",
           "asleep",
           "harnesses",
-          "isolation"
+          "access"
         ],
         "properties": {
+          "access": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccessWay"
+            },
+            "description": "Where agents on it run and how much they can access there, and what is missing for what doesn't work."
+          },
           "asleep": {
             "type": "boolean",
             "description": "The hub stopped it because nothing happened there. Whatever needs it wakes it."
@@ -15272,13 +15287,6 @@
           "id": {
             "$ref": "#/components/schemas/MachineId"
           },
-          "isolation": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/IsolationWay"
-            },
-            "description": "The ways to limit agents there, and what is missing for those that don't work."
-          },
           "last_seen_at_ms": {
             "type": [
               "integer",
@@ -15294,6 +15302,26 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        }
+      },
+      "MachineAccessChangedEvent": {
+        "type": "object",
+        "description": "What agents there can be given.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/KnownAccess",
+            "description": "What agents there can be given."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.access_changed"
             ]
           }
         }
@@ -15465,26 +15493,6 @@
       "MachineId": {
         "type": "string",
         "pattern": "^mch_[0-9a-f]{32}$"
-      },
-      "MachineIsolationChangedEvent": {
-        "type": "object",
-        "description": "How it can keep agents away from the rest of it.",
-        "required": [
-          "data",
-          "type"
-        ],
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/KnownIsolation",
-            "description": "How it can keep agents away from the rest of it."
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "machine.isolation_changed"
-            ]
-          }
-        }
       },
       "MachinePairedEvent": {
         "type": "object",
@@ -17308,6 +17316,10 @@
           "kind": {
             "type": "string"
           },
+          "level": {
+            "$ref": "#/components/schemas/AccessLevel",
+            "description": "What all who work in it can access at most. Full is the whole internet, and nothing in the user's own network."
+          },
           "minutes": {
             "type": [
               "integer",
@@ -17332,7 +17344,8 @@
           "profile": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ProfileId"
+                "$ref": "#/components/schemas/ProfileId",
+                "description": "What limited allows. Without one, the built-in profile."
               },
               {
                 "type": "null"
@@ -21680,6 +21693,15 @@
           }
         }
       },
+      "RunsIn": {
+        "type": "string",
+        "description": "Where an agent works.",
+        "enum": [
+          "machine",
+          "local_sandbox",
+          "cloud_sandbox"
+        ]
+      },
       "Sandbox": {
         "type": "object",
         "required": [
@@ -21688,6 +21710,8 @@
           "name",
           "kind",
           "image",
+          "runs_in",
+          "level",
           "is_wanted",
           "is_running",
           "stage",
@@ -21738,6 +21762,10 @@
             "format": "int64",
             "description": "What was left of its time when it was paused, in milliseconds."
           },
+          "level": {
+            "$ref": "#/components/schemas/AccessLevel",
+            "description": "What all who work in it can access at most. Full is the whole internet, and nothing in the user's own network."
+          },
           "machine": {
             "$ref": "#/components/schemas/MachineId",
             "description": "Where its agents run."
@@ -21774,12 +21802,16 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ProfileId",
-                "description": "What can be reached from inside. Without one, the built-in profile."
+                "description": "What limited allows. Without one, the built-in profile."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "runs_in": {
+            "$ref": "#/components/schemas/RunsIn",
+            "description": "On this computer, or at a cloud service."
           },
           "saving": {
             "$ref": "#/components/schemas/SandboxSavingChoice",
@@ -21938,7 +21970,7 @@
         "required": [
           "name",
           "title",
-          "isolation",
+          "runs_in",
           "cannot",
           "can_pause"
         ],
@@ -21953,10 +21985,6 @@
               "type": "string"
             },
             "description": "What it can't do, for people. Show it before one is made."
-          },
-          "isolation": {
-            "$ref": "#/components/schemas/Isolation",
-            "description": "Which agents can work in it: those with this way to limit them. At a cloud service, it costs money while it runs."
           },
           "longest_minutes": {
             "type": [
@@ -21975,6 +22003,10 @@
               "null"
             ],
             "description": "Why it doesn't work here, and what to do."
+          },
+          "runs_in": {
+            "$ref": "#/components/schemas/RunsIn",
+            "description": "On this computer, or at a cloud service, where it costs money while it runs."
           },
           "title": {
             "type": "string"
@@ -25617,9 +25649,16 @@
                 "connected",
                 "asleep",
                 "harnesses",
-                "isolation"
+                "access"
               ],
               "properties": {
+                "access": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccessWay"
+                  },
+                  "description": "Where agents on it run and how much they can access there, and what is missing for what doesn't work."
+                },
                 "asleep": {
                   "type": "boolean",
                   "description": "The hub stopped it because nothing happened there. Whatever needs it wakes it."
@@ -25636,13 +25675,6 @@
                 },
                 "id": {
                   "$ref": "#/components/schemas/MachineId"
-                },
-                "isolation": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/IsolationWay"
-                  },
-                  "description": "The ways to limit agents there, and what is missing for those that don't work."
                 },
                 "last_seen_at_ms": {
                   "type": [

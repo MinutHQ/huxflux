@@ -7,7 +7,7 @@ use huxflux_projects::{
     Attention, NewProject, ProjectChange, ProjectLeader, ProjectState, change_project, create_project,
     projects,
 };
-use huxflux_protocol::Isolation;
+use huxflux_protocol::{AccessLevel, RunsIn};
 use huxflux_testkit::Hub;
 use huxflux_tools::{Role, members, role};
 use serde_json::json;
@@ -66,17 +66,22 @@ async fn a_leader_whose_workspace_is_gone_needs_the_user() -> Result<()> {
 
 #[tokio::test]
 async fn everyone_in_it_has_the_limits_of_the_project() {
-    let as_you = Access { isolation: Isolation::AsYou, profile: None, browser: false };
-    let team = Team::with(|new| NewProject { access: Some(as_you), ..new }).await;
+    let full = Access { runs_in: RunsIn::Machine, level: AccessLevel::Full, profile: None, browser: false };
+    let team = Team::with(|new| NewProject { access: Some(full), ..new }).await;
     assert!(team.call("start_worker", json!({ "message": "Go" })).await.starts_with("Started "));
     let id = team.id;
-    let offline = Some(Access { isolation: Isolation::LocalSandbox, profile: None, browser: false });
+    let offline = Some(Access {
+        runs_in: RunsIn::LocalSandbox,
+        level: AccessLevel::Limited,
+        profile: None,
+        browser: false,
+    });
     run(&team.hub, move |tx| set_access(tx, User, Scope::Project(id), offline)).await.unwrap();
     let members = team.hub.read(move |connection| members(connection, id)).await;
     assert_eq!(members.len(), 2);
     for (agent, _) in members {
         let limits = team.hub.read(move |connection| reach(connection, agent)).await;
-        assert_eq!(limits.isolation, Isolation::LocalSandbox, "a change reaches the leader too");
+        assert_eq!(limits.runs_in, RunsIn::LocalSandbox, "a change reaches the leader too");
     }
 }
 

@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use huxflux_access::connection_name;
 use huxflux_agents::{agent, is_active};
 use huxflux_kernel::{AgentId, Result, TaskId};
+use huxflux_store::last_event_ms;
 use huxflux_tasks::{Filter, tasks};
 use huxflux_tools::role;
 use rusqlite::Connection;
@@ -10,6 +11,7 @@ use rusqlite::Connection;
 use crate::{
     attention_model::{Kind, Need, in_order},
     attention_sources::{SOURCES, failed},
+    attention_store,
 };
 
 /// Everything that waits for the user, the most urgent first.
@@ -41,7 +43,23 @@ pub fn needs(connection: &Connection) -> Result<Vec<Need>> {
         need.asked_by = asked_by(connection, worker)?;
         needs.push(need);
     }
+    let (known, now) = (attention_store::since(connection)?, last_event_ms(connection)?);
+    for need in &mut needs {
+        need.since_ms = known.get(&need.key).copied().unwrap_or(now);
+    }
     Ok(in_order(needs))
+}
+
+/// Remembers since when each of these waits, and forgets the rest. What comes back later has begun again.
+pub(crate) fn remember(connection: &Connection, needs: &[Need]) -> Result<()> {
+    let known = attention_store::since(connection)?;
+    for need in needs {
+        attention_store::add(connection, &need.key, need.since_ms)?;
+    }
+    for key in known.keys().filter(|key| !needs.iter().any(|need| need.key == **key)) {
+        attention_store::remove(connection, key)?;
+    }
+    Ok(())
 }
 
 /// Whose work an agent does, if it is an outside agent's.

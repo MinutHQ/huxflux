@@ -16279,8 +16279,10 @@
         "required": [
           "key",
           "kind",
+          "since_ms",
           "title",
-          "text"
+          "text",
+          "answers"
         ],
         "properties": {
           "agent": {
@@ -16299,6 +16301,13 @@
               "null"
             ],
             "description": "Send the answer to this address. Without one, it can't be answered in the hub."
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedAnswer"
+            },
+            "description": "What the user can do here, the usual first. Empty if they have to do something elsewhere, such as on a computer."
           },
           "asked_by": {
             "type": [
@@ -16341,6 +16350,11 @@
               }
             ]
           },
+          "since_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Since when it waits."
+          },
           "task": {
             "oneOf": [
               {
@@ -16359,6 +16373,264 @@
             "description": "Who or what needs the user."
           }
         }
+      },
+      "NeedAnswer": {
+        "type": "object",
+        "description": "One thing that the user can do, such as for a button. It is a usual request of this API, so it can be refused.",
+        "required": [
+          "label",
+          "method",
+          "address",
+          "inputs",
+          "destroys",
+          "opens_page"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "With everything that belongs to it, such as a query."
+          },
+          "body": {
+            "description": "Send it as it is, once the `inputs` are in it. Missing if the request has no content."
+          },
+          "destroys": {
+            "type": "boolean",
+            "description": "Something can be lost for good, so ask the user once more."
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedInput"
+            },
+            "description": "What the user has to say first. Don't offer this answer if you don't know the `kind` of one that is needed."
+          },
+          "label": {
+            "type": "string",
+            "description": "For people."
+          },
+          "method": {
+            "$ref": "#/components/schemas/NeedMethod"
+          },
+          "opens_page": {
+            "type": "boolean",
+            "description": "The reply has an `address` to open in the user's browser, and a `code` that the page there shows too."
+          }
+        }
+      },
+      "NeedInput": {
+        "type": "object",
+        "description": "Something that the user types or chooses.",
+        "required": [
+          "at",
+          "label",
+          "is_needed",
+          "takes"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "Where it belongs in `body`, as a JSON Pointer such as `/answer/content`. What is there already is the\nvalue of today."
+          },
+          "is_needed": {
+            "type": "boolean",
+            "description": "Otherwise leave it out if the user says nothing."
+          },
+          "label": {
+            "type": "string",
+            "description": "For people."
+          },
+          "takes": {
+            "$ref": "#/components/schemas/NeedInputKind"
+          }
+        }
+      },
+      "NeedInputChoice": {
+        "type": "object",
+        "required": [
+          "label",
+          "value"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "For people."
+          },
+          "value": {}
+        }
+      },
+      "NeedInputKind": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A whole number.",
+            "required": [
+              "at_least",
+              "kind"
+            ],
+            "properties": {
+              "at_least": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "number"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The `value` of one of these.",
+            "required": [
+              "options",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "choice"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NeedInputChoice"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An object that fits this JSON Schema. Each field is a text, a number, a boolean or a list of choices.",
+            "required": [
+              "schema",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "form"
+                ]
+              },
+              "schema": {}
+            }
+          },
+          {
+            "type": "object",
+            "description": "The ID of an agent from `/v1/agents`.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "agent"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The ID of a machine from `/v1/machines`.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "machine"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The name of a harness that is installed on the machine that the user chooses, from `/v1/machines`.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "harness"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The ID of a repository from `/v1/repositories`.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "repository"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The ID of a saved credential from `/v1/credentials`.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "credential"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A `NewCredential` with something secret. Hide it while the user types, and never save it in the app.",
+            "required": [
+              "suggested",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "new_credential"
+                ]
+              },
+              "suggested": {
+                "$ref": "#/components/schemas/CredentialContent",
+                "description": "What the form starts with. An agent wrote it, so let the user check and change all of it."
+              }
+            }
+          }
+        ],
+        "description": "What an input takes. Newer hubs can have more kinds."
       },
       "NeedKind": {
         "type": "string",
@@ -16380,6 +16652,14 @@
           "stuck",
           "pull_request",
           "goal_reached"
+        ]
+      },
+      "NeedMethod": {
+        "type": "string",
+        "enum": [
+          "POST",
+          "PUT",
+          "DELETE"
         ]
       },
       "NeedsYouChangedEvent": {
@@ -25484,8 +25764,10 @@
               "required": [
                 "key",
                 "kind",
+                "since_ms",
                 "title",
-                "text"
+                "text",
+                "answers"
               ],
               "properties": {
                 "agent": {
@@ -25504,6 +25786,13 @@
                     "null"
                   ],
                   "description": "Send the answer to this address. Without one, it can't be answered in the hub."
+                },
+                "answers": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NeedAnswer"
+                  },
+                  "description": "What the user can do here, the usual first. Empty if they have to do something elsewhere, such as on a computer."
                 },
                 "asked_by": {
                   "type": [
@@ -25545,6 +25834,11 @@
                       "type": "null"
                     }
                   ]
+                },
+                "since_ms": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Since when it waits."
                 },
                 "task": {
                   "oneOf": [

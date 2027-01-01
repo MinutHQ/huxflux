@@ -92,36 +92,35 @@ The message waits in `…/queue` until the agent takes it. Then `entry.added` pu
 
 ## Answer what an agent asks
 
-Everything that waits for the user is in one list. A `permission` names its choices, and a `form` has a JSON Schema of its fields:
+Everything that waits for the user is in one list, with `answers` that are ready to send. Each has a `label` for a button, and the `method`, `address` and `body` of a request:
 
 ```sh
 NEED=$(ask "$HUB/v1/needs-you" | jq -c --arg agent "$AGENT" '.data[] | select(.agent == $agent)')
-CHOICE=$(ask "$HUB/v1/agents/$AGENT/questions" | jq -r '.data[0].content.choices[0].optionId')
-ask "$HUB$(jq -r .answer_at <<< "$NEED")" --json "{\"answer\": {\"choice\": \"$CHOICE\"}}"
+jq -r '.text, .answers[].label' <<< "$NEED"
+ANSWER=$(jq -c '.answers[0]' <<< "$NEED")
+ask -X "$(jq -r .method <<< "$ANSWER")" "$HUB$(jq -r .address <<< "$ANSWER")" --json "$(jq -c .body <<< "$ANSWER")"
 ```
 
-Send the answer to `answer_at`, with `POST` if nothing else is said. What to send depends on that address, and sometimes also on the `kind`:
+So you don't need to know the `kind`. Show `title`, `text` and a button for each answer, and for how long it has waited, from `since_ms`. Use the `kind` for an icon, or for a screen of your own.
 
-| `answer_at` | Such as |
+- **If an answer has `inputs`,** ask the user for them first, and put each into `body` at the place that `at` names, such as `/comment`. Leave out what isn't needed and wasn't said.
+- **If `body` is missing,** send none.
+- **If `destroys` is true,** ask once more.
+- **If `opens_page` is true,** open the `address` of the reply in the user's browser, and show its `code`.
+- **Without answers,** the user has to do something elsewhere, such as sign in on the computer.
+
+`takes` says what an input is:
+
+| `kind` | What to show |
 |---|---|
-| `/v1/questions/…/answer` | See above. For a form, `{"answer": {"content": …}}`, with `null` to decline |
-| `/v1/approvals/…/answer` | `{"answer": "approve"}` or `decline` |
-| `/v1/secret-requests/…/answer` | `{"answer": "later"}`, `refuse`, `use` or `give` |
-| `/v1/projects/…/proposal` | `{"answer": "approve"}` or `decline` |
-| `/v1/projects/…/state` | `{"to": "closed"}` |
-| `/v1/projects/…/leader` | The new leader |
-| `/v1/projects/…` | `{"tokens": 90000000}` |
-| `/v1/agents/…/usage-limit` | `{"choice": "wait"}`, `stop_waiting` or `try_now` |
-| `/v1/agents/…/messages` | `{"text": "Go on"}`. If there is a `dismiss_at`, `{}` to that address leaves it as it is |
-| `/v1/tasks/…/review` | `{"approve": true}` or `{"approve": false, "comment": "…"}` |
-| `/v1/tasks/…/state` | `{"to": "working", "text": "Take the first one"}` |
-| `/v1/tasks/…/assign` | A new worker |
-| `/v1/tasks/…` | `{"repository": "<repository>"}` |
-| `/v1/sandboxes/…/start` | `{}` |
-| `/v1/sandboxes/…` (`unknown_sandbox`) | `DELETE …?discard_work=true`, once the user has looked. Or `{}` to `…/keep` |
-| `/v1/sandboxes/…` (`sandbox_ends`) | Nothing. Show the text, and offer the sandbox's own actions |
+| `text`, `number` | A field |
+| `choice` | Its `options`. Send the `value` of one |
+| `form` | A form from a JSON Schema |
+| `agent`, `machine`, `repository`, `credential` | A choice from that list of the API. Send the ID |
+| `harness` | The installed harnesses of the chosen machine. Send the name |
+| `new_credential` | A form for a password or key. It starts with what is `suggested`, and the user adds the `secret`. `/v1/secret-requests` says what giving it means |
 
-Without `answer_at`, the user has to do something elsewhere, such as sign in on the computer. For a kind or an address that your app doesn't know, show `title` and `text`.
+If you don't know the `kind` of an input that is needed, leave out that answer.
 
 ## Upload a file
 

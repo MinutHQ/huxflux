@@ -2,7 +2,7 @@
 
 "Needs you": one list of everything that waits for the user, over all agents, tasks, projects and pull requests.
 
-**Owns:** nothing in the database. The list is worked out from what other features have saved, so it can't disagree with them.
+**Owns:** only since when each thing waits. The list itself is worked out from what other features have saved, so it can't disagree with them.
 
 **Public surface**
 
@@ -11,6 +11,7 @@
 | `needs` | The list, the most urgent first |
 | `AttentionService` | Tells clients when the list changes |
 | `Changes` | Waits for events after which the list may be different |
+| `Answer` | What the user can do, ready to send |
 | `routes` | `GET /v1/needs-you` |
 
 **Events:** `needs_you.changed`, about `needs-you`, with the keys that were added and removed.
@@ -21,6 +22,8 @@ Write a function in `attention_sources.rs` that reads your feature and returns a
 
 - **The key** stays the same for as long as the thing waits, and is new when it happens again. The IDs of requests and turns are such keys. Notifications depend on this.
 - **`answer_at`** is an endpoint of the feature that owns it. Nothing is answered here.
+- **`answers`** are usual requests to endpoints that exist, with what the user has to say first as `inputs`. Never put a secret in one. The endpoint checks who may do it. Tests compare each with the description of the API.
+- **`since_ms`** comes by itself. It is the time of the last event before the key was seen first, at most a moment later than it began.
 - **Your feature publishes an event** when it changes, as every feature does. Nothing else is needed for updates.
 
 ## Rules

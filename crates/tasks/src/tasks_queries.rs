@@ -50,6 +50,17 @@ pub fn has_finished_work(connection: &Connection, project: ProjectId) -> Result<
     tasks_store::has_done_tasks(connection, project)
 }
 
+/// What a task depends on, without the tasks that were closed and so never end its waiting.
+pub fn without_closed(connection: &Connection, id: TaskId) -> Result<BTreeSet<TaskId>> {
+    let mut all = task(connection, id)?.task.depends_on;
+    for (other, closed) in tasks_store::waits_for(connection, id)? {
+        if closed {
+            all.remove(&other);
+        }
+    }
+    Ok(all)
+}
+
 pub fn task(connection: &Connection, id: TaskId) -> Result<TaskDetails> {
     let record = find(connection, id)?;
     Ok(TaskDetails {

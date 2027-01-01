@@ -1,8 +1,10 @@
+mod described;
 mod host;
 
 use std::{collections::BTreeMap, sync::Arc};
 
 pub(crate) use Caller::User;
+pub(crate) use described::check;
 pub(crate) use host::Host;
 use huxflux_agents::{AgentsListener, NewAgent, NewMessage, create_agent, send_message};
 use huxflux_attention::{Kind, Need, needs};
@@ -44,6 +46,7 @@ impl World {
             huxflux_artifacts::MIGRATIONS,
             huxflux_tasks::MIGRATIONS,
             huxflux_projects::MIGRATIONS,
+            huxflux_attention::MIGRATIONS,
         ];
         let hosts = CodeHosts::new(vec![Arc::new(Host)]);
         let heard = hosts.clone();
@@ -109,7 +112,9 @@ impl World {
     }
 
     pub(crate) async fn needs(&self) -> Vec<Need> {
-        self.hub.read(needs).await
+        let needs = self.hub.read(needs).await;
+        check(&needs);
+        needs
     }
 
     pub(crate) async fn listed(&self) -> Vec<(Kind, String, String)> {

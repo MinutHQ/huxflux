@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use huxflux_kernel::{Result, Service};
 use huxflux_protocol::Event;
-use huxflux_store::{NewEvent, Store};
+use huxflux_store::{NewEvent, Store, Tx};
 use tokio::sync::broadcast::{
     Receiver,
     error::{RecvError, TryRecvError},
@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     attention_events::AttentionEvent,
     attention_model::{Need, change},
-    attention_queries::needs,
+    attention_queries::{needs, remember},
 };
 
 pub const CHANGED: &str = "needs_you.changed";
@@ -91,7 +91,12 @@ impl AttentionService {
                     count: change.count,
                 },
             )?;
-            self.store.write(move |tx| tx.publish(event)).await?;
+            let found = now.clone();
+            let save = move |tx: &mut Tx<'_>| {
+                remember(tx.connection(), &found)?;
+                tx.publish(event)
+            };
+            self.store.write(save).await?;
         }
         Ok(now)
     }

@@ -1,24 +1,23 @@
 //! Where the list comes from. To add a source, write a function that reads its feature and add it to `SOURCES`.
 
-use huxflux_access::connections;
 use huxflux_agents::{
-    LastTurn, TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions, tokens_of_connection,
+    LastTurn, TurnState, USAGE_LIMIT, agents, is_active, last_turns, open_questions, secret_choices,
     waiting_secrets,
 };
 use huxflux_kernel::Result;
 use huxflux_plugins::turned_off;
 use huxflux_policy::waiting_requests;
-use huxflux_projects::waiting_projects;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
 use huxflux_remote::signed_out as relay_signed_out;
 use huxflux_sandboxes::{Fate, Sandbox, Stage, Unknown, sandboxes, unknown_sandboxes};
-use huxflux_tasks::{Attention, Filter, tasks};
 use huxflux_tools::{Role, role};
 use rusqlite::Connection;
+use serde_json::{Value, json};
 
 use crate::{
+    attention_answers::{Answer, Method, to_agent, to_question, to_secret},
     attention_model::{Kind, Need, asked},
-    attention_queries::asked_by,
+    attention_work::{led_work, outside, work},
 };
 
 /// Reads what waits for the user. Every need needs a key that no other source uses.
@@ -42,11 +41,16 @@ pub(crate) const SOURCES: &[Source] = &[
 ];
 
 fn approvals(connection: &Connection) -> Result<Vec<Need>> {
-    let need = |request: huxflux_policy::Request| Need {
-        agent: Some(request.agent),
-        project: request.project,
-        answer_at: Some(format!("/v1/approvals/{}/answer", request.id)),
-        ..Need::new(Kind::Approval, request.id.to_string(), "", request.summary)
+    let need = |request: huxflux_policy::Request| {
+        let at = format!("/v1/approvals/{}/answer", request.id);
+        let answer = |label: &str, answer: &str| Answer::post(label, &at, json!({ "answer": answer }));
+        Need {
+            agent: Some(request.agent),
+            project: request.project,
+            answers: vec![answer("Allow", "approve"), answer("Decline", "decline")],
+            answer_at: Some(at),
+            ..Need::new(Kind::Approval, request.id.to_string(), "", request.summary)
+        }
     };
     Ok(waiting_requests(connection)?.into_iter().map(need).collect())
 }
@@ -54,23 +58,31 @@ fn approvals(connection: &Connection) -> Result<Vec<Need>> {
 fn questions(connection: &Connection) -> Result<Vec<Need>> {
     let mut needs = Vec::new();
     for agent in agents(connection)? {
-        needs.extend(open_questions(connection, agent.id)?.into_iter().map(|question| Need {
-            agent: Some(agent.id),
-            answer_at: Some(format!("/v1/questions/{}/answer", question.id)),
-            ..Need::new(Kind::Question, question.id.to_string(), "", asked(&question))
+        needs.extend(open_questions(connection, agent.id)?.into_iter().map(|question| {
+            let at = format!("/v1/questions/{}/answer", question.id);
+            Need {
+                agent: Some(agent.id),
+                answers: to_question(&at, &question.content),
+                answer_at: Some(at),
+                ..Need::new(Kind::Question, question.id.to_string(), "", asked(&question))
+            }
         }));
     }
     Ok(needs)
 }
 
 fn secrets(connection: &Connection) -> Result<Vec<Need>> {
-    let need = |request: huxflux_agents::SecretRequest| Need {
-        agent: Some(request.agent),
-        project: request.project,
-        answer_at: Some(format!("/v1/secret-requests/{}/answer", request.id)),
-        ..Need::new(Kind::Secret, request.id.to_string(), "", request.wanted.summary())
+    let need = |request: huxflux_agents::SecretRequest| {
+        let at = format!("/v1/secret-requests/{}/answer", request.id);
+        Ok(Need {
+            agent: Some(request.agent),
+            project: request.project,
+            answers: to_secret(&at, &secret_choices(connection, &request)?, &request.wanted),
+            answer_at: Some(at),
+            ..Need::new(Kind::Secret, request.id.to_string(), "", request.wanted.summary())
+        })
     };
-    Ok(waiting_secrets(connection)?.into_iter().map(need).collect())
+    waiting_secrets(connection)?.into_iter().map(need).collect()
 }
 
 fn usage_limits(connection: &Connection) -> Result<Vec<Need>> {
@@ -82,9 +94,13 @@ fn usage_limits(connection: &Connection) -> Result<Vec<Need>> {
             Some(_) => "Wait until it resets, or use another coding agent.",
             None => "It isn't known when it resets. Try again later, or use another coding agent.",
         };
+        let at = format!("/v1/agents/{}/usage-limit", agent.id);
+        let wait = Answer::post("Wait", &at, json!({ "choice": "wait" }));
+        let again = Answer::post("Try now", &at, json!({ "choice": "try_now" }));
         needs.push(Need {
             agent: Some(agent.id),
-            answer_at: Some(format!("/v1/agents/{}/usage-limit", agent.id)),
+            answers: limit.resets_at_ms.map(|_| wait).into_iter().chain([again]).collect(),
+            answer_at: Some(at),
             ..Need::new(
                 Kind::UsageLimit,
                 limit.turn.to_string(),
@@ -116,111 +132,16 @@ fn failures(connection: &Connection) -> Result<Vec<Need>> {
     let mut needs = Vec::new();
     for last in failed(connection)?.into_iter().filter(|last| !last.dismissed) {
         let text = last.failure.map_or_else(|| "Its turn failed.".into(), |failure| failure.message);
+        let at = format!("/v1/agents/{}/messages", last.agent);
+        let dismiss_at = format!("/v1/turns/{}/dismiss", last.turn);
+        let mut answers = to_agent(&at);
+        answers.push(Answer::post("Leave it", &dismiss_at, json!({})));
         needs.push(Need {
             agent: Some(last.agent),
-            answer_at: Some(format!("/v1/agents/{}/messages", last.agent)),
-            dismiss_at: Some(format!("/v1/turns/{}/dismiss", last.turn)),
+            answers,
+            answer_at: Some(at),
+            dismiss_at: Some(dismiss_at),
             ..Need::new(Kind::Failed, last.turn.to_string(), "", text)
-        });
-    }
-    Ok(needs)
-}
-
-fn work(connection: &Connection) -> Result<Vec<Need>> {
-    let mut needs = Vec::new();
-    for task in tasks(connection, &Filter { needs_attention: true, ..Filter::default() })? {
-        let (kind, text, answer_at) = match task.needs_attention {
-            Some(Attention::Blocked) => {
-                let reason = task.blocked.map(|blocked| blocked.reason).unwrap_or_default();
-                (Kind::Blocked, reason, "/state")
-            }
-            Some(Attention::Review) => (Kind::Review, "The work waits for your review.".into(), "/review"),
-            Some(Attention::WorkerStopped) => {
-                (Kind::Stuck, "Its worker stopped, but hasn't finished the task.".into(), "")
-            }
-            Some(Attention::WorkerGone) => (Kind::Stuck, "Its worker was removed.".into(), "/assign"),
-            Some(Attention::NeverReady) => (Kind::Stuck, "It waits for a task that was closed.".into(), ""),
-            Some(Attention::Repository) => {
-                (Kind::Repository, "Choose the repository it belongs in.".into(), "")
-            }
-            // The agent's own question or request is in the list already.
-            Some(Attention::Question | Attention::Approval) | None => continue,
-        };
-        // Another round of work can need the user again.
-        let round = task.check.map_or(0, |check| check.round);
-        let key = format!("{}:{}:{round}", task.id, kind.as_str());
-        needs.push(Need {
-            agent: task.worker.as_ref().map(|worker| worker.agent),
-            task: Some(task.id),
-            project: task.project,
-            answer_at: Some(match (task.needs_attention, task.worker) {
-                (Some(Attention::WorkerStopped), Some(worker)) => {
-                    format!("/v1/agents/{}/messages", worker.agent)
-                }
-                _ => format!("/v1/tasks/{}{answer_at}", task.id),
-            }),
-            ..Need::new(kind, key, format!("#{} {}", task.number, task.title), text)
-        });
-    }
-    Ok(needs)
-}
-
-const REACHED: &str = "All its tasks are done. Look at the result, then close it or say what comes next.";
-const REACHED_BUT_NOT_MERGED: &str =
-    "All its tasks are done, but not all work could be merged. Look at the result.";
-
-/// What a project needs, besides its agents and tasks.
-fn led_work(connection: &Connection) -> Result<Vec<Need>> {
-    let mut needs = Vec::new();
-    for project in waiting_projects(connection)? {
-        let id = project.id;
-        let (kind, about, text, answer_at) = match project.needs_attention {
-            Some(huxflux_projects::Attention::Proposal) => {
-                let since = project.proposed_at_ms.unwrap_or_default();
-                (Kind::Proposal, since.to_string(), "Its leader waits for your answer.", "/proposal")
-            }
-            Some(huxflux_projects::Attention::TokensUsedUp) => {
-                let most = project.tokens.unwrap_or_default();
-                (Kind::TokensUsedUp, most.to_string(), "It has used up its tokens, so nothing starts.", "")
-            }
-            Some(huxflux_projects::Attention::LeaderGone) => {
-                (Kind::Stuck, project.leader.to_string(), "Its leader was removed.", "/leader")
-            }
-            Some(huxflux_projects::Attention::GoalReached) => {
-                let is_merged = project.merges.is_empty();
-                let text = if is_merged { REACHED } else { REACHED_BUT_NOT_MERGED };
-                (Kind::GoalReached, project.reached_at_ms.unwrap_or_default().to_string(), text, "/state")
-            }
-            None => continue,
-        };
-        needs.push(Need {
-            project: Some(id),
-            asked_by: asked_by(connection, project.leader)?,
-            answer_at: Some(format!("/v1/projects/{id}{answer_at}")),
-            ..Need::new(kind, format!("{id}:{}:{about}", kind.as_str()), project.name, text)
-        });
-    }
-    Ok(needs)
-}
-
-/// Nothing that an outside agent asked for goes on without tokens.
-fn outside(connection: &Connection) -> Result<Vec<Need>> {
-    let mut needs = Vec::new();
-    for one in connections(connection)? {
-        let most = one.rights.tokens;
-        let used = tokens_of_connection(connection, one.id)?.new;
-        if used == 0 || used < most {
-            continue;
-        }
-        needs.push(Need {
-            answer_at: Some(format!("/v1/connections/{}", one.id)),
-            asked_by: Some(one.name.clone()),
-            ..Need::new(
-                Kind::TokensUsedUp,
-                format!("{}:{}:{most}", one.id, Kind::TokensUsedUp.as_str()),
-                one.name,
-                "Its agents have used up the tokens that you gave it, so nothing starts.",
-            )
         });
     }
     Ok(needs)
@@ -234,8 +155,10 @@ fn sign_ins(connection: &Connection) -> Result<Vec<Need>> {
 }
 
 fn relay(connection: &Connection) -> Result<Vec<Need>> {
+    let at = "/v1/remote/sign-in";
     let need = |relay: url::Url| Need {
-        answer_at: Some("/v1/remote/sign-in".into()),
+        answers: vec![Answer { body: None, opens_page: true, ..Answer::post("Sign in", at, Value::Null) }],
+        answer_at: Some(at.into()),
         ..Need::new(
             Kind::SignIn,
             format!("relay:{relay}"),
@@ -248,6 +171,7 @@ fn relay(connection: &Connection) -> Result<Vec<Need>> {
 
 fn plugins(connection: &Connection) -> Result<Vec<Need>> {
     let need = |(id, name, problem): (huxflux_plugins::PluginId, String, String)| Need {
+        answers: vec![Answer::post("Turn it on again", format!("/v1/plugins/{id}"), json!({ "on": true }))],
         answer_at: Some(format!("/v1/plugins/{id}")),
         ..Need::new(
             Kind::Stuck,
@@ -271,8 +195,14 @@ fn sandbox_ends(connection: &Connection) -> Result<Vec<Need>> {
             _ => return None,
         };
         let key = format!("{key}:{}:{}", one.id, one.ends_at_ms.unwrap_or_default());
-        let answer_at = Some(format!("/v1/sandboxes/{}{answer}", one.id));
-        Some(Need { answer_at, ..Need::new(Kind::SandboxEnds, key, one.name, text) })
+        let at = format!("/v1/sandboxes/{}{answer}", one.id);
+        // Work at risk can need anything, so the user looks at the sandbox first.
+        let more = (one.stage == Stage::Ending).then(|| Answer::post("Give it more time", &at, json!({})));
+        Some(Need {
+            answers: more.into_iter().collect(),
+            answer_at: Some(at),
+            ..Need::new(Kind::SandboxEnds, key, one.name, text)
+        })
     };
     Ok(sandboxes(connection)?.into_iter().filter_map(need).collect())
 }
@@ -288,9 +218,14 @@ fn lost_sandboxes(connection: &Connection) -> Result<Vec<Need>> {
                     .to_owned()
             }
         };
-        let answer_at = Some(format!("/v1/sandboxes/{}", one.id));
+        let at = format!("/v1/sandboxes/{}", one.id);
+        let delete = Answer::post("Delete it", format!("{at}?discard_work=true"), Value::Null);
+        let answers = vec![
+            Answer::post("Keep it", format!("{at}/keep"), json!({})),
+            Answer { method: Method::Delete, body: None, destroys: true, ..delete },
+        ];
         let key = format!("unknown-sandbox:{}", one.id);
-        Some(Need { answer_at, ..Need::new(Kind::UnknownSandbox, key, one.kind, text) })
+        Some(Need { answers, answer_at: Some(at), ..Need::new(Kind::UnknownSandbox, key, one.kind, text) })
     };
     Ok(unknown_sandboxes(connection)?.into_iter().filter_map(need).collect())
 }

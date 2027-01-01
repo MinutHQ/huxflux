@@ -1,6 +1,6 @@
 use huxflux_kernel::{AgentId, Result};
 use huxflux_protocol::Isolation;
-use huxflux_sandboxes::{Kinds, hides_credentials};
+use huxflux_sandboxes::{Kinds, hides_credentials, is_sandbox};
 use rusqlite::Connection;
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -9,7 +9,7 @@ use crate::{
     agents_access::reach,
     agents_model::{AgentRecord, agent_not_found},
     agents_queries::is_active,
-    agents_secrets::{Place, SecretFor, SecretRequest, SecretState},
+    agents_secrets::{Place, SecretFor, SecretRequest, SecretState, choices_on},
     agents_secrets_store, agents_store,
 };
 
@@ -56,6 +56,12 @@ pub fn waiting_secrets(connection: &Connection) -> Result<Vec<SecretRequest>> {
         }
     }
     Ok(active)
+}
+
+/// Who can get what this agent asks for. The first is the narrowest.
+pub fn secret_choices(connection: &Connection, request: &SecretRequest) -> Result<Vec<SecretFor>> {
+    let agent = agents_store::agent(connection, request.agent)?.ok_or_else(agent_not_found)?;
+    Ok(choices_on(is_sandbox(connection, agent.machine)?, request.project.is_some()))
 }
 
 pub fn waits_for_secret(connection: &Connection, agent: AgentId) -> Result<bool> {

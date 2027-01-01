@@ -361,3 +361,18 @@ async fn a_secret_that_an_agent_needs_waits_for_the_user() {
     let need = world.needs().await.remove(0);
     assert_eq!(need.answer_at, Some(format!("/v1/secret-requests/{}/answer", need.key)));
 }
+
+#[tokio::test]
+async fn a_task_can_go_on_without_one_that_was_closed() {
+    let world = World::new().await;
+    let create = |title: &str, depends_on: Vec<huxflux_kernel::TaskId>| {
+        let (title, depends_on) = (title.to_owned(), depends_on.into_iter().collect());
+        world.run(move |tx| create_task(tx, User, NewTask { title, depends_on, ..NewTask::default() }))
+    };
+    let (closed, open) = (create("Sand", vec![]).await, create("Prime", vec![]).await);
+    let id = create("Paint", vec![closed, open]).await;
+    world.run(move |tx| close_task(tx, User, closed)).await;
+    let need = world.needs().await.remove(0);
+    assert_eq!((need.kind, need.task), (Kind::Stuck, Some(id)));
+    assert_eq!(need.answers[0].body, Some(json!({ "depends_on": [open] })));
+}

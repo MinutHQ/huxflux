@@ -102,6 +102,9 @@ async fn the_hub_signs_in_and_its_user_finds_it_by_name_but_still_has_to_pair() 
     client.post("/v1/remote", &json!({ "relay": world.url })).await;
     until(client, "/v1/remote", |remote| remote["state"] == "signed_out").await;
     let needs = until(client, "/v1/needs-you", |needs| needs[0]["kind"] == "sign_in").await;
+    let answer = &needs[0]["answers"][0];
+    assert_eq!((&answer["address"], &answer["body"]), (&json!("/v1/remote/sign-in"), &Value::Null));
+    assert_eq!(answer["opens_page"], true);
     assert_eq!(needs[0]["answer_at"], "/v1/remote/sign-in");
     client.post("/v1/tasks", &json!({ "title": "Nothing at home needs the relay" })).await;
     sign_hub_in(client).await;

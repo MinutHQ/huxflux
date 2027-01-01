@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
+use crate::attention_answers::Answer;
+
 /// Why something waits for the user, the most urgent first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -93,6 +95,8 @@ pub struct Need {
     /// Stays the same for as long as it waits.
     pub key: String,
     pub kind: Kind,
+    /// Since when it waits.
+    pub since_ms: i64,
     /// Who or what needs the user.
     pub title: String,
     pub text: String,
@@ -106,6 +110,8 @@ pub struct Need {
     pub answer_at: Option<String>,
     /// Send an empty request to this address to leave it as it is. Only a failure has one.
     pub dismiss_at: Option<String>,
+    /// What the user can do here, the usual first. Empty if they have to do something elsewhere, such as on a computer.
+    pub answers: Vec<Answer>,
 }
 
 impl Need {
@@ -114,6 +120,7 @@ impl Need {
         Self {
             key,
             kind,
+            since_ms: 0,
             title,
             text,
             agent: None,
@@ -123,13 +130,14 @@ impl Need {
             asked_by: None,
             answer_at: None,
             dismiss_at: None,
+            answers: Vec::new(),
         }
     }
 }
 
-/// The same order each time. Within a kind, IDs sort by time, so the oldest comes first.
+/// The same order each time. Within a kind, the oldest comes first.
 pub(crate) fn in_order(mut needs: Vec<Need>) -> Vec<Need> {
-    needs.sort_by(|a, b| (a.kind, &a.key).cmp(&(b.kind, &b.key)));
+    needs.sort_by(|a, b| (a.kind, a.since_ms, &a.key).cmp(&(b.kind, b.since_ms, &b.key)));
     needs
 }
 

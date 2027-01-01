@@ -911,6 +911,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum",
+ "boon",
  "huxflux-access",
  "huxflux-agents",
  "huxflux-artifacts",

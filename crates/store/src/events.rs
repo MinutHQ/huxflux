@@ -61,6 +61,13 @@ pub fn current_seq(connection: &Connection) -> Result<u64> {
     Ok(seq.unwrap_or(0))
 }
 
+/// When something happened last, or now if nobody knows.
+pub fn last_event_ms(connection: &Connection) -> Result<i64> {
+    let sql = "SELECT coalesce(
+        (SELECT at_ms FROM events ORDER BY seq DESC LIMIT 1), CAST(unixepoch('subsec') * 1000 AS INTEGER))";
+    Ok(connection.prepare_cached(sql)?.query_row([], |row| row.get(0))?)
+}
+
 /// The number that the next event of this transaction gets. Save it with what that event is about, and a client that
 /// has seen everything up to some number has seen this if it isn't larger.
 pub fn next_seq(connection: &Connection) -> Result<u64> {

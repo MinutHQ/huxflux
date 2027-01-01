@@ -1,13 +1,13 @@
 //! Runs the commands of the guide for app builders, and follows its rules with a small client.
 
 use std::{
+    collections::BTreeSet,
     io::{BufRead, BufReader},
     process::{Child, Command, Stdio},
     time::Duration,
 };
 
 use huxflux_testkit::{Client, Frame};
-use reqwest::Method;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
@@ -104,42 +104,63 @@ async fn chat_over_bad_connections(client: &Client) {
     assert_eq!(chat, entries(&client.get(&transcript).await.1));
 }
 
-/// Sends what the table of the guide says to everything that waits.
+/// Knows nothing about the kinds, as the guide says: it only fills in what the answers ask for.
 async fn answer_everything(client: &Client) {
-    let rows = GUIDE.lines().filter_map(|line| {
-        let (pattern, rest) = line.strip_prefix("| `/v1/")?.split_once('`')?;
-        let (kind, answer) = rest.split_once(" | ")?;
-        Some((pattern, kind.trim_matches([' ', '(', ')', '`']), answer))
-    });
-    let rows: Vec<_> = rows.collect();
     let (_, needs) = client.get("/v1/needs-you").await;
-    let repository = client.get("/v1/repositories").await.1[0]["id"].as_str().unwrap().to_owned();
-    let mut answered = 0;
+    let (mut answered, mut asked) = (0, BTreeSet::new());
     for need in needs.as_array().unwrap() {
-        let Some(address) = need["answer_at"].as_str() else { continue };
-        let row = rows
-            .iter()
-            .find(|(pattern, kind, _)| fits(pattern, address) && (kind.is_empty() || need["kind"] == *kind));
-        let (_, _, answer) = row.unwrap_or_else(|| panic!("the guide doesn't say how to answer {need}"));
-        if address.starts_with("/v1/questions/") {
-            continue;
+        assert!(need["since_ms"].as_i64().unwrap() > 0, "{need}");
+        let answers = need["answers"].as_array().unwrap();
+        let hardest = answers.iter().find(|one| one["inputs"][0]["is_needed"] == true);
+        let Some(answer) = hardest.or_else(|| answers.first()) else { continue };
+        let mut body = answer["body"].clone();
+        for input in answer["inputs"].as_array().unwrap() {
+            let at = input["at"].as_str().unwrap();
+            let (place, name) = at.rsplit_once('/').unwrap();
+            let said = say(client, &input["takes"]).await;
+            body.pointer_mut(place).unwrap()[name] = said;
+            asked.insert(input["takes"]["kind"].as_str().unwrap().to_owned());
         }
-        let example = answer.split('`').nth(1).unwrap_or_default().replace("<repository>", &repository);
-        let (method, address, content) = match example.strip_prefix("DELETE …") {
-            Some(query) => (Method::DELETE, format!("{address}{query}"), Value::Null),
-            None => (Method::POST, address.to_owned(), serde_json::from_str(&example).unwrap()),
-        };
-        let (status, reply) = client.send(method, &address, &content).await;
-        assert!(status.is_success(), "{need}: {content}: {status} {reply}");
+        let method = answer["method"].as_str().unwrap().parse().unwrap();
+        let (status, reply) = client.send(method, answer["address"].as_str().unwrap(), &body).await;
+        assert!(status.is_success(), "{need}: {body}: {status} {reply}");
         answered += 1;
     }
-    assert!(answered > 8, "only {answered}");
+    assert!(answered > 12, "only {answered}");
+    for kind in ["text", "number", "choice", "form", "repository", "new_credential"] {
+        assert!(asked.contains(kind), "nothing asks for a {kind}");
+    }
 }
 
-/// `…` is any one part.
-fn fits(pattern: &str, address: &str) -> bool {
-    let address: Vec<_> = address.trim_start_matches("/v1/").split('/').collect();
-    let pattern: Vec<_> = pattern.split('/').collect();
-    address.len() == pattern.len()
-        && pattern.iter().zip(address).all(|(known, part)| *known == "…" || *known == part)
+async fn say(client: &Client, takes: &Value) -> Value {
+    let list = match takes["kind"].as_str().unwrap() {
+        "text" => return json!("Make it blue"),
+        "number" => return takes["at_least"].clone(),
+        "choice" => return takes["options"][0]["value"].clone(),
+        "form" => {
+            let fields = takes["schema"]["properties"].as_object().unwrap().iter();
+            return fields.map(|(name, field)| (name.clone(), first_of(field))).collect();
+        }
+        "repository" => "/v1/repositories",
+        // This agent has no limits, so its programs have to read the key themselves.
+        "new_credential" => {
+            let sent_as = json!({ "variable": { "name": "DEPLOY_KEY" } });
+            return json!({ "name": "Deploy key", "hosts": [], "sent_as": sent_as, "secret": "made up" });
+        }
+        other => panic!("nobody has said anything for {other}"),
+    };
+    client.get(list).await.1[0]["id"].clone()
+}
+
+/// What a user who is in a hurry chooses.
+fn first_of(field: &Value) -> Value {
+    match field["type"].as_str() {
+        Some("boolean") => json!(true),
+        Some("number" | "integer") => json!(1),
+        Some("array") => json!([]),
+        _ => ["/oneOf/0/const", "/enum/0"]
+            .into_iter()
+            .find_map(|place| field.pointer(place).cloned())
+            .unwrap_or_else(|| json!("Blue")),
+    }
 }

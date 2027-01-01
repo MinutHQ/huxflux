@@ -113,7 +113,7 @@ pub use agents_reactions::AgentsListener;
 pub use agents_reading::Reading;
 pub use agents_reading_flow::{reading, readings};
 pub use agents_secrets::{SecretAnswer, SecretFor, SecretRequest, SecretState, WantedSecret};
-pub use agents_secrets_queries::{waiting_secrets, waits_for_secret};
+pub use agents_secrets_queries::{secret_choices, waiting_secrets, waits_for_secret};
 pub use agents_sessions::{Context, SwitchCost, TurnPlace};
 pub use agents_tools::tools;
 pub use agents_turn::TurnState;

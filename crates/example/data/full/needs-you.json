@@ -3,12 +3,37 @@
     {
       "agent": "agt_000000000000000000000000000001e0",
       "answer_at": "/v1/approvals/req_000000000000000000000000000001e3/answer",
+      "answers": [
+        {
+          "address": "/v1/approvals/req_000000000000000000000000000001e3/answer",
+          "body": {
+            "answer": "approve"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Allow",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/approvals/req_000000000000000000000000000001e3/answer",
+          "body": {
+            "answer": "decline"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Decline",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "req_000000000000000000000000000001e3",
       "kind": "approval",
       "project": "prj_000000000000000000000000000001df",
       "pull": null,
+      "since_ms": 1772447104000,
       "task": null,
       "text": "Start the worker \"Read photos from a camera\" with scripted.",
       "title": "Import photos from cameras"
@@ -16,12 +41,41 @@
     {
       "agent": "agt_000000000000000000000000000001ce",
       "answer_at": "/v1/questions/req_000000000000000000000000000001d3/answer",
+      "answers": [
+        {
+          "address": "/v1/questions/req_000000000000000000000000000001d3/answer",
+          "body": {
+            "answer": {
+              "choice": "yes"
+            }
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Allow",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/questions/req_000000000000000000000000000001d3/answer",
+          "body": {
+            "answer": {
+              "choice": "no"
+            }
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Reject",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "req_000000000000000000000000000001d3",
       "kind": "question",
       "project": null,
       "pull": null,
+      "since_ms": 1772446864000,
       "task": null,
       "text": "Delete the demo data: rm -r data/demo",
       "title": "Delete the demo data"
@@ -29,12 +83,67 @@
     {
       "agent": "agt_000000000000000000000000000001d4",
       "answer_at": "/v1/questions/req_000000000000000000000000000001d8/answer",
+      "answers": [
+        {
+          "address": "/v1/questions/req_000000000000000000000000000001d8/answer",
+          "body": {
+            "answer": {
+              "content": {}
+            }
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/answer/content",
+              "is_needed": true,
+              "label": "Your answer",
+              "takes": {
+                "kind": "form",
+                "schema": {
+                  "properties": {
+                    "choice": {
+                      "enum": [
+                        "Spoke",
+                        "Tailwind Days",
+                        "Two Wheels and a Very Long Road Home"
+                      ],
+                      "title": "Your choice",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "choice"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          ],
+          "label": "Send",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/questions/req_000000000000000000000000000001d8/answer",
+          "body": {
+            "answer": {
+              "content": null
+            }
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Decline",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "req_000000000000000000000000000001d8",
       "kind": "question",
       "project": null,
       "pull": null,
+      "since_ms": 1772446864000,
       "task": null,
       "text": "Which name do you like best?",
       "title": "Name for the new app"
@@ -42,12 +151,121 @@
     {
       "agent": "agt_000000000000000000000000000001c1",
       "answer_at": "/v1/secret-requests/req_000000000000000000000000000001c7/answer",
+      "answers": [
+        {
+          "address": "/v1/secret-requests/req_000000000000000000000000000001c7/answer",
+          "body": {
+            "answer": "give"
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/credential",
+              "is_needed": true,
+              "label": "The secret",
+              "takes": {
+                "kind": "new_credential",
+                "suggested": {
+                  "hosts": [
+                    "deploy.lantern.example"
+                  ],
+                  "name": "Deploy key",
+                  "sent_as": "bearer",
+                  "variables": []
+                }
+              }
+            },
+            {
+              "at": "/to",
+              "is_needed": true,
+              "label": "Who can use it",
+              "takes": {
+                "kind": "choice",
+                "options": [
+                  {
+                    "label": "Only this agent",
+                    "value": "worker"
+                  },
+                  {
+                    "label": "All agents",
+                    "value": "everyone"
+                  }
+                ]
+              }
+            }
+          ],
+          "label": "Give it",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/secret-requests/req_000000000000000000000000000001c7/answer",
+          "body": {
+            "answer": "use"
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/credential",
+              "is_needed": true,
+              "label": "Saved secret",
+              "takes": {
+                "kind": "credential"
+              }
+            },
+            {
+              "at": "/to",
+              "is_needed": true,
+              "label": "Who can use it",
+              "takes": {
+                "kind": "choice",
+                "options": [
+                  {
+                    "label": "Only this agent",
+                    "value": "worker"
+                  },
+                  {
+                    "label": "All agents",
+                    "value": "everyone"
+                  }
+                ]
+              }
+            }
+          ],
+          "label": "Use a saved one",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/secret-requests/req_000000000000000000000000000001c7/answer",
+          "body": {
+            "answer": "later"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Later",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/secret-requests/req_000000000000000000000000000001c7/answer",
+          "body": {
+            "answer": "refuse"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Refuse",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "req_000000000000000000000000000001c7",
       "kind": "secret",
       "project": null,
       "pull": null,
+      "since_ms": 1772446864000,
       "task": null,
       "text": "It asks for a secret for deploy.lantern.example: Deploy key",
       "title": "Publish the server"
@@ -55,12 +273,46 @@
     {
       "agent": null,
       "answer_at": "/v1/projects/prj_000000000000000000000000000001db/proposal",
+      "answers": [
+        {
+          "address": "/v1/projects/prj_000000000000000000000000000001db/proposal",
+          "body": {
+            "answer": "approve"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Approve",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/projects/prj_000000000000000000000000000001db/proposal",
+          "body": {
+            "answer": "decline"
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/comment",
+              "is_needed": false,
+              "label": "What should be different",
+              "takes": {
+                "kind": "text"
+              }
+            }
+          ],
+          "label": "Decline",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "prj_000000000000000000000000000001db:proposal:1772446864000",
       "kind": "proposal",
       "project": "prj_000000000000000000000000000001db",
       "pull": null,
+      "since_ms": 1772446864000,
       "task": null,
       "text": "Its leader waits for your answer.",
       "title": "Spring version"
@@ -68,12 +320,14 @@
     {
       "agent": null,
       "answer_at": null,
+      "answers": [],
       "asked_by": null,
       "dismiss_at": null,
       "key": "code-host:code.meadow.example",
       "kind": "sign_in",
       "project": null,
       "pull": null,
+      "since_ms": 1772445064000,
       "task": null,
       "text": "Sign in to Meadow Code on this computer, and try again.",
       "title": "code.meadow.example"
@@ -81,12 +335,37 @@
     {
       "agent": "agt_000000000000000000000000000001c9",
       "answer_at": "/v1/agents/agt_000000000000000000000000000001c9/usage-limit",
+      "answers": [
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001c9/usage-limit",
+          "body": {
+            "choice": "wait"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Wait",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001c9/usage-limit",
+          "body": {
+            "choice": "try_now"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Try now",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "trn_000000000000000000000000000001cc",
       "kind": "usage_limit",
       "project": null,
       "pull": null,
+      "since_ms": 1772446864000,
       "task": null,
       "text": "The usage limit of other is reached. Wait until it resets, or use another coding agent.",
       "title": "Check all translations"
@@ -94,12 +373,36 @@
     {
       "agent": null,
       "answer_at": "/v1/projects/prj_000000000000000000000000000001e4",
+      "answers": [
+        {
+          "address": "/v1/projects/prj_000000000000000000000000000001e4",
+          "body": {
+            "tokens": 20000
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/tokens",
+              "is_needed": true,
+              "label": "Tokens altogether",
+              "takes": {
+                "at_least": 22001,
+                "kind": "number"
+              }
+            }
+          ],
+          "label": "Give more",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "prj_000000000000000000000000000001e4:tokens_used_up:20000",
       "kind": "tokens_used_up",
       "project": "prj_000000000000000000000000000001e4",
       "pull": null,
+      "since_ms": 1772447224000,
       "task": null,
       "text": "It has used up its tokens, so nothing starts.",
       "title": "Faster search"
@@ -107,12 +410,24 @@
     {
       "agent": null,
       "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000246/start",
+      "answers": [
+        {
+          "address": "/v1/sandboxes/sbx_00000000000000000000000000000246/start",
+          "body": {},
+          "destroys": false,
+          "inputs": [],
+          "label": "Give it more time",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "sandbox-ends:sbx_00000000000000000000000000000246:1772448304000",
       "kind": "sandbox_ends",
       "project": null,
       "pull": null,
+      "since_ms": 1772447884000,
       "task": null,
       "text": "This sandbox stops within ten minutes, and its agents with it. Start it again to give it more time.",
       "title": "Test machine"
@@ -120,12 +435,33 @@
     {
       "agent": null,
       "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000001",
+      "answers": [
+        {
+          "address": "/v1/sandboxes/sbx_00000000000000000000000000000001/keep",
+          "body": {},
+          "destroys": false,
+          "inputs": [],
+          "label": "Keep it",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/sandboxes/sbx_00000000000000000000000000000001?discard_work=true",
+          "body": null,
+          "destroys": true,
+          "inputs": [],
+          "label": "Delete it",
+          "method": "DELETE",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "unknown-sandbox:sbx_00000000000000000000000000000001",
       "kind": "unknown_sandbox",
       "project": null,
       "pull": null,
+      "since_ms": 1772434800000,
       "task": null,
       "text": "This hub doesn't know this sandbox, such as after it was restored from an old copy. It can hold work that is nowhere else, and may cost money. Look there first. Then delete it, or keep it.",
       "title": "example"
@@ -133,12 +469,53 @@
     {
       "agent": "agt_000000000000000000000000000001dc",
       "answer_at": "/v1/agents/agt_000000000000000000000000000001dc/messages",
+      "answers": [
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001dc/messages",
+          "body": {
+            "text": "Go on."
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Go on",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001dc/messages",
+          "body": {},
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/text",
+              "is_needed": true,
+              "label": "Message",
+              "takes": {
+                "kind": "text"
+              }
+            }
+          ],
+          "label": "Write a message",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/turns/trn_000000000000000000000000000001de/dismiss",
+          "body": {},
+          "destroys": false,
+          "inputs": [],
+          "label": "Leave it",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": "/v1/turns/trn_000000000000000000000000000001de/dismiss",
       "key": "trn_000000000000000000000000000001de",
       "kind": "failed",
       "project": null,
       "pull": null,
+      "since_ms": 1772446864000,
       "task": null,
       "text": "Scripted agent said: The database can't be reached.",
       "title": "Update the database"
@@ -146,12 +523,35 @@
     {
       "agent": "agt_000000000000000000000000000001ee",
       "answer_at": "/v1/tasks/tsk_000000000000000000000000000001ed/state",
+      "answers": [
+        {
+          "address": "/v1/tasks/tsk_000000000000000000000000000001ed/state",
+          "body": {
+            "to": "working"
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/text",
+              "is_needed": false,
+              "label": "Message",
+              "takes": {
+                "kind": "text"
+              }
+            }
+          ],
+          "label": "Go on",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "tsk_000000000000000000000000000001ed:blocked:0",
       "kind": "blocked",
       "project": null,
       "pull": null,
+      "since_ms": 1772447524000,
       "task": "tsk_000000000000000000000000000001ed",
       "text": "Two offers cost the same. Which one should we take?",
       "title": "#7 Choose a new map provider"
@@ -159,12 +559,33 @@
     {
       "agent": null,
       "answer_at": "/v1/tasks/tsk_000000000000000000000000000001f0",
+      "answers": [
+        {
+          "address": "/v1/tasks/tsk_000000000000000000000000000001f0",
+          "body": {},
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/repository",
+              "is_needed": true,
+              "label": "Repository",
+              "takes": {
+                "kind": "repository"
+              }
+            }
+          ],
+          "label": "Choose",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "tsk_000000000000000000000000000001f0:repository:0",
       "kind": "repository",
       "project": null,
       "pull": null,
+      "since_ms": 1772447524000,
       "task": "tsk_000000000000000000000000000001f0",
       "text": "Choose the repository it belongs in.",
       "title": "#8 Something is slow"
@@ -172,12 +593,46 @@
     {
       "agent": "agt_00000000000000000000000000000067",
       "answer_at": "/v1/tasks/tsk_00000000000000000000000000000061/review",
+      "answers": [
+        {
+          "address": "/v1/tasks/tsk_00000000000000000000000000000061/review",
+          "body": {
+            "approve": true
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Accept",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/tasks/tsk_00000000000000000000000000000061/review",
+          "body": {
+            "approve": false
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/comment",
+              "is_needed": true,
+              "label": "What has to be different",
+              "takes": {
+                "kind": "text"
+              }
+            }
+          ],
+          "label": "Ask for changes",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "tsk_00000000000000000000000000000061:review:1",
       "kind": "review",
       "project": "prj_00000000000000000000000000000058",
       "pull": null,
+      "since_ms": 1772442900000,
       "task": "tsk_00000000000000000000000000000061",
       "text": "The work waits for your review.",
       "title": "#1 Save map tiles on the phone"
@@ -185,12 +640,44 @@
     {
       "agent": "agt_000000000000000000000000000001f2",
       "answer_at": "/v1/agents/agt_000000000000000000000000000001f2/messages",
+      "answers": [
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001f2/messages",
+          "body": {
+            "text": "Go on."
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Go on",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001f2/messages",
+          "body": {},
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/text",
+              "is_needed": true,
+              "label": "Message",
+              "takes": {
+                "kind": "text"
+              }
+            }
+          ],
+          "label": "Write a message",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "tsk_000000000000000000000000000001f1:stuck:0",
       "kind": "stuck",
       "project": null,
       "pull": null,
+      "since_ms": 1772447524000,
       "task": "tsk_000000000000000000000000000001f1",
       "text": "Its worker stopped, but hasn't finished the task.",
       "title": "#9 Look at the crash reports of last week"
@@ -198,12 +685,14 @@
     {
       "agent": null,
       "answer_at": null,
+      "answers": [],
       "asked_by": null,
       "dismiss_at": null,
       "key": "pul_000000000000000000000000000000a3",
       "kind": "pull_request",
       "project": null,
       "pull": "pul_000000000000000000000000000000a3",
+      "since_ms": 1772445064000,
       "task": null,
       "text": "Checks fail.",
       "title": "lantern/lantern-app#39"
@@ -211,12 +700,44 @@
     {
       "agent": null,
       "answer_at": "/v1/projects/prj_000000000000000000000000000001e8/state",
+      "answers": [
+        {
+          "address": "/v1/projects/prj_000000000000000000000000000001e8/state",
+          "body": {
+            "to": "closed"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Close the project",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001e9/messages",
+          "body": {},
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/text",
+              "is_needed": true,
+              "label": "Message",
+              "takes": {
+                "kind": "text"
+              }
+            }
+          ],
+          "label": "Say what comes next",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
       "asked_by": null,
       "dismiss_at": null,
       "key": "prj_000000000000000000000000000001e8:goal_reached:1772447344000",
       "kind": "goal_reached",
       "project": "prj_000000000000000000000000000001e8",
       "pull": null,
+      "since_ms": 1772447344000,
       "task": null,
       "text": "All its tasks are done. Look at the result, then close it or say what comes next.",
       "title": "Accessible buttons"

@@ -160,6 +160,8 @@ fn every_described_word_is_one_that_the_api_uses() {
     let mut found = Vec::new();
     words(&api, &mut found);
     assert!(found.len() > 50);
+    // HTTP writes its methods like this.
+    found.retain(|word| !["POST", "PUT", "DELETE"].contains(&word.as_str()));
     found.retain(|word| word.chars().any(char::is_uppercase));
     assert_eq!(found, [""; 0]);
 }

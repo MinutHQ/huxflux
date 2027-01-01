@@ -74,6 +74,15 @@ pub(crate) enum Place {
     },
 }
 
+/// Who can get a secret. The first is the narrowest.
+pub(crate) fn choices_on(is_sandbox: bool, has_project: bool) -> Vec<SecretFor> {
+    match (is_sandbox, has_project) {
+        (true, _) => vec![SecretFor::Sandbox, SecretFor::Everyone],
+        (false, true) => vec![SecretFor::Worker, SecretFor::Project, SecretFor::Everyone],
+        (false, false) => vec![SecretFor::Worker, SecretFor::Everyone],
+    }
+}
+
 /// Has no `Debug`, because of what is in it.
 #[derive(Deserialize, ToSchema)]
 #[serde(tag = "answer", rename_all = "snake_case")]
@@ -154,13 +163,7 @@ impl Place {
     }
 
     pub(crate) fn choices(self, has_project: bool) -> Vec<SecretFor> {
-        match self {
-            Self::Sandbox { .. } => vec![SecretFor::Sandbox, SecretFor::Everyone],
-            Self::Free | Self::Restricted if has_project => {
-                vec![SecretFor::Worker, SecretFor::Project, SecretFor::Everyone]
-            }
-            Self::Free | Self::Restricted => vec![SecretFor::Worker, SecretFor::Everyone],
-        }
+        choices_on(matches!(self, Self::Sandbox { .. }), has_project)
     }
 
     pub(crate) fn meaning(self) -> Vec<String> {

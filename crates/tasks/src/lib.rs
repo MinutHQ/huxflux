@@ -65,7 +65,7 @@ pub use tasks_model::{
 };
 pub use tasks_queries::{
     Filter, confirmed_repositories, finished_tasks, has_finished_work, passed_gates, project_gates, task,
-    task_of, task_with_number, tasks, undecided,
+    task_of, task_with_number, tasks, undecided, without_closed,
 };
 pub use tasks_reactions::TasksListener;
 pub use tasks_state::TaskState;

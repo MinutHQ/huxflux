@@ -1,0 +1,35 @@
+{
+  "data": {
+    "active_at_ms": 1772445064000,
+    "activity": "idle",
+    "chosen_because": null,
+    "connection": null,
+    "harness": "scripted",
+    "id": "agt_000000000000000000000000000000a4",
+    "leads": false,
+    "machine": "mch_00000000000000000000000000000002",
+    "name": "Clean up the old sync code",
+    "name_source": "user",
+    "naming": {
+      "failure": null,
+      "requests": 0,
+      "tokens": 0
+    },
+    "project": null,
+    "reading": {
+      "has_news": true,
+      "marked_unread": false,
+      "read_to": 0,
+      "unread": true
+    },
+    "started_by": null,
+    "tokens": {
+      "cached": 0,
+      "new": 0
+    },
+    "usage_limit": null,
+    "waiting_messages": 0,
+    "workspace": "wsp_000000000000000000000000000000a5"
+  },
+  "seq": 1320
+}

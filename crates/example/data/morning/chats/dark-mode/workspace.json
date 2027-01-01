@@ -1,0 +1,15 @@
+{
+  "data": {
+    "base": null,
+    "failure": null,
+    "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000006",
+    "id": "wsp_00000000000000000000000000000006",
+    "line": "huxflux/dark-mode",
+    "machine": "mch_00000000000000000000000000000002",
+    "operation": null,
+    "repository": "rep_00000000000000000000000000000003",
+    "state": "ready",
+    "used_folder": null
+  },
+  "seq": 147
+}

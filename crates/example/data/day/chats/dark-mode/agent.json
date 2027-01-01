@@ -1,0 +1,35 @@
+{
+  "data": {
+    "active_at_ms": 1772442240000,
+    "activity": "idle",
+    "chosen_because": null,
+    "connection": null,
+    "harness": "scripted",
+    "id": "agt_00000000000000000000000000000005",
+    "leads": false,
+    "machine": "mch_00000000000000000000000000000002",
+    "name": "Dark mode",
+    "name_source": "user",
+    "naming": {
+      "failure": null,
+      "requests": 0,
+      "tokens": 0
+    },
+    "project": null,
+    "reading": {
+      "has_news": true,
+      "marked_unread": false,
+      "read_to": 0,
+      "unread": true
+    },
+    "started_by": null,
+    "tokens": {
+      "cached": 61500,
+      "new": 20500
+    },
+    "usage_limit": null,
+    "waiting_messages": 0,
+    "workspace": "wsp_00000000000000000000000000000006"
+  },
+  "seq": 355
+}

@@ -1,0 +1,710 @@
+[
+  {
+    "file": "empty/agents.json",
+    "get": "/v1/agents"
+  },
+  {
+    "file": "empty/needs-you.json",
+    "get": "/v1/needs-you"
+  },
+  {
+    "file": "empty/projects.json",
+    "get": "/v1/projects"
+  },
+  {
+    "file": "empty/tasks.json",
+    "get": "/v1/tasks"
+  },
+  {
+    "file": "empty/pulls.json",
+    "get": "/v1/pulls"
+  },
+  {
+    "file": "empty/repositories.json",
+    "get": "/v1/repositories"
+  },
+  {
+    "file": "empty/workspaces.json",
+    "get": "/v1/workspaces"
+  },
+  {
+    "file": "empty/machines.json",
+    "get": "/v1/machines"
+  },
+  {
+    "file": "empty/sandboxes.json",
+    "get": "/v1/sandboxes"
+  },
+  {
+    "file": "morning/agents.json",
+    "get": "/v1/agents"
+  },
+  {
+    "file": "morning/needs-you.json",
+    "get": "/v1/needs-you"
+  },
+  {
+    "file": "morning/projects.json",
+    "get": "/v1/projects"
+  },
+  {
+    "file": "morning/tasks.json",
+    "get": "/v1/tasks"
+  },
+  {
+    "file": "morning/pulls.json",
+    "get": "/v1/pulls"
+  },
+  {
+    "file": "morning/repositories.json",
+    "get": "/v1/repositories"
+  },
+  {
+    "file": "morning/workspaces.json",
+    "get": "/v1/workspaces"
+  },
+  {
+    "file": "morning/machines.json",
+    "get": "/v1/machines"
+  },
+  {
+    "file": "morning/sandboxes.json",
+    "get": "/v1/sandboxes"
+  },
+  {
+    "file": "morning/chats/dark-mode/agent.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005"
+  },
+  {
+    "file": "morning/chats/dark-mode/transcript.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/transcript?limit=200"
+  },
+  {
+    "file": "morning/chats/dark-mode/questions.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/questions"
+  },
+  {
+    "file": "morning/chats/dark-mode/queue.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/queue"
+  },
+  {
+    "file": "morning/chats/dark-mode/settings.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/settings"
+  },
+  {
+    "file": "morning/chats/dark-mode/commands.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/commands"
+  },
+  {
+    "file": "morning/chats/dark-mode/usage.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/usage"
+  },
+  {
+    "file": "morning/chats/dark-mode/workspace.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000006"
+  },
+  {
+    "file": "morning/chats/dark-mode/changes.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000006/changes"
+  },
+  {
+    "file": "morning/chats/dark-mode/pulls.json",
+    "get": "/v1/pulls?agent=agt_00000000000000000000000000000005"
+  },
+  {
+    "file": "morning/chats/failed/agent.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000027"
+  },
+  {
+    "file": "morning/chats/failed/transcript.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000027/transcript?limit=200"
+  },
+  {
+    "file": "morning/chats/failed/questions.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000027/questions"
+  },
+  {
+    "file": "morning/chats/failed/queue.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000027/queue"
+  },
+  {
+    "file": "morning/chats/failed/settings.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000027/settings"
+  },
+  {
+    "file": "morning/chats/failed/commands.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000027/commands"
+  },
+  {
+    "file": "morning/chats/failed/usage.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000027/usage"
+  },
+  {
+    "file": "morning/chats/failed/workspace.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000028"
+  },
+  {
+    "file": "morning/chats/failed/changes.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000028/changes"
+  },
+  {
+    "file": "morning/chats/failed/pulls.json",
+    "get": "/v1/pulls?agent=agt_00000000000000000000000000000027"
+  },
+  {
+    "file": "morning/chats/no-repository/agent.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000002e"
+  },
+  {
+    "file": "morning/chats/no-repository/transcript.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000002e/transcript?limit=200"
+  },
+  {
+    "file": "morning/chats/no-repository/questions.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000002e/questions"
+  },
+  {
+    "file": "morning/chats/no-repository/queue.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000002e/queue"
+  },
+  {
+    "file": "morning/chats/no-repository/settings.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000002e/settings"
+  },
+  {
+    "file": "morning/chats/no-repository/commands.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000002e/commands"
+  },
+  {
+    "file": "morning/chats/no-repository/usage.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000002e/usage"
+  },
+  {
+    "file": "morning/chats/no-repository/workspace.json",
+    "get": "/v1/workspaces/wsp_0000000000000000000000000000002f"
+  },
+  {
+    "file": "morning/chats/no-repository/changes.json",
+    "get": "/v1/workspaces/wsp_0000000000000000000000000000002f/changes"
+  },
+  {
+    "file": "morning/chats/no-repository/pulls.json",
+    "get": "/v1/pulls?agent=agt_0000000000000000000000000000002e"
+  },
+  {
+    "file": "day/project/project.json",
+    "get": "/v1/projects/prj_00000000000000000000000000000058"
+  },
+  {
+    "file": "day/project/usage.json",
+    "get": "/v1/projects/prj_00000000000000000000000000000058/usage"
+  },
+  {
+    "file": "day/project/tasks.json",
+    "get": "/v1/tasks?project=prj_00000000000000000000000000000058"
+  },
+  {
+    "file": "day/project/pulls.json",
+    "get": "/v1/pulls?project=prj_00000000000000000000000000000058"
+  },
+  {
+    "file": "day/agents.json",
+    "get": "/v1/agents"
+  },
+  {
+    "file": "day/needs-you.json",
+    "get": "/v1/needs-you"
+  },
+  {
+    "file": "day/projects.json",
+    "get": "/v1/projects"
+  },
+  {
+    "file": "day/tasks.json",
+    "get": "/v1/tasks"
+  },
+  {
+    "file": "day/pulls.json",
+    "get": "/v1/pulls"
+  },
+  {
+    "file": "day/repositories.json",
+    "get": "/v1/repositories"
+  },
+  {
+    "file": "day/workspaces.json",
+    "get": "/v1/workspaces"
+  },
+  {
+    "file": "day/machines.json",
+    "get": "/v1/machines"
+  },
+  {
+    "file": "day/sandboxes.json",
+    "get": "/v1/sandboxes"
+  },
+  {
+    "file": "day/chats/dark-mode/agent.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005"
+  },
+  {
+    "file": "day/chats/dark-mode/transcript.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/transcript?limit=200"
+  },
+  {
+    "file": "day/chats/dark-mode/questions.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/questions"
+  },
+  {
+    "file": "day/chats/dark-mode/queue.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/queue"
+  },
+  {
+    "file": "day/chats/dark-mode/settings.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/settings"
+  },
+  {
+    "file": "day/chats/dark-mode/commands.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/commands"
+  },
+  {
+    "file": "day/chats/dark-mode/usage.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000005/usage"
+  },
+  {
+    "file": "day/chats/dark-mode/workspace.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000006"
+  },
+  {
+    "file": "day/chats/dark-mode/changes.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000006/changes"
+  },
+  {
+    "file": "day/chats/dark-mode/pulls.json",
+    "get": "/v1/pulls?agent=agt_00000000000000000000000000000005"
+  },
+  {
+    "file": "day/chats/being-written/agent.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000085"
+  },
+  {
+    "file": "day/chats/being-written/transcript.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000085/transcript?limit=200"
+  },
+  {
+    "file": "day/chats/being-written/questions.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000085/questions"
+  },
+  {
+    "file": "day/chats/being-written/queue.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000085/queue"
+  },
+  {
+    "file": "day/chats/being-written/settings.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000085/settings"
+  },
+  {
+    "file": "day/chats/being-written/commands.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000085/commands"
+  },
+  {
+    "file": "day/chats/being-written/usage.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000085/usage"
+  },
+  {
+    "file": "day/chats/being-written/workspace.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000086"
+  },
+  {
+    "file": "day/chats/being-written/changes.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000086/changes"
+  },
+  {
+    "file": "day/chats/being-written/pulls.json",
+    "get": "/v1/pulls?agent=agt_00000000000000000000000000000085"
+  },
+  {
+    "file": "day/chats/leader/agent.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000059"
+  },
+  {
+    "file": "day/chats/leader/transcript.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000059/transcript?limit=200"
+  },
+  {
+    "file": "day/chats/leader/questions.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000059/questions"
+  },
+  {
+    "file": "day/chats/leader/queue.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000059/queue"
+  },
+  {
+    "file": "day/chats/leader/settings.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000059/settings"
+  },
+  {
+    "file": "day/chats/leader/commands.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000059/commands"
+  },
+  {
+    "file": "day/chats/leader/usage.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000059/usage"
+  },
+  {
+    "file": "day/chats/leader/workspace.json",
+    "get": "/v1/workspaces/wsp_0000000000000000000000000000005a"
+  },
+  {
+    "file": "day/chats/leader/changes.json",
+    "get": "/v1/workspaces/wsp_0000000000000000000000000000005a/changes"
+  },
+  {
+    "file": "day/chats/leader/pulls.json",
+    "get": "/v1/pulls?agent=agt_00000000000000000000000000000059"
+  },
+  {
+    "file": "day/chats/worker/agent.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000067"
+  },
+  {
+    "file": "day/chats/worker/transcript.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000067/transcript?limit=200"
+  },
+  {
+    "file": "day/chats/worker/questions.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000067/questions"
+  },
+  {
+    "file": "day/chats/worker/queue.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000067/queue"
+  },
+  {
+    "file": "day/chats/worker/settings.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000067/settings"
+  },
+  {
+    "file": "day/chats/worker/commands.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000067/commands"
+  },
+  {
+    "file": "day/chats/worker/usage.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000067/usage"
+  },
+  {
+    "file": "day/chats/worker/workspace.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000068"
+  },
+  {
+    "file": "day/chats/worker/changes.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000068/changes"
+  },
+  {
+    "file": "day/chats/worker/pulls.json",
+    "get": "/v1/pulls?agent=agt_00000000000000000000000000000067"
+  },
+  {
+    "file": "full/agents.json",
+    "get": "/v1/agents"
+  },
+  {
+    "file": "full/needs-you.json",
+    "get": "/v1/needs-you"
+  },
+  {
+    "file": "full/projects.json",
+    "get": "/v1/projects"
+  },
+  {
+    "file": "full/tasks.json",
+    "get": "/v1/tasks"
+  },
+  {
+    "file": "full/pulls.json",
+    "get": "/v1/pulls"
+  },
+  {
+    "file": "full/repositories.json",
+    "get": "/v1/repositories"
+  },
+  {
+    "file": "full/workspaces.json",
+    "get": "/v1/workspaces"
+  },
+  {
+    "file": "full/machines.json",
+    "get": "/v1/machines"
+  },
+  {
+    "file": "full/sandboxes.json",
+    "get": "/v1/sandboxes"
+  },
+  {
+    "file": "full/chats/long/agent.json",
+    "get": "/v1/agents/agt_000000000000000000000000000000a4"
+  },
+  {
+    "file": "full/chats/long/transcript.json",
+    "get": "/v1/agents/agt_000000000000000000000000000000a4/transcript?limit=200"
+  },
+  {
+    "file": "full/chats/long/questions.json",
+    "get": "/v1/agents/agt_000000000000000000000000000000a4/questions"
+  },
+  {
+    "file": "full/chats/long/queue.json",
+    "get": "/v1/agents/agt_000000000000000000000000000000a4/queue"
+  },
+  {
+    "file": "full/chats/long/settings.json",
+    "get": "/v1/agents/agt_000000000000000000000000000000a4/settings"
+  },
+  {
+    "file": "full/chats/long/commands.json",
+    "get": "/v1/agents/agt_000000000000000000000000000000a4/commands"
+  },
+  {
+    "file": "full/chats/long/usage.json",
+    "get": "/v1/agents/agt_000000000000000000000000000000a4/usage"
+  },
+  {
+    "file": "full/chats/long/workspace.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000000a5"
+  },
+  {
+    "file": "full/chats/long/changes.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000000a5/changes"
+  },
+  {
+    "file": "full/chats/long/pulls.json",
+    "get": "/v1/pulls?agent=agt_000000000000000000000000000000a4"
+  },
+  {
+    "file": "full/chats/long/earlier.json",
+    "get": "/v1/agents/agt_000000000000000000000000000000a4/transcript?limit=200&before=247"
+  },
+  {
+    "file": "full/chats/several-pulls/agent.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000092"
+  },
+  {
+    "file": "full/chats/several-pulls/transcript.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000092/transcript?limit=200"
+  },
+  {
+    "file": "full/chats/several-pulls/questions.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000092/questions"
+  },
+  {
+    "file": "full/chats/several-pulls/queue.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000092/queue"
+  },
+  {
+    "file": "full/chats/several-pulls/settings.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000092/settings"
+  },
+  {
+    "file": "full/chats/several-pulls/commands.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000092/commands"
+  },
+  {
+    "file": "full/chats/several-pulls/usage.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000092/usage"
+  },
+  {
+    "file": "full/chats/several-pulls/workspace.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000093"
+  },
+  {
+    "file": "full/chats/several-pulls/changes.json",
+    "get": "/v1/workspaces/wsp_00000000000000000000000000000093/changes"
+  },
+  {
+    "file": "full/chats/several-pulls/pulls.json",
+    "get": "/v1/pulls?agent=agt_00000000000000000000000000000092"
+  },
+  {
+    "file": "full/chats/permission/agent.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001ce"
+  },
+  {
+    "file": "full/chats/permission/transcript.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001ce/transcript?limit=200"
+  },
+  {
+    "file": "full/chats/permission/questions.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001ce/questions"
+  },
+  {
+    "file": "full/chats/permission/queue.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001ce/queue"
+  },
+  {
+    "file": "full/chats/permission/settings.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001ce/settings"
+  },
+  {
+    "file": "full/chats/permission/commands.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001ce/commands"
+  },
+  {
+    "file": "full/chats/permission/usage.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001ce/usage"
+  },
+  {
+    "file": "full/chats/permission/workspace.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000001cf"
+  },
+  {
+    "file": "full/chats/permission/changes.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000001cf/changes"
+  },
+  {
+    "file": "full/chats/permission/pulls.json",
+    "get": "/v1/pulls?agent=agt_000000000000000000000000000001ce"
+  },
+  {
+    "file": "full/chats/question/agent.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001d4"
+  },
+  {
+    "file": "full/chats/question/transcript.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001d4/transcript?limit=200"
+  },
+  {
+    "file": "full/chats/question/questions.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001d4/questions"
+  },
+  {
+    "file": "full/chats/question/queue.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001d4/queue"
+  },
+  {
+    "file": "full/chats/question/settings.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001d4/settings"
+  },
+  {
+    "file": "full/chats/question/commands.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001d4/commands"
+  },
+  {
+    "file": "full/chats/question/usage.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001d4/usage"
+  },
+  {
+    "file": "full/chats/question/workspace.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000001d5"
+  },
+  {
+    "file": "full/chats/question/changes.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000001d5/changes"
+  },
+  {
+    "file": "full/chats/question/pulls.json",
+    "get": "/v1/pulls?agent=agt_000000000000000000000000000001d4"
+  },
+  {
+    "file": "full/chats/secret/agent.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c1"
+  },
+  {
+    "file": "full/chats/secret/transcript.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c1/transcript?limit=200"
+  },
+  {
+    "file": "full/chats/secret/questions.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c1/questions"
+  },
+  {
+    "file": "full/chats/secret/queue.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c1/queue"
+  },
+  {
+    "file": "full/chats/secret/settings.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c1/settings"
+  },
+  {
+    "file": "full/chats/secret/commands.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c1/commands"
+  },
+  {
+    "file": "full/chats/secret/usage.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c1/usage"
+  },
+  {
+    "file": "full/chats/secret/workspace.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000001c2"
+  },
+  {
+    "file": "full/chats/secret/changes.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000001c2/changes"
+  },
+  {
+    "file": "full/chats/secret/pulls.json",
+    "get": "/v1/pulls?agent=agt_000000000000000000000000000001c1"
+  },
+  {
+    "file": "full/chats/usage-limit/agent.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c9"
+  },
+  {
+    "file": "full/chats/usage-limit/transcript.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c9/transcript?limit=200"
+  },
+  {
+    "file": "full/chats/usage-limit/questions.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c9/questions"
+  },
+  {
+    "file": "full/chats/usage-limit/queue.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c9/queue"
+  },
+  {
+    "file": "full/chats/usage-limit/settings.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c9/settings"
+  },
+  {
+    "file": "full/chats/usage-limit/commands.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c9/commands"
+  },
+  {
+    "file": "full/chats/usage-limit/usage.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c9/usage"
+  },
+  {
+    "file": "full/chats/usage-limit/workspace.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000001ca"
+  },
+  {
+    "file": "full/chats/usage-limit/changes.json",
+    "get": "/v1/workspaces/wsp_000000000000000000000000000001ca/changes"
+  },
+  {
+    "file": "full/chats/usage-limit/pulls.json",
+    "get": "/v1/pulls?agent=agt_000000000000000000000000000001c9"
+  },
+  {
+    "file": "full/project/project.json",
+    "get": "/v1/projects/prj_000000000000000000000000000001e8"
+  },
+  {
+    "file": "full/project/usage.json",
+    "get": "/v1/projects/prj_000000000000000000000000000001e8/usage"
+  },
+  {
+    "file": "full/project/tasks.json",
+    "get": "/v1/tasks?project=prj_000000000000000000000000000001e8"
+  },
+  {
+    "file": "full/project/pulls.json",
+    "get": "/v1/pulls?project=prj_000000000000000000000000000001e8"
+  },
+  {
+    "file": "full/approvals.json",
+    "get": "/v1/approvals"
+  },
+  {
+    "file": "full/secret-requests.json",
+    "get": "/v1/secret-requests"
+  }
+]

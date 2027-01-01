@@ -1,0 +1,205 @@
+# Build a client
+
+From nothing to an app that works with a hub. You need Rust, `curl` and `jq`. CI runs every command on this page.
+
+## Start a hub to try things with
+
+```sh
+cargo run -p huxflux-example -- --away
+```
+
+This is the real hub with made-up work. Its [agents are scripted](../example/README.md), so it needs no account and no internet, and it never touches your own Huxflux. When it is ready, it prints a few lines that begin with `export`. Copy them into a second terminal, and go on there.
+
+To design screens without a hub, use the [example data](../example/README.md#example-data): real answers of the API, and a recorded day of events.
+
+## Pair
+
+The user makes a code on a device that is connected already. It works once, for ten minutes. Your app changes it for a token of its own, which never ends unless the user removes the app. Keep it in the system's keychain.
+
+```sh
+CODE=$(curl -sS --fail-with-body "$HUB/v1/pairing-codes" -H "Authorization: Bearer $LOCAL_TOKEN" \
+  --json '{"device": "client"}' | jq -r .code)
+TOKEN=$(curl -sS --fail-with-body "$HUB/v1/clients/pair" \
+  --json "{\"code\": \"$CODE\", \"name\": \"My app\"}" | jq -r .token)
+
+ask() { curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" "$@"; }
+```
+
+An app on the same computer as the hub needs no code: the token is in the file `local-token` in the hub's folder.
+
+## Load a list
+
+```sh
+ask "$HUB/v1/agents" > agents.json
+jq -r '.data | sort_by(-.active_at_ms) | .[:5][] | "\(.activity)  \(.name)"' agents.json
+SEQ=$(jq .seq agents.json)
+```
+
+Most answers are `{"seq": …, "data": …}`. `seq` says up to which event the data is complete. An `agent` in the API is what the user sees as a chat.
+
+| Screen | Requests |
+|---|---|
+| List of chats | `/v1/agents`. Sort by `active_at_ms`, and show `activity` and `reading.unread` as they are |
+| A chat | `/v1/agents/{id}`, `…/transcript`, `…/questions`, `…/queue`, and `/v1/workspaces/{id}/changes` for the changed files |
+| Needs you | `/v1/needs-you` |
+| A project's board | `/v1/projects/{id}`, `/v1/tasks?project={id}`, `/v1/pulls?project={id}` |
+
+The transcript comes **newest first**. Load older entries with `?before=` and the smallest `position` that you have.
+
+## Follow what happens
+
+Load first, then follow from the `seq` of what you loaded. So nothing is missing in between, and nothing comes twice. This starts a chat and waits until it asks something:
+
+```sh
+MACHINE=$(ask "$HUB/v1/machines" | jq -r '.data[0].id')
+AGENT=$(ask "$HUB/v1/agents" --json "{\"harness\": \"scripted\", \"machine\": \"$MACHINE\",
+  \"message\": {\"text\": \"permission\"}}" | jq -r .id)
+grep -m1 '"question.asked"' < <(ask -N "$HUB/v1/events?after=$SEQ&topics=agent:$AGENT")
+```
+
+- **One stream is enough** for the whole app. Without `topics`, it has everything.
+- **Remember the last `id`.** After a lost connection, ask again with it as `after`. The hub sends what you missed. If nothing comes for 30 seconds, not even an empty comment, the connection is dead.
+- **If you loaded several things,** follow from the smallest `seq`, and skip events for data that has a larger one.
+- **After `reset`** the hub can't say what you missed, such as after a week. Load everything again. This event has no `id`.
+- **Ignore events that you don't know.** New ones come with each version.
+- **Wait a little longer after each failed try,** up to 30 seconds, and try at once when the network is back.
+
+An event tells what changed. Only the transcript can be kept up to date from events alone, because it changes many times a second:
+
+| Event about `agent:…` | What to do |
+|---|---|
+| `entry.added` | Add `data`. Its `seq` and `at_ms` are those of the event |
+| `entry.changed` | Replace the `content` of the entry with this `id` |
+| `entry.text` | Put `text` at the end of `content.text` |
+| `agent.moved`, `agent.version_changed` | Load the transcript again |
+
+For everything else, load again what the `topic` names: after `agent:…` that chat, after `task:…` that task, and so on. Wait 100 ms first, so that ten events cause one request. `needs_you.changed` says when to load `/v1/needs-you` again, so don't work out the list yourself.
+
+## Send a message, and not twice
+
+A lost connection doesn't tell whether the hub got the message. So give each command a key of its own, and send the same again with the same key:
+
+```sh
+KEY="message-$(date +%s)"
+FIRST=$(ask "$HUB/v1/agents/$AGENT/messages" -H "Idempotency-Key: $KEY" --json '{"text": "tools"}')
+AGAIN=$(ask "$HUB/v1/agents/$AGENT/messages" -H "Idempotency-Key: $KEY" --json '{"text": "tools"}')
+test "$FIRST" = "$AGAIN"
+```
+
+Save the command with its key before you send it, and delete it when an answer came. The hub remembers keys for a day. This works for every `POST`, `PUT` and `DELETE` that changes something. Uploads don't need it.
+
+The message waits in `…/queue` until the agent takes it. Then `entry.added` puts it into the transcript, with the same ID.
+
+## Answer what an agent asks
+
+Everything that waits for the user is in one list. A `permission` names its choices, and a `form` has a JSON Schema of its fields:
+
+```sh
+NEED=$(ask "$HUB/v1/needs-you" | jq -c --arg agent "$AGENT" '.data[] | select(.agent == $agent)')
+CHOICE=$(ask "$HUB/v1/agents/$AGENT/questions" | jq -r '.data[0].content.choices[0].optionId')
+ask "$HUB$(jq -r .answer_at <<< "$NEED")" --json "{\"answer\": {\"choice\": \"$CHOICE\"}}"
+```
+
+Send the answer to `answer_at`, with `POST` if nothing else is said. What to send depends on that address, and sometimes also on the `kind`:
+
+| `answer_at` | Such as |
+|---|---|
+| `/v1/questions/…/answer` | See above. For a form, `{"answer": {"content": …}}`, with `null` to decline |
+| `/v1/approvals/…/answer` | `{"answer": "approve"}` or `decline` |
+| `/v1/secret-requests/…/answer` | `{"answer": "later"}`, `refuse`, `use` or `give` |
+| `/v1/projects/…/proposal` | `{"answer": "approve"}` or `decline` |
+| `/v1/projects/…/state` | `{"to": "closed"}` |
+| `/v1/projects/…/leader` | The new leader |
+| `/v1/projects/…` | `{"tokens": 90000000}` |
+| `/v1/agents/…/usage-limit` | `{"choice": "wait"}`, `stop_waiting` or `try_now` |
+| `/v1/agents/…/messages` | `{"text": "Go on"}`. If there is a `dismiss_at`, `{}` to that address leaves it as it is |
+| `/v1/tasks/…/review` | `{"approve": true}` or `{"approve": false, "comment": "…"}` |
+| `/v1/tasks/…/state` | `{"to": "working", "text": "Take the first one"}` |
+| `/v1/tasks/…/assign` | A new worker |
+| `/v1/tasks/…` | `{"repository": "<repository>"}` |
+| `/v1/sandboxes/…/start` | `{}` |
+| `/v1/sandboxes/…` (`unknown_sandbox`) | `DELETE …?discard_work=true`, once the user has looked. Or `{}` to `…/keep` |
+| `/v1/sandboxes/…` (`sandbox_ends`) | Nothing. Show the text, and offer the sandbox's own actions |
+
+Without `answer_at`, the user has to do something elsewhere, such as sign in on the computer. For a kind or an address that your app doesn't know, show `title` and `text`.
+
+## Upload a file
+
+A file is known by the SHA-256 of its content. Say what you have, send what is missing, and then name it in a message:
+
+```sh
+printf 'Hello from my app\n' > note.txt
+HASH=$(shasum -a 256 note.txt | cut -d ' ' -f 1)
+ask "$HUB/v1/uploads" --json "{\"files\": [{\"hash\": \"$HASH\", \"size\": $(wc -c < note.txt)}]}"
+ask -X PUT "$HUB/v1/uploads/$HASH" -H 'Content-Type: application/octet-stream' --data-binary @note.txt
+ask "$HUB/v1/agents/$AGENT/messages" \
+  --json "{\"text\": \"help\", \"files\": [{\"hash\": \"$HASH\", \"name\": \"note.txt\"}]}"
+ask "$HUB/v1/files/$HASH" | diff - note.txt
+```
+
+Send a file larger than `max_part` in parts, with `Content-Range: bytes 0-4194303/9000000`. After a lost connection, ask `/v1/uploads` again: `received` says where to go on.
+
+## Show errors
+
+```sh
+curl -sS -H "Authorization: Bearer $TOKEN" "$HUB/v1/agents/$MACHINE" | jq -e .error
+```
+
+Every error has a `code` for your app, which doesn't change, and a `message` for people, which you can show as it is.
+
+| Status | What it means | What to do |
+|---|---|---|
+| 400 | The request is wrong | Show the message. Don't send it again |
+| 401 | The token is no longer valid | Pair again |
+| 403 | It isn't allowed | Show the message |
+| 404 | It is gone | Load the list again |
+| 409 | Something else happened first | Load it again, and let the user decide |
+| 429 | Too many requests | Wait, then send it again with the same key |
+| 500 and above, or no answer | The hub couldn't do it | Send it again with the same key, later |
+
+## Away from home
+
+A [relay](../relay/README.md) connects an app with a hub that has no public address. It can read nothing, because app and hub encrypt everything between them. The requests are the same as at home.
+
+The example hub with `--away` does this part for you: everything sent to `$AWAY` goes encrypted through a relay. Only pairing differs, because the code comes from a link that also has the hub's public key. Your app reads it from a QR code.
+
+```sh
+LINK=$(ask -X POST "$HUB/v1/remote/links" | jq -r .link)
+CODE=$(sed 's/.*[?&]code=\([^&]*\).*/\1/' <<< "$LINK")
+TOKEN=$(curl -sS --fail-with-body "$AWAY/v1/clients/pair" \
+  --json "{\"code\": \"$CODE\", \"name\": \"My phone\"}" | jq -r .token)
+ask "$AWAY/v1/agents" | jq '.data | length'
+```
+
+A real app does the encryption itself: [tunnel](../tunnel/README.md) in Rust, and the SDK later in Swift and Kotlin. Don't write your own.
+
+## What an agent does
+
+Write one of these words to a scripted agent in the example hub:
+
+| Word | What happens |
+|---|---|
+| `help` | Lists these words |
+| `slow`, `burst` | A long answer word by word, or much text at once |
+| `long` | Many steps, for scrolling |
+| `think`, `tools`, `plan` | Thoughts, tools of which one fails, a plan that gets done |
+| `change`, `picture`, `artifact` | Changes files, shows a picture, publishes a page |
+| `permission`, `question`, `secret`, `project` | Waits for the user |
+| `work` | Works for a minute, so that you can stop it |
+| `fail`, `crash`, `limit` | Its turn fails, its program ends, its usage limit is reached |
+| `steps` | Does what the next lines say, such as `tell Hello`, `run ls` or `pause 2000` |
+
+Any other message gets a short answer.
+
+## What may change
+
+[openapi.json](./openapi.json) describes everything, and a running hub serves its own at `/v1/openapi.json`. Make your types from it.
+
+- **Nobody uses the API yet, so until the first release anything may change.** The example data then changes in the same commit, so its history shows what apps have to follow.
+- **After that, `/v1` only grows.** Ignore fields, events and kinds that you don't know, and have a plain way to show an entry whose `kind` is new.
+- **IDs are text.** Don't read anything out of them.
+- `content` of entries and questions isn't described in openapi.json. Tool calls and plans are as in the [Agent Client Protocol](https://agentclientprotocol.com).
+
+## What the SDK will do
+
+The [SDK](../../plans/010-apps-and-sdk.md) isn't built yet. It will take over pairing and keys, the encryption, following events with reconnecting and `reset`, a local copy of the data, sending each command once, and uploads that go on. So keep these parts of your app in one place, apart from your screens. What you show, and how, stays yours.

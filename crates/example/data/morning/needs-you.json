@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "agent": null,
+      "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000001",
+      "asked_by": null,
+      "dismiss_at": null,
+      "key": "unknown-sandbox:sbx_00000000000000000000000000000001",
+      "kind": "unknown_sandbox",
+      "project": null,
+      "pull": null,
+      "task": null,
+      "text": "This hub doesn't know this sandbox, such as after it was restored from an old copy. It can hold work that is nowhere else, and may cost money. Look there first. Then delete it, or keep it.",
+      "title": "example"
+    },
+    {
+      "agent": "agt_00000000000000000000000000000027",
+      "answer_at": "/v1/agents/agt_00000000000000000000000000000027/messages",
+      "asked_by": null,
+      "dismiss_at": "/v1/turns/trn_0000000000000000000000000000002a/dismiss",
+      "key": "trn_0000000000000000000000000000002a",
+      "kind": "failed",
+      "project": null,
+      "pull": null,
+      "task": null,
+      "text": "Scripted agent said: The model is overloaded. Try again later.",
+      "title": "Crash when the battery is low"
+    }
+  ],
+  "seq": 147
+}

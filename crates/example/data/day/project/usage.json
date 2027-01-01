@@ -1,0 +1,56 @@
+{
+  "data": {
+    "agents": [
+      {
+        "agent": "agt_00000000000000000000000000000059",
+        "costs": [],
+        "tokens": null,
+        "turns": 2,
+        "turns_unknown": 2
+      },
+      {
+        "agent": "agt_00000000000000000000000000000067",
+        "costs": [
+          {
+            "currency": "USD",
+            "micros": 200000
+          }
+        ],
+        "tokens": {
+          "cache_read": 9000,
+          "cache_written": 0,
+          "input": 0,
+          "output": 22000,
+          "total": 31000
+        },
+        "turns": 1,
+        "turns_unknown": 0
+      },
+      {
+        "agent": "agt_0000000000000000000000000000006e",
+        "costs": [],
+        "tokens": null,
+        "turns": 1,
+        "turns_unknown": 1
+      }
+    ],
+    "all": {
+      "costs": [
+        {
+          "currency": "USD",
+          "micros": 200000
+        }
+      ],
+      "tokens": {
+        "cache_read": 9000,
+        "cache_written": 0,
+        "input": 0,
+        "output": 22000,
+        "total": 31000
+      },
+      "turns": 4,
+      "turns_unknown": 3
+    }
+  },
+  "seq": 337
+}

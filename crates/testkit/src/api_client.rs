@@ -106,6 +106,11 @@ impl Events {
         timeout(SOON, self.read()).await.expect("an event should arrive")
     }
 
+    /// Like `next`, for as long as it takes.
+    pub async fn next_whenever(&mut self) -> Option<Frame> {
+        self.read().await
+    }
+
     async fn read(&mut self) -> Option<Frame> {
         loop {
             while let Some((frame, rest)) = self.text.split_once("\n\n") {

@@ -67,6 +67,15 @@ pub(crate) fn form(message: &str) -> Value {
     json!({ "sessionId": "ses-1", "mode": "form", "message": message, "requestedSchema": schema })
 }
 
+/// A question and its choices, with `; ` between them.
+pub(crate) fn choice(rest: &str) -> Value {
+    let (message, choices) = rest.split_once("; ").unwrap();
+    let choices: Vec<_> = choices.split("; ").collect();
+    let choice = json!({ "type": "string", "title": "Your choice", "enum": choices });
+    let schema = json!({ "type": "object", "properties": { "choice": choice }, "required": ["choice"] });
+    json!({ "sessionId": "ses-1", "mode": "form", "message": message, "requestedSchema": schema })
+}
+
 pub(crate) fn words(text: &str) -> Value {
     json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": text } })
 }
@@ -106,11 +115,13 @@ pub(crate) fn context(numbers: &str) -> Value {
     json!({ "sessionUpdate": "usage_update", "used": used, "size": size, "cost": cost })
 }
 
-/// One call to a model. Of its tokens, 10 are new output and the rest came from the cache.
-pub(crate) fn tokens(total: &str) -> Value {
-    let total: u64 = total.parse().unwrap();
-    let usage = json!({ "totalTokens": total, "inputTokens": total - 10, "outputTokens": 10,
-        "cachedReadTokens": total - 10, "cachedWriteTokens": 0 });
+/// One call to a model. Of its tokens, 10 are new output and the rest came from the cache, or as many as a second number
+/// says.
+pub(crate) fn tokens(rest: &str) -> Value {
+    let (total, new) = rest.split_once(' ').unwrap_or((rest, "10"));
+    let (total, new): (u64, u64) = (total.parse().unwrap(), new.parse().unwrap());
+    let usage = json!({ "totalTokens": total, "inputTokens": total - new, "outputTokens": new,
+        "cachedReadTokens": total - new, "cachedWriteTokens": 0 });
     json!({ "sessionUpdate": "token_usage", "usage": usage })
 }
 

@@ -1,0 +1,35 @@
+{
+  "data": {
+    "active_at_ms": 1772442900000,
+    "activity": "idle",
+    "chosen_because": null,
+    "connection": null,
+    "harness": "scripted",
+    "id": "agt_00000000000000000000000000000067",
+    "leads": false,
+    "machine": "mch_00000000000000000000000000000002",
+    "name": "Save map tiles on the phone",
+    "name_source": "task",
+    "naming": {
+      "failure": null,
+      "requests": 0,
+      "tokens": 0
+    },
+    "project": "prj_00000000000000000000000000000058",
+    "reading": {
+      "has_news": true,
+      "marked_unread": false,
+      "read_to": 0,
+      "unread": false
+    },
+    "started_by": "agt_00000000000000000000000000000059",
+    "tokens": {
+      "cached": 9000,
+      "new": 22000
+    },
+    "usage_limit": null,
+    "waiting_messages": 0,
+    "workspace": "wsp_00000000000000000000000000000068"
+  },
+  "seq": 355
+}

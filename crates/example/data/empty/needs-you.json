@@ -1,0 +1,18 @@
+{
+  "data": [
+    {
+      "agent": null,
+      "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000001",
+      "asked_by": null,
+      "dismiss_at": null,
+      "key": "unknown-sandbox:sbx_00000000000000000000000000000001",
+      "kind": "unknown_sandbox",
+      "project": null,
+      "pull": null,
+      "task": null,
+      "text": "This hub doesn't know this sandbox, such as after it was restored from an old copy. It can hold work that is nowhere else, and may cost money. Look there first. Then delete it, or keep it.",
+      "title": "example"
+    }
+  ],
+  "seq": 9
+}

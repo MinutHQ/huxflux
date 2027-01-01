@@ -1,0 +1,127 @@
+# After the recorded day: many chats, and something of every kind that can wait for the user.
+minutes 20
+machine Old laptop
+repository legacy-tools https://code.meadow.example/tools/legacy-tools
+chat legacy legacy-tools Old tools for the office
+post /v1/pulls/link {"agent": "{legacy}", "url": "https://code.meadow.example/tools/legacy-tools/pull/7"}
+
+# Several pull requests from one chat.
+chat many-pulls lantern-app Split the settings page | Split the settings page into three pull requests.
+pull lantern-app {"number": 42, "title": "Move the account settings to their own page", "line": "settings/account",
+  "state": "open", "checks": {"build": "passed", "test": "passed"},
+  "reviews": {"kim": "approved"}}
+pull lantern-app {"number": 43, "title": "Move the map settings to their own page", "line": "settings/map",
+  "state": "open", "checks": {"build": "passed", "test": "pending"}, "reasons": ["checks_pending"], "mergeable": "no"}
+pull lantern-app {"number": 44, "title": "Remove the old settings page", "line": "settings/old", "state": "draft"}
+post account-pull=/v1/pulls/link {"agent": "{many-pulls}", "url": "https://code.example/lantern/lantern-app/pull/42"}
+post /v1/pulls/link {"agent": "{many-pulls}", "url": "https://code.example/lantern/lantern-app/pull/43"}
+post /v1/pulls/link {"agent": "{many-pulls}", "url": "https://code.example/lantern/lantern-app/pull/44"}
+
+# A pull request that nobody takes care of any more.
+chat photos lantern-app Smaller photos
+pull lantern-app {"number": 39, "title": "Make photos smaller", "line": "photos", "state": "open",
+  "checks": {"build": "failed"}, "reasons": ["checks_failing"], "mergeable": "no"}
+post /v1/pulls/link {"agent": "{photos}", "url": "https://code.example/lantern/lantern-app/pull/39"}
+workspace photos-workspace photos
+post /v1/workspaces/{photos-workspace}/remove {"even_if_unsaved": true}
+
+# A very long chat.
+chat long lantern-server Clean up the old sync code | Go through all files and clean up the old sync code.
+minutes 30
+
+# Agents that wait for the user.
+chat secret lantern-server Publish the server | Publish the server to our test machine.
+post limit=/v1/agents {"name": "Check all translations", "harness": "other", "machine": "{machine}",
+  "repository": "{lantern-app}", "message": {"text": "Compare all translations with the English text."}}
+chat asks lantern-app Delete the demo data | Delete the demo data, we don't need it any more.
+chat chooses - Name for the new app | Find a name for our app for cyclists.
+chat proposes lantern-app Ideas for the spring | Plan what we need for the spring version.
+chat broken lantern-server Update the database | Update the database to the new version.
+minutes 4
+
+# A project that asks before each worker, one without tokens, and one that has reached its goal.
+post strict=/v1/projects {"name": "Import photos from cameras", "workers": 2, "tokens": 500000, "preset": "supervised",
+  "goal": "People can import photos from their camera.",
+  "leader": {"is": "new", "harness": "scripted", "machine": "{machine}", "repository": "{lantern-app}"}}
+minutes 2
+post used-up=/v1/projects {"name": "Faster search", "workers": 2, "tokens": 20000,
+  "goal": "Search answers within a tenth of a second.",
+  "leader": {"is": "new", "harness": "scripted", "machine": "{machine}", "repository": "{lantern-server}"}}
+minutes 2
+post reached=/v1/projects {"name": "Accessible buttons", "workers": 1, "tokens": 800000,
+  "goal": "All buttons can be read aloud.",
+  "leader": {"is": "new", "harness": "scripted", "machine": "{machine}", "repository": "{lantern-app}"}}
+find buttons /v1/tasks /title Names for all buttons
+post /v1/tasks/{buttons}/review {"approve": true}
+minutes 3
+
+# Tasks of the user.
+post blocked=/v1/tasks {"title": "Choose a new map provider", "text": "The contract ends in June."}
+post /v1/tasks/{blocked}/assign {"to": "new", "harness": "scripted", "machine": "{machine}"}
+post /v1/tasks {"title": "Something is slow", "text": "A customer wrote that it is slow.", "choose_repository": true}
+post stuck=/v1/tasks {"title": "Look at the crash reports of last week", "repository": "{lantern-app}"}
+post /v1/tasks/{stuck}/assign {"to": "new", "harness": "scripted", "machine": "{machine}"}
+post /v1/tasks {"title": "Order stickers for the fair"}
+post /v1/tasks {"title": "Ask hikers in all five regions which paths they miss, and which ones are closed for most of the year", "text": "For the report."}
+minutes 5
+
+# Chats that nothing happens in.
+chat many - Show distances in miles
+chat many - Weekly newsletter for hikers in the north, the south, the islands and all who asked for it in summer
+chat many - Простые маршруты для детей
+chat many - 地図の文字を大きくする
+chat many - تحسين البحث عن المسارات
+chat many - ค้นหาเส้นทางใกล้ฉัน
+chat many - חיפוש מסלולים לפי אורך
+chat many - 사진 올리기가 느려요
+chat many - Größere Schaltflächen für Handschuhe
+chat many - Ein-sehr-langes-Wort-ohne-Leerzeichen-damit-man-sieht-wie-eine-App-es-abschneidet-oder-umbricht
+chat many - 🥾 Hiking boots icon
+chat many - Sort hikes by height
+chat many - Explain why tests are slow
+chat many - Fix typo
+chat many - Use the new font
+chat many - अपनी यात्रा साझा करें
+chat many - Μονοπάτια κοντά στη θάλασσα
+chat many - Lösche alte Fotos
+chat many - Share a hike as a link
+chat many - Battery use in the background
+chat many - Write tests for the parser of GPX files
+chat many - Cache weather for an hour
+chat many - Move the login to its own page
+chat many - 中文地名显示不正确
+chat many - Lower the size of the app
+chat many - Đường mòn trong rừng
+chat many - Check the licences of all pictures
+chat many - Turn the phone for a wide map
+chat many - Read hikes aloud
+chat many - Count steps
+chat many - Ask for a rating only once
+chat many - Undo for deleted hikes
+chat many - Show who else is on a hike
+chat many - Remove the old settings
+chat many - Colors for people who can't tell red from green
+chat many - Offline search
+chat many - Use less data abroad
+chat many - Record a hike without an account
+chat many - a
+chat many - Plan a hike with friends
+
+# Last, because its time runs out.
+post sandbox=/v1/sandboxes {"name": "Test machine", "kind": "example", "image": "lantern", "minutes": 8}
+minutes 1
+# The hub looks at all sandboxes and pull requests now, and not at some time of its own.
+post servers=/v1/profiles {"name": "Test server"}
+put /v1/profiles/{servers} {"name": "Test servers"}
+refresh account-pull
+save-lists full
+save-chat full/chats/long {long}
+save-page full/chats/long/earlier {long}
+save-chat full/chats/several-pulls {many-pulls}
+save-chat full/chats/permission {asks}
+save-chat full/chats/question {chooses}
+save-chat full/chats/secret {secret}
+save-chat full/chats/usage-limit {limit}
+save-project full/project {reached}
+save full/approvals /v1/approvals
+save full/secret-requests /v1/secret-requests

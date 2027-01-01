@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "answer": null,
+      "content": {
+        "choices": [
+          {
+            "kind": "allow_once",
+            "name": "Allow",
+            "optionId": "yes"
+          },
+          {
+            "kind": "reject_once",
+            "name": "Reject",
+            "optionId": "no"
+          }
+        ],
+        "kind": "permission",
+        "tool_call": {
+          "title": "Delete the demo data: rm -r data/demo",
+          "toolCallId": "call-1"
+        }
+      },
+      "id": "req_000000000000000000000000000001d3",
+      "turn": "trn_000000000000000000000000000001d1"
+    }
+  ],
+  "seq": 1320
+}

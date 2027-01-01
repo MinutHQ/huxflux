@@ -1,0 +1,293 @@
+{
+  "data": [
+    {
+      "active_at_ms": 1772442240000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000005",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Dark mode",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 61500,
+        "new": 20500
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000006"
+    },
+    {
+      "active_at_ms": 1772442420000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000027",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Crash when the battery is low",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000028"
+    },
+    {
+      "active_at_ms": 1772436780000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000002e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Weekly numbers",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 146,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000002f"
+    },
+    {
+      "active_at_ms": 1772442600000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000042",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Translate the app",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000043"
+    },
+    {
+      "active_at_ms": 1772442780000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000004e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Delete old accounts",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000004f"
+    },
+    {
+      "active_at_ms": 1772443260000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000059",
+      "leads": true,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Offline maps",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_00000000000000000000000000000058",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000005a"
+    },
+    {
+      "active_at_ms": 1772442900000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000067",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Save map tiles on the phone",
+      "name_source": "task",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_00000000000000000000000000000058",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": "agt_00000000000000000000000000000059",
+      "tokens": {
+        "cached": 9000,
+        "new": 22000
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000068"
+    },
+    {
+      "active_at_ms": 1772443260000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000006e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Update saved maps at night",
+      "name_source": "task",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_00000000000000000000000000000058",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": "agt_00000000000000000000000000000059",
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000006f"
+    },
+    {
+      "active_at_ms": 1772443860000,
+      "activity": "working",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000085",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Release notes",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000086"
+    }
+  ],
+  "seq": 355
+}

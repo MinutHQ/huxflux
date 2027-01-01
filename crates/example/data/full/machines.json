@@ -1,0 +1,67 @@
+{
+  "data": [
+    {
+      "asleep": false,
+      "connected": true,
+      "harnesses": [
+        {
+          "install": null,
+          "installed": true,
+          "name": "other",
+          "sign_in": null,
+          "title": "Other scripted agent"
+        },
+        {
+          "install": null,
+          "installed": true,
+          "name": "scripted",
+          "sign_in": null,
+          "title": "Scripted agent"
+        }
+      ],
+      "id": "mch_00000000000000000000000000000002",
+      "isolation": [
+        {
+          "isolation": "as_you",
+          "problem": null
+        },
+        {
+          "isolation": "restricted",
+          "problem": "This machine has no way to restrict programs that Huxflux knows."
+        },
+        {
+          "isolation": "local_sandbox",
+          "problem": "This machine isn't a sandbox on your computer. Make one, and let the agent work there."
+        },
+        {
+          "isolation": "cloud_sandbox",
+          "problem": "This machine isn't a sandbox at a cloud service. Make one, and let the agent work there."
+        }
+      ],
+      "last_seen_at_ms": 1772434800000,
+      "name": "Studio computer",
+      "version": "0.0.0"
+    },
+    {
+      "asleep": false,
+      "connected": false,
+      "harnesses": [],
+      "id": "mch_0000000000000000000000000000008d",
+      "isolation": [],
+      "last_seen_at_ms": null,
+      "name": "Old laptop",
+      "version": null
+    },
+    {
+      "asleep": false,
+      "connected": false,
+      "harnesses": [],
+      "id": "mch_00000000000000000000000000000247",
+      "isolation": [],
+      "last_seen_at_ms": null,
+      "name": "Test machine",
+      "version": null
+    }
+  ],
+  "seq": 1320
+}

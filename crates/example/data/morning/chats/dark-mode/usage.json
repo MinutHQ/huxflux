@@ -1,0 +1,24 @@
+{
+  "data": {
+    "context": {
+      "size": 200000,
+      "tokens": 64000
+    },
+    "costs": [
+      {
+        "currency": "USD",
+        "micros": 340000
+      }
+    ],
+    "tokens": {
+      "cache_read": 48000,
+      "cache_written": 0,
+      "input": 0,
+      "output": 16000,
+      "total": 64000
+    },
+    "turns": 5,
+    "turns_unknown": 0
+  },
+  "seq": 147
+}

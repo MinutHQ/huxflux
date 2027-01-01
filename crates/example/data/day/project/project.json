@@ -1,0 +1,42 @@
+{
+  "data": {
+    "agents": [
+      "agt_00000000000000000000000000000059",
+      "agt_00000000000000000000000000000067",
+      "agt_0000000000000000000000000000006e"
+    ],
+    "busy_workers": [
+      "agt_00000000000000000000000000000067",
+      "agt_0000000000000000000000000000006e"
+    ],
+    "choices": {
+      "allowed": null,
+      "default": null,
+      "note": null
+    },
+    "created_at_ms": 1772442780000,
+    "created_by": "user",
+    "gates": [],
+    "goal": "People can use maps without a connection.",
+    "id": "prj_00000000000000000000000000000058",
+    "leader": "agt_00000000000000000000000000000059",
+    "lines": [],
+    "link": null,
+    "merges": [],
+    "name": "Offline maps",
+    "needs_attention": null,
+    "preset": null,
+    "proposal": null,
+    "proposed_at_ms": null,
+    "reached_at_ms": null,
+    "state": "active",
+    "tokens": 2000000,
+    "unread": true,
+    "used": {
+      "cached": 9000,
+      "new": 22000
+    },
+    "workers": 3
+  },
+  "seq": 337
+}

@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "id": "rep_00000000000000000000000000000003",
+      "name": "lantern-app",
+      "url": "https://code.example/lantern/lantern-app"
+    },
+    {
+      "id": "rep_00000000000000000000000000000004",
+      "name": "lantern-server",
+      "url": "https://code.example/lantern/lantern-server"
+    }
+  ],
+  "seq": 147
+}

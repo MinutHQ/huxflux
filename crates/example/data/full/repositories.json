@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "id": "rep_00000000000000000000000000000003",
+      "name": "lantern-app",
+      "url": "https://code.example/lantern/lantern-app"
+    },
+    {
+      "id": "rep_00000000000000000000000000000004",
+      "name": "lantern-server",
+      "url": "https://code.example/lantern/lantern-server"
+    },
+    {
+      "id": "rep_0000000000000000000000000000008e",
+      "name": "legacy-tools",
+      "url": "https://code.meadow.example/tools/legacy-tools"
+    }
+  ],
+  "seq": 1320
+}

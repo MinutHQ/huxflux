@@ -1,0 +1,48 @@
+{
+  "data": [
+    {
+      "at_ms": 1772446864000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "fn main() {\n    settings();\n    map();\n}\n",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "read",
+        "rawInput": {
+          "path": "src/main.rs"
+        },
+        "status": "completed",
+        "title": "Read src/main.rs",
+        "toolCallId": "call-1"
+      },
+      "id": "ent_000000000000000000000000000001cd",
+      "kind": "tool_call",
+      "position": 553,
+      "seq": 898,
+      "turn": "trn_000000000000000000000000000001cc"
+    },
+    {
+      "at_ms": 1772446864000,
+      "content": {
+        "about": null,
+        "approval": null,
+        "author": null,
+        "command": false,
+        "connection": null,
+        "files": [],
+        "text": "Compare all translations with the English text."
+      },
+      "id": "ent_000000000000000000000000000001cb",
+      "kind": "message",
+      "position": 552,
+      "seq": 894,
+      "turn": "trn_000000000000000000000000000001cc"
+    }
+  ],
+  "seq": 1320
+}

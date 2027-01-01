@@ -81,6 +81,7 @@ crates/
   processes/         What runs because of Huxflux, and where it listens
   runner/            Runner process
   cli/               The `huxflux` binary
+  example/           A hub with made-up work and scripted agents, and example data for apps. Never shipped.
   testkit/           Fake harness, fake runner, temporary store. Dev-dependency only.
 apps/server/         Today's server. Fixes only. Deleted at cutover.
 ```

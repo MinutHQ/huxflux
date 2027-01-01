@@ -1,0 +1,47 @@
+[package]
+name = "huxflux-example"
+description = "A hub with made-up work and a scripted agent, and the example data for apps. Never shipped"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+clap.workspace = true
+futures-util.workspace = true
+huxflux-harness.workspace = true
+huxflux-hub.workspace = true
+huxflux-kernel.workspace = true
+huxflux-protocol.workspace = true
+huxflux-pulls.workspace = true
+huxflux-relay.workspace = true
+huxflux-runner.workspace = true
+huxflux-sandboxes.workspace = true
+huxflux-store.workspace = true
+huxflux-testkit.workspace = true
+huxflux-tunnel.workspace = true
+jiff.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs", "process", "rt-multi-thread", "signal"] }
+tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+boon.workspace = true

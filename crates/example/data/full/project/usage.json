@@ -1,0 +1,45 @@
+{
+  "data": {
+    "agents": [
+      {
+        "agent": "agt_000000000000000000000000000001e9",
+        "costs": [],
+        "tokens": {
+          "cache_read": 9000,
+          "cache_written": 0,
+          "input": 0,
+          "output": 3000,
+          "total": 12000
+        },
+        "turns": 2,
+        "turns_unknown": 1
+      },
+      {
+        "agent": "agt_000000000000000000000000000001eb",
+        "costs": [],
+        "tokens": {
+          "cache_read": 9000,
+          "cache_written": 0,
+          "input": 0,
+          "output": 3000,
+          "total": 12000
+        },
+        "turns": 1,
+        "turns_unknown": 0
+      }
+    ],
+    "all": {
+      "costs": [],
+      "tokens": {
+        "cache_read": 18000,
+        "cache_written": 0,
+        "input": 0,
+        "output": 6000,
+        "total": 24000
+      },
+      "turns": 3,
+      "turns_unknown": 1
+    }
+  },
+  "seq": 1320
+}

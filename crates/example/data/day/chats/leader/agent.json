@@ -1,0 +1,35 @@
+{
+  "data": {
+    "active_at_ms": 1772443260000,
+    "activity": "idle",
+    "chosen_because": null,
+    "connection": null,
+    "harness": "scripted",
+    "id": "agt_00000000000000000000000000000059",
+    "leads": true,
+    "machine": "mch_00000000000000000000000000000002",
+    "name": "Offline maps",
+    "name_source": "user",
+    "naming": {
+      "failure": null,
+      "requests": 0,
+      "tokens": 0
+    },
+    "project": "prj_00000000000000000000000000000058",
+    "reading": {
+      "has_news": true,
+      "marked_unread": false,
+      "read_to": 0,
+      "unread": true
+    },
+    "started_by": null,
+    "tokens": {
+      "cached": 0,
+      "new": 0
+    },
+    "usage_limit": null,
+    "waiting_messages": 0,
+    "workspace": "wsp_0000000000000000000000000000005a"
+  },
+  "seq": 355
+}

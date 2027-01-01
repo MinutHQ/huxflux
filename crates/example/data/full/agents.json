@@ -1,0 +1,2090 @@
+{
+  "data": [
+    {
+      "active_at_ms": 1772442240000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000005",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Dark mode",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 61500,
+        "new": 20500
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000006"
+    },
+    {
+      "active_at_ms": 1772442420000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000027",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Crash when the battery is low",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000028"
+    },
+    {
+      "active_at_ms": 1772436780000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000002e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Weekly numbers",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 146,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000002f"
+    },
+    {
+      "active_at_ms": 1772442600000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000042",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Translate the app",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000043"
+    },
+    {
+      "active_at_ms": 1772442780000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000004e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Delete old accounts",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000004f"
+    },
+    {
+      "active_at_ms": 1772443260000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000059",
+      "leads": true,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Offline maps",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_00000000000000000000000000000058",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000005a"
+    },
+    {
+      "active_at_ms": 1772442900000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000067",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Save map tiles on the phone",
+      "name_source": "task",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_00000000000000000000000000000058",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": "agt_00000000000000000000000000000059",
+      "tokens": {
+        "cached": 9000,
+        "new": 22000
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000068"
+    },
+    {
+      "active_at_ms": 1772443260000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000006e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Update saved maps at night",
+      "name_source": "task",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_00000000000000000000000000000058",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": "agt_00000000000000000000000000000059",
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000006f"
+    },
+    {
+      "active_at_ms": 1772443864000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000085",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Release notes",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000086"
+    },
+    {
+      "active_at_ms": 1772445064000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000008f",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Old tools for the office",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000090"
+    },
+    {
+      "active_at_ms": 1772445064000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000092",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Split the settings page",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000093"
+    },
+    {
+      "active_at_ms": 1772445064000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000000a1",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Smaller photos",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000000a2"
+    },
+    {
+      "active_at_ms": 1772445064000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000000a4",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Clean up the old sync code",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000000a5"
+    },
+    {
+      "active_at_ms": 1772446864000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001c1",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Publish the server",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001c2"
+    },
+    {
+      "active_at_ms": 1772446864000,
+      "activity": "usage_limit",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "other",
+      "id": "agt_000000000000000000000000000001c9",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Check all translations",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": {
+        "harness": "other",
+        "resets_at_ms": 4102444800000,
+        "turn": "trn_000000000000000000000000000001cc",
+        "waiting": false
+      },
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001ca"
+    },
+    {
+      "active_at_ms": 1772446864000,
+      "activity": "waiting_for_user",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001ce",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Delete the demo data",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001cf"
+    },
+    {
+      "active_at_ms": 1772446864000,
+      "activity": "waiting_for_user",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001d4",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Name for the new app",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001d5"
+    },
+    {
+      "active_at_ms": 1772446864000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001d9",
+      "leads": true,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Ideas for the spring",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_000000000000000000000000000001db",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001da"
+    },
+    {
+      "active_at_ms": 1772446864000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001dc",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Update the database",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001dd"
+    },
+    {
+      "active_at_ms": 1772447104000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001e0",
+      "leads": true,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Import photos from cameras",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_000000000000000000000000000001df",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001e1"
+    },
+    {
+      "active_at_ms": 1772447224000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001e5",
+      "leads": true,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Faster search",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_000000000000000000000000000001e4",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 9000,
+        "new": 22000
+      },
+      "usage_limit": null,
+      "waiting_messages": 1,
+      "workspace": "wsp_000000000000000000000000000001e6"
+    },
+    {
+      "active_at_ms": 1772447344000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001e9",
+      "leads": true,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Accessible buttons",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_000000000000000000000000000001e8",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 9000,
+        "new": 3000
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001ea"
+    },
+    {
+      "active_at_ms": 1772447344000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001eb",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Names for all buttons",
+      "name_source": "task",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": "prj_000000000000000000000000000001e8",
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": "agt_000000000000000000000000000001e9",
+      "tokens": {
+        "cached": 9000,
+        "new": 3000
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001ec"
+    },
+    {
+      "active_at_ms": 1772447524000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001ee",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Choose a new map provider",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001ef"
+    },
+    {
+      "active_at_ms": 1772447524000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001f2",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Look at the crash reports of last week",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001f3"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001f6",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Show distances in miles",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001f7"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001f8",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Weekly newsletter for hikers in the north, the south, the islands and all who asked for it in summer",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001f9"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001fa",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Простые маршруты для детей",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001fb"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001fc",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "地図の文字を大きくする",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001fd"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_000000000000000000000000000001fe",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "تحسين البحث عن المسارات",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001ff"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000200",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "ค้นหาเส้นทางใกล้ฉัน",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000201"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000202",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "חיפוש מסלולים לפי אורך",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000203"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000204",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "사진 올리기가 느려요",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000205"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000206",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Größere Schaltflächen für Handschuhe",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000207"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000208",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Ein-sehr-langes-Wort-ohne-Leerzeichen-damit-man-sieht-wie-eine-App-es-abschneidet-oder-umbricht",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000209"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000020a",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "🥾 Hiking boots icon",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000020b"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000020c",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Sort hikes by height",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000020d"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000020e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Explain why tests are slow",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000020f"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000210",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Fix typo",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000211"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000212",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Use the new font",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000213"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000214",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "अपनी यात्रा साझा करें",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000215"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000216",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Μονοπάτια κοντά στη θάλασσα",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000217"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000218",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Lösche alte Fotos",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000219"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000021a",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Share a hike as a link",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000021b"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000021c",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Battery use in the background",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000021d"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000021e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Write tests for the parser of GPX files",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000021f"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000220",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Cache weather for an hour",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000221"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000222",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Move the login to its own page",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000223"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000224",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "中文地名显示不正确",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000225"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000226",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Lower the size of the app",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000227"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000228",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Đường mòn trong rừng",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000229"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000022a",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Check the licences of all pictures",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000022b"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000022c",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Turn the phone for a wide map",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000022d"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000022e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Read hikes aloud",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000022f"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000230",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Count steps",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000231"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000232",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Ask for a rating only once",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000233"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000234",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Undo for deleted hikes",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000235"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000236",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Show who else is on a hike",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000237"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000238",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Remove the old settings",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000239"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000023a",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Colors for people who can't tell red from green",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000023b"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000023c",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Offline search",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000023d"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_0000000000000000000000000000023e",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Use less data abroad",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_0000000000000000000000000000023f"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000240",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Record a hike without an account",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000241"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000242",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "a",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000243"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000244",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Plan a hike with friends",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000245"
+    }
+  ],
+  "seq": 1320
+}

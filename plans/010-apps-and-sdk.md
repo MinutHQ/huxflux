@@ -76,8 +76,8 @@ CI measures what it can, and fails when it gets worse.
 
 1. The SDK with a small command line program that follows a chat.
 2. The Swift and Kotlin versions, built in CI. Mac and iOS need GitHub's Mac machines, and a person with a real device.
-3. A demo mode of the hub with made-up projects, workers and questions, so that every screen can be designed without real agents.
-4. A guide for app builders, and a list of API changes that apps have to follow.
+3. Done: [example data and an example hub](../crates/example/README.md) with scripted agents, so that every screen can be designed without real ones. The server itself has no demo mode.
+4. Done: a [guide for app builders](../crates/hub/GUIDE.md), whose commands CI runs. Still to do: a list of API changes that apps have to follow, from the first release on.
 
 ## Open
 

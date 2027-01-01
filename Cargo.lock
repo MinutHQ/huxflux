@@ -1093,6 +1093,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-example"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "boon",
+ "clap",
+ "futures-util",
+ "huxflux-harness",
+ "huxflux-hub",
+ "huxflux-kernel",
+ "huxflux-protocol",
+ "huxflux-pulls",
+ "huxflux-relay",
+ "huxflux-runner",
+ "huxflux-sandboxes",
+ "huxflux-store",
+ "huxflux-testkit",
+ "huxflux-tunnel",
+ "jiff",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "huxflux-exchange"
 version = "0.0.0"
 dependencies = [

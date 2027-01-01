@@ -1,0 +1,16 @@
+{
+  "data": [
+    {
+      "action": "start_worker",
+      "agent": "agt_000000000000000000000000000001e0",
+      "created_at_ms": 1772447104000,
+      "id": "req_000000000000000000000000000001e3",
+      "project": "prj_000000000000000000000000000001df",
+      "seq": 1000,
+      "state": "waiting",
+      "summary": "Start the worker \"Read photos from a camera\" with scripted.",
+      "target": "scripted on mch_00000000000000000000000000000002 in rep_00000000000000000000000000000003 from None: Read photos from a camera"
+    }
+  ],
+  "seq": 1320
+}

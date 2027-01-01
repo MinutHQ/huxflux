@@ -21,7 +21,7 @@ use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
 use huxflux_remote::{Admitted, Remote};
 use huxflux_sandboxes::{Kinds, SandboxesService};
-use huxflux_store::{Store, StoreService};
+use huxflux_store::{Clock, Store, StoreService};
 use huxflux_tasks::TasksListener;
 use huxflux_tools::{Tool, Tools, offer_tools};
 use huxflux_tunnel::Identity;
@@ -74,8 +74,14 @@ pub struct Hub {
 impl Hub {
     /// Blocks for a moment, so call it at the start.
     pub async fn open(settings: Settings) -> anyhow::Result<Self> {
+        Self::open_with_clock(settings, Clock::default()).await
+    }
+
+    /// For examples and tests that play a whole day in seconds.
+    pub async fn open_with_clock(settings: Settings, clock: Clock) -> anyhow::Result<Self> {
         let lock = hub_home::claim(&settings.home).await?;
-        let (store, service) = Store::open(&hub_database::file(&settings.home), &hub_database::migrations())?;
+        let file = hub_database::file(&settings.home);
+        let (store, service) = Store::open_with_clock(&file, &hub_database::migrations(), clock)?;
         let files = Files::open(&settings.home.join("files"), settings.files)?;
         let listener = TcpListener::bind(settings.listen)
             .await

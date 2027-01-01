@@ -1,0 +1,35 @@
+{
+  "data": {
+    "delayed": null,
+    "failure": null,
+    "files": [
+      {
+        "kind": "added",
+        "lines": {
+          "added": 5,
+          "removed": 0
+        },
+        "path": "src/night.rs"
+      },
+      {
+        "kind": "added",
+        "lines": {
+          "added": 5,
+          "removed": 0
+        },
+        "path": "src/theme.rs"
+      },
+      {
+        "kind": "edited",
+        "lines": {
+          "added": 5,
+          "removed": 0
+        },
+        "path": "styles/colors.css"
+      }
+    ],
+    "left_out": 0,
+    "read_at_ms": 1772442240000
+  },
+  "seq": 355
+}

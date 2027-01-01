@@ -1,0 +1,48 @@
+{
+  "data": [
+    {
+      "at_ms": 1772446864000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "12 demo hikes\n",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "execute",
+        "rawInput": {
+          "command": "echo \"12 demo hikes\""
+        },
+        "status": "completed",
+        "title": "echo \"12 demo hikes\"",
+        "toolCallId": "call-1"
+      },
+      "id": "ent_000000000000000000000000000001d2",
+      "kind": "tool_call",
+      "position": 556,
+      "seq": 916,
+      "turn": "trn_000000000000000000000000000001d1"
+    },
+    {
+      "at_ms": 1772446864000,
+      "content": {
+        "about": null,
+        "approval": null,
+        "author": null,
+        "command": false,
+        "connection": null,
+        "files": [],
+        "text": "Delete the demo data, we don't need it any more."
+      },
+      "id": "ent_000000000000000000000000000001d0",
+      "kind": "message",
+      "position": 555,
+      "seq": 912,
+      "turn": "trn_000000000000000000000000000001d1"
+    }
+  ],
+  "seq": 1320
+}

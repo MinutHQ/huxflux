@@ -10,15 +10,19 @@
 )]
 
 use std::{
-    io::{BufRead, StdinLock, Write, stdin, stdout},
+    collections::VecDeque,
+    io::{Write, stdout},
     process::exit,
+    sync::mpsc::Receiver,
     thread::sleep,
     time::Duration,
 };
 
 use serde_json::{Value, json};
 
-use crate::{fake_abilities, fake_prompt, fake_tools};
+use crate::{fake_abilities, fake_hearing, fake_prompt, fake_tools, fake_work};
+
+pub use crate::fake_work::PACE;
 
 /// Holds the quirks that the agent should have, separated by commas.
 pub const SWITCH: &str = "HUXFLUX_FAKE_AGENT";
@@ -36,11 +40,20 @@ macro_rules! fake_agent {
 }
 
 pub fn run_if_asked() {
+    run_if_asked_with(None);
+}
+
+/// Gives the steps for a message. With it, the agent also answers in sentences.
+pub type Words = fn(&str) -> String;
+
+pub fn run_if_asked_with(words: Option<Words>) {
     if let Ok(quirks) = std::env::var(SWITCH) {
         // The test runner has already printed something on this line.
         writeln!(stdout()).unwrap();
         Agent {
-            input: stdin().lock(),
+            input: fake_hearing::input(),
+            early: VecDeque::new(),
+            words,
             quirks,
             requests: 0,
             model: "small".into(),
@@ -50,6 +63,7 @@ pub fn run_if_asked() {
             session: Value::Null,
             prompt: Value::Null,
             turns: 0,
+            calls: 0,
         }
         .run();
         exit(0);
@@ -57,9 +71,12 @@ pub fn run_if_asked() {
 }
 
 pub(crate) struct Agent {
-    input: StdinLock<'static>,
+    pub(crate) input: Receiver<Value>,
+    /// Arrived while it was busy with something else.
+    pub(crate) early: VecDeque<Value>,
+    pub(crate) words: Option<Words>,
     quirks: String,
-    requests: u64,
+    pub(crate) requests: u64,
     model: String,
     mode: String,
     fast: bool,
@@ -67,15 +84,9 @@ pub(crate) struct Agent {
     running: Option<Value>,
     /// What it was given for this conversation.
     session: Value,
-    prompt: Value,
+    pub(crate) prompt: Value,
     turns: u32,
-}
-
-/// Why the agent stopped waiting.
-enum Heard {
-    Message(String),
-    Answer(Value),
-    Stop,
+    calls: u32,
 }
 
 impl Agent {
@@ -94,22 +105,19 @@ impl Agent {
         }
     }
 
-    fn read(&mut self) -> Option<Value> {
-        let mut line = String::new();
-        if self.input.read_line(&mut line).unwrap() == 0 {
-            if self.has("stays") {
-                sleep(Duration::from_mins(1));
-            }
-            return None;
+    pub(crate) fn read(&mut self) -> Option<Value> {
+        let message = self.early.pop_front().or_else(|| self.input.recv().ok());
+        if message.is_none() && self.has("stays") {
+            sleep(Duration::from_mins(1));
         }
-        Some(serde_json::from_str(&line).unwrap())
+        message
     }
 
     pub(crate) fn send(message: &Value) {
         writeln!(stdout(), "{message}").unwrap();
     }
 
-    fn reply(id: &Value, result: &Value) {
+    pub(crate) fn reply(id: &Value, result: &Value) {
         Self::send(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
     }
 
@@ -122,7 +130,7 @@ impl Agent {
         Self::send(&json!({ "jsonrpc": "2.0", "method": "session/update", "params": params }));
     }
 
-    fn say(text: &str) {
+    pub(crate) fn say(text: &str) {
         Self::update("ses-1", &fake_abilities::words(text));
     }
 
@@ -133,7 +141,7 @@ impl Agent {
         fake_abilities::settings(&self.model, &self.mode, self.fast)
     }
 
-    fn handle(&mut self, message: &Value) {
+    pub(crate) fn handle(&mut self, message: &Value) {
         let (id, params) = (&message["id"], &message["params"]);
         if params["mcpServers"].is_array() {
             self.session = params.clone();
@@ -184,7 +192,7 @@ impl Agent {
                 self.cursor("before");
                 match fake_prompt::name(&params["prompt"]) {
                     Some(name) => self.name(&name),
-                    None => self.turn(&fake_prompt::script(&params["prompt"])),
+                    None => self.turn(&self.script()),
                 }
             }
             "_session/steering" => {
@@ -195,7 +203,16 @@ impl Agent {
         }
         if ["session/new", "session/resume", "session/load"].iter().any(|method| message["method"] == *method)
         {
+            fake_work::keep_pace();
             fake_abilities::list_commands(|quirk| self.has(quirk));
+            fake_work::keep_pace();
+        }
+    }
+
+    fn script(&self) -> String {
+        match self.words {
+            Some(words) => words(fake_prompt::text(&self.prompt)),
+            None => fake_prompt::script(&self.prompt),
         }
     }
 
@@ -229,6 +246,10 @@ impl Agent {
                 let (name, arguments) = rest.split_once(' ').unwrap();
                 Self::say(&fake_tools::call(self.server(), name, arguments));
             }
+            "use" => {
+                self.calls += 1;
+                fake_work::use_tool(self.server(), rest, self.calls);
+            }
             "shell" => Self::say(&fake_tools::shell(rest)),
             "helper" => fake_tools::talk_to(rest),
             "leave" => fake_tools::leave(rest),
@@ -237,7 +258,10 @@ impl Agent {
                 std::fs::write(rest, fake_tools::token(self.server())).unwrap();
             }
             "change-mode" => self.change_mode(rest),
-            _ => return fake_abilities::report(step, rest),
+            _ => {
+                self.calls += 1;
+                return fake_abilities::report(step, rest) || fake_work::work(step, rest, self.calls);
+            }
         }
         true
     }
@@ -255,6 +279,8 @@ impl Agent {
             let stopped = match step {
                 "crash-with-token" => fake_tools::crash(fake_tools::token(self.server())),
                 "wait" => self.hear("wait"),
+                "pause" => self.pause(rest.parse().unwrap()),
+                "slow" => self.say_slowly(rest),
                 "wait-and-crash" => {
                     self.read();
                     fake_tools::crash(rest);
@@ -278,6 +304,10 @@ impl Agent {
                 }
                 "form" => {
                     self.request("elicitation/create", &fake_abilities::form(rest));
+                    self.hear("answer")
+                }
+                "choose" => {
+                    self.request("elicitation/create", &fake_abilities::choice(rest));
                     self.hear("answer")
                 }
                 "unknown" => {
@@ -335,64 +365,5 @@ impl Agent {
     fn end(&mut self, result: &Value) {
         self.cursor("after");
         Self::reply(&self.running.take().unwrap(), result);
-    }
-
-    fn request(&mut self, method: &str, params: &Value) {
-        self.requests += 1;
-        let id = format!("ask-{}", self.requests);
-        Self::send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
-    }
-
-    fn ask_permission_only(&mut self, title: &str) {
-        self.request("session/request_permission", &fake_abilities::permission(title));
-    }
-
-    fn ask_permission(&mut self, title: &str) -> bool {
-        self.ask_permission_only(title);
-        self.hear("answer")
-    }
-
-    /// Waits for a message or an answer and repeats it. Returns whether the turn must stop.
-    fn hear(&mut self, what: &str) -> bool {
-        loop {
-            match self.listen() {
-                Heard::Stop if what == "wait" => return true,
-                // ACP requires that open questions are answered when a turn is stopped.
-                Heard::Stop => {
-                    self.hear("answer");
-                    return true;
-                }
-                Heard::Message(text) => {
-                    Self::say(&format!("heard {text}"));
-                    if what == "wait" {
-                        return false;
-                    }
-                }
-                Heard::Answer(answer) => {
-                    Self::say(&format!("answer {answer}"));
-                    return false;
-                }
-            }
-        }
-    }
-
-    fn listen(&mut self) -> Heard {
-        loop {
-            let Some(message) = self.read() else { exit(0) };
-            match message["method"].as_str() {
-                Some("session/cancel") => return Heard::Stop,
-                Some("_session/steering") => {
-                    Self::reply(&message["id"], &json!({ "outcome": "injected" }));
-                    self.prompt = message["params"]["prompt"].clone();
-                    let (text, files) = (fake_prompt::text(&self.prompt), fake_prompt::files(&self.prompt));
-                    return Heard::Message(format!("{text} {files}").trim_end().to_owned());
-                }
-                Some(_) => self.handle(&message),
-                None if message["error"].is_object() => {
-                    return Heard::Answer(message["error"]["code"].clone());
-                }
-                None => return Heard::Answer(message["result"].clone()),
-            }
-        }
     }
 }

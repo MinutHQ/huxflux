@@ -174,13 +174,13 @@ fn is_name(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// The harnesses on this machine.
-#[derive(Clone, Debug)]
+/// The harnesses on this machine. None by default.
+#[derive(Clone, Debug, Default)]
 pub struct Harnesses(BTreeMap<String, Harness>);
 
 impl Harnesses {
     pub fn built_in() -> Result<Self> {
-        let mut harnesses = Self(BTreeMap::new());
+        let mut harnesses = Self::default();
         harnesses.add(include_str!("harnesses.json"))?;
         Ok(harnesses)
     }

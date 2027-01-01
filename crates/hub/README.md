@@ -6,6 +6,8 @@ Puts the features together, serves the API, and starts and stops everything. It 
 
 ## The API
 
+To build an app with it, start with [GUIDE.md](./GUIDE.md).
+
 [openapi.json](./openapi.json) describes it. A test fails when it is out of date. A running hub serves the same file at `/v1/openapi.json`.
 
 | Path | For |

@@ -20,7 +20,7 @@ use crate::{
     sandbox_credentials::Opener,
     sandbox_door::{Address, Door},
     sandbox_linux::{self, LIMITS, NEW_SESSION, explained},
-    sandbox_mac,
+    sandbox_mac::{self, DeveloperTools},
     sandbox_places::{Mount, Places, mounts},
     sandbox_proxy::Proxy,
     sandbox_rules::Rules,
@@ -258,8 +258,9 @@ impl Tool {
             link(&home, &restricted.home, at, to).await?;
         }
         let mut mounts = sandbox_mac::real(mounts).await;
-        if let Some(tools) = sandbox_mac::developer_tools().await {
-            mounts.entry(tools.clone()).or_insert_with(|| Mount::new(tools, false));
+        let tools = DeveloperTools::find().await;
+        if let Some(DeveloperTools { all, .. }) = &tools {
+            mounts.entry(all.clone()).or_insert_with(|| Mount::new(all.clone(), false));
         }
         let mut sockets = BTreeSet::new();
         for socket in &restricted.sockets {
@@ -271,9 +272,10 @@ impl Tool {
         arguments.extend(restricted.arguments);
         let mut environment = trusted;
         environment.extend(surroundings(&home, &temporary, ports.first().copied().unwrap_or_default()));
-        let (name, value) = sandbox_mac::NOTHING_REMEMBERED;
-        environment.insert(name.into(), value.into());
         environment.extend(restricted.environment);
+        if let Some(tools) = tools {
+            tools.add_to(&mut environment);
+        }
         let program = sandbox_mac::PROGRAM.into();
         // Never set, because there the new one is closed as well.
         let replaced = Arc::default();

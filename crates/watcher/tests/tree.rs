@@ -77,7 +77,14 @@ impl Work {
     async fn settle(&mut self) {
         self.watcher.watch(vec![self.top.join("nothing")]).await.unwrap();
         self.tree.take().await.unwrap();
-        // macOS tells later, and in several parts.
+        // macOS tells later, in order and in several parts.
+        while cfg!(target_os = "macos") {
+            self.write("settled").await;
+            self.tree.changed().await;
+            if matches!(self.tree.take().await.unwrap(), Changed::Paths(paths) if paths.contains("settled")) {
+                break;
+            }
+        }
         while cfg!(target_os = "macos") && !self.is_quiet().await {}
     }
 

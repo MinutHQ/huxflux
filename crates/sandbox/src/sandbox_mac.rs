@@ -2,7 +2,7 @@
 //! programs see that a file exists there, but can't open it.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fmt::Write,
     path::{Path, PathBuf},
 };
@@ -12,10 +12,6 @@ use tokio::fs;
 use crate::sandbox_places::{Mount, Mounts};
 
 pub(crate) const PROGRAM: &str = "/usr/bin/sandbox-exec";
-
-/// Apple's starters for developer tools remember in one file for all programs where those are. Whoever could change it
-/// would choose what the user starts next, so they do without.
-pub(crate) const NOTHING_REMEMBERED: (&str, &str) = ("xcrun_nocache", "1");
 
 /// Everything else is refused, such as other programs, the Keychain, the clipboard and starting apps.
 const BASE: &str = r#"(version 1)
@@ -46,8 +42,21 @@ const BASE: &str = r#"(version 1)
 (allow pseudo-tty)
 "#;
 
-/// Where the developer tools are that the user chose. Apple's own in `/usr/bin` only start the ones there.
-const CHOSEN_TOOLS: &str = "/var/db/xcode_select_link";
+/// Where the developer tools can be. The first is what the user chose.
+const TOOLS: [&str; 3] = [
+    "/var/db/xcode_select_link",
+    "/Applications/Xcode.app/Contents/Developer",
+    "/Library/Developer/CommandLineTools",
+];
+
+/// Apple's own programs in `/usr/bin` search for these each time. Remembering them takes a file that all programs of the
+/// user trust, so nobody with limits may change it.
+pub(crate) struct DeveloperTools {
+    /// The whole Xcode, because its tools use parts from everywhere in it.
+    pub(crate) all: PathBuf,
+    programs: Vec<PathBuf>,
+    system: Option<PathBuf>,
+}
 
 /// The rules are about real paths, such as `/private/var` instead of `/var`, so links are replaced by what they lead to.
 pub(crate) async fn real(mounts: Mounts) -> Mounts {
@@ -72,11 +81,52 @@ pub(crate) async fn real_path(path: &Path) -> PathBuf {
     path.to_owned()
 }
 
-/// The whole Xcode, because its tools use parts from everywhere in it.
-pub(crate) async fn developer_tools() -> Option<PathBuf> {
-    let tools = fs::canonicalize(CHOSEN_TOOLS).await.ok()?;
-    let app = tools.ancestors().find(|folder| folder.extension().is_some_and(|extension| extension == "app"));
-    Some(app.unwrap_or(&tools).to_owned())
+impl DeveloperTools {
+    pub(crate) async fn find() -> Option<Self> {
+        for folder in TOOLS {
+            if let Ok(folder) = fs::canonicalize(folder).await
+                && let Some(tools) = Self::in_folder(&folder).await
+            {
+                return Some(tools);
+            }
+        }
+        None
+    }
+
+    async fn in_folder(folder: &Path) -> Option<Self> {
+        let programs = existing(folder, &["usr/bin", "Toolchains/XcodeDefault.xctoolchain/usr/bin"]).await;
+        let systems = ["Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk", "SDKs/MacOSX.sdk"];
+        let app =
+            folder.ancestors().find(|above| above.extension().is_some_and(|extension| extension == "app"));
+        (!programs.is_empty()).then_some(Self {
+            all: app.unwrap_or(folder).to_owned(),
+            programs,
+            system: existing(folder, &systems).await.into_iter().next(),
+        })
+    }
+
+    /// Only in place of Apple's starters, so what the user installed still comes first.
+    pub(crate) fn add_to(&self, environment: &mut BTreeMap<String, String>) {
+        let path = environment.entry("PATH".into()).or_insert_with(|| "/usr/bin:/bin:/usr/sbin:/sbin".into());
+        let mut folders: Vec<_> = path.split(':').map(ToOwned::to_owned).collect();
+        let at = folders.iter().position(|folder| folder == "/usr/bin").unwrap_or(folders.len());
+        folders.splice(at..at, self.programs.iter().map(|folder| folder.to_string_lossy().into_owned()));
+        *path = folders.join(":");
+        if let Some(system) = &self.system {
+            environment.entry("SDKROOT".into()).or_insert_with(|| system.to_string_lossy().into_owned());
+        }
+    }
+}
+
+async fn existing(folder: &Path, names: &[&str]) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for name in names {
+        let path = folder.join(name);
+        if fs::metadata(&path).await.is_ok() {
+            found.push(path);
+        }
+    }
+    found
 }
 
 /// `ports` lead to the proxy and to the hub's tools, `sockets` to other things outside. There is no other network.
@@ -134,6 +184,29 @@ mod tests {
             assert_eq!(found, [(root.join("real"), true), (root.join("real/hooks"), false)]);
         }
         assert_eq!(real_path(&root.join("link/new/file")).await, root.join("real/new/file"));
+    }
+
+    #[tokio::test]
+    async fn developer_tools_come_after_what_the_user_installed() {
+        let folder = tempfile::tempdir().unwrap();
+        let app = folder.path().join("Xcode_1.app");
+        let tools = app.join("Contents/Developer");
+        assert!(DeveloperTools::in_folder(&tools).await.is_none());
+        let system = tools.join("Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk");
+        fs::create_dir_all(tools.join("usr/bin")).await.unwrap();
+        fs::create_dir_all(&system).await.unwrap();
+        let found = DeveloperTools::in_folder(&tools).await.unwrap();
+        assert_eq!(found.all, app);
+        let programs = tools.join("usr/bin").to_string_lossy().into_owned();
+        for (before, after) in [
+            ("/opt/homebrew/bin:/usr/bin:/bin", format!("/opt/homebrew/bin:{programs}:/usr/bin:/bin")),
+            ("/opt/homebrew/bin", format!("/opt/homebrew/bin:{programs}")),
+        ] {
+            let mut environment = BTreeMap::from([("PATH".to_owned(), before.to_owned())]);
+            found.add_to(&mut environment);
+            assert_eq!(environment["PATH"], after);
+            assert_eq!(environment["SDKROOT"], system.to_string_lossy());
+        }
     }
 
     #[test]

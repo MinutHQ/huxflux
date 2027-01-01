@@ -103,6 +103,7 @@ pub(crate) fn command(ready: &Ready) -> Command {
         .stdin(Stdio::null())
         .kill_on_drop(true);
     // `bwrap` itself is looked up there.
+    #[cfg(target_os = "linux")]
     command.env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
     command
 }

@@ -55,14 +55,16 @@ pub(crate) async fn check(store: &Store, previews: &Previews) {
     if open.is_empty() {
         return;
     }
-    let all: Vec<_> = open.iter().map(|(id, ..)| *id).collect();
+    let all: Vec<_> = open.iter().map(|(id, ..)| (*id, OffReason::WorkspaceGone)).collect();
     let read = store.read(move |connection| {
         let known: HashSet<_> = clients(connection)?.iter().map(|client| client.id.to_string()).collect();
         let mut gone = Vec::new();
         for (id, place, device) in open {
             let is_ready = workspace(connection, place)?.is_some_and(|it| it.state == WorkspaceState::Ready);
-            if !is_ready || device.is_some_and(|client| !known.contains(&client)) {
-                gone.push(id);
+            if !is_ready {
+                gone.push((id, OffReason::WorkspaceGone));
+            } else if device.is_some_and(|client| !known.contains(&client)) {
+                gone.push((id, OffReason::Closed));
             }
         }
         Ok((gone, known))
@@ -78,11 +80,11 @@ pub(crate) async fn check(store: &Store, previews: &Previews) {
         }
     };
     let mut gone_previews = Vec::new();
-    for id in gone {
+    for (id, reason) in gone {
         match id {
             Used::Preview(id) => gone_previews.push(id),
             Used::Localhost(id) => {
-                previews.localhosts().close(id, Some(OffReason::WorkspaceGone));
+                previews.localhosts().close(id, Some(reason));
             }
         }
     }

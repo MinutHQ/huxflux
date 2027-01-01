@@ -270,7 +270,12 @@ async fn only_the_app_that_turned_it_on_gets_in_and_only_to_this_workspace() {
     assert!(echoes(&mut live).await);
     place.client.send(Method::DELETE, &format!("/v1/clients/{id}"), &Value::Null).await;
     until_ended(&mut live).await;
-    until_state(&used, |state| matches!(state.status, LocalhostStatus::Away { .. })).await;
+    // The hub says why, unless it cut the connection before that.
+    let has_ended = |state: &LocalhostState| match &state.status {
+        LocalhostStatus::Off { code, .. } => code == "closed",
+        status => matches!(status, LocalhostStatus::Away { .. }),
+    };
+    until_state(&used, has_ended).await;
     assert!(try_get(place.site, "/").await.is_err());
     for kind in ["localhost.opened", "localhost.opened", "localhost.closed"] {
         assert_eq!(timeout(SOON, events.next()).await.unwrap().unwrap().kind, kind);

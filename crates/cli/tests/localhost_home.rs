@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use tokio::{fs, time::timeout};
 
 use crate::{
+    away::pair_with,
     localhost::{BIG, Elsewhere, browser, get, ports, socket, try_get},
     previews::{echoes, until_ended},
     support::{Computer, SOON, until},
@@ -68,6 +69,19 @@ async fn at_home_it_needs_no_relay() {
         state = timeout(SOON, used.next(state)).await.unwrap().unwrap();
     }
     assert!(try_get(place.site, "/").await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_that_lost_its_access_does_not_hear_that_the_workspace_is_gone() {
+    let place = Elsewhere::new().await;
+    let (_, token, id) = pair_with(&place.client).await;
+    let url = format!("http://{}/v1/localhost", place.computer.address);
+    let asked = browser().post(url).bearer_auth(token).json(&json!({ "workspace": place.workspace }));
+    let mut told = asked.send().await.unwrap().error_for_status().unwrap();
+    let mut heard = String::from_utf8(told.chunk().await.unwrap().unwrap().into()).unwrap();
+    place.client.send(Method::DELETE, &format!("/v1/clients/{id}"), &Value::Null).await;
+    heard += &timeout(SOON, told.text()).await.unwrap().unwrap();
+    assert!(heard.contains(r#"{"reason":"closed"}"#), "{heard}");
 }
 
 /// `cargo nextest run -p huxflux-cli --run-ignored=only localhost_home::cost`

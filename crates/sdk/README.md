@@ -1,0 +1,92 @@
+# sdk
+
+What every app needs to talk to a hub: the Mac, iOS and Android apps through Swift and Kotlin, the Linux app directly. It has no screens and no types made for one. The [API](../hub/GUIDE.md) is complete without it.
+
+| Item | What it does |
+|---|---|
+| `Sdk::open` | The hubs that this device is paired with. Connects to all of them |
+| `pair`, `pair_at_home`, `add_with_token` | Adds a hub: with the link of a QR code, with a code that the user types, or with the token of an app on the same computer |
+| `Hub::state`, `next_state` | Whether it is connected, and what the user has to do if not: pair, sign in or update |
+| `Hub::follow` | The answer to a request, kept up to date. `load_older` gets more of a chat |
+| `Hub::get` | The answer to a request, once |
+| `Hub::send`, `outcome`, `commands`, `forget` | Changes something, once |
+| `Hub::upload`, `download` | Files that go on after a lost connection |
+| `Hub::register_phone`, `open_notification` | Notifications on a phone |
+| `Hub::preview` | A server of an agent on this device, through the [viewer](../viewer/README.md) |
+| `Sdk::sign_in` | For a relay that asks who the user is |
+| `Sdk::network_changed`, `set_active` | What only the system can tell the app. Call both |
+| `Keys` | The app's part: one secret in the system's keychain |
+
+To try it with the [example hub](../example/README.md), which prints a link:
+
+```sh
+cargo run -p huxflux-example -- --away
+cargo run -p huxflux-sdk --example follow -- 'huxflux://pair?…' slow
+```
+
+## Data
+
+**The SDK passes on the JSON of the API and knows only its frame:** `seq`, `data`, the `id` of an item, and how the events of a chat change it. So it needs no change when the API grows, and can't disagree with it. Each app makes its types from [openapi.json](../hub/openapi.json) in its own language, where they feel at home.
+
+`follow` gives updates:
+
+| Update | What to do |
+|---|---|
+| `Whole` | Replace what you have. If it isn't fresh, it is the local copy, and a fresh one comes as soon as the hub answers |
+| `Changed` | `ids` is the new order, `items` are new or changed items, `texts` go to the end of `content.text`. In this order |
+| `Refused` | The hub said no, such as for something that is gone. What you have stays |
+
+Only the transcript of a chat is kept up to date from events alone. Everything else is asked for again after an event with one of its `topics`, 100 ms later, so that many events cause one request.
+
+## What it promises
+
+- **Nothing is missing.** It goes on from the last event after a lost connection. When it can't know what it missed, it loads everything again: after a `reset`, after a minute away, when something can't be read, or when the hub was set back.
+- **A dead connection is noticed** after 30 seconds without a sign of life, or at once after `network_changed`. It tries again after half a second, then less often, up to 30 seconds.
+- **Home first, then the relay.** An app that was paired at home learns where the relay is, and works elsewhere from then on.
+- **A command is carried out once.** It is saved before it is sent, and sent with the same key until the hub answers, also after the app was killed. Commands with the same path stay in order. The hub remembers a key for a day, so after 22 hours without an answer the outcome is `outcome_unknown`, and it isn't sent again.
+- **A fast agent can't flood the app.** There are at most 30 updates a second for each `follow`, and they wait until the app asks. A chat keeps at most 1,000 entries more than the app has loaded.
+- **The local copy can be lost, never wrong.** Each file is encrypted with a key from the keychain, and checked when it is read. A damaged one is deleted and loaded again. Copies older than 60 days, or beyond 200 MB, are deleted.
+- **Without room on the disk** there is no copy, and a command could be lost if the app ends before it is sent. Everything else works.
+- **It never blocks the calling thread.** It has two threads of its own. Only `open_notification` waits for the keychain.
+- **A panic is an error with the code `internal`,** and the connection starts again.
+
+## Rules for apps
+
+- **One `Sdk` in each app.** A second one with the same folder gets `already_open`. On iOS, the small process for notifications uses only `open_notification`, and needs access to the same keychain entry.
+- **Ask for the next update from one place,** and apply updates in order.
+- **Keep the `Following`** as long as the screen is there. Dropping it ends it.
+- **After pairing with the same hub again,** use the new `Hub`. The old one does nothing more.
+- **An address at home needs HTTPS,** unless it is this computer. Otherwise anyone in the same network could read the token. Use the link there, which is encrypted.
+
+## Problems
+
+`message` is for people. `code` is for the app, and mostly the hub's. These are the SDK's own:
+
+| Code | Meaning |
+|---|---|
+| `hub_unavailable`, `hub_too_slow` | No answer. It can work later |
+| `not_paired`, `sign_in_required`, `app_too_old` | As in the state |
+| `outcome_unknown` | Nobody knows whether the hub carried out a command |
+| `command_not_found` | It was forgotten, or its answer is no longer known |
+| `keys_unavailable` | The saved secret can't be read |
+| `already_open` | Another process uses the folder |
+| `storage` | The disk is full or broken |
+| `closed` | The hub or the app was closed |
+| `not_protected`, `invalid_address`, `invalid_request`, `invalid_hash` | A mistake in what the user or the app gave |
+| `not_followable`, `unclear_answer`, `too_large` | The answer is something else than expected |
+| `unreadable` | A notification for another app |
+| `no_web_push`, `push_unavailable`, `no_relay` | Something isn't set up |
+| `internal` | A mistake in the SDK. Please report it |
+
+## Measured
+
+On this project's Linux build machine, without optimization, with a hub on the same computer:
+
+| | Target | Measured |
+|---|---|---|
+| Open the app and have a chat of 50 entries from the hub | 500 ms | 17 ms |
+| The same from the local copy, without a hub | 500 ms | 12 ms |
+| From the hub to the app, for a word of an agent | 50 ms | 0.5 ms, and 1 ms for the slowest of 100 |
+| Memory of the example program | 200 MB for an app | 12 MB |
+
+Not tried yet on a phone or a Mac, nor over a real relay on the internet.

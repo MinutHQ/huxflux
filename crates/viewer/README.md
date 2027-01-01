@@ -1,6 +1,6 @@
 # viewer
 
-Shows a preview of the hub on the device of an app, wherever that is. It is the app's side of [previews](../previews/README.md) with the reach `device`, for the later SDK for Mac, iOS, Android and Linux.
+Shows a preview of the hub on the device of an app, wherever that is. It is the app's side of [previews](../previews/README.md) with the reach `device`, as part of the [SDK](../sdk/README.md).
 
 | Item | What it does |
 |---|---|

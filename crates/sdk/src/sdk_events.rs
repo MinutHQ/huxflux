@@ -1,0 +1,118 @@
+//! Reads Server-Sent Events from pieces that can end anywhere.
+
+use serde::Deserialize;
+use serde_json::Value;
+
+/// No event of a hub is close to this.
+const LARGEST: usize = 16 * 1024 * 1024;
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct Event {
+    pub(crate) seq: u64,
+    pub(crate) topic: String,
+    #[serde(rename = "type")]
+    pub(crate) kind: String,
+    pub(crate) data: Value,
+}
+
+#[derive(Debug)]
+pub(crate) enum Heard {
+    Event(Event),
+    /// The hub can't say what was missed.
+    Reset,
+}
+
+/// What came can't be understood, so something may be missing now.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Garbled;
+
+#[derive(Default)]
+pub(crate) struct Reader {
+    /// The rest of a line that isn't complete.
+    rest: Vec<u8>,
+    kind: String,
+    data: String,
+}
+
+impl Reader {
+    pub(crate) fn read(&mut self, piece: &[u8]) -> Result<Vec<Heard>, Garbled> {
+        let mut heard = Vec::new();
+        let mut pieces = piece.split(|byte| *byte == b'\n');
+        let last = pieces.next_back().unwrap_or_default();
+        for line in pieces {
+            self.rest.extend_from_slice(line);
+            let line = std::mem::take(&mut self.rest);
+            heard.extend(self.line(std::str::from_utf8(&line).map_err(|_| Garbled)?)?);
+        }
+        self.rest.extend_from_slice(last);
+        if self.rest.len() + self.data.len() > LARGEST { Err(Garbled) } else { Ok(heard) }
+    }
+
+    fn line(&mut self, line: &str) -> Result<Option<Heard>, Garbled> {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.is_empty() {
+            let (kind, data) = (std::mem::take(&mut self.kind), std::mem::take(&mut self.data));
+            return match &*kind {
+                "" => Ok(None),
+                "reset" => Ok(Some(Heard::Reset)),
+                _ => serde_json::from_str(&data).map(|event| Some(Heard::Event(event))).map_err(|_| Garbled),
+            };
+        }
+        let (field, value) = line.split_once(':').unwrap_or((line, ""));
+        let value = value.strip_prefix(' ').unwrap_or(value);
+        match field {
+            "event" => value.clone_into(&mut self.kind),
+            "data" => self.data.push_str(value),
+            // `id` is in the data too. A line that starts with a colon only says that the hub is still there.
+            _ => {}
+        }
+        Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STREAM: &str = ": \n\nid: 7\nevent: entry.text\ndata: {\"seq\":7,\"topic\":\"agent:a\",\"type\":\"entry.text\",\
+                          \"data\":{\"text\":\"größer 🥾\"}}\n\nevent: reset\ndata: {}\n\n";
+
+    fn seen(heard: &[Heard]) -> Vec<String> {
+        let name = |one: &Heard| match one {
+            Heard::Event(event) => format!("{} {} {}", event.seq, event.topic, event.data),
+            Heard::Reset => "reset".into(),
+        };
+        heard.iter().map(name).collect()
+    }
+
+    #[test]
+    fn events_can_be_cut_anywhere() {
+        let expected = ["7 agent:a {\"text\":\"größer 🥾\"}", "reset"];
+        for length in 1..STREAM.len() {
+            let mut reader = Reader::default();
+            let heard: Vec<_> =
+                STREAM.as_bytes().chunks(length).flat_map(|piece| reader.read(piece).unwrap()).collect();
+            assert_eq!(seen(&heard), expected, "in pieces of {length}");
+        }
+        let windows = STREAM.replace('\n', "\r\n");
+        assert_eq!(seen(&Reader::default().read(windows.as_bytes()).unwrap()), expected);
+    }
+
+    #[test]
+    fn what_cannot_be_read_is_noticed() {
+        for wrong in
+            [&b"event: a\ndata: {\"seq\":\n\n"[..], b"event: a\ndata: []\n\n", b"event: a\ndata: \xff\n\n"]
+        {
+            assert_eq!(Reader::default().read(wrong).unwrap_err(), Garbled);
+        }
+        let mut endless = Reader::default();
+        let piece = vec![b'x'; 1024 * 1024];
+        assert!((0..20).any(|_| endless.read(&piece).is_err()), "it doesn't keep everything");
+    }
+
+    #[test]
+    fn what_is_new_is_no_mistake() {
+        let new = b"retry: 5\nsomething\nevent: new.kind\ndata: {\"seq\":1,\"topic\":\"new\",\"type\":\"new.kind\",\"data\":[1],\"more\":2}\n\n";
+        assert_eq!(seen(&Reader::default().read(new).unwrap()), ["1 new [1]"]);
+    }
+}

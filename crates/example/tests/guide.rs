@@ -3,8 +3,6 @@
 use std::{
     collections::BTreeSet,
     fs::{self, File},
-    io::{BufRead, BufReader},
-    process::{Child, Command, Stdio},
     time::Duration,
 };
 
@@ -12,52 +10,17 @@ use huxflux_testkit::{Client, Frame};
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
-use crate::transcript::{entries, follow};
+use crate::{
+    program::Program,
+    transcript::{entries, follow},
+};
 
 const GUIDE: &str = include_str!("../../hub/GUIDE.md");
-
-struct Example {
-    hub: Child,
-    /// The `export` lines that it printed.
-    exports: Vec<(String, String)>,
-}
-
-impl Example {
-    fn start() -> Self {
-        let mut hub = Command::new(env!("CARGO_BIN_EXE_huxflux-example"))
-            .args(["--away", "--listen", "127.0.0.1:0"])
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let lines = BufReader::new(hub.stdout.take().unwrap()).lines().map(Result::unwrap);
-        let exports = lines
-            .take_while(|line| !line.starts_with("End it"))
-            .filter_map(|line| {
-                let (name, value) = line.strip_prefix("export ")?.split_once('=')?;
-                Some((name.to_owned(), value.to_owned()))
-            })
-            .collect();
-        Self { hub, exports }
-    }
-
-    fn client(&self) -> Client {
-        let value = |name| self.exports.iter().find(|(known, _)| known == name).unwrap().1.clone();
-        Client::new(&value("HUB"), Some(value("LOCAL_TOKEN")))
-    }
-}
-
-/// As with Ctrl+C, so that it deletes its folder.
-impl Drop for Example {
-    fn drop(&mut self) {
-        Command::new("kill").args(["-INT", &self.hub.id().to_string()]).status().ok();
-        self.hub.wait().ok();
-    }
-}
 
 /// One hub for everything, because its day takes a few seconds.
 #[tokio::test(flavor = "multi_thread")]
 async fn whoever_follows_the_guide_gets_a_client_that_works() {
-    let example = tokio::task::spawn_blocking(Example::start).await.unwrap();
+    let example = tokio::task::spawn_blocking(|| Program::start(&[])).await.unwrap();
     run_commands(&example).await;
     let client = example.client();
     chat_over_bad_connections(&client).await;
@@ -65,7 +28,7 @@ async fn whoever_follows_the_guide_gets_a_client_that_works() {
     tokio::task::spawn_blocking(move || drop(example)).await.unwrap();
 }
 
-async fn run_commands(example: &Example) {
+async fn run_commands(example: &Program) {
     let mut commands = GUIDE.split("```sh\n").skip(1).map(|rest| rest.split("```").next().unwrap());
     assert_eq!(
         commands.next(),

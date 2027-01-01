@@ -77,13 +77,25 @@ impl Hub {
 
     /// `path` as in the hub's API. Many can be sent at once, and none has to wait for another.
     pub async fn send(&self, method: Method, path: &str, body: Outgoing) -> Result<Response<Incoming>> {
-        let request = Request::builder().method(method).uri(format!("http://hub{path}"));
-        let mut request = request.body(body).map_err(Error::internal)?;
-        request.headers_mut().insert(AUTHORIZATION, self.0.token.clone());
-        request.headers_mut().insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+        let request = Request::builder().method(method).uri(path);
+        self.carry(request.body(body).map_err(Error::internal)?).await
+    }
+
+    /// The same with headers of its own. Adds the token, and says that it is JSON if nothing else is said.
+    pub async fn carry(&self, mut request: Request<Outgoing>) -> Result<Response<Incoming>> {
+        let path = request.uri().path_and_query().map_or("/", |path| path.as_str());
+        *request.uri_mut() = format!("http://hub{path}").parse()?;
+        let headers = request.headers_mut();
+        headers.insert(AUTHORIZATION, self.0.token.clone());
+        headers.entry(CONTENT_TYPE).or_insert(HeaderValue::from_static("application/json"));
         let mut way = self.way().await?;
         way.ready().await.map_err(|error| lost(&error))?;
         way.send_request(request).await.map_err(|error| lost(&error))
+    }
+
+    /// The next request makes a new connection, such as after the device has changed its network.
+    pub async fn connect_again(&self) {
+        *self.0.way.lock().await = Way::default();
     }
 
     /// Sends JSON, or nothing for `Null`, and reads the answer.

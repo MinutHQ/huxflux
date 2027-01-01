@@ -1,0 +1,41 @@
+[package]
+name = "huxflux-sdk"
+description = "What every app needs to talk to a hub: pairing, live data, a local copy, commands and files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+base64.workspace = true
+bytes = "1"
+fastrand.workspace = true
+futures-util.workspace = true
+http-body-util.workspace = true
+huxflux-kernel.workspace = true
+huxflux-tunnel.workspace = true
+huxflux-viewer.workspace = true
+hyper = { workspace = true, features = ["client", "http1"] }
+hyper-util.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "rt-multi-thread"] }
+tokio-util.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net", "rt-multi-thread", "signal"] }

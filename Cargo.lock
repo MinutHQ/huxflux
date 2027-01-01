@@ -1100,6 +1100,8 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "axum",
+ "base64 0.22.1",
  "boon",
  "clap",
  "futures-util",
@@ -1111,6 +1113,7 @@ dependencies = [
  "huxflux-relay",
  "huxflux-runner",
  "huxflux-sandboxes",
+ "huxflux-sdk",
  "huxflux-store",
  "huxflux-testkit",
  "huxflux-tunnel",
@@ -1948,6 +1951,32 @@ dependencies = [
  "tracing",
  "utoipa",
  "utoipa-axum",
+]
+
+[[package]]
+name = "huxflux-sdk"
+version = "0.0.0"
+dependencies = [
+ "aws-lc-rs",
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "fastrand",
+ "futures-util",
+ "http-body-util",
+ "huxflux-kernel",
+ "huxflux-tunnel",
+ "huxflux-viewer",
+ "hyper",
+ "hyper-util",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
 ]
 
 [[package]]

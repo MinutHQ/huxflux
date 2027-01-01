@@ -1,0 +1,282 @@
+//! What an app has of one request, and what has changed in it since the app heard of it the last time.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use serde_json::Value;
+
+use crate::{sdk_events::Event, sdk_problem::Problem};
+
+/// Something new about followed data. All JSON is as the API describes it, also what this SDK doesn't know.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Update {
+    /// Everything, in place of what you have. Not fresh if it comes from the local copy.
+    Whole { json: String, is_fresh: bool },
+    /// Apply these three in this order. All are empty when what you have turned out to be up to date.
+    Changed {
+        /// The IDs of all items in their order, if an item was added, removed or moved.
+        ids: Option<Vec<String>>,
+        /// Whole items that are new or different.
+        items: Vec<String>,
+        /// To put at the end of `content.text`.
+        texts: Vec<MoreText>,
+        is_fresh: bool,
+    },
+    /// The hub refused the request, such as for something that is gone. What you have stays.
+    Refused(Problem),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MoreText {
+    pub id: String,
+    pub text: String,
+}
+
+#[derive(Debug)]
+pub(crate) enum Contents {
+    /// A list whose items have an `id`.
+    Items(Vec<(String, Value)>),
+    Other(Value),
+}
+
+/// What the app doesn't know yet. Small, because it names items and has no copies of them.
+#[derive(Debug, Default)]
+pub(crate) struct Pending {
+    whole: bool,
+    order: bool,
+    items: HashSet<String>,
+    texts: BTreeMap<String, String>,
+    fresh: bool,
+    refused: Option<Problem>,
+}
+
+/// What an event means for a chat.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Meaning {
+    Done,
+    /// It has to be loaded again.
+    Load,
+}
+
+impl Contents {
+    pub(crate) fn new(data: Value) -> Self {
+        let id = |one: &Value| one.get("id").and_then(Value::as_str).map(ToOwned::to_owned);
+        match data {
+            Value::Array(all) => {
+                let ids: Option<Vec<String>> = all.iter().map(id).collect();
+                let is_one_each = |ids: &Vec<String>| ids.iter().collect::<HashSet<_>>().len() == ids.len();
+                match ids.filter(is_one_each) {
+                    Some(ids) => Self::Items(ids.into_iter().zip(all).collect()),
+                    None => Self::Other(Value::Array(all)),
+                }
+            }
+            other => Self::Other(other),
+        }
+    }
+
+    pub(crate) fn items(&self) -> &[(String, Value)] {
+        match self {
+            Self::Items(items) => items,
+            Self::Other(_) => &[],
+        }
+    }
+
+    pub(crate) fn to_json(&self) -> String {
+        match self {
+            Self::Other(value) => value.to_string(),
+            Self::Items(items) => {
+                let mut text = String::from("[");
+                for (index, (_, item)) in items.iter().enumerate() {
+                    if index > 0 {
+                        text.push(',');
+                    }
+                    text.push_str(&item.to_string());
+                }
+                text.push(']');
+                text
+            }
+        }
+    }
+
+    /// Takes what was loaded, and notes what is different.
+    pub(crate) fn replace(&mut self, new: Value, pending: &mut Pending) {
+        let new = Self::new(new);
+        match (&*self, &new) {
+            (Self::Items(before), Self::Items(now)) => {
+                pending.order |= !before.iter().map(|(id, _)| id).eq(now.iter().map(|(id, _)| id));
+                let before: HashMap<_, _> = before.iter().map(|(id, item)| (id, item)).collect();
+                for (id, _) in now.iter().filter(|(id, item)| before.get(id) != Some(&item)) {
+                    pending.change(id);
+                }
+            }
+            (Self::Other(before), Self::Other(now)) => pending.whole |= before != now,
+            _ => pending.whole = true,
+        }
+        *self = new;
+    }
+
+    /// Older items, at the end. Returns how many were new.
+    pub(crate) fn add_older(&mut self, older: Value, pending: &mut Pending) -> usize {
+        let (Self::Items(items), Self::Items(older)) = (self, Self::new(older)) else { return 0 };
+        let known: HashSet<_> = items.iter().map(|(id, _)| id.clone()).collect();
+        let before = items.len();
+        for (id, item) in older.into_iter().filter(|(id, _)| !known.contains(id)) {
+            pending.order = true;
+            pending.change(&id);
+            items.push((id, item));
+        }
+        items.len() - before
+    }
+
+    /// Follows a chat, newest first, with nothing but its events.
+    pub(crate) fn hear(&mut self, event: &Event, pending: &mut Pending) -> Meaning {
+        let Self::Items(items) = self else { return Meaning::Load };
+        let Some(id) = event.data.get("id").and_then(Value::as_str) else { return Meaning::Load };
+        // The newest change most, and they are at the start.
+        let known = items.iter_mut().find(|(known, _)| known == id).map(|(_, item)| item);
+        match (&*event.kind, known) {
+            ("entry.added", None) => {
+                items.insert(0, (id.to_owned(), event.data.clone()));
+                pending.order = true;
+                pending.change(id);
+            }
+            ("entry.changed", Some(item)) => {
+                let (Some(item), Some(content)) = (item.as_object_mut(), event.data.get("content")) else {
+                    return Meaning::Load;
+                };
+                item.insert("content".into(), content.clone());
+                pending.change(id);
+            }
+            ("entry.text", Some(item)) => {
+                let text = item.get_mut("content").and_then(|content| content.get_mut("text"));
+                let (Some(Value::String(text)), Some(more)) =
+                    (text, event.data.get("text").and_then(Value::as_str))
+                else {
+                    return Meaning::Load;
+                };
+                text.push_str(more);
+                pending.add_text(id, more);
+            }
+            // About an older entry that wasn't loaded, or something new.
+            _ => {}
+        }
+        Meaning::Done
+    }
+}
+
+impl Pending {
+    fn change(&mut self, id: &str) {
+        self.texts.remove(id);
+        if !self.items.contains(id) {
+            self.items.insert(id.to_owned());
+        }
+    }
+
+    fn add_text(&mut self, id: &str, more: &str) {
+        if self.items.contains(id) {
+            return;
+        }
+        match self.texts.get_mut(id) {
+            Some(text) => text.push_str(more),
+            None => drop(self.texts.insert(id.to_owned(), more.to_owned())),
+        }
+    }
+
+    pub(crate) fn everything(&mut self) {
+        self.whole = true;
+    }
+
+    /// The app learns that it has the newest state.
+    pub(crate) fn is_fresh_now(&mut self) {
+        self.fresh = true;
+    }
+
+    pub(crate) fn refuse(&mut self, problem: Problem) {
+        self.refused = Some(problem);
+    }
+
+    pub(crate) fn is_refused(&self) -> bool {
+        self.refused.is_some()
+    }
+
+    pub(crate) fn take_refused(&mut self) -> Option<Problem> {
+        self.refused.take()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        !(self.whole || self.order || self.fresh || self.is_refused())
+            && self.items.is_empty()
+            && self.texts.is_empty()
+    }
+
+    /// What the app should hear now.
+    pub(crate) fn take(&mut self, contents: &Contents, is_fresh: bool) -> Update {
+        let Self { whole, order, items, texts, .. } = std::mem::take(self);
+        let all = contents.items();
+        // Then it isn't worth it to say what has changed.
+        if whole || (!all.is_empty() && items.len() == all.len() && order) {
+            return Update::Whole { json: contents.to_json(), is_fresh };
+        }
+        let has = |id: &str| all.iter().any(|(known, _)| known == id);
+        Update::Changed {
+            ids: order.then(|| all.iter().map(|(id, _)| id.clone()).collect()),
+            items: all
+                .iter()
+                .filter(|(id, _)| items.contains(id))
+                .map(|(_, item)| item.to_string())
+                .collect(),
+            texts: texts
+                .into_iter()
+                .filter(|(id, _)| has(id))
+                .map(|(id, text)| MoreText { id, text })
+                .collect(),
+            is_fresh,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn event(kind: &str, data: Value) -> Event {
+        Event { seq: 1, topic: "agent:a".into(), kind: kind.into(), data }
+    }
+
+    /// Otherwise the app would put the text at the end of one that has it already.
+    #[test]
+    fn nothing_is_told_twice() {
+        let (mut chat, mut pending) = (Contents::new(json!([])), Pending::default());
+        let entry = |id: &str| json!({ "id": id, "content": { "text": "a" } });
+        for id in ["one", "two"] {
+            chat.hear(&event("entry.added", entry(id)), &mut pending);
+        }
+        pending.take(&chat, true);
+        let more = || event("entry.text", json!({ "id": "one", "text": "b" }));
+        chat.hear(&more(), &mut pending);
+        chat.hear(&event("entry.changed", json!({ "id": "one", "content": { "text": "ab" } })), &mut pending);
+        chat.hear(&more(), &mut pending);
+        let expected = Update::Changed {
+            ids: None,
+            items: vec![json!({ "id": "one", "content": { "text": "abb" } }).to_string()],
+            texts: Vec::new(),
+            is_fresh: true,
+        };
+        assert_eq!(pending.take(&chat, true), expected);
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn lists_that_cannot_be_told_apart_come_as_a_whole() {
+        for data in [json!([{ "id": "1" }, { "id": "1" }]), json!([1, 2]), json!({ "id": "1" }), json!(null)]
+        {
+            let (mut contents, mut pending) = (Contents::new(data.clone()), Pending::default());
+            contents.replace(data.clone(), &mut pending);
+            assert!(pending.is_empty());
+            contents.replace(json!([[]]), &mut pending);
+            let whole = Update::Whole { json: "[[]]".into(), is_fresh: false };
+            assert_eq!(pending.take(&contents, false), whole, "{data}");
+        }
+    }
+}

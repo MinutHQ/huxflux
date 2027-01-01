@@ -9,7 +9,9 @@
     reason = "a failed test should stop here"
 )]
 
+mod apps;
 mod description;
 mod guide;
+mod program;
 mod recording;
 mod transcript;

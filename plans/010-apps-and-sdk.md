@@ -1,6 +1,6 @@
 # Apps and the hub SDK
 
-The apps are native and are built on the redesign branch. The server and the SDK are built here, at the same time. The SDK is not built yet.
+The apps are native and are built on the redesign branch. The server and the SDK are built here, at the same time. The [SDK](../crates/sdk/README.md) is built in Rust. Its Swift and Kotlin versions are next.
 
 ## Decided
 
@@ -19,6 +19,7 @@ The apps are native and are built on the redesign branch. The server and the SDK
 
 - **The SDK knows nothing about screens.** It returns what the API describes, and has no types made for one view.
 - **If two apps need the same rule,** it belongs in the hub, or it is written in each app. It isn't a reason to grow the SDK.
+- **It passes on the JSON of the API.** Each app makes its types from openapi.json. So the SDK stays small, never needs a change when the API grows, and can't disagree with it.
 - **An app can do without a part of it.** The plain API stays complete.
 
 ## How it is built
@@ -30,7 +31,7 @@ The apps are native and are built on the redesign branch. The server and the SDK
 | Android | Kotlin: Jetpack Compose | Through Kotlin |
 | Linux | Rust: GTK 4 with libadwaita | Directly |
 
-Artifacts and app preview are web pages, so each app shows them in the system's web view, in a process of its own. Away from home, the SDK opens a port on the device for a preview. That part is built: [`viewer`](../crates/viewer/README.md).
+Artifacts and app preview are web pages, so each app shows them in the system's web view, in a process of its own. Away from home, the SDK opens a port on the device for a preview. The [`viewer`](../crates/viewer/README.md) does that.
 
 ### Three layers
 
@@ -55,7 +56,9 @@ The SDK is shared because these parts are where bugs hide, and they don't depend
 - An older app works with a newer hub, and says so when it is too old.
 - Keys go to the system's keychain, through a small part that each app provides.
 
-### Targets, not measured
+### Targets
+
+The SDK's part is [measured](../crates/sdk/README.md#measured), and is far below. The apps are not built yet.
 
 | | Target |
 |---|---|
@@ -74,7 +77,7 @@ CI measures what it can, and fails when it gets worse.
 
 ## Order
 
-1. The SDK with a small command line program that follows a chat.
+1. Done: the SDK with a small command line program that follows a chat.
 2. The Swift and Kotlin versions, built in CI. Mac and iOS need GitHub's Mac machines, and a person with a real device.
 3. Done: [example data and an example hub](../crates/example/README.md) with scripted agents, so that every screen can be designed without real ones. The server itself has no demo mode.
 4. Done: a [guide for app builders](../crates/hub/GUIDE.md), whose commands CI runs. Still to do: a list of API changes that apps have to follow, from the first release on.

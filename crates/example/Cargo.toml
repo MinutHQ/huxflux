@@ -44,4 +44,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 boon.workspace = true
+axum.workspace = true
+huxflux-sdk.workspace = true

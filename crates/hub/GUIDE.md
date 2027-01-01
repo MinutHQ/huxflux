@@ -201,6 +201,6 @@ Any other message gets a short answer.
 - **Some parts stay open for more:** the `data` of events, and the `content` of entries and questions. In openapi.json, `KnownEvent`, `KnownEntry` and `KnownQuestion` have each kind that this hub sends, with a type of its own. Read the whole as `Event`, `Entry` or `Question` first. Then look at its `type` or `kind`: if you know it, read the rest too, and otherwise skip it. Never let one that you don't know stop the list.
 - Tool calls and plans come from the [Agent Client Protocol](https://agentclientprotocol.com), so they can have more fields than described.
 
-## What the SDK will do
+## What the SDK does
 
-The [SDK](../../plans/010-apps-and-sdk.md) isn't built yet. It will take over pairing and keys, the encryption, following events with reconnecting and `reset`, a local copy of the data, sending each command once, and uploads that go on. So keep these parts of your app in one place, apart from your screens. What you show, and how, stays yours.
+The [SDK](../sdk/README.md) takes over pairing and keys, the encryption, following events with reconnecting and `reset`, a local copy of the data, sending each command once, and files that go on. It gives you the JSON that this page describes. What you show, and how, stays yours.

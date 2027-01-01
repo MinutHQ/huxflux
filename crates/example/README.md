@@ -6,6 +6,8 @@ A hub with made-up work and scripted agents, for people who build apps. It is th
 |---|---|
 | `cargo run -p huxflux-example` | Starts the hub at `127.0.0.1:4700` and prints how to reach it |
 | `… -- --listen 127.0.0.1:0` | At another address |
+| `… -- --away` | Also starts a relay, and prints a pairing link that works through it |
+| `… -- --empty` | Starts at once, without the made-up day |
 | `… -- --record crates/example/data` | Writes the example data again. Takes two minutes |
 | `… -- --record crates/example/data --as-before` | The same in seconds, if the hub still does the same things in the same order |
 

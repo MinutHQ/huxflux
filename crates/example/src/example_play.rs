@@ -53,7 +53,28 @@ async fn record_once(
 }
 
 /// Until the user stops it.
-pub(crate) async fn play(folder: &Folder, listen: SocketAddr, away: bool) -> anyhow::Result<()> {
+pub(crate) async fn play(folder: &Folder, listen: SocketAddr, away: bool, empty: bool) -> anyhow::Result<()> {
+    let example = if empty {
+        let example = Example::start(folder, listen, Clock::default()).await?;
+        write_files(folder)?;
+        example
+    } else {
+        after_the_day(folder, listen).await?
+    };
+    let away = if away { Some(example_away::phone(&example).await?) } else { None };
+    println!("The example hub is ready. Copy these lines into another terminal:\n");
+    println!("export HUB=http://{}\nexport LOCAL_TOKEN={}", example.address, example.token);
+    if let Some((phone, link)) = &away {
+        println!("export AWAY={}\nexport LINK='{link}'", phone.url);
+    }
+    println!("export MACHINE={}", example.machine);
+    println!("\nEnd it with Ctrl+C.");
+    tokio::signal::ctrl_c().await?;
+    drop(away);
+    example.stop().await
+}
+
+async fn after_the_day(folder: &Folder, listen: SocketAddr) -> anyhow::Result<Example> {
     // The story ends now, and time goes on from there.
     let clock = Clock::stopped_at(Timestamp::now().checked_sub(length()?)?);
     let example = Example::start(folder, listen, clock.clone()).await?;
@@ -61,16 +82,7 @@ pub(crate) async fn play(folder: &Folder, listen: SocketAddr, away: bool) -> any
     tell(&mut Story::new(&example, serde_json::from_str(STEPS)?).await).await?;
     std::fs::remove_dir(pace(&example.folder))?;
     clock.follow_real_time();
-    let phone = if away { Some(example_away::phone(&example).await?) } else { None };
-    println!("The example hub is ready. Copy these lines into another terminal:\n");
-    println!("export HUB=http://{}\nexport LOCAL_TOKEN={}", example.address, example.token);
-    if let Some(phone) = &phone {
-        println!("export AWAY={}", phone.url);
-    }
-    println!("\nEnd it with Ctrl+C.");
-    tokio::signal::ctrl_c().await?;
-    drop(phone);
-    example.stop().await
+    Ok(example)
 }
 
 async fn tell(story: &mut Story<'_>) -> anyhow::Result<()> {

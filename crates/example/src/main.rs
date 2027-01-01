@@ -36,6 +36,9 @@ struct Arguments {
     /// Also starts a relay, and prints an address that reaches the hub through it, as a phone away from home does.
     #[arg(long, conflicts_with = "record")]
     away: bool,
+    /// Starts at once, without the made-up day.
+    #[arg(long, conflicts_with = "record")]
+    empty: bool,
     /// Writes the example data to this folder instead, and ends.
     #[arg(long)]
     record: Option<PathBuf>,
@@ -54,7 +57,7 @@ fn main() -> anyhow::Result<()> {
     runtime.block_on(async {
         match arguments.record {
             Some(to) => example_play::record(&folder, &to, arguments.as_before).await,
-            None => example_play::play(&folder, arguments.listen, arguments.away).await,
+            None => example_play::play(&folder, arguments.listen, arguments.away, arguments.empty).await,
         }
     })
 }

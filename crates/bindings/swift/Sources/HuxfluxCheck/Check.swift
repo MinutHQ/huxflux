@@ -103,11 +103,12 @@ func check(in folder: URL) async throws {
     try expect(broken == "keys_unavailable", broken)
     print("Errors are values, also those of the app.")
 
-    let editing = hub!.edit(artifact: "art_nobody")
-    editing.hear(message: #"{"type": "connect", "query": {}}"#)
-    let heard = try await editing.next()
+    var editing: Editing? = hub!.edit(artifact: "art_nobody")
+    editing!.hear(message: #"{"type": "connect", "query": {}}"#)
+    let heard = try await editing!.next()
     try expect(heard.contains(#""offline""#), heard)
     try expect(hub!.unsentEdits().isEmpty, "nothing was written")
+    editing = nil
     print("An editor hears from the hub.")
 
     try Data(repeating: 7, count: 3_000_000).write(to: place)

@@ -1,7 +1,6 @@
 //! What A2A 1.0 says, in the words of this hub and back. Pure.
 
 use huxflux_kernel::{AgentId, Error, OutsideRequestId, RequestId, Result};
-use huxflux_links::Signed;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -9,7 +8,6 @@ use crate::{
     connections_mcp_tasks::time,
     connections_model::{Kind, NewRequest, Progress, State},
     connections_results::Made,
-    connections_voice::Voice,
 };
 
 /// Our own fields in `metadata` start with this.
@@ -62,7 +60,6 @@ pub(crate) enum Wanted {
         text: String,
         data: Option<Value>,
         question: Option<RequestId>,
-        voice: Voice,
     },
 }
 
@@ -81,12 +78,6 @@ impl Message {
         Some(&self.context_id).filter(|id| !id.is_empty()).map(|id| id.parse().map_err(missing)).transpose()
     }
 
-    /// What the other system says about who wrote it and who it is for.
-    fn voice(&self) -> Result<Voice> {
-        let signed = Signed::read(self.metadata.as_ref())?;
-        Ok(Voice { from: signed.writer(), tags: signed.tags() })
-    }
-
     pub(crate) fn wanted(&self) -> Result<Wanted> {
         if self.id.is_empty() {
             return Err(invalid("The message needs a `messageId`."));
@@ -96,7 +87,6 @@ impl Message {
             let text = "Send text or data. Files have to be in the repository or in the text.";
             return Err(Error::invalid("content_type_not_supported", text));
         }
-        let voice = self.voice()?;
         let mut ours = Map::new();
         for (name, value) in self.metadata.iter().flatten() {
             if let Some(name) = name.strip_prefix(OURS) {
@@ -111,7 +101,7 @@ impl Message {
             ours.insert("text".into(), json!(all.join("\n\n")));
             let new: NewRequest = serde_json::from_value(Value::Object(ours))
                 .map_err(|error| invalid(format!("The metadata is wrong: {error}")))?;
-            let (to, new) = (self.context()?, NewRequest { voice, ..new });
+            let to = self.context()?;
             return match (to, new.kind) {
                 (None, Kind::Message) => Err(invalid("Name the `contextId` that this belongs to.")),
                 (None, _) => Ok(Wanted::New(new)),
@@ -122,7 +112,7 @@ impl Message {
         let id = self.task_id.parse().map_err(missing)?;
         let question = ours.get(QUESTION).map(|id| serde_json::from_value(id.clone()));
         let question = question.transpose().map_err(|_| invalid("There is no such question."))?;
-        Ok(Wanted::More { id, text: texts.join("\n\n"), data, question, voice })
+        Ok(Wanted::More { id, text: texts.join("\n\n"), data, question })
     }
 }
 
@@ -242,7 +232,6 @@ mod tests {
             text: "Fix it".into(),
             data: Some(json!({ "a": 1 })),
             question: Some(question),
-            voice: Voice::default(),
         };
         assert_eq!(read(answer).unwrap(), expected);
     }

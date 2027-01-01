@@ -2,13 +2,11 @@
 
 use std::collections::BTreeSet;
 
-use huxflux_kernel::{AgentId, ConnectionId, Error, MachineId, RepositoryId, Result};
+use huxflux_kernel::{AgentId, ConnectionId, Error, FileHash, MachineId, RepositoryId, Result};
 use huxflux_profiles::Access;
 use serde::{Deserialize, Serialize};
 use url::Url;
 use utoipa::ToSchema;
-
-use crate::access_bots_model::Bot;
 
 const MOST_CALLBACKS: usize = 20;
 
@@ -38,13 +36,14 @@ pub struct Rights {
     pub callbacks: BTreeSet<Url>,
 }
 
-/// An agent system outside Huxflux that has a key of its own.
+/// An agent of another system, which has a key of its own. Everything that comes with this key counts as its words,
+/// whoever uses it there.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct OutsideAgent {
     pub id: ConnectionId,
     pub name: String,
-    /// What it has if it came with a link. Missing if the user gave it a key themselves.
-    pub bot: Option<Bot>,
+    /// Load it from `/v1/files/{hash}`.
+    pub picture: Option<FileHash>,
     /// It can't write anywhere. Work that it started goes on.
     pub muted: bool,
     /// The chats where it can't write.

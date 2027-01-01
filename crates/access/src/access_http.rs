@@ -17,9 +17,9 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     access_artifact_keys_http,
     access_attempts::Attempts,
-    access_bots_http, access_connections_http,
+    access_connections_http::{self, KeepPicture},
     access_model::{Client, Device, PairingCode},
-    access_queries,
+    access_mutes_http, access_queries,
     commands::{
         create_pairing_code::create_pairing_code, pair_client::pair_client, remove_client::remove_client,
     },
@@ -48,14 +48,15 @@ pub async fn require_client(
     Ok(next.run(request).await)
 }
 
-/// These need `require_client`.
-pub fn routes() -> OpenApiRouter<Web> {
+/// These need `require_client`. `keep_picture` checks the picture of a connection and keeps it, because files belong to
+/// a feature that needs this one.
+pub fn routes(keep_picture: KeepPicture) -> OpenApiRouter<Web> {
     OpenApiRouter::new()
         .routes(routes!(create_code))
         .routes(routes!(list))
         .routes(routes!(remove))
-        .merge(access_connections_http::routes())
-        .merge(access_bots_http::routes())
+        .merge(access_connections_http::routes(keep_picture))
+        .merge(access_mutes_http::routes())
         .merge(access_artifact_keys_http::routes())
 }
 

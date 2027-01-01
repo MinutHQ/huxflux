@@ -1,12 +1,12 @@
-use crate::support::{hub, linked};
-use huxflux_access::{Writers, check_not_muted, connections, mute_connection};
+use crate::support::{connected, hub};
+use huxflux_access::{check_not_muted, connections, mute_connection};
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
 
 #[tokio::test]
 async fn it_is_muted_in_one_chat_or_everywhere() {
     let hub = hub();
-    let (_, bot, _) = linked(&hub, Writers::Me {}).await;
+    let bot = connected(&hub).await.0;
     let (here, there) = (AgentId::generate(), AgentId::generate());
     let mute = |chat, muted| hub.write(move |tx| mute_connection(tx, Caller::User, bot, chat, muted));
     let writes = || {
@@ -30,7 +30,7 @@ async fn it_is_muted_in_one_chat_or_everywhere() {
 #[tokio::test]
 async fn it_can_not_unmute_itself() {
     let hub = hub();
-    let (_, bot, _) = linked(&hub, Writers::Me {}).await;
+    let bot = connected(&hub).await.0;
     let refused = hub.write(move |tx| mute_connection(tx, Caller::Outside(bot), bot, None, false)).await;
     assert_eq!(refused.unwrap_err().code(), "user_only");
 }

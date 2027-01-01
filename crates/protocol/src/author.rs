@@ -15,15 +15,8 @@ pub enum Author {
     },
     /// Huxflux itself, to pass on news or an answer.
     Huxflux {},
-    /// An agent of another system. Always show that it is a bot, and its `system`.
+    /// An agent of another system. Always show that it is a bot.
     Bot(BotAuthor),
-    /// A person without an account here, who writes through a bot. Show this as "Kim, through Helper".
-    Guest {
-        /// Their ID in the system of the bot, because names can be the same.
-        id: String,
-        name: String,
-        through: BotAuthor,
-    },
 }
 
 /// As it was when it wrote.
@@ -32,8 +25,6 @@ pub struct BotAuthor {
     /// Names can be the same, and this can't.
     pub id: ConnectionId,
     pub name: String,
-    /// Where it lives. Missing if the user only gave it a key.
-    pub system: Option<String>,
     /// Load it from `/v1/files/{hash}`.
     pub picture: Option<FileHash>,
 }
@@ -59,10 +50,9 @@ impl Author {
         }
     }
 
-    /// The bot that it came from, also if a guest wrote it.
     pub const fn bot(&self) -> Option<&BotAuthor> {
         match self {
-            Self::Bot(bot) | Self::Guest { through: bot, .. } => Some(bot),
+            Self::Bot(bot) => Some(bot),
             _ => None,
         }
     }

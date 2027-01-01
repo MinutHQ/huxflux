@@ -1,4 +1,5 @@
-use huxflux_kernel::{ConnectionId, Error, ErrorKind, Result};
+use huxflux_kernel::{ConnectionId, Error, ErrorKind, Result, harmless_name};
+use huxflux_protocol::BotAuthor;
 use rusqlite::Connection;
 
 use crate::{
@@ -33,5 +34,14 @@ pub fn rights(connection: &Connection, id: ConnectionId) -> Result<Rights> {
 
 /// How to call it. It keeps its name when it is removed.
 pub fn connection_name(connection: &Connection, id: ConnectionId) -> Result<String> {
-    Ok(access_connections_store::name(connection, id)?.unwrap_or_else(|| "an outside agent".into()))
+    let found = access_connections_store::even_removed(connection, id)?;
+    Ok(found.map_or_else(|| "an outside agent".into(), |one| one.name))
+}
+
+/// How a message shows it, also after it was removed.
+pub fn bot_author(connection: &Connection, id: ConnectionId) -> Result<BotAuthor> {
+    let found = access_connections_store::even_removed(connection, id)?;
+    let (name, picture) =
+        found.map_or_else(|| ("an outside agent".into(), None), |one| (one.name, one.picture));
+    Ok(BotAuthor { id, name: harmless_name(&name), picture })
 }

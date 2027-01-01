@@ -76,7 +76,7 @@ impl News {
     fn of(event: &Event) -> Self {
         if event.kind == TOLD {
             Self::Never
-        } else if event.kind.starts_with("connection.") || is_late(&event.kind) {
+        } else if event.kind.starts_with("connection.") || is_late(&event.kind) || is_for_bot(&event.kind) {
             Self::Always
         } else if event.kind.starts_with("entry.") {
             Self::Never
@@ -84,6 +84,11 @@ impl News {
             Self::WithWork
         }
     }
+}
+
+/// Somebody wrote to an outside agent in a chat, which may have no open request.
+fn is_for_bot(kind: &str) -> bool {
+    ["bot.tagged", "talk.went_on"].contains(&kind)
 }
 
 fn drain(live: &mut Receiver<std::sync::Arc<Event>>) -> News {
@@ -175,6 +180,7 @@ mod tests {
         assert_eq!(news("agent:x", "entry.text"), News::Never);
         assert_eq!(news("connection:x", "connection.told"), News::Never);
         assert_eq!(news("connection:x", "connection.changed"), News::Always);
+        assert_eq!(news("agent:x", "bot.tagged"), News::Always, "also in a chat without open work");
         assert_eq!(news("agent:x", "turn.changed"), News::WithWork);
         assert_eq!(news("pull:x", "pull.changed"), News::Always, "merged after the work has ended");
     }

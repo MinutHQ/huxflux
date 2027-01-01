@@ -162,6 +162,8 @@ open src/main.rs
 tell I found nothing yet.
 == News about your project
 tell The server has to be chosen by you: may the app use `tiles.lantern.example` at night?
+== Find a hut for the second night.
+tell The hut at the lake has room for everyone.
 == Make a plan for the meals on the spring tour.
 tell The plan is ready. @you, can everyone eat nuts?
 == Write an invitation to the spring tour.

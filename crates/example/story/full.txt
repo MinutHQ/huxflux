@@ -67,9 +67,11 @@ post /v1/tasks {"title": "Order stickers for the fair"}
 post /v1/tasks {"title": "Ask hikers in all five regions which paths they miss, and which ones are closed for most of the year", "text": "For the report."}
 minutes 5
 
-# An agent of another system, which has a key.
-post helper=/v1/connections {"name": "Helper", "rights": {"repositories": [], "machines": ["{machine}"],
+# A bot of another system, which has a key.
+post helper=/v1/connections {"name": "Helper", "picture": "{map.png}", "rights": {"repositories": [], "machines": ["{machine}"],
   "harnesses": ["scripted"], "access": {"runs_in": "machine", "level": "full"}, "workers": 2, "tokens": 1000000}}
+outside helper hut Find a hut for the second night.
+post /v1/agents/{hut}/messages {"text": "Does it have a kitchen?", "tags": [{"kind": "bot", "bot": "{helper}"}]}
 outside helper menu Make a plan for the meals on the spring tour.
 outside helper invitation Write an invitation to the spring tour.
 outside helper invitation Make the invitation shorter.
@@ -77,15 +79,6 @@ outside helper invitation Make the invitation friendlier.
 outside helper invitation Make the invitation shorter again.
 outside helper invitation Make the invitation friendlier again.
 outside helper invitation Is the invitation perfect now?
-
-# Another system that the user has linked, with a bot.
-link planner {"repositories": [], "machines": ["{machine}"], "harnesses": ["scripted"],
-  "access": {"runs_in": "machine", "level": "full"}, "workers": 2, "tokens": 1000000}
-post /v1/agents/{chooses}/messages {"text": "Is a name for the app in the plan?",
-  "tags": [{"kind": "bot", "bot": "{planner}"}]}
-# Kim uses the same bot, and the user lets Kim write here.
-outside planner/kim benches Could the map show benches along the trails?
-outside planner/robin benches @you Kim asks for benches on the map. Is that fine?
 
 # Chats that nothing happens in.
 chat many - Show distances in miles
@@ -142,11 +135,10 @@ save-page full/chats/long/earlier {long}
 save-chat full/chats/several-pulls {many-pulls}
 save-chat full/chats/permission {asks}
 save-chat full/chats/question {chooses}
-save-chat full/chats/guest {benches}
+save-chat full/chats/bot {hut}
 save-chat full/chats/secret {secret}
 save-chat full/chats/usage-limit {limit}
 save-project full/project {reached}
 save full/approvals /v1/approvals
 save full/secret-requests /v1/secret-requests
 save full/connections /v1/connections
-save full/links /v1/links

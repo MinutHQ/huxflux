@@ -120,7 +120,8 @@ async fn an_outside_agent_has_only_the_tasks_that_it_created() {
         answers_permissions: true,
         callbacks: BTreeSet::new(),
     };
-    let me = Caller::Outside(run(&hub, move |tx| add_connection(tx, User, "x", rights)).await.unwrap().0);
+    let me =
+        Caller::Outside(run(&hub, move |tx| add_connection(tx, User, "x", None, rights)).await.unwrap().0);
     let new = |place| NewTask { repository: Some(place), ..titled("a") };
     let far = run(&hub, move |tx| create_task(tx, me, new(there))).await;
     assert_eq!(far, Err("repository_not_allowed"));

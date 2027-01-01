@@ -2,18 +2,18 @@
 
 use std::collections::BTreeSet;
 
-use huxflux_kernel::{AgentId, ConnectionId, EntryId, Error, Result};
+use huxflux_kernel::{AgentId, ConnectionId, EntryId, Error, RequestId, Result};
 use huxflux_policy::Caller;
 use huxflux_protocol::{Author, BotAuthor, Tag};
 
 /// Between a bot and the worker, without the user or finished work.
 pub(crate) const MOST_TALK: u32 = 10;
-const MOST_TAGS: usize = 10;
 const MOST_LETTERS_SHOWN: usize = 300;
 
-/// Something that the user or a worker wrote to a bot, and that waits to be sent.
+/// Something that the user or the worker wrote to the bot that began their chat, and that waits for its answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToBot {
+    pub question: RequestId,
     pub entry: EntryId,
     pub bot: ConnectionId,
     pub agent: AgentId,
@@ -26,7 +26,7 @@ pub struct ToBot {
 pub struct Mention {
     pub entry: EntryId,
     pub agent: AgentId,
-    /// A bot, or a guest through one. Missing if it was the worker.
+    /// A bot. Missing if it was the worker.
     pub author: Option<Author>,
     /// Whether an answer can be sent to that bot.
     pub can_answer: bool,
@@ -56,9 +56,6 @@ pub(crate) fn bots_in(tags: &[Tag]) -> impl Iterator<Item = ConnectionId> {
 /// Each tag once. Bots can't tag other bots, or two of them could go on without anybody here.
 pub(crate) fn checked(caller: Caller, tags: &[Tag]) -> Result<Vec<Tag>> {
     let all: BTreeSet<Tag> = tags.iter().copied().collect();
-    if all.len() > MOST_TAGS {
-        return Err(Error::invalid("too_many_tags", "Tag at most 10 at once."));
-    }
     let tags: Vec<Tag> = all.into_iter().collect();
     match caller {
         Caller::User if tags == [Tag::User {}] => {
@@ -75,35 +72,22 @@ pub(crate) fn checked(caller: Caller, tags: &[Tag]) -> Result<Vec<Tag>> {
     }
 }
 
-/// Who hears an answer of a bot. Without a tag, that is who asked it. The worker hears it only if `may_reach_worker`,
-/// because a bot directs only work that it began itself.
-pub(crate) fn audience(tags: &[Tag], by_worker: bool, may_reach_worker: bool) -> Vec<Tag> {
-    let mut to: Vec<Tag> = Vec::new();
-    if tags.contains(&Tag::Worker {}) && (by_worker || may_reach_worker) {
-        to.push(Tag::Worker {});
-    }
-    if tags.contains(&Tag::User {}) {
-        to.push(Tag::User {});
-    }
-    if to.is_empty() {
-        to.push(if by_worker { Tag::Worker {} } else { Tag::User {} });
-    }
-    to
-}
-
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tagged {
     pub(crate) user: bool,
-    pub(crate) bots: BTreeSet<ConnectionId>,
+    pub(crate) bot: bool,
 }
 
-/// Whom a worker tags in its words, such as `@Helper` or `@you`. Code and quotes don't count. If two bots have the same
-/// name, it is for the user, who can tell them apart.
-pub(crate) fn tagged_in(text: &str, bots: &[(ConnectionId, String)]) -> Tagged {
-    let mut names: Vec<(String, Option<ConnectionId>)> =
-        bots.iter().map(|(id, name)| (name.to_lowercase(), Some(*id))).collect();
-    names.extend(["you", "user"].map(|name| (name.to_owned(), None)));
-    names.sort_by_key(|(name, _)| std::cmp::Reverse(name.len()));
+/// What a bot writes goes to the worker. `@user` in it shows it to the user too.
+pub fn tags_of_bot(text: &str) -> Vec<Tag> {
+    if tagged_in(text, None).user { vec![Tag::Worker {}, Tag::User {}] } else { Vec::new() }
+}
+
+/// Who is tagged in the words of a worker or a bot, such as `@Helper` or `@you`. Code and quotes don't count.
+pub(crate) fn tagged_in(text: &str, bot: Option<&str>) -> Tagged {
+    let bot = bot.map(str::to_lowercase);
+    // No bot is called "you" or "user", but a name can begin like that.
+    let names = bot.iter().map(|name| (name.as_str(), true)).chain([("you", false), ("user", false)]);
     let mut found = Tagged::default();
     let mut is_code = false;
     for line in text.lines() {
@@ -118,11 +102,8 @@ pub(crate) fn tagged_in(text: &str, bots: &[(ConnectionId, String)]) -> Tagged {
             for (at, _) in words.match_indices('@') {
                 let (before, after) =
                     (words.get(..at).unwrap_or_default(), words.get(at + 1..).unwrap_or_default());
-                if before
-                    .chars()
-                    .next_back()
-                    .is_some_and(|last| last.is_alphanumeric() || "._-/@".contains(last))
-                {
+                let is_part = |last: char| last.is_alphanumeric() || "._-/@".contains(last);
+                if before.chars().next_back().is_some_and(is_part) {
                     continue;
                 }
                 let is_here = |name: &str| {
@@ -130,13 +111,10 @@ pub(crate) fn tagged_in(text: &str, bots: &[(ConnectionId, String)]) -> Tagged {
                         !rest.starts_with(|next: char| next.is_alphanumeric() || next == '_')
                     })
                 };
-                let Some((name, _)) = names.iter().find(|(name, _)| is_here(name)) else { continue };
-                match names.iter().filter(|(other, _)| other == name).map(|(_, id)| *id).collect::<Vec<_>>()[..]
-                {
-                    [Some(bot)] => {
-                        found.bots.insert(bot);
-                    }
-                    _ => found.user = true,
+                match names.clone().find(|(name, _)| is_here(name)) {
+                    Some((_, true)) => found.bot = true,
+                    Some((_, false)) => found.user = true,
+                    None => {}
                 }
             }
         }
@@ -176,40 +154,27 @@ mod tests {
         ] {
             assert_eq!(checked(caller, &tags).map_err(|error| error.code()), expected, "{tags:?}");
         }
-        let many: Vec<_> = (0..11).map(|_| Tag::Bot { bot: ConnectionId::generate() }).collect();
-        assert_eq!(checked(Caller::User, &many).unwrap_err().code(), "too_many_tags");
-    }
-
-    #[test]
-    fn a_bot_reaches_a_worker_only_if_it_asked_or_is_its_own() {
-        for (tags, by_worker, may, expected) in [
-            (vec![], false, false, vec![USER]),
-            (vec![], true, false, vec![WORKER]),
-            (vec![WORKER], false, false, vec![USER]),
-            (vec![WORKER], false, true, vec![WORKER]),
-            (vec![WORKER, USER], true, false, vec![WORKER, USER]),
-            (vec![USER], true, false, vec![USER]),
-        ] {
-            assert_eq!(audience(&tags, by_worker, may), expected, "{tags:?} {by_worker} {may}");
-        }
     }
 
     #[test]
     fn a_worker_tags_by_name_outside_of_code() {
-        let (one, two) = (ConnectionId::generate(), ConnectionId::generate());
-        let bots = [(one, "Helper".to_owned()), (two, "Helper Two".to_owned())];
-        let to = |user, bots: &[ConnectionId]| Tagged { user, bots: bots.iter().copied().collect() };
-        for (text, expected) in [
-            ("@helper: which one?", to(false, &[one])),
-            ("Ask @Helper two, please", to(false, &[two])),
-            ("(@Helper) and @you.", to(true, &[one])),
-            ("@helpers @youth me@you.com a/@helper", to(false, &[])),
-            ("Use `@Helper` or\n```\n@you\n```\n> @Helper", to(false, &[])),
-            ("İ @HELPER", to(false, &[one])),
+        for (name, text, user, bot) in [
+            ("Helper", "@helper: which one?", false, true),
+            ("Helper Two", "Ask @Helper two, please", false, true),
+            ("Helper", "(@Helper) and @you.", true, true),
+            ("Helper", "@helpers @youth me@you.com a/@helper", false, false),
+            ("Helper", "Use `@Helper` or\n```\n@you\n```\n> @Helper", false, false),
+            ("Helper", "İ @HELPER", false, true),
+            ("User Two", "@user two", false, true),
         ] {
-            assert_eq!(tagged_in(text, &bots), expected, "{text}");
+            assert_eq!(tagged_in(text, Some(name)), Tagged { user, bot }, "{text}");
         }
-        let same = [(one, "Helper".to_owned()), (two, "helper".to_owned())];
-        assert_eq!(tagged_in("@Helper", &same), to(true, &[]), "nobody can tell which one it means");
+        assert_eq!(tagged_in("@Helper", None), Tagged::default());
+    }
+
+    #[test]
+    fn a_bot_writes_to_the_worker_and_can_show_it_to_the_user() {
+        assert_eq!(tags_of_bot("Is that fine?"), []);
+        assert_eq!(tags_of_bot("Is that fine, @user?"), [WORKER, USER]);
     }
 }

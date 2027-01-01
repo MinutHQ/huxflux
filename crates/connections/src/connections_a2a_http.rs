@@ -4,13 +4,12 @@ use axum::{
     Router,
     body::Bytes,
     extract::{Path, Query, State as Shared},
-    http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
+    http::{HeaderMap, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
-    routing::{delete, get, post},
+    routing::{get, post},
 };
 use huxflux_access::OutsideAgent;
 use huxflux_kernel::{ConnectionId, Error, OutsideRequestId, Result};
-use huxflux_links::{end_link, link_of};
 use serde_json::{Value, json};
 
 use crate::{
@@ -53,7 +52,6 @@ pub(crate) fn routes() -> Router<Desk> {
         .route("/a2a/extendedAgentCard", get(extended))
         .route("/a2a/message:send", post(send))
         .route("/a2a/message:stream", post(send_and_follow))
-        .route("/a2a/link", delete(end_this_link))
         .route("/a2a/tasks", get(list))
         // `{id}:cancel` and `{id}:subscribe` are one part of the path.
         .route("/a2a/tasks/{id}", get(read).post(act))
@@ -92,18 +90,6 @@ async fn extended(Shared(desk): Shared<Desk>, headers: HeaderMap, Query(query): 
     Ok(said(&card))
 }
 
-/// The other system ends the link of this key. That needs no version of A2A, because it isn't part of it.
-async fn end_this_link(Shared(desk): Shared<Desk>, headers: HeaderMap) -> Answer {
-    let me = enter(&desk, &headers).await?.id;
-    let end = desk.web.store.write(move |tx| {
-        let missing = || Error::not_found("link_not_found", "This key belongs to no link.");
-        let link = link_of(tx.connection(), me)?.ok_or_else(missing)?;
-        end_link(tx, None, link)
-    });
-    end.await?;
-    Ok(StatusCode::NO_CONTENT.into_response())
-}
-
 fn read_sent(body: &[u8]) -> Result<Sent> {
     serde_json::from_slice(body)
         .map_err(|error| Error::invalid("invalid_arguments", format!("The message is wrong: {error}")))
@@ -118,13 +104,12 @@ async fn carry_out(desk: &Desk, me: ConnectionId, sent: Sent) -> Result<OutsideR
     let id = desk.web.store.write(move |tx| {
         let id = match wanted {
             Wanted::New(new) => ask(tx, me, &new, Some(&key))?,
-            Wanted::More { id, text, data, question, voice } => {
+            Wanted::More { id, text, data, question } => {
                 let known = progress(tx.connection(), me, id)?.request;
                 if context.is_some_and(|context| context != known.agent) {
                     return Err(Error::invalid("invalid_arguments", "This task has another `contextId`."));
                 }
-                let said = Said { text: &text, data: data.as_ref(), question, voice: &voice };
-                reply(tx, me, id, &said, &key)?;
+                reply(tx, me, id, &Said { text: &text, data: data.as_ref(), question }, &key)?;
                 id
             }
         };

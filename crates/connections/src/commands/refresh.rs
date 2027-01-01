@@ -1,10 +1,11 @@
-use huxflux_kernel::Result;
+use huxflux_agents::{ToBot, agent, waiting_for_bots};
+use huxflux_kernel::{OutsideRequestId, Result};
 use huxflux_store::Tx;
 use serde_json::json;
 
 use crate::{
     connections_callbacks_store,
-    connections_model::{Kind, Progress, Request, State},
+    connections_model::{Kind, Progress, Request, State, Told},
     connections_queries::now,
     connections_store,
     connections_tell::tell,
@@ -15,6 +16,9 @@ pub const REQUEST_CHANGED: &str = "request.changed";
 
 /// Saves how every open request stands, and tells whoever follows it what is new.
 pub fn refresh(tx: &mut Tx<'_>) -> Result<()> {
+    for words in waiting_for_bots(tx.connection())? {
+        open_for(tx, &words)?;
+    }
     for request in connections_store::open(tx.connection(), None)? {
         let before = (request.state, request.told.clone());
         let Progress { request, state, told, .. } = now(tx.connection(), request)?;
@@ -32,6 +36,29 @@ pub fn refresh(tx: &mut Tx<'_>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// Somebody wrote to an outside agent in a chat where it has no open request. It hears of it with a new one.
+fn open_for(tx: &Tx<'_>, words: &ToBot) -> Result<()> {
+    if connections_store::newest_open(tx.connection(), words.bot, words.agent)?.is_some() {
+        return Ok(());
+    }
+    let now_ms = tx.now().as_millisecond();
+    let request = Request {
+        id: OutsideRequestId::generate(),
+        connection: words.bot,
+        kind: Kind::Message,
+        title: agent(tx.connection(), words.agent)?.name,
+        agent: words.agent,
+        message: None,
+        task: None,
+        project: None,
+        state: State::Working,
+        told: Told::default(),
+        created_at_ms: now_ms,
+        changed_at_ms: now_ms,
+    };
+    connections_store::save(tx.connection(), &request)
 }
 
 /// For those who follow everything of a connection rather than one request.

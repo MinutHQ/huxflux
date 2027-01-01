@@ -26,5 +26,5 @@ mod stop_request;
 mod subscribe;
 mod support;
 mod unsubscribe;
-mod voices;
 mod webhooks;
+mod words;

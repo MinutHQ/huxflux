@@ -1,27 +1,28 @@
 //! Which other servers the user has connected, and as whom.
 
+use std::sync::Arc;
+
 use huxflux_commonartifacts::{Code, Description, Me, entered};
 use huxflux_files::Files;
 use huxflux_kernel::{Error, Result, ServerId};
 use huxflux_policy::Caller;
 use huxflux_web::Web;
+use tokio::{sync::Mutex, time::Instant};
 use url::Url;
 
 use crate::{
     commands::save_server::save_server,
+    exchange_credentials::Credentials,
     exchange_model::{Server, server_not_found},
+    exchange_network::Network,
+    exchange_oauth::{self as oauth, CLIENT_ID, Started},
     exchange_remote::{For, Remote, describe},
     exchange_store as store,
+    exchange_trouble::{Outcome, Trouble},
 };
-use huxflux_outbound::{self as oauth, App, Credentials, Kept, Network, Outcome, Renewals, SignIns, Trouble};
 
-/// Described by `client.json` in the folder of this crate, which has to be at this address.
-const APP: App = App {
-    id: "https://huxflux.dev/common-artifacts/client.json",
-    scopes: "artifacts:read artifacts:use artifacts:comment artifacts:write",
-    redirect_path: "/artifact-servers",
-    instead: "Make a token there and paste it.",
-};
+const SIGN_IN_LASTS: std::time::Duration = std::time::Duration::from_mins(10);
+const MOST_SIGN_INS: usize = 20;
 
 /// Everything that needs another server. Tokens never leave it.
 #[derive(Clone)]
@@ -31,15 +32,21 @@ pub struct Exchange {
     network: Network,
     /// Tells other servers about this client.
     client_page: Url,
-    sign_ins: SignIns,
-    renewals: Renewals,
+    /// Those that the user has started.
+    sign_ins: Arc<Mutex<Vec<(Instant, Started)>>>,
+    /// One at a time: many servers end a sign-in when the same refresh token comes twice.
+    renewing: Arc<Mutex<()>>,
+}
+
+fn signed_out() -> Trouble {
+    Trouble::Refused(Code::NotSignedIn)
 }
 
 impl Exchange {
     pub fn new(web: Web, files: Files) -> Result<Self> {
-        let (sign_ins, renewals) = (SignIns::default(), Renewals::default());
-        let client_page = APP.id.parse().map_err(Error::internal)?;
-        Ok(Self { web, files, network: Network::new()?, client_page, sign_ins, renewals })
+        let (sign_ins, renewing) = (Arc::default(), Arc::default());
+        let client_page = CLIENT_ID.parse().map_err(Error::internal)?;
+        Ok(Self { web, files, network: Network::new()?, client_page, sign_ins, renewing })
     }
 
     /// Looks for that page somewhere else, such as in a test.
@@ -89,27 +96,41 @@ impl Exchange {
         let server = entered(address)?;
         let (_, api) = describe(&self.network, &server).await?;
         let (started, address) =
-            oauth::start(&self.network, APP, server, &api, redirect, &self.client_page).await?;
-        self.sign_ins.add(started).await;
+            oauth::start(&self.network, server, &api, redirect, &self.client_page).await?;
+        let mut sign_ins = self.sign_ins.lock().await;
+        sign_ins.retain(|(since, _)| since.elapsed() < SIGN_IN_LASTS);
+        if sign_ins.len() >= MOST_SIGN_INS {
+            sign_ins.remove(0);
+        }
+        sign_ins.push((Instant::now(), started));
         Ok(address)
     }
 
     /// `address` is where the user's browser came back to. It works once.
     pub(crate) async fn finish_sign_in(&self, address: &str) -> Outcome<ServerId> {
         let back = oauth::returned(address)?;
-        let started = self.sign_ins.take(&back).await?;
+        let started = {
+            let mut sign_ins = self.sign_ins.lock().await;
+            sign_ins.retain(|(since, _)| since.elapsed() < SIGN_IN_LASTS);
+            let place = sign_ins.iter().position(|(_, started)| started.state == back.state);
+            place.map(|place| sign_ins.remove(place).1)
+        };
+        let unknown = || Error::not_found("sign_in_not_found", "This sign-in has ended. Start it again.");
+        let started = started.ok_or_else(unknown)?;
         let credentials = oauth::finish(&self.network, &started, back, self.now_ms()).await?;
         let (about, api) = describe(&self.network, &started.server).await?;
         self.connect_as(started.server, about, api, credentials).await
     }
 
     pub(crate) async fn remote(&self, id: ServerId) -> Outcome<(Server, Remote)> {
-        let (server, _) = self.saved(id).await?;
+        let (server, mut credentials) = self.saved(id).await?;
         let url = entered(&server.url)?;
-        let kept = KeptHere { exchange: self, id };
-        let token = self.renewals.token(&self.network, (APP, &url), &kept, self.now_ms(), None).await?;
+        if credentials.due(self.now_ms()).is_some() {
+            credentials = self.renewed(id, &url).await?;
+        }
         let api = server.api.parse().map_err(Error::internal)?;
-        Ok((server, Remote { network: self.network.clone(), server: url, api, token }))
+        let remote = Remote { network: self.network.clone(), server: url, api, token: credentials.token };
+        Ok((server, remote))
     }
 
     async fn saved(&self, id: ServerId) -> Outcome<(Server, Credentials)> {
@@ -118,36 +139,32 @@ impl Exchange {
             Ok((server, store::credentials(connection, id)?))
         });
         let (server, credentials) = read.await?;
-        Ok((server, credentials.ok_or(Trouble::Refused(Code::NotSignedIn))?))
+        Ok((server, credentials.ok_or_else(signed_out)?))
+    }
+
+    async fn renewed(&self, id: ServerId, url: &Url) -> Outcome<Credentials> {
+        let _one = self.renewing.lock().await;
+        let (_, old) = self.saved(id).await?;
+        // Someone else may have been faster.
+        let Some(due) = old.due(self.now_ms()) else { return Ok(old) };
+        let new = match oauth::renew(&self.network, url, due, self.now_ms()).await {
+            Ok(new) => new,
+            Err(Trouble::Refused(..)) => {
+                self.web.store.write(move |tx| store::sign_out(tx.connection(), id)).await?;
+                return Err(signed_out());
+            }
+            Err(trouble) => return Err(trouble),
+        };
+        let saved = new.clone();
+        self.web.store.write(move |tx| store::save_credentials(tx.connection(), id, &saved)).await?;
+        Ok(new)
     }
 
     /// After disconnecting: ends the sign-in at the server too.
     pub(crate) async fn ending(&self, id: ServerId) -> Option<impl Future<Output = ()> + Send + use<>> {
         let (server, credentials) = self.saved(id).await.ok()?;
         let (network, url) = (self.network.clone(), entered(&server.url).ok()?);
-        Some(async move { oauth::revoke(&network, APP, &url, &credentials).await })
-    }
-}
-
-struct KeptHere<'a> {
-    exchange: &'a Exchange,
-    id: ServerId,
-}
-
-impl Kept for KeptHere<'_> {
-    async fn saved(&self) -> Outcome<Credentials> {
-        Ok(self.exchange.saved(self.id).await?.1)
-    }
-
-    async fn save(&self, new: Credentials) -> Outcome<()> {
-        let (store, id) = (&self.exchange.web.store, self.id);
-        Ok(store.write(move |tx| store::save_credentials(tx.connection(), id, &new)).await?)
-    }
-
-    /// The user can sign in again.
-    async fn ended(&self) -> Outcome<()> {
-        let (store, id) = (&self.exchange.web.store, self.id);
-        Ok(store.write(move |tx| store::sign_out(tx.connection(), id)).await?)
+        Some(async move { oauth::revoke(&network, &url, &credentials).await })
     }
 }
 
@@ -155,18 +172,4 @@ impl Kept for KeptHere<'_> {
 pub(crate) fn plain(name: &str) -> String {
     let name: String = name.trim().chars().filter(|letter| !letter.is_control()).take(100).collect();
     if name.is_empty() { "Without a name".into() } else { name }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_document_about_this_client_fits() {
-        let client: serde_json::Value = serde_json::from_str(include_str!("../client.json")).unwrap();
-        assert_eq!((&client["client_id"], &client["scope"]), (&APP.id.into(), &APP.scopes.into()));
-        for redirect in client["redirect_uris"].as_array().unwrap() {
-            assert!(APP.check_redirect(redirect.as_str().unwrap()).is_ok(), "{redirect}");
-        }
-    }
 }

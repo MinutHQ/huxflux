@@ -4,12 +4,12 @@
 
 mod access;
 mod access_of_workers;
-mod add_bot_answer;
 mod answer_approval;
 mod answer_limit;
 mod answer_question;
 mod answer_secret;
 mod answer_talk;
+mod answer_words;
 mod any_order;
 mod ask_for_secret;
 mod authors;
@@ -26,7 +26,6 @@ mod dismiss_failure;
 mod dismiss_mention;
 mod fetch_file;
 mod follow_work;
-mod give_up_on_bot;
 mod go_back;
 mod import_agent;
 mod lost_session;

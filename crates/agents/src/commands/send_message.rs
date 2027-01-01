@@ -19,7 +19,9 @@ use crate::{
     agents_queries::{has_workspace, leads},
     agents_store,
     agents_tags::{bots_in, checked, is_for_worker},
-    agents_tags_flow::{add_to_chat, check_can_tag, count_talk, is_talk_held, mention, pass_on, user_spoke},
+    agents_tags_flow::{
+        add_to_chat, check_can_tag, count_talk, is_news, is_talk_held, mention, pass_on, user_spoke,
+    },
 };
 
 /// Saved before it is accepted, so a restart can't lose it.
@@ -32,7 +34,7 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
     let leads = sender.as_ref().map(|sender| leads(tx.connection(), sender.id, to)).transpose()?;
     let started_by = sender.as_ref().and_then(|sender| sender.started_by);
     check_can_message(caller, &agent, started_by, leads.unwrap_or(false))?;
-    let author = author(tx.connection(), caller, new.guest.as_ref())?;
+    let author = author(tx.connection(), caller)?;
     let tags = checked(caller, &new.tags)?;
     let to_worker = is_for_worker(&tags);
     check_content(&new.text, new.files.len())?;
@@ -51,7 +53,7 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
             ));
         }
     }
-    check_can_tag(tx.connection(), to, &tags)?;
+    check_can_tag(tx.connection(), &agent, &tags)?;
     if caller != Caller::User {
         check_room(tx.connection(), role(tx.connection(), to)?.1, Some(to))?;
         if let Some(id) = agent.connection {
@@ -89,11 +91,13 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         add_to_chat(tx, &message, new.key.as_deref())?;
         start_next(tx, to)?;
     }
-    pass_on(tx, to, id, bots_in(&tags), false)?;
+    for bot in bots_in(&tags) {
+        pass_on(tx, to, id, bot, false)?;
+    }
     if let Caller::Outside(_) = caller
         && tags.contains(&Tag::User {})
     {
-        mention(tx, to, id, &message.text)?;
+        if new.is_answer { is_news(tx, to)? } else { mention(tx, to, id, &message.text)? }
     }
     if caller == Caller::User {
         note_user(tx, agent.machine)?;

@@ -35,7 +35,7 @@ fn rights(machine: MachineId, projects: bool) -> Rights {
 }
 
 async fn named(hub: &Hub, name: &'static str, rights: Rights) -> Caller {
-    Caller::Outside(run(hub, move |tx| add_connection(tx, User, name, rights)).await.unwrap().0)
+    Caller::Outside(run(hub, move |tx| add_connection(tx, User, name, None, rights)).await.unwrap().0)
 }
 
 async fn connect(hub: &Hub, machine: MachineId, projects: bool) -> Caller {

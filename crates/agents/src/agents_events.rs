@@ -80,10 +80,10 @@ pub enum AgentEvent {
     /// A message was delivered, cancelled or lost.
     #[serde(rename = "message.changed")]
     MessageChanged { id: EntryId, state: MessageState },
-    /// The user or the worker tagged a bot, which gets this entry.
+    /// The user or the worker tagged the bot that began this chat, and it gets this entry.
     #[serde(rename = "bot.tagged")]
     BotTagged { entry: EntryId, bot: ConnectionId },
-    /// The bot is done with it, or can't be reached.
+    /// The bot is done with it.
     #[serde(rename = "bot.answered")]
     BotAnswered { entry: EntryId, bot: ConnectionId },
     /// A bot or the worker tagged the user.

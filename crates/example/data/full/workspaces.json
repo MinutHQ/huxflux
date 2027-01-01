@@ -303,8 +303,8 @@
     {
       "base": null,
       "failure": null,
-      "folder": "/example/runner/workspaces/wsp_000000000000000000000000000001fb",
-      "id": "wsp_000000000000000000000000000001fb",
+      "folder": "/example/runner/workspaces/wsp_000000000000000000000000000001fe",
+      "id": "wsp_000000000000000000000000000001fe",
       "line": null,
       "machine": "mch_00000000000000000000000000000002",
       "operation": null,
@@ -315,8 +315,32 @@
     {
       "base": null,
       "failure": null,
-      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000202",
-      "id": "wsp_00000000000000000000000000000202",
+      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000201",
+      "id": "wsp_00000000000000000000000000000201",
+      "line": null,
+      "machine": "mch_00000000000000000000000000000002",
+      "operation": null,
+      "repository": null,
+      "state": "ready",
+      "used_folder": null
+    },
+    {
+      "base": null,
+      "failure": null,
+      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000204",
+      "id": "wsp_00000000000000000000000000000204",
+      "line": null,
+      "machine": "mch_00000000000000000000000000000002",
+      "operation": null,
+      "repository": null,
+      "state": "ready",
+      "used_folder": null
+    },
+    {
+      "base": null,
+      "failure": null,
+      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000206",
+      "id": "wsp_00000000000000000000000000000206",
       "line": null,
       "machine": "mch_00000000000000000000000000000002",
       "operation": null,
@@ -779,31 +803,7 @@
       "repository": null,
       "state": "ready",
       "used_folder": null
-    },
-    {
-      "base": null,
-      "failure": null,
-      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000254",
-      "id": "wsp_00000000000000000000000000000254",
-      "line": null,
-      "machine": "mch_00000000000000000000000000000002",
-      "operation": null,
-      "repository": null,
-      "state": "ready",
-      "used_folder": null
-    },
-    {
-      "base": null,
-      "failure": null,
-      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000256",
-      "id": "wsp_00000000000000000000000000000256",
-      "line": null,
-      "machine": "mch_00000000000000000000000000000002",
-      "operation": null,
-      "repository": null,
-      "state": "ready",
-      "used_folder": null
     }
   ],
-  "seq": 1471
+  "seq": 1465
 }

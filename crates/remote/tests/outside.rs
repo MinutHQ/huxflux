@@ -147,7 +147,7 @@ impl Hub {
             answers_permissions: false,
             callbacks: BTreeSet::new(),
         };
-        self.store.write(move |tx| add_connection(tx, User, "planner", rights)).await.unwrap().1
+        self.store.write(move |tx| add_connection(tx, User, "planner", None, rights)).await.unwrap().1
     }
 
     fn client(&self, outside: &Outside, key: Option<&str>) -> Client {

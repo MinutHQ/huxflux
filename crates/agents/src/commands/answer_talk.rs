@@ -22,11 +22,10 @@ pub fn answer_talk(tx: &mut Tx<'_>, caller: Caller, agent: AgentId, go_on: bool)
     if go_on {
         return work_finished(tx, agent);
     }
-    for one in waiting {
-        if one.by_worker {
-            finish_to_bot(tx.connection(), one.entry, one.bot)?;
-        } else if let Some(message) = agents_store::message(tx.connection(), one.entry)? {
-            set_message_state(tx, &message, MessageState::Cancelled)?;
+    for (entry, ..) in waiting {
+        match agents_store::message(tx.connection(), entry)? {
+            Some(message) => set_message_state(tx, &message, MessageState::Cancelled)?,
+            None => finish_to_bot(tx.connection(), entry)?,
         }
     }
     let ended = AgentEvent::TalkEnded {};

@@ -12,7 +12,8 @@ async fn no_kind_of_key_works_as_another() {
     let hub = hub();
     let (id, key) = hub.write(|tx| add_artifact_key(tx, User, everything())).await.unwrap();
     let (_, app) = hub.write(|tx| add_client(tx, User, "app")).await.unwrap();
-    let (_, outside) = hub.write(|tx| add_connection(tx, User, "planner", some_rights())).await.unwrap();
+    let (_, outside) =
+        hub.write(|tx| add_connection(tx, User, "planner", None, some_rights())).await.unwrap();
     assert!(is_artifact_key(&key) && !is_artifact_key(&app) && !is_artifact_key(&outside));
     assert_eq!(use_artifact_key(&hub.store, &key).await.unwrap().id, id);
     for other in [&app, &outside, "", "huxflux_artifacts_"] {

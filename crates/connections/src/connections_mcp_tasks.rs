@@ -12,7 +12,6 @@ use crate::{
     connections_mcp_tools::{called, whole},
     connections_model::{Progress, State},
     connections_queries::progress,
-    connections_voice::Voice,
 };
 
 pub(crate) const TASKS: &str = "io.modelcontextprotocol/tasks";
@@ -90,7 +89,7 @@ pub(crate) fn update(tx: &mut Tx<'_>, me: ConnectionId, id: OutsideRequestId, an
             Some("decline" | "cancel") => None,
             _ => return Err(wrong()),
         };
-        answer(tx, me, (id, question), content, &Voice::default())?;
+        answer(tx, me, id, question, content)?;
     }
     Ok(())
 }

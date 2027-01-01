@@ -1,6 +1,7 @@
 use huxflux_access::rights;
 use huxflux_agents::{
-    Work, WorkState, is_talk_held, open_questions, tokens_of_connection, waits_for_secret, work_for,
+    Work, WorkState, is_talk_held, open_questions, tokens_of_connection, waiting_for_bots, waits_for_secret,
+    words_for_bot, work_for,
 };
 use huxflux_kernel::{ConnectionId, ErrorKind, OutsideRequestId, Result, TaskId, TurnId};
 use huxflux_policy::waiting_requests;
@@ -9,7 +10,7 @@ use huxflux_tasks::{Attention, TaskState, Unblocker, task};
 use rusqlite::Connection;
 
 use crate::{
-    connections_model::{Progress, Question, Request, State, Told, request_not_found},
+    connections_model::{Kind, Progress, Question, Request, State, Told, request_not_found},
     connections_store::{self, Page},
 };
 
@@ -69,14 +70,36 @@ pub(crate) fn now(connection: &Connection, request: Request) -> Result<Progress>
                 _ => Stand::new(State::Working),
             }
         }
-        (None, None, None) => Stand::new(State::Failed),
+        // Only about words, which end it with their answer.
+        (None, None, None) => Stand::new(State::Completed),
     };
-    if request.state.has_ended() || stand.state.has_ended() {
+    let words = words_in(connection, &request)?;
+    if request.state.has_ended() || stand.state.has_ended() && words.is_none() {
         let state = if request.state.has_ended() { request.state } else { stand.state };
         let told = Told::default();
         return Ok(Progress { request, state, told, questions: Vec::new(), result: stand.result });
     }
-    with_questions(connection, request, stand, work.and_then(|work| work.turn))
+    with_questions(connection, request, stand, work.and_then(|work| work.turn), words.unwrap_or_default())
+}
+
+/// What was written to the outside agent in this chat. Its newest open request there has it, and waits for the answer.
+/// `None` if there is nothing, and empty if the user has to let it through first.
+fn words_in(connection: &Connection, request: &Request) -> Result<Option<Vec<Question>>> {
+    let waiting = waiting_for_bots(connection)?.into_iter();
+    let here: Vec<_> =
+        waiting.filter(|one| one.agent == request.agent && one.bot == request.connection).collect();
+    if here.is_empty() && !is_talk_held(connection, request.agent)? {
+        return Ok(None);
+    }
+    let newest = connections_store::newest_open(connection, request.connection, request.agent)?;
+    if newest != Some(request.id) {
+        return Ok(None);
+    }
+    let words = here.iter().map(|one| {
+        let text = words_for_bot(connection, one.entry)?;
+        Ok(Question::of_words(one.question, &text, one.by_worker))
+    });
+    words.collect::<Result<_>>().map(Some)
 }
 
 fn of_turn(work: &Work) -> Stand {
@@ -127,6 +150,7 @@ fn with_questions(
     request: Request,
     stand: Stand,
     turn: Option<TurnId>,
+    mut questions: Vec<Question>,
 ) -> Result<Progress> {
     // Without rights, nobody may answer any more.
     let rights = match rights(connection, request.connection) {
@@ -134,10 +158,12 @@ fn with_questions(
         rights => Some(rights?),
     };
     let may_allow = rights.as_ref().is_some_and(|rights| rights.answers_permissions);
-    let mut questions = Vec::new();
     let mut is_for_user = false;
     // The turn that asks can be about an earlier request to the same agent.
-    let is_own = |open: &huxflux_agents::Question| request.message.is_none() || turn == Some(open.turn);
+    let is_own = |open: &huxflux_agents::Question| match request.message {
+        Some(_) => turn == Some(open.turn),
+        None => request.kind != Kind::Message,
+    };
     for open in open_questions(connection, request.agent)?.iter().filter(|open| is_own(open)) {
         match Question::read(open.id, &open.content, may_allow) {
             Some(question) => questions.push(question),

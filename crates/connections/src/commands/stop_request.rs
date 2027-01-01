@@ -1,4 +1,4 @@
-use huxflux_agents::{MessageState, cancel_message, stop_agent, waiting_messages};
+use huxflux_agents::{MessageState, cancel_message, leave_words, stop_agent, waiting_messages};
 use huxflux_kernel::{ConnectionId, OutsideRequestId, Result};
 use huxflux_policy::Caller;
 use huxflux_projects::{ProjectState, move_project};
@@ -20,6 +20,7 @@ pub(crate) fn stop(tx: &mut Tx<'_>, caller: Caller, request: &Request) -> Result
     if now(tx.connection(), request.clone())?.state.has_ended() {
         return Ok(());
     }
+    leave_words(tx.connection(), request.connection, request.agent)?;
     if let Some(project) = request.project {
         return move_project(tx, caller, project, ProjectState::Closed);
     }
@@ -33,6 +34,9 @@ pub(crate) fn stop(tx: &mut Tx<'_>, caller: Caller, request: &Request) -> Result
         if queued.any(|one| one.id == message) {
             return cancel_message(tx, caller, message);
         }
+    }
+    if now(tx.connection(), request.clone())?.state.has_ended() {
+        return Ok(());
     }
     stop_agent(tx, caller, request.agent)
 }

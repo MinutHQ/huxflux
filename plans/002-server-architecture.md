@@ -71,8 +71,6 @@ crates/
   projects/          Projects, membership, leader wake-ups
   connections/       Outside agents and services: A2A, requests, triggers
   exchange/          Artifacts exchanged with other systems. See 007.
-  links/             Other agent systems that the user linked, and the way to their bots. See 011.
-  outbound/          How the hub reaches other servers: the address guard and OAuth
   hub/               Wiring only: builds features, mounts routes, lists services
   vcs/               The standard for version control, and plain folders. Used by the runner.
   git/               Git, following that standard
@@ -97,7 +95,7 @@ Rust modules in one crate may depend on each other in circles, which is how we g
 A crate may depend only on crates to its left:
 
 ```
-commonartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← workbench ← previews ← artifacts ← pulls ← tasks ← projects ← links ← connections ← exchange ← importer ← github ← hub
+commonartifacts ← kernel ← protocol ← store ← web ← policy ← access ← plugins ← machines ← workspaces ← agents ← workbench ← previews ← artifacts ← pulls ← tasks ← projects ← connections ← exchange ← importer ← github ← hub
 ```
 
 `runner`, `harness`, `vcs`, `git`, `watcher` and `live` depend on `kernel` and `protocol` and in part on each other, never on a feature or on `store`. A CI check compares each `Cargo.toml` with this list, so adding an edge is a visible decision.

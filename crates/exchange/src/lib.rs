@@ -10,6 +10,7 @@ mod commands {
     pub(crate) mod plan_push;
     pub(crate) mod save_server;
 }
+mod exchange_credentials;
 mod exchange_files;
 mod exchange_home_comments_http;
 mod exchange_home_http;
@@ -17,6 +18,8 @@ mod exchange_home_visitor;
 mod exchange_homes;
 mod exchange_http;
 mod exchange_model;
+mod exchange_network;
+mod exchange_oauth;
 mod exchange_pushes_model;
 mod exchange_pushes_store;
 mod exchange_refused;
@@ -28,6 +31,7 @@ mod exchange_spaces;
 mod exchange_store;
 mod exchange_there_http;
 mod exchange_tools;
+mod exchange_trouble;
 
 pub use exchange_events::ExchangeEvent;
 pub use exchange_home_http::{API, home_routes};

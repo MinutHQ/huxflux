@@ -1,8 +1,10 @@
 use huxflux_kernel::{ArtifactId, Error, Result, ServerId};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
-use crate::exchange_model::{Link, Server};
-use huxflux_outbound::Credentials;
+use crate::{
+    exchange_credentials::Credentials,
+    exchange_model::{Link, Server},
+};
 
 pub(crate) fn broken(error: impl std::error::Error + Send + Sync + 'static) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))

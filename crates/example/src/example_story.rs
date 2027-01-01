@@ -3,7 +3,6 @@
 use std::{collections::BTreeMap, fs, io, path::PathBuf, time::Duration};
 
 use anyhow::{Context, bail};
-use huxflux_links::EXTENSION;
 use huxflux_pulls::Details;
 use huxflux_testkit::{Client, Events};
 use reqwest::Method;
@@ -133,7 +132,6 @@ impl<'a> Story<'a> {
                 let path = format!("/v1/agents/{}/messages", self.id(agent)?);
                 self.post(&path, &json!({ "text": text })).await?;
             }
-            "link" => self.link(rest).await?,
             "outside" => self.outside(rest).await?,
             "read" => {
                 let path = format!("/v1/agents/{}/read", self.id(rest)?);
@@ -234,46 +232,13 @@ impl<'a> Story<'a> {
         Ok(())
     }
 
-    /// `link planner {…}` signs in to the other system, and lets its bot with this ID in with these rights.
-    async fn link(&mut self, rest: &str) -> anyhow::Result<()> {
-        let (bot, rights) = split(rest)?;
-        let other = &self.example.other;
-        let new = json!({ "url": other.url, "redirect_uri": "http://127.0.0.1:4242/links" });
-        let started = self.post("/v1/links/sign-in", &new).await?;
-        let back = other.sign_in(started["address"].as_str().context("nowhere to sign in")?).await;
-        let proposal = self.post("/v1/links/sign-in/finish", &json!({ "address": back })).await?;
-        let rights: Value = serde_json::from_str(rights)?;
-        let people = json!([{ "id": "kim", "name": "Kim" }]);
-        let writers = json!({ "kind": "people", "people": people });
-        let choice = json!({ "code": bot, "rights": rights, "writers": writers });
-        let link = json!({ "proposal": proposal["id"], "bots": [choice] });
-        let link = self.post("/v1/links", &link).await?;
-        let (_, all) = self.example.client.get("/v1/links").await;
-        let one = all.as_array().into_iter().flatten().find(|one| one["id"] == link["id"]);
-        let id = one.and_then(|one| one["bots"][0].as_str()).context("it has no bot")?;
-        self.names.insert(bot.into(), id.into());
-        Ok(())
-    }
-
     /// `outside helper name message`, over A2A with the key of `helper`. The chat has the name, or gets it now.
-    /// A bot of a link also says who writes: `outside planner/kim name message`. `@you` at the start tags the user.
     async fn outside(&mut self, rest: &str) -> anyhow::Result<()> {
         let (connection, rest) = split(rest)?;
         let (chat, text) = split(rest)?;
-        let (key, from) = match connection.split_once('/') {
-            Some((bot, person)) => {
-                let key = self.example.other.key(bot).context("it isn't linked")?;
-                let name = person[..1].to_uppercase() + &person[1..];
-                let from = json!({ "kind": "person", "id": person, "name": name });
-                let tags = if text.starts_with("@you") { json!([{ "kind": "user" }]) } else { json!([]) };
-                (key, json!({ EXTENSION: { "from": from, "tags": tags } }))
-            }
-            None => (self.id(&format!("{connection}-key"))?, json!({})),
-        };
-        let client = Client::new(self.example.client.url(), Some(key));
+        let client = Client::new(self.example.client.url(), Some(self.id(&format!("{connection}-key"))?));
         let mut message = json!({
             "messageId": self.settled.len().to_string(), "role": "ROLE_USER", "parts": [{ "text": text }],
-            "metadata": from,
         });
         if let Some((known, message)) = self.names.get(chat).zip(message.as_object_mut()) {
             message.insert("contextId".into(), known.as_str().into());

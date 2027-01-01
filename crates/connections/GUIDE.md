@@ -17,12 +17,12 @@ HUXFLUX_URL=http://127.0.0.1:4380 HUXFLUX_KEY=… node a2a.ts "Fix the failing t
 
 ## Get a key
 
-The user of the hub makes one for each system, with exactly what it may use. The answer shows the key once.
+The user of the hub makes one for each bot or system, with exactly what it may use. The answer shows the key once.
 
 ```
 POST /v1/connections
 {
-  "name": "Support agents",
+  "name": "Helper", "picture": null,
   "rights": {
     "repositories": ["<id>"], "machines": ["<id>"], "harnesses": ["claude"],
     "access": { "runs_in": "machine", "level": "limited" },
@@ -33,8 +33,10 @@ POST /v1/connections
 }
 ```
 
+- **Whoever can use your bot can do here what these rights allow.** The hub sees only the key, and can't tell people apart. Who may use the bot is decided in your system.
+- Everything that comes with the key is shown under this `name` and `picture`, marked as a bot. The picture is the hash of a PNG, JPEG, GIF or WebP of at most 1 MB that the user has uploaded with `/v1/uploads`.
 - `runs_in` is `machine`, `local_sandbox` or `cloud_sandbox`. `level` is `limited`, or `full` for everything in that place.
-- `PUT /v1/connections/{id}` changes the rights, and `DELETE` takes the key back. Both count at once. A removed key also stops the work.
+- `PUT /v1/connections/{id}` changes the name, picture and rights, and `DELETE` takes the key back. Both count at once. A removed key also stops the work.
 - **Serve many customers?** Make one connection for each. A connection sees all of its own work, so a shared key lets your customers' agents see each other's.
 - Keep the key on your server. Never put it into a prompt.
 
@@ -106,18 +108,14 @@ If a question is only for the user of the hub, you hear nothing to answer. The r
 - If you can't be reached, the hub tries five more times within three hours, then pauses. Subscribing again goes on where it stopped, and `deliveryStatus` says what was wrong.
 - `{"type": "gap"}` means that you missed some: read how your requests stand. `{"type": "terminated"}` means that the user has taken back the key.
 
-## If your system is linked
+## In the chat
 
-A user can [link your whole system](../links/SPEC.md) instead of copying a key. Each bot then gets a key of its own and takes part in chats. It works over A2A as above, and says in each message who wrote it:
+Your bot and the user share the chat of each piece of work. Its ID is the `contextId` in A2A.
 
-```json
-{ "https://huxflux.dev/linked-agents/v1": { "from": { "kind": "person", "id": "u-23", "name": "Kim" } } }
-```
-
-- **The user chooses whose words you may bring.** You get `WRITER_MISSING` if you don't say it, and `WRITER_NOT_ALLOWED` for anyone else. This counts at once if the user changes it.
-- **Others are guests.** They can start chats and add to them. They can't answer what an agent asks, or start tasks and projects: that is `GUEST_NOT_ALLOWED`. Never give their words as the user's.
-- **`"tags": [{"kind": "user"}]`** tells the user and not the worker, in a conversation that exists. Such a task is completed at once.
-- **Over MCP you can read, but not write,** because MCP can't say who wrote something.
+- **The user or the worker can write to your bot there.** This arrives like a question: "The user writes to you: …". Answer it the same way, with text. The task ends once it is answered.
+- **After your work there has ended,** it is a new task in the same context. MCP tells it with `request.needs_input`. A2A has no message for a new task, so look for it from time to time with `ListTasks`, the `contextId` and `TASK_STATE_INPUT_REQUIRED`.
+- **Write `@user`** in a message to show it to the user as well, who gets a notification. It still goes to the worker.
+- **After ten messages** between your bot and a worker, the next one waits for the user. The user can also mute your bot.
 
 ## If your agents pass work on
 

@@ -14,7 +14,6 @@ mod artifact_keys;
 mod connections;
 mod events;
 mod gitlab;
-mod links;
 mod needs_you;
 mod notifications;
 mod outside;

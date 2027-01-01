@@ -3,6 +3,7 @@
 mod commands {
     pub(crate) mod add_part;
     pub(crate) mod find_missing;
+    pub(crate) mod keep_picture;
     pub(crate) mod remove_unused;
     pub(crate) mod save_file;
     pub(crate) mod start_upload;
@@ -18,11 +19,12 @@ mod files_store;
 mod files_zip;
 
 pub use commands::{
-    find_missing::find_missing, save_file::save_file, stop_using::stop_using, use_file::use_file,
+    find_missing::find_missing, keep_picture::keep_picture, save_file::save_file, stop_using::stop_using,
+    use_file::use_file,
 };
 pub use files_disk::Files;
 pub use files_http::routes;
-pub use files_model::{Limits, StoredFile, Upload, Who, attachment, is_image};
+pub use files_model::{Limits, StoredFile, Upload, Who, attachment};
 pub use files_queries::{file_for, uses_of};
 pub use files_receive::receive_file;
 pub use files_zip::ZipEntry;

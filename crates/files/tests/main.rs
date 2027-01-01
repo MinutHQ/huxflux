@@ -6,6 +6,7 @@ mod add_part;
 mod download;
 mod files_zip;
 mod find_missing;
+mod keep_picture;
 mod receive_file;
 mod remove_unused;
 mod save_file;

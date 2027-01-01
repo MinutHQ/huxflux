@@ -14,7 +14,6 @@ A hub with made-up work and scripted agents, for people who build apps. It is th
 [GUIDE.md](../hub/GUIDE.md) shows how to build a client with it.
 
 - **It uses a new folder below the computer's temporary folder** and deletes it at the end. It also gives its agents and Git a home folder there, and none of your environment variables but `PATH`. So it never sees your own Huxflux, keys or settings.
-- **It has another agent system too,** to try linking. It lets everyone in, and its bot repeats what it hears. In the made-up day, the user has linked one already.
 - **It always starts with the same day.** What you do in it is gone when you stop it.
 
 ## Example data

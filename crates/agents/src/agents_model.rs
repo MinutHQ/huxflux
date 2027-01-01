@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use huxflux_access::Person;
 use huxflux_kernel::{
     AgentId, ConnectionId, EntryId, Error, FetchId, FileHash, MachineId, ProjectId, RepositoryId, RequestId,
     Result, TurnId, WorkspaceId,
@@ -162,8 +161,8 @@ pub struct NewMessage {
     pub files: Vec<NewAttachment>,
     #[serde(default)]
     pub delivery: Delivery,
-    /// Who it is for. Without tags, it is for the worker, and with tags only for those. A bot can be tagged if it is
-    /// linked and not muted, and gets this message but nothing else of the chat.
+    /// Who it is for, by default the worker. A bot can be tagged in a chat that it began, if it isn't muted. It gets
+    /// this message but nothing else of the chat.
     #[serde(default)]
     pub tags: Vec<Tag>,
     /// By default, `if_known`. An app that shows a list and lets the user choose from it says `always`. A command always
@@ -173,9 +172,9 @@ pub struct NewMessage {
     /// Sending again with the same key does nothing. Over HTTP, `Idempotency-Key` does this for every command.
     #[serde(skip)]
     pub key: Option<String>,
-    /// Who wrote it, if an outside agent passes on the words of someone other than the user.
+    /// What the user asked a bot for. It is news in the chat, and not in "Needs you".
     #[serde(skip)]
-    pub guest: Option<Person>,
+    pub is_answer: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, ToSchema)]

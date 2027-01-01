@@ -19,8 +19,8 @@ pub(crate) fn mentions(connection: &Connection) -> Result<Vec<Need>> {
         let to = bot.filter(|_| mention.can_answer).map(|bot| json!([{ "kind": "bot", "bot": bot.id }]));
         let body = to.map_or_else(|| json!({}), |tags| json!({ "tags": tags }));
         let answer = Answer::post("Answer", &at, body).needs("/text", "Message", Takes::Text {});
-        let text = match &mention.author {
-            Some(author) => format!("{}: {}", who(author), mention.text),
+        let text = match bot {
+            Some(bot) => format!("{}: {}", a_bot(bot), mention.text),
             None => mention.text,
         };
         Need {
@@ -52,18 +52,7 @@ pub(crate) fn talks(connection: &Connection) -> Result<Vec<Need>> {
     Ok(held_talks(connection)?.into_iter().map(need).collect())
 }
 
-fn who(author: &Author) -> String {
-    match author {
-        Author::Guest { name, through, .. } => format!("{name}, through {}", a_bot(through)),
-        Author::Bot(bot) => a_bot(bot),
-        Author::User {} | Author::Worker { .. } | Author::Huxflux {} => "The worker".into(),
-    }
-}
-
-/// Always with the word, because its name and system can be anything.
+/// Always with the word, because its name can be anything.
 fn a_bot(bot: &BotAuthor) -> String {
-    match &bot.system {
-        Some(system) => format!("{} (bot, {system})", bot.name),
-        None => format!("{} (bot)", bot.name),
-    }
+    format!("{} (bot)", bot.name)
 }

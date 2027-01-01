@@ -12,7 +12,6 @@ use huxflux_exchange::{Exchange, ExchangeService};
 use huxflux_files::{Files, Limits};
 use huxflux_importer::{Copies, ImporterService, Ports};
 use huxflux_kernel::{Service, Supervisor};
-use huxflux_links::{Links, LinksService, Reached};
 use huxflux_machines::{Live, Timing, disconnect_all};
 use huxflux_notifications::{NotificationsService, Ways};
 use huxflux_placement::PlacementService;
@@ -20,7 +19,7 @@ use huxflux_plugins::{NoLimits, Plugins, PluginsService};
 use huxflux_previews::{OnMachines, Previews, PreviewsService};
 use huxflux_projects::ProjectsService;
 use huxflux_pulls::{CodeHosts, PullsListener, PullsService};
-use huxflux_remote::{Admitted, OutsideState, Remote, outside};
+use huxflux_remote::{Admitted, Remote};
 use huxflux_sandboxes::{Kinds, SandboxesService};
 use huxflux_store::{Clock, Store, StoreService};
 use huxflux_tasks::TasksListener;
@@ -97,7 +96,6 @@ impl Hub {
         let plugins = Plugins::new(store.clone(), folder, Arc::new(NoLimits), timing);
         let live = Live::default();
         let web = Web::new(store.clone());
-        let links = Links::new(web.clone(), files.clone(), reached(&remote)).map_err(failed)?;
         let parts = Parts {
             hosts: CodeHosts::default(),
             ways: Ways::default(),
@@ -108,7 +106,6 @@ impl Hub {
             attempts,
             previews: Previews::new(Arc::new(OnMachines(live.clone()))),
             live,
-            links,
             views: Views::default(),
             exchange: Exchange::new(web.clone(), files.clone()).map_err(failed)?,
             copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
@@ -159,13 +156,6 @@ impl Hub {
     #[must_use]
     pub fn with_deciders(mut self, deciders: Deciders) -> Self {
         self.parts.deciders = deciders;
-        self
-    }
-
-    /// Where the page is that says to linked systems who signs in there.
-    #[must_use]
-    pub fn with_link_page(mut self, page: Url) -> Self {
-        self.parts.links = self.parts.links.with_client_page(page);
         self
     }
 
@@ -231,7 +221,6 @@ impl Hub {
         let sandboxes =
             SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(around) };
         let exchange = ExchangeService(self.parts.exchange.clone());
-        let links = LinksService(self.parts.links.clone());
         let connections = ConnectionsService { store: self.store.clone() };
         let outbound = Outbound::new().map_err(|error| anyhow::anyhow!("{error}"))?;
         let callbacks = CallbacksService::new(self.store.clone(), self.files.clone(), outbound);
@@ -246,7 +235,6 @@ impl Hub {
             .with(connections)
             .with(callbacks)
             .with(exchange)
-            .with(links)
             .with(notifications)
             .with(usage)
             .with(previews)
@@ -263,15 +251,6 @@ impl Hub {
 /// Machines elsewhere come through a relay only while they are the user's sandboxes.
 const ADMITTED: Admitted =
     Admitted { machines: huxflux_sandboxes::admitted_machines, topic: huxflux_sandboxes::TOPIC };
-
-/// Agents outside come through the relay, and only while the user wants it.
-fn reached(remote: &Remote) -> Reached {
-    let remote = remote.clone();
-    Arc::new(move |connection, now_ms| {
-        let now = outside(connection, &remote, now_ms)?;
-        Ok(now.address.filter(|_| now.state == OutsideState::Open))
-    })
-}
 
 fn own_tools(live: &Live, files: &Files, exchange: &Exchange) -> Vec<Box<dyn Tool>> {
     let mut tools = huxflux_tasks::tools(huxflux_projects::may_start);

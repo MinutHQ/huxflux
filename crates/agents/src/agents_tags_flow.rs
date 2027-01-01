@@ -1,7 +1,7 @@
 //! Brings messages to bots and to the user, and stops bots and workers that go on without the user.
 
-use huxflux_access::{bot_author, is_linked, is_muted, rights};
-use huxflux_kernel::{AgentId, ConnectionId, EntryId, Error, Result};
+use huxflux_access::{bot_author, is_muted, rights};
+use huxflux_kernel::{AgentId, ConnectionId, EntryId, Error, RequestId, Result};
 use huxflux_protocol::{Author, Input, ItemKind, Tag, TurnEntry};
 use huxflux_store::{NewEvent, Tx, current_seq};
 use rusqlite::Connection;
@@ -13,44 +13,37 @@ use crate::{
     agents_events::AgentEvent,
     agents_flow::{publish_entry, start_next},
     agents_model::{AgentRecord, Message, MessageState, Turn, agent_not_found},
+    agents_queries::is_active,
     agents_reading_store, agents_store,
     agents_tags::{HeldTalk, MOST_TALK, Mention, ToBot, bots_in, start_of, tagged_in},
     agents_tags_store::{self, SavedMention},
     agents_turn::TurnState,
 };
 
-/// Whether it is linked, so that the hub can reach it, and not muted here.
-pub(crate) fn can_tag(connection: &Connection, bot: ConnectionId, chat: AgentId) -> Result<bool> {
-    Ok(is_linked(connection, bot)?
+/// Whether it began this chat, and may still write here. Only then it follows the chat and hears what is said to it.
+pub(crate) fn can_tag(connection: &Connection, bot: ConnectionId, chat: &AgentRecord) -> Result<bool> {
+    Ok(is_started_by(chat, bot)
         && rights(connection, bot).is_ok()
-        && !is_muted(connection, bot, Some(chat))?)
+        && !is_muted(connection, bot, Some(chat.id))?)
 }
 
-pub(crate) fn check_can_tag(connection: &Connection, chat: AgentId, tags: &[Tag]) -> Result<()> {
+pub(crate) fn check_can_tag(connection: &Connection, chat: &AgentRecord, tags: &[Tag]) -> Result<()> {
     for bot in bots_in(tags) {
-        if !is_linked(connection, bot)? || rights(connection, bot).is_err() {
-            return Err(Error::not_found("bot_not_found", "There is no such bot that could be reached."));
+        if !is_started_by(chat, bot) || rights(connection, bot).is_err() {
+            return Err(Error::not_found("bot_not_found", "You can tag only the bot that began this chat."));
         }
-        if is_muted(connection, bot, Some(chat))? {
+        if is_muted(connection, bot, Some(chat.id))? {
             return Err(Error::conflict("muted", "You have muted this bot. Let it write again first."));
         }
     }
     Ok(())
 }
 
-/// What the worker gets. It learns whom it can tag only from messages that concern it.
+/// What the worker gets. It learns that it can tag the bot only from a message that concerns it.
 pub(crate) fn input(connection: &Connection, message: Message) -> Result<Input> {
-    let mut names = Vec::new();
-    for bot in bots_in(&message.tags) {
-        names.push(bot_author(connection, bot)?.name);
-    }
-    if let Some(bot) = message.author.bot() {
-        let agent = agents_store::agent(connection, message.agent)?.ok_or_else(agent_not_found)?;
-        if !is_started_by(&agent, bot.id) {
-            names.push(bot_author(connection, bot.id)?.name);
-        }
-    }
-    let text = told(&message.author, message.text, &names);
+    let bot = bots_in(&message.tags).next();
+    let name = bot.map(|bot| bot_author(connection, bot)).transpose()?.map(|bot| bot.name);
+    let text = told(&message.author, message.text, name.as_deref());
     Ok(Input { id: message.id, text, files: message.files, command: message.command })
 }
 
@@ -79,22 +72,19 @@ pub(crate) fn add_to_chat(tx: &mut Tx<'_>, message: &Message, key: Option<&str>)
     publish_entry(tx, agent, message.id)
 }
 
-/// Brings an entry to those bots. The worker's go through the limit, and the user's don't.
+/// Brings an entry to the bot. The worker's go through the limit, and the user's don't.
 pub(crate) fn pass_on(
     tx: &mut Tx<'_>,
     agent: AgentId,
     entry: EntryId,
-    bots: impl IntoIterator<Item = ConnectionId>,
+    bot: ConnectionId,
     by_worker: bool,
 ) -> Result<()> {
-    for bot in bots {
-        let is_held = by_worker && count_talk(tx, agent)?;
-        agents_tags_store::add_to_bot(tx.connection(), &ToBot { entry, bot, agent, by_worker }, is_held)?;
-        let event =
-            if is_held { AgentEvent::TalkHeld { entry } } else { AgentEvent::BotTagged { entry, bot } };
-        tx.publish(NewEvent::new(format!("agent:{agent}"), None, &event)?)?;
-    }
-    Ok(())
+    let is_held = by_worker && count_talk(tx, agent)?;
+    let new = ToBot { question: RequestId::generate(), entry, bot, agent, by_worker };
+    agents_tags_store::add_to_bot(tx.connection(), &new, is_held)?;
+    let event = if is_held { AgentEvent::TalkHeld { entry } } else { AgentEvent::BotTagged { entry, bot } };
+    tx.publish(NewEvent::new(format!("agent:{agent}"), None, &event)?)
 }
 
 /// Puts it into "Needs you" until the user reacts.
@@ -131,43 +121,26 @@ pub fn work_finished(tx: &mut Tx<'_>, agent: AgentId) -> Result<()> {
     start_next(tx, agent)
 }
 
-/// A worker tags by name in its last words. Only in a chat where a bot takes part, so others never notice this.
+/// A worker tags by name in its last words. Only in a chat that a bot began, so others never notice this.
 pub(crate) fn worker_spoke(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
     if turn.state != TurnState::Finished {
         return Ok(());
     }
     let agent = agents_store::agent(tx.connection(), turn.agent)?.ok_or_else(agent_not_found)?;
+    let Some(bot) = agent.connection.filter(|id| is_started_by(&agent, *id)) else { return Ok(()) };
+    let last = agents_tags_store::last_words(tx.connection(), turn.id)?;
+    let text = last.map(|entry| text_of(tx.connection(), entry)).transpose()?.flatten().unwrap_or_default();
+    let name = bot_author(tx.connection(), bot)?.name;
+    let tagged = tagged_in(&text, Some(&name));
+    let to_bot = tagged.bot && can_tag(tx.connection(), bot, &agent)?;
     let asked = agents_store::message(tx.connection(), turn.message)?;
-    if asked
-        .and_then(|message| message.author.bot().map(|bot| bot.id))
-        .is_some_and(|bot| is_started_by(&agent, bot))
-    {
+    if !to_bot && asked.is_some_and(|message| message.author.bot().is_some()) {
         // The bot gets the result, which is a message too.
         count_talk(tx, agent.id)?;
     }
-    let bots = bots_here(tx.connection(), &agent)?;
-    if bots.is_empty() {
-        return Ok(());
-    }
-    let Some(entry) = agents_tags_store::last_words(tx.connection(), turn.id)? else { return Ok(()) };
-    let Some(text) = text_of(tx.connection(), entry)? else { return Ok(()) };
-    let mut names = Vec::new();
-    for bot in &bots {
-        names.push((*bot, bot_author(tx.connection(), *bot)?.name));
-    }
-    let tagged = tagged_in(&text, &names);
-    let mut to = Vec::new();
-    for bot in tagged.bots {
-        // The one that began this work gets the result anyway.
-        if !is_started_by(&agent, bot) && can_tag(tx.connection(), bot, agent.id)? {
-            to.push(bot);
-        }
-    }
     let user = tagged.user.then_some(Tag::User {});
-    let tags: Vec<Tag> = user.into_iter().chain(to.iter().map(|bot| Tag::Bot { bot: *bot })).collect();
-    if tags.is_empty() {
-        return Ok(());
-    }
+    let tags: Vec<Tag> = user.into_iter().chain(to_bot.then_some(Tag::Bot { bot })).collect();
+    let Some(entry) = last.filter(|_| !tags.is_empty()) else { return Ok(()) };
     agents_tags_store::set_tags(tx.connection(), entry, &tags)?;
     if let Some(changed) = agents_entry_store::entry(tx.connection(), entry)? {
         let changed =
@@ -177,14 +150,7 @@ pub(crate) fn worker_spoke(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
     if tagged.user {
         mention(tx, agent.id, entry, &text)?;
     }
-    pass_on(tx, agent.id, entry, to, true)
-}
-
-/// Bots that began the work, or that were tagged before.
-fn bots_here(connection: &Connection, agent: &AgentRecord) -> Result<Vec<ConnectionId>> {
-    let mut bots = agents_tags_store::tagged_bots(connection, agent.id)?;
-    bots.extend(agent.connection.filter(|id| is_started_by(agent, *id) && !bots.contains(id)));
-    Ok(bots)
+    if to_bot { pass_on(tx, agent.id, entry, bot, true) } else { Ok(()) }
 }
 
 fn text_of(connection: &Connection, entry: EntryId) -> Result<Option<String>> {
@@ -192,19 +158,32 @@ fn text_of(connection: &Connection, entry: EntryId) -> Result<Option<String>> {
     Ok(found.and_then(|entry| entry.content.get("text")?.as_str().map(ToOwned::to_owned)))
 }
 
-/// What waits to be sent to bots.
+/// What bots have to answer, the oldest first. Nothing for one that is muted there or whose key was taken back, and
+/// nothing in a chat that has ended.
 pub fn waiting_for_bots(connection: &Connection) -> Result<Vec<ToBot>> {
-    agents_tags_store::waiting_for_bots(connection)
+    let mut waiting = Vec::new();
+    for one in agents_tags_store::waiting_for_bots(connection)? {
+        let Some(chat) = agents_store::agent(connection, one.agent)? else { continue };
+        if can_tag(connection, one.bot, &chat)? && is_active(connection, chat.id)? {
+            waiting.push(one);
+        }
+    }
+    Ok(waiting)
 }
 
 /// What a tagged bot gets to read: this entry and nothing else of the chat. Files are only named.
-pub fn words_for_bot(connection: &Connection, entry: EntryId) -> Result<Option<String>> {
-    let Some(mut text) = text_of(connection, entry)? else { return Ok(None) };
+pub fn words_for_bot(connection: &Connection, entry: EntryId) -> Result<String> {
+    let mut text = text_of(connection, entry)?.unwrap_or_default();
     let files = agents_store::message(connection, entry)?.map(|message| message.files).unwrap_or_default();
     for file in files {
         text.extend(["\n(attached here: ", &file.name, ")"]);
     }
-    Ok(Some(text))
+    Ok(text)
+}
+
+/// The bot has nothing more to answer in this chat.
+pub fn leave_words(connection: &Connection, bot: ConnectionId, chat: AgentId) -> Result<()> {
+    agents_tags_store::finish_all_to_bot(connection, bot, chat)
 }
 
 /// Where the user was tagged and hasn't reacted yet.
@@ -213,7 +192,9 @@ pub fn open_mentions(connection: &Connection) -> Result<Vec<Mention>> {
     all.map(|SavedMention { entry, agent, text }| {
         let author = agents_store::message(connection, entry)?.map(|message| message.author);
         let bot = author.as_ref().and_then(Author::bot).map(|bot| bot.id);
-        let can_answer = bot.map(|bot| can_tag(connection, bot, agent)).transpose()?.unwrap_or(false);
+        let chat = agents_store::agent(connection, agent)?;
+        let both = bot.zip(chat.as_ref());
+        let can_answer = both.map(|(bot, chat)| can_tag(connection, bot, chat)).transpose()?.unwrap_or(false);
         Ok(Mention { entry, agent, author, can_answer, text })
     })
     .collect()
@@ -222,7 +203,7 @@ pub fn open_mentions(connection: &Connection) -> Result<Vec<Mention>> {
 /// Chats where a bot and the worker wait for the user because they wrote each other too much. Each once.
 pub fn held_talks(connection: &Connection) -> Result<Vec<HeldTalk>> {
     let mut talks: Vec<HeldTalk> = Vec::new();
-    for ToBot { entry, bot, agent, .. } in agents_tags_store::held(connection, None)? {
+    for (entry, bot, agent) in agents_tags_store::held(connection, None)? {
         if !talks.iter().any(|talk| talk.agent == agent) {
             talks.push(HeldTalk { entry, agent, bot: bot_author(connection, bot)? });
         }

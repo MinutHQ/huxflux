@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::support::{
-    as_agent, bot_rights, end, hub, linked_bot, load, next_start, ready_agent, say, start, tell,
-    working_agent,
+    a_bot, as_agent, bot_rights, end, hub, load, next_start, ready_agent, say, start, tell, working_agent,
 };
 use huxflux_agents::{SwitchCost, change_harness, machine_routes, set_settings, settings, switch_cost};
 use huxflux_kernel::{AgentId, EntryId, TurnId};
@@ -189,7 +188,8 @@ async fn only_the_machine_of_a_turn_gets_its_handover() {
     let hub = hub();
     let (machine, token) = hub.pair_with_token().await;
     let (_, other) = hub.pair_with_token().await;
-    let agent = crate::support::create(&hub, Caller::User, machine).await;
+    let bot = a_bot(&hub, "Helper", bot_rights(machine)).await;
+    let agent = crate::support::create(&hub, Caller::Outside(bot), machine).await;
     let mut runner = hub.connect(machine).await;
     crate::support::prepare(&mut runner).await;
     say(&hub, agent, "one").await;
@@ -205,7 +205,6 @@ async fn only_the_machine_of_a_turn_gets_its_handover() {
     };
     assert_eq!(get(&token, first).await.0, 404, "it has seen everything");
     end(&mut runner, first, Outcome::Finished).await;
-    let bot = linked_bot(&hub, "Helper", bot_rights(machine)).await;
     tell(&hub, Caller::User, agent, "only for the bot", vec![Tag::Bot { bot }]).await.unwrap();
     switch(&hub, agent, "codex").await;
     say(&hub, agent, "two").await;

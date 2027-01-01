@@ -1,6 +1,6 @@
 use crate::support::{World, connect, form, permission, rights};
 use huxflux_access::Rights;
-use huxflux_connections::{State, Voice, answer};
+use huxflux_connections::{State, answer};
 use huxflux_kernel::{ConnectionId, OutsideRequestId, RequestId};
 use huxflux_protocol::{ANSWER, GiveAnswer};
 use serde_json::{Value, json};
@@ -12,7 +12,7 @@ async fn give(
     question: RequestId,
     content: Option<Value>,
 ) -> Result<(), &'static str> {
-    world.run(move |tx| answer(tx, me, (id, question), content.as_ref(), &Voice::default())).await
+    world.run(move |tx| answer(tx, me, id, question, content.as_ref())).await
 }
 
 #[tokio::test]

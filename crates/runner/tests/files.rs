@@ -115,7 +115,7 @@ pub(crate) async fn send(
         files: files.collect(),
         delivery,
         key: None,
-        guest: None,
+        is_answer: false,
         command: AsCommand::Never,
     };
     machine.hub.write(move |tx| send_message(tx, Caller::User, to, new)).await.unwrap();

@@ -518,7 +518,7 @@
       "workspace": "wsp_000000000000000000000000000001cf"
     },
     {
-      "active_at_ms": 1772447824000,
+      "active_at_ms": 1772446864000,
       "activity": "waiting_for_user",
       "chosen_because": null,
       "connection": null,
@@ -814,7 +814,7 @@
       "id": "agt_000000000000000000000000000001f7",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Make a plan for the meals on the spring tour.",
+      "name": "Find a hut for the second night.",
       "name_source": "message",
       "naming": {
         "failure": null,
@@ -843,7 +843,39 @@
       "chosen_because": null,
       "connection": "con_000000000000000000000000000001f6",
       "harness": "scripted",
-      "id": "agt_000000000000000000000000000001fa",
+      "id": "agt_000000000000000000000000000001fd",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Make a plan for the meals on the spring tour.",
+      "name_source": "message",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": true,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": true
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_000000000000000000000000000001fe"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": "con_000000000000000000000000000001f6",
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000200",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
       "name": "Write an invitation to the spring tour.",
@@ -867,19 +899,19 @@
       },
       "usage_limit": null,
       "waiting_messages": 1,
-      "workspace": "wsp_000000000000000000000000000001fb"
+      "workspace": "wsp_00000000000000000000000000000201"
     },
     {
       "active_at_ms": 1772447824000,
       "activity": "idle",
       "chosen_because": null,
-      "connection": "con_000000000000000000000000000001fe",
+      "connection": null,
       "harness": "scripted",
-      "id": "agt_00000000000000000000000000000201",
+      "id": "agt_00000000000000000000000000000203",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Could the map show benches along the trails?",
-      "name_source": "message",
+      "name": "Show distances in miles",
+      "name_source": "user",
       "naming": {
         "failure": null,
         "requests": 0,
@@ -887,10 +919,10 @@
       },
       "project": null,
       "reading": {
-        "has_news": true,
+        "has_news": false,
         "marked_unread": false,
         "read_to": 0,
-        "unread": true
+        "unread": false
       },
       "started_by": null,
       "tokens": {
@@ -899,7 +931,39 @@
       },
       "usage_limit": null,
       "waiting_messages": 0,
-      "workspace": "wsp_00000000000000000000000000000202"
+      "workspace": "wsp_00000000000000000000000000000204"
+    },
+    {
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000205",
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Weekly newsletter for hikers in the north, the south, the islands and all who asked for it in summer",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000206"
     },
     {
       "active_at_ms": 1772447824000,
@@ -910,7 +974,7 @@
       "id": "agt_00000000000000000000000000000207",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Show distances in miles",
+      "name": "Простые маршруты для детей",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -942,7 +1006,7 @@
       "id": "agt_00000000000000000000000000000209",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Weekly newsletter for hikers in the north, the south, the islands and all who asked for it in summer",
+      "name": "地図の文字を大きくする",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -974,7 +1038,7 @@
       "id": "agt_0000000000000000000000000000020b",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Простые маршруты для детей",
+      "name": "تحسين البحث عن المسارات",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1006,7 +1070,7 @@
       "id": "agt_0000000000000000000000000000020d",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "地図の文字を大きくする",
+      "name": "ค้นหาเส้นทางใกล้ฉัน",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1038,7 +1102,7 @@
       "id": "agt_0000000000000000000000000000020f",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "تحسين البحث عن المسارات",
+      "name": "חיפוש מסלולים לפי אורך",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1070,7 +1134,7 @@
       "id": "agt_00000000000000000000000000000211",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "ค้นหาเส้นทางใกล้ฉัน",
+      "name": "사진 올리기가 느려요",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1102,7 +1166,7 @@
       "id": "agt_00000000000000000000000000000213",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "חיפוש מסלולים לפי אורך",
+      "name": "Größere Schaltflächen für Handschuhe",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1134,7 +1198,7 @@
       "id": "agt_00000000000000000000000000000215",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "사진 올리기가 느려요",
+      "name": "Ein-sehr-langes-Wort-ohne-Leerzeichen-damit-man-sieht-wie-eine-App-es-abschneidet-oder-umbricht",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1166,7 +1230,7 @@
       "id": "agt_00000000000000000000000000000217",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Größere Schaltflächen für Handschuhe",
+      "name": "🥾 Hiking boots icon",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1198,7 +1262,7 @@
       "id": "agt_00000000000000000000000000000219",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Ein-sehr-langes-Wort-ohne-Leerzeichen-damit-man-sieht-wie-eine-App-es-abschneidet-oder-umbricht",
+      "name": "Sort hikes by height",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1230,7 +1294,7 @@
       "id": "agt_0000000000000000000000000000021b",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "🥾 Hiking boots icon",
+      "name": "Explain why tests are slow",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1262,7 +1326,7 @@
       "id": "agt_0000000000000000000000000000021d",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Sort hikes by height",
+      "name": "Fix typo",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1294,7 +1358,7 @@
       "id": "agt_0000000000000000000000000000021f",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Explain why tests are slow",
+      "name": "Use the new font",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1326,7 +1390,7 @@
       "id": "agt_00000000000000000000000000000221",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Fix typo",
+      "name": "अपनी यात्रा साझा करें",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1358,7 +1422,7 @@
       "id": "agt_00000000000000000000000000000223",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Use the new font",
+      "name": "Μονοπάτια κοντά στη θάλασσα",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1390,7 +1454,7 @@
       "id": "agt_00000000000000000000000000000225",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "अपनी यात्रा साझा करें",
+      "name": "Lösche alte Fotos",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1422,7 +1486,7 @@
       "id": "agt_00000000000000000000000000000227",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Μονοπάτια κοντά στη θάλασσα",
+      "name": "Share a hike as a link",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1454,7 +1518,7 @@
       "id": "agt_00000000000000000000000000000229",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Lösche alte Fotos",
+      "name": "Battery use in the background",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1486,7 +1550,7 @@
       "id": "agt_0000000000000000000000000000022b",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Share a hike as a link",
+      "name": "Write tests for the parser of GPX files",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1518,7 +1582,7 @@
       "id": "agt_0000000000000000000000000000022d",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Battery use in the background",
+      "name": "Cache weather for an hour",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1550,7 +1614,7 @@
       "id": "agt_0000000000000000000000000000022f",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Write tests for the parser of GPX files",
+      "name": "Move the login to its own page",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1582,7 +1646,7 @@
       "id": "agt_00000000000000000000000000000231",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Cache weather for an hour",
+      "name": "中文地名显示不正确",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1614,7 +1678,7 @@
       "id": "agt_00000000000000000000000000000233",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Move the login to its own page",
+      "name": "Lower the size of the app",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1646,7 +1710,7 @@
       "id": "agt_00000000000000000000000000000235",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "中文地名显示不正确",
+      "name": "Đường mòn trong rừng",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1678,7 +1742,7 @@
       "id": "agt_00000000000000000000000000000237",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Lower the size of the app",
+      "name": "Check the licences of all pictures",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1710,7 +1774,7 @@
       "id": "agt_00000000000000000000000000000239",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Đường mòn trong rừng",
+      "name": "Turn the phone for a wide map",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1742,7 +1806,7 @@
       "id": "agt_0000000000000000000000000000023b",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Check the licences of all pictures",
+      "name": "Read hikes aloud",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1774,7 +1838,7 @@
       "id": "agt_0000000000000000000000000000023d",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Turn the phone for a wide map",
+      "name": "Count steps",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1806,7 +1870,7 @@
       "id": "agt_0000000000000000000000000000023f",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Read hikes aloud",
+      "name": "Ask for a rating only once",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1838,7 +1902,7 @@
       "id": "agt_00000000000000000000000000000241",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Count steps",
+      "name": "Undo for deleted hikes",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1870,7 +1934,7 @@
       "id": "agt_00000000000000000000000000000243",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Ask for a rating only once",
+      "name": "Show who else is on a hike",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1902,7 +1966,7 @@
       "id": "agt_00000000000000000000000000000245",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Undo for deleted hikes",
+      "name": "Remove the old settings",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1934,7 +1998,7 @@
       "id": "agt_00000000000000000000000000000247",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Show who else is on a hike",
+      "name": "Colors for people who can't tell red from green",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1966,7 +2030,7 @@
       "id": "agt_00000000000000000000000000000249",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Remove the old settings",
+      "name": "Offline search",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -1998,7 +2062,7 @@
       "id": "agt_0000000000000000000000000000024b",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Colors for people who can't tell red from green",
+      "name": "Use less data abroad",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -2030,7 +2094,7 @@
       "id": "agt_0000000000000000000000000000024d",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Offline search",
+      "name": "Record a hike without an account",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -2062,7 +2126,7 @@
       "id": "agt_0000000000000000000000000000024f",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Use less data abroad",
+      "name": "a",
       "name_source": "user",
       "naming": {
         "failure": null,
@@ -2094,70 +2158,6 @@
       "id": "agt_00000000000000000000000000000251",
       "leads": false,
       "machine": "mch_00000000000000000000000000000002",
-      "name": "Record a hike without an account",
-      "name_source": "user",
-      "naming": {
-        "failure": null,
-        "requests": 0,
-        "tokens": 0
-      },
-      "project": null,
-      "reading": {
-        "has_news": false,
-        "marked_unread": false,
-        "read_to": 0,
-        "unread": false
-      },
-      "started_by": null,
-      "tokens": {
-        "cached": 0,
-        "new": 0
-      },
-      "usage_limit": null,
-      "waiting_messages": 0,
-      "workspace": "wsp_00000000000000000000000000000252"
-    },
-    {
-      "active_at_ms": 1772447824000,
-      "activity": "idle",
-      "chosen_because": null,
-      "connection": null,
-      "harness": "scripted",
-      "id": "agt_00000000000000000000000000000253",
-      "leads": false,
-      "machine": "mch_00000000000000000000000000000002",
-      "name": "a",
-      "name_source": "user",
-      "naming": {
-        "failure": null,
-        "requests": 0,
-        "tokens": 0
-      },
-      "project": null,
-      "reading": {
-        "has_news": false,
-        "marked_unread": false,
-        "read_to": 0,
-        "unread": false
-      },
-      "started_by": null,
-      "tokens": {
-        "cached": 0,
-        "new": 0
-      },
-      "usage_limit": null,
-      "waiting_messages": 0,
-      "workspace": "wsp_00000000000000000000000000000254"
-    },
-    {
-      "active_at_ms": 1772447824000,
-      "activity": "idle",
-      "chosen_because": null,
-      "connection": null,
-      "harness": "scripted",
-      "id": "agt_00000000000000000000000000000255",
-      "leads": false,
-      "machine": "mch_00000000000000000000000000000002",
       "name": "Plan a hike with friends",
       "name_source": "user",
       "naming": {
@@ -2179,8 +2179,8 @@
       },
       "usage_limit": null,
       "waiting_messages": 0,
-      "workspace": "wsp_00000000000000000000000000000256"
+      "workspace": "wsp_00000000000000000000000000000252"
     }
   ],
-  "seq": 1471
+  "seq": 1465
 }

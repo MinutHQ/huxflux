@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use huxflux_access::{Person, rights};
-use huxflux_agents::{NewAgent, agent, create_agent, send_message};
+use huxflux_access::rights;
+use huxflux_agents::{NewAgent, NewMessage, agent, create_agent, send_message, tags_of_bot};
 use huxflux_kernel::{AgentId, ConnectionId, EntryId, Error, OutsideRequestId, ProjectId, Result, TaskId};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_projects::{NewLeader, NewProject, ProjectLeader, create_project, may_start, project};
@@ -13,7 +13,6 @@ use crate::{
     connections_places::{Choices, Place},
     connections_queries::now,
     connections_store,
-    connections_voice::no_guest,
 };
 
 /// Starts work for an outside agent, through the same commands as everyone else's. With a key that was used
@@ -26,11 +25,6 @@ pub fn ask(
 ) -> Result<OutsideRequestId> {
     let rights = rights(tx.connection(), me)?;
     new.check()?;
-    let guest = new.voice.guest(tx.connection(), me)?;
-    if matches!(new.kind, Kind::Task | Kind::Project) {
-        // These keep only the connection, so the words would look like those of the user.
-        no_guest(guest.as_ref(), "Only the user of this hub can start tasks and projects through you.")?;
-    }
     let fingerprint = new.fingerprint()?;
     if let Some(key) = key {
         check_key(key)?;
@@ -52,12 +46,12 @@ pub fn ask(
             let agent = agent.ok_or_else(|| {
                 Error::not_found("conversation_not_found", "You have no such conversation.")
             })?;
-            let sent = send_message(tx, caller, agent, new.voice.message(&new.text, guest))?;
-            Started { message: new.voice.is_for_worker().then_some(sent), ..Started::by(agent) }
+            let more = NewMessage { tags: tags_of_bot(&new.text), ..said(&new.text) };
+            Started { message: Some(send_message(tx, caller, agent, more)?), ..Started::by(agent) }
         }
         Kind::Worker => {
             let place = place(tx)?;
-            let agent = done(create_agent(tx, caller, worker(place, new, guest))?)?;
+            let agent = done(create_agent(tx, caller, worker(place, new.title.clone(), &new.text))?)?;
             // Written with it, in this same transaction.
             let sent = huxflux_agents::waiting_messages(tx.connection(), agent)?.pop().map(|one| one.id);
             Started { message: sent, ..Started::by(agent) }
@@ -107,8 +101,7 @@ fn save(tx: &mut Tx<'_>, me: ConnectionId, new: &NewRequest, started: &Started) 
         message: started.message,
         task: started.task,
         project: started.project,
-        // Nobody works on what is only for the user.
-        state: if new.voice.is_for_worker() { State::Working } else { State::Completed },
+        state: State::Working,
         told: Told::default(),
         created_at_ms: now_ms,
         changed_at_ms: now_ms,
@@ -127,10 +120,14 @@ fn done<T>(attempted: Attempted<T>) -> Result<T> {
     }
 }
 
-fn worker(place: Place, new: &NewRequest, guest: Option<Person>) -> NewAgent {
+fn said(text: &str) -> NewMessage {
+    NewMessage { text: text.into(), ..NewMessage::default() }
+}
+
+fn worker(place: Place, name: Option<String>, text: &str) -> NewAgent {
     NewAgent {
-        name: new.title.clone(),
-        message: Some(new.voice.message(&new.text, guest)),
+        name,
+        message: Some(said(text)),
         harness: place.harness,
         machine: place.machine,
         repository: place.repository,

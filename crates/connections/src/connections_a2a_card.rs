@@ -8,7 +8,6 @@ use axum::{
 };
 use huxflux_access::Rights;
 use huxflux_kernel::Result;
-use huxflux_links::EXTENSION;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
@@ -33,10 +32,7 @@ fn card(headers: &HeaderMap, description: &str, skills: &Value) -> Value {
         "supportedInterfaces": [
             { "url": address(headers), "protocolBinding": "HTTP+JSON", "protocolVersion": VERSION },
         ],
-        "capabilities": { "streaming": true, "pushNotifications": true, "extendedAgentCard": true, "extensions": [{
-            "uri": EXTENSION, "required": false,
-            "description": "Who wrote a message, and who it is for. Bots of a linked system have to say it.",
-        }]},
+        "capabilities": { "streaming": true, "pushNotifications": true, "extendedAgentCard": true },
         "securitySchemes": { "key": { "httpAuthSecurityScheme": {
             "scheme": "Bearer", "description": "A key that the user of this hub made for you",
         }}},

@@ -1,8 +1,7 @@
 use crate::support::{
-    bot_rights, end, hub, linked_bot, load, next_start, prepare, ready_agent, reply, say, talk, tell,
-    working_agent,
+    a_bot, bot_chat, bot_rights, end, hub, load, next_start, prepare, ready_agent, reply, say, talk, tell,
 };
-use huxflux_access::mute_connection;
+use huxflux_access::{mute_connection, remove_connection};
 use huxflux_agents::{
     Delivery, Entry, MessageState, NewMessage, held_talks, open_mentions, transcript, user_message,
     waiting_for_bots, waiting_messages, words_for_bot, work_finished,
@@ -35,12 +34,7 @@ async fn bots_wait(hub: &Hub) -> usize {
 #[tokio::test]
 async fn the_worker_is_not_told_about_a_message_for_a_bot() {
     let hub = hub();
-    let (agent, mut runner) = ready_agent(&hub).await;
-    let bot = linked_bot(&hub, "Helper", bot_rights(load(&hub, agent).await.machine)).await;
-    let early = tell(&hub, Caller::User, agent, "secret plan", vec![to(bot)]).await;
-    assert_eq!(early, Err("not_started"), "nothing could show where it belongs");
-    talk(&hub, &mut runner, agent, "first").await;
-
+    let (agent, _runner, bot) = bot_chat(&hub).await;
     let id = tell(&hub, Caller::User, agent, "secret plan", vec![to(bot)]).await.unwrap();
     let entry = newest(&hub, agent).await;
     assert_eq!(entry.content["text"], "secret plan");
@@ -48,7 +42,7 @@ async fn the_worker_is_not_told_about_a_message_for_a_bot() {
     let waiting = hub.read(waiting_for_bots).await;
     assert_eq!((waiting[0].entry, waiting[0].bot, waiting.len()), (id, bot, 1));
     let words = hub.read(move |connection| words_for_bot(connection, id)).await;
-    assert_eq!(words.as_deref(), Some("secret plan"), "and nothing else of the chat");
+    assert_eq!(words, "secret plan", "and nothing else of the chat");
     assert_eq!(load(&hub, agent).await.waiting_messages, 0);
     let proof = hub.read(move |connection| user_message(connection, agent, "secret plan")).await;
     assert_eq!(proof, None, "what the worker never got can't allow it anything");
@@ -57,9 +51,7 @@ async fn the_worker_is_not_told_about_a_message_for_a_bot() {
 #[tokio::test]
 async fn a_message_can_go_to_both() {
     let hub = hub();
-    let (agent, mut runner) = ready_agent(&hub).await;
-    let bot = linked_bot(&hub, "Helper", bot_rights(load(&hub, agent).await.machine)).await;
-    talk(&hub, &mut runner, agent, "first").await;
+    let (agent, mut runner, bot) = bot_chat(&hub).await;
     tell(&hub, Caller::User, agent, "both", vec![to(bot), WORKER]).await.unwrap();
     let (_, start) = next_start(&mut runner).await;
     assert_eq!(start.message.text, "[Also sent to @Helper]\nboth");
@@ -67,28 +59,25 @@ async fn a_message_can_go_to_both() {
 }
 
 #[tokio::test]
-async fn only_a_linked_bot_that_is_not_muted_can_be_tagged() {
+async fn only_the_bot_that_began_the_chat_can_be_tagged() {
     let hub = hub();
-    let (agent, mut runner) = ready_agent(&hub).await;
-    let bot = linked_bot(&hub, "Helper", bot_rights(load(&hub, agent).await.machine)).await;
-    talk(&hub, &mut runner, agent, "first").await;
-    let unknown = ConnectionId::generate();
-    assert_eq!(tell(&hub, Caller::User, agent, "x", vec![to(unknown)]).await, Err("bot_not_found"));
-    let key_only = hub.write({
-        let rights = bot_rights(load(&hub, agent).await.machine);
-        move |tx| huxflux_access::add_connection(tx, Caller::User, "planner", rights)
-    });
-    let key_only = key_only.await.unwrap().0;
-    assert_eq!(tell(&hub, Caller::User, agent, "x", vec![to(key_only)]).await, Err("bot_not_found"));
+    let (agent, _runner, bot) = bot_chat(&hub).await;
+    let other = a_bot(&hub, "Other", bot_rights(load(&hub, agent).await.machine)).await;
+    let tag = async |bot| tell(&hub, Caller::User, agent, "x", vec![to(bot)]).await;
+    assert_eq!(tag(ConnectionId::generate()).await, Err("bot_not_found"));
+    assert_eq!(tag(other).await, Err("bot_not_found"), "it would never hear it");
     hub.write(move |tx| mute_connection(tx, Caller::User, bot, Some(agent), true)).await.unwrap();
-    assert_eq!(tell(&hub, Caller::User, agent, "x", vec![to(bot)]).await, Err("muted"));
+    assert_eq!(tag(bot).await, Err("muted"));
+    hub.write(move |tx| mute_connection(tx, Caller::User, bot, Some(agent), false)).await.unwrap();
+    hub.write(move |tx| remove_connection(tx, Caller::User, bot)).await.unwrap();
+    assert_eq!(tag(bot).await, Err("bot_not_found"));
 }
 
 #[tokio::test]
 async fn a_bot_tags_the_user_in_its_own_chat() {
     let hub = hub();
     let machine = hub.pair().await;
-    let bot = linked_bot(&hub, "Helper", bot_rights(machine)).await;
+    let bot = a_bot(&hub, "Helper", bot_rights(machine)).await;
     let me = Caller::Outside(bot);
     let mut runner = hub.connect(machine).await;
     let agent = crate::support::create(&hub, me, machine).await;
@@ -114,13 +103,7 @@ async fn a_bot_tags_the_user_in_its_own_chat() {
 #[tokio::test]
 async fn a_worker_tags_the_bot_and_the_user_by_name() {
     let hub = hub();
-    let (agent, mut runner) = ready_agent(&hub).await;
-    let bot = linked_bot(&hub, "Helper", bot_rights(load(&hub, agent).await.machine)).await;
-    talk(&hub, &mut runner, agent, "first").await;
-    reply(&hub, &mut runner, agent, "@Helper and @you, which one?").await;
-    assert_eq!((bots_wait(&hub).await, needs_user(&hub).await), (0, 0), "no bot takes part in this chat");
-
-    tell(&hub, Caller::User, agent, "You too", vec![to(bot)]).await.unwrap();
+    let (agent, mut runner, bot) = bot_chat(&hub).await;
     reply(&hub, &mut runner, agent, "@Helper and @you, which one?").await;
     let entry = newest(&hub, agent).await;
     assert_eq!(entry.content["tags"], json!([{ "kind": "user" }, { "kind": "bot", "bot": bot }]));
@@ -129,9 +112,21 @@ async fn a_worker_tags_the_bot_and_the_user_by_name() {
     let mention = hub.read(open_mentions).await.remove(0);
     assert_eq!((mention.entry, mention.author), (entry.id, None));
 
-    hub.write(move |tx| mute_connection(tx, Caller::User, bot, None, true)).await.unwrap();
+    let mute = |on| hub.write(move |tx| mute_connection(tx, Caller::User, bot, None, on));
+    mute(true).await.unwrap();
     reply(&hub, &mut runner, agent, "@Helper?").await;
-    assert_eq!(bots_wait(&hub).await, 2, "a muted bot gets nothing");
+    mute(false).await.unwrap();
+    assert_eq!(bots_wait(&hub).await, 1, "a muted bot gets nothing");
+}
+
+#[tokio::test]
+async fn names_mean_nothing_in_a_chat_of_the_user() {
+    let hub = hub();
+    let (agent, mut runner) = ready_agent(&hub).await;
+    a_bot(&hub, "Helper", bot_rights(load(&hub, agent).await.machine)).await;
+    talk(&hub, &mut runner, agent, "first").await;
+    reply(&hub, &mut runner, agent, "@Helper and @you, which one?").await;
+    assert_eq!((bots_wait(&hub).await, needs_user(&hub).await), (0, 0));
 }
 
 #[tokio::test]
@@ -139,7 +134,7 @@ async fn a_bot_and_a_worker_stop_after_ten_messages() {
     let hub = hub();
     let machine = hub.pair().await;
     let mut runner = hub.connect(machine).await;
-    let bot = linked_bot(&hub, "Helper", bot_rights(machine)).await;
+    let bot = a_bot(&hub, "Helper", bot_rights(machine)).await;
     let me = Caller::Outside(bot);
     let agent = crate::support::create(&hub, me, machine).await;
     prepare(&mut runner).await;
@@ -168,28 +163,34 @@ async fn a_bot_and_a_worker_stop_after_ten_messages() {
 #[tokio::test]
 async fn a_message_of_the_user_lets_them_go_on() {
     let hub = hub();
-    let (agent, mut runner, turn) = working_agent(&hub).await;
-    let bot = linked_bot(&hub, "Helper", bot_rights(load(&hub, agent).await.machine)).await;
-    tell(&hub, Caller::User, agent, "You too", vec![to(bot)]).await.unwrap();
-    end(&mut runner, turn, Outcome::Finished).await;
-    for _ in 0..11 {
-        // Muting would hide it, and a worker that only talks to a bot is stopped as well.
+    let (agent, mut runner, _) = bot_chat(&hub).await;
+    for _ in 0..9 {
+        // A worker that only talks to a bot is stopped as well.
         hub.write(move |tx| huxflux_agents::tell_agent(tx, agent, "test".into(), "go".into())).await.unwrap();
         crate::support::finish_next(&mut runner, "@Helper?").await;
     }
-    assert_eq!(bots_wait(&hub).await, 11, "one of the user and ten of the worker");
+    assert_eq!(bots_wait(&hub).await, 8, "after the two messages at the beginning");
     assert_eq!(hub.read(held_talks).await.len(), 1);
     say(&hub, agent, "Go on").await;
     assert_eq!(hub.read(held_talks).await.len(), 0);
-    assert_eq!(bots_wait(&hub).await, 12);
+    assert_eq!(bots_wait(&hub).await, 9);
+}
+
+#[tokio::test]
+async fn a_question_in_the_turn_of_the_bot_counts_once() {
+    let hub = hub();
+    let (agent, mut runner, bot) = bot_chat(&hub).await;
+    for _ in 0..4 {
+        tell(&hub, Caller::Outside(bot), agent, "more", vec![]).await.unwrap();
+        crate::support::finish_next(&mut runner, "@Helper?").await;
+    }
+    assert_eq!((bots_wait(&hub).await, hub.read(held_talks).await.len()), (4, 0), "ten messages");
 }
 
 #[tokio::test]
 async fn the_same_key_with_other_tags_is_another_message() {
     let hub = hub();
-    let (agent, mut runner) = ready_agent(&hub).await;
-    let bot = linked_bot(&hub, "Helper", bot_rights(load(&hub, agent).await.machine)).await;
-    talk(&hub, &mut runner, agent, "first").await;
+    let (agent, _runner, bot) = bot_chat(&hub).await;
     let send = |tags| {
         let new = NewMessage { text: "x".into(), tags, key: Some("one".into()), ..NewMessage::default() };
         hub.write(move |tx| huxflux_agents::send_message(tx, Caller::User, agent, new))
@@ -205,7 +206,7 @@ async fn nothing_that_waits_for_the_user_gets_into_the_running_turn() {
     let hub = hub();
     let machine = hub.pair().await;
     let mut runner = hub.connect(machine).await;
-    let me = Caller::Outside(linked_bot(&hub, "Helper", bot_rights(machine)).await);
+    let me = Caller::Outside(a_bot(&hub, "Helper", bot_rights(machine)).await);
     let agent = crate::support::create(&hub, me, machine).await;
     prepare(&mut runner).await;
     for _ in 0..10 {

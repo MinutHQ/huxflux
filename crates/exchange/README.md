@@ -49,7 +49,7 @@ Events: `artifact_server.connected` and `disconnected` about `artifact-server:{i
 
 ## Signing in
 
-OAuth 2.1 with PKCE, as MCP does it, in [`outbound`](../outbound). The app listens at `http://127.0.0.1:{port}/artifact-servers`, opens the address that the hub gives it, and passes back what the browser brings. The server knows this client by [`client.json`](./client.json), **which has to be published at the address that it names.** A server that only signs in apps it knows takes a token instead. If that page is missing, starting a sign-in says so and suggests a token.
+OAuth 2.1 with PKCE, as MCP does it. The app listens at `http://127.0.0.1:{port}/artifact-servers`, opens the address that the hub gives it, and passes back what the browser brings. The server knows this client by [`client.json`](./client.json), **which has to be published at the address that it names.** A server that only signs in apps it knows takes a token instead. If that page is missing, starting a sign-in says so and suggests a token.
 
 ## Not here yet
 

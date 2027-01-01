@@ -1,6 +1,4 @@
-use crate::support::{
-    as_agent, bot_rights, create, finish_next, hub, linked_bot, message_state, prepare, tell,
-};
+use crate::support::{a_bot, as_agent, bot_rights, create, finish_next, hub, message_state, prepare, tell};
 use huxflux_agents::{answer_talk, held_talks};
 use huxflux_kernel::{AgentId, EntryId};
 use huxflux_policy::Caller;
@@ -9,7 +7,7 @@ use huxflux_testkit::{Hub, Runner};
 async fn held(hub: &Hub) -> (Caller, AgentId, Runner, EntryId) {
     let machine = hub.pair().await;
     let mut runner = hub.connect(machine).await;
-    let me = Caller::Outside(linked_bot(hub, "Helper", bot_rights(machine)).await);
+    let me = Caller::Outside(a_bot(hub, "Helper", bot_rights(machine)).await);
     let agent = create(hub, me, machine).await;
     prepare(&mut runner).await;
     for _ in 0..5 {

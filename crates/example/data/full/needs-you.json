@@ -149,11 +149,11 @@
       "title": "Name for the new app"
     },
     {
-      "agent": "agt_000000000000000000000000000001f7",
-      "answer_at": "/v1/agents/agt_000000000000000000000000000001f7/messages",
+      "agent": "agt_000000000000000000000000000001fd",
+      "answer_at": "/v1/agents/agt_000000000000000000000000000001fd/messages",
       "answers": [
         {
-          "address": "/v1/agents/agt_000000000000000000000000000001f7/messages",
+          "address": "/v1/agents/agt_000000000000000000000000000001fd/messages",
           "body": {},
           "destroys": false,
           "inputs": [
@@ -171,7 +171,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/mentions/ent_000000000000000000000000000001f9/dismiss",
+          "address": "/v1/mentions/ent_000000000000000000000000000001ff/dismiss",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -181,8 +181,8 @@
         }
       ],
       "asked_by": "Helper",
-      "dismiss_at": "/v1/mentions/ent_000000000000000000000000000001f9/dismiss",
-      "key": "mention:ent_000000000000000000000000000001f9",
+      "dismiss_at": "/v1/mentions/ent_000000000000000000000000000001ff/dismiss",
+      "key": "mention:ent_000000000000000000000000000001ff",
       "kind": "mention",
       "project": null,
       "pull": null,
@@ -192,61 +192,11 @@
       "title": "Make a plan for the meals on the spring tour."
     },
     {
-      "agent": "agt_00000000000000000000000000000201",
-      "answer_at": "/v1/agents/agt_00000000000000000000000000000201/messages",
+      "agent": "agt_00000000000000000000000000000200",
+      "answer_at": "/v1/agents/agt_00000000000000000000000000000200/talk",
       "answers": [
         {
-          "address": "/v1/agents/agt_00000000000000000000000000000201/messages",
-          "body": {
-            "tags": [
-              {
-                "bot": "con_000000000000000000000000000001fe",
-                "kind": "bot"
-              }
-            ]
-          },
-          "destroys": false,
-          "inputs": [
-            {
-              "at": "/text",
-              "is_needed": true,
-              "label": "Message",
-              "takes": {
-                "kind": "text"
-              }
-            }
-          ],
-          "label": "Answer",
-          "method": "POST",
-          "opens_page": false
-        },
-        {
-          "address": "/v1/mentions/ent_00000000000000000000000000000206/dismiss",
-          "body": {},
-          "destroys": false,
-          "inputs": [],
-          "label": "Leave it",
-          "method": "POST",
-          "opens_page": false
-        }
-      ],
-      "asked_by": "Planner",
-      "dismiss_at": "/v1/mentions/ent_00000000000000000000000000000206/dismiss",
-      "key": "mention:ent_00000000000000000000000000000206",
-      "kind": "mention",
-      "project": null,
-      "pull": null,
-      "since_ms": 1772447824000,
-      "task": null,
-      "text": "Planner (bot, Northwind): @you Kim asks for benches on the map. Is that fine?",
-      "title": "Could the map show benches along the trails?"
-    },
-    {
-      "agent": "agt_000000000000000000000000000001fa",
-      "answer_at": "/v1/agents/agt_000000000000000000000000000001fa/talk",
-      "answers": [
-        {
-          "address": "/v1/agents/agt_000000000000000000000000000001fa/talk",
+          "address": "/v1/agents/agt_00000000000000000000000000000200/talk",
           "body": {
             "go_on": true
           },
@@ -257,7 +207,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/agents/agt_000000000000000000000000000001fa/talk",
+          "address": "/v1/agents/agt_00000000000000000000000000000200/talk",
           "body": {
             "go_on": false
           },
@@ -270,7 +220,7 @@
       ],
       "asked_by": "Helper",
       "dismiss_at": null,
-      "key": "talk:ent_000000000000000000000000000001fc",
+      "key": "talk:ent_00000000000000000000000000000202",
       "kind": "talk",
       "project": null,
       "pull": null,
@@ -540,10 +490,10 @@
     },
     {
       "agent": null,
-      "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000257/start",
+      "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000253/start",
       "answers": [
         {
-          "address": "/v1/sandboxes/sbx_00000000000000000000000000000257/start",
+          "address": "/v1/sandboxes/sbx_00000000000000000000000000000253/start",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -554,7 +504,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "sandbox-ends:sbx_00000000000000000000000000000257:1772448304000",
+      "key": "sandbox-ends:sbx_00000000000000000000000000000253:1772448304000",
       "kind": "sandbox_ends",
       "project": null,
       "pull": null,
@@ -874,5 +824,5 @@
       "title": "Accessible buttons"
     }
   ],
-  "seq": 1471
+  "seq": 1465
 }

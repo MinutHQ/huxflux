@@ -90,18 +90,18 @@ Agents, their turns, queued messages and questions. This is where "is it working
 
 ### Who wrote a message
 
-- **Each message has an `author`:** `user`, `worker`, `huxflux`, `bot` or `guest`. The hub sets it from the key that was used, and never from what a message says. A bot has its name, system and picture with it, as they were when it wrote.
-- **The agent is told in one short line before the text:** `[Helper, a bot in Northwind, not the user]`. It is part of the new message, so what the agent read before stays the same and its prompt cache keeps working.
-- **Every line of a bot or guest starts with `>`,** in a new message and in a handover. So no line in it can look like the start of a message of the user or of Huxflux. Apps get the text as it was written.
+- **Each message has an `author`:** `user`, `worker`, `huxflux` or `bot`. The hub sets it from the key that was used, and never from what a message says. A bot has its name and picture with it, as they were when it wrote.
+- **The agent is told in one short line before the text:** `[Helper, a bot, not the user]`. It is part of the new message, so what the agent read before stays the same and its prompt cache keeps working.
+- **Every line of a bot starts with `>`,** in a new message and in a handover. So no line in it can look like the start of a message of the user or of Huxflux. Apps get the text as it was written.
 - An author that this hub can't read counts as Huxflux, and never as the user.
 
 ### Who a message is for
 
-- **Tags are IDs:** of a bot, or "the worker" or "the user". Without one, a message is for the worker. Names in the text mean nothing, except in what a worker says: its last words in a turn can have `@Helper` or `@you`, and only in a chat with a bot. Code and quotes don't count, and a name that two bots have goes to the user.
+- **Tags are IDs:** of a bot, or "the worker" or "the user". Without one, a message is for the worker. Names count only in the last words of a worker, such as `@Helper` or `@you`, in a chat that a bot began. Code and quotes don't count.
 - **A message for others goes straight into the conversation.** The worker never gets it, also not after a handover.
-- **A bot tags only the user, or the worker that it started.** It reaches another worker only with an answer, after that worker tagged it. Bots don't tag each other, so they can't start talks among themselves.
+- **Only the bot that began a chat can be tagged there.** It follows that work, so it hears what is written to it. A bot never tags another one. `@user` in its words shows them to the user too.
 - **After ten messages between outside agents and a worker, the next one waits** for the user. A message of the user, a finished task or a merged pull request starts the count again. What waits is in the database, so a restart lets nothing through.
-- **Whoever carries messages to a bot** asks `waiting_for_bots`, and ends each with `add_bot_answer` or `give_up_on_bot`. `words_for_bot` is all that a bot gets to see: the message that tags it, and nothing else of the chat.
+- **What is written to a bot waits for its answer.** `waiting_for_bots` has it, and `answer_words` ends it. `words_for_bot` is all that a bot gets to see: the message that tags it, and nothing else of the chat. An answer goes to who asked.
 
 ## Conversations from an earlier version
 

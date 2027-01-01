@@ -3,11 +3,8 @@
 use huxflux_kernel::{
     AgentId, ConnectionId, EntryId, Error, FileHash, OutsideRequestId, ProjectId, RequestId, Result, TaskId,
 };
-use huxflux_protocol::Tag;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-
-use crate::connections_voice::Voice;
 
 /// Those that are still open, of one connection.
 pub(crate) const MOST_OPEN: usize = 50;
@@ -67,8 +64,6 @@ pub struct NewRequest {
     /// How many agents have passed this on.
     #[serde(default)]
     pub hops: u32,
-    #[serde(skip_deserializing, skip_serializing_if = "Voice::is_silent")]
-    pub voice: Voice,
 }
 
 impl NewRequest {
@@ -77,16 +72,6 @@ impl NewRequest {
         if self.hops > MOST_HOPS {
             let text = "Too many agents have passed this on. It may be going in circles.";
             return Err(Error::denied("too_many_hops", text));
-        }
-        let only_worker = self.voice.tags.iter().all(|tag| *tag == Tag::Worker {});
-        let is_ok = match self.kind {
-            Kind::Message => true,
-            Kind::Worker => self.voice.is_for_worker(),
-            Kind::Task | Kind::Project => only_worker,
-        };
-        if !is_ok {
-            let text = "New work is for a worker. Tag others in a message that belongs to a conversation.";
-            return Err(Error::invalid("invalid_tags", text));
         }
         Ok(())
     }
@@ -125,6 +110,7 @@ pub struct Request {
     pub kind: Kind,
     pub title: String,
     pub agent: AgentId,
+    /// Missing for a task or project, and as long as it is only about what the user or the agent wrote.
     pub(crate) message: Option<EntryId>,
     pub task: Option<TaskId>,
     pub project: Option<ProjectId>,
@@ -153,9 +139,12 @@ pub struct Question {
     pub schema: Value,
     /// For a permission: how to refuse it. Missing for a form.
     refusal: Option<Value>,
+    /// The user or the agent wrote this to the outside agent in the chat. The answer is text too.
+    pub(crate) is_words: bool,
 }
 
 const CHOICE: &str = "choice";
+const ANSWER: &str = "answer";
 
 impl Question {
     /// `None` for one that is not for outside agents.
@@ -166,7 +155,7 @@ impl Question {
             "form" => {
                 let schema = content.get("schema").filter(|schema| schema.is_object());
                 let schema = schema.cloned().unwrap_or_else(|| json!({ "type": "object", "properties": {} }));
-                Some(Self { id, text: text("/message"), schema, refusal: None })
+                Some(Self { id, text: text("/message"), schema, refusal: None, is_words: false })
             }
             "permission" if answers_permissions => {
                 let choices = content.get("choices")?.as_array()?.iter();
@@ -180,10 +169,26 @@ impl Question {
                 let schema =
                     json!({ "type": "object", "properties": { CHOICE: choice }, "required": [CHOICE] });
                 let text = format!("May the agent do this? {}", text("/tool_call/title"));
-                Some(Self { id, text, schema, refusal: Some(refusal) })
+                Some(Self { id, text, schema, refusal: Some(refusal), is_words: false })
             }
             _ => None,
         }
+    }
+
+    pub(crate) fn of_words(id: RequestId, words: &str, by_agent: bool) -> Self {
+        let text = format!("{} writes to you: {words}", if by_agent { "The agent" } else { "The user" });
+        let schema = json!({
+            "type": "object", "properties": { ANSWER: { "type": "string" } }, "required": [ANSWER],
+        });
+        Self { id, text, schema, refusal: None, is_words: true }
+    }
+
+    /// The answer to words. Without content, they are left without one.
+    pub(crate) fn words_back(content: Option<&Value>) -> Result<Option<&str>> {
+        let Some(content) = content else { return Ok(None) };
+        let text = content.get(ANSWER).and_then(Value::as_str).unwrap_or_default();
+        check_text(text)?;
+        Ok(Some(text))
     }
 
     /// In the form in which agents get it. Without content, the question is turned down.
@@ -242,6 +247,17 @@ mod tests {
         assert_eq!(form.answer(Some(&answer)).unwrap(), json!({ "content": { "name": "x" } }));
         assert_eq!(form.answer(None).unwrap(), Value::Null);
         assert!(form.answer(Some(&json!("x"))).is_err());
+    }
+
+    #[test]
+    fn words_are_answered_with_words() {
+        let words = Question::of_words(RequestId::generate(), "Which one?", false);
+        assert_eq!(words.text, "The user writes to you: Which one?");
+        assert_eq!(Question::words_back(Some(&json!({ "answer": "blue" }))).unwrap(), Some("blue"));
+        assert_eq!(Question::words_back(None).unwrap(), None);
+        for wrong in [json!({}), json!({ "answer": " " }), json!("blue")] {
+            assert!(Question::words_back(Some(&wrong)).is_err(), "{wrong}");
+        }
     }
 
     #[test]

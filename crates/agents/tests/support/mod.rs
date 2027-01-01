@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use huxflux_access::{NewBot, Person, Rights, Writers, add_bot, add_link};
+use huxflux_access::{Rights, add_connection};
 use huxflux_agents::{
     Activity, Agent, AgentsListener, Delivery, NewAgent, NewMessage, Reading, agent, create_agent, mark_read,
     send_message, transcript,
@@ -206,20 +206,20 @@ pub(crate) fn bot_rights(machine: MachineId) -> Rights {
     }
 }
 
-pub(crate) async fn linked_bot(hub: &Hub, name: &str, rights: Rights) -> ConnectionId {
-    let bot = NewBot {
-        code: "helper".into(),
-        name: name.into(),
-        description: String::new(),
-        picture: None,
-        writers: Writers::Me {},
-    };
-    let add = hub.write(move |tx| {
-        let me = Person { id: "me".into(), name: "Me".into() };
-        let link = add_link(tx, Caller::User, "Northwind", me)?;
-        add_bot(tx, Caller::User, link, bot, rights)
-    });
-    add.await.unwrap().0
+pub(crate) async fn a_bot(hub: &Hub, name: &'static str, rights: Rights) -> ConnectionId {
+    hub.write(move |tx| add_connection(tx, Caller::User, name, None, rights)).await.unwrap().0
+}
+
+/// A chat that the bot `Helper` has begun, with one turn that is over.
+pub(crate) async fn bot_chat(hub: &Hub) -> (AgentId, Runner, ConnectionId) {
+    let machine = hub.pair().await;
+    let mut runner = hub.connect(machine).await;
+    let bot = a_bot(hub, "Helper", bot_rights(machine)).await;
+    let agent = create(hub, Caller::Outside(bot), machine).await;
+    prepare(&mut runner).await;
+    tell(hub, Caller::Outside(bot), agent, "begin", vec![]).await.unwrap();
+    finish_next(&mut runner, "done").await;
+    (agent, runner, bot)
 }
 
 pub(crate) async fn tell(

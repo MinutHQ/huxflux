@@ -183,7 +183,7 @@ async fn a_long_talk(hub: &Hub, machine: MachineId) -> AgentId {
         settings: BTreeMap::new(),
     };
     let start = hub.write(move |tx| {
-        let bot = Caller::Outside(add_connection(tx, Caller::User, "helper", rights)?.0);
+        let bot = Caller::Outside(add_connection(tx, Caller::User, "helper", None, rights)?.0);
         let Attempted::Done(agent) = create_agent(tx, bot, new)? else { panic!() };
         for _ in 0..10 {
             send_message(tx, bot, agent, said())?;

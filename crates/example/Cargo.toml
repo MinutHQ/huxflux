@@ -23,7 +23,6 @@ futures-util.workspace = true
 huxflux-harness.workspace = true
 huxflux-hub.workspace = true
 huxflux-kernel.workspace = true
-huxflux-links.workspace = true
 huxflux-protocol.workspace = true
 huxflux-pulls.workspace = true
 huxflux-relay.workspace = true

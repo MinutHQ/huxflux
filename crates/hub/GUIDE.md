@@ -99,10 +99,9 @@ Each message has an `author`. Its `kind` says how to show it:
 | `user` | The user. Nobody else ever gets this. | As today |
 | `worker` | Another worker, in `agent` | With the name of that worker |
 | `huxflux` | Huxflux, with news or an answer | As a note from Huxflux |
-| `bot` | An agent of another system | With its `name` and `picture`, and always that it is a bot and its `system` |
-| `guest` | A person without an account here, who writes `through` a bot | "Kim, through Helper", with the picture of the bot |
+| `bot` | An agent of another system | With its `name` and `picture`, and always that it is a bot |
 
-Load a `picture` from `/v1/files/{hash}`. The hub has checked and saved it, so your app never asks the other system. Show a `kind` that you don't know like a bot, and never like the user.
+Load a `picture` from `/v1/files/{hash}`. The hub has checked and saved it, Show a `kind` that you don't know like a bot, and never like the user.
 
 ### Who a message is for
 
@@ -115,12 +114,12 @@ Without `tags`, a message goes to the worker. Say it to others with `tags`:
 | `kind` | Goes to |
 |---|---|
 | `worker` | The worker. Needed only together with others |
-| `bot` | That bot. `/v1/links` has the IDs in `bots`, and `/v1/connections` their names |
+| `bot` | The bot that began this chat. Its ID is the `connection` of an agent without `started_by` |
 | `user` | The user. Only bots and workers use it |
 
 - **A tag is an ID.** Show its name in the text as you like, and send the ID in `tags`.
 - **The worker isn't told** about a message that isn't for it.
-- **The answer of a bot** comes into the chat as a message with the bot as `author`.
+- **Only the bot that began a chat can be tagged there.** It hears it as a question about its work, and may take its time. Its answer comes into the chat as a message with the bot as `author`.
 - **A message with `held`** in the queue waits for the user, because a bot and a worker wrote ten messages without one. "Needs you" has the answers.
 
 ## Answer what an agent asks
@@ -200,36 +199,6 @@ Every error has a `code` for your app, which doesn't change, and a `message` for
 | 426 | The app is too old for this hub | Ask the user to update the app |
 | 429 | Too many requests | Wait, then send it again with the same key |
 | 500 and above, or no answer | The hub couldn't do it | Send it again with the same key, later |
-
-## Link another agent system
-
-The user can link another agent system, whose bots then take part in chats. The example hub has one at `$OTHER`, with a bot that repeats what it hears. The user signs in there once:
-
-```sh
-SIGN_IN=$(ask "$HUB/v1/links/sign-in" --json "{\"url\": \"$OTHER\", \"redirect_uri\": \"http://127.0.0.1:4242/links\"}")
-```
-
-Open its `address` in the user's browser, and listen at the `redirect_uri` meanwhile. The other system sends the browser back there. Pass that whole address on:
-
-```sh
-BACK=$(curl -sS -o /dev/null -w '%{redirect_url}' "$(jq -r .address <<< "$SIGN_IN")")
-PROPOSAL=$(ask "$HUB/v1/links/sign-in/finish" --json "$(jq -n --arg back "$BACK" '{address: $back}')")
-jq -r '.system, .person.name, .bots[].name' <<< "$PROPOSAL"
-```
-
-Nothing is linked yet. Show both directions: as whom the user signed in, and for each bot what it may do on this hub. For each bot that the user lets in, send its `code` with the `rights`, as for any outside agent. `writers` says whose words it may bring, and without it that is only the user.
-
-```sh
-RIGHTS=$(jq -n --arg machine "$MACHINE" '{repositories: [], machines: [$machine], harnesses: ["scripted"],
-  access: {runs_in: "machine", level: "full"}, workers: 1, tokens: 100000}')
-ask "$HUB/v1/links" --json "$(jq --argjson rights "$RIGHTS" \
-  '{proposal: .id, bots: [.bots[0] | {code, rights: $rights}]}' <<< "$PROPOSAL")"
-ask "$HUB/v1/links" | jq -r '.data[] | .system, .state'
-```
-
-- **`state`** is `connecting`, `connected`, or `one_way` if the bots can't start anything here. They can once agents outside may reach the hub through the relay.
-- **`GET /v1/links/{id}/bots`** lists more bots to let in, and `POST` there does it. To take one out, delete its connection.
-- **`DELETE /v1/links/{id}`** ends both directions at once. The other system can end it too. Then `link.removed` comes.
 
 ## Away from home
 

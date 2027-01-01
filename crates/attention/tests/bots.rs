@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::support::{User, World, said};
-use huxflux_access::{NewBot, Person, Rights, Writers, add_bot, add_link};
+use huxflux_access::{Rights, add_connection};
 use huxflux_agents::{NewAgent, NewMessage, answer_talk, create_agent, dismiss_mention, send_message};
 use huxflux_attention::Kind;
 use huxflux_kernel::{AgentId, ConnectionId, EntryId};
@@ -24,19 +24,7 @@ async fn bot(world: &World) -> ConnectionId {
         answers_permissions: false,
         callbacks: BTreeSet::new(),
     };
-    let bot = NewBot {
-        code: "helper".into(),
-        name: "Helper".into(),
-        description: String::new(),
-        picture: None,
-        writers: Writers::Me {},
-    };
-    let add = world.run(move |tx| {
-        let me = Person { id: "me".into(), name: "Me".into() };
-        let link = add_link(tx, User, "Northwind", me)?;
-        add_bot(tx, User, link, bot, rights)
-    });
-    add.await.0
+    world.run(move |tx| add_connection(tx, User, "Helper", None, rights)).await.0
 }
 
 async fn say(world: &World, caller: Caller, agent: AgentId, text: &str, tags: Vec<Tag>) -> EntryId {
@@ -75,7 +63,7 @@ async fn a_bot_and_a_worker_that_wrote_a_lot_wait_for_the_user() {
     let held = say(&world, Caller::Outside(bot), agent, "even more", vec![]).await;
     let needs = world.needs().await;
     assert_eq!((needs.len(), needs[0].kind, needs[0].title.as_str()), (1, Kind::Talk, "ann"));
-    assert!(needs[0].text.starts_with("Helper (bot, Northwind) and the worker"), "{}", needs[0].text);
+    assert!(needs[0].text.starts_with("Helper (bot) and the worker"), "{}", needs[0].text);
     assert_eq!(needs[0].key, format!("talk:{held}"));
     world.run(move |tx| answer_talk(tx, User, agent, true)).await;
     assert_eq!(world.needs().await, []);
@@ -91,7 +79,7 @@ async fn a_message_to_the_user_waits_until_it_is_answered_or_left() {
     };
     let asked = say(&world, Caller::Outside(bot), agent, "Ship it?", vec![Tag::User {}]).await;
     let need = mentions(&world).await.remove(0);
-    assert_eq!(need.text, "Helper (bot, Northwind): Ship it?");
+    assert_eq!(need.text, "Helper (bot): Ship it?");
     assert_eq!(need.key, format!("mention:{asked}"));
     assert_eq!(need.answers[0].body, Some(json!({ "tags": [{ "kind": "bot", "bot": bot }] })));
     say(&world, User, agent, "Yes", vec![Tag::Bot { bot }]).await;

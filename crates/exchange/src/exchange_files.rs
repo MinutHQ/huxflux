@@ -10,8 +10,10 @@ use reqwest::{
     header::{CONTENT_LENGTH, HeaderName, LOCATION},
 };
 
-use crate::exchange_remote::{Extra, For, Remote};
-use huxflux_outbound::{Outcome, Trouble, answer, judged, limited};
+use crate::{
+    exchange_remote::{Extra, For, Remote, answer, judged, limited},
+    exchange_trouble::{Outcome, Trouble},
+};
 
 fn hash_of(file: &PackedFile) -> Outcome<FileHash> {
     file.sha256.parse().map_err(|_| Trouble::Broken("a file has no proper hash."))

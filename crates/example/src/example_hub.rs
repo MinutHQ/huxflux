@@ -16,7 +16,7 @@ use huxflux_runner::{FileServer, Runner, Setup};
 use huxflux_sandboxes::Kinds;
 use huxflux_store::Clock;
 use huxflux_testkit::{
-    Client, Events, OtherSystem,
+    Client, Events,
     fake_agent::{PACE, SWITCH},
 };
 use serde_json::json;
@@ -32,9 +32,6 @@ use crate::{
 /// What agents can use. `commands` lets it offer some.
 const QUIRKS: &str = "commands,forks,knows-limits";
 
-/// The page that says to other systems who signs in.
-pub(crate) const LINKS_CLIENT: &str = include_str!("../../links/client.json");
-
 pub(crate) struct Example {
     pub(crate) address: SocketAddr,
     /// The app on the same computer.
@@ -44,8 +41,6 @@ pub(crate) struct Example {
     pub(crate) token: String,
     pub(crate) clock: Clock,
     pub(crate) hosts: Hosts,
-    /// The agent system that the user links in the story.
-    pub(crate) other: OtherSystem,
     pub(crate) folder: PathBuf,
     stop: CancellationToken,
     tasks: Vec<JoinHandle<anyhow::Result<()>>>,
@@ -57,13 +52,9 @@ impl Example {
         let hosts = Hosts::new(&clock);
         let home = folder.join("hub");
         let settings = Settings { home: home.clone(), listen, files: Limits::default() };
-        let other = OtherSystem::start(LINKS_CLIENT).await;
-        other.lists_no_more("helper");
-        other.has_bot("planner", "Planner");
         let sandboxes = Arc::new(ExampleSandboxes::new());
         let hub = Hub::open_with_clock(settings, clock.clone())
             .await?
-            .with_link_page(other.client_page())
             .with_code_hosts(CodeHosts::new(hosts.all()))
             .with_sandboxes(Kinds::new(vec![sandboxes.clone()]))
             .with_ways(built_in_ways(&home).await?)
@@ -92,7 +83,7 @@ impl Example {
         // The scripted agents do nothing that could do harm.
         let access = json!({ "scope": "default", "access": { "runs_in": "machine", "level": "full" } });
         client.post("/v1/access", &access).await;
-        Ok(Self { address, client, machine, token, clock, hosts, other, folder, stop, tasks })
+        Ok(Self { address, client, machine, token, clock, hosts, folder, stop, tasks })
     }
 
     /// Returns once everything has ended.

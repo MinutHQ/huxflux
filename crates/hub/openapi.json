@@ -3276,7 +3276,7 @@
         "tags": [
           "connections"
         ],
-        "summary": "Change its name and rights. They count at once, but agents that it has started keep what they can reach.",
+        "summary": "Change its name, picture and rights. They count at once, but agents that it has started keep what they can reach.",
         "operationId": "change",
         "parameters": [
           {
@@ -3366,49 +3366,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Mute"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {},
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/connections/{id}/writers": {
-      "put": {
-        "tags": [
-          "connections"
-        ],
-        "summary": "Choose whose words a bot may bring here.",
-        "description": "It counts at once. Show the user first what this bot may do, because these people can then do it too.",
-        "operationId": "choose_writers",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ConnectionId"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Writers"
               }
             }
           },
@@ -4080,271 +4037,6 @@
               }
             }
           },
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/links": {
-      "get": {
-        "tags": [
-          "links"
-        ],
-        "summary": "List the systems that the user has linked.",
-        "operationId": "list",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Snapshot_Vec_LinkedSystem"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "links"
-        ],
-        "summary": "Link a system, after the user has agreed to both directions.",
-        "description": "The chosen bots get keys for this hub, and the hub can write to them.",
-        "operationId": "add",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewSystemLink"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Created_LinkId"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/links/sign-in": {
-      "post": {
-        "tags": [
-          "links"
-        ],
-        "summary": "Start to sign in to another system, to link it.",
-        "operationId": "start_sign_in",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewLinkSignIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LinkSignIn"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/links/sign-in/finish": {
-      "post": {
-        "tags": [
-          "links"
-        ],
-        "summary": "Finish signing in. Nothing is linked yet: show the user the answer, and then use `POST /v1/links`.",
-        "operationId": "finish_sign_in",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LinkSignedIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LinkProposal"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/links/{id}": {
-      "delete": {
-        "tags": [
-          "links"
-        ],
-        "summary": "End a link. The keys of its bots stop working at once, and the other system is told.",
-        "description": "Work that the bots started goes on, and what they wrote stays.",
-        "operationId": "end",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/LinkId"
-            }
-          }
-        ],
-        "responses": {
-          "204": {},
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/links/{id}/bots": {
-      "get": {
-        "tags": [
-          "links"
-        ],
-        "summary": "List the bots that a linked system offers and that don't work here yet.",
-        "operationId": "offers",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/LinkId"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OfferedBot"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "An error, with a code that doesn't change",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "links"
-        ],
-        "summary": "Let more bots of a linked system in. To take one out, remove its connection.",
-        "operationId": "let_in",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/LinkId"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MoreBots"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -11951,7 +11643,7 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/BotAuthor",
-                "description": "An agent of another system. Always show that it is a bot, and its `system`."
+                "description": "An agent of another system. Always show that it is a bot."
               },
               {
                 "type": "object",
@@ -11968,35 +11660,7 @@
                 }
               }
             ],
-            "description": "An agent of another system. Always show that it is a bot, and its `system`."
-          },
-          {
-            "type": "object",
-            "description": "A person without an account here, who writes through a bot. Show this as \"Kim, through Helper\".",
-            "required": [
-              "id",
-              "name",
-              "through",
-              "kind"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "Their ID in the system of the bot, because names can be the same."
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "guest"
-                ]
-              },
-              "name": {
-                "type": "string"
-              },
-              "through": {
-                "$ref": "#/components/schemas/BotAuthor"
-              }
-            }
+            "description": "An agent of another system. Always show that it is a bot."
           }
         ],
         "description": "Only `user` has the user's own words."
@@ -12026,45 +11690,9 @@
           }
         }
       },
-      "Bot": {
-        "type": "object",
-        "description": "What an outside agent has that came with a link.",
-        "required": [
-          "link",
-          "system",
-          "description",
-          "writers"
-        ],
-        "properties": {
-          "description": {
-            "type": "string"
-          },
-          "link": {
-            "$ref": "#/components/schemas/LinkId"
-          },
-          "picture": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/FileHash",
-                "description": "Load it from `/v1/files/{hash}`. The hub has fetched it once and keeps it."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "system": {
-            "type": "string",
-            "description": "The name of the system where it lives. Always show it with the bot."
-          },
-          "writers": {
-            "$ref": "#/components/schemas/Writers"
-          }
-        }
-      },
       "BotAnsweredEvent": {
         "type": "object",
-        "description": "The bot is done with it, or can't be reached.",
+        "description": "The bot is done with it.",
         "required": [
           "data",
           "type"
@@ -12072,7 +11700,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "The bot is done with it, or can't be reached.",
+            "description": "The bot is done with it.",
             "required": [
               "entry",
               "bot"
@@ -12119,41 +11747,12 @@
                 "type": "null"
               }
             ]
-          },
-          "system": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Where it lives. Missing if the user only gave it a key."
           }
         }
       },
-      "BotChoice": {
-        "type": "object",
-        "description": "What the user lets one bot do here.",
-        "required": [
-          "code",
-          "rights"
-        ],
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "rights": {
-            "$ref": "#/components/schemas/Rights",
-            "description": "The limit for everyone who writes through it."
-          },
-          "writers": {
-            "$ref": "#/components/schemas/Writers",
-            "description": "Whose words it may bring. Without a choice, only the user's."
-          }
-        },
-        "additionalProperties": false
-      },
       "BotTaggedEvent": {
         "type": "object",
-        "description": "The user or the worker tagged a bot, which gets this entry.",
+        "description": "The user or the worker tagged the bot that began this chat, and it gets this entry.",
         "required": [
           "data",
           "type"
@@ -12161,7 +11760,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "The user or the worker tagged a bot, which gets this entry.",
+            "description": "The user or the worker tagged the bot that began this chat, and it gets this entry.",
             "required": [
               "entry",
               "bot"
@@ -13331,7 +12930,7 @@
       },
       "ConnectionChangedEvent": {
         "type": "object",
-        "description": "What an outside agent may do has changed, or its name.",
+        "description": "What an outside agent may do has changed, or its name or picture.",
         "required": [
           "data",
           "type"
@@ -13339,7 +12938,7 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/OutsideAgent",
-            "description": "What an outside agent may do has changed, or its name."
+            "description": "What an outside agent may do has changed, or its name or picture."
           },
           "type": {
             "type": "string",
@@ -13351,7 +12950,7 @@
       },
       "ConnectionContent": {
         "type": "object",
-        "description": "Its name, and all of its rights.",
+        "description": "How it is shown, and all of its rights. Tell the user that whoever can use this agent in its own system can do here\nwhat these rights allow.",
         "required": [
           "name",
           "rights"
@@ -13359,6 +12958,17 @@
         "properties": {
           "name": {
             "type": "string"
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FileHash",
+                "description": "The hash of a PNG, JPEG, GIF or WebP of at most 1 MB that was uploaded with `/v1/uploads`. Without one, it has none."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rights": {
             "$ref": "#/components/schemas/Rights"
@@ -13695,19 +13305,6 @@
           "id": {
             "type": "string",
             "pattern": "^fch_[0-9a-f]{32}$"
-          }
-        }
-      },
-      "Created_LinkId": {
-        "type": "object",
-        "description": "The ID of what a command made.",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^lnk_[0-9a-f]{32}$"
           }
         }
       },
@@ -15550,15 +15147,6 @@
             "$ref": "#/components/schemas/ImportChangedEvent"
           },
           {
-            "$ref": "#/components/schemas/LinkAddedEvent"
-          },
-          {
-            "$ref": "#/components/schemas/LinkChangedEvent"
-          },
-          {
-            "$ref": "#/components/schemas/LinkRemovedEvent"
-          },
-          {
             "$ref": "#/components/schemas/MachineAccessChangedEvent"
           },
           {
@@ -15896,9 +15484,6 @@
             "grant.recorded": "#/components/schemas/GrantRecordedEvent",
             "grant.revoked": "#/components/schemas/GrantRevokedEvent",
             "import.changed": "#/components/schemas/ImportChangedEvent",
-            "link.added": "#/components/schemas/LinkAddedEvent",
-            "link.changed": "#/components/schemas/LinkChangedEvent",
-            "link.removed": "#/components/schemas/LinkRemovedEvent",
             "machine.access_changed": "#/components/schemas/MachineAccessChangedEvent",
             "machine.asleep": "#/components/schemas/MachineAsleepEvent",
             "machine.command_queued": "#/components/schemas/MachineCommandQueuedEvent",
@@ -16242,58 +15827,6 @@
           }
         }
       },
-      "LinkAddedEvent": {
-        "type": "object",
-        "description": "The user has linked another system.",
-        "required": [
-          "data",
-          "type"
-        ],
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/SystemLink",
-            "description": "The user has linked another system."
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "link.added"
-            ]
-          }
-        }
-      },
-      "LinkChangedEvent": {
-        "type": "object",
-        "description": "Bots were added or removed, or the other system now knows the newest state. Load `/v1/links` again.",
-        "required": [
-          "data",
-          "type"
-        ],
-        "properties": {
-          "data": {
-            "type": "object",
-            "description": "Bots were added or removed, or the other system now knows the newest state. Load `/v1/links` again.",
-            "required": [
-              "id"
-            ],
-            "properties": {
-              "id": {
-                "$ref": "#/components/schemas/LinkId"
-              }
-            }
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "link.changed"
-            ]
-          }
-        }
-      },
-      "LinkId": {
-        "type": "string",
-        "pattern": "^lnk_[0-9a-f]{32}$"
-      },
       "LinkKind": {
         "type": "string",
         "description": "Where it leads, so that apps can choose an icon.",
@@ -16303,130 +15836,6 @@
           "github",
           "other"
         ]
-      },
-      "LinkProposal": {
-        "type": "object",
-        "description": "What the user agrees to before anything is linked. Show both directions.",
-        "required": [
-          "id",
-          "system",
-          "url",
-          "person",
-          "bots",
-          "can_reach_hub"
-        ],
-        "properties": {
-          "bots": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OfferedBot"
-            },
-            "description": "What this hub sees there, and what it sends: for the first direction."
-          },
-          "can_reach_hub": {
-            "type": "boolean",
-            "description": "Whether bots could reach this hub now, for the other direction. What they may do here is what the user chooses\nfor each in `rights`."
-          },
-          "id": {
-            "type": "string",
-            "description": "For ten minutes."
-          },
-          "person": {
-            "$ref": "#/components/schemas/OutsidePerson",
-            "description": "As whom the user signed in there. Show it, so that nobody links the wrong account unnoticed."
-          },
-          "system": {
-            "type": "string",
-            "description": "The name of the other system."
-          },
-          "url": {
-            "type": "string"
-          }
-        }
-      },
-      "LinkRemovedEvent": {
-        "type": "object",
-        "description": "This system isn't linked any more, and its bots may not connect.",
-        "required": [
-          "data",
-          "type"
-        ],
-        "properties": {
-          "data": {
-            "type": "object",
-            "description": "This system isn't linked any more, and its bots may not connect."
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "link.removed"
-            ]
-          }
-        }
-      },
-      "LinkSignIn": {
-        "type": "object",
-        "required": [
-          "address"
-        ],
-        "properties": {
-          "address": {
-            "type": "string",
-            "description": "Open it in the user's browser."
-          }
-        }
-      },
-      "LinkSignedIn": {
-        "type": "object",
-        "required": [
-          "address"
-        ],
-        "properties": {
-          "address": {
-            "type": "string",
-            "description": "The whole address that the browser came back to."
-          }
-        }
-      },
-      "LinkState": {
-        "type": "string",
-        "enum": [
-          "connecting",
-          "connected",
-          "one_way"
-        ]
-      },
-      "LinkedSystem": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/SystemLink"
-          },
-          {
-            "type": "object",
-            "required": [
-              "url",
-              "bots",
-              "state"
-            ],
-            "properties": {
-              "bots": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/ConnectionId"
-                },
-                "description": "The bots that may work here. `/v1/connections` says more about each."
-              },
-              "state": {
-                "$ref": "#/components/schemas/LinkState"
-              },
-              "url": {
-                "type": "string",
-                "description": "Its address, as the user entered it."
-              }
-            }
-          }
-        ],
-        "description": "Another system that the user has signed in to, and its bots."
       },
       "ListedProcess": {
         "allOf": [
@@ -17275,21 +16684,6 @@
             "default": false
           }
         }
-      },
-      "MoreBots": {
-        "type": "object",
-        "required": [
-          "bots"
-        ],
-        "properties": {
-          "bots": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BotChoice"
-            }
-          }
-        },
-        "additionalProperties": false
       },
       "MouseButton": {
         "type": "string",
@@ -18362,23 +17756,6 @@
           }
         }
       },
-      "NewLinkSignIn": {
-        "type": "object",
-        "required": [
-          "url",
-          "redirect_uri"
-        ],
-        "properties": {
-          "redirect_uri": {
-            "type": "string",
-            "description": "`http://127.0.0.1:{port}/links`, where the app listens on the computer of the user."
-          },
-          "url": {
-            "type": "string",
-            "description": "Such as `agents.example.com`."
-          }
-        }
-      },
       "NewMerge": {
         "type": "object",
         "required": [
@@ -18430,7 +17807,7 @@
             "items": {
               "$ref": "#/components/schemas/Tag"
             },
-            "description": "Who it is for. Without tags, it is for the worker, and with tags only for those. A bot can be tagged if it is\nlinked and not muted, and gets this message but nothing else of the chat."
+            "description": "Who it is for, by default the worker. A bot can be tagged in a chat that it began, if it isn't muted. It gets\nthis message but nothing else of the chat."
           },
           "text": {
             "type": "string",
@@ -18686,26 +18063,6 @@
             "type": "string"
           }
         }
-      },
-      "NewSystemLink": {
-        "type": "object",
-        "required": [
-          "proposal",
-          "bots"
-        ],
-        "properties": {
-          "bots": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BotChoice"
-            }
-          },
-          "proposal": {
-            "type": "string",
-            "description": "The `id` of what the user saw."
-          }
-        },
-        "additionalProperties": false
       },
       "NewTask": {
         "type": "object",
@@ -19156,35 +18513,6 @@
           }
         }
       },
-      "OfferedBot": {
-        "type": "object",
-        "description": "A bot that the user could let in.",
-        "required": [
-          "code",
-          "name",
-          "description",
-          "people"
-        ],
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "Its ID in the other system."
-          },
-          "description": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "people": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OutsidePerson"
-            },
-            "description": "Who else can use it there. Each can be chosen for `writers`."
-          }
-        }
-      },
       "OfferedCommand": {
         "type": "object",
         "description": "A command or skill of the harness. A message that is `/`, its name and any other text runs it.",
@@ -19396,7 +18724,7 @@
       },
       "OutsideAgent": {
         "type": "object",
-        "description": "An agent system outside Huxflux that has a key of its own.",
+        "description": "An agent of another system, which has a key of its own. Everything that comes with this key counts as its words,\nwhoever uses it there.",
         "required": [
           "id",
           "name",
@@ -19406,17 +18734,6 @@
           "created_at_ms"
         ],
         "properties": {
-          "bot": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Bot",
-                "description": "What it has if it came with a link. Missing if the user gave it a key themselves."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "created_at_ms": {
             "type": "integer",
             "format": "int64"
@@ -19437,6 +18754,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "picture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FileHash",
+                "description": "Load it from `/v1/files/{hash}`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rights": {
             "$ref": "#/components/schemas/Rights"
@@ -19461,23 +18789,6 @@
             "format": "int64"
           },
           "serial": {
-            "type": "string"
-          }
-        }
-      },
-      "OutsidePerson": {
-        "type": "object",
-        "description": "Someone in another system, as that system names them. They have no account here.",
-        "required": [
-          "id",
-          "name"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Names can be the same, and this can't."
-          },
-          "name": {
             "type": "string"
           }
         }
@@ -27156,57 +26467,6 @@
           }
         }
       },
-      "Snapshot_Vec_LinkedSystem": {
-        "type": "object",
-        "description": "Follow the events after `seq` to keep `data` up to date.",
-        "required": [
-          "seq",
-          "data"
-        ],
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/SystemLink"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "url",
-                    "bots",
-                    "state"
-                  ],
-                  "properties": {
-                    "bots": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ConnectionId"
-                      },
-                      "description": "The bots that may work here. `/v1/connections` says more about each."
-                    },
-                    "state": {
-                      "$ref": "#/components/schemas/LinkState"
-                    },
-                    "url": {
-                      "type": "string",
-                      "description": "Its address, as the user entered it."
-                    }
-                  }
-                }
-              ],
-              "description": "Another system that the user has signed in to, and its bots."
-            }
-          },
-          "seq": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The number of the newest event that `data` includes.",
-            "minimum": 0
-          }
-        }
-      },
       "Snapshot_Vec_Machine": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -27656,7 +26916,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "An agent system outside Huxflux that has a key of its own.",
+              "description": "An agent of another system, which has a key of its own. Everything that comes with this key counts as its words,\nwhoever uses it there.",
               "required": [
                 "id",
                 "name",
@@ -27666,17 +26926,6 @@
                 "created_at_ms"
               ],
               "properties": {
-                "bot": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/Bot",
-                      "description": "What it has if it came with a link. Missing if the user gave it a key themselves."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
                 "created_at_ms": {
                   "type": "integer",
                   "format": "int64"
@@ -27697,6 +26946,17 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "picture": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FileHash",
+                      "description": "Load it from `/v1/files/{hash}`."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "rights": {
                   "$ref": "#/components/schemas/Rights"
@@ -29162,33 +28422,6 @@
             "propertyNames": {
               "type": "string"
             }
-          }
-        }
-      },
-      "SystemLink": {
-        "type": "object",
-        "description": "Another system that the user has signed in to.",
-        "required": [
-          "id",
-          "system",
-          "person",
-          "created_at_ms"
-        ],
-        "properties": {
-          "created_at_ms": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "id": {
-            "$ref": "#/components/schemas/LinkId"
-          },
-          "person": {
-            "$ref": "#/components/schemas/OutsidePerson",
-            "description": "Who the user is there."
-          },
-          "system": {
-            "type": "string",
-            "description": "Its name."
           }
         }
       },
@@ -31336,69 +30569,6 @@
           "removing",
           "removed"
         ]
-      },
-      "Writers": {
-        "oneOf": [
-          {
-            "type": "object",
-            "description": "Only the user.",
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "me"
-                ]
-              }
-            }
-          },
-          {
-            "type": "object",
-            "description": "These as well.",
-            "required": [
-              "people",
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "people"
-                ]
-              },
-              "people": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/OutsidePerson"
-                }
-              }
-            }
-          },
-          {
-            "type": "object",
-            "description": "Everyone whom its own system lets use it, also people added later. They can have workers run code on the user's\nmachines, use up the user's subscription and read what workers answer. Tell the user before they choose this.",
-            "required": [
-              "kind"
-            ],
-            "properties": {
-              "except": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/OutsidePerson"
-                }
-              },
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "everyone"
-                ]
-              }
-            }
-          }
-        ],
-        "description": "Whose words a bot may bring here. Everyone but the user stays a guest: they can't approve anything, change settings\nor invite others."
       }
     },
     "securitySchemes": {

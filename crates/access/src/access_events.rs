@@ -5,8 +5,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::{
-    access_artifact_keys_model::ArtifactKey, access_bots_model::Link, access_connections_model::OutsideAgent,
-    access_model::Client,
+    access_artifact_keys_model::ArtifactKey, access_connections_model::OutsideAgent, access_model::Client,
 };
 
 /// What happened with apps, outside agents and keys.
@@ -22,18 +21,12 @@ pub enum AccessEvent {
     /// An outside agent may connect.
     #[serde(rename = "connection.added")]
     ConnectionAdded(OutsideAgent),
-    /// What an outside agent may do has changed, or its name.
+    /// What an outside agent may do has changed, or its name or picture.
     #[serde(rename = "connection.changed")]
     ConnectionChanged(OutsideAgent),
     /// An outside agent may not connect any more.
     #[serde(rename = "connection.removed")]
     ConnectionRemoved {},
-    /// The user has linked another system.
-    #[serde(rename = "link.added")]
-    LinkAdded(Link),
-    /// This system isn't linked any more, and its bots may not connect.
-    #[serde(rename = "link.removed")]
-    LinkRemoved {},
     /// There is a new key for artifacts.
     #[serde(rename = "artifact_key.added")]
     ArtifactKeyAdded(ArtifactKey),

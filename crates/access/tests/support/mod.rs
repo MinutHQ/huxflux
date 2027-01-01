@@ -1,11 +1,8 @@
 use std::{collections::BTreeSet, time::Duration};
 
-use huxflux_access::{
-    Device, KeyContent, KeyReach, MIGRATIONS, NewBot, Person, Rights, Writers, add_bot, add_link,
-    create_pairing_code,
-};
+use huxflux_access::{Device, KeyContent, KeyReach, MIGRATIONS, Rights, add_connection, create_pairing_code};
 use huxflux_commonartifacts::Rights as Allowed;
-use huxflux_kernel::{AgentId, ConnectionId, LinkId, RepositoryId, Result, Supervisor};
+use huxflux_kernel::{AgentId, ConnectionId, RepositoryId, Result, Supervisor};
 use huxflux_policy::{Caller, Subject};
 use huxflux_profiles::Access;
 use huxflux_store::{Store, Tx};
@@ -58,21 +55,6 @@ pub(crate) fn everything() -> KeyContent {
     KeyContent { name: "Planner".into(), reach: KeyReach::Everything, can: Allowed::all() }
 }
 
-pub(crate) fn person(id: &str) -> Person {
-    Person { id: id.into(), name: format!("Name of {id}") }
-}
-
-pub(crate) fn a_bot(code: &str, writers: Writers) -> NewBot {
-    let (name, description) = ("Helper".into(), "Looks after mail".into());
-    NewBot { code: code.into(), name, description, picture: None, writers }
-}
-
-/// A link of the user "me" with one bot, and the bot's key.
-pub(crate) async fn linked(hub: &Hub, writers: Writers) -> (LinkId, ConnectionId, String) {
-    let made = hub.write(move |tx| {
-        let link = add_link(tx, Caller::User, "Northwind", person("me"))?;
-        let (bot, key) = add_bot(tx, Caller::User, link, a_bot("one", writers), some_rights())?;
-        Ok((link, bot, key))
-    });
-    made.await.unwrap()
+pub(crate) async fn connected(hub: &Hub) -> (ConnectionId, String) {
+    hub.write(|tx| add_connection(tx, Caller::User, "planner", None, some_rights())).await.unwrap()
 }

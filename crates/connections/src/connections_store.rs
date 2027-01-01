@@ -147,6 +147,18 @@ pub(crate) fn newest_for(
     Ok(connection.prepare_cached(sql)?.query_row(ids, |row| id(row, "id")).optional()?)
 }
 
+/// The newest one that hasn't ended.
+pub(crate) fn newest_open(
+    connection: &Connection,
+    owner: ConnectionId,
+    agent: AgentId,
+) -> Result<Option<OutsideRequestId>> {
+    let sql = "SELECT id FROM connections_requests WHERE connection = ?1 AND agent = ?2
+               AND state IN ('working', 'input_required') ORDER BY id DESC LIMIT 1";
+    let ids = [owner.to_string(), agent.to_string()];
+    Ok(connection.prepare_cached(sql)?.query_row(ids, |row| id(row, "id")).optional()?)
+}
+
 /// What this agent was asked for, the newest first.
 pub(crate) fn newest_of(
     connection: &Connection,

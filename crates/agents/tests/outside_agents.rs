@@ -38,11 +38,11 @@ fn rights(machine: MachineId) -> Rights {
 }
 
 async fn connect(hub: &Hub, rights: Rights) -> ConnectionId {
-    hub.write(move |tx| add_connection(tx, Caller::User, "planner", rights)).await.unwrap().0
+    hub.write(move |tx| add_connection(tx, Caller::User, "planner", None, rights)).await.unwrap().0
 }
 
 async fn change(hub: &Hub, id: ConnectionId, rights: Rights) {
-    hub.write(move |tx| change_connection(tx, Caller::User, id, "planner", rights)).await.unwrap();
+    hub.write(move |tx| change_connection(tx, Caller::User, id, "planner", None, rights)).await.unwrap();
 }
 
 async fn start_worker(hub: &Hub, caller: Caller, new: NewAgent) -> Result<AgentId, &'static str> {

@@ -8,12 +8,11 @@ Work that agent systems outside Huxflux ask for, over standard protocols. Such a
 
 | Item | What it does |
 |---|---|
-| `routes` | `/mcp` and `/a2a`, which accept only keys of connections, and the public agent card. `DELETE /a2a/link` ends the [link](../links) of a bot. |
+| `routes` | `/mcp` and `/a2a`, which accept only keys of connections, and the public agent card |
 | `ask`, `add_words`, `answer`, `reply`, `stop_request` | What an outside agent can do. `reply` answers or adds, whichever fits. |
 | `add_callback`, `remove_callback` | An address that hears when a request changes, for A2A |
 | `subscribe`, `unsubscribe` | An address that gets events, for MCP |
 | `CallbacksService`, `Outbound`, `Names` | Makes these calls, and the only way from the hub to such an address |
-| `Voice` | Whose words an outside agent brings, and who they are for |
 | `progress` | How a request stands |
 | `refresh`, `ConnectionsService` | Notices what changed, tells who asked, and stops the work of removed connections |
 
@@ -26,7 +25,7 @@ A request is one thing that an outside agent asked for. Each protocol shows the 
 | Kind | What happens |
 |---|---|
 | `worker` | A new worker does it. Its last words are the result. |
-| `message` | More for an agent that worked on an earlier request |
+| `message` | More for an agent that worked on an earlier request, or something that was written to the outside agent in that chat |
 | `task` | A new worker does it. It is done once the user or their checks accept the work. |
 | `project` | A leader splits a larger goal among workers. Needs a right of its own. |
 
@@ -39,9 +38,8 @@ A request is one thing that an outside agent asked for. Each protocol shows the 
 - **What the user is asked stays with the user.** The outside agent is told only that the work waits for the user. If the user allowed it, it can answer for one time, never for always.
 - **An unclear choice is refused.** If it may use several repositories, machines or harnesses, it has to name one.
 - **Repeating is safe with a key.** The same key with other content is refused.
-- **A linked bot says whose words it brings,** in the [extension](../links/SPEC.md#2-messages) of A2A. It is checked in the transaction that acts, for every way to write. MCP can't say it, so such a bot can't write there.
-- **A guest never answers for the user,** even through a bot that may, and starts no tasks or projects, because these don't keep who asked for them.
-- **What an outside agent writes is never the user's word.** Agents are told so, and it can't be the reason for a permission.
+- **What an outside agent writes is never the user's word.** It is shown under the name and picture of its connection, as a bot. Agents are told so, and it can't be the reason for a permission.
+- **What is written to the outside agent in a chat is a question** of its newest open request there, which then ends only after the answer. Without an open one, there is a new request in the same chat. So it is heard like any other question, and nothing in the protocols is our own.
 - **Limits:** 100,000 letters in a text, 1 MB in a message, 50 open requests, 16 answers at once that wait or stream, 50 streams of events or tasks with 100 tasks in each, 50 webhooks, and five agents that pass something on.
 
 ## MCP

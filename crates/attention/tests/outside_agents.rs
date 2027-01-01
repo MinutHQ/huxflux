@@ -22,7 +22,7 @@ async fn the_work_of_an_outside_agent_says_whose_it_is() {
         answers_permissions: false,
         callbacks: BTreeSet::new(),
     };
-    let (id, _) = world.run(move |tx| add_connection(tx, User, "planner", rights)).await;
+    let (id, _) = world.run(move |tx| add_connection(tx, User, "planner", None, rights)).await;
     let machine = world.machine;
     let new = NewAgent {
         name: Some("helper".into()),

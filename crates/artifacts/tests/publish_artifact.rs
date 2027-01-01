@@ -236,7 +236,8 @@ async fn an_outside_agent_sees_only_what_was_made_for_it() {
         answers_permissions: false,
         callbacks: BTreeSet::new(),
     };
-    let me = Caller::Outside(run(&hub, move |tx| add_connection(tx, User, "x", rights)).await.unwrap().0);
+    let me =
+        Caller::Outside(run(&hub, move |tx| add_connection(tx, User, "x", None, rights)).await.unwrap().0);
     let new = NewAgent {
         name: Some("helper".into()),
         message: None,

@@ -6,12 +6,10 @@ pub(crate) mod stream;
 use std::{collections::BTreeSet, sync::atomic::AtomicU32};
 
 pub(crate) use Caller::User;
-use huxflux_access::{
-    NewBot, Person, Rights, Writers, add_bot, add_connection, add_link, change_connection, remove_connection,
-};
+use huxflux_access::{Rights, add_connection, change_connection, remove_connection};
 use huxflux_agents::{AgentsListener, NamedBy, Naming, set_naming};
 use huxflux_connections::{
-    CallbacksService, ConnectionsService, Kind, NewRequest, Outbound, Progress, State, Voice, ask, progress,
+    CallbacksService, ConnectionsService, Kind, NewRequest, Outbound, Progress, State, ask, progress,
     refresh, routes,
 };
 use huxflux_kernel::{ConnectionId, MachineId, OutsideRequestId, RequestId, Result, Service, TurnId};
@@ -106,7 +104,7 @@ impl World {
 
     pub(crate) async fn allow(&self, rights: Rights) {
         let me = self.me;
-        self.run(move |tx| change_connection(tx, User, me, "planner", rights)).await.unwrap();
+        self.run(move |tx| change_connection(tx, User, me, "planner", None, rights)).await.unwrap();
     }
 
     pub(crate) async fn take_back(&self) {
@@ -243,27 +241,7 @@ pub(crate) async fn connect(hub: &Hub, rights: Rights) -> (ConnectionId, String)
     static NUMBER: AtomicU32 = AtomicU32::new(1);
     let number = NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let name = format!("planner {number}");
-    hub.write(move |tx| add_connection(tx, User, &name, rights)).await.unwrap()
-}
-
-/// A bot of another system that the user robin has linked.
-pub(crate) async fn linked(hub: &Hub, rights: Rights, writers: Writers) -> (ConnectionId, String) {
-    let bot = NewBot {
-        code: "helper".into(),
-        name: "Helper".into(),
-        description: String::new(),
-        picture: None,
-        writers,
-    };
-    let made = hub.write(move |tx| {
-        let link = add_link(tx, User, "Northwind", person("robin"))?;
-        add_bot(tx, User, link, bot, rights)
-    });
-    made.await.unwrap()
-}
-
-pub(crate) fn person(id: &str) -> Person {
-    Person { id: id.into(), name: format!("Name of {id}") }
+    hub.write(move |tx| add_connection(tx, User, &name, None, rights)).await.unwrap()
 }
 
 pub(crate) fn form(text: &str) -> Value {
@@ -316,5 +294,4 @@ pub(crate) const PROJECT: NewRequest = NewRequest {
     workers: Some(2),
     tokens: Some(50),
     hops: 0,
-    voice: Voice { from: None, tags: Vec::new() },
 };

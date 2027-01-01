@@ -1,6 +1,6 @@
 [package]
 name = "huxflux-push"
-description = "Ways to reach the user's devices: Web Push and webhooks"
+description = "Ways to reach the user's devices: Web Push, webhooks and email"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -22,12 +22,14 @@ base64.workspace = true
 huxflux-kernel.workspace = true
 huxflux-notifications.workspace = true
 jiff.workspace = true
+lettre.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tokio = { workspace = true, features = ["time"] }
 url.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
 huxflux-testkit.workspace = true
-tokio = { workspace = true, features = ["net"] }
+tokio = { workspace = true, features = ["io-util", "net", "time"] }

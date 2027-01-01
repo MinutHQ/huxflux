@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use huxflux_agents::{Agent, TurnState, agents, is_active, last_turns};
 use huxflux_attention::needs;
+use huxflux_crashes::{Series, worth_telling};
 use huxflux_kernel::{AgentId, Result};
 use huxflux_tasks::{CheckState, Filter, Task, TaskState, tasks};
 use huxflux_workspaces::shown_workspaces;
@@ -10,6 +11,7 @@ use rusqlite::Connection;
 use crate::{
     notifications_model::Overview,
     notifications_notice::{News, Notice, Topic},
+    notifications_quiet::shown_time,
     notifications_store,
     notifications_way::Ways,
 };
@@ -35,13 +37,15 @@ pub(crate) struct Current {
 }
 
 /// Worked out from what is saved, so nothing is missed while the hub is off.
-pub(crate) fn current(connection: &Connection) -> Result<Vec<Current>> {
+pub(crate) fn current(connection: &Connection, now_ms: i64) -> Result<Vec<Current>> {
     let tasks = tasks(connection, &Filter::default())?;
     let mut notices: Vec<Notice> = needs(connection)?.into_iter().map(Notice::from).collect();
     let agents: BTreeMap<AgentId, Agent> =
         agents(connection)?.into_iter().map(|agent| (agent.id, agent)).collect();
     notices.extend(finished(connection, &tasks, &agents)?);
     notices.extend(tasks.into_iter().filter_map(failed_check));
+    let zone = notifications_store::quiet_hours(connection)?.map(|hours| hours.zone);
+    notices.extend(worth_telling(connection, now_ms)?.iter().map(|series| crashed(series, zone.as_deref())));
     let shown = shown_workspaces(connection)?;
     let current = notices.into_iter().map(|notice| {
         let agent = notice.agent.and_then(|id| agents.get(&id));
@@ -90,6 +94,19 @@ fn finished(
         });
     }
     Ok(notices)
+}
+
+fn crashed(series: &Series, zone: Option<&str>) -> Notice {
+    let (computer, at) = (&series.computer, shown_time(series.last_ms, zone));
+    let (title, text) = if series.is_hub() {
+        // Not when it was last, which would change a message that the user has seen.
+        let at = shown_time(series.first_ms, zone);
+        ("Huxflux crashed and is running again", format!("On {computer}, {at}. The report is in the app."))
+    } else {
+        let text = format!("On {computer}, last {at}. The reports are in the app.");
+        ("Huxflux crashes again and again", text)
+    };
+    Notice::crashed(format!("crash:{}", series.id), title.into(), text)
 }
 
 fn failed_check(task: Task) -> Option<Notice> {

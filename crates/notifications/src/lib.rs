@@ -8,6 +8,7 @@ mod commands {
     pub(crate) mod set_quiet_hours;
     pub(crate) mod test_device;
 }
+mod notifications_alarm;
 mod notifications_courier;
 mod notifications_http;
 mod notifications_model;
@@ -22,6 +23,7 @@ pub use commands::{
     add_device::add_device, choose::choose, remove_device::remove_device, set_quiet_hours::set_quiet_hours,
     test_device::test_device,
 };
+pub use notifications_alarm::{Alarm, alarm};
 pub use notifications_courier::{Courier, NotificationsService, Step};
 pub use notifications_events::NotificationEvent;
 pub use notifications_http::routes;
@@ -46,3 +48,6 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
 
 /// Deletes what can't be read anymore, for when the key of what is encrypted is lost.
 pub const FORGET_SECRETS: &str = include_str!("../migrations/forget_secrets.sql");
+
+/// Every saved secret, one in each row. Texts in JSON count by themselves. For taking them out of a report.
+pub const SAVED_SECRETS: &str = include_str!("../migrations/saved_secrets.sql");

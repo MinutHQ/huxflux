@@ -8,7 +8,7 @@ use anyhow::Context;
 use huxflux_chrome::Chrome;
 use huxflux_kernel::{CommandId, Error, ErrorKind, Result, WorkspaceId};
 use huxflux_protocol::{
-    ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, FORGET_CREDENTIAL, Failure, FetchFile,
+    ANSWER, ASK, Attachment, FETCH_FILE, FOLLOW_CHANGES, FORGET_CRASH, FORGET_CREDENTIAL, Failure, FetchFile,
     ForgetCredential, GiveAnswer, HARNESSES, KnownAccess, KnownHarness, KnownHarnesses, MACHINE_ACCESS,
     MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES,
     RUN_SETUP, RemoveWorkspace, RestoreFiles, RunnerCommand, SEND_INPUT, SET_HARNESSES, START_TURN,
@@ -248,9 +248,13 @@ impl Runner {
                 self.tools.reply(id, done).await?;
             }
             FORGET_CREDENTIAL => {
-                let ForgetCredential { id: credential } = content(&kind, data)?;
-                self.tools.setup.switches.turn_off(credential);
+                let forget: ForgetCredential = content(&kind, data)?;
+                self.tools.setup.switches.turn_off(forget.id);
                 self.tools.reply(id, Ok(())).await?;
+            }
+            FORGET_CRASH => {
+                let done = self.tools.forget_crash(content(&kind, data)?).await;
+                self.tools.reply(id, done).await?;
             }
             START_TURN => self.agents.start(id, content(&kind, data)?)?,
             SEND_INPUT => {
@@ -266,10 +270,7 @@ impl Runner {
                 self.agents.stop(turn)?;
                 self.tools.reply(id, Ok(())).await?;
             }
-            _ => {
-                let text = format!("This runner is too old for \"{kind}\". Update it.");
-                return Err(Error::invalid("unknown_command", text));
-            }
+            _ => return Err(too_old(&kind)),
         }
         Ok(())
     }
@@ -326,6 +327,10 @@ impl Runner {
             }
         });
     }
+}
+
+fn too_old(kind: &str) -> Error {
+    Error::invalid("unknown_command", format!("This runner is too old for \"{kind}\". Update it."))
 }
 
 fn content<T: DeserializeOwned>(kind: &str, data: Value) -> Result<T> {

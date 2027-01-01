@@ -13,6 +13,7 @@ Decides what the user's devices are told, and when. How a message gets there is 
 | `set_quiet_hours` | When nothing is sent |
 | `overview` | What the user has set up |
 | `Way`, `Ways` | The standard for a way to send, and those that the hub has. Plugins can add more while it runs. |
+| `alarm`, `Alarm` | What is needed to tell the user without a hub that it can't start |
 | `NotificationsService` | Notices what is new and sends it. `Courier` does it one step at a time, for tests |
 | `routes` | Everything under `/v1/notifications` |
 
@@ -27,6 +28,8 @@ Decides what the user's devices are told, and when. How a message gets there is 
 - **Once everything in a notification is answered, it is taken back** from every device, wherever the answer came from. Some browsers don't allow messages that show nothing. An app says so with `can_take_back`.
 - **Reading a chat takes its notifications back,** on every device: finished work, failures, usage limits, questions, requests for permission, and messages of bots to the user. If it is read before anything was sent, nothing is. What still waits for an answer stays in "Needs you". Tasks, projects and pull requests aren't part of a chat, so theirs stay.
 - **A failure that the user dismissed** is taken back like something that was answered.
+- **After a crash, one message says that Huxflux is running again.** More crashes within an hour are the same message. It has only what happened, on which computer and when: no log, no path, and no name of a project or chat. It is taken back when its reports are deleted.
+- **When the hub can't start, the main program tells the user itself,** with the `Alarm` that the hub prepared. It goes to everyone who wants to hear about crashes, and not in quiet hours.
 - **Quiet hours postpone.** At their end, what still waits is one notification. Taking back makes no sound and is never postponed.
 - **A message that fails is sent again** with the same ID, eight times at most and with longer and longer waits.
 - **After a crash, a message that was on its way counts as sent.** It may be lost, but never arrives twice. What it is about is still in "Needs you".
@@ -35,7 +38,7 @@ Decides what the user's devices are told, and when. How a message gets there is 
 
 ## Add a way to send
 
-Implement `Way` in a crate that only the hub knows, and pass it to `Hub::with_ways`. `crates/push` has two examples.
+Implement `Way` in a crate that only the hub knows, and pass it to `Hub::with_ways`. `crates/push` has three examples.
 
 ## What an app must do
 

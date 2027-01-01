@@ -117,6 +117,8 @@ ids! {
     /// A change to a task, which can be undone.
     ChangeId = "chg";
     MergeId = "mrg";
+    /// What is known about a part of Huxflux that ended unexpectedly.
+    CrashId = "crs";
     TerminalId = "trm";
     /// An instruction from the hub to a runner.
     CommandId = "cmd";

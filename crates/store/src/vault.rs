@@ -89,7 +89,7 @@ impl Vault {
         Ok(vault)
     }
 
-    fn new(key: &[u8; 32]) -> anyhow::Result<Self> {
+    pub(crate) fn new(key: &[u8; 32]) -> anyhow::Result<Self> {
         let derive = |purpose: &[u8]| sign(&Key::new(HMAC_SHA256, key), purpose);
         let seals = UnboundKey::new(&AES_256_GCM, derive(b"seals").as_ref()).context("make a key")?;
         Ok(Self { seals: LessSafeKey::new(seals), marks: Key::new(HMAC_SHA256, derive(b"marks").as_ref()) })
@@ -119,7 +119,7 @@ impl Vault {
     }
 
     /// `place` keeps it from being moved to another row.
-    fn seal(&self, text: &str, place: &str) -> std::io::Result<String> {
+    pub(crate) fn seal(&self, text: &str, place: &str) -> std::io::Result<String> {
         let nonce: [u8; NONCE_LEN] = random().map_err(|_| failed("random numbers are missing"))?;
         let mut sealed = text.as_bytes().to_vec();
         self.seals
@@ -128,7 +128,7 @@ impl Vault {
         Ok(BASE64_STANDARD.encode([nonce.as_slice(), &sealed].concat()))
     }
 
-    fn unseal(&self, text: &str, place: &str) -> std::io::Result<String> {
+    pub(crate) fn unseal(&self, text: &str, place: &str) -> std::io::Result<String> {
         let wrong = || failed("it was not saved here with this key");
         let bytes = BASE64_STANDARD.decode(text).map_err(|_| wrong())?;
         let (nonce, sealed) = bytes.split_at_checked(NONCE_LEN).ok_or_else(wrong)?;
@@ -149,7 +149,7 @@ fn failed(why: &str) -> std::io::Error {
     std::io::Error::other(format!("a saved secret can't be used: {why}"))
 }
 
-fn read(file: &Path) -> anyhow::Result<Option<[u8; 32]>> {
+pub(crate) fn read(file: &Path) -> anyhow::Result<Option<[u8; 32]>> {
     let text = match fs::read_to_string(file) {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         read => read.with_context(|| format!("read {}", file.display()))?,
@@ -161,14 +161,19 @@ fn read(file: &Path) -> anyhow::Result<Option<[u8; 32]>> {
     Ok(Some(key))
 }
 
-/// Saved before anything is encrypted with it. Only this user can read it.
-fn make(file: &Path) -> anyhow::Result<[u8; 32]> {
-    let key: [u8; 32] = random().map_err(|error| anyhow::anyhow!("{error}"))?;
+/// A new one that only this user can read.
+pub(crate) fn private_file(file: &Path) -> std::io::Result<fs::File> {
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut saved = options.open(file).with_context(|| format!("write {}", file.display()))?;
+    options.open(file)
+}
+
+/// Saved before anything is encrypted with it. Only this user can read it.
+pub(crate) fn make(file: &Path) -> anyhow::Result<[u8; 32]> {
+    let key: [u8; 32] = random().map_err(|error| anyhow::anyhow!("{error}"))?;
+    let mut saved = private_file(file).with_context(|| format!("write {}", file.display()))?;
     saved.write_all(BASE64_STANDARD.encode(key).as_bytes())?;
     saved.sync_all()?;
     #[cfg(unix)]

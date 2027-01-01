@@ -129,6 +129,7 @@ impl Runner {
         self.buffer().acknowledge(sent).await?;
         self.buffer().add(Write::Running).await?;
         self.report_abilities().await?;
+        self.tools.report_crashes().await?;
 
         // Nobody can ask for them on another connection.
         let _streams = self.tools.streams.until_disconnected();

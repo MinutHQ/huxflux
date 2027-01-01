@@ -24,7 +24,7 @@ pub use error::{Error, ErrorKind, Result};
 pub use file_hash::{FileHash, FileHasher, ParseHashError};
 pub use ids::{
     AccountId, AgentId, ArtifactId, ArtifactKeyId, ChangeId, ClientId, CommandId, CommentId,
-    ConnectRequestId, ConnectionId, CredentialId, DeviceId, DocumentId, EntryId, FetchId, GrantId,
+    ConnectRequestId, ConnectionId, CrashId, CredentialId, DeviceId, DocumentId, EntryId, FetchId, GrantId,
     LocalhostId, MachineId, MergeId, NotificationId, OutsideRequestId, ParseIdError, PreviewId, ProfileId,
     ProjectId, PullId, RecordId, RepositoryId, RequestId, SandboxId, ServerId, SpoolId, TaskId, TerminalId,
     TurnId, VersionId, WorkspaceId,

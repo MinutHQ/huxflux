@@ -3725,6 +3725,107 @@
         }
       }
     },
+    "/v1/crashes": {
+      "get": {
+        "tags": [
+          "crashes"
+        ],
+        "summary": "List the parts of Huxflux that ended unexpectedly, on every machine, the newest first.",
+        "description": "Load it again after an event about `crash`.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_CrashSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/crashes/{id}": {
+      "get": {
+        "tags": [
+          "crashes"
+        ],
+        "summary": "Get a whole report, with the last lines of the log.",
+        "operationId": "open",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CrashId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Crash"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "crashes"
+        ],
+        "summary": "Delete a report, also on the machine where it was saved.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CrashId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/credentials": {
       "get": {
         "tags": [
@@ -4065,6 +4166,37 @@
         },
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/diagnostics": {
+      "get": {
+        "tags": [
+          "crashes"
+        ],
+        "summary": "Download one text file with what is known about problems: all reports, and the end of this computer's log.",
+        "description": "The hub sends it to nobody. Tell the user to read it before they give it to someone.",
+        "operationId": "diagnostics",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -14619,6 +14751,259 @@
           }
         }
       },
+      "Crash": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CrashReport"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "machine": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MachineId",
+                    "description": "Missing for the hub's own computer."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "CrashDeletedEvent": {
+        "type": "object",
+        "description": "The user deleted a report.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user deleted a report."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "crash.deleted"
+            ]
+          }
+        }
+      },
+      "CrashEnd": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "code": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Missing if it was ended from outside, or if nobody was there to see it."
+          },
+          "signal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "text": {
+            "type": "string",
+            "description": "The same for people, in English."
+          }
+        }
+      },
+      "CrashId": {
+        "type": "string",
+        "pattern": "^crs_[0-9a-f]{32}$"
+      },
+      "CrashPanic": {
+        "type": "object",
+        "description": "A mistake in the program that it noticed itself.",
+        "required": [
+          "message",
+          "place"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "place": {
+            "type": "string",
+            "description": "The file and line in the code of Huxflux."
+          }
+        }
+      },
+      "CrashReport": {
+        "type": "object",
+        "description": "Passwords, keys and the name of the home folder were removed before it was saved.",
+        "required": [
+          "id",
+          "part",
+          "computer",
+          "at_ms",
+          "version",
+          "system",
+          "ended",
+          "lately",
+          "log"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When it ended, or when that was noticed. Unix time in milliseconds."
+          },
+          "computer": {
+            "type": "string",
+            "description": "The name of the computer."
+          },
+          "ended": {
+            "$ref": "#/components/schemas/CrashEnd"
+          },
+          "id": {
+            "$ref": "#/components/schemas/CrashId"
+          },
+          "lately": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How often this part ended unexpectedly in the last 24 hours, with this time.",
+            "minimum": 0
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The last lines that it wrote to its log."
+          },
+          "panic": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CrashPanic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "part": {
+            "$ref": "#/components/schemas/CrashedPart"
+          },
+          "plugin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which one, if it was a plugin."
+          },
+          "system": {
+            "type": "string",
+            "description": "Such as `macOS 26.1, aarch64`."
+          },
+          "version": {
+            "type": "string",
+            "description": "Of Huxflux."
+          }
+        }
+      },
+      "CrashReportedEvent": {
+        "type": "object",
+        "description": "A part of Huxflux ended unexpectedly, and there is a report.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CrashSummary",
+            "description": "A part of Huxflux ended unexpectedly, and there is a report."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "crash.reported"
+            ]
+          }
+        }
+      },
+      "CrashSummary": {
+        "type": "object",
+        "description": "A report, without what it takes to find the mistake.",
+        "required": [
+          "id",
+          "part",
+          "computer",
+          "at_ms",
+          "version",
+          "ended",
+          "lately"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "computer": {
+            "type": "string",
+            "description": "The name of the computer."
+          },
+          "ended": {
+            "$ref": "#/components/schemas/CrashEnd"
+          },
+          "id": {
+            "$ref": "#/components/schemas/CrashId"
+          },
+          "lately": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How often this part ended unexpectedly in the 24 hours before, with this time.",
+            "minimum": 0
+          },
+          "machine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MachineId",
+                "description": "Missing for the hub's own computer."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "part": {
+            "$ref": "#/components/schemas/CrashedPart"
+          },
+          "plugin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which one, if it was a plugin."
+          },
+          "version": {
+            "type": "string",
+            "description": "Of Huxflux."
+          }
+        }
+      },
+      "CrashedPart": {
+        "type": "string",
+        "enum": [
+          "hub",
+          "runner",
+          "main",
+          "plugin"
+        ]
+      },
       "Created_AccountId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -16809,6 +17194,12 @@
             "$ref": "#/components/schemas/ConnectionToldEvent"
           },
           {
+            "$ref": "#/components/schemas/CrashDeletedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CrashReportedEvent"
+          },
+          {
             "$ref": "#/components/schemas/CredentialChangedEvent"
           },
           {
@@ -17182,6 +17573,8 @@
             "connection.removed": "#/components/schemas/ConnectionRemovedEvent",
             "connection.signed_out": "#/components/schemas/ConnectionSignedOutEvent",
             "connection.told": "#/components/schemas/ConnectionToldEvent",
+            "crash.deleted": "#/components/schemas/CrashDeletedEvent",
+            "crash.reported": "#/components/schemas/CrashReportedEvent",
             "credential.changed": "#/components/schemas/CredentialChangedEvent",
             "credential.created": "#/components/schemas/CredentialCreatedEvent",
             "credential.given": "#/components/schemas/CredentialGivenEvent",
@@ -20454,7 +20847,8 @@
         "description": "Something that happened and that the user doesn't have to do anything about.",
         "enum": [
           "finished",
-          "check_failed"
+          "check_failed",
+          "crashed"
         ]
       },
       "NotificationTopic": {
@@ -26924,6 +27318,45 @@
           }
         }
       },
+      "Snapshot_Crash": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CrashReport"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "machine": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/MachineId",
+                        "description": "Missing for the hub's own computer."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_DeciderOverview": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -28518,6 +28951,85 @@
                 "returns_to": {
                   "type": "string",
                   "description": "The host that gets the access, such as `agents.example.com`, or `localhost` for a program on the computer with\nthe browser."
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_CrashSummary": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A report, without what it takes to find the mistake.",
+              "required": [
+                "id",
+                "part",
+                "computer",
+                "at_ms",
+                "version",
+                "ended",
+                "lately"
+              ],
+              "properties": {
+                "at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "computer": {
+                  "type": "string",
+                  "description": "The name of the computer."
+                },
+                "ended": {
+                  "$ref": "#/components/schemas/CrashEnd"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/CrashId"
+                },
+                "lately": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "How often this part ended unexpectedly in the 24 hours before, with this time.",
+                  "minimum": 0
+                },
+                "machine": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/MachineId",
+                      "description": "Missing for the hub's own computer."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "part": {
+                  "$ref": "#/components/schemas/CrashedPart"
+                },
+                "plugin": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Which one, if it was a plugin."
+                },
+                "version": {
+                  "type": "string",
+                  "description": "Of Huxflux."
                 }
               }
             }

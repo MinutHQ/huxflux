@@ -6,7 +6,9 @@ use huxflux_access::Attempts;
 use huxflux_agents::{AgentsListener, UsageService, is_active};
 use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
+use huxflux_blackbox::Blackbox;
 use huxflux_connections::{CallbacksService, ConnectService, ConnectionsService, Outbound};
+use huxflux_crashes::{CrashesListener, CrashesService, Here};
 use huxflux_decisions::Deciders;
 use huxflux_editing::{Editing, EditingService};
 use huxflux_exchange::{Exchange, ExchangeService};
@@ -29,12 +31,17 @@ use huxflux_tunnel::Identity;
 use huxflux_usage::UsageListener;
 use huxflux_web::Web;
 use huxflux_workspaces::{Rescue, Viewers};
-use tokio::{net::TcpListener, sync::watch, time::sleep};
+use tokio::{
+    net::TcpListener,
+    sync::{Notify, watch},
+    time::sleep,
+};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use crate::{
     hub_api::{self, Parts},
+    hub_crashes::{self, AlarmService},
     hub_database, hub_home,
     hub_plugin_sandbox::{Given, Supplies},
     hub_plugins::Added,
@@ -69,6 +76,8 @@ pub struct Hub {
     parts: Parts,
     supplies: Supplies,
     reached_at: Option<Url>,
+    /// Another process saved a report about a crash.
+    crash_saved: Arc<Notify>,
     _lock: File,
 }
 
@@ -111,6 +120,7 @@ impl Hub {
             exchange: Exchange::new(web.clone(), files.clone()).map_err(failed)?,
             outbound: Outbound::new().map_err(failed)?,
             editing: Editing::new(store.clone(), files.clone()),
+            here: hub_crashes::here(&settings.home),
             copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
         };
         Ok(Self {
@@ -125,6 +135,7 @@ impl Hub {
             parts,
             supplies: Supplies::default(),
             reached_at: None,
+            crash_saved: Arc::default(),
             _lock: lock,
         })
     }
@@ -185,6 +196,14 @@ impl Hub {
         self
     }
 
+    /// Where reports about crashes on this computer are, and the log. `saved` says that there is another report.
+    #[must_use]
+    pub fn with_crashes(mut self, blackbox: Blackbox, log: Option<PathBuf>, saved: Arc<Notify>) -> Self {
+        self.parts.here = Here { blackbox, log, ..self.parts.here };
+        self.crash_saved = saved;
+        self
+    }
+
     pub async fn run(mut self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
         let ((ways, more_ways), (hosts, more_hosts)) = (watch::channel(vec![]), watch::channel(vec![]));
         self.parts.ways = self.parts.ways.with_added(more_ways);
@@ -200,6 +219,10 @@ impl Hub {
         let given = Given { plugins, supplies: self.supplies, mark, around: around.clone() };
         let (store, plugins) = (self.store.clone(), given.plugins.clone());
         let added = Added { store, plugins, ways, hosts, sandboxes, given };
+        let (store, here, plugins) =
+            (self.store.clone(), self.parts.here.clone(), self.parts.plugins.failures());
+        let crashes = CrashesService { store, here, saved: self.crash_saved, plugins };
+        let alarm = AlarmService { store: self.store.clone(), home: self.settings.home.clone() };
         let api = Api {
             web: self.web,
             home: self.settings.home,
@@ -241,7 +264,9 @@ impl Hub {
             .with(connect)
             .with(exchange)
             .with(editing)
+            .with(crashes)
             .with(notifications)
+            .with(alarm)
             .with(usage)
             .with(previews)
             .with(importer)
@@ -295,15 +320,9 @@ impl Service for Api {
         web.store.write(Viewers::start).await.map_err(|error| anyhow::anyhow!("{error}"))?;
         hub_home::allow_this_computer(&web.store, &home).await?;
         let heard = PullsListener { first: AgentsListener::new(files.clone()), hosts: parts.hosts.clone() };
+        let heard = CrashesListener { first: UsageListener(TasksListener(heard)), here: parts.here.clone() };
         let remote = parts.remote.clone();
-        let routes = hub_api::routes(
-            web.clone(),
-            Arc::new(UsageListener(TasksListener(heard))),
-            Timing::default(),
-            tools,
-            files,
-            parts,
-        );
+        let routes = hub_api::routes(web.clone(), Arc::new(heard), Timing::default(), tools, files, parts);
         web.tasks.spawn(huxflux_remote::serve(web.clone(), remote, routes.clone(), ADMITTED));
         let (ending, tasks) = (web.stop.clone(), web.tasks.clone());
         let stopping = stop.clone();

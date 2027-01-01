@@ -104,6 +104,11 @@ pub(crate) enum Command {
     },
     /// Delete the saved passwords and keys, for when `hub.key` is lost. Everything else stays.
     ForgetSecrets,
+    /// Save a file with what is known about problems on this computer. Nothing is sent to anyone.
+    Diagnose {
+        /// Where to save it [default: huxflux-diagnostics.txt here]
+        to: Option<PathBuf>,
+    },
     /// Print the description of the API
     Openapi,
 }

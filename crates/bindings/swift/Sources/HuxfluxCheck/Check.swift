@@ -89,6 +89,12 @@ func check(in folder: URL) async throws {
     try expect(try await !following!.loadOlder(), "there is nothing older")
     print("It goes on after waiting was cancelled.")
 
+    let crashes = try await hub!.get(path: "/v1/crashes")
+    try expect(crashes.contains("\"data\":["), crashes)
+    let diagnostics = try await hub!.get(path: "/v1/diagnostics")
+    try expect(diagnostics.contains("Huxflux"), "the file about problems")
+    print("Crash reports and the file about problems can be read.")
+
     let gone = await code { _ = try await hub!.get(path: "/v1/agents/agt_nobody") }
     try expect(gone != "nothing failed", "a chat that isn't there")
     let unknown = await code { _ = try await hub!.outcome(key: "unknown") }

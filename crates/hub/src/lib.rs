@@ -3,6 +3,7 @@
 mod hub_api;
 mod hub_artifact_keys;
 mod hub_code_hosts;
+mod hub_crashes;
 mod hub_database;
 mod hub_deciders;
 mod hub_described;
@@ -19,6 +20,7 @@ mod hub_ways;
 
 pub use hub_api::openapi;
 pub use hub_code_hosts::built_in_code_hosts;
+pub use hub_crashes::tell_that_the_hub_cannot_start;
 pub use hub_database::forget_secrets;
 pub use hub_deciders::built_in_deciders;
 pub use hub_home::local_token_file;

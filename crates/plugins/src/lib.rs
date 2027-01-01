@@ -39,7 +39,7 @@ pub use plugins_model::{AddPlugin, Approval, Plugin, PluginAbout, PluginChange, 
 pub use plugins_process::{Limited, Limits, NoLimits, Start, Timing};
 pub use plugins_queries::{plugin, plugins, plugins_on, turned_off};
 pub use plugins_reactions::TOPIC;
-pub use plugins_running::{Copied, Plugins, PluginsService};
+pub use plugins_running::{Copied, PluginFailure, Plugins, PluginsService};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
     huxflux_store::Migration {
@@ -61,3 +61,6 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
 
 /// Deletes what can't be read anymore, for when the key of what is encrypted is lost.
 pub const FORGET_SECRETS: &str = include_str!("../migrations/forget_secrets.sql");
+
+/// Every saved secret, one in each row. Texts in JSON count by themselves. For taking them out of a report.
+pub const SAVED_SECRETS: &str = include_str!("../migrations/saved_secrets.sql");

@@ -1,6 +1,9 @@
 //! The `huxflux` program: starts the hub and a runner, and pairs devices.
 
 mod cli_api;
+mod cli_begin;
+mod cli_crashes;
+mod cli_diagnose;
 mod cli_import;
 mod cli_launchd;
 mod cli_link;
@@ -22,13 +25,18 @@ use clap::Parser;
 use huxflux_hub::{Hub, built_in_code_hosts, built_in_deciders, built_in_ways};
 use huxflux_kernel::{Supervisor, is_protected};
 use huxflux_runner::Runner;
-use tokio::{io::AsyncReadExt, runtime, task::JoinSet};
+use tokio::{
+    runtime,
+    task::{JoinSet, spawn_blocking},
+};
 use tracing_subscriber::EnvFilter;
 
 use crate::{
     cli_api::HubApi,
+    cli_begin::Begun,
+    cli_crashes::Crashes,
+    cli_diagnose::diagnose,
     cli_link::Link,
-    cli_log::Log,
     cli_processes::{GRACE, start},
     cli_relay::forward,
     cli_remote::{set_outside, use_relay},
@@ -39,13 +47,17 @@ use crate::{
 fn main() -> anyhow::Result<()> {
     let arguments = Arguments::parse();
     let filter = EnvFilter::try_new(&arguments.log).context("--log")?;
-    let home = if arguments.in_background { Some(arguments.home()?) } else { None };
-    let log = cli_log::begin(filter, home.as_deref())?;
-    let is_logged = log.is_some();
     let runtime = runtime::Builder::new_multi_thread().enable_all().build()?;
-    let result = runtime.block_on(run(arguments, log));
-    if let (true, Err(error)) = (is_logged, &result) {
+    let (begun, in_background) = {
+        let _inside = runtime.enter();
+        (Begun::new(&arguments, filter)?.map(Arc::new), arguments.in_background)
+    };
+    let result = runtime.block_on(run(arguments, begun.clone()));
+    if let (true, Err(error)) = (in_background, &result) {
         tracing::error!("Huxflux ends: {error:#}");
+    }
+    if let Some((alone, begun)) = begun.as_ref().and_then(|begun| Some((begun.alone.as_ref()?, begun))) {
+        alone.ended(result.as_ref().err(), &begun.log_file);
     }
     // Reading the standard input can't be cancelled, and would keep the program open.
     runtime.shutdown_background();
@@ -59,33 +71,17 @@ fn qr_code(text: &str) -> anyhow::Result<String> {
 }
 
 #[expect(clippy::print_stdout, reason = "for the user, and for the process that started this one")]
-async fn run(arguments: Arguments, log: Option<Log>) -> anyhow::Result<()> {
-    let settings = Settings::load(&arguments).await?;
-    let has_parent = arguments.has_parent;
+async fn run(arguments: Arguments, begun: Option<Arc<Begun>>) -> anyhow::Result<()> {
+    let settings = Settings::load(&arguments).await;
+    if let (Err(_), Some(begun), true) = (&settings, &begun, arguments.in_background) {
+        Crashes::new(begun, &arguments.home()?, true).start_failed().await;
+    }
+    let settings = settings?;
+    if let Some(begun) = begun {
+        return keep_running(settings, arguments, &begun).await;
+    }
     match arguments.command.unwrap_or(Command::Start) {
-        Command::Start => start(&settings, &arguments.log, log, stop_requested(false)).await,
-        Command::Hub => {
-            let hub = Hub::open(settings.hub()).await?.with_code_hosts(built_in_code_hosts());
-            let hub = hub.with_ways(built_in_ways(&settings.hub().home).await?);
-            let hub = hub.with_deciders(built_in_deciders()?);
-            let kinds = cli_sandboxes::kinds(&settings, hub.address()).await?;
-            let hub = hub.with_supplies(settings.supplies()?, settings.address.clone());
-            let hub = hub.with_sandboxes(kinds).with_plugins(Arc::new(settings.plugin_limits()?));
-            println!("{}", cli_settings::url(hub.address()));
-            hub.run(stop_requested(has_parent)).await
-        }
-        Command::Runner(given) => {
-            let mut settings = settings;
-            let mut forwarding = JoinSet::new();
-            if let Ok(way) = settings.hub.as_str().parse() {
-                settings.reached_at = Some(forward(way, &mut forwarding).await?);
-            }
-            let link = Link::prepare(&settings, given).await?;
-            let (runner, buffer) = Runner::open(settings.runner(link.token())?)?;
-            println!("ready");
-            let link = link.with(runner);
-            Supervisor::new(GRACE).with(buffer).with(link).run(stop_requested(has_parent)).await
-        }
+        Command::Start | Command::Hub | Command::Runner(_) => Ok(()),
         Command::Service { command } => {
             let language = std::env::var_os("LANG").and_then(|language| language.into_string().ok());
             let given = Given { log: arguments.log, listen: arguments.listen, language };
@@ -124,6 +120,10 @@ async fn run(arguments: Arguments, log: Option<Log>) -> anyhow::Result<()> {
             println!("Done. Credentials, keys of plugins, webhooks and the relay have to be set up again.");
             Ok(())
         }
+        Command::Diagnose { to } => {
+            println!("{}", spawn_blocking(move || diagnose(&settings.home, to)).await??);
+            Ok(())
+        }
         Command::Openapi => {
             println!("{}", huxflux_hub::openapi()?);
             Ok(())
@@ -131,32 +131,52 @@ async fn run(arguments: Arguments, log: Option<Log>) -> anyhow::Result<()> {
     }
 }
 
-/// A process that was started by another one also stops when that one is gone.
-async fn stop_requested(has_parent: bool) {
-    let parent_gone = async {
-        if !has_parent {
-            return std::future::pending().await;
+/// Until it is asked to stop.
+#[expect(clippy::print_stdout, reason = "for the process that started this one")]
+async fn keep_running(settings: Settings, arguments: Arguments, begun: &Begun) -> anyhow::Result<()> {
+    let stop = begun.stop.clone();
+    match arguments.command {
+        Some(Command::Hub) => {
+            let Some(hub) = stop.run_until_cancelled(open_hub(&settings, begun)).await else { return Ok(()) };
+            let hub = hub?;
+            println!("{}", cli_settings::url(hub.address()));
+            begun.ready();
+            hub.run(stop.cancelled()).await
         }
-        let mut buffer = [0; 64];
-        while !matches!(tokio::io::stdin().read(&mut buffer).await, Ok(0) | Err(_)) {}
-    };
-    tokio::select! { () = parent_gone => {}, () = signal() => {} }
+        Some(Command::Runner(given)) => {
+            let mut settings = settings;
+            let mut forwarding = JoinSet::new();
+            if let Ok(way) = settings.hub.as_str().parse() {
+                settings.reached_at = Some(forward(way, &mut forwarding).await?);
+            }
+            let Some(link) = stop.run_until_cancelled(Link::prepare(&settings, given)).await else {
+                return Ok(());
+            };
+            let link = link?;
+            let mut setup = settings.runner(link.token())?;
+            // Next to a hub, that one finds them in the same folder.
+            setup.blackbox = begun.alone.as_ref().map(|_| begun.blackbox.clone());
+            let (runner, buffer) = Runner::open(setup)?;
+            println!("ready");
+            begun.ready();
+            let link = link.with(runner);
+            Supervisor::new(GRACE).with(buffer).with(link).run(stop.cancelled()).await
+        }
+        _ => {
+            let crashes = Crashes::new(begun, &settings.home, arguments.in_background);
+            let log = begun.log.clone().context("there is no log")?;
+            start(&settings, &arguments.log, log, crashes, stop.cancelled()).await
+        }
+    }
 }
 
-async fn signal() {
-    #[cfg(unix)]
-    let terminated = async {
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            Ok(mut signal) => _ = signal.recv().await,
-            Err(_) => std::future::pending().await,
-        }
-    };
-    #[cfg(not(unix))]
-    let terminated = std::future::pending::<()>();
-    tokio::select! {
-        () = terminated => {}
-        // An error means that this can't be listened for. Stopping at once would be worse.
-        Err(_) = tokio::signal::ctrl_c() => std::future::pending().await,
-        Ok(()) = tokio::signal::ctrl_c() => {}
-    }
+async fn open_hub(settings: &Settings, begun: &Begun) -> anyhow::Result<Hub> {
+    let hub = Hub::open(settings.hub()).await?.with_code_hosts(built_in_code_hosts());
+    let hub = hub.with_ways(built_in_ways(&settings.hub().home).await?);
+    let hub = hub.with_deciders(built_in_deciders()?);
+    let kinds = cli_sandboxes::kinds(settings, hub.address()).await?;
+    let hub = hub.with_supplies(settings.supplies()?, settings.address.clone());
+    let (blackbox, log) = (begun.blackbox.clone(), Some(begun.log_file.clone()));
+    let hub = hub.with_crashes(blackbox, log, Arc::clone(&begun.crash_saved));
+    Ok(hub.with_sandboxes(kinds).with_plugins(Arc::new(settings.plugin_limits()?)))
 }

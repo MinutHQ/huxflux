@@ -7,6 +7,7 @@ use huxflux_agents::AgentEvent;
 use huxflux_artifacts::ArtifactEvent;
 use huxflux_attention::AttentionEvent;
 use huxflux_connections::ConnectionEvent;
+use huxflux_crashes::CrashEvent;
 use huxflux_decisions::DeciderEvent;
 use huxflux_exchange::ExchangeEvent;
 use huxflux_importer::ImportEvent;
@@ -51,6 +52,7 @@ pub(crate) fn describe(components: &mut Components) {
     events.add_events::<ArtifactEvent>();
     events.add_events::<AttentionEvent>();
     events.add_events::<ConnectionEvent>();
+    events.add_events::<CrashEvent>();
     events.add_events::<DeciderEvent>();
     events.add_events::<ExchangeEvent>();
     events.add_events::<ImportEvent>();

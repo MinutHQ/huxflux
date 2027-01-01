@@ -46,6 +46,13 @@ impl QuietHours {
     }
 }
 
+/// Such as `1 Jan, 14:05`, on the clock of the user if that is known, and otherwise of this computer.
+pub(crate) fn shown_time(at_ms: i64, zone: Option<&str>) -> String {
+    let zone = zone.and_then(|zone| TimeZone::get(zone).ok()).unwrap_or_else(TimeZone::system);
+    let at = Timestamp::from_millisecond(at_ms).unwrap_or_default();
+    at.to_zoned(zone).strftime("%-d %b, %H:%M").to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

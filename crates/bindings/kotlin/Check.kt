@@ -82,6 +82,10 @@ suspend fun check(folder: Path) = coroutineScope {
     check(!following.loadOlder())
     println("It goes on after waiting was cancelled.")
 
+    check("\"data\":[" in hub.get("/v1/crashes"))
+    check("Huxflux" in hub.get("/v1/diagnostics"))
+    println("Crash reports and the file about problems can be read.")
+
     check(codeOf { hub.get("/v1/agents/agt_nobody") } != "nothing failed")
     check(codeOf { hub.outcome("unknown") } == "command_not_found")
     check(codeOf { openSdk(folder.toString(), "Kotlin", keys) } == "already_open")

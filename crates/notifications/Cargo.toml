@@ -23,6 +23,7 @@ futures-util.workspace = true
 huxflux-access.workspace = true
 huxflux-agents.workspace = true
 huxflux-attention.workspace = true
+huxflux-crashes.workspace = true
 huxflux-kernel.workspace = true
 huxflux-policy.workspace = true
 huxflux-profiles.workspace = true

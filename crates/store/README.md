@@ -19,6 +19,7 @@ Whatever somebody could use elsewhere is encrypted before it is saved, such as p
 - **Moving to another computer:** copy the whole folder. Then the key is with it, so keep such a copy as safe as the passwords.
 - **If the key is missing or wrong, the hub doesn't start** and says what to do. A new key would hide that the old one is gone. `huxflux forget-secrets` makes one and deletes only what can't be read anymore. A key that doesn't fit stays as `hub.key.old`.
 - **Databases from before** are encrypted at the first start. After that, the file is written anew, because deleted data could still be in it. Older copies keep their secrets as they were.
+- **`SealedFile`** keeps one text in a file outside the database, with a key of its own next to it. It is for what is needed when the database can't be opened.
 - **Not in the system's keychain:** a hub in the background can't ask the user to unlock it, and it couldn't be tried on macOS and Windows.
 
-A feature with secrets has `FORGET_SECRETS`, which the hub runs when the key is lost.
+A feature with secrets has `FORGET_SECRETS`, which the hub runs when the key is lost, and `SAVED_SECRETS`, which selects all of them. The hub uses it to take them out of crash reports. A test fails if one is missing.

@@ -11,6 +11,7 @@ mod runner;
 mod runner_accounts;
 mod runner_changes;
 mod runner_chrome;
+mod runner_crashes;
 mod runner_gates;
 mod runner_harnesses;
 mod runner_live;
@@ -47,6 +48,9 @@ pub use runner_changes::{
     WorkspaceChanges,
 };
 pub use runner_chrome::{CHROME_STATE, CONNECT_CHROME, ChromeCode, ChromeState, FORGET_CHROME, USE_SITE};
+pub use runner_crashes::{
+    CRASH_REPORTED, CrashEnd, CrashPanic, CrashReport, CrashedPart, FORGET_CRASH, ForgetCrash,
+};
 pub use runner_gates::{CommandGate, GateResult, GatesDone, RUN_GATES, RunGates, Unfit};
 pub use runner_harnesses::{SET_HARNESSES, SetHarnesses};
 pub use runner_live::{

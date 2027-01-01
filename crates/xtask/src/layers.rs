@@ -13,6 +13,8 @@ const HUB_SIDE: &[&str] = &[
     "documents",
     "tunnel",
     "protocol",
+    // What a process leaves behind when it ends unexpectedly. The runner uses it too.
+    "blackbox",
     "store",
     "web",
     "policy",
@@ -23,6 +25,7 @@ const HUB_SIDE: &[&str] = &[
     "tools",
     "plugins",
     "machines",
+    "crashes",
     "sandboxes",
     "files",
     "workspaces",
@@ -63,6 +66,7 @@ pub(crate) const FEATURES: &[&str] = &[
     "tools",
     "plugins",
     "machines",
+    "crashes",
     "sandboxes",
     "files",
     "workspaces",
@@ -113,6 +117,7 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
         &[
             "kernel",
             "protocol",
+            "blackbox",
             "vcs",
             "git",
             "watcher",

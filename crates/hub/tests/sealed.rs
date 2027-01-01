@@ -12,7 +12,8 @@ use tempfile::TempDir;
 
 use crate::support::{SOON, hub, local_client, start};
 
-const PLANTED: &str = "planted-1234567890";
+/// Made of words, so that only a hub that knows it takes it out of a report.
+const PLANTED: &str = "planted-by-this-test";
 
 /// Up to the step of each that encrypts.
 fn earlier() -> Vec<Migration> {
@@ -179,4 +180,40 @@ async fn without_its_key_the_hub_says_so_and_can_go_on_without_the_secrets() {
     hub.end().await;
     let nowhere = TempDir::new().unwrap();
     assert!(forget_secrets(nowhere.path()).await.unwrap_err().to_string().contains("there is no hub"));
+}
+
+/// No pattern knows them, and the process that saved the report didn't either.
+#[tokio::test]
+async fn no_report_about_a_crash_has_a_secret_that_the_hub_knows() {
+    let folder = TempDir::new().unwrap();
+    plant(&folder.path().join("hub.db"));
+    let log: Vec<_> = SAVED.iter().map(|(name, _)| format!("the {name} is {PLANTED}-{name}.")).collect();
+    let crash = |id: huxflux_kernel::CrashId| {
+        json!({
+            "id": id, "part": "hub", "plugin": null, "computer": "desk", "at_ms": jiff::Timestamp::now().as_millisecond(),
+            "version": "1", "system": "Linux", "ended": { "code": 1, "signal": null, "text": "ended" },
+            "panic": { "message": format!("{PLANTED}-token"), "place": "a" }, "lately": 1, "log": log,
+        })
+    };
+    let id = huxflux_kernel::CrashId::generate();
+    let crashes = folder.path().join("crashes");
+    std::fs::create_dir(&crashes).unwrap();
+    let file = crashes.join(format!("{id}.json"));
+    std::fs::write(&file, crash(id).to_string()).unwrap();
+    let hub = start(folder.path().into()).await;
+    let client = local_client(&hub, &folder).await;
+    let path = format!("/v1/crashes/{id}");
+    let find = async {
+        while client.send(Method::GET, &path, &Value::Null).await.0 != 200 {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(SOON, find).await.expect("the hub should collect it");
+    let report = client.get(&path).await.1;
+    let lines: Vec<_> = report["log"].as_array().unwrap().iter().map(|line| line.as_str().unwrap()).collect();
+    let expected: Vec<_> = SAVED.iter().map(|(name, _)| format!("the {name} is [removed].")).collect();
+    assert_eq!(lines, expected);
+    assert!(!report.to_string().contains(PLANTED));
+    assert!(!std::fs::read_to_string(file).unwrap().contains(PLANTED));
+    hub.end().await;
 }

@@ -10,6 +10,7 @@ use axum::{
 use huxflux_access::{Attempts, require_client};
 use huxflux_artifacts::Views;
 use huxflux_connections::Outbound;
+use huxflux_crashes::Here;
 use huxflux_decisions::Deciders;
 use huxflux_editing::Editing;
 use huxflux_exchange::{Exchange, ask_home_first};
@@ -66,6 +67,7 @@ fn described() -> (Router<Web>, Router<Web>, utoipa::openapi::OpenApi) {
         .merge(huxflux_access::routes(huxflux_files::keep_picture))
         .merge(huxflux_profiles::routes())
         .merge(huxflux_machines::routes())
+        .merge(huxflux_crashes::routes())
         .merge(huxflux_sandboxes::routes())
         .merge(huxflux_workspaces::routes())
         .merge(huxflux_agents::routes())
@@ -143,6 +145,8 @@ pub(crate) struct Parts {
     pub(crate) outbound: Outbound,
     /// Artifacts that people edit at the moment.
     pub(crate) editing: Editing,
+    /// Reports about crashes on this computer.
+    pub(crate) here: Here,
     /// For what an import from the earlier version reads.
     pub(crate) copies: Copies,
 }
@@ -188,6 +192,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.editing))
         .layer(Extension(parts.previews))
         .layer(Extension(parts.copies))
+        .layer(Extension(parts.here))
         .layer(Extension(Viewers::default()))
         .layer(Extension(parts.live))
         .layer(Extension(files))

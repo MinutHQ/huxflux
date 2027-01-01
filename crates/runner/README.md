@@ -111,6 +111,8 @@ Only for harnesses with limits on a Mac whose entry has `keychain`. [Why, and fo
 
 `Setup::files` is where the hub keeps files. `Setup::restricted` is what limits agents, from [`sandbox`](../sandbox). `Setup::home` holds `runner.db`, `workspaces/`, `repositories/` that were downloaded, and `notes/` of the version control systems, `files/` that agents received, by workspace, `bin/` with only `hux`, and `sockets/`, which only this user can open. With limits, there are also `adapters/`, `private/` with conversations by workspace, and `restricted/`, which is empty when nothing runs. Only one runner can use it.
 
+With `Setup::blackbox`, reports about its own [crashes](../crashes/README.md) go to the hub once, through the same buffer as everything else. Next to a hub it is missing, because that one finds them in the folder.
+
 ## Tests
 
 They use a real hub, real Git and a fake agent that runs as a real program. In `tests/connection.rs` the test plays the hub, message by message.

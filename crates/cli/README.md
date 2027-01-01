@@ -11,6 +11,7 @@ The `huxflux` program, and [`hux`](../hux), which is only for agents. Keep both 
 | `huxflux pair machine`, `huxflux pair client` | Prints a code that adds a machine or an app |
 | `huxflux import` | Shows what would come here from the earlier version of Huxflux on this computer. With `--yes`, it [imports](../importer/README.md) that. |
 | `huxflux forget-secrets` | For when `hub.key` is lost. Deletes the saved [passwords and keys](../store/README.md#secrets), and nothing else. |
+| `huxflux diagnose [file]` | Saves one file with what is known about [crashes](#crashes) on this computer, also without a running hub. It says what is in the file. |
 | `huxflux openapi` | Prints the description of the API |
 
 ## Settings
@@ -41,6 +42,17 @@ Arguments go before environment variables, and those before `settings.json` in t
 - **`install` stops a service that runs already,** and refuses if something else has its address. `remove` leaves all data. What agents without limits left running goes on, as when Huxflux ends in a terminal.
 
 The tests use the real launchd on GitHub's Macs. On Linux they use a small stand-in for `systemctl`, and nobody has tried a real systemd yet, except that it accepts the file.
+
+## Crashes
+
+**Nothing is ever sent to the makers of Huxflux, and there is no setting for it.**
+
+- **Each crash leaves a report** in `crashes` in the home folder. The main program writes those of the hub and the runner. One that was alone, such as the main program itself, is noticed at its next start, because its mark is still there. [blackbox](../blackbox/README.md) says what a report has and what is taken out.
+- **No crash:** a stop with Ctrl+C or a signal, a closed terminal, signing out, a restart of the computer, and `service remove`. On a Mac, a program that runs without a terminal and without `nohup` can still look like one that crashed when its session is closed.
+- **The hub says that it is running again,** through what the user set up under [notifications](../notifications/README.md).
+- **If the hub can't start five times within an hour,** the main program tells the user once. For that, the hub keeps `alarm.sealed` with its own key `alarm.key` in its folder up to date. So it also works when the database or its key is what is broken. In a terminal it only says so there.
+- **The runner in a sandbox isn't watched,** because sandboxes are paused and ended from outside.
+- **Where the log is:** `logs/huxflux.log`, or `logs/hub.log` and `logs/runner.log` for one that was started alone, also in a terminal.
 
 ## Rules
 

@@ -17,9 +17,13 @@ async fn one_that_lies_about_its_name_never_runs() {
 #[tokio::test]
 async fn one_that_never_starts_is_turned_off_with_what_it_wrote() {
     let running = Running::start();
+    let mut failures = running.plugins.failures();
     running.install("a", &about("a", "", &["a_echo"], "crash")).await;
     let off = running.until("acme.a", |plugin| !plugin.is_on).await;
     assert!(off.problem.unwrap().contains("no such library"));
+    let failure = failures.recv().await.unwrap();
+    assert_eq!(failure.plugin.as_str(), "acme.a");
+    assert!(failure.problem.contains("no such library"));
     assert!(running.call("acme.a", "a_echo", nothing()).await.unwrap_err().starts_with("Not done"));
 }
 

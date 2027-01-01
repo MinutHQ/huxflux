@@ -288,6 +288,22 @@ Every error has a `code` for your app, which doesn't change, and a `message` for
 | 429 | Too many requests | Wait, then send it again with the same key |
 | 500 and above, or no answer | The hub couldn't do it | Send it again with the same key, later |
 
+## After a crash
+
+When a part of Huxflux ends unexpectedly, the hub has a report. Nothing of it is sent to anyone, so show it and let the user decide.
+
+- **The list** is `GET /v1/crashes`, without the logs. Follow the topic `crash`. Say what happened (`part`, `ended.text`), on which `computer` and when. `machine` is missing for the hub's own computer.
+- **One report** is `GET /v1/crashes/{id}`, with the last lines of the `log` and the `panic`, if there was one. `DELETE` removes it, also on the computer where it happened.
+- **One file for somebody who helps** is `GET /v1/diagnostics`: text with all reports and the end of the hub's log. Offer "Save" or "Share", and say what is in it. Secrets are taken out, but the user should read it before giving it away.
+- **Messages about crashes** are the kind `crashed` of `/v1/notifications/choices`. They are on for every device unless the user turns them off.
+- **Email** is one more way under `POST /v1/notifications/devices`. Ask for the fields below, then offer "Send a test message" with `POST /v1/notifications/devices/{id}/test`. The device has the `problem` if it failed. No reply has the address or password again.
+
+```json
+{ "name": "Email", "way": "email", "address": {
+    "host": "smtp.example.com", "security": "tls",
+    "user": "me@example.com", "password": "…", "to": "me@example.com" } }
+```
+
 ## Away from home
 
 A [relay](../relay/README.md) connects an app with a hub that has no public address. It can read nothing, because app and hub encrypt everything between them. The requests are the same as at home.

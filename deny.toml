@@ -10,8 +10,9 @@ allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.
 exceptions = [
   # A list of certificate authorities, which is data and not code.
   { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
-  # Both ask for nothing in a compiled program.
+  # These ask for nothing in a compiled program.
   { crate = "notify", allow = ["CC0-1.0"] },
+  { crate = "quoted_printable", allow = ["0BSD"] },
   { crate = "xxhash-rust", allow = ["BSL-1.0"] },
   { crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },
   # Its files must stay under this licence, and nothing else has to. It makes the Swift and Kotlin code.

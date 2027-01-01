@@ -14,6 +14,7 @@ mod runner_collect;
 mod runner_commands;
 mod runner_commits;
 mod runner_connection;
+mod runner_crashes;
 mod runner_credentials;
 mod runner_files;
 mod runner_follow;

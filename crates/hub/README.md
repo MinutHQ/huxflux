@@ -36,6 +36,8 @@ To build an app with it, start with [GUIDE.md](./GUIDE.md).
 
 `Settings::home` holds `hub.db`, `hub.lock`, `files/`, and `local-token`: access for programs of the same user on this computer. That is how the first pairing code is made.
 
+`alarm.sealed` and `alarm.key` have what the main program needs to [tell the user](../cli/README.md#crashes) that the hub can't start. The hub writes them again after each change of the notifications.
+
 ## Not here yet
 
 - TLS. The hub listens only on this computer by default. For other machines, put it behind something that adds TLS.

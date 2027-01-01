@@ -22,6 +22,8 @@ pub enum News {
     Finished,
     /// Work on a task didn't pass its gates. The worker continues by itself.
     CheckFailed,
+    /// A part of Huxflux ended unexpectedly. The report is in the app.
+    Crashed,
 }
 
 /// What a notification is about.
@@ -39,12 +41,14 @@ impl Topic {
             Self::Need(kind) => kind.as_str(),
             Self::News(News::Finished) => "finished",
             Self::News(News::CheckFailed) => "check_failed",
+            Self::News(News::Crashed) => "crashed",
         }
     }
 
     pub(crate) fn parse(text: &str) -> Option<Self> {
         let needs = Kind::ALL.into_iter().map(Self::Need);
-        let mut all = needs.chain([Self::News(News::Finished), Self::News(News::CheckFailed)]);
+        let news = [News::Finished, News::CheckFailed, News::Crashed].map(Self::News);
+        let mut all = needs.chain(news);
         all.find(|topic| topic.as_str() == text)
     }
 
@@ -91,6 +95,15 @@ impl From<Need> for Notice {
     fn from(need: Need) -> Self {
         let Need { key, kind, title, text, agent, task, project, pull, asked_by, answer_at, .. } = need;
         Self { key, kind: Topic::Need(kind), title, text, agent, task, project, pull, asked_by, answer_at }
+    }
+}
+
+impl Notice {
+    /// Without paths, names of projects or anything from a log, because it can pass through other servers.
+    pub(crate) fn crashed(key: String, title: String, text: String) -> Self {
+        let kind = Topic::News(News::Crashed);
+        let (agent, task, project, pull, asked_by, answer_at) = Default::default();
+        Self { key, kind, title, text, agent, task, project, pull, asked_by, answer_at }
     }
 }
 

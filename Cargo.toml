@@ -12,6 +12,7 @@ license-file = "README.md"
 
 [workspace.dependencies]
 huxflux-access = { path = "crates/access" }
+huxflux-blackbox = { path = "crates/blackbox" }
 huxflux-chrome = { path = "crates/chrome" }
 huxflux-commonartifacts = { path = "crates/commonartifacts" }
 huxflux-connections = { path = "crates/connections" }
@@ -21,6 +22,7 @@ huxflux-agents = { path = "crates/agents" }
 huxflux-artifacts = { path = "crates/artifacts" }
 huxflux-attention = { path = "crates/attention" }
 huxflux-importer = { path = "crates/importer" }
+huxflux-crashes = { path = "crates/crashes" }
 huxflux-decisions = { path = "crates/decisions" }
 huxflux-documents = { path = "crates/documents" }
 huxflux-docker = { path = "crates/docker" }
@@ -82,12 +84,14 @@ http-body-util = "0.1"
 hyper = { version = "1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1", default-features = false, features = ["service", "tokio"] }
 jiff = { version = "0.2", features = ["serde"] }
+lettre = { version = "0.11.27", default-features = false, features = ["aws-lc-rs", "builder", "rustls-native-certs", "serde", "smtp-transport", "tokio1-rustls"] }
 loro = { version = "1.21", default-features = false }
 notify = "9"
 percent-encoding = "2"
 pty-process = { version = "0.5", features = ["async"] }
 qrcode = { version = "0.14", default-features = false }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream", "system-proxy"] }
 rusqlite = { version = "0.41", features = ["bundled", "fallible_uint", "functions"] }
 rustix = { version = "1", features = ["fs", "param", "process"] }

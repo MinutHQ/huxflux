@@ -22,6 +22,7 @@ mod changes;
 mod chrome;
 mod code_hosts;
 mod commands;
+mod crashes;
 mod files;
 mod import;
 mod isolation;

@@ -8,7 +8,7 @@ What every app needs to talk to a hub: the Mac, iOS and Android apps [through Sw
 | `pair`, `pair_at_home`, `add_with_token` | Adds a hub: with the link of a QR code, with a code that the user types, or with the token of an app on the same computer |
 | `Hub::state`, `next_state` | Whether it is connected, and what the user has to do if not: pair, sign in or update |
 | `Hub::follow` | The answer to a request, kept up to date. `load_older` gets more of a chat |
-| `Hub::get` | The answer to a request, once |
+| `Hub::get` | The answer to a request, once. Also the text of `/v1/diagnostics`, for a file that the user can save |
 | `Hub::send`, `outcome`, `commands`, `forget` | Changes something, once |
 | `Hub::upload`, `download` | Files that go on after a lost connection |
 | `Hub::register_phone`, `open_notification` | Notifications on a phone |

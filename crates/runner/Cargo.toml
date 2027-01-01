@@ -20,6 +20,7 @@ anyhow.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 futures-util.workspace = true
+huxflux-blackbox.workspace = true
 huxflux-chrome.workspace = true
 huxflux-git.workspace = true
 huxflux-harness.workspace = true

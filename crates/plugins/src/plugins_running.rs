@@ -13,7 +13,11 @@ use huxflux_store::Store;
 use huxflux_tools::{AddedCall, Outside};
 use serde_json::{Value, json};
 use tokio::{
-    sync::{Mutex as AsyncMutex, RwLock, RwLockReadGuard, broadcast::error::RecvError, watch},
+    sync::{
+        Mutex as AsyncMutex, RwLock, RwLockReadGuard,
+        broadcast::{self, error::RecvError},
+        watch,
+    },
     task::{JoinHandle, spawn_blocking},
     time::{Instant, sleep, timeout},
 };
@@ -40,7 +44,18 @@ const TOOL_PATIENCE: Duration = Duration::from_secs(80);
 /// Of what a tool answers. All of it goes into the agent's conversation.
 const MAX_ANSWER: usize = 40_000;
 
+/// Failures that nobody has read yet. More come only when something is very wrong.
+const UNREAD: usize = 64;
+
 type Ready = watch::Receiver<Option<Arc<Connection>>>;
+
+/// A plugin that should run ended, or couldn't start.
+#[derive(Clone, Debug)]
+pub struct PluginFailure {
+    pub plugin: PluginId,
+    /// Can contain what the plugin wrote, and so secrets.
+    pub problem: String,
+}
 
 /// All plugins of this hub.
 #[derive(Clone)]
@@ -56,6 +71,7 @@ struct Inner {
     following: AsyncMutex<()>,
     /// Held while a new copy isn't in the database yet, so that nobody deletes it.
     files: RwLock<()>,
+    failures: broadcast::Sender<PluginFailure>,
 }
 
 /// A plugin that should run, whether it does or not.
@@ -76,7 +92,13 @@ impl Plugins {
     /// `folder` belongs to the plugins alone.
     pub fn new(store: Store, folder: PathBuf, limits: Arc<dyn Limits>, timing: Timing) -> Self {
         let (wanted, following, files) = Default::default();
-        Self(Arc::new(Inner { store, folder, limits, timing, wanted, following, files }))
+        let failures = broadcast::Sender::new(UNREAD);
+        Self(Arc::new(Inner { store, folder, limits, timing, wanted, following, files, failures }))
+    }
+
+    /// Each time from now on.
+    pub fn failures(&self) -> broadcast::Receiver<PluginFailure> {
+        self.0.failures.subscribe()
     }
 
     fn wanted(&self) -> MutexGuard<'_, BTreeMap<PluginId, Wanted>> {
@@ -187,6 +209,8 @@ impl Plugins {
                 }
             };
             tracing::warn!(plugin = plugin.id.as_str(), "a plugin failed: {problem}");
+            // Nobody has to listen.
+            self.0.failures.send(PluginFailure { plugin: plugin.id.clone(), problem: problem.clone() }).ok();
             let Some(wait) = crashes.after(first.elapsed(), began.elapsed()) else {
                 return self.report(&plugin, Run::GivenUp(problem)).await;
             };

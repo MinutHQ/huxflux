@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
+use huxflux_blackbox::Blackbox;
 use huxflux_harness::Harnesses;
 use huxflux_protocol::RunsIn;
 use huxflux_sandbox::Tool;
@@ -53,6 +54,8 @@ pub struct Setup {
     pub read_again: Duration,
     /// Agents pause when about this much waits for the hub, in bytes.
     pub max_buffer: u64,
+    /// Reports about earlier crashes, if nobody else tells the hub about them.
+    pub blackbox: Option<Blackbox>,
     pub version: String,
     pub watcher: Watcher,
 }
@@ -82,6 +85,7 @@ impl Setup {
             grace: Duration::from_secs(10),
             read_again: Duration::from_secs(5),
             max_buffer: 256 * 1024 * 1024,
+            blackbox: None,
             version: env!("CARGO_PKG_VERSION").into(),
             watcher: Watcher::new(),
         }

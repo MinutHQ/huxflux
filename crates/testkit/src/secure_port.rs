@@ -38,6 +38,15 @@ impl SecurePort {
     pub fn port(&self) -> u16 {
         self.listener.local_addr().unwrap().port()
     }
+
+    /// For protocols that say something before they encrypt.
+    pub async fn open_connection(&self) -> TcpStream {
+        self.listener.accept().await.unwrap().0
+    }
+
+    pub async fn encrypt(&self, connection: TcpStream) -> io::Result<TlsStream<TcpStream>> {
+        self.acceptor.accept(connection).await
+    }
 }
 
 impl Listener for SecurePort {

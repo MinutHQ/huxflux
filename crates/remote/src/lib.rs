@@ -66,3 +66,6 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
 
 /// Deletes what can't be read anymore, for when the key of what is encrypted is lost.
 pub const FORGET_SECRETS: &str = include_str!("../migrations/forget_secrets.sql");
+
+/// Every saved secret, one in each row. Texts in JSON count by themselves. For taking them out of a report.
+pub const SAVED_SECRETS: &str = include_str!("../migrations/saved_secrets.sql");

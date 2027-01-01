@@ -232,8 +232,13 @@ jobs:
           google-chrome-stable --version
           # Chrome itself no longer loads an extension from the command line. This one comes with the computer.
           /usr/bin/chromium --version
+          # The first start reads a lot from the disk, which takes longer than a test waits.
+          timeout 60 /usr/bin/chromium --headless=new --no-sandbox --disable-gpu --dump-dom about:blank > /dev/null
 
       - name: Test the browser for agents
+        env:
+          # Browsers don't wait, they compute.
+          NEXTEST_TEST_THREADS: 4
         run: >-
           cargo nextest run --workspace --locked --run-ignored only
           -E 'package(huxflux-pages) or package(huxflux-chrome) or test(/^(browsers?|chrome)::/)'

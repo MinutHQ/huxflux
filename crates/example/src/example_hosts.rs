@@ -16,6 +16,7 @@ use huxflux_pulls::{
 };
 use huxflux_sandboxes::{Abilities, Blueprint, Found, SandboxKind};
 use huxflux_store::Clock;
+use tokio::sync::SetOnce;
 
 /// The ones of this example.
 pub(crate) struct Hosts {
@@ -198,16 +199,25 @@ impl CodeHost for ExampleHost {
 /// Only says that its sandboxes run. No agent can work in one.
 ///
 /// It isn't a cloud, because the hub needs a relay for those.
-pub(crate) struct ExampleSandboxes(Mutex<Vec<Found>>);
+pub(crate) struct ExampleSandboxes {
+    all: Mutex<Vec<Found>>,
+    is_open: SetOnce<()>,
+}
 
 impl ExampleSandboxes {
     fn all(&self) -> MutexGuard<'_, Vec<Found>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.all.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Has one that the hub doesn't know.
     pub(crate) fn new() -> Self {
-        Self(Mutex::new(vec![Found { id: SandboxId::generate(), is_running: true, since_ms: None }]))
+        let unknown = Found { id: SandboxId::generate(), is_running: true, since_ms: None };
+        Self { all: Mutex::new(vec![unknown]), is_open: SetOnce::new() }
+    }
+
+    /// Until then, the hub waits for the list.
+    pub(crate) fn open(&self) {
+        self.is_open.set(()).ok();
     }
 }
 
@@ -251,6 +261,7 @@ impl SandboxKind for ExampleSandboxes {
     }
 
     async fn list(&self) -> Result<Vec<Found>> {
+        self.is_open.wait().await;
         Ok(self.all().clone())
     }
 }

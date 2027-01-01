@@ -16,7 +16,7 @@ use huxflux_runner::{FileServer, Runner, Setup};
 use huxflux_sandboxes::Kinds;
 use huxflux_store::Clock;
 use huxflux_testkit::{
-    Client, OtherSystem,
+    Client, Events, OtherSystem,
     fake_agent::{PACE, SWITCH},
 };
 use serde_json::json;
@@ -60,17 +60,23 @@ impl Example {
         let other = OtherSystem::start(LINKS_CLIENT).await;
         other.lists_no_more("helper");
         other.has_bot("planner", "Planner");
+        let sandboxes = Arc::new(ExampleSandboxes::new());
         let hub = Hub::open_with_clock(settings, clock.clone())
             .await?
             .with_link_page(other.client_page())
             .with_code_hosts(CodeHosts::new(hosts.all()))
-            .with_sandboxes(Kinds::new(vec![Arc::new(ExampleSandboxes::new())]))
+            .with_sandboxes(Kinds::new(vec![sandboxes.clone()]))
             .with_ways(built_in_ways(&home).await?)
             .with_deciders(built_in_deciders()?);
         let (address, stop) = (hub.address(), CancellationToken::new());
         let mut tasks = vec![tokio::spawn(hub.run(stop.clone().cancelled_owned()))];
         let token = read_token(&home).await?;
         let client = Client::new(&format!("http://{address}"), Some(token.clone()));
+        let mut events = client.follow("?after=0").await;
+        // One after the other, or the hub sometimes tells about both at once. The story counts events.
+        needs_you(&mut events).await?;
+        sandboxes.open();
+        needs_you(&mut events).await?;
         let (machine, runner_token) = client.pair_machine("Studio computer").await;
         let (runner, buffer) = Runner::open(setup(&folder, address, &runner_token)?)?;
         tasks.push(tokio::spawn(Box::new(buffer).run(stop.clone())));
@@ -102,6 +108,16 @@ impl Example {
 /// As long as this folder exists, agents wait in it for the story.
 pub(crate) fn pace(folder: &Path) -> PathBuf {
     folder.join("pace")
+}
+
+/// Until the hub tells that what waits for the user has changed.
+async fn needs_you(events: &mut Events) -> anyhow::Result<()> {
+    while let Some(event) = events.next_whenever().await {
+        if event.kind == "needs_you.changed" {
+            return Ok(());
+        }
+    }
+    anyhow::bail!("the hub stopped")
 }
 
 async fn read_token(home: &Path) -> anyhow::Result<String> {

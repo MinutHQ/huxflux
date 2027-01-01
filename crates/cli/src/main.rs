@@ -120,7 +120,7 @@ async fn run(arguments: Arguments, log: Option<Log>) -> anyhow::Result<()> {
             cli_plugins::check(&settings, from).await
         }
         Command::ForgetSecrets => {
-            huxflux_hub::forget_secrets(&settings.home).await?;
+            huxflux_hub::forget_secrets(&settings.hub().home).await?;
             println!("Done. Credentials, keys of plugins, webhooks and the relay have to be set up again.");
             Ok(())
         }

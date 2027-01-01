@@ -209,3 +209,18 @@ async fn a_machine_that_was_removed_must_be_paired_again() {
     let is_new = |machines: &Value| machines[0]["connected"] == true && machines[0]["id"] != local.as_str();
     until(&client, "/v1/machines", is_new).await;
 }
+
+#[tokio::test]
+async fn secrets_can_be_forgotten_when_their_key_is_lost() {
+    let computer = Computer::new().await;
+    let parent = computer.start(&["hub"]).await;
+    computer.client().await;
+    signal(parent.id().unwrap(), "TERM").await;
+    assert!(ended(parent).await.success());
+    tokio::fs::remove_file(computer.home.path().join("hub/hub.key")).await.unwrap();
+    let output = computer.command(&["forget-secrets"]).output().await.unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let hub = computer.start(&["hub"]).await;
+    signal(hub.id().unwrap(), "TERM").await;
+    assert!(ended(hub).await.success());
+}

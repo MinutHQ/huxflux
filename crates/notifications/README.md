@@ -24,7 +24,7 @@ Decides what the user's devices are told, and when. How a message gets there is 
 - **What the user is looking at is never announced**, also not later. An app says which workspaces it shows when it follows events.
 - **What happens within five seconds is one notification.** If it is answered in that time, nothing is sent.
 - **Once everything in a notification is answered, it is taken back** from every device, wherever the answer came from. Some browsers don't allow messages that show nothing. An app says so with `can_take_back`.
-- **Reading a chat takes its notifications back,** on every device: finished work, failures, usage limits, questions and requests for permission. If it is read before anything was sent, nothing is. What still waits for an answer stays in "Needs you". Tasks, projects and pull requests aren't part of a chat, so theirs stay.
+- **Reading a chat takes its notifications back,** on every device: finished work, failures, usage limits, questions, requests for permission, and messages of bots to the user. If it is read before anything was sent, nothing is. What still waits for an answer stays in "Needs you". Tasks, projects and pull requests aren't part of a chat, so theirs stay.
 - **A failure that the user dismissed** is taken back like something that was answered.
 - **Quiet hours postpone.** At their end, what still waits is one notification. Taking back makes no sound and is never postponed.
 - **A message that fails is sent again** with the same ID, eight times at most and with longer and longer waits.

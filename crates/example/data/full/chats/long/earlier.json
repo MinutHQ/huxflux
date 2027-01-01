@@ -1501,6 +1501,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "Go through all files and clean up the old sync code."
       },
       "id": "ent_000000000000000000000000000000a6",
@@ -1510,5 +1511,5 @@
       "turn": "trn_000000000000000000000000000000a7"
     }
   ],
-  "seq": 1346
+  "seq": 1440
 }

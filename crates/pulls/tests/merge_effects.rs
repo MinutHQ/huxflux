@@ -1,15 +1,22 @@
 //! What changes at once after the user's merge, and what the queue makes of one that ends later.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use crate::{
     merge::{merge, order, ready},
     support::{MINUTE, World, blocker, comment, open},
 };
-use huxflux_kernel::{AgentId, Result};
-use huxflux_policy::Caller;
+use huxflux_access::{Rights, add_connection};
+use huxflux_agents::{NewAgent, NewMessage, create_agent, held_talks, send_message};
+use huxflux_kernel::{AgentId, MachineId, Result};
+use huxflux_policy::{Attempted, Caller};
+use huxflux_profiles::Access;
 use huxflux_pulls::{
-    CheckState, ChecksState, CodeHosts, MergeProgress, PullState, Queue, Reason, merge_pull, pulls_of,
+    CheckState, ChecksState, CodeHosts, MergeProgress, Pull, PullAddress, PullState, Queue, Reason,
+    link_pull, merge_pull, pulls_of,
 };
 use huxflux_store::{NewEvent, Tx};
+use huxflux_testkit::Hub;
 
 /// Stands for the features that go on after a merge.
 fn note(tx: &mut Tx<'_>, agent: AgentId, commits: &[String]) -> Result<()> {
@@ -147,4 +154,71 @@ async fn open_ones_come_first() {
     assert_eq!(numbers(&world).await, [2, 1, 3]);
     merge(&world, first, order("c1")).await.unwrap();
     assert_eq!(numbers(&world).await, [2, 3, 1]);
+}
+
+/// Of a bot and its worker. They have written as much as they may, and the next message waits.
+async fn a_long_talk(hub: &Hub, machine: MachineId) -> AgentId {
+    let rights = Rights {
+        repositories: BTreeSet::new(),
+        machines: BTreeSet::from([machine]),
+        harnesses: BTreeSet::from(["claude".into()]),
+        access: Access::default(),
+        workers: 1,
+        tokens: 100,
+        projects: false,
+        answers_permissions: false,
+        callbacks: BTreeSet::new(),
+    };
+    let said = || NewMessage { text: "go".into(), ..NewMessage::default() };
+    let new = NewAgent {
+        name: None,
+        message: Some(said()),
+        harness: "claude".into(),
+        machine,
+        repository: None,
+        base: None,
+        direct: false,
+        project: None,
+        access: None,
+        settings: BTreeMap::new(),
+    };
+    let start = hub.write(move |tx| {
+        let bot = Caller::Outside(add_connection(tx, Caller::User, "helper", rights)?.0);
+        let Attempted::Done(agent) = create_agent(tx, bot, new)? else { panic!() };
+        for _ in 0..10 {
+            send_message(tx, bot, agent, said())?;
+        }
+        Ok(agent)
+    });
+    let agent = start.await.unwrap();
+    assert_eq!(hub.read(held_talks).await.len(), 1);
+    agent
+}
+
+async fn link_first(world: &World, agent: AgentId) {
+    let Pull { host, repository, number, .. } = world.pull(1).await;
+    let address = PullAddress { host, repository, number };
+    world.hub.write(move |tx| link_pull(tx, Caller::User, agent, address)).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_merge_lets_a_bot_and_a_worker_go_on() {
+    let (world, _, id) = ready().await;
+    let agent = a_long_talk(&world.hub, world.machine).await;
+    link_first(&world, agent).await;
+    assert_eq!(world.hub.read(held_talks).await.len(), 1);
+    merge(&world, id, order("c1")).await.unwrap();
+    assert_eq!(world.hub.read(held_talks).await.len(), 0);
+}
+
+#[tokio::test]
+async fn a_merge_at_the_host_lets_them_go_on_too() {
+    let (world, _, _) = ready().await;
+    let agent = a_long_talk(&world.hub, world.machine).await;
+    link_first(&world, agent).await;
+    world.pass(MINUTE * 60).await;
+    assert_eq!(world.hub.read(held_talks).await.len(), 1);
+    world.host.change(1, |details| details.summary.state = PullState::Merged);
+    world.pass(MINUTE * 60).await;
+    assert_eq!(world.hub.read(held_talks).await.len(), 0);
 }

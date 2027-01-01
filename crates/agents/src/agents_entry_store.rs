@@ -79,7 +79,7 @@ const ENTRY: &str =
          FROM agents_entry_text t WHERE t.entry = e.id HAVING count(*) > 0),
         e.content,
         json_object('text', m.text, 'files', json(m.files), 'author',
-            json(coalesce(m.sender, json_object('kind', 'huxflux'))), 'approval', m.approval, 'about', m.about,
+            json(coalesce(m.sender, json_object('kind', 'huxflux'))), 'tags', json(m.tags), 'approval', m.approval, 'about', m.about,
             'command', json(iif(m.is_command, 'true', 'false')))
     ) AS content
     FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id";
@@ -92,6 +92,9 @@ pub(crate) fn entry(connection: &Connection, id: EntryId) -> Result<Option<Entry
 const VISIBLE: &str =
     "e.agent = ?1 AND e.turn NOT IN (SELECT id FROM agents_turns WHERE agent = ?1 AND hidden = 1)";
 
+/// The worker isn't told about what went only to others.
+const FOR_WORKER: &str = "e.id NOT IN (SELECT id FROM agents_messages WHERE agent = ?1 AND to_worker = 0)";
+
 /// What came after the entry at `after`, oldest first. Leaves out what the turn itself is about.
 pub(crate) fn entries_since(
     connection: &Connection,
@@ -100,7 +103,7 @@ pub(crate) fn entries_since(
     except: Option<&Turn>,
 ) -> Result<Vec<Entry>> {
     let sql = format!(
-        "{ENTRY} WHERE {VISIBLE} AND e.position > ?2 AND e.turn IS NOT ?3 AND e.id IS NOT ?4
+        "{ENTRY} WHERE {VISIBLE} AND {FOR_WORKER} AND e.position > ?2 AND e.turn IS NOT ?3 AND e.id IS NOT ?4
          ORDER BY e.position"
     );
     let (turn, message) =
@@ -112,7 +115,7 @@ pub(crate) fn entries_since(
 pub(crate) fn newest(connection: &Connection, agent: AgentId, except: Option<EntryId>) -> Result<u64> {
     let sql = format!(
         "SELECT coalesce(max(e.position), 0) AS newest FROM agents_entries e
-         WHERE {VISIBLE} AND e.id IS NOT ?2 AND e.kind NOT IN ('notice', 'thinking')"
+         WHERE {VISIBLE} AND {FOR_WORKER} AND e.id IS NOT ?2 AND e.kind NOT IN ('notice', 'thinking')"
     );
     let params = params![agent.to_string(), except.map(|id| id.to_string())];
     let newest = one(connection, &sql, params, |row| row.get("newest"))?;

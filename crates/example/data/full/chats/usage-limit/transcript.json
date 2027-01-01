@@ -36,6 +36,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "Compare all translations with the English text."
       },
       "id": "ent_000000000000000000000000000001cb",
@@ -45,5 +46,5 @@
       "turn": "trn_000000000000000000000000000001cc"
     }
   ],
-  "seq": 1346
+  "seq": 1440
 }

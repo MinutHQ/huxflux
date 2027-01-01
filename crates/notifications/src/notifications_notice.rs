@@ -53,8 +53,14 @@ impl Topic {
     pub(crate) const fn is_in_chat(self) -> bool {
         matches!(
             self,
-            Self::Need(Kind::Approval | Kind::Question | Kind::UsageLimit | Kind::Failed)
-                | Self::News(News::Finished)
+            Self::Need(
+                Kind::Approval
+                    | Kind::Question
+                    | Kind::Mention
+                    | Kind::Talk
+                    | Kind::UsageLimit
+                    | Kind::Failed
+            ) | Self::News(News::Finished)
         )
     }
 

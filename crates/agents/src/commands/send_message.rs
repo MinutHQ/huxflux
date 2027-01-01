@@ -2,6 +2,7 @@ use huxflux_access::check_not_muted;
 use huxflux_files::Who;
 use huxflux_kernel::{AgentId, EntryId, Error, Result};
 use huxflux_policy::Caller;
+use huxflux_protocol::{Author, Tag};
 use huxflux_sandboxes::note_user;
 use huxflux_store::Tx;
 use huxflux_tools::role;
@@ -12,11 +13,13 @@ use crate::{
     agents_commands::{check_not_too_early, commands, is_command},
     agents_connections::check_work,
     agents_files::attach,
-    agents_flow::add_message,
+    agents_flow::{add_message, start_next},
     agents_limits::check_room,
     agents_model::{Message, MessageState, NewMessage, agent_not_found, check_content},
     agents_queries::{has_workspace, leads},
     agents_store,
+    agents_tags::{bots_in, checked, is_for_worker},
+    agents_tags_flow::{add_to_chat, check_can_tag, count_talk, is_talk_held, mention, pass_on, user_spoke},
 };
 
 /// Saved before it is accepted, so a restart can't lose it.
@@ -30,24 +33,25 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
     let started_by = sender.as_ref().and_then(|sender| sender.started_by);
     check_can_message(caller, &agent, started_by, leads.unwrap_or(false))?;
     let author = author(tx.connection(), caller, new.guest.as_ref())?;
+    let tags = checked(caller, &new.tags)?;
+    let to_worker = is_for_worker(&tags);
     check_content(&new.text, new.files.len())?;
-    if let Some(key) = &new.key
-        && let Some(sent) = agents_store::message_with_key(tx.connection(), to, key)?
-    {
-        let has_same_files =
-            sent.files.iter().map(|file| file.hash).eq(new.files.iter().map(|file| file.hash));
-        return if sent.text == new.text && has_same_files && is_same(&sent.author, &author) {
-            Ok(sent.id)
-        } else {
-            Err(Error::conflict("key_reused", "Another message was sent with this key."))
-        };
+    if let Some(sent) = sent_before(tx, to, &new, &author, &tags)? {
+        return Ok(sent);
     }
     if !has_workspace(tx.connection(), &agent)? {
         return Err(Error::conflict("no_workspace", "The agent has no workspace to work in."));
     }
     if let Caller::Outside(id) = caller {
         check_not_muted(tx.connection(), id, Some(to))?;
+        if to_worker && is_talk_held(tx.connection(), to)? {
+            return Err(Error::conflict(
+                "waits_for_user",
+                "You and the worker wrote a lot. Wait for the user.",
+            ));
+        }
     }
+    check_can_tag(tx.connection(), to, &tags)?;
     if caller != Caller::User {
         check_room(tx.connection(), role(tx.connection(), to)?.1, Some(to))?;
         if let Some(id) = agent.connection {
@@ -56,7 +60,7 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
     }
 
     let id = EntryId::generate();
-    let command = is_command(caller, &new, || commands(tx.connection(), to))?;
+    let command = to_worker && is_command(caller, &new, || commands(tx.connection(), to))?;
     let owner = sender.map_or(Who::User, |sender| Who::Machine(sender.machine));
     let readers = [Who::Machine(agent.machine), Who::User];
     let files = attach(tx, new.files, owner, &readers, &id.to_string())?;
@@ -64,6 +68,8 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         id,
         agent: to,
         author,
+        held: to_worker && matches!(caller, Caller::Outside(_)) && count_talk(tx, to)?,
+        tags: tags.clone(),
         approval: None,
         about: None,
         text: new.text,
@@ -74,9 +80,40 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         turn: None,
     };
     check_not_too_early(tx.connection(), &agent, &message)?;
-    add_message(tx, &agent, &message, Some(caller.name()), new.delivery, new.key.as_deref())?;
+    if caller == Caller::User {
+        user_spoke(tx, to)?;
+    }
+    if to_worker {
+        add_message(tx, &agent, &message, Some(caller.name()), new.delivery, new.key.as_deref())?;
+    } else {
+        add_to_chat(tx, &message, new.key.as_deref())?;
+        start_next(tx, to)?;
+    }
+    pass_on(tx, to, id, bots_in(&tags), false)?;
+    if let Caller::Outside(_) = caller
+        && tags.contains(&Tag::User {})
+    {
+        mention(tx, to, id, &message.text)?;
+    }
     if caller == Caller::User {
         note_user(tx, agent.machine)?;
     }
     Ok(message.id)
+}
+
+fn sent_before(
+    tx: &mut Tx<'_>,
+    to: AgentId,
+    new: &NewMessage,
+    author: &Author,
+    tags: &[Tag],
+) -> Result<Option<EntryId>> {
+    let Some(key) = &new.key else { return Ok(None) };
+    let Some(sent) = agents_store::message_with_key(tx.connection(), to, key)? else { return Ok(None) };
+    let has_same_files = sent.files.iter().map(|file| file.hash).eq(new.files.iter().map(|file| file.hash));
+    if sent.text == new.text && sent.tags == tags && has_same_files && is_same(&sent.author, author) {
+        Ok(Some(sent.id))
+    } else {
+        Err(Error::conflict("key_reused", "Another message was sent with this key."))
+    }
 }

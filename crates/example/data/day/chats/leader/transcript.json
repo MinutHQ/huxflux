@@ -74,6 +74,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?"
       },
       "id": "ent_0000000000000000000000000000007e",
@@ -250,6 +251,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running."
       },
       "id": "ent_0000000000000000000000000000005c",

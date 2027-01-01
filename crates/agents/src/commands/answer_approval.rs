@@ -26,6 +26,8 @@ pub fn answer_approval(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: A
         id: EntryId::generate(),
         agent: agent.id,
         author: Author::Huxflux {},
+        tags: Vec::new(),
+        held: false,
         approval: Some(id),
         about: None,
         text,

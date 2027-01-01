@@ -17,6 +17,10 @@ pub enum Kind {
     Approval,
     /// An agent asks something.
     Question,
+    /// A bot or a worker tagged the user in a chat.
+    Mention,
+    /// A bot and a worker wrote each other ten messages, and wait for the user.
+    Talk,
     /// An agent needs a password or key. Only the form for it takes one, never a message.
     Secret,
     /// A leader proposes a project or other limits.
@@ -48,9 +52,11 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Approval,
         Self::Question,
+        Self::Mention,
+        Self::Talk,
         Self::Secret,
         Self::Proposal,
         Self::SignIn,
@@ -71,6 +77,8 @@ impl Kind {
         match self {
             Self::Approval => "approval",
             Self::Question => "question",
+            Self::Mention => "mention",
+            Self::Talk => "talk",
             Self::Secret => "secret",
             Self::Proposal => "proposal",
             Self::TokensUsedUp => "tokens_used_up",
@@ -108,7 +116,7 @@ pub struct Need {
     pub asked_by: Option<String>,
     /// Send the answer to this address. Without one, it can't be answered in the hub.
     pub answer_at: Option<String>,
-    /// Send an empty request to this address to leave it as it is. Only a failure has one.
+    /// Send an empty request to this address to leave it as it is. A failure and a tag have one.
     pub dismiss_at: Option<String>,
     /// What the user can do here, the usual first. Empty if they have to do something elsewhere, such as on a computer.
     pub answers: Vec<Answer>,

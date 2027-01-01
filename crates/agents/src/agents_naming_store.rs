@@ -82,8 +82,8 @@ pub(crate) fn is_first(connection: &Connection, message: &Message) -> Result<boo
     if message.approval.is_some() || message.about.is_some() {
         return Ok(false);
     }
-    let sql =
-        "SELECT 1 FROM agents_messages WHERE agent = ?1 AND id <> ?2 AND approval IS NULL AND about IS NULL";
+    let sql = "SELECT 1 FROM agents_messages WHERE agent = ?1 AND id <> ?2 AND to_worker = 1
+               AND approval IS NULL AND about IS NULL";
     let others = [message.agent.to_string(), message.id.to_string()];
     Ok(!connection.prepare_cached(sql)?.exists(others)?)
 }
@@ -95,7 +95,7 @@ pub(crate) fn last_instruction(
     turn: Option<TurnId>,
 ) -> Result<Option<EntryId>> {
     let sql = "SELECT id FROM agents_messages WHERE agent = ?1 AND (?2 IS NULL OR turn = ?2)
-               AND approval IS NULL AND about IS NULL AND state <> 'cancelled' ORDER BY position DESC LIMIT 1";
+               AND to_worker = 1 AND approval IS NULL AND about IS NULL AND state <> 'cancelled' ORDER BY position DESC LIMIT 1";
     let found = connection
         .prepare_cached(sql)?
         .query_row(params![agent.to_string(), turn.map(|turn| turn.to_string())], |row| id(row, "id"))

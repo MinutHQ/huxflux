@@ -9,6 +9,7 @@ use crate::{
     agents_harness_store,
     agents_model::{AgentRecord, Message, MessageState, Question, Turn},
     agents_rows::{agent_row, id_row, message_row, optional_id, question_row, turn_row},
+    agents_tags::is_for_worker,
     agents_usage::USAGE_LIMIT,
 };
 
@@ -242,8 +243,8 @@ pub(crate) fn set_stop_command(connection: &Connection, turn: TurnId, command: C
 pub(crate) fn add_message(connection: &Connection, message: &Message, key: Option<&str>) -> Result<()> {
     connection.execute(
         "INSERT INTO agents_messages (id, agent, author, approval, about, text, files, send_key, sent_at_ms, connection,
-             is_command, sender)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+             is_command, sender, tags, to_worker, held)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
         params![
             message.id.to_string(),
             message.agent.to_string(),
@@ -257,6 +258,9 @@ pub(crate) fn add_message(connection: &Connection, message: &Message, key: Optio
             message.author.bot().map(|bot| bot.id.to_string()),
             message.command,
             serde_json::to_string(&message.author)?,
+            serde_json::to_string(&message.tags)?,
+            is_for_worker(&message.tags),
+            message.held,
         ],
     )?;
     Ok(())
@@ -292,14 +296,15 @@ pub(crate) fn waiting_messages(connection: &Connection, agent: AgentId) -> Resul
 
 pub(crate) fn user_message(connection: &Connection, agent: AgentId, words: &str) -> Result<Option<Message>> {
     let sql = "SELECT * FROM agents_messages WHERE agent = ?1 AND instr(text, ?2) > 0
-               AND sender ->> '$.kind' = 'user' AND author IS NULL AND approval IS NULL AND about IS NULL AND connection IS NULL AND state = 'delivered'
+               AND sender ->> '$.kind' = 'user' AND to_worker = 1 AND author IS NULL AND approval IS NULL AND about IS NULL AND connection IS NULL AND state = 'delivered'
                AND turn NOT IN (SELECT id FROM agents_turns WHERE agent = ?1 AND (hidden = 1 OR copied = 1))
                ORDER BY position DESC LIMIT 1";
     one(connection, sql, [&agent.to_string(), words], message_row)
 }
 
 pub(crate) fn next_in_queue(connection: &Connection, agent: AgentId) -> Result<Option<Message>> {
-    let sql = "SELECT * FROM agents_messages WHERE agent = ?1 AND state = 'waiting' AND turn IS NULL
+    let sql =
+        "SELECT * FROM agents_messages WHERE agent = ?1 AND state = 'waiting' AND turn IS NULL AND held = 0
                ORDER BY position LIMIT 1";
     one(connection, sql, [agent.to_string()], message_row)
 }

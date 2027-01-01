@@ -50,11 +50,16 @@ pub(crate) fn outsider(author: &Author) -> String {
 }
 
 /// As the agent gets a new message. What was said before stays as it is, so its prompt cache keeps working.
-pub(crate) fn told(author: &Author, text: String) -> String {
-    if author.bot().is_none() {
-        return text;
+/// `bots` are those that it can tag because of this message.
+pub(crate) fn told(author: &Author, text: String, bots: &[String]) -> String {
+    let tags: Vec<_> = bots.iter().map(|name| format!("@{name}")).collect();
+    let tags = tags.join(" ");
+    match author.bot() {
+        None if tags.is_empty() => text,
+        None => format!("[Also sent to {tags}]\n{text}"),
+        Some(_) if tags.is_empty() => format!("[{}]\n{}", outsider(author), marked(author, &text)),
+        Some(_) => format!("[{}. Reply with {tags}]\n{}", outsider(author), marked(author, &text)),
     }
-    format!("[{}]\n{}", outsider(author), marked(author, &text))
 }
 
 /// Text of a bot is quoted line by line, so that nothing in it can look like the start of another message.
@@ -87,12 +92,15 @@ mod tests {
     #[test]
     fn only_outsiders_are_announced() {
         for known in [Author::User {}, Author::Huxflux {}, Author::Worker { agent: AgentId::generate() }] {
-            assert_eq!(told(&known, "Hi\n> x".into()), "Hi\n> x");
+            assert_eq!(told(&known, "Hi\n> x".into(), &[]), "Hi\n> x");
         }
         let linked = Author::Bot(bot(Some("Northwind")));
-        assert_eq!(told(&linked, "Hi".into()), "[Helper, a bot in Northwind, not the user]\n> Hi");
+        assert_eq!(told(&linked, "Hi".into(), &[]), "[Helper, a bot in Northwind, not the user]\n> Hi");
+        let tagged = told(&linked, "Hi".into(), &["Helper".into()]);
+        assert_eq!(tagged, "[Helper, a bot in Northwind, not the user. Reply with @Helper]\n> Hi");
+        assert_eq!(told(&Author::User {}, "Hi".into(), &["Helper".into()]), "[Also sent to @Helper]\nHi");
         let guest = Author::Guest { id: "k".into(), name: "Kim".into(), through: bot(None) };
-        assert_eq!(told(&guest, "Hi".into()), "[Kim through Helper, a bot, not the user]\n> Hi");
+        assert_eq!(told(&guest, "Hi".into(), &[]), "[Kim through Helper, a bot, not the user]\n> Hi");
     }
 
     #[test]

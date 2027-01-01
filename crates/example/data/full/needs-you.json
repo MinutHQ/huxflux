@@ -149,6 +149,87 @@
       "title": "Name for the new app"
     },
     {
+      "agent": "agt_000000000000000000000000000001f7",
+      "answer_at": "/v1/agents/agt_000000000000000000000000000001f7/messages",
+      "answers": [
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001f7/messages",
+          "body": {},
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/text",
+              "is_needed": true,
+              "label": "Message",
+              "takes": {
+                "kind": "text"
+              }
+            }
+          ],
+          "label": "Answer",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/mentions/ent_000000000000000000000000000001f9/dismiss",
+          "body": {},
+          "destroys": false,
+          "inputs": [],
+          "label": "Leave it",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
+      "asked_by": "Helper",
+      "dismiss_at": "/v1/mentions/ent_000000000000000000000000000001f9/dismiss",
+      "key": "mention:ent_000000000000000000000000000001f9",
+      "kind": "mention",
+      "project": null,
+      "pull": null,
+      "since_ms": 1772447824000,
+      "task": null,
+      "text": "The plan is ready. @you, can everyone eat nuts?",
+      "title": "Make a plan for the meals on the spring tour."
+    },
+    {
+      "agent": "agt_000000000000000000000000000001fa",
+      "answer_at": "/v1/agents/agt_000000000000000000000000000001fa/talk",
+      "answers": [
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001fa/talk",
+          "body": {
+            "go_on": true
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Go on",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/agents/agt_000000000000000000000000000001fa/talk",
+          "body": {
+            "go_on": false
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Stop",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
+      "asked_by": "Helper",
+      "dismiss_at": null,
+      "key": "talk:ent_000000000000000000000000000001fc",
+      "kind": "talk",
+      "project": null,
+      "pull": null,
+      "since_ms": 1772447824000,
+      "task": null,
+      "text": "Helper (bot) and the worker wrote ten messages without you. Can they go on?",
+      "title": "Write an invitation to the spring tour."
+    },
+    {
       "agent": "agt_000000000000000000000000000001c1",
       "answer_at": "/v1/secret-requests/req_000000000000000000000000000001c7/answer",
       "answers": [
@@ -409,10 +490,10 @@
     },
     {
       "agent": null,
-      "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000246/start",
+      "answer_at": "/v1/sandboxes/sbx_0000000000000000000000000000024d/start",
       "answers": [
         {
-          "address": "/v1/sandboxes/sbx_00000000000000000000000000000246/start",
+          "address": "/v1/sandboxes/sbx_0000000000000000000000000000024d/start",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -423,7 +504,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "sandbox-ends:sbx_00000000000000000000000000000246:1772448304000",
+      "key": "sandbox-ends:sbx_0000000000000000000000000000024d:1772448304000",
       "kind": "sandbox_ends",
       "project": null,
       "pull": null,
@@ -743,5 +824,5 @@
       "title": "Accessible buttons"
     }
   ],
-  "seq": 1346
+  "seq": 1440
 }

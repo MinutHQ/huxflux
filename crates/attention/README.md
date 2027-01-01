@@ -33,7 +33,10 @@ Write a function in `attention_sources.rs` that reads your feature and returns a
 - **A pull request is listed only if no worker takes care of it.** Its workers get the news themselves.
 - **Work for an outside agent says whose it is,** in `asked_by`.
 - **An agent whose workspace was removed needs nothing.** Its task and pull requests still can.
-- **A failed turn stays** until the agent gets another message, is removed, or the user dismisses the failure at `dismiss_at`. [Agents](../agents) remember that. Then the task of that worker doesn't take its place in the list, and the next failure is listed again. Nothing else can be dismissed.
+- **A failed turn stays** until the agent gets another message, is removed, or the user dismisses the failure at `dismiss_at`. [Agents](../agents) remember that. Then the task of that worker doesn't take its place in the list, and the next failure is listed again.
+- **A message of a bot or worker to the user stays** until the user writes in that chat or leaves it at `dismiss_at`. What the user asked for is only an unread message, and isn't listed.
+- **A bot and a worker that wrote ten messages wait** for the user, who lets them go on or stops them.
+- **Nothing else can be dismissed.**
 - **Reading a chat removes nothing.** What waits for an answer stays until it gets one.
 
 ## Tests

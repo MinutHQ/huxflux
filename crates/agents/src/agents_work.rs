@@ -3,8 +3,8 @@ use huxflux_protocol::Failure;
 use rusqlite::Connection;
 
 use crate::{
-    agents_model::MessageState, agents_naming_store::reply_in, agents_store, agents_turn::TurnState,
-    agents_usage::USAGE_LIMIT, agents_usage_store,
+    agents_model::MessageState, agents_naming_store::reply_in, agents_store, agents_tags::is_for_worker,
+    agents_turn::TurnState, agents_usage::USAGE_LIMIT, agents_usage_store,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +37,9 @@ pub fn work_for(connection: &Connection, message: EntryId) -> Result<Work> {
     let none = |state| Work { state, turn: None, failure: None, reply: None };
     if message.state == MessageState::Cancelled {
         return Ok(none(WorkState::Stopped));
+    }
+    if !is_for_worker(&message.tags) {
+        return Ok(none(WorkState::Finished));
     }
     let turn = message.turn.map(|turn| agents_store::turn(connection, turn)).transpose()?.flatten();
     let Some(mut turn) = turn else { return Ok(none(WorkState::Waiting)) };

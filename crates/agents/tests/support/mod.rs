@@ -1,15 +1,17 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use huxflux_access::{NewBot, Person, Rights, Writers, add_bot, add_link};
 use huxflux_agents::{
     Activity, Agent, AgentsListener, Delivery, NewAgent, NewMessage, Reading, agent, create_agent, mark_read,
     send_message, transcript,
 };
 use huxflux_files::{Who, save_file, use_file};
-use huxflux_kernel::{AgentId, CommandId, EntryId, FileHash, MachineId, Result, TurnId};
+use huxflux_kernel::{AgentId, CommandId, ConnectionId, EntryId, FileHash, MachineId, Result, TurnId};
 use huxflux_policy::{Attempted, Caller, Subject};
+use huxflux_profiles::Access;
 use huxflux_protocol::{
     Outcome, PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, TURN_CURSOR, TURN_ENDED, TURN_ENTRY,
-    TURN_SAVED, TurnCursor, TurnEnded, TurnEntry, TurnSaved, TurnStarted, WorkspacePrepared,
+    TURN_SAVED, Tag, TurnCursor, TurnEnded, TurnEntry, TurnSaved, TurnStarted, WorkspacePrepared,
 };
 use huxflux_store::{Clock, Migration, current_seq};
 use huxflux_testkit::{Hub, Runner};
@@ -188,4 +190,63 @@ pub(crate) async fn said(hub: &Hub, id: AgentId) -> Vec<String> {
     let entries = hub.read(move |connection| transcript(connection, id, None, 100)).await;
     let text = |entry: &huxflux_agents::Entry| entry.content.get("text")?.as_str().map(str::to_owned);
     entries.iter().rev().filter_map(text).collect()
+}
+
+pub(crate) fn bot_rights(machine: MachineId) -> Rights {
+    Rights {
+        repositories: BTreeSet::new(),
+        machines: BTreeSet::from([machine]),
+        harnesses: BTreeSet::from(["claude".into()]),
+        access: Access::default(),
+        workers: 1,
+        tokens: 100,
+        projects: false,
+        answers_permissions: false,
+        callbacks: BTreeSet::new(),
+    }
+}
+
+pub(crate) async fn linked_bot(hub: &Hub, name: &str, rights: Rights) -> ConnectionId {
+    let bot = NewBot {
+        code: "helper".into(),
+        name: name.into(),
+        description: String::new(),
+        picture: None,
+        writers: Writers::Me {},
+    };
+    let add = hub.write(move |tx| {
+        let me = Person { id: "me".into(), name: "Me".into() };
+        let link = add_link(tx, Caller::User, "Northwind", me)?;
+        add_bot(tx, Caller::User, link, bot, rights)
+    });
+    add.await.unwrap().0
+}
+
+pub(crate) async fn tell(
+    hub: &Hub,
+    caller: Caller,
+    to: AgentId,
+    text: &str,
+    tags: Vec<Tag>,
+) -> Result<EntryId, &'static str> {
+    let new = NewMessage { text: text.into(), tags, ..NewMessage::default() };
+    hub.write(move |tx| send_message(tx, caller, to, new)).await.map_err(|error| error.code())
+}
+
+/// The agent says this in its next turn, which then ends.
+pub(crate) async fn finish_next(runner: &mut Runner, text: &str) -> EntryId {
+    let (command, start) = next_start(runner).await;
+    runner.done(command, &TurnStarted { session: Some("one".into()) }).await;
+    let content = serde_json::json!({ "text": text });
+    let entry = TurnEntry { turn: start.turn, id: EntryId::generate(), kind: "text".into(), content };
+    let id = entry.id;
+    runner.say(TURN_ENTRY, &entry).await;
+    end(runner, start.turn, Outcome::Finished).await;
+    id
+}
+
+/// What the agent says after a message of the user.
+pub(crate) async fn reply(hub: &Hub, runner: &mut Runner, agent: AgentId, text: &str) -> EntryId {
+    say(hub, agent, "go on").await;
+    finish_next(runner, text).await
 }

@@ -67,6 +67,17 @@ post /v1/tasks {"title": "Order stickers for the fair"}
 post /v1/tasks {"title": "Ask hikers in all five regions which paths they miss, and which ones are closed for most of the year", "text": "For the report."}
 minutes 5
 
+# An agent of another system, which has a key.
+post helper=/v1/connections {"name": "Helper", "rights": {"repositories": [], "machines": ["{machine}"],
+  "harnesses": ["scripted"], "access": {"runs_in": "machine", "level": "full"}, "workers": 2, "tokens": 1000000}}
+outside helper menu Make a plan for the meals on the spring tour.
+outside helper invitation Write an invitation to the spring tour.
+outside helper invitation Make the invitation shorter.
+outside helper invitation Make the invitation friendlier.
+outside helper invitation Make the invitation shorter again.
+outside helper invitation Make the invitation friendlier again.
+outside helper invitation Is the invitation perfect now?
+
 # Chats that nothing happens in.
 chat many - Show distances in miles
 chat many - Weekly newsletter for hikers in the north, the south, the islands and all who asked for it in summer

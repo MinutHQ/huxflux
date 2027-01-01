@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use crate::{
     attention_answers::{Answer, Method, to_agent, to_question, to_secret},
     attention_model::{Kind, Need, asked},
+    attention_talk::{mentions, talks},
     attention_work::{led_work, outside, work},
 };
 
@@ -27,6 +28,8 @@ type Source = fn(&Connection) -> Result<Vec<Need>>;
 pub(crate) const SOURCES: &[Source] = &[
     approvals,
     questions,
+    mentions,
+    talks,
     secrets,
     usage_limits,
     failures,

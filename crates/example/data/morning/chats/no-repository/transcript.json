@@ -21,6 +21,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "Summarise last week's numbers in a table."
       },
       "id": "ent_00000000000000000000000000000030",

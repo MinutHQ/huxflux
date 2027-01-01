@@ -111,6 +111,7 @@ pub(crate) async fn send(
     let files = files.iter().map(|(hash, name)| NewAttachment { hash: *hash, name: (*name).into() });
     let new = NewMessage {
         text: text.into(),
+        tags: Vec::new(),
         files: files.collect(),
         delivery,
         key: None,

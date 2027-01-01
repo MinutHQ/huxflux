@@ -80,6 +80,27 @@ pub enum AgentEvent {
     /// A message was delivered, cancelled or lost.
     #[serde(rename = "message.changed")]
     MessageChanged { id: EntryId, state: MessageState },
+    /// The user or the worker tagged a bot, which gets this entry.
+    #[serde(rename = "bot.tagged")]
+    BotTagged { entry: EntryId, bot: ConnectionId },
+    /// The bot is done with it, or can't be reached.
+    #[serde(rename = "bot.answered")]
+    BotAnswered { entry: EntryId, bot: ConnectionId },
+    /// A bot or the worker tagged the user.
+    #[serde(rename = "user.tagged")]
+    UserTagged { entry: EntryId },
+    /// The user leaves that without an answer.
+    #[serde(rename = "user.tag_dismissed")]
+    MentionDismissed { entry: EntryId },
+    /// A bot and the worker wrote each other too much, so this waits for the user.
+    #[serde(rename = "talk.held")]
+    TalkHeld { entry: EntryId },
+    /// They can go on.
+    #[serde(rename = "talk.went_on")]
+    TalkWentOn {},
+    /// The user didn't let them go on.
+    #[serde(rename = "talk.ended")]
+    TalkEnded {},
     /// A turn began, waits, or ended.
     #[serde(rename = "turn.changed")]
     TurnChanged { id: TurnId, state: TurnState, failure: Option<Failure> },

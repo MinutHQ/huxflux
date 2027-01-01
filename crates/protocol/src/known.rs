@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::{Attachment, Author};
+use crate::{Attachment, Author, Tag};
 
 /// Everything that is ever added to a conversation has one of these. `KnownEntry` has what belongs to each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +42,7 @@ pub enum KnownEntry {
     /// A message to the agent, once the agent has it.
     Message(SentMessage),
     /// What the agent says, as Markdown.
-    Text(Words),
+    Text(Said),
     /// What the agent thinks, as Markdown.
     Thinking(Words),
     /// The agent uses a tool. The entry changes while that goes on.
@@ -78,10 +78,21 @@ pub struct Words {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Said {
+    pub text: String,
+    /// Bots that get this too, and the user if the agent wants an answer.
+    #[serde(default)]
+    pub tags: Vec<Tag>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct SentMessage {
     pub text: String,
     pub files: Vec<Attachment>,
     pub author: Author,
+    /// Who it is for. Empty means the worker, as does a tag for it. The worker isn't told about the others.
+    #[serde(default)]
+    pub tags: Vec<Tag>,
     /// The hub wrote it, because the user answered this request.
     pub approval: Option<RequestId>,
     /// The hub wrote it, and this is why, such as `task:tsk_…`.
@@ -220,7 +231,7 @@ mod tests {
                 )
                 .unwrap(),
             ),
-            ItemKind::Text => KnownEntry::Text(words()),
+            ItemKind::Text => KnownEntry::Text(Said { text: "Hi".into(), tags: Vec::new() }),
             ItemKind::Thinking => KnownEntry::Thinking(words()),
             ItemKind::ToolCall => KnownEntry::ToolCall(serde_json::from_value(json!({})).unwrap()),
             ItemKind::Plan => KnownEntry::Plan(Plan { entries: Vec::new() }),

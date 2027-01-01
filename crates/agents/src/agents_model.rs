@@ -6,7 +6,7 @@ use huxflux_kernel::{
     Result, TurnId, WorkspaceId,
 };
 use huxflux_profiles::Access;
-use huxflux_protocol::{Attachment, Author, Failure};
+use huxflux_protocol::{Attachment, Author, Failure, Tag};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -162,6 +162,10 @@ pub struct NewMessage {
     pub files: Vec<NewAttachment>,
     #[serde(default)]
     pub delivery: Delivery,
+    /// Who it is for. Without tags, it is for the worker, and with tags only for those. A bot can be tagged if it is
+    /// linked and not muted, and gets this message but nothing else of the chat.
+    #[serde(default)]
+    pub tags: Vec<Tag>,
     /// By default, `if_known`. An app that shows a list and lets the user choose from it says `always`. A command always
     /// starts a turn of its own, also with `this_turn`.
     #[serde(default = "AsCommand::if_known")]
@@ -219,6 +223,10 @@ pub struct Message {
     pub id: EntryId,
     pub agent: AgentId,
     pub author: Author,
+    /// Who it is for. Empty means the worker.
+    pub tags: Vec<Tag>,
+    /// The worker gets it only once the user lets the bot and the worker go on.
+    pub held: bool,
     /// Set when the hub wrote this, to pass on your answer to that request. These are not the user's own words.
     pub approval: Option<RequestId>,
     /// Set if the hub wrote it to pass on news, such as `pull:pul_…` for a pull request.

@@ -999,6 +999,49 @@
         }
       }
     },
+    "/v1/agents/{id}/talk": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Let a bot and a worker go on, or stop them.",
+        "description": "After ten messages without the user or finished work, the next one waits. A message of the user lets them go on too.",
+        "operationId": "talk",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TalkAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/transcript": {
       "get": {
         "tags": [
@@ -4058,6 +4101,38 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mentions/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Leave a message that tags you without an answer. It goes from \"Needs you\" on all devices.",
+        "operationId": "dismiss",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EntryId"
             }
           }
         ],
@@ -11501,6 +11576,38 @@
           }
         }
       },
+      "BotAnsweredEvent": {
+        "type": "object",
+        "description": "The bot is done with it, or can't be reached.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The bot is done with it, or can't be reached.",
+            "required": [
+              "entry",
+              "bot"
+            ],
+            "properties": {
+              "bot": {
+                "$ref": "#/components/schemas/ConnectionId"
+              },
+              "entry": {
+                "$ref": "#/components/schemas/EntryId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "bot.answered"
+            ]
+          }
+        }
+      },
       "BotAuthor": {
         "type": "object",
         "description": "As it was when it wrote.",
@@ -11533,6 +11640,38 @@
               "null"
             ],
             "description": "Where it lives. Missing if the user only gave it a key."
+          }
+        }
+      },
+      "BotTaggedEvent": {
+        "type": "object",
+        "description": "The user or the worker tagged a bot, which gets this entry.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user or the worker tagged a bot, which gets this entry.",
+            "required": [
+              "entry",
+              "bot"
+            ],
+            "properties": {
+              "bot": {
+                "$ref": "#/components/schemas/ConnectionId"
+              },
+              "entry": {
+                "$ref": "#/components/schemas/EntryId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "bot.tagged"
+            ]
           }
         }
       },
@@ -14772,6 +14911,12 @@
             "$ref": "#/components/schemas/ArtifactServerDisconnectedEvent"
           },
           {
+            "$ref": "#/components/schemas/BotAnsweredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/BotTaggedEvent"
+          },
+          {
             "$ref": "#/components/schemas/ChoicesChangedEvent"
           },
           {
@@ -15015,6 +15160,15 @@
             "$ref": "#/components/schemas/SecretAskedEvent"
           },
           {
+            "$ref": "#/components/schemas/TalkEndedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TalkHeldEvent"
+          },
+          {
+            "$ref": "#/components/schemas/TalkWentOnEvent"
+          },
+          {
             "$ref": "#/components/schemas/TaskChangedEvent"
           },
           {
@@ -15037,6 +15191,12 @@
           },
           {
             "$ref": "#/components/schemas/UsageLimitsChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/UserTagDismissedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/UserTaggedEvent"
           },
           {
             "$ref": "#/components/schemas/WorkspaceBrowserClosedEvent"
@@ -15132,6 +15292,8 @@
             "artifact_key.removed": "#/components/schemas/ArtifactKeyRemovedEvent",
             "artifact_server.connected": "#/components/schemas/ArtifactServerConnectedEvent",
             "artifact_server.disconnected": "#/components/schemas/ArtifactServerDisconnectedEvent",
+            "bot.answered": "#/components/schemas/BotAnsweredEvent",
+            "bot.tagged": "#/components/schemas/BotTaggedEvent",
             "choices.changed": "#/components/schemas/ChoicesChangedEvent",
             "client.added": "#/components/schemas/ClientAddedEvent",
             "client.removed": "#/components/schemas/ClientRemovedEvent",
@@ -15213,6 +15375,9 @@
             "sandboxes.saving_changed": "#/components/schemas/SandboxesSavingChangedEvent",
             "secret.answered": "#/components/schemas/SecretAnsweredEvent",
             "secret.asked": "#/components/schemas/SecretAskedEvent",
+            "talk.ended": "#/components/schemas/TalkEndedEvent",
+            "talk.held": "#/components/schemas/TalkHeldEvent",
+            "talk.went_on": "#/components/schemas/TalkWentOnEvent",
             "task.changed": "#/components/schemas/TaskChangedEvent",
             "task.check_changed": "#/components/schemas/TaskCheckChangedEvent",
             "task.comment_added": "#/components/schemas/TaskCommentAddedEvent",
@@ -15221,6 +15386,8 @@
             "turn.changed": "#/components/schemas/TurnChangedEvent",
             "usage.cost_added": "#/components/schemas/UsageCostAddedEvent",
             "usage.limits_changed": "#/components/schemas/UsageLimitsChangedEvent",
+            "user.tag_dismissed": "#/components/schemas/UserTagDismissedEvent",
+            "user.tagged": "#/components/schemas/UserTaggedEvent",
             "workspace.browser_closed": "#/components/schemas/WorkspaceBrowserClosedEvent",
             "workspace.browser_opened": "#/components/schemas/WorkspaceBrowserOpenedEvent",
             "workspace.changes": "#/components/schemas/WorkspaceChangesEvent",
@@ -16136,6 +16303,8 @@
           "id",
           "agent",
           "author",
+          "tags",
+          "held",
           "text",
           "command",
           "files",
@@ -16177,6 +16346,10 @@
               "$ref": "#/components/schemas/Attachment"
             }
           },
+          "held": {
+            "type": "boolean",
+            "description": "The worker gets it only once the user lets the bot and the worker go on."
+          },
           "id": {
             "$ref": "#/components/schemas/EntryId"
           },
@@ -16186,6 +16359,13 @@
           },
           "state": {
             "$ref": "#/components/schemas/MessageState"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "description": "Who it is for. Empty means the worker."
           },
           "text": {
             "type": "string"
@@ -16681,7 +16861,7 @@
               "string",
               "null"
             ],
-            "description": "Send an empty request to this address to leave it as it is. Only a failure has one."
+            "description": "Send an empty request to this address to leave it as it is. A failure and a tag have one."
           },
           "key": {
             "type": "string",
@@ -16998,6 +17178,8 @@
         "enum": [
           "approval",
           "question",
+          "mention",
+          "talk",
           "secret",
           "proposal",
           "sign_in",
@@ -17493,6 +17675,13 @@
               "$ref": "#/components/schemas/NewAttachment"
             },
             "description": "At most 20, uploaded before."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "description": "Who it is for. Without tags, it is for the worker, and with tags only for those. A bot can be tagged if it is\nlinked and not muted, and gets this message but nothing else of the chat."
           },
           "text": {
             "type": "string",
@@ -22104,6 +22293,24 @@
           "cloud_sandbox"
         ]
       },
+      "Said": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "description": "Bots that get this too, and the user if the agent wants an answer."
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
       "Sandbox": {
         "type": "object",
         "required": [
@@ -23420,6 +23627,13 @@
             "items": {
               "$ref": "#/components/schemas/Attachment"
             }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "description": "Who it is for. Empty means the worker, as does a tag for it. The worker isn't told about the others."
           },
           "text": {
             "type": "string"
@@ -26188,6 +26402,8 @@
                 "id",
                 "agent",
                 "author",
+                "tags",
+                "held",
                 "text",
                 "command",
                 "files",
@@ -26229,6 +26445,10 @@
                     "$ref": "#/components/schemas/Attachment"
                   }
                 },
+                "held": {
+                  "type": "boolean",
+                  "description": "The worker gets it only once the user lets the bot and the worker go on."
+                },
                 "id": {
                   "$ref": "#/components/schemas/EntryId"
                 },
@@ -26238,6 +26458,13 @@
                 },
                 "state": {
                   "$ref": "#/components/schemas/MessageState"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Tag"
+                  },
+                  "description": "Who it is for. Empty means the worker."
                 },
                 "text": {
                   "type": "string"
@@ -26322,7 +26549,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Send an empty request to this address to leave it as it is. Only a failure has one."
+                  "description": "Send an empty request to this address to leave it as it is. A failure and a tag have one."
                 },
                 "key": {
                   "type": "string",
@@ -27987,6 +28214,59 @@
           }
         }
       },
+      "Tag": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The worker in this chat.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "worker"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "bot",
+              "kind"
+            ],
+            "properties": {
+              "bot": {
+                "$ref": "#/components/schemas/ConnectionId"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "bot"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The user, who finds it in \"Needs you\" and gets a notification.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "user"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Who a message is for. Saved as IDs, so a new name changes nothing."
+      },
       "TakeBack": {
         "type": "object",
         "required": [
@@ -27996,6 +28276,86 @@
           "from": {
             "type": "string",
             "description": "One of `given_to`."
+          }
+        }
+      },
+      "TalkAnswer": {
+        "type": "object",
+        "required": [
+          "go_on"
+        ],
+        "properties": {
+          "go_on": {
+            "type": "boolean",
+            "description": "Otherwise the message that waits is dropped, and the next one waits again."
+          }
+        }
+      },
+      "TalkEndedEvent": {
+        "type": "object",
+        "description": "The user didn't let them go on.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user didn't let them go on."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "talk.ended"
+            ]
+          }
+        }
+      },
+      "TalkHeldEvent": {
+        "type": "object",
+        "description": "A bot and the worker wrote each other too much, so this waits for the user.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A bot and the worker wrote each other too much, so this waits for the user.",
+            "required": [
+              "entry"
+            ],
+            "properties": {
+              "entry": {
+                "$ref": "#/components/schemas/EntryId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "talk.held"
+            ]
+          }
+        }
+      },
+      "TalkWentOnEvent": {
+        "type": "object",
+        "description": "They can go on.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "They can go on."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "talk.went_on"
+            ]
           }
         }
       },
@@ -28632,7 +28992,7 @@
         ],
         "properties": {
           "content": {
-            "$ref": "#/components/schemas/Words",
+            "$ref": "#/components/schemas/Said",
             "description": "What the agent says, as Markdown."
           },
           "kind": {
@@ -29319,6 +29679,62 @@
               "$ref": "#/components/schemas/PullRequirement"
             },
             "description": "What the repository requires and the user chose to go without."
+          }
+        }
+      },
+      "UserTagDismissedEvent": {
+        "type": "object",
+        "description": "The user leaves that without an answer.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user leaves that without an answer.",
+            "required": [
+              "entry"
+            ],
+            "properties": {
+              "entry": {
+                "$ref": "#/components/schemas/EntryId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "user.tag_dismissed"
+            ]
+          }
+        }
+      },
+      "UserTaggedEvent": {
+        "type": "object",
+        "description": "A bot or the worker tagged the user.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A bot or the worker tagged the user.",
+            "required": [
+              "entry"
+            ],
+            "properties": {
+              "entry": {
+                "$ref": "#/components/schemas/EntryId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "user.tagged"
+            ]
           }
         }
       },

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use huxflux_agents::{agent, tell_agent};
+use huxflux_agents::{agent, tell_agent, work_finished};
 use huxflux_kernel::{ChangeId, Error, Result, TaskId};
 use huxflux_policy::Caller;
 use huxflux_store::{NewEvent, Tx};
@@ -71,6 +71,12 @@ pub(crate) fn change(tx: &mut Tx<'_>, by: &str, task: &TaskRecord, fields: Field
         && let (Role::WorkerWithTask, project) = role(tx.connection(), worker)?
     {
         set_role(tx, worker, Role::Worker, project)?;
+    }
+    if was != Stage::Done
+        && is == Stage::Done
+        && let Some(worker) = changed.fields.worker
+    {
+        work_finished(tx, worker)?;
     }
     if was == Stage::Checking && is != Stage::Checking {
         stop_check(tx, task.id)?;

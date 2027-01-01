@@ -135,6 +135,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "News about pull request #41 \"Add a dark mode\" (huxflux/dark-mode): https://code.example/lantern/lantern-app/pull/41\n- Check \"test\" failed on 00000000"
       },
       "id": "ent_00000000000000000000000000000034",
@@ -190,6 +191,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "Looks good. Push it and open a pull request."
       },
       "id": "ent_00000000000000000000000000000022",
@@ -219,6 +221,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "Which colors did you choose, and why?"
       },
       "id": "ent_0000000000000000000000000000001f",
@@ -308,6 +311,7 @@
             "size": 2381
           }
         ],
+        "tags": [],
         "text": "Like this picture, please."
       },
       "id": "ent_00000000000000000000000000000019",
@@ -462,6 +466,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "Can the map get darker at night too?"
       },
       "id": "ent_00000000000000000000000000000010",
@@ -631,6 +636,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "Add a dark mode to the settings page. Follow the system by default."
       },
       "id": "ent_00000000000000000000000000000007",

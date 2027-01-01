@@ -104,6 +104,25 @@ Each message has an `author`. Its `kind` says how to show it:
 
 Load a `picture` from `/v1/files/{hash}`. The hub has checked and saved it, so your app never asks the other system. Show a `kind` that you don't know like a bot, and never like the user.
 
+### Who a message is for
+
+Without `tags`, a message goes to the worker. Say it to others with `tags`:
+
+```json
+{ "text": "Is Friday free?", "tags": [{ "kind": "bot", "bot": "…" }] }
+```
+
+| `kind` | Goes to |
+|---|---|
+| `worker` | The worker. Needed only together with others |
+| `bot` | That bot. Its ID is in the `author` of what it wrote |
+| `user` | The user. Only bots and workers use it |
+
+- **A tag is an ID.** Show its name in the text as you like, and send the ID in `tags`.
+- **The worker isn't told** about a message that isn't for it.
+- **The answer of a bot** comes into the chat as a message with the bot as `author`.
+- **A message with `held`** in the queue waits for the user, because a bot and a worker wrote ten messages without one. "Needs you" has the answers.
+
 ## Answer what an agent asks
 
 Everything that waits for the user is in one list, with `answers` that are ready to send. Each has a `label` for a button, and the `method`, `address` and `body` of a request:

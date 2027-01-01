@@ -36,7 +36,7 @@ async fn play(mut world: World) {
                 let start: StartTurn = read(command);
                 world.runner.done(id, &TurnStarted { session: Some("one".into()) }).await;
                 let text = start.message.text;
-                match text.lines().last().unwrap() {
+                match text.lines().last().unwrap().trim_start_matches("> ") {
                     "wait" => {}
                     "ask" => drop(world.asks(start.turn, form("Which one?")).await),
                     text => world.finish(start.turn, &format!("Done: {text}")).await,

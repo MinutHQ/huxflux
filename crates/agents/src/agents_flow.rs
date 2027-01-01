@@ -4,9 +4,7 @@ use huxflux_files::stop_using;
 use huxflux_kernel::{AgentId, EntryId, Error, Result, TurnId};
 use huxflux_machines::send_command;
 use huxflux_profiles::note_turn;
-use huxflux_protocol::{
-    Failure, Input, ItemKind, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn,
-};
+use huxflux_protocol::{Failure, ItemKind, SEND_INPUT, SESSION_LOST, START_TURN, SendInput, StartTurn};
 use huxflux_sandboxes::check_fits;
 use huxflux_store::{NewEvent, Tx, current_seq};
 use huxflux_tools::tool_names;
@@ -16,7 +14,6 @@ use huxflux_workspaces::{
 
 use crate::{
     agents_access::reach,
-    agents_authors::told,
     agents_commands::too_early,
     agents_entry_store,
     agents_events::AgentEvent,
@@ -27,6 +24,7 @@ use crate::{
     agents_reading_store,
     agents_sessions::{HarnessSession, TurnResult},
     agents_store,
+    agents_tags_flow::{input, worker_spoke},
     agents_turn::{Change, TurnState, next},
     agents_usage_store, agents_versions_store,
 };
@@ -51,7 +49,7 @@ pub(crate) fn add_message(
     )?)?;
     first_message(tx, agent, message)?;
     // Agents don't look for commands in what comes into a turn.
-    if delivery == Delivery::ThisTurn && !message.command {
+    if delivery == Delivery::ThisTurn && !message.command && !message.held {
         send_into_turn(tx, agent, message)?;
     }
     start_next(tx, agent.id)
@@ -64,14 +62,9 @@ fn send_into_turn(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message) -> Re
     if matches!(turn.state, TurnState::Queued | TurnState::Stopping) {
         return Ok(());
     }
-    let input = SendInput { turn: turn.id, message: input(message.clone()) };
+    let input = SendInput { turn: turn.id, message: input(tx.connection(), message.clone())? };
     let command = send_command(tx, agent.machine, SEND_INPUT, serde_json::to_value(input)?)?;
     agents_store::send_into(tx.connection(), message.id, turn.id, Some(command))
-}
-
-fn input(message: Message) -> Input {
-    let text = told(&message.author, message.text);
-    Input { id: message.id, text, files: message.files, command: message.command }
 }
 
 /// The only way a turn changes. When it ends, the next message in the queue starts a new one.
@@ -84,6 +77,7 @@ pub(crate) fn change_turn(
     let turn = apply(tx, turn, change, failure)?;
     if turn.state.has_ended() {
         turn_ended(tx, &turn)?;
+        worker_spoke(tx, &turn)?;
         start_next(tx, turn.agent)?;
     }
     Ok(())
@@ -234,7 +228,7 @@ fn send_start(tx: &mut Tx<'_>, agent: &AgentRecord, turn: &Turn, folder: String)
         handover,
         settings: agent.settings.clone(),
         tools: tool_names(tx.connection(), agent.id)?,
-        message: input(message),
+        message: input(tx.connection(), message)?,
         limits: reach(tx.connection(), agent.id)?,
     };
     note_turn(tx, &start.limits)?;

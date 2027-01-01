@@ -8,6 +8,7 @@ mod attention_queries;
 mod attention_service;
 mod attention_sources;
 mod attention_store;
+mod attention_talk;
 mod attention_work;
 
 pub use attention_answers::{Answer, Choice, Input, Method, Takes};

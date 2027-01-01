@@ -125,6 +125,7 @@
         },
         "command": false,
         "files": [],
+        "tags": [],
         "text": "Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."
       },
       "id": "ent_0000000000000000000000000000006a",

@@ -20,8 +20,9 @@ pub(crate) fn copy_message(
 ) -> Result<()> {
     connection.execute(
         "INSERT INTO agents_messages (id, agent, author, approval, about, text, files, state, sent_at_ms, turn,
-             is_command, sender, connection)
-         SELECT ?2, ?3, author, approval, about, text, files, state, sent_at_ms, ?4, is_command, sender, connection
+             is_command, sender, connection, tags, to_worker)
+         SELECT ?2, ?3, author, approval, about, text, files, state, sent_at_ms, ?4, is_command, sender, connection,
+             tags, to_worker
          FROM agents_messages WHERE id = ?1",
         [message.to_string(), new.to_string(), agent.to_string(), turn.to_string()],
     )?;

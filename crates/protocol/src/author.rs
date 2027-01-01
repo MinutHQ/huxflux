@@ -38,6 +38,19 @@ pub struct BotAuthor {
     pub picture: Option<FileHash>,
 }
 
+/// Who a message is for. Saved as IDs, so a new name changes nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Tag {
+    /// The worker in this chat.
+    Worker {},
+    Bot {
+        bot: ConnectionId,
+    },
+    /// The user, who finds it in "Needs you" and gets a notification.
+    User {},
+}
+
 impl Author {
     pub const fn worker(&self) -> Option<AgentId> {
         match self {

@@ -1,6 +1,6 @@
 //! What an answer of a code host changes, and which agents are told.
 
-use huxflux_agents::{agent_in, is_active, tell_agent};
+use huxflux_agents::{agent_in, is_active, tell_agent, work_finished};
 use huxflux_kernel::{AgentId, PullId, Result};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_workspaces::work_in;
@@ -8,7 +8,7 @@ use huxflux_workspaces::work_in;
 use crate::{
     pulls_code_hosts::PullAddress,
     pulls_events::PullEvent,
-    pulls_host::{Changes, CheckState, Description, Details, FoundRepository, Summary},
+    pulls_host::{Changes, CheckState, Description, Details, FoundRepository, PullState, Summary},
     pulls_match::{Published, waiting_since, worked_on_since},
     pulls_merged::{AfterMerge, settle},
     pulls_model::{PullRecord, Trouble, Wanted},
@@ -78,13 +78,14 @@ pub(crate) fn changed(
     let mut pulls: Vec<_> = new.collect();
     let new = pulls.len();
     pulls.extend(known);
-    let mut is_changed = Vec::new();
+    let (mut is_changed, mut earlier) = (Vec::new(), Vec::new());
     for pull in &mut pulls {
         let before = pull.summary.clone();
         if let Some(summary) = changes.pulls.iter().find(|summary| summary.number == pull.number) {
             pull.update(summary, now_ms);
         }
         is_changed.push(before != pull.summary);
+        earlier.push(before);
     }
     let all: Vec<_> = pulls.iter().filter_map(|pull| pull.summary.clone()).collect();
     // A pull request that wasn't listed can have changed too, unless the host was only asked what is new.
@@ -108,6 +109,9 @@ pub(crate) fn changed(
         if !links.is_empty() && (is_changed || is_linked || is_old) {
             pull.wanted = pull.wanted.max(Wanted::InBackground);
             pulls_store::save_pull(tx.connection(), &pull)?;
+        }
+        if is_changed {
+            note_merged(tx, earlier.get(index).and_then(Option::as_ref), &pull)?;
         }
         if is_changed || is_linked || is_settled {
             publish(tx, pull)?;
@@ -189,6 +193,7 @@ pub(crate) fn detailed(
         let is_queued = pull.details.as_ref().is_some_and(|details| details.merge.is_queued);
         let is_settled = pull.problem.is_none() && settle(tx, &pull, is_queued, after)?;
         tell(tx, &host.pull, &pull)?;
+        note_merged(tx, before.0.as_ref(), &pull)?;
         if is_settled || before != (pull.summary.clone(), pull.details.clone(), pull.problem.clone()) {
             publish(tx, pull)?;
         } else {
@@ -200,6 +205,20 @@ pub(crate) fn detailed(
 }
 
 /// Marks news as told in the transaction that saves the message, so that none is lost or repeated.
+/// A bot and a worker that wrote each other a lot can go on, because something came of it.
+pub(crate) fn note_merged(tx: &mut Tx<'_>, before: Option<&Summary>, pull: &PullRecord) -> Result<()> {
+    let is_merged = |summary: &Summary| summary.state == PullState::Merged;
+    if before.is_some_and(is_merged) || !pull.summary.as_ref().is_some_and(is_merged) {
+        return Ok(());
+    }
+    for (link, _) in pulls_store::links(tx.connection(), pull.id)? {
+        if is_active(tx.connection(), link.agent)? {
+            work_finished(tx, link.agent)?;
+        }
+    }
+    Ok(())
+}
+
 fn tell(tx: &mut Tx<'_>, word: &str, pull: &PullRecord) -> Result<()> {
     let Some(details) = &pull.details else { return Ok(()) };
     let links = pulls_store::links(tx.connection(), pull.id)?;

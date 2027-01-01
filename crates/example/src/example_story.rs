@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, fs, io, path::PathBuf, time::Duration};
 
 use anyhow::{Context, bail};
 use huxflux_pulls::Details;
-use huxflux_testkit::Events;
+use huxflux_testkit::{Client, Events};
 use reqwest::Method;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -132,6 +132,7 @@ impl<'a> Story<'a> {
                 let path = format!("/v1/agents/{}/messages", self.id(agent)?);
                 self.post(&path, &json!({ "text": text })).await?;
             }
+            "outside" => self.outside(rest).await?,
             "read" => {
                 let path = format!("/v1/agents/{}/read", self.id(rest)?);
                 self.post(&path, &json!({ "to": self.heard.newest() })).await?;
@@ -193,6 +194,9 @@ impl<'a> Story<'a> {
         if let Some(id) = reply.get("id").and_then(Value::as_str).filter(|_| !name.is_empty()) {
             self.names.insert(name.into(), id.into());
         }
+        if let Some(key) = reply.get("key").and_then(Value::as_str).filter(|_| !name.is_empty()) {
+            self.names.insert(format!("{name}-key"), key.into());
+        }
     }
 
     /// Its name, and its address if it isn't at the usual code host.
@@ -225,6 +229,25 @@ impl<'a> Story<'a> {
         }
         let made = self.post("/v1/agents", &new).await?;
         self.name(name, &made);
+        Ok(())
+    }
+
+    /// `outside helper name message`, over A2A with the key of `helper`. The chat has the name, or gets it now.
+    async fn outside(&mut self, rest: &str) -> anyhow::Result<()> {
+        let (connection, rest) = split(rest)?;
+        let (chat, text) = split(rest)?;
+        let client = Client::new(self.example.client.url(), Some(self.id(&format!("{connection}-key"))?));
+        let mut message = json!({
+            "messageId": self.settled.len().to_string(), "role": "ROLE_USER", "parts": [{ "text": text }],
+        });
+        if let Some((known, message)) = self.names.get(chat).zip(message.as_object_mut()) {
+            message.insert("contextId".into(), known.as_str().into());
+        }
+        let content = json!({ "message": message, "configuration": { "returnImmediately": true } });
+        let request = client.request(Method::POST, "/a2a/message:send").header("a2a-version", "1.0");
+        let reply: Value = request.json(&content).send().await?.error_for_status()?.json().await?;
+        let known = reply["task"]["contextId"].as_str().context("it has no chat")?;
+        self.names.insert(chat.into(), known.into());
         Ok(())
     }
 

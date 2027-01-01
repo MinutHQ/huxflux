@@ -1,6 +1,6 @@
 # Linked systems and bots in chats
 
-Another agent system can have many people with roles, and bots that work for them, such as one that looks after a person's email and tasks. Its user also uses Huxflux. **Agreed. Being built, see [Built so far](#built-so-far).** Without a link, such a system can give work to a hub over MCP and A2A with a key. It shows up under the name of the key.
+Another agent system can have many people with roles, and bots that work for them, such as one that looks after a person's email and tasks. Its user also uses Huxflux. **Agreed and built, see [Built so far](#built-so-far).** Without a link, such a system can give work to a hub over MCP and A2A with a key. It shows up under the name of the key.
 
 ## Linking a person
 
@@ -87,3 +87,6 @@ The extension for the sender and tags is written down like Common Artifacts, so 
 - **Authors.** Every message says who wrote it: the user, a worker, Huxflux, a bot with its system, or a guest through a bot. Workers are told too, in one short line of the new message, so nothing earlier changes and the prompt cache keeps working. Every line of a bot is quoted, and its name can't be "you" or "Huxflux".
 - **Bots as connections.** Each bot of a link has its own key and rights, so a key proves which bot writes. The user chooses who may write through it, and can mute it in one chat or everywhere.
 - **Tags.** A message goes to the worker, to bots, to the user, or to several of them, by ID. The worker isn't told about what is for others. A message to the user is in "Needs you" and in a notification. After ten messages between a bot and a worker, the next one waits until the user says that they can go on, or the work is finished. The user can also stop them.
+- **Shared bots.** Each message of a linked bot says who wrote it, and the hub takes it only from people whom the user chose. This is checked again with each message. Others are shown as guests. They can start chats and add to them, and never answer a question or a permission. They also start no tasks or projects, because these don't show who asked for them.
+
+**Not built:** artifacts still have their own sign-in and don't use the link yet. A new name or picture of a bot is only taken over by linking again. Nothing has been tried with a real other system.

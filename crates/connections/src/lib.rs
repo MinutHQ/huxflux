@@ -46,6 +46,7 @@ mod connections_results;
 mod connections_service;
 mod connections_store;
 mod connections_tell;
+mod connections_voice;
 mod connections_webhooks_calls;
 mod connections_webhooks_model;
 mod connections_webhooks_store;
@@ -70,6 +71,7 @@ pub use connections_outbound::{Names, Outbound};
 pub use connections_queries::progress;
 pub use connections_service::ConnectionsService;
 pub use connections_told::ConnectionEvent;
+pub use connections_voice::Voice;
 pub use connections_webhooks_model::{Delivery, Lifetime, NewWebhook, Secret};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[

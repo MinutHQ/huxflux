@@ -6,10 +6,12 @@ pub(crate) mod stream;
 use std::{collections::BTreeSet, sync::atomic::AtomicU32};
 
 pub(crate) use Caller::User;
-use huxflux_access::{Rights, add_connection, change_connection, remove_connection};
+use huxflux_access::{
+    NewBot, Person, Rights, Writers, add_bot, add_connection, add_link, change_connection, remove_connection,
+};
 use huxflux_agents::{AgentsListener, NamedBy, Naming, set_naming};
 use huxflux_connections::{
-    CallbacksService, ConnectionsService, Kind, NewRequest, Outbound, Progress, State, ask, progress,
+    CallbacksService, ConnectionsService, Kind, NewRequest, Outbound, Progress, State, Voice, ask, progress,
     refresh, routes,
 };
 use huxflux_kernel::{ConnectionId, MachineId, OutsideRequestId, RequestId, Result, Service, TurnId};
@@ -244,6 +246,26 @@ pub(crate) async fn connect(hub: &Hub, rights: Rights) -> (ConnectionId, String)
     hub.write(move |tx| add_connection(tx, User, &name, rights)).await.unwrap()
 }
 
+/// A bot of another system that the user robin has linked.
+pub(crate) async fn linked(hub: &Hub, rights: Rights, writers: Writers) -> (ConnectionId, String) {
+    let bot = NewBot {
+        code: "helper".into(),
+        name: "Helper".into(),
+        description: String::new(),
+        picture: None,
+        writers,
+    };
+    let made = hub.write(move |tx| {
+        let link = add_link(tx, User, "Northwind", person("robin"))?;
+        add_bot(tx, User, link, bot, rights)
+    });
+    made.await.unwrap()
+}
+
+pub(crate) fn person(id: &str) -> Person {
+    Person { id: id.into(), name: format!("Name of {id}") }
+}
+
 pub(crate) fn form(text: &str) -> Value {
     let schema = json!({ "type": "object", "properties": { "name": { "type": "string" } } });
     json!({ "kind": "form", "message": text, "schema": schema })
@@ -294,4 +316,5 @@ pub(crate) const PROJECT: NewRequest = NewRequest {
     workers: Some(2),
     tokens: Some(50),
     hops: 0,
+    voice: Voice { from: None, tags: Vec::new() },
 };

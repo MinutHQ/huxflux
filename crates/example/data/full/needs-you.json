@@ -192,6 +192,56 @@
       "title": "Make a plan for the meals on the spring tour."
     },
     {
+      "agent": "agt_00000000000000000000000000000201",
+      "answer_at": "/v1/agents/agt_00000000000000000000000000000201/messages",
+      "answers": [
+        {
+          "address": "/v1/agents/agt_00000000000000000000000000000201/messages",
+          "body": {
+            "tags": [
+              {
+                "bot": "con_000000000000000000000000000001fe",
+                "kind": "bot"
+              }
+            ]
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/text",
+              "is_needed": true,
+              "label": "Message",
+              "takes": {
+                "kind": "text"
+              }
+            }
+          ],
+          "label": "Answer",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/mentions/ent_00000000000000000000000000000206/dismiss",
+          "body": {},
+          "destroys": false,
+          "inputs": [],
+          "label": "Leave it",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
+      "asked_by": "Planner",
+      "dismiss_at": "/v1/mentions/ent_00000000000000000000000000000206/dismiss",
+      "key": "mention:ent_00000000000000000000000000000206",
+      "kind": "mention",
+      "project": null,
+      "pull": null,
+      "since_ms": 1772447824000,
+      "task": null,
+      "text": "Planner (bot, Northwind): @you Kim asks for benches on the map. Is that fine?",
+      "title": "Could the map show benches along the trails?"
+    },
+    {
       "agent": "agt_000000000000000000000000000001fa",
       "answer_at": "/v1/agents/agt_000000000000000000000000000001fa/talk",
       "answers": [
@@ -490,10 +540,10 @@
     },
     {
       "agent": null,
-      "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000251/start",
+      "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000257/start",
       "answers": [
         {
-          "address": "/v1/sandboxes/sbx_00000000000000000000000000000251/start",
+          "address": "/v1/sandboxes/sbx_00000000000000000000000000000257/start",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -504,7 +554,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "sandbox-ends:sbx_00000000000000000000000000000251:1772448304000",
+      "key": "sandbox-ends:sbx_00000000000000000000000000000257:1772448304000",
       "kind": "sandbox_ends",
       "project": null,
       "pull": null,
@@ -824,5 +874,5 @@
       "title": "Accessible buttons"
     }
   ],
-  "seq": 1447
+  "seq": 1470
 }

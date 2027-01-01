@@ -1223,6 +1223,7 @@ dependencies = [
  "huxflux-harness",
  "huxflux-hub",
  "huxflux-kernel",
+ "huxflux-links",
  "huxflux-protocol",
  "huxflux-pulls",
  "huxflux-relay",

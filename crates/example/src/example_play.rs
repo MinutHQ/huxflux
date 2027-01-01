@@ -73,8 +73,17 @@ pub(crate) async fn play(folder: &Folder, listen: SocketAddr, away: bool, empty:
         println!("export AWAY={}\nexport LINK='{link}'", phone.url);
     }
     println!("export MACHINE={}\nexport OTHER={}", example.machine, other.url);
+    // It only listens once it was asked, and someone can press the keys as soon as they read that they can.
+    let mut ended = std::pin::pin!(tokio::signal::ctrl_c());
+    let is_over = tokio::select! {
+        biased;
+        over = &mut ended => over.map(|()| true)?,
+        () = std::future::ready(()) => false,
+    };
     println!("\nEnd it with Ctrl+C.");
-    tokio::signal::ctrl_c().await?;
+    if !is_over {
+        ended.await?;
+    }
     drop(away);
     example.stop().await
 }

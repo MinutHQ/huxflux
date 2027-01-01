@@ -3,8 +3,11 @@
 use huxflux_kernel::{
     AgentId, ConnectionId, EntryId, Error, FileHash, OutsideRequestId, ProjectId, RequestId, Result, TaskId,
 };
+use huxflux_protocol::Tag;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+
+use crate::connections_voice::Voice;
 
 /// Those that are still open, of one connection.
 pub(crate) const MOST_OPEN: usize = 50;
@@ -64,6 +67,8 @@ pub struct NewRequest {
     /// How many agents have passed this on.
     #[serde(default)]
     pub hops: u32,
+    #[serde(skip_deserializing, skip_serializing_if = "Voice::is_silent")]
+    pub voice: Voice,
 }
 
 impl NewRequest {
@@ -72,6 +77,16 @@ impl NewRequest {
         if self.hops > MOST_HOPS {
             let text = "Too many agents have passed this on. It may be going in circles.";
             return Err(Error::denied("too_many_hops", text));
+        }
+        let only_worker = self.voice.tags.iter().all(|tag| *tag == Tag::Worker {});
+        let is_ok = match self.kind {
+            Kind::Message => true,
+            Kind::Worker => self.voice.is_for_worker(),
+            Kind::Task | Kind::Project => only_worker,
+        };
+        if !is_ok {
+            let text = "New work is for a worker. Tag others in a message that belongs to a conversation.";
+            return Err(Error::invalid("invalid_tags", text));
         }
         Ok(())
     }

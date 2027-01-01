@@ -1,6 +1,6 @@
 use crate::support::{World, form, permission, rights};
 use huxflux_access::Rights;
-use huxflux_connections::{Said, State, reply};
+use huxflux_connections::{Said, State, Voice, reply};
 use huxflux_kernel::{OutsideRequestId, RequestId};
 use huxflux_protocol::{ANSWER, GiveAnswer};
 use serde_json::{Value, json};
@@ -14,7 +14,12 @@ async fn say(
     key: &'static str,
 ) -> Result<(), &'static str> {
     let me = world.me;
-    world.run(move |tx| reply(tx, me, id, &Said { text, data: data.as_ref(), question }, key)).await
+    world
+        .run(move |tx| {
+            let said = Said { text, data: data.as_ref(), question, voice: &Voice::default() };
+            reply(tx, me, id, &said, key)
+        })
+        .await
 }
 
 #[tokio::test]

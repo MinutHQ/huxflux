@@ -18,6 +18,7 @@ use crate::{
     connections_queries::{find, listed, progress},
     connections_results::{MOST_BYTES, described, made_for, pulls_for},
     connections_store::Page,
+    connections_voice::Voice,
 };
 
 /// Less than what most clients wait for an answer.
@@ -191,7 +192,9 @@ pub(crate) async fn call(
         }
         "answer" => {
             let Reply { request, question, answer: content } = read(arguments)?;
-            store.write(move |tx| answer(tx, me, request, question, content.as_ref())).await?;
+            store
+                .write(move |tx| answer(tx, me, (request, question), content.as_ref(), &Voice::default()))
+                .await?;
             Given::Answer(shown(desk, me, request, Duration::ZERO).await?)
         }
         "stop_request" => {

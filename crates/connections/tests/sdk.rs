@@ -2,9 +2,9 @@
 
 use std::{collections::BTreeSet, path::Path, process::Stdio, sync::Arc, time::Duration};
 
-use crate::support::{User, World, form, receiver::trusting};
+use crate::support::{User, World, form, linked, person, receiver::trusting, rights};
 use axum::{body::Bytes, http::HeaderMap, routing::post};
-use huxflux_access::Rights;
+use huxflux_access::{Rights, Writers};
 use huxflux_connections::routes;
 use huxflux_protocol::{
     ANSWER, GiveAnswer, Outcome, PREPARE_WORKSPACE, PrepareWorkspace, RunnerCommand, START_TURN, STOP_TURN,
@@ -126,7 +126,10 @@ async fn run_with(program: &str, text: &str) {
 }
 
 async fn run_from(program: &str, text: &str, way: Way) {
-    let mut world = World::new().await;
+    run_in(World::new().await, program, text, way).await;
+}
+
+async fn run_in(mut world: World, program: &str, text: &str, way: Way) {
     let port = port_for_a_program().await;
     let callback = format!("http://127.0.0.1:{port}/told");
     let front = SecurePort::open().await;
@@ -134,7 +137,7 @@ async fn run_from(program: &str, text: &str, way: Way) {
     world.outbound = trusting(&front);
     tokio::spawn(stand_in_front(front, port));
     let callbacks = BTreeSet::from([callback.parse().unwrap(), webhook.parse().unwrap()]);
-    let usual = crate::support::rights(world.machine);
+    let usual = rights(world.machine);
     world.allow(Rights { workers: 10, tokens: 1_000_000, callbacks, ..usual }).await;
     world.follow_along();
     let (key, places) = (world.key.clone(), WebAddresses::start().await);
@@ -180,6 +183,15 @@ async fn the_example_for_webhooks_works() {
 #[ignore = "needs the clients from npm"]
 async fn the_official_client_of_a2a_works() {
     run("a2a.check.ts").await;
+}
+
+#[tokio::test]
+#[ignore = "needs the clients from npm"]
+async fn a_linked_bot_with_the_official_client_of_a2a_works() {
+    let mut world = World::new().await;
+    let writers = Writers::People { people: vec![person("kim")] };
+    (world.me, world.key) = linked(&world.hub, rights(world.machine), writers).await;
+    run_in(world, "linked.check.ts", "", Way::Near).await;
 }
 
 #[tokio::test]

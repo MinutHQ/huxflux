@@ -83,6 +83,9 @@ link planner {"repositories": [], "machines": ["{machine}"], "harnesses": ["scri
   "access": {"runs_in": "machine", "level": "full"}, "workers": 2, "tokens": 1000000}
 post /v1/agents/{chooses}/messages {"text": "Is a name for the app in the plan?",
   "tags": [{"kind": "bot", "bot": "{planner}"}]}
+# Kim uses the same bot, and the user lets Kim write here.
+outside planner/kim benches Could the map show benches along the trails?
+outside planner/robin benches @you Kim asks for benches on the map. Is that fine?
 
 # Chats that nothing happens in.
 chat many - Show distances in miles
@@ -139,6 +142,7 @@ save-page full/chats/long/earlier {long}
 save-chat full/chats/several-pulls {many-pulls}
 save-chat full/chats/permission {asks}
 save-chat full/chats/question {chooses}
+save-chat full/chats/guest {benches}
 save-chat full/chats/secret {secret}
 save-chat full/chats/usage-limit {limit}
 save-project full/project {reached}

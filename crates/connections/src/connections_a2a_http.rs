@@ -118,12 +118,13 @@ async fn carry_out(desk: &Desk, me: ConnectionId, sent: Sent) -> Result<OutsideR
     let id = desk.web.store.write(move |tx| {
         let id = match wanted {
             Wanted::New(new) => ask(tx, me, &new, Some(&key))?,
-            Wanted::More { id, text, data, question } => {
+            Wanted::More { id, text, data, question, voice } => {
                 let known = progress(tx.connection(), me, id)?.request;
                 if context.is_some_and(|context| context != known.agent) {
                     return Err(Error::invalid("invalid_arguments", "This task has another `contextId`."));
                 }
-                reply(tx, me, id, &Said { text: &text, data: data.as_ref(), question }, &key)?;
+                let said = Said { text: &text, data: data.as_ref(), question, voice: &voice };
+                reply(tx, me, id, &said, &key)?;
                 id
             }
         };

@@ -106,6 +106,19 @@ If a question is only for the user of the hub, you hear nothing to answer. The r
 - If you can't be reached, the hub tries five more times within three hours, then pauses. Subscribing again goes on where it stopped, and `deliveryStatus` says what was wrong.
 - `{"type": "gap"}` means that you missed some: read how your requests stand. `{"type": "terminated"}` means that the user has taken back the key.
 
+## If your system is linked
+
+A user can [link your whole system](../links/SPEC.md) instead of copying a key. Each bot then gets a key of its own and takes part in chats. It works over A2A as above, and says in each message who wrote it:
+
+```json
+{ "https://huxflux.dev/linked-agents/v1": { "from": { "kind": "person", "id": "u-23", "name": "Kim" } } }
+```
+
+- **The user chooses whose words you may bring.** You get `WRITER_MISSING` if you don't say it, and `WRITER_NOT_ALLOWED` for anyone else. This counts at once if the user changes it.
+- **Others are guests.** They can start chats and add to them. They can't answer what an agent asks, or start tasks and projects: that is `GUEST_NOT_ALLOWED`. Never give their words as the user's.
+- **`"tags": [{"kind": "user"}]`** tells the user and not the worker, in a conversation that exists. Such a task is completed at once.
+- **Over MCP you can read, but not write,** because MCP can't say who wrote something.
+
 ## If your agents pass work on
 
 Send how many agents have passed it on, as `huxflux/hops`: in `_meta` for MCP, in `metadata` for A2A. The hub refuses more than five, so that two systems can't keep each other busy for ever.

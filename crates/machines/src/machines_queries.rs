@@ -21,6 +21,13 @@ pub fn waits_for_runner(connection: &Connection, id: MachineId) -> Result<bool> 
     machines_store::has_own_code(connection, id)
 }
 
+/// What people call this harness. Its name if no machine knows it any more, such as after a plugin was removed.
+pub fn harness_title(connection: &Connection, name: &str) -> Result<String> {
+    let all = machines(connection)?.into_iter().flat_map(|machine| machine.harnesses);
+    let known = all.into_iter().find(|harness| harness.name == name);
+    Ok(known.map_or_else(|| name.to_owned(), |harness| harness.title))
+}
+
 /// The kinds of the commands that it hasn't finished, oldest first.
 pub fn waiting_work(connection: &Connection, id: MachineId) -> Result<Vec<String>> {
     machines_store::waiting_kinds(connection, id)

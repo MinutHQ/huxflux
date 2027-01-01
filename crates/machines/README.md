@@ -20,6 +20,7 @@ Runners: pairing, their connection, and the commands and events that travel over
 | `disconnect_all` | Call it when the hub starts |
 | `routes`, `open_routes`, `runner_routes` | The API, and the WebSocket for runners |
 | `check_isolation` | Whether a machine can limit an agent that way. The error says what is missing. |
+| `harness_title` | What people call a harness, whichever machine has it |
 | `machines`, `authenticate`, `waiting_work` | Reads |
 
 **Events:** `machine.paired`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.asleep`, `machine.harnesses_changed`, `machine.isolation_changed`, `machine.command_queued`, `machine.event_skipped`.

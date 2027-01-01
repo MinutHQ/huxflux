@@ -5,6 +5,7 @@ use huxflux_agents::{
     waiting_secrets,
 };
 use huxflux_kernel::Result;
+use huxflux_machines::harness_title;
 use huxflux_plugins::turned_off;
 use huxflux_policy::waiting_requests;
 use huxflux_pulls::{Pull, Reason, pulls, signed_out};
@@ -105,7 +106,10 @@ fn usage_limits(connection: &Connection) -> Result<Vec<Need>> {
                 Kind::UsageLimit,
                 limit.turn.to_string(),
                 "",
-                format!("The usage limit of {} is reached. {more}", limit.harness),
+                format!(
+                    "The usage limit of {} is reached. {more}",
+                    harness_title(connection, &limit.harness)?
+                ),
             )
         });
     }

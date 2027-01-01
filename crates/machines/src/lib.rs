@@ -37,7 +37,9 @@ pub use machines_events::MachineEvent;
 pub use machines_http::{open_routes, routes, runner_routes};
 pub use machines_live::Live;
 pub use machines_model::Machine;
-pub use machines_queries::{authenticate, check_isolation, machines, waiting_work, waits_for_runner};
+pub use machines_queries::{
+    authenticate, check_isolation, harness_title, machines, waiting_work, waits_for_runner,
+};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
     huxflux_store::Migration {

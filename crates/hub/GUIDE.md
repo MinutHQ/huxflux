@@ -57,7 +57,7 @@ AGENT=$(ask "$HUB/v1/agents" --json "{\"harness\": \"scripted\", \"machine\": \"
 grep -m1 '"question.asked"' < <(ask -N "$HUB/v1/events?after=$SEQ&topics=agent:$AGENT")
 ```
 
-- **One stream is enough** for the whole app. Without `topics`, it has everything.
+- **One stream is enough** for the whole app. Without `topics`, it has everything. With `chats`, only these agents come word by word, which saves a phone most of the traffic.
 - **Remember the last `id`.** After a lost connection, ask again with it as `after`. The hub sends what you missed. If nothing comes for 30 seconds, not even an empty comment, the connection is dead.
 - **If you loaded several things,** follow from the smallest `seq`, and skip events for data that has a larger one.
 - **After `reset`** the hub can't say what you missed, such as after a week. Load everything again. This event has no `id`.
@@ -153,6 +153,7 @@ Every error has a `code` for your app, which doesn't change, and a `message` for
 | 403 | It isn't allowed | Show the message |
 | 404 | It is gone | Load the list again |
 | 409 | Something else happened first | Load it again, and let the user decide |
+| 426 | The app is too old for this hub | Ask the user to update the app |
 | 429 | Too many requests | Wait, then send it again with the same key |
 | 500 and above, or no answer | The hub couldn't do it | Send it again with the same key, later |
 

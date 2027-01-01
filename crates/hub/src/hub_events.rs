@@ -37,6 +37,9 @@ struct Follow {
     after: Option<u64>,
     /// Separated by commas: `agent` for all agents, or `agent:agt_…` for one. Without it, everything.
     topics: Option<String>,
+    /// Only these agents are followed word by word, separated by commas. Of others, every event but `entry.…` comes.
+    /// Empty for none. Without it, all are.
+    chats: Option<String>,
     /// Workspaces whose changed files are kept up to date as long as you follow, separated by commas.
     show: Option<String>,
 }
@@ -57,7 +60,8 @@ async fn follow(
     let resumed = headers.get("last-event-id").and_then(|id| id.to_str().ok()?.parse().ok());
     let shown = query.show.as_deref().map(workspaces).transpose()?.unwrap_or_default();
     let showing = viewers.show(&web, shown).await?;
-    let follower = Follower::start(web, sender, resumed.or(query.after), query.topics.as_deref()).await?;
+    let topics = Topics::parse(query.topics.as_deref(), query.chats.as_deref())?;
+    let follower = Follower::start(web, sender, resumed.or(query.after), topics).await?;
     let frames = unfold((follower, showing), async |(mut follower, showing)| {
         Some((Ok(follower.next().await?), (follower, showing)))
     });
@@ -70,22 +74,31 @@ fn workspaces(text: &str) -> Result<Vec<WorkspaceId>> {
         .collect()
 }
 
-/// `None` follows everything.
-struct Topics(Option<HashSet<String>>);
+/// What a follower wants to hear. `None` is everything.
+#[derive(Default)]
+struct Topics {
+    topics: Option<HashSet<String>>,
+    /// The topics of agents whose entries matter.
+    chats: Option<HashSet<String>>,
+}
 
 impl Topics {
-    fn parse(text: Option<&str>) -> Result<Self> {
-        let Some(text) = text else { return Ok(Self(None)) };
-        let topics: HashSet<String> = text.split(',').map(|topic| topic.trim().to_owned()).collect();
-        if topics.contains("") {
+    fn parse(topics: Option<&str>, chats: Option<&str>) -> Result<Self> {
+        let split = |text: &str| -> HashSet<String> {
+            text.split(',').map(|topic| topic.trim().to_owned()).collect()
+        };
+        let topics = topics.map(split);
+        if topics.as_ref().is_some_and(|topics| topics.contains("")) {
             return Err(Error::invalid("invalid_topics", "Separate the topics with commas."));
         }
-        Ok(Self(Some(topics)))
+        let chats = chats.map(|chats| split(chats).iter().map(|id| format!("agent:{id}")).collect());
+        Ok(Self { topics, chats })
     }
 
-    fn include(&self, topic: &str) -> bool {
-        let kind = topic.split(':').next().unwrap_or(topic);
-        self.0.as_ref().is_none_or(|topics| topics.contains(topic) || topics.contains(kind))
+    fn include(&self, Event { topic, kind, .. }: &Event) -> bool {
+        let about = topic.split(':').next().unwrap_or(topic);
+        self.topics.as_ref().is_none_or(|topics| topics.contains(topic) || topics.contains(about))
+            && (!kind.starts_with("entry.") || self.chats.as_ref().is_none_or(|chats| chats.contains(topic)))
     }
 }
 
@@ -104,8 +117,7 @@ struct Follower {
 }
 
 impl Follower {
-    async fn start(web: Web, sender: Sender, after: Option<u64>, topics: Option<&str>) -> Result<Self> {
-        let topics = Topics::parse(topics)?;
+    async fn start(web: Web, sender: Sender, after: Option<u64>, topics: Topics) -> Result<Self> {
         // Before reading, so that nothing falls in between.
         let live = web.store.subscribe();
         let Sender(client) = sender;
@@ -179,7 +191,7 @@ impl Follower {
         }
         self.seen = event.seq;
         self.has_ended = event.kind == CLIENT_REMOVED && event.topic == self.own_topic;
-        if self.has_ended || !self.topics.include(&event.topic) {
+        if self.has_ended || !self.topics.include(event) {
             return None;
         }
         let frame = Frame::default().id(event.seq.to_string()).event(&event.kind);
@@ -199,7 +211,17 @@ mod tests {
 
     #[test]
     fn topics_select_all_of_a_kind_or_one() {
-        let one = "agent:agt_1";
+        let include = |topics: Option<&str>, chats: Option<&str>, kind: &str| {
+            let event = Event {
+                seq: 1,
+                at_ms: 0,
+                topic: "agent:agt_1".into(),
+                kind: kind.into(),
+                actor: None,
+                data: Value::Null,
+            };
+            Topics::parse(topics, chats).unwrap().include(&event)
+        };
         for (topics, expected) in [
             (None, true),
             (Some("agent"), true),
@@ -208,10 +230,15 @@ mod tests {
             (Some("agents"), false),
             (Some("machine"), false),
         ] {
-            assert_eq!(Topics::parse(topics).unwrap().include(one), expected, "{topics:?}");
+            assert_eq!(include(topics, None, "entry.text"), expected, "{topics:?}");
         }
-        assert!(Topics::parse(Some("")).is_err());
-        assert!(Topics::parse(Some("agent,")).is_err());
+        for (chats, expected) in [("agt_2, agt_1", true), ("agt_2", false), ("", false)] {
+            assert_eq!(include(None, Some(chats), "entry.text"), expected, "{chats}");
+            assert!(include(None, Some(chats), "turn.changed"), "{chats}");
+            assert!(!include(Some("machine"), Some(chats), "entry.text"), "{chats}");
+        }
+        assert!(Topics::parse(Some(""), None).is_err());
+        assert!(Topics::parse(Some("agent,"), None).is_err());
     }
 
     /// More than the live queue and a page hold, so it has to use the database, and then go back.
@@ -231,7 +258,9 @@ mod tests {
         };
         let (id, _) = store.write(|tx| add_client(tx, Caller::User, "app")).await.unwrap();
         let start = async |after| {
-            Follower::start(Web::new(store.clone()), Sender(id.to_string()), after, None).await.unwrap()
+            Follower::start(Web::new(store.clone()), Sender(id.to_string()), after, Topics::default())
+                .await
+                .unwrap()
         };
         let read = async |follower: &mut Follower, up_to: u64| {
             for expected in follower.seen + 1..=up_to {

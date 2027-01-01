@@ -3544,6 +3544,15 @@
             }
           },
           {
+            "name": "chats",
+            "in": "query",
+            "description": "Only these agents are followed word by word, separated by commas. Of others, every event but `entry.…` comes.\nEmpty for none. Without it, all are.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "show",
             "in": "query",
             "description": "Workspaces whose changed files are kept up to date as long as you follow, separated by commas.",

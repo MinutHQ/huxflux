@@ -16,8 +16,6 @@ use crate::cli_settings::Settings;
 
 /// A new version can have a lot to change in a large database.
 pub(crate) const TO_START: Duration = Duration::from_mins(15);
-/// A new version that works this long is kept.
-pub(crate) const TRIAL: Duration = Duration::from_secs(10);
 
 pub(crate) struct Switching {
     programs: Programs,

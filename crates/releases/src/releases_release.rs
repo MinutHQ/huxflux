@@ -3,6 +3,7 @@ use std::{
     env::{self, consts},
     io,
     path::PathBuf,
+    time::Duration,
 };
 
 use huxflux_kernel::FileHash;
@@ -82,6 +83,12 @@ pub fn running_text() -> &'static str {
 /// Where this program is, without links.
 pub fn running_program() -> io::Result<PathBuf> {
     given("HUXFLUX_TEST_PROGRAM").map_or_else(env::current_exe, |given| Ok(given.into()))?.canonicalize()
+}
+
+/// A new version that works this long is kept.
+pub fn trial() -> Duration {
+    let seconds = given("HUXFLUX_TEST_TRIAL").and_then(|seconds| seconds.parse().ok());
+    Duration::from_secs(seconds.unwrap_or(10))
 }
 
 /// Making the program twice only to test an update would take minutes, so a script can stand in for it.

@@ -11,7 +11,7 @@ use std::{
 };
 
 use anyhow::{Context, bail, ensure};
-use huxflux_releases::{Channel, Programs, Release, Source, Version};
+use huxflux_releases::{Channel, Programs, Release, Source, Version, trial};
 use serde::Deserialize;
 use serde_json::json;
 use tokio::{
@@ -25,12 +25,14 @@ use crate::{
     cli_found::Found,
     cli_service::{State, state},
     cli_settings::Settings,
-    cli_switch::{TO_START, TRIAL},
+    cli_switch::TO_START,
     cli_terminal::{Ready, Terminal},
     qr_code,
 };
 
 const LOOK_EVERY: Duration = Duration::from_millis(200);
+/// After an update, the hub starts a second time once no agent works.
+const TO_COME_BACK: Duration = Duration::from_secs(20);
 
 /// Running it again repairs and updates, and keeps all data
 #[derive(Debug, clap::Args)]
@@ -119,7 +121,7 @@ pub(crate) async fn install(
         println!("→ `huxflux import` shows what can come here from the earlier Huxflux.");
     }
     if runs && stdin().is_terminal() {
-        show_phone(settings).await?;
+        println!("{}", for_phone(settings).await?);
     }
     Ok(())
 }
@@ -213,7 +215,7 @@ async fn update(settings: &Settings, channel: Channel, version: &Version) -> any
     hub.send("v1/updates/look", &json!({})).await?;
     let version = version.to_string();
     hub.send("v1/updates/install", &json!({ "version": version, "when": "now" })).await?;
-    let until = Instant::now() + TO_START + TRIAL;
+    let until = Instant::now() + TO_START + trial();
     while Instant::now() < until {
         sleep(LOOK_EVERY).await;
         // Nobody answers while it changes.
@@ -232,13 +234,21 @@ async fn update(settings: &Settings, channel: Channel, version: &Version) -> any
     bail!("The update takes longer than expected. `huxflux service status` shows whether it runs.")
 }
 
-#[expect(clippy::print_stdout, reason = "for the user")]
-async fn show_phone(settings: &Settings) -> anyhow::Result<()> {
-    let hub = HubApi::on_this_computer(settings).await?;
-    if hub.remote().await?.state == "connected" {
-        println!("\nScan this with the app on your phone:\n{}", qr_code(&hub.create_link().await?)?);
-    } else {
-        println!("→ `huxflux remote <relay>` connects your phone, from anywhere.");
+async fn for_phone(settings: &Settings) -> anyhow::Result<String> {
+    let until = Instant::now() + TO_COME_BACK;
+    loop {
+        match ask_for_phone(settings).await {
+            Err(_) if Instant::now() < until => sleep(LOOK_EVERY).await,
+            said => return said,
+        }
     }
-    Ok(())
+}
+
+async fn ask_for_phone(settings: &Settings) -> anyhow::Result<String> {
+    let hub = HubApi::on_this_computer(settings).await?;
+    if hub.remote().await?.state != "connected" {
+        return Ok("→ `huxflux remote <relay>` connects your phone, from anywhere.".into());
+    }
+    let code = qr_code(&hub.create_link().await?)?;
+    Ok(format!("\nScan this with the app on your phone:\n{code}"))
 }

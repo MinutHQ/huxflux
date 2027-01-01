@@ -9,7 +9,7 @@ use std::{
 use anyhow::{Context, bail};
 use huxflux_kernel::{Retry, Service, Supervisor};
 use huxflux_protocol::CrashedPart;
-use huxflux_releases::{Order, Programs, Version, running_program};
+use huxflux_releases::{Order, Programs, Version, running_program, trial};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     process::{Child, ChildStdin, ChildStdout, Command},
@@ -23,7 +23,7 @@ use crate::{
     cli_crashes::{Crashes, Ended, LastLines, STEADY},
     cli_log::Log,
     cli_settings::Settings,
-    cli_switch::{Switching, TO_START, TRIAL},
+    cli_switch::{Switching, TO_START},
 };
 
 /// How long each process gets to stop. Longer than what its own parts get.
@@ -331,7 +331,7 @@ impl Kept {
                     Some(line) if !*was_ready => {
                         self.is_ready(line);
                         *was_ready = true;
-                        trial_ends = Instant::now() + TRIAL;
+                        trial_ends = Instant::now() + trial();
                         ready.notify_one();
                     }
                     Some(line) => match line.parse() {

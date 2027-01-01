@@ -162,6 +162,10 @@ must_use_candidate = "allow"
 [profile.dev]
 debug = "line-tables-only"
 
+# Its tests compute for most of a minute otherwise.
+[profile.dev.package.huxflux-documents]
+opt-level = 1
+
 [profile.dev.package."*"]
 opt-level = 2
 debug = false

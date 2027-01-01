@@ -7,15 +7,20 @@ use std::{
     os::unix::fs::{PermissionsExt, symlink},
     path::PathBuf,
     process::Stdio,
+    time::Duration,
 };
 
 use huxflux_testkit::{Releases, archive};
 use serde_json::{Value, json};
-use tokio::{io::AsyncWriteExt, process::Command};
+use tokio::{
+    io::AsyncWriteExt,
+    process::Command,
+    time::{sleep, timeout},
+};
 
 use crate::{
     service::STAND_IN,
-    support::{Computer, write_settings},
+    support::{Computer, SOON, write_settings},
     updates::{publish, script},
 };
 
@@ -90,10 +95,20 @@ impl New {
         said
     }
 
-    async fn version(&self) -> String {
+    /// After an update, the hub starts a second time once no agent works.
+    async fn until_version(&self, version: &str) {
         let url = format!("http://{}/v1/health", self.computer.address);
-        let answer: Value = reqwest::get(url).await.unwrap().json().await.unwrap();
-        answer["version"].as_str().unwrap().to_owned()
+        let waiting = async {
+            loop {
+                if let Ok(answer) = reqwest::get(&url).await
+                    && answer.json::<Value>().await.is_ok_and(|health| health["version"] == version)
+                {
+                    return;
+                }
+                sleep(Duration::from_millis(20)).await;
+            }
+        };
+        timeout(SOON, waiting).await.expect("the hub should run this version");
     }
 
     fn profile(&self) -> String {
@@ -118,13 +133,13 @@ async fn one_line_installs_updates_and_repairs_and_one_word_takes_it_away() {
     {
         assert!(said.contains(part), "{part}: {said}");
     }
-    assert_eq!(new.version().await, "1.0.0");
+    new.until_version("1.0.0").await;
     assert!(new.profile().contains(".local/bin"), "{}", new.profile());
 
     publish(&new.releases, "1.1.0", "");
     let said = new.installs(&[]).await;
     assert!(said.contains("Updated from 1.0.0 to 1.1.0"), "{said}");
-    assert_eq!(new.version().await, "1.1.0");
+    new.until_version("1.1.0").await;
 
     let program = new.computer.home.path().join("programs/versions/1.1.0/huxflux");
     fs::remove_file(&program).unwrap();

@@ -21,6 +21,7 @@ programs/
 | `Programs` | Adds a version from a source or an archive, replaces a damaged one, makes one current, deletes old ones, and keeps the notes about a change |
 | `Release` | What was signed: the version, what is new, and an archive for each kind of computer |
 | `Order` | What the hub asks the process that started it |
+| `trial` | How long a new version is tried before it is kept |
 | `running`, `running_program` | The version of this program, and where it is |
 
 ## What is released
@@ -33,7 +34,7 @@ programs/
 - **A version is used only after it ran once** with `--version` and said the right number.
 - **`current` changes in one step,** so there is always a program to start.
 - **An older program reads newer descriptions,** so whatever is added to `Release` must be optional.
-- In debug builds, `HUXFLUX_TEST_VERSION` and `HUXFLUX_TEST_PROGRAM` let a script stand in for a version.
+- In debug builds, `HUXFLUX_TEST_VERSION` and `HUXFLUX_TEST_PROGRAM` let a script stand in for a version, and `HUXFLUX_TEST_TRIAL` says for how many seconds a new one is tried.
 
 ## Tests
 

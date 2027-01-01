@@ -34,7 +34,7 @@ struct Installed {
 pub(crate) fn script(version: &str, quirk: &str) -> Vec<u8> {
     let real = env!("CARGO_BIN_EXE_huxflux");
     format!(
-        "#!/bin/sh\n{quirk}\nexport HUXFLUX_TEST_VERSION={version} HUXFLUX_TEST_PROGRAM=\"$0\"\nexec {real} \"$@\"\n"
+        "#!/bin/sh\n{quirk}\nexport HUXFLUX_TEST_TRIAL=1 HUXFLUX_TEST_VERSION={version} HUXFLUX_TEST_PROGRAM=\"$0\"\nexec {real} \"$@\"\n"
     )
     .into_bytes()
 }

@@ -46,7 +46,7 @@ jobs:
           }
           apps='sdk|bindings|viewer|tunnel|example'
           uses kotlin "$apps"
-          uses mac "$apps|sandbox|processes|watcher|runner|harness|hux|store|git|vcs|testkit"
+          uses mac "$apps|sandbox|processes|watcher|runner|harness|hux|store|git|vcs|testkit|cli"
 
   kotlin:
     name: Kotlin
@@ -151,6 +151,7 @@ jobs:
         run: >-
           cargo nextest run --locked -p huxflux-sandbox -p huxflux-processes -p huxflux-watcher -p huxflux-runner
           -p huxflux-harness -p huxflux-hux -p huxflux-store -p huxflux-git -p huxflux-vcs -p huxflux-sdk
+          -p huxflux-cli -E 'not package(huxflux-cli) or test(/service/)'
 
       - name: Make the Swift package
         if: success() || failure()

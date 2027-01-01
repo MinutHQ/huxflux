@@ -7,6 +7,7 @@ The `huxflux` program, and [`hux`](../hux), which is only for agents. Keep both 
 | `huxflux` | Starts the hub and a runner on this computer, and starts them again if they fail |
 | `huxflux hub` | Only the hub |
 | `huxflux runner --hub <URL> --code <code>` | Only the runner. The code is needed the first time. |
+| `huxflux service install`, `remove`, `status` | Runs it [in the background](#in-the-background), and starts it with the computer |
 | `huxflux pair machine`, `huxflux pair client` | Prints a code that adds a machine or an app |
 | `huxflux import` | Shows what would come here from the earlier version of Huxflux on this computer. With `--yes`, it [imports](../importer/README.md) that. |
 | `huxflux forget-secrets` | For when `hub.key` is lost. Deletes the saved [passwords and keys](../store/README.md#secrets), and nothing else. |
@@ -27,6 +28,20 @@ Arguments go before environment variables, and those before `settings.json` in t
 
 `browser` and `browser_driver` are explained in [pages](../pages/README.md#what-has-to-be-installed).
 
+## In the background
+
+`huxflux service install` sets up a service of the user, without administrator rights: a launchd agent on a Mac, and a systemd user service on Linux. Other systems say that it isn't built for them.
+
+- **When it runs.** On a Mac from signing in to signing out. On Linux too, unless the user allowed services to go on after that (`loginctl enable-linger`). The command says which of the two applies, and never changes it.
+- **After a crash it starts again,** about ten seconds later. It doesn't if something stopped it properly.
+- **The same programs are found as in the terminal.** A service gets a much shorter `PATH`, so `install` saves that of the terminal and adds the usual folders, such as Homebrew's. Run it again when `PATH` changes. Nothing else of the environment is saved except for `LANG`, because keys can be in there. A coding agent that needs a variable for its key has to get it in another way.
+- **The service starts the program as the user named it,** and doesn't follow a link. So the link can lead to another version later.
+- **The log** is `logs/huxflux.log` in the home folder, and `huxflux.earlier.log` before that. Each has at most 10 MB, and only the user can read them.
+- **Each home folder has a service of its own,** so a second one for trying something doesn't replace the first. None has the name that the earlier version of Huxflux used.
+- **`install` stops a service that runs already,** and refuses if something else has its address. `remove` leaves all data. What agents without limits left running goes on, as when Huxflux ends in a terminal.
+
+The tests use the real launchd on GitHub's Macs. On Linux they use a small stand-in for `systemctl`, and nobody has tried a real systemd yet, except that it accepts the file.
+
 ## Rules
 
 - **The hub and the runner are separate processes,** so agents continue while the hub restarts.
@@ -44,4 +59,4 @@ cargo test --release -p huxflux-cli --test all -- budgets --ignored --nocapture
 
 ## Not here yet
 
-Starting with the computer, updating itself, and running without a terminal.
+Updating itself.

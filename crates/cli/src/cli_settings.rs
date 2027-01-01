@@ -22,9 +22,11 @@ use url::Url;
 
 use crate::{
     cli_api::http_client,
+    cli_import::ImportArguments,
     cli_pairing::RunnerArguments,
     cli_plugins::PluginLimits,
     cli_sandboxes::{IN_SANDBOX, SHARED_LOGINS},
+    cli_service::ServiceCommand,
 };
 
 const DEFAULT_ADDRESS: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 4380);
@@ -38,7 +40,7 @@ pub(crate) struct Arguments {
     home: Option<PathBuf>,
     /// The address the hub listens on [default: 127.0.0.1:4380]
     #[arg(long, env = "HUXFLUX_LISTEN", global = true)]
-    listen: Option<SocketAddr>,
+    pub(crate) listen: Option<SocketAddr>,
     /// The hub to use, if it isn't on this computer
     #[arg(long, env = "HUXFLUX_HUB", global = true)]
     hub: Option<Url>,
@@ -48,8 +50,20 @@ pub(crate) struct Arguments {
     /// Stop when the standard input ends
     #[arg(long, global = true, hide = true)]
     pub(crate) has_parent: bool,
+    /// Write to a file, because nobody sees the standard error
+    #[arg(long, global = true, hide = true)]
+    pub(crate) in_background: bool,
     #[command(subcommand)]
     pub(crate) command: Option<Command>,
+}
+
+impl Arguments {
+    pub(crate) fn home(&self) -> anyhow::Result<PathBuf> {
+        match &self.home {
+            Some(home) => Ok(std::path::absolute(home)?),
+            None => Ok(home_dir().context("there is no home folder, so --home is needed")?.join(".huxflux")),
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -60,6 +74,11 @@ pub(crate) enum Command {
     Hub,
     /// Start only the runner, which runs agents on this computer
     Runner(RunnerArguments),
+    /// Start with this computer and run in the background
+    Service {
+        #[command(subcommand)]
+        command: ServiceCommand,
+    },
     /// Create a code that adds a machine or a client to the hub on this computer
     Pair { device: Device },
     /// Make the hub on this computer reachable from anywhere, or show a QR code that adds an app
@@ -87,36 +106,6 @@ pub(crate) enum Command {
     ForgetSecrets,
     /// Print the description of the API
     Openapi,
-}
-
-/// Without `--yes`, it only shows what would happen
-#[derive(Debug, clap::Args)]
-pub(crate) struct ImportArguments {
-    /// Where the earlier version keeps its data [default: ~/huxflux]
-    #[arg(long, env = "HUXFLUX_DIR")]
-    from: Option<PathBuf>,
-    /// The name of this computer in the hub, if the hub knows several
-    #[arg(long)]
-    pub(crate) machine: Option<String>,
-    /// Import what is shown
-    #[arg(long)]
-    pub(crate) yes: bool,
-}
-
-impl ImportArguments {
-    pub(crate) fn folder(&self) -> anyhow::Result<PathBuf> {
-        match &self.from {
-            Some(from) => Ok(std::path::absolute(from)?),
-            None => Ok(home_dir().context("there is no home folder, so --from is needed")?.join("huxflux")),
-        }
-    }
-}
-
-/// Starts the earlier version with the computer, if the user set that up.
-pub(crate) fn earlier_service() -> Option<PathBuf> {
-    let files = ["Library/LaunchAgents/com.huxflux.server.plist", ".config/systemd/user/huxflux.service"];
-    let home = home_dir()?;
-    files.iter().map(|file| home.join(file)).find(|file| file.exists())
 }
 
 #[derive(Debug, Subcommand)]
@@ -191,10 +180,7 @@ pub(crate) struct Settings {
 
 impl Settings {
     pub(crate) async fn load(arguments: &Arguments) -> anyhow::Result<Self> {
-        let home = match &arguments.home {
-            Some(home) => std::path::absolute(home)?,
-            None => home_dir().context("there is no home folder, so --home is needed")?.join(".huxflux"),
-        };
+        let home = arguments.home()?;
         let path = home.join("settings.json");
         let file = match tokio::fs::read(&path).await {
             Ok(text) => serde_json::from_slice(&text).with_context(|| path.display().to_string())?,
@@ -243,6 +229,10 @@ impl Settings {
         }
     }
 
+    pub(crate) fn path(&self) -> &[PathBuf] {
+        &self.path
+    }
+
     /// Where requests to the hub go.
     pub(crate) fn hub_address(&self) -> &Url {
         self.reached_at.as_ref().unwrap_or(&self.hub)
@@ -261,7 +251,7 @@ impl Settings {
         let hub = self.hub_address().as_str().trim_end_matches('/').to_owned();
         setup.tools_url = Some(format!("{hub}/v1/mcp"));
         setup.files = Some(FileServer { http: http.clone(), hub, token });
-        let program = current_exe()?.with_file_name(format!("hux{EXE_SUFFIX}"));
+        let program = hux()?;
         setup.user_home = home_dir().context("there is no home folder")?;
         if let Some(shell) = var_os("SHELL").map(PathBuf::from).filter(|shell| shell.is_absolute()) {
             setup.shell = shell;
@@ -288,7 +278,7 @@ impl Settings {
     }
 
     pub(crate) fn plugin_limits(&self) -> anyhow::Result<PluginLimits> {
-        let helper = current_exe()?.with_file_name(format!("hux{EXE_SUFFIX}"));
+        let helper = hux()?;
         let supplies = self.supplies()?;
         Ok(PluginLimits {
             tool: helper.is_file().then(|| self.restricted(helper)),
@@ -327,6 +317,11 @@ impl Settings {
     pub(crate) fn runner_home(&self) -> PathBuf {
         self.home.join("runner")
     }
+}
+
+/// Next to this program, also if the user started it through a link.
+fn hux() -> std::io::Result<PathBuf> {
+    Ok(current_exe()?.canonicalize()?.with_file_name(format!("hux{EXE_SUFFIX}")))
 }
 
 /// Where a program on this computer reaches a hub that listens on `address`.

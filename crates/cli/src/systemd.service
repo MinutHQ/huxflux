@@ -1,0 +1,14 @@
+[Unit]
+Description=Huxflux runs coding agents
+
+[Service]
+ExecStart=:{command}
+{variables}Restart=on-failure
+RestartSec=10
+TimeoutStopSec={seconds}
+KillMode=process
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=default.target

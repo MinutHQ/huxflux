@@ -10,7 +10,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::cli_settings::Settings;
+use crate::{cli_log::Log, cli_settings::Settings};
 
 /// How long each process gets to stop. Longer than what its own parts get.
 pub(crate) const GRACE: Duration = Duration::from_secs(25);
@@ -18,13 +18,14 @@ pub(crate) const GRACE: Duration = Duration::from_secs(25);
 /// Runs the hub and a runner as two processes, so that agents continue when the hub is restarted.
 pub(crate) async fn start(
     settings: &Settings,
-    log: &str,
+    level: &str,
+    log: Option<Log>,
     stop: impl Future<Output = ()>,
 ) -> anyhow::Result<()> {
     let program = current_exe()?;
     let common = |command: &str| {
         let home = settings.home.to_string_lossy().into_owned();
-        [command, "--has-parent", "--home", &home, "--log", log].map(ToOwned::to_owned).to_vec()
+        [command, "--has-parent", "--home", &home, "--log", level].map(ToOwned::to_owned).to_vec()
     };
     let (address, hub_ready) = watch::channel(None);
     let hub = Kept {
@@ -33,6 +34,7 @@ pub(crate) async fn start(
         arguments: common("hub"),
         extra: Extra::Listen(settings.listen.to_string()),
         ready: address,
+        log: log.clone(),
     };
     let runner = Kept {
         name: "runner",
@@ -40,6 +42,7 @@ pub(crate) async fn start(
         arguments: common("runner"),
         extra: Extra::Hub(hub_ready),
         ready: watch::channel(None).0,
+        log,
     };
     // The runner stops first, so that the hub hears how its turns ended.
     Supervisor::new(GRACE).with(hub).with(runner).run(stop).await
@@ -53,6 +56,8 @@ struct Kept {
     extra: Extra,
     /// Gets the line that the process prints when it is ready.
     ready: watch::Sender<Option<String>>,
+    /// Gets what the process says. Otherwise that goes where this one's goes.
+    log: Option<Log>,
 }
 
 enum Extra {
@@ -116,10 +121,17 @@ impl Kept {
         let mut command = Command::new(&self.program);
         command.args(&self.arguments).args(extra).stdin(Stdio::piped()).stdout(Stdio::piped());
         command.kill_on_drop(true);
+        if self.log.is_some() {
+            command.stderr(Stdio::piped());
+        }
         // Otherwise Ctrl+C in a terminal would reach all processes at once, in no order.
         #[cfg(unix)]
         command.process_group(0);
-        command.spawn().with_context(|| format!("start the {}", self.name))
+        let mut child = command.spawn().with_context(|| format!("start the {}", self.name))?;
+        if let (Some(log), Some(problems)) = (self.log.clone(), child.stderr.take()) {
+            tokio::spawn(log.take(problems));
+        }
+        Ok(child)
     }
 
     async fn watch(

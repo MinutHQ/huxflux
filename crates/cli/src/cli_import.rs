@@ -1,18 +1,38 @@
-use std::time::Duration;
+use std::{env::home_dir, path::PathBuf, time::Duration};
 
 use anyhow::{Context, bail};
 use serde::Deserialize;
 use serde_json::json;
 use tokio::time::sleep;
 
-use crate::{
-    cli_api::HubApi,
-    cli_settings::{ImportArguments, Settings, earlier_service},
-};
+use crate::{cli_api::HubApi, cli_service::earlier_service, cli_settings::Settings};
 
 /// The hub reads all of the earlier data for a preview.
 const TO_READ: Duration = Duration::from_mins(10);
 const LOOK_EVERY: Duration = Duration::from_millis(500);
+
+/// Without `--yes`, it only shows what would happen
+#[derive(Debug, clap::Args)]
+pub(crate) struct ImportArguments {
+    /// Where the earlier version keeps its data [default: ~/huxflux]
+    #[arg(long, env = "HUXFLUX_DIR")]
+    from: Option<PathBuf>,
+    /// The name of this computer in the hub, if the hub knows several
+    #[arg(long)]
+    pub(crate) machine: Option<String>,
+    /// Import what is shown
+    #[arg(long)]
+    pub(crate) yes: bool,
+}
+
+impl ImportArguments {
+    pub(crate) fn folder(&self) -> anyhow::Result<PathBuf> {
+        match &self.from {
+            Some(from) => Ok(std::path::absolute(from)?),
+            None => Ok(home_dir().context("there is no home folder, so --from is needed")?.join("huxflux")),
+        }
+    }
+}
 
 #[derive(Deserialize)]
 struct Machine {

@@ -2,16 +2,20 @@
 
 mod cli_api;
 mod cli_import;
+mod cli_launchd;
 mod cli_link;
+mod cli_log;
 mod cli_pairing;
 mod cli_plugins;
 mod cli_processes;
 mod cli_relay;
 mod cli_remote;
 mod cli_sandboxes;
+mod cli_service;
 mod cli_settings;
+mod cli_systemd;
 
-use std::{io::stderr, sync::Arc};
+use std::sync::Arc;
 
 use anyhow::{Context, ensure};
 use clap::Parser;
@@ -24,18 +28,25 @@ use tracing_subscriber::EnvFilter;
 use crate::{
     cli_api::HubApi,
     cli_link::Link,
+    cli_log::Log,
     cli_processes::{GRACE, start},
     cli_relay::forward,
     cli_remote::{set_outside, use_relay},
+    cli_service::Given,
     cli_settings::{Arguments, Command, PluginCommand, Settings},
 };
 
 fn main() -> anyhow::Result<()> {
     let arguments = Arguments::parse();
     let filter = EnvFilter::try_new(&arguments.log).context("--log")?;
-    tracing_subscriber::fmt().with_env_filter(filter).with_writer(stderr).init();
+    let home = if arguments.in_background { Some(arguments.home()?) } else { None };
+    let log = cli_log::begin(filter, home.as_deref())?;
+    let is_logged = log.is_some();
     let runtime = runtime::Builder::new_multi_thread().enable_all().build()?;
-    let result = runtime.block_on(run(arguments));
+    let result = runtime.block_on(run(arguments, log));
+    if let (true, Err(error)) = (is_logged, &result) {
+        tracing::error!("Huxflux ends: {error:#}");
+    }
     // Reading the standard input can't be cancelled, and would keep the program open.
     runtime.shutdown_background();
     result
@@ -48,11 +59,11 @@ fn qr_code(text: &str) -> anyhow::Result<String> {
 }
 
 #[expect(clippy::print_stdout, reason = "for the user, and for the process that started this one")]
-async fn run(arguments: Arguments) -> anyhow::Result<()> {
+async fn run(arguments: Arguments, log: Option<Log>) -> anyhow::Result<()> {
     let settings = Settings::load(&arguments).await?;
     let has_parent = arguments.has_parent;
     match arguments.command.unwrap_or(Command::Start) {
-        Command::Start => start(&settings, &arguments.log, stop_requested(false)).await,
+        Command::Start => start(&settings, &arguments.log, log, stop_requested(false)).await,
         Command::Hub => {
             let hub = Hub::open(settings.hub()).await?.with_code_hosts(built_in_code_hosts());
             let hub = hub.with_ways(built_in_ways(&settings.hub().home).await?);
@@ -74,6 +85,12 @@ async fn run(arguments: Arguments) -> anyhow::Result<()> {
             println!("ready");
             let link = link.with(runner);
             Supervisor::new(GRACE).with(buffer).with(link).run(stop_requested(has_parent)).await
+        }
+        Command::Service { command } => {
+            let language = std::env::var_os("LANG").and_then(|language| language.into_string().ok());
+            let given = Given { log: arguments.log, listen: arguments.listen, language };
+            println!("{}", cli_service::run(&settings, command, given).await?);
+            Ok(())
         }
         Command::Pair { device } => {
             let code = HubApi::on_this_computer(&settings).await?.create_code(device).await?;

@@ -60,7 +60,8 @@ impl Exit {
         }
         environment.extend(surroundings(home, Path::new("/tmp"), PROXY_PORT));
         let doors = [
-            Door::named(&folder.join("proxy"), Arc::new(Proxy { rules, opener: Some(opener) })).await?,
+            Door::named(&folder.join("proxy"), Arc::new(Proxy { rules, opener: Some(opener), trial: None }))
+                .await?,
             Door::named(&folder.join("hub"), Arc::new(Through(hub))).await?,
         ];
         let doors_inside =

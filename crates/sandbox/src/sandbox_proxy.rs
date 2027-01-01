@@ -14,6 +14,7 @@ use crate::{
     sandbox_back::{Localhost, is_localhost},
     sandbox_credentials::Opener,
     sandbox_door::{Answers, Stream},
+    sandbox_outlet::Trial,
     sandbox_rules::{Rules, Verdict},
 };
 
@@ -27,6 +28,8 @@ pub(crate) struct Proxy {
     pub(crate) rules: Rules,
     /// Missing if there are no credentials.
     pub(crate) opener: Option<Opener>,
+    /// Missing where the system makes sure that there is no other way.
+    pub(crate) trial: Option<Arc<Trial>>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -51,6 +54,11 @@ impl Proxy {
         let Some(asked) = understood(&head) else {
             return refuse(stream, "400 Bad Request", "Huxflux doesn't understand this request.").await;
         };
+        if let Some(trial) = &self.trial
+            && trial.is(&asked.host, asked.head.as_deref())
+        {
+            return refuse(stream, "200 OK", "").await;
+        }
         if let Some(localhost) = &self.rules.localhost
             && is_localhost(&asked.host)
         {
@@ -122,6 +130,7 @@ async fn pass_on(
     copy_bidirectional(stream, &mut place).await.map(drop)
 }
 
+/// Or anything else that is answered here.
 async fn refuse(stream: &mut (impl AsyncWrite + Unpin), status: &str, why: &str) -> io::Result<()> {
     let length = why.len();
     let answer = format!(

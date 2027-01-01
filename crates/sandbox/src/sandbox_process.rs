@@ -317,7 +317,7 @@ impl Tool {
         places: &mut Places,
     ) -> Result<(Proxy, BTreeMap<String, String>)> {
         if rules.credentials.is_empty() {
-            return Ok((Proxy { rules, opener: None }, BTreeMap::new()));
+            return Ok((Proxy { rules, opener: None, trial: None }, BTreeMap::new()));
         }
         // The names can't replace anything, because everything else is added after them.
         let named = rules.credentials.iter().flat_map(|credential| &credential.variables);
@@ -328,7 +328,7 @@ impl Tool {
         fs::write(&file, trusted).await?;
         environment.extend(trusted_in()?.into_iter().map(|name| (name, file.to_string_lossy().into_owned())));
         places.read.push(file);
-        Ok((Proxy { rules, opener: Some(opener) }, environment))
+        Ok((Proxy { rules, opener: Some(opener), trial: None }, environment))
     }
 }
 
@@ -336,8 +336,8 @@ pub(crate) fn trusted_in() -> Result<Vec<String>> {
     Ok(serde_json::from_str(TRUSTED)?)
 }
 
-const NOT_ON_MAC: &str = "On macOS, an agent can't have a browser of its own, because there a browser can't protect \
-this computer inside of the agent's limits. You can give it a tab in your own Chrome instead.";
+const NOT_ON_MAC: &str = "On macOS, a browser doesn't run inside of these limits, because it can't protect this \
+computer there. It has to run next to them.";
 
 fn missing() -> &'static str {
     "Install bubblewrap, for example with `sudo apt install bubblewrap` or `sudo dnf install bubblewrap`."

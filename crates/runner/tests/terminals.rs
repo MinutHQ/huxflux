@@ -149,13 +149,14 @@ async fn it_is_a_real_terminal_with_a_size_and_keys() {
     let place = place().await;
     let id = place.open().await;
     place
-        .write(id, "test -t 0 && echo real$((1 + 1)); while stty size; do sleep 0.02; done\r")
+        .write(id, "test -t 0 && echo real$((1 + 1)); sh -c 'while stty size; do sleep 0.02; done'\r")
         .await
         .unwrap();
     place.until(id, 0, "24 80").await;
     let size = TerminalSize { columns: 100, rows: 30 };
     place.ask::<()>(RESIZE_TERMINAL, &ResizeTerminal { place: place.at(id), size }).await.unwrap();
     // Asked by a program that runs, because a shell that just shows its prompt can put the old size back.
+    // It's one program, because a shell that starts one after another can miss Ctrl-C in between.
     place.until(id, 0, "30 100").await;
     place.write(id, "\u{3}").await.unwrap();
     assert_eq!(place.list().await[0].size, size);

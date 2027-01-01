@@ -90,6 +90,10 @@ The list of credentials says where each one is used and when an agent last start
 
 Huxflux doesn't type a website's login into the agent's browser. The agent could read it there. The user can take over the browser and sign in.
 
+## Checks before a commit
+
+When the user commits from an app, the repository's own checks run first. In Git, these are its `pre-commit` hooks. An agent can have changed them, so they run in the same place as the worker and with the same access, never with more. The user sees what they printed and can commit without them. They end after 5 minutes, or when the user stops them. [Details](../crates/workbench/README.md).
+
 ## Order
 
 1. Limited access on Linux and macOS, with profiles for folders and network. **Built.** The macOS part has never run.

@@ -75,22 +75,8 @@ async fn check(tools: &Tools, of: &Followed, gates: &[CommandGate], limits: &Lim
         return Ok(GatesDone { revision, unfit: Some(Unfit::Unsaved), results: Vec::new() });
     }
     let mut results = Vec::new();
-    let secrets = readable(&tools.setup, limits).await?;
     for gate in gates {
-        let place = Spot {
-            name: &of.id.to_string(),
-            folder: &of.workspace.folder,
-            notes: Some(of.workspace.notes.clone()),
-            more_folders: Vec::new(),
-        };
-        // Kept until the command has ended.
-        let limited = tools.limit_command(limits, place, &gate.command).await?;
-        let mut command = limited.as_ref().map_or_else(|| shell(&gate.command), started);
-        command.envs(&secrets);
-        let result = run(command, &of.workspace.folder, gate).await?;
-        if let Some(path) = limited.as_ref().and_then(Ready::replaced) {
-            return Err(replaced(&path));
-        }
+        let result = run_limited(tools, of, gate, limits).await?;
         let passed = result.passed;
         results.push(result);
         if !passed {
@@ -100,6 +86,27 @@ async fn check(tools: &Tools, of: &Followed, gates: &[CommandGate], limits: &Lim
     let what = |state: Option<State>| state.map(|state| (state.revision, state.clean));
     let unfit = (what(saved(of).await?) != what(before)).then_some(Unfit::Changed);
     Ok(GatesDone { revision, unfit, results })
+}
+
+/// Ends with everything that it started when this is dropped.
+pub(crate) async fn run_limited(
+    tools: &Tools,
+    of: &Followed,
+    gate: &CommandGate,
+    limits: &Limits,
+) -> Result<GateResult> {
+    let place = Spot {
+        name: &of.id.to_string(),
+        folder: &of.workspace.folder,
+        notes: Some(of.workspace.notes.clone()),
+        more_folders: Vec::new(),
+    };
+    // Kept until the command has ended.
+    let limited = tools.limit_command(limits, place, &gate.command).await?;
+    let mut command = limited.as_ref().map_or_else(|| shell(&gate.command), started);
+    command.envs(&readable(&tools.setup, limits).await?);
+    let result = run(command, &of.workspace.folder, gate).await?;
+    limited.as_ref().and_then(Ready::replaced).map_or(Ok(result), |path| Err(replaced(&path)))
 }
 
 /// Nothing if this folder keeps no revisions.

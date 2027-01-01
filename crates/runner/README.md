@@ -63,6 +63,7 @@ hub ⇄ runner_connection ─▶ runner_commands ─▶ runner_agents ─▶ run
 - **A list of changed files is read after a short pause,** at the latest after a second. Only the changed paths are read, and only differences are sent.
 - **One read per workspace and three per machine at once.** While the hub is away nothing is read, and then once.
 - **A failed read is reported and the list stays.** The next successful one reads everything.
+- **Checks before a commit of the user** run as gates do, with the access of the agent in that workspace. If it doesn't work here, nothing is committed.
 - **Limited access covers the whole program:** the harness, its adapter and everything that it starts, also gates and questions. If it doesn't work here, or this is another kind of place than the one that was chosen, nothing starts. A change of limits starts a new program.
 - **With limits, a harness gets its own folders in the user's home,** as its `needs` say: its login is shared, its conversations are separate for each workspace, and settings that could run something later are closed. The runner never opens the files in there.
 - **An agent with limits is stopped if the user replaces a file that is closed to it,** such as the settings of a repository that it works in directly. It goes on with the next message.

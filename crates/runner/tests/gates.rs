@@ -64,7 +64,7 @@ async fn check(machine: &Machine, agent: AgentId, gates: Vec<Gate>) -> Check {
     check
 }
 
-async fn wait_for(file: PathBuf) {
+pub(crate) async fn wait_for(file: PathBuf) {
     let waiting = async {
         while !fs::try_exists(&file).await.unwrap() {
             sleep(Duration::from_millis(5)).await;

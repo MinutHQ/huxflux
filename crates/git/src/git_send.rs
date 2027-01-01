@@ -15,7 +15,25 @@ use crate::{
 /// Someone waits for it.
 const PUSH: Duration = Duration::from_mins(2);
 
-pub(crate) async fn commit(Workspace { folder, .. }: &Workspace, message: &str) -> Result<Revision> {
+pub(crate) async fn prepare(folder: &Path) -> Result<()> {
+    check_finished(folder).await?;
+    stage(folder, &[], None, LOCAL).await?;
+    check_new(folder).await
+}
+
+/// What is in the index now, because checks may have added something to it.
+pub(crate) async fn commit(folder: &Path, message: &str) -> Result<Revision> {
+    check_finished(folder).await?;
+    check_new(folder).await?;
+    let done = ask(folder, &["commit", "--quiet", "--message", message], LOCAL).await?;
+    if !done.succeeded {
+        let text = format!("Git could not commit. {}", without_passwords(&done.problem));
+        return Err(Error::conflict("commit_failed", text));
+    }
+    Ok(Revision(git(folder, &["rev-parse", "HEAD"], LOCAL).await?.text()))
+}
+
+async fn check_finished(folder: &Path) -> Result<()> {
     if let Some(operation) = current_line(folder).await?.operation {
         let text = format!("A {operation} isn't finished here. Finish it or cancel it first.");
         return Err(Error::conflict("operation_unfinished", text));
@@ -24,19 +42,14 @@ pub(crate) async fn commit(Workspace { folder, .. }: &Workspace, message: &str) 
     if !git(folder, &["ls-files", "--unmerged"], LOCAL).await?.output.is_empty() {
         return Err(Error::conflict("conflicts", "Some files still have conflicts. Solve them first."));
     }
-    let failed = |answer: &Answer| {
-        let text = format!("Git could not commit. {}", without_passwords(&answer.problem));
-        Error::conflict("commit_failed", text)
-    };
-    stage(folder, &[], None, LOCAL).await?;
+    Ok(())
+}
+
+async fn check_new(folder: &Path) -> Result<()> {
     if ask(folder, &["diff", "--cached", "--quiet", IGNORE_NESTED], LOCAL).await?.succeeded {
         return Err(Error::conflict("nothing_to_commit", "Everything is committed already."));
     }
-    let done = ask(folder, &["commit", "--quiet", "--message", message], LOCAL).await?;
-    if !done.succeeded {
-        return Err(failed(&done));
-    }
-    Ok(Revision(git(folder, &["rev-parse", "HEAD"], LOCAL).await?.text()))
+    Ok(())
 }
 
 /// Never replaces what others have pushed.

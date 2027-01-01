@@ -12,6 +12,7 @@ mod browser;
 mod changes;
 mod collect;
 mod commands;
+mod commits;
 mod connection;
 mod copies;
 mod files;

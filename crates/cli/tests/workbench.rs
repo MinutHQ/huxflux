@@ -206,7 +206,16 @@ async fn the_user_commits_and_pushes_the_work() {
     let empty = client.refused(Method::POST, &commit, &json!({ "message": " " })).await;
     assert_eq!(empty, (400, "invalid_message".into()));
     tokio::fs::write(folder.join("new.txt"), "new\n").await.unwrap();
-    let made = client.post(&commit, &json!({ "message": "Add a file" })).await["commit"].clone();
+    let hook = own.join(".git/hooks/pre-commit");
+    tokio::fs::create_dir_all(hook.parent().unwrap()).await.unwrap();
+    tokio::fs::write(&hook, "#!/bin/sh\necho not good enough; exit 1\n").await.unwrap();
+    tokio::fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).await.unwrap();
+    let refused = client.refused(Method::POST, &commit, &json!({ "message": "Work" })).await;
+    assert_eq!(refused, (409, "checks_failed".into()));
+    assert_eq!(client.send(Method::DELETE, &commit, &Value::Null).await.0, 204);
+    let made =
+        client.post(&commit, &json!({ "message": "Add a file", "without_checks": true })).await["commit"]
+            .clone();
     assert_eq!(git(&folder, &["log", "-1", "--format=%an %s"]).await.trim(), "Me Add a file");
 
     let sent = client.post(&format!("{path}/push"), &json!({})).await;

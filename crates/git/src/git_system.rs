@@ -14,6 +14,7 @@ use tokio::fs;
 use crate::{
     git_access::agent_access,
     git_changes::changes,
+    git_checks::checks,
     git_command::{LOCAL, NETWORK, ask, git},
     git_ignored::{change_files, files, ignored},
     git_line::{current_line, line_files},
@@ -22,7 +23,7 @@ use crate::{
     git_published::{beginning, other_folders, published, published_files},
     git_rescue::{bring_back, pack, unsaved},
     git_saves::{restore, save},
-    git_send::{commit, push},
+    git_send::{commit, prepare, push},
     git_workspace::{copy, create, files_at_start, remove, since_s, state, use_folder},
 };
 
@@ -167,9 +168,15 @@ impl VersionControl for Git {
         copy(from, saved, workspace, line).await
     }
 
-    async fn commit(&self, workspace: &Workspace, message: &str) -> Result<Revision> {
+    async fn prepare_commit(&self, workspace: &Workspace) -> Result<Option<String>> {
         self.check(workspace).await?;
-        commit(workspace, message).await
+        prepare(&workspace.folder).await?;
+        checks(&workspace.folder).await
+    }
+
+    async fn commit_prepared(&self, workspace: &Workspace, message: &str) -> Result<Revision> {
+        self.check(workspace).await?;
+        commit(&workspace.folder, message).await
     }
 
     async fn publish(&self, workspace: &Workspace) -> Result<Published> {

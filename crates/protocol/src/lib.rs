@@ -68,7 +68,7 @@ pub use runner_screen::{
 };
 pub use runner_send::{
     COMMIT_WORK, CommitWork, CommittedWork, Effort, Moment, PUSH_WORK, PushedWork, Restore, SAVE_WORK,
-    SaveWork, SavedFile, SavedWork, WorkspacePlace,
+    STOP_CHECKS, SaveWork, SavedFile, SavedWork, WorkspacePlace,
 };
 pub use runner_servers::{
     CLOSE_STREAM, CONNECT_SERVER, ConnectServer, FIND_SERVER, FindServer, FoundServer, LARGEST_PART,

@@ -2,6 +2,7 @@
 
 mod git_access;
 mod git_changes;
+mod git_checks;
 mod git_command;
 mod git_ignored;
 mod git_line;

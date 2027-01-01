@@ -7844,7 +7844,7 @@
           "workbench"
         ],
         "summary": "Commit everything in a workspace that isn't ignored, as the user.",
-        "description": "Hooks don't run, because an agent can have written them. Fails with `nothing_to_commit` if there is nothing new.",
+        "description": "The repository's checks run first, for up to 5 minutes, and can access the same as the agent there.",
         "operationId": "commit",
         "parameters": [
           {
@@ -7876,6 +7876,37 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "Stop the checks before a commit, and everything that they started.",
+        "description": "The commit then fails with `checks_stopped`. It is safe to repeat, also if none run.",
+        "operationId": "stop_checks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -16886,6 +16917,10 @@
         "properties": {
           "message": {
             "type": "string"
+          },
+          "without_checks": {
+            "type": "boolean",
+            "description": "Commits without the checks of the repository, such as after they failed."
           }
         }
       },

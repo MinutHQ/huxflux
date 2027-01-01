@@ -7,8 +7,9 @@ use std::{
 
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
-    CopyFiles, FindInRepository, FollowChanges, FoundFiles, GatesDone, Merge, MergeDone, PrepareWorkspace,
-    ReadChanges, RemoveWorkspace, RenameLine, RepositorySource, Restore, RunGates, WorkspacePrepared,
+    CommitWork, CommittedWork, CopyFiles, FindInRepository, FollowChanges, FoundFiles, GatesDone, Merge,
+    MergeDone, PrepareWorkspace, ReadChanges, RemoveWorkspace, RenameLine, RepositorySource, Restore,
+    RunGates, WorkspacePlace, WorkspacePrepared,
 };
 use huxflux_vcs::{self as vcs, Capability, Merged, NewWorkspace, Revision, VersionControl, Workspace};
 use tokio::fs;
@@ -17,6 +18,7 @@ use crate::{
     runner_browse::find_before,
     runner_changes::Changes,
     runner_commands::{Tools, lock},
+    runner_commits::Commits,
     runner_files::files_folder,
     runner_gates::Gates,
     runner_lines::{Followed, Lines},
@@ -30,6 +32,7 @@ pub(crate) struct Workspaces {
     lines: Lines,
     changes: Changes,
     gates: Gates,
+    commits: Commits,
     pub(crate) listings: Listings,
     /// Version control tools fail if two of them change one repository at once.
     in_use: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
@@ -63,6 +66,7 @@ impl Workspaces {
             lines,
             changes,
             gates: Gates::default(),
+            commits: Commits::default(),
             listings: Listings::default(),
             in_use: Mutex::default(),
             changing_lines: tokio::sync::Mutex::default(),
@@ -193,6 +197,7 @@ impl Workspaces {
         let id = remove.workspace;
         let Some(KnownWorkspace { system, folder, .. }) = self.tools.known(id).await? else { return Ok(()) };
         self.gates.stop(id);
+        self.commits.stop(id);
         let workspace = Workspace { folder, notes: self.notes(id) };
         self.tools.systems.named(&system)?.remove_workspace(&workspace, remove.discard_changes).await?;
         for folder in [files_folder(&self.tools.setup.home, id), self.home("private").join(id.to_string())] {
@@ -233,6 +238,14 @@ impl Workspaces {
 
     pub(crate) async fn run_gates(&self, run: RunGates) -> Result<GatesDone> {
         self.gates.run(&self.tools, &self.tools.open(run.workspace).await?, &run.gates, &run.limits).await
+    }
+
+    pub(crate) async fn commit(&self, work: CommitWork) -> Result<CommittedWork> {
+        self.commits.commit(&self.tools, &self.tools.open(work.workspace).await?, work).await
+    }
+
+    pub(crate) fn stop_checks(&self, WorkspacePlace { workspace }: WorkspacePlace) {
+        self.commits.stop(workspace);
     }
 
     /// Saved first, so that what an interrupted attempt left can be removed.

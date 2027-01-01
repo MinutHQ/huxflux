@@ -25,13 +25,17 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 | `POST browser/input` | What the user did: mouse, touch, keys or text |
 | `GET /v1/processes?machine=&project=&agent=&workspace=` | What runs on all machines, or only what fits: name, command, who started it, since when, memory, ports, and whether it was left running |
 | `DELETE processes/{process}` | Stops it and what it started |
-| `POST commit` | Commits everything that isn't ignored, with a `message` |
+| `POST commit` | Commits everything that isn't ignored, with a `message`, after the repository's checks. `"without_checks": true` leaves them out. |
+| `DELETE commit` | Stops these checks. The commit then fails with `checks_stopped`. |
 | `POST push` | Sends the line to where the repository came from. Then [`POST /v1/pulls`](../pulls/README.md) opens a pull request. |
 | `POST setup/run` | Runs the setup script of the repository again. [workspaces](../workspaces/README.md) has its state. |
 
 - Links in a workspace are followed only if they stay in it. Others are shown as `closed`.
 - **A terminal reaches the same as the agent of the workspace.** An agent can leave a script there that does more than it could do itself, so running that outside of its limits must be the user's own choice: `"reach": "everything"`.
-- **A commit runs no hooks,** because an agent can have written them. A push never replaces the work of others. The codes that a button can explain are `nothing_to_commit`, `conflicts`, `operation_unfinished`, `commit_failed`, `behind`, `no_line`, `no_address` and `push_failed`.
+- **A commit first runs the repository's checks,** which are its `pre-commit` hooks. An agent can have written them, so they run where the agent of the workspace does and with the same access. Git itself runs outside with all hooks off, and other hooks never run.
+- **Checks may take 5 minutes.** Then they end with everything that they started, as when the user stops them or removes the workspace. They go on if only the app goes away. The codes are `checks_failed`, `checks_took_too_long`, `checks_stopped`, `commit_running`, and `limits_unavailable` if the access doesn't work there. The message has the last 4000 bytes that they printed. Show it, and offer to commit without them.
+- **A hook out of the agent's reach fails** and says so, such as one in the user's home for all repositories. It is never left out without a word.
+- A push never replaces the work of others. The codes that a button can explain are `nothing_to_commit`, `conflicts`, `operation_unfinished`, `commit_failed`, `behind`, `no_line`, `no_address` and `push_failed`.
 - Requests and Server-Sent Events also work through the relay, where a WebSocket would not.
 - Input isn't repeated by itself: a client sends the next piece when the last one was accepted. If a request fails, nobody knows whether the text arrived, so show that instead of sending it again.
 - The hub asks for the next piece of output only after the client took the last one, so it keeps nothing in memory.

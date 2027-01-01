@@ -1,6 +1,8 @@
 use huxflux_kernel::{FileHash, WorkspaceId};
 use serde::{Deserialize, Serialize};
 
+use crate::Limits;
+
 pub const COMMIT_WORK: &str = "commit_work";
 /// Has a `WorkspacePlace`, and is answered with a `PushedWork`.
 pub const PUSH_WORK: &str = "push_work";
@@ -8,11 +10,20 @@ pub const PUSH_WORK: &str = "push_work";
 /// Has a `SaveWork`, and is answered with a `SavedWork`.
 pub const SAVE_WORK: &str = "save_work";
 
+/// Ends the checks of a `COMMIT_WORK`, which then fails. Has a `WorkspacePlace`, and is answered at once.
+pub const STOP_CHECKS: &str = "stop_checks";
+
 /// Answered with a `CommittedWork`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommitWork {
     pub workspace: WorkspaceId,
     pub message: String,
+    /// What the checks of the repository can access: the same as the agent there, because it can have written them.
+    pub limits: Limits,
+    /// Commits without running them.
+    pub without_checks: bool,
+    /// How long they may take.
+    pub seconds: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]

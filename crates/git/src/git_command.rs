@@ -21,7 +21,7 @@ pub(crate) const ATTEMPTS: u32 = 20;
 pub(crate) const BETWEEN_ATTEMPTS: Duration = Duration::from_millis(50);
 
 /// If the runner was started from a Git hook, these would point Git to another repository.
-const INHERITED: [&str; 7] = [
+pub(crate) const INHERITED: [&str; 7] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_INDEX_FILE",

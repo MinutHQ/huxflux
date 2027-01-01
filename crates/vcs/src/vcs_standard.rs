@@ -71,10 +71,21 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Merge))
     }
 
-    /// Saves everything that isn't ignored as one revision. Runs nothing that is in the workspace. Fails with
-    /// `nothing_to_commit` if there is nothing new.
-    async fn commit(&self, _workspace: &Workspace, _message: &str) -> Result<Revision> {
+    /// Puts everything that isn't ignored into the next revision. Fails with `nothing_to_commit` if there is nothing new.
+    /// Returns the repository's checks, if any, for `sh`. Only run them with the limits of the agent: it can have written them.
+    async fn prepare_commit(&self, _workspace: &Workspace) -> Result<Option<String>> {
         Err(self.missing(Capability::Commit))
+    }
+
+    /// Saves what is in the next revision now. Runs nothing that the repository names.
+    async fn commit_prepared(&self, _workspace: &Workspace, _message: &str) -> Result<Revision> {
+        Err(self.missing(Capability::Commit))
+    }
+
+    /// Saves everything that isn't ignored as one revision, without any checks.
+    async fn commit(&self, workspace: &Workspace, message: &str) -> Result<Revision> {
+        self.prepare_commit(workspace).await?;
+        self.commit_prepared(workspace, message).await
     }
 
     /// Sends the current line to where the repository came from. Never replaces the work of others there: that fails

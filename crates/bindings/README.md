@@ -8,7 +8,7 @@ The [SDK](../sdk/README.md) for Swift and Kotlin. [UniFFI](https://github.com/mo
 | `next_state` | `hub.states()`, and then `next()` again and again. The first one is the state now |
 | `Problem` | The error `HubProblem.Failed` with `code` and `text` |
 | `Keys` | `KeyStore`, which the app writes. What it throws becomes `keys_unavailable` |
-| Dropping a value | Swift does it by itself. In Kotlin, call `close()` on everything that you got |
+| Dropping a value | Swift does it by itself. In Kotlin, call `close()` on everything that you got. The folder is free again once nothing is left |
 
 Waiting is `async` in Swift and `suspend` in Kotlin. A cancelled task in Kotlin stops waiting at once. In Swift it waits until the next value, so drop what it waits for.
 

@@ -53,13 +53,13 @@ suspend fun Following.until(text: String): Int {
 
 suspend fun Sdk.pairAndConnect(): Hub {
     val hub = pair(environment("LINK"))
-    val states = hub.states()
-    while (states.next() != HubState.Connected(throughRelay = true)) {}
+    hub.states().use { states -> while (states.next() != HubState.Connected(throughRelay = true)) {} }
     return hub
 }
 
 suspend fun check(folder: Path) = coroutineScope {
     val keys = Memory()
+    // Nothing of it may be left when the folder is opened again below.
     val sdk = openSdk(folder.toString(), "Kotlin", keys)
     val hub = sdk.pairAndConnect()
     println("It is paired, and connected through the relay.")

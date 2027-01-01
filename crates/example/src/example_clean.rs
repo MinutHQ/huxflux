@@ -37,17 +37,20 @@ impl Drop for Folder {
     }
 }
 
+/// macOS has links in this path, and agents see where they are in fact.
+fn temporary() -> std::io::Result<PathBuf> {
+    env::temp_dir().canonicalize()
+}
+
 pub(crate) fn folder() -> anyhow::Result<Option<Folder>> {
     let Some(folder) = env::var_os(FOLDER).map(PathBuf::from) else { return Ok(None) };
-    anyhow::ensure!(folder.starts_with(env::temp_dir()), "{FOLDER} is not for you to set");
+    anyhow::ensure!(folder.starts_with(temporary()?), "{FOLDER} is not for you to set");
     Ok(Some(Folder(folder)))
 }
 
 /// Becomes the same program with an almost empty environment. Returns only if that fails.
 pub(crate) fn start_again() -> anyhow::Result<()> {
-    // macOS has links in this path, and agents see where they are in fact.
-    let parent = env::temp_dir().canonicalize()?;
-    let folder = TempDir::with_prefix_in("huxflux-example-", parent)?.keep();
+    let folder = TempDir::with_prefix_in("huxflux-example-", temporary()?)?.keep();
     let home = folder.join(HOME);
     std::fs::create_dir(&home)?;
     let mut again = Command::new(env::current_exe()?);

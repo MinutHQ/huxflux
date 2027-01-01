@@ -127,8 +127,8 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: mac-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
-          restore-keys: mac-${{ runner.os }}-
+          key: mac-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: mac-
 
       # Installs the version pinned in rust-toolchain.toml.
       - name: Setup Rust
@@ -143,7 +143,8 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/nextest.tar.gz" "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${VERSION}/cargo-nextest-${VERSION}-universal-apple-darwin.tar.gz"
           echo "$SHA256  $RUNNER_TEMP/nextest.tar.gz" | shasum -a 256 --check
-          tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin" cargo-nextest
+          tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$RUNNER_TEMP" cargo-nextest
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
       # Only crates with code of their own for a Mac. The others run the same code as on Linux.
       - name: Test what is different on a Mac
@@ -167,4 +168,4 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: mac-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          key: mac-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}

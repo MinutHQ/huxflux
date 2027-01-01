@@ -2,6 +2,7 @@
 
 use std::{
     io::{BufRead, BufReader},
+    path::Path,
     process::{Child, Command, Stdio},
 };
 
@@ -15,7 +16,12 @@ pub(crate) struct Program {
 
 impl Program {
     pub(crate) fn start(more: &[&str]) -> Self {
+        Self::start_in(&std::env::temp_dir(), more)
+    }
+
+    fn start_in(temporary: &Path, more: &[&str]) -> Self {
         let mut hub = Command::new(env!("CARGO_BIN_EXE_huxflux-example"))
+            .env("TMPDIR", temporary)
             .args(["--away", "--listen", "127.0.0.1:0"])
             .args(more)
             .stdout(Stdio::piped())
@@ -47,4 +53,16 @@ impl Drop for Program {
         Command::new("kill").args(["-INT", &self.hub.id().to_string()]).status().ok();
         self.hub.wait().ok();
     }
+}
+
+#[test]
+fn it_starts_where_the_temporary_folder_is_a_link_as_on_a_mac() {
+    let folder = tempfile::tempdir().unwrap();
+    let (real, link) = (folder.path().join("real"), folder.path().join("link"));
+    std::fs::create_dir(&real).unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let program = Program::start_in(&link, &["--empty"]);
+    assert!(program.value("HUB").starts_with("http://127.0.0.1:"));
+    drop(program);
+    assert_eq!(std::fs::read_dir(&real).unwrap().count(), 0, "nothing is left");
 }

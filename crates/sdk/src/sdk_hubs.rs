@@ -47,7 +47,7 @@ pub(crate) struct Inner {
     pub(crate) hubs: Mutex<BTreeMap<String, Arc<Core>>>,
     pub(crate) active: watch::Sender<bool>,
     /// Kept locked while this is open.
-    pub(crate) _lock: File,
+    pub(crate) lock: Mutex<Option<File>>,
 }
 
 impl SavedHub {
@@ -63,6 +63,10 @@ impl SavedHub {
     }
 }
 
+fn ended() -> Problem {
+    Problem::new("closed", "The app has closed this.")
+}
+
 impl Inner {
     pub(crate) fn client_for(&self, url: &Url) -> Client {
         if is_this_computer(url) { self.near.clone() } else { self.http.clone() }
@@ -73,7 +77,26 @@ impl Inner {
         Some(Session::new(self.client_for(relay), relay.clone(), refresh.clone()))
     }
 
+    /// Fails after `end`.
+    fn check_open(&self) -> Result<()> {
+        let lock = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        lock.as_ref().map(drop).ok_or_else(ended)
+    }
+
+    /// Saves everything and lets another one use the folder, even if the app still has parts of this.
+    pub(crate) async fn end(&self) {
+        loop {
+            let next = self.hubs.lock().unwrap_or_else(PoisonError::into_inner).pop_first();
+            let Some((_, core)) = next else { break };
+            save_all(&core.connection, &core.copies).await;
+            core.drafts.save().await;
+            core.end(HubState::Connecting { problem: Some(ended()) }).await;
+        }
+        drop(self.lock.lock().unwrap_or_else(PoisonError::into_inner).take());
+    }
+
     pub(crate) async fn add(self: &Arc<Self>, mut new: SavedHub) -> Result<Arc<Core>> {
+        self.check_open()?;
         let fresh = encode(&random::<9>()?);
         let (id, saved) = self
             .vault
@@ -101,7 +124,7 @@ impl Inner {
     ) -> Result<Arc<Core>> {
         let before = self.hubs.lock().unwrap_or_else(PoisonError::into_inner).remove(id);
         if let Some(before) = before {
-            before.end().await;
+            before.end(HubState::NotPaired).await;
         }
         let (key, place) = (decode(&secrets.disk)?, self.place(id));
         let copies = Sealed::new(place.join("copies"), &key)?;
@@ -124,8 +147,11 @@ impl Inner {
         let (id, tasks) = (id.to_owned(), Mutex::new(tasks));
         let core = Core { id: id.clone(), ways, connection, outbox, drafts, copies, state, tasks };
         let core = Arc::new(core);
-        let mut hubs = self.hubs.lock().unwrap_or_else(PoisonError::into_inner);
-        hubs.insert(id, Arc::clone(&core));
+        self.hubs.lock().unwrap_or_else(PoisonError::into_inner).insert(id, Arc::clone(&core));
+        if let Err(problem) = self.check_open() {
+            self.end().await;
+            return Err(problem);
+        }
         Ok(core)
     }
 
@@ -149,7 +175,7 @@ impl Inner {
             drop(tokio::time::timeout(TO_SAY_GOODBYE, goodbye).await);
         }
         if let Some(core) = core {
-            core.end().await;
+            core.end(HubState::NotPaired).await;
         }
         let place = self.place(id);
         match tokio::fs::remove_dir_all(place).await {

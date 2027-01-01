@@ -57,6 +57,12 @@ impl Sdk {
         Ok(Arc::new(SignIn(self.0.sign_in(relay).await?)))
     }
 
+    /// Saves everything and ends all work, so that the folder can be opened again, even if the app still has a `Hub` or
+    /// something that came from one. Those do nothing more afterwards.
+    pub async fn end(&self) {
+        self.0.end().await;
+    }
+
     /// Call it when the system says so.
     pub fn network_changed(&self) {
         self.0.network_changed();

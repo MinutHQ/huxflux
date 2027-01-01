@@ -79,7 +79,7 @@ impl Sdk {
                 folder,
                 hubs: Mutex::default(),
                 active: watch::Sender::new(true),
-                _lock: lock,
+                lock: Mutex::new(Some(lock)),
             });
             let secrets = inner.vault.secrets().await;
             for (id, saved) in &secrets.hubs {
@@ -171,6 +171,17 @@ impl Sdk {
             Ok(SignIn::new(relay, started, inner))
         });
         started.await
+    }
+
+    /// Saves everything and ends all work, so that the folder can be opened again. Dropping this isn't enough while the
+    /// app still has a hub, or something that came from one. Those do nothing more afterwards.
+    pub async fn end(&self) {
+        let inner = Arc::clone(&self.inner);
+        let end = async move {
+            inner.end().await;
+            Ok(())
+        };
+        drop(self.inner.work.finish(end).await);
     }
 
     /// Call it when the system says so. Otherwise, it can take half a minute until a dead connection is noticed.

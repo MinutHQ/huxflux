@@ -18,6 +18,7 @@ What every app needs to talk to a hub: the Mac, iOS and Android apps [through Sw
 | `Hub::edit`, `unsent_edits`, `forget_edit` | Connects the editor of an artifact, and keeps what it couldn't send. See [below](#editing-artifacts) |
 | `Sdk::sign_in` | For a relay that asks who the user is |
 | `Sdk::network_changed`, `set_active` | What only the system can tell the app. Call both |
+| `Sdk::end` | Saves everything and frees the folder, even if the app still has a `Hub` |
 | `Keys` | The app's part: one secret in the system's keychain |
 
 To try it with the [example hub](../example/README.md), which prints a link:
@@ -65,7 +66,7 @@ The app shows [artifact-editor](../../packages/artifact-editor/README.md) in a w
 
 ## Rules for apps
 
-- **One `Sdk` in each app.** A second one with the same folder gets `already_open`. On iOS, the small process for notifications uses only `open_notification`, and needs access to the same keychain entry.
+- **One `Sdk` in each app.** A second one with the same folder gets `already_open`, such as when the user starts the app twice. Show the first one then. After a crash, the folder is free at once. To open it again in the same process, call `end` first: a screen that still has a `Hub`, a `Following` or an `Editing` keeps the folder in use. On iOS, the small process for notifications uses only `open_notification`, and needs access to the same keychain entry.
 - **Ask for the next update from one place,** and apply updates in order.
 - **Keep the `Following`** as long as the screen is there. Dropping it ends it.
 - **After pairing with the same hub again,** use the new `Hub`. The old one does nothing more.
@@ -82,7 +83,7 @@ The app shows [artifact-editor](../../packages/artifact-editor/README.md) in a w
 | `outcome_unknown` | Nobody knows whether the hub carried out a command |
 | `command_not_found` | It was forgotten, or its answer is no longer known |
 | `keys_unavailable` | The saved secret can't be read |
-| `already_open` | Another process uses the folder |
+| `already_open` | Another process uses the folder, or this one without `end` |
 | `storage` | The disk is full or broken |
 | `closed` | The hub or the app was closed |
 | `not_protected`, `invalid_address`, `invalid_request`, `invalid_hash` | A mistake in what the user or the app gave |

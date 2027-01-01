@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use huxflux_sdk::{HubState, Keys, Problem, Result, Sdk};
+use serde_json::json;
 
 use crate::support::{ScriptedHub, app, keys, quick, until};
 
@@ -43,6 +44,54 @@ async fn only_one_app_uses_a_folder() {
     assert_eq!(open().await.err().unwrap().code, "already_open");
     drop((sdk, this));
     assert_eq!(open().await.unwrap().hubs().len(), 1);
+}
+
+#[tokio::test]
+async fn after_its_end_another_can_begin_although_the_app_still_has_parts_of_it() {
+    let (hub, folder, keys) = (ScriptedHub::start().await, tempfile::tempdir().unwrap(), keys());
+    let (sdk, this) = app(folder.path(), &keys, &hub.url()).await;
+    let (editing, following) = (this.edit("art_1"), this.follow("/v1/list".into(), Vec::new()));
+    let unsent = json!({ "document": "doc_1", "editor": "1", "changes": "{}", "words": "Hi" });
+    editing.hear(&json!({ "type": "keep", "unsent": unsent }).to_string());
+    sdk.end().await;
+    sdk.end().await;
+    let again = Sdk::open_with(folder.path().into(), "phone".into(), Arc::clone(&keys) as _, quick());
+    let again = again.await.unwrap();
+    assert_eq!(again.hubs().len(), 1);
+    assert_eq!(this.get("/v1/list".into()).await.unwrap_err().code, "closed");
+    assert!(again.hubs()[0].get("/v1/list".into()).await.is_ok(), "the new one works");
+    assert_eq!(again.hubs()[0].unsent_edits().len(), 1, "what was written last is saved");
+    let refused = sdk.add_with_token(hub.url(), "token".into()).await.err().unwrap();
+    assert_eq!(refused.code, "closed");
+    drop((editing, following));
+}
+
+const HELD: &str = "HUXFLUX_TEST_HOLDS";
+
+/// Another process, for the test below. It does nothing otherwise.
+#[tokio::test]
+async fn holds_a_folder_until_it_is_killed() {
+    let Some(folder) = std::env::var_os(HELD).map(std::path::PathBuf::from) else { return };
+    let _sdk = Sdk::open_with(folder.clone(), "phone".into(), keys() as _, quick()).await.unwrap();
+    tokio::fs::write(folder.join("held"), "").await.unwrap();
+    std::future::pending::<()>().await;
+}
+
+#[tokio::test]
+async fn an_app_that_crashed_can_start_again_at_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let open = || Sdk::open_with(folder.path().into(), "phone".into(), keys() as _, quick());
+    let mut other = tokio::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "states::holds_a_folder_until_it_is_killed"])
+        .env(HELD, folder.path())
+        .stdout(std::process::Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    until("the other one has it", || folder.path().join("held").exists()).await;
+    assert_eq!(open().await.err().unwrap().code, "already_open");
+    other.kill().await.unwrap();
+    open().await.unwrap();
 }
 
 #[tokio::test]

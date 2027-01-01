@@ -95,7 +95,6 @@ suspend fun check(folder: Path) = coroutineScope {
     editing.hear("""{"type": "connect", "query": {}}""")
     check("\"offline\"" in editing.next())
     check(hub.unsentEdits().isEmpty())
-    editing.close()
     println("An editor hears from the hub.")
 
     val file = Files.write(folder.resolve("sent"), ByteArray(3_000_000) { it.toByte() })
@@ -113,13 +112,15 @@ suspend fun check(folder: Path) = coroutineScope {
 
     sdk.setActive(false)
     delay(300)
-    listOf(upload, following, hub, sdk).forEach { (it as AutoCloseable).close() }
+    // The editor is still there, as a screen can be.
+    sdk.end()
     val again = openSdk(folder.toString(), "Kotlin", keys)
     val begun = System.nanoTime()
     again.hubs().single().follow(path, emptyList()).until("Still here.")
     println("It opened again after ${(System.nanoTime() - begun) / 1_000_000} ms.")
     again.remove(again.hubs().single().id())
     check(again.hubs().isEmpty())
+    listOf(editing, upload, following, hub, sdk).forEach { (it as AutoCloseable).close() }
 }
 
 fun main() {

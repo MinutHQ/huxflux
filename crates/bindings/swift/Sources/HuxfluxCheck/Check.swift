@@ -60,9 +60,9 @@ func wait(_ following: Following, for text: String) async throws -> Int {
 func check(in folder: URL) async throws {
     let keys = Memory()
     let (path, place) = (folder.path, folder.appendingPathComponent("sent"))
-    var sdk: Sdk? = try await openSdk(folder: path, name: "Swift", keys: keys)
-    var hub: Hub? = try await sdk!.pair(link: environment("LINK"))
-    var states: States? = hub!.states()
+    let sdk: Sdk? = try await openSdk(folder: path, name: "Swift", keys: keys)
+    let hub: Hub? = try await sdk!.pair(link: environment("LINK"))
+    let states: States? = hub!.states()
     while try await states!.next() != .connected(throughRelay: true) {}
     print("It is paired, and connected through the relay.")
 
@@ -73,7 +73,7 @@ func check(in folder: URL) async throws {
     guard let found = made.range(of: #"agt_\w+"#, options: .regularExpression) else { throw Wrong(what: made) }
     let id = String(made[found])
     let transcript = "/v1/agents/\(id)/transcript"
-    var following: Following? = hub!.follow(path: transcript, topics: [])
+    let following: Following? = hub!.follow(path: transcript, topics: [])
     print("It followed the chat with \(try await wait(following!, for: words)) updates.")
 
     // A screen that is closed while it waits. Its task ends with the next update.
@@ -103,12 +103,11 @@ func check(in folder: URL) async throws {
     try expect(broken == "keys_unavailable", broken)
     print("Errors are values, also those of the app.")
 
-    var editing: Editing? = hub!.edit(artifact: "art_nobody")
-    editing!.hear(message: #"{"type": "connect", "query": {}}"#)
-    let heard = try await editing!.next()
+    let editing = hub!.edit(artifact: "art_nobody")
+    editing.hear(message: #"{"type": "connect", "query": {}}"#)
+    let heard = try await editing.next()
     try expect(heard.contains(#""offline""#), heard)
     try expect(hub!.unsentEdits().isEmpty, "nothing was written")
-    editing = nil
     print("An editor hears from the hub.")
 
     try Data(repeating: 7, count: 3_000_000).write(to: place)
@@ -128,7 +127,8 @@ func check(in folder: URL) async throws {
     sdk!.setActive(isActive: false)
     try await Task.sleep(nanoseconds: 300_000_000)
     _ = try? await waiting.value
-    (following, states, hub, sdk) = (nil, nil, nil, nil)
+    // The editor is still there, as a screen can be.
+    await sdk!.end()
     try await openAgain(path, transcript, keys)
 }
 

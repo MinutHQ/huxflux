@@ -86,6 +86,18 @@ impl Place {
         found.into_iter().find(|one| serves(one, port)).unwrap()
     }
 
+    /// Until clients have heard `count` times that what runs there has changed.
+    pub(crate) async fn until_news(&self, agent: AgentId, count: usize) {
+        let topic = format!("workspace:{}", self.workspace(agent).await);
+        let news = async || {
+            let events = self.machine.hub.events_about(&topic).await;
+            events.iter().filter(|kind| *kind == "workspace.processes_changed").count()
+        };
+        while news().await < count {
+            sleep(Duration::from_millis(10)).await;
+        }
+    }
+
     pub(crate) async fn stop(&self, workspace: WorkspaceId, process: &RunningProcess) -> Result<()> {
         self.ask(STOP_PROCESS, &StopProcess { workspace, process: process.id.clone() }).await
     }
@@ -179,11 +191,6 @@ async fn a_server_is_listed_with_its_agent_and_clients_hear_of_it() {
     said(&place.machine, agent, "shell true").await;
     said(&place.machine, other, "shell true").await;
     assert_eq!(place.all().await, [], "agents that rest are no programs of their own");
-    let topic = format!("workspace:{}", place.workspace(agent).await);
-    let news = async || {
-        let events = place.machine.hub.events_about(&topic).await;
-        events.iter().filter(|kind| *kind == "workspace.processes_changed").count()
-    };
     let held = Port::hold();
     let port = held.address.port();
     said(&place.machine, agent, &in_background(&server(port))).await;
@@ -193,19 +200,14 @@ async fn a_server_is_listed_with_its_agent_and_clients_hear_of_it() {
     assert_eq!((shown.started_by, shown.terminal), (StartedBy::Agent, None));
     assert!(shown.command.ends_with(&format!(" {port} --bind 127.0.0.1")), "{}", shown.command);
     assert_eq!(shown.ports, [OpenPort { port, reach: PortReach::ThisComputer }]);
-    let until_news = async |count| {
-        while news().await < count {
-            sleep(Duration::from_millis(10)).await;
-        }
-    };
-    timeout(Duration::from_secs(2), until_news(1)).await.expect("within two seconds");
+    timeout(Duration::from_secs(2), place.until_news(agent, 1)).await.expect("within two seconds");
 
     let elsewhere = place.stop(place.workspace(other).await, &shown).await.unwrap_err();
     assert_eq!(elsewhere.code(), "process_not_found");
     assert_eq!(place.of(agent).await.len(), 1);
     place.stop(shown.workspace, &shown).await.unwrap();
     assert_eq!(place.all().await, []);
-    timeout(Duration::from_secs(2), until_news(2)).await.expect("within two seconds");
+    timeout(Duration::from_secs(2), place.until_news(agent, 2)).await.expect("within two seconds");
     assert_eq!(place.stop(shown.workspace, &shown).await.unwrap_err().code(), "process_not_found");
 }
 

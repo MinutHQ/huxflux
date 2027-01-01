@@ -106,19 +106,22 @@ async fn helpers_and_zombies_do_not_hold_an_idle_agent_with_limits() {
 
 #[tokio::test]
 async fn the_idle_time_begins_when_nothing_runs_any_more() {
-    let place = Place::new(FULL, |setup| setup.idle = Duration::from_secs(3)).await;
+    const BEFORE: Duration = Duration::from_secs(1);
+    const IDLE: Duration = Duration::from_secs(4);
+    let place = Place::new(FULL, |setup| setup.idle = IDLE).await;
     let agent = place.machine.agent().await;
     let held = Port::hold();
     let port = held.address.port();
-    said(&place.machine, agent, &format!("leave {}", server(port))).await;
-    let ended = Instant::now();
+    let began = Instant::now();
+    let work = format!("leave sleep {}; exec {}", BEFORE.as_secs(), server(port));
+    said(&place.machine, agent, &work).await;
     let shown = place.until_serving(agent, port).await;
     let program = program_above(&pid_of(&shown));
-    sleep_until(ended + Duration::from_millis(2200)).await;
+    // The runner looks only now and then, and what it never saw doesn't count.
+    timeout(SOON, place.until_news(agent, 1)).await.expect("the runner sees the server");
     place.stop(shown.workspace, &shown).await.unwrap();
-    sleep_until(ended + Duration::from_millis(3600)).await;
-    assert!(runs(&program), "three seconds after its turn, but not after its work");
     until_ended(&program).await;
+    assert!(began.elapsed() >= BEFORE + IDLE, "it was idle since its turn, and not since its work");
 }
 
 #[tokio::test]

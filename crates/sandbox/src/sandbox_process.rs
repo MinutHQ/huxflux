@@ -336,7 +336,8 @@ pub(crate) fn trusted_in() -> Result<Vec<String>> {
     Ok(serde_json::from_str(TRUSTED)?)
 }
 
-const NOT_ON_MAC: &str = "On macOS, a browser can't run with limits yet.";
+const NOT_ON_MAC: &str = "On macOS, an agent can't have a browser of its own, because there a browser can't protect \
+this computer inside of the agent's limits. You can give it a tab in your own Chrome instead.";
 
 fn missing() -> &'static str {
     "Install bubblewrap, for example with `sudo apt install bubblewrap` or `sudo dnf install bubblewrap`."

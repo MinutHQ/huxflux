@@ -36,4 +36,5 @@ In this order nothing is missed, however the changes fall. Keep the old watch un
 ## Quirks
 
 - If a folder further up is moved away and another one takes its place, that is not noticed. The OS reports it only to those who watch that far up.
-- Tested on Linux only. macOS and Windows use the same code with the `notify` crate's support for them.
+- Tested on Linux and macOS. Windows uses the same code with the `notify` crate's support for it, but was never tried.
+- macOS can also report what happened just before a watch began. That costs one more read.

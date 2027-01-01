@@ -18,7 +18,18 @@ use crate::support::place;
 const BOTH: [Reach; 2] = [Reach::Folders, Reach::Whole];
 
 /// Ignores folders by name, and what is in them.
-struct Names(Mutex<Vec<&'static str>>);
+pub(crate) struct Names(pub(crate) Mutex<Vec<&'static str>>);
+
+/// macOS tells later, but in order: once it told about this file, it told everything from before.
+pub(crate) async fn hear_all(tree: &mut Tree, top: &Path) {
+    while cfg!(target_os = "macos") {
+        fs::write(top.join("settled"), "x").await.unwrap();
+        tree.changed().await;
+        if matches!(tree.take().await.unwrap(), Changed::Paths(paths) if paths.contains("settled")) {
+            break;
+        }
+    }
+}
 
 #[async_trait]
 impl Ignore for Names {
@@ -77,14 +88,8 @@ impl Work {
     async fn settle(&mut self) {
         self.watcher.watch(vec![self.top.join("nothing")]).await.unwrap();
         self.tree.take().await.unwrap();
-        // macOS tells later, in order and in several parts.
-        while cfg!(target_os = "macos") {
-            self.write("settled").await;
-            self.tree.changed().await;
-            if matches!(self.tree.take().await.unwrap(), Changed::Paths(paths) if paths.contains("settled")) {
-                break;
-            }
-        }
+        hear_all(&mut self.tree, &self.top).await;
+        // The news about one file can come in several parts.
         while cfg!(target_os = "macos") && !self.is_quiet().await {}
     }
 

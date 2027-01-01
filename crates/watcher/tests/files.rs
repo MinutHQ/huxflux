@@ -1,9 +1,16 @@
-use std::{path::Path, time::Duration};
+use std::{
+    path::Path,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
-use huxflux_watcher::{Watch, Watcher};
+use huxflux_watcher::{Reach, Watch, Watcher};
 use tokio::{fs, time::timeout};
 
-use crate::support::place;
+use crate::{
+    support::place,
+    tree::{Names, hear_all},
+};
 
 async fn is_woken(watch: &Watch) -> bool {
     timeout(Duration::from_secs(10), watch.changed()).await.is_ok()
@@ -17,8 +24,11 @@ async fn on(watcher: &Watcher, file: &Path) -> Watch {
     watcher.watch(vec![file.into()]).await.unwrap()
 }
 
-/// Until macOS has told everything about before. It comes in several parts.
-async fn settle(watch: &Watch) {
+/// Until macOS has told everything about before.
+async fn settle(watcher: &Watcher, top: &Path, watch: &Watch) {
+    let mut tree = watcher.tree(top, Reach::Whole, Arc::new(Names(Mutex::default()))).await.unwrap();
+    hear_all(&mut tree, top).await;
+    drop(tree);
     while cfg!(target_os = "macos") && !stays_quiet(watch).await {}
 }
 
@@ -28,7 +38,7 @@ async fn a_file_that_is_written_replaced_or_deleted_has_changed() {
     let (file, new) = (top.join("file"), top.join("new"));
     let watcher = Watcher::new();
     let watch = on(&watcher, &file).await;
-    settle(&watch).await;
+    settle(&watcher, &top, &watch).await;
     assert!(stays_quiet(&watch).await);
     fs::write(&file, "1").await.unwrap();
     assert!(is_woken(&watch).await, "made");
@@ -62,7 +72,7 @@ async fn other_files_and_reading_do_not_count() {
     fs::write(top.join("file"), "1").await.unwrap();
     let watcher = Watcher::new();
     let watch = on(&watcher, &top.join("file")).await;
-    settle(&watch).await;
+    settle(&watcher, &top, &watch).await;
     fs::write(top.join("file.lock"), "1").await.unwrap();
     fs::remove_file(top.join("file.lock")).await.unwrap();
     fs::read(top.join("file")).await.unwrap();
@@ -76,7 +86,7 @@ async fn a_star_stands_for_everything_directly_in_a_folder() {
     let watch = on(&watcher, &folder.join("*")).await;
     fs::create_dir(folder.join("new")).await.unwrap();
     assert!(is_woken(&watch).await);
-    settle(&watch).await;
+    settle(&watcher, &folder, &watch).await;
     fs::write(folder.join("new/deeper"), "1").await.unwrap();
     assert!(stays_quiet(&watch).await);
 }

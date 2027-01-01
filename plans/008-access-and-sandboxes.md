@@ -96,7 +96,7 @@ When the user commits from an app, the repository's own checks run first. In Git
 
 ## Order
 
-1. Limited access on Linux and macOS, with profiles for folders and network. **Built.** The macOS part has never run.
+1. Limited access on Linux and macOS, with profiles for folders and network. **Built.** The macOS part is tested on GitHub's Macs, and what is missing there is in the [sandbox](../crates/sandbox#on-a-mac) crate.
 2. The proxy with credentials. **Built.**
 3. Local sandbox with Docker. **Built,** for a hub on Linux. The user names the image; there is [an example](../crates/docker/README.md#an-example-image).
 4. Local sandbox with [microsandbox](https://github.com/superradcompany/microsandbox). It becomes the preferred one if it holds up.

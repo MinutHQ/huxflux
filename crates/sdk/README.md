@@ -89,4 +89,4 @@ On this project's Linux build machine, without optimization, with a hub on the s
 | From the hub to the app, for a word of an agent | 50 ms | 0.5 ms, and 1 ms for the slowest of 100 |
 | Memory of the example program | 200 MB for an app | 12 MB |
 
-Not tried yet on a phone or a Mac, nor over a real relay on the internet.
+Tested on Linux and, in CI, on a Mac. Not tried yet on a phone, nor over a real relay on the internet.

@@ -17,7 +17,7 @@ Limits what a program on this machine can reach, as described in [008](../../pla
 
 ## How it works
 
-On Linux, [bubblewrap](https://github.com/containers/bubblewrap) starts [`hux`](../hux) in namespaces of its own, and `hux` starts the program. On macOS, a Seatbelt profile does the same job. **The profile has never run on a Mac:** only its text is tested.
+On Linux, [bubblewrap](https://github.com/containers/bubblewrap) starts [`hux`](../hux) in namespaces of its own, and `hux` starts the program. On macOS, a Seatbelt profile does the same job. See [on a Mac](#on-a-mac).
 
 - **Files:** the program sees the system's programs, what `Places` opens, and an empty home folder and `/tmp` that are deleted afterwards.
 - **Network:** it has none. `hux` opens one port inside that leads to a proxy outside, through a socket. Going around the proxy leads nowhere, also for DNS and plain addresses.
@@ -43,6 +43,16 @@ On Linux, [bubblewrap](https://github.com/containers/bubblewrap) starts [`hux`](
 - It shares the system's kernel. A flaw there opens everything. Sandboxes with a kernel of their own are for that.
 - Programs that make a sandbox themselves, such as a browser, can't do that inside, except where `makes_sandboxes` says so.
 
+## On a Mac
+
+The tests run on GitHub's Macs, with the same attacks as on Linux. Seatbelt can only open and close places. It can't show something else in place of them, and programs share the computer's processes. So there:
+
+- **Earlier conversations aren't kept apart yet.** An agent can read and change those of the user and of other agents with the same harness, because its folder is the real one. The test `conversations_are_not_shared` fails there for this reason.
+- Programs see that a closed file exists, but not what is in it.
+- The lock of a locked file is the real one. An agent that leaves it behind blocks the others until someone deletes it.
+- A program that detaches itself from its terminal and group goes on after the agent has ended, with the same limits.
+- There is no browser, and no way to reach a program inside through `Restricted::back`.
+
 ## Browsers
 
 A browser protects the computer from pages with a sandbox of its own, which needs namespaces. `Restricted::makes_sandboxes` leaves them open. This gives a program more of the kernel to attack, so only the process that runs a [browser for an agent](../pages) has it, never one with an agent in it.
@@ -58,7 +68,6 @@ profile bwrap /usr/bin/bwrap flags=(unconfined) {
 }
 ```
 
-- **On a Mac** there is no browser yet.
 - **In our Docker containers there is none,** because it can't have the same safety there. A browser's sandbox needs new namespaces and mounts, and our containers forbid both: no capabilities, no new privileges, and Docker's own rules for system calls. Opening that would open it for the agent in the same container too, and the only other way is `--no-sandbox`. A second container only for the browser could work: it would get the looser rules, and the agent's would stay as it is. That isn't built or tried.
 
 ## Tests

@@ -1,6 +1,6 @@
 # Apps and the hub SDK
 
-The apps are native and are built on the redesign branch. The server and the SDK are built here, at the same time. The [SDK](../crates/sdk/README.md) is built in Rust. [Its Kotlin version](../crates/bindings/README.md) works on Linux with Java, and the Swift version is written.
+The apps are native and are built on the redesign branch. The server and the SDK are built here, at the same time. The [SDK](../crates/sdk/README.md) is built in Rust. [Its Kotlin version](../crates/bindings/README.md) works on Linux with Java, and its Swift version on a Mac. Neither has run on a phone yet.
 
 ## Decided
 
@@ -78,7 +78,7 @@ CI measures what it can, and fails when it gets worse.
 ## Order
 
 1. Done: the SDK with a small command line program that follows a chat.
-2. The Swift and Kotlin versions, built in CI. Mac and iOS need GitHub's Mac machines, and a person with a real device.
+2. Done: the Swift and Kotlin versions, tested in CI, where GitHub's Macs build the one for the iOS simulator too. Still to do: Android, and a person with a real device.
 3. Done: [example data and an example hub](../crates/example/README.md) with scripted agents, so that every screen can be designed without real ones. The server itself has no demo mode.
 4. Done: a [guide for app builders](../crates/hub/GUIDE.md), whose commands CI runs. Still to do: a list of API changes that apps have to follow, from the first release on.
 

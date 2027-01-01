@@ -36,4 +36,6 @@ This makes the code in `target/bindings/kotlin` and runs [Check.kt](kotlin/Check
 | | |
 |---|---|
 | Kotlin on Linux with Java | Everything in `Check.kt`, in CI |
+| Swift on a Mac with an Apple processor | Everything in `Check.swift`, in CI |
+| iOS | It is built for the simulator in CI, and has never run there or on a device. The optimized package for devices was never built |
 | Android | Nothing. It has not been built for it either |

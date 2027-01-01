@@ -23,8 +23,9 @@ const LONGEST: u64 = 32 * 1024 * 1024;
 const WAITING: usize = 64;
 
 /// Everything that is used, and no more. Commands that name a file or a folder are missing on purpose.
-const ALLOWED: [&str; 32] = [
+const ALLOWED: [&str; 33] = [
     "Accessibility.getFullAXTree",
+    "Browser.getVersion",
     "Browser.setDownloadBehavior",
     "DOM.enable",
     "DOM.resolveNode",

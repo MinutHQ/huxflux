@@ -15,8 +15,9 @@ use tokio::fs;
 use url::Url;
 
 use crate::{
-    runner_apart::warning, runner_commands::Tools, runner_credentials::credentials, runner_setup::Setup,
-    runner_systems::built_in, runner_terminals::SURROUNDINGS,
+    runner_apart::warning, runner_commands::Tools, runner_credentials::credentials,
+    runner_pages::browser_warning, runner_setup::Setup, runner_systems::built_in,
+    runner_terminals::SURROUNDINGS,
 };
 
 /// What gets limited, and where it works.
@@ -49,9 +50,22 @@ impl Tools {
         } else {
             None
         };
+        let browser_warning = self.setup.sandbox.is_none().then(browser_warning).flatten();
         vec![
-            AccessWay { runs_in, level: AccessLevel::Limited, problem: limited, warning: open },
-            AccessWay { runs_in, level: AccessLevel::Full, problem: None, warning: None },
+            AccessWay {
+                runs_in,
+                level: AccessLevel::Limited,
+                problem: limited,
+                warning: open,
+                browser_warning,
+            },
+            AccessWay {
+                runs_in,
+                level: AccessLevel::Full,
+                problem: None,
+                warning: None,
+                browser_warning: None,
+            },
         ]
     }
 

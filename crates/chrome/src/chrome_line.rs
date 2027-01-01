@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use tokio::{
     fs,
     io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
-    sync::{mpsc, oneshot},
+    sync::{mpsc, oneshot, watch},
     task::{JoinHandle, JoinSet},
     time::{sleep, timeout},
 };
@@ -51,6 +51,7 @@ struct Inner {
     clock: Clock,
     state: Mutex<State>,
     files: tokio::sync::Mutex<Files>,
+    changed: watch::Sender<()>,
 }
 
 #[derive(Default)]
@@ -111,7 +112,12 @@ impl Inner {
 impl Chrome {
     pub fn new(place: ChromePlace, clock: Clock) -> Self {
         let (state, files) = (Mutex::default(), tokio::sync::Mutex::default());
-        Self(Arc::new(Inner { place, clock, state, files }))
+        Self(Arc::new(Inner { place, clock, state, files, changed: watch::Sender::default() }))
+    }
+
+    /// Tells each time when the state may be another one.
+    pub fn changes(&self) -> watch::Receiver<()> {
+        self.0.changed.subscribe()
     }
 
     /// From then on the user's Chrome can connect, if the user allowed it before. Otherwise this does nothing.
@@ -173,6 +179,7 @@ impl Chrome {
             (state.key, state.code, state.link) = (None, None, None);
         }
         save_key(&self.0.place, None).await?;
+        self.0.changed.send_replace(());
         Ok(withdraw(&self.0.place).await?)
     }
 
@@ -266,7 +273,10 @@ async fn attend(input: impl AsyncRead + Unpin, mut output: impl AsyncWrite + Unp
         () = hear_all(&mut input, &chrome, number) => {}
     }
     if let Some(chrome) = chrome.upgrade() {
-        chrome.state().link.take_if(|link| link.number == number);
+        // Another one may have taken its place.
+        if chrome.state().link.take_if(|link| link.number == number).is_some() {
+            chrome.changed.send_replace(());
+        }
     }
 }
 
@@ -291,6 +301,7 @@ async fn greet(
     state.newest += 1;
     let number = state.newest;
     state.link = Some(Link { number, out, waiting: HashMap::new() });
+    chrome.changed.send_replace(());
     Some((number, outgoing))
 }
 

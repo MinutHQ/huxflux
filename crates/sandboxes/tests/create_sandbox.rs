@@ -1,4 +1,5 @@
 use huxflux_kernel::{AgentId, ProfileId};
+use huxflux_machines::rename_machine;
 use huxflux_policy::{Caller, Subject};
 use huxflux_protocol::{Browser, Limits, Network, RunsIn};
 use huxflux_sandboxes::{NewSandbox, check_fits, create_sandbox, is_sandbox, reach_on};
@@ -24,6 +25,15 @@ async fn it_is_a_machine_that_only_the_user_can_make() {
         assert_eq!(made.unwrap_err().code(), code);
     }
     assert_eq!(world.all().await.len(), 1);
+}
+
+#[tokio::test]
+async fn it_has_the_name_of_its_machine() {
+    let world = World::new();
+    world.create(None).await;
+    let machine = world.all().await[0].machine;
+    world.hub.write(move |tx| rename_machine(tx, Caller::User, machine, "Studio")).await.unwrap();
+    assert_eq!(world.all().await[0].name, "Studio");
 }
 
 #[tokio::test]

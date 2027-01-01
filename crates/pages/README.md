@@ -65,7 +65,7 @@ What is weaker than on Linux:
 - **Whoever breaks out of Chrome's own sandbox has all files of the user.** On Linux, our limits would still be around them. So keep Chrome up to date, and give an agent only sites that you would open yourself.
 - **That the proxy is the only way out depends on Chrome's settings** and not on the system. A mistake in Chrome, or a new feature in it, could open another one.
 - **The runner reads what Chrome says.** On Linux, only the driver does, inside of the limits.
-- **Chrome isn't pinned.** It is the one that the user has, and it updates itself.
+- **Chrome isn't pinned.** It is the one that the user has, and it updates itself. One that is older than `OLDEST` in `pages_beside.rs` is refused, and the agent tells the user to update it. Raise that number from time to time.
 - Pages of other sites in a frame are only visible in a screenshot, and can't be used by number.
 
 ## What the user sees and does

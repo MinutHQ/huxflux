@@ -47,7 +47,9 @@ pub use runner_changes::{
     Change, ChangeKind, FOLLOW_CHANGES, FollowChanges, Lines, READ_CHANGES, ReadChanges, WORKSPACE_CHANGES,
     WorkspaceChanges,
 };
-pub use runner_chrome::{CHROME_STATE, CONNECT_CHROME, ChromeCode, ChromeState, FORGET_CHROME, USE_SITE};
+pub use runner_chrome::{
+    CHROME_CHANGED, CHROME_STATE, CONNECT_CHROME, ChromeCode, ChromeState, FORGET_CHROME, USE_SITE,
+};
 pub use runner_crashes::{
     CRASH_REPORTED, CrashEnd, CrashPanic, CrashReport, CrashedPart, FORGET_CRASH, ForgetCrash,
 };

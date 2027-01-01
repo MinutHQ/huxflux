@@ -15,6 +15,7 @@ use crate::{
     agents_commands::{as_words, expected, is_command},
     agents_commands_store as commands_store,
     agents_connections::{check_new, works_for},
+    agents_defaults::complete,
     agents_events::AgentEvent,
     agents_harness_store::offered_to_others,
     agents_limits::check_room,
@@ -40,6 +41,9 @@ pub fn create_agent(tx: &mut Tx<'_>, caller: Caller, mut new: NewAgent) -> Resul
             subject.project
         }
     };
+    if new.harness.is_empty() {
+        complete(tx.connection(), caller, &mut new)?;
+    }
     let connection = works_for(tx.connection(), caller)?;
     if let Some(id) = connection {
         check_new(tx.connection(), id, caller, &new)?;

@@ -242,7 +242,8 @@ async fn a_sandbox_that_ends_can_get_more_time() {
     };
     assert_eq!(stage("usual").await, []);
     let needs = stage("ending").await;
-    assert_eq!((needs[0].kind, needs[0].title.as_str()), (Kind::SandboxEnds, "Box"));
+    let named = "it has the name of its machine, which the user can change";
+    assert_eq!((needs[0].kind, needs[0].title.as_str()), (Kind::SandboxEnds, "laptop"), "{named}");
     assert_eq!(needs[0].answer_at, Some(format!("/v1/sandboxes/{id}/start")));
     let risk = async |text: &'static str| {
         let sql = "UPDATE sandboxes SET at_risk = nullif(?1, '')";

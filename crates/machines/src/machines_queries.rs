@@ -1,12 +1,28 @@
 use huxflux_access::hash_token;
 use huxflux_kernel::{Error, ErrorKind, MachineId, Result};
-use huxflux_protocol::{AccessLevel, RunsIn};
+use huxflux_protocol::{AccessLevel, AccessWay, RunsIn};
 use rusqlite::Connection;
 
 use crate::{machines_model::Machine, machines_store};
 
 pub fn machines(connection: &Connection) -> Result<Vec<Machine>> {
-    machines_store::machines(connection)
+    let mut all = machines_store::machines(connection)?;
+    if machines_store::is_browser_warning_seen(connection)? {
+        for machine in &mut all {
+            without_browser_warning(&mut machine.access);
+        }
+    }
+    Ok(all)
+}
+
+pub(crate) fn without_browser_warning(ways: &mut [AccessWay]) {
+    for way in ways {
+        way.browser_warning = None;
+    }
+}
+
+pub fn machine_name(connection: &Connection, id: MachineId) -> Result<Option<String>> {
+    machines_store::name(connection, id)
 }
 
 /// The machine a token belongs to.

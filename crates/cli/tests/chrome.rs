@@ -35,8 +35,10 @@ async fn connect(client: &Client, machine: &str, user_home: &TempDir) -> Chromiu
     let code = client.post(&format!("{path}/code"), &Value::Null).await;
     let extension = code["extension"].as_str().unwrap();
     let mut browser = Chromium::open(user_home.path(), extension.as_ref()).await;
+    let mut events = client.follow(&format!("?topics=machine:{machine}")).await;
     browser.types_code(code["code"].as_str().unwrap()).await;
-    until(client, &path, |chrome| chrome["state"] == "connected").await;
+    while events.next().await.unwrap().kind != "machine.chrome_changed" {}
+    assert_eq!(client.get(&path).await.1, json!({ "state": "connected" }));
     browser
 }
 

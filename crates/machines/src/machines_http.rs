@@ -22,7 +22,10 @@ use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    commands::{pair_machine::pair_machine, remove_machine::remove_machine},
+    commands::{
+        hide_browser_warning::hide_browser_warning, pair_machine::pair_machine,
+        remove_machine::remove_machine, rename_machine::rename_machine,
+    },
     machines_accounts_http,
     machines_connection::{Channel, Ended, Listener, Timing, serve_runner},
     machines_live::Live,
@@ -34,7 +37,12 @@ use crate::{
 const QUEUE: usize = 256;
 
 pub fn routes() -> OpenApiRouter<Web> {
-    OpenApiRouter::new().routes(routes!(list)).routes(routes!(remove)).merge(machines_accounts_http::routes())
+    OpenApiRouter::new()
+        .routes(routes!(list))
+        .routes(routes!(remove))
+        .routes(routes!(rename))
+        .routes(routes!(hide_warning))
+        .merge(machines_accounts_http::routes())
 }
 
 /// These need an `Extension` with the hub's `Attempts`.
@@ -71,6 +79,33 @@ struct PairedMachine {
     responses((status = 200, body = Snapshot<Vec<Machine>>)))]
 async fn list(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Machine>>>, Failed> {
     web.read(machines_queries::machines).await
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct MachineName {
+    name: String,
+}
+
+/// Give a machine another name. Only people see it, so nothing on the machine changes.
+#[utoipa::path(post, path = "/v1/machines/{id}/name", tag = "machines", params(("id" = MachineId, Path)),
+    request_body = MachineName, responses((status = 204)))]
+async fn rename(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<MachineId>,
+    Body(MachineName { name }, command): Body<MachineName>,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| rename_machine(tx, caller, id, &name)).await
+}
+
+/// Say that the user has seen the `browser_warning` in `access`. It is then gone for all machines and devices.
+#[utoipa::path(post, path = "/v1/browser-warning/seen", tag = "machines", responses((status = 204)))]
+async fn hide_warning(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| hide_browser_warning(tx, caller)).await
 }
 
 /// Take back a machine's access. What runs on it is not stopped.

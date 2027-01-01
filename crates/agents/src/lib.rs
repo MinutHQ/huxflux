@@ -17,6 +17,9 @@ mod agents_commands_store;
 mod agents_connections;
 mod agents_copies;
 mod agents_copies_store;
+mod agents_defaults;
+mod agents_defaults_http;
+mod agents_defaults_store;
 mod agents_earlier;
 mod agents_earlier_store;
 mod agents_entry_store;
@@ -102,6 +105,7 @@ mod commands {
     pub(crate) mod set_choices;
     pub(crate) mod set_limits;
     pub(crate) mod set_naming;
+    pub(crate) mod set_new_chats;
     pub(crate) mod set_settings;
     pub(crate) mod stop_agent;
     pub(crate) mod tell_agent;
@@ -113,6 +117,7 @@ pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
 pub use agents_commands::{AsCommand, Commands, CommandsFrom, commands};
 pub use agents_connections::{agents_of, go_on_for, tokens_of_connection};
 pub use agents_copies::NewCopy;
+pub use agents_defaults::{NewChats, new_chats};
 pub use agents_earlier::{EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened};
 pub use agents_events::AgentEvent;
 pub use agents_http::{machine_routes, routes};
@@ -157,7 +162,7 @@ pub use commands::{
     mark_read::mark_read, mark_unread::mark_unread, open_version::open_version, pin_agent::pin_agent,
     remove_repository::remove_repository, rename_agent::rename_agent, restore_agent::restore_agent,
     send_message::send_message, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
-    set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
+    set_new_chats::set_new_chats, set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
@@ -285,5 +290,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 25,
         sql: include_str!("../migrations/0025_archive.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 26,
+        sql: include_str!("../migrations/0026_new_chats.sql"),
     },
 ];

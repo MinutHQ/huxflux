@@ -13,6 +13,9 @@ pub enum MachineEvent {
     /// There is a new machine.
     #[serde(rename = "machine.paired")]
     Paired { name: String },
+    /// A machine has another name.
+    #[serde(rename = "machine.renamed")]
+    Renamed { name: String },
     /// A machine is there.
     #[serde(rename = "machine.connected")]
     Connected { connection: u64, events_lost: bool },
@@ -31,6 +34,12 @@ pub enum MachineEvent {
     /// Its accounts, or which of them new agents get. Load them again if you show them.
     #[serde(rename = "machine.accounts_changed")]
     AccountsChanged {},
+    /// The user has seen the `browser_warning`, so nobody has to show it any more.
+    #[serde(rename = "machine.browser_warning_hidden")]
+    BrowserWarningHidden {},
+    /// The user's Chrome there was connected or closed. Ask for its state again if you show it.
+    #[serde(rename = "machine.chrome_changed")]
+    ChromeChanged {},
     /// What agents there can be given.
     #[serde(rename = "machine.access_changed")]
     AccessChanged(KnownAccess),

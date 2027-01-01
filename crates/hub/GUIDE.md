@@ -78,6 +78,16 @@ An event tells what changed. Only the transcript can be kept up to date from eve
 
 For everything else, load again what the `topic` names: after `agent:…` that chat, after `task:…` that task, and so on. Wait 100 ms first, so that ten events cause one request. `needs_you.changed` says when to load `/v1/needs-you` again, so don't work out the list yourself.
 
+## Start a chat with what the user chose
+
+`PUT /v1/new-chats` saves the coding agent and settings that new chats start with, the same on every device:
+
+```sh
+ask -X PUT "$HUB/v1/new-chats" --json '{"harness": "scripted", "settings": {"model": "small"}}'
+```
+
+`POST /v1/agents` without a `harness` uses them. Settings that it names win, and the others come from the defaults. Without a default, the answer is `no_harness`. Accounts have defaults of their own, per machine, repository and project, in `/v1/default-accounts`.
+
 ## Send a message, and not twice
 
 A lost connection doesn't tell whether the hub got the message. So give each command a key of its own, and send the same again with the same key:
@@ -165,11 +175,15 @@ The kind `connect` needs a screen of your own, the one for a new connection. `GE
 - **Say clearly if there is no `address`.** Then nobody has checked who it is.
 - **Send the name, picture, rights and `code`** to `answer_at`. `wrong_code` means that the user has another page open, or that somebody else asked.
 
+## Turn on a browser for a worker
+
+`"browser": "own"` in `POST /v1/access` gives a worker a browser of its own. A machine in `/v1/machines` can have a `browser_warning` in its `access`, which says what is weaker there. Show it when the user first turns this on, then send `POST /v1/browser-warning/seen`. After that, no device gets it again.
+
 ## Let a worker use the user's Chrome
 
 The user can let one worker use a tab of its own in the Chrome where they are signed in. [009](../../plans/009-browser-control.md#the-users-browser) has the rules.
 
-1. **Connect Chrome once** on a computer. `POST /v1/machines/{id}/chrome/code` returns a `code`, when it expires, and the folder `extension`. Tell the user to open `chrome://extensions`, turn on "Developer mode", choose "Load unpacked" with that folder, click the button of Huxflux and enter the code. `GET /v1/machines/{id}/chrome` says `connected` once that worked. No event tells it, so ask again while you show the code.
+1. **Connect Chrome once** on a computer. `POST /v1/machines/{id}/chrome/code` returns a `code`, when it expires, and the folder `extension`. Tell the user to open `chrome://extensions`, turn on "Developer mode", choose "Load unpacked" with that folder, click the button of Huxflux and enter the code. `GET /v1/machines/{id}/chrome` says `connected` once that worked. Ask again after each `machine.chrome_changed`, which also comes when Chrome is closed or opened.
 2. **Choose it for the worker** with `POST /v1/access`, the worker as `scope`, and `"browser": "chrome"`. It needs `"runs_in": "machine"` and `"level": "limited"`, or the answer is `chrome_refused`.
 3. **Each new site is an approval** with the action `use_site`. Show its `summary` in full: it says that the worker acts in the user's name there.
 4. **Show what was allowed** with `GET /v1/agents/{id}/sites`, and take one back with `DELETE` and `?site=`.

@@ -11,6 +11,7 @@ Two halves: the crate runs in the [runner](../runner), and the extension in [`ex
 | `Chrome::new`, `start` | The user's Chrome on this computer. After `start`, it can connect if the user allowed it before. |
 | `Chrome::connect` | A code for the extension, and where the extension is. Tells Chrome about our program. |
 | `Chrome::state`, `forget` | Whether it is connected, and the end of it |
+| `Chrome::changes` | Tells when that may have changed, so that nobody has to keep asking |
 | `Tab` | What one agent does there. Its tab closes when this is dropped. |
 | `Tab::new_site` | The site that a command needs permission for |
 | `Permit` | What the [hub](../sites) allows, which each command needs |

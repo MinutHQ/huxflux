@@ -28,6 +28,8 @@ use crate::{
 
 /// The first start of a browser reads a lot from the disk.
 const STARTING: Duration = Duration::from_secs(45);
+/// Old ones have holes that everyone knows. Raise it from time to time, to the extended stable one before the last.
+const OLDEST: u32 = 152;
 /// For the browser to end by itself after its connection closed.
 const ENDING: Duration = Duration::from_secs(3);
 const AT_ONCE: usize = 64;
@@ -203,10 +205,17 @@ impl Beside {
         }
     }
 
+    async fn check_version(&self) -> std::result::Result<(), Fault> {
+        let version = self.acts.line.ask("", "Browser.getVersion", json!({})).await?;
+        let product = version.get("product").and_then(Value::as_str).unwrap_or_default();
+        if is_recent(product) { Ok(()) } else { Err(Fault::said(TOO_OLD)) }
+    }
+
     /// Whether it does what its switches say. Someone who manages this computer can have other plans.
     async fn settle(&self) -> std::result::Result<bool, Fault> {
         let Self { acts, running, .. } = self;
         let Some((.., outlet)) = running else { return Ok(false) };
+        self.check_version().await?;
         acts.line.ask("", "Browser.setDownloadBehavior", json!({ "behavior": "deny" })).await?;
         let filter = json!([{ "type": "page" }, { "exclude": true }]);
         let attach =
@@ -231,6 +240,15 @@ impl Beside {
 
 const NOT_OURS: &str = "The browser on this computer doesn't keep to the limits of an agent, so it was closed. Someone \
 who manages this computer may have chosen another proxy for it.";
+
+const TOO_OLD: &str =
+    "Chrome on this computer is too old to protect it from harmful pages. Ask the user to update it.";
+
+/// Such as `Chrome/160.0.8195.45`. One that doesn't say it isn't trusted.
+fn is_recent(product: &str) -> bool {
+    let major = product.split_once('/').and_then(|(_, version)| version.split('.').next());
+    major.and_then(|major| major.parse().ok()).is_some_and(|major: u32| major >= OLDEST)
+}
 
 /// Only this user can open it.
 fn own_folder(within: &Path) -> std::io::Result<TempDir> {
@@ -319,6 +337,16 @@ mod tests {
             "unsafe",
         ] {
             assert!(!SWITCHES.iter().any(|switch| switch.contains(weak)), "{weak}");
+        }
+    }
+
+    #[test]
+    fn an_old_browser_is_refused() {
+        let recent = [format!("Chrome/{OLDEST}.0.1.2"), format!("HeadlessChrome/{}.0.1.2", OLDEST + 1)];
+        assert!(recent.iter().all(|product| is_recent(product)));
+        let old = format!("Chrome/{}.9.9.9", OLDEST - 1);
+        for product in [&old, "", "Chrome", "Chrome/", "Chrome/new", "999"] {
+            assert!(!is_recent(product), "{product}");
         }
     }
 

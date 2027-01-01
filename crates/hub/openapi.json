@@ -3356,6 +3356,28 @@
         }
       }
     },
+    "/v1/browser-warning/seen": {
+      "post": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Say that the user has seen the `browser_warning` in `access`. It is then gone for all machines and devices.",
+        "operationId": "hide_warning",
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/choices": {
       "get": {
         "tags": [
@@ -5356,6 +5378,48 @@
         }
       }
     },
+    "/v1/machines/{id}/name": {
+      "post": {
+        "tags": [
+          "machines"
+        ],
+        "summary": "Give a machine another name. Only people see it, so nothing on the machine changes.",
+        "operationId": "rename",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MachineName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/machines/{id}/sign-in": {
       "post": {
         "tags": [
@@ -5787,6 +5851,67 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/new-chats": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get the coding agent and settings that new chats start with. Show them as chosen where the user starts a chat.",
+        "operationId": "get_defaults",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_NewChats"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Choose what new chats start with. What you leave out is removed. Accounts are in `/v1/default-accounts`.",
+        "description": "A chat that is started without a `harness` gets all of it. One that names a harness gets only what it names.",
+        "operationId": "change_defaults",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewChats"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -10722,6 +10847,13 @@
           "level"
         ],
         "properties": {
+          "browser_warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What is weaker about a browser of its own there. Show it once, when the user turns that on."
+          },
           "level": {
             "$ref": "#/components/schemas/AccessLevel"
           },
@@ -17771,6 +17903,12 @@
             "$ref": "#/components/schemas/MachineAsleepEvent"
           },
           {
+            "$ref": "#/components/schemas/MachineBrowserWarningHiddenEvent"
+          },
+          {
+            "$ref": "#/components/schemas/MachineChromeChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/MachineCommandQueuedEvent"
           },
           {
@@ -17792,6 +17930,9 @@
             "$ref": "#/components/schemas/MachineRemovedEvent"
           },
           {
+            "$ref": "#/components/schemas/MachineRenamedEvent"
+          },
+          {
             "$ref": "#/components/schemas/MessageChangedEvent"
           },
           {
@@ -17802,6 +17943,9 @@
           },
           {
             "$ref": "#/components/schemas/NeedsYouChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/NewChatsChangedEvent"
           },
           {
             "$ref": "#/components/schemas/NotificationDeviceAddedEvent"
@@ -18127,6 +18271,8 @@
             "machine.access_changed": "#/components/schemas/MachineAccessChangedEvent",
             "machine.accounts_changed": "#/components/schemas/MachineAccountsChangedEvent",
             "machine.asleep": "#/components/schemas/MachineAsleepEvent",
+            "machine.browser_warning_hidden": "#/components/schemas/MachineBrowserWarningHiddenEvent",
+            "machine.chrome_changed": "#/components/schemas/MachineChromeChangedEvent",
             "machine.command_queued": "#/components/schemas/MachineCommandQueuedEvent",
             "machine.connected": "#/components/schemas/MachineConnectedEvent",
             "machine.disconnected": "#/components/schemas/MachineDisconnectedEvent",
@@ -18134,10 +18280,12 @@
             "machine.harnesses_changed": "#/components/schemas/MachineHarnessesChangedEvent",
             "machine.paired": "#/components/schemas/MachinePairedEvent",
             "machine.removed": "#/components/schemas/MachineRemovedEvent",
+            "machine.renamed": "#/components/schemas/MachineRenamedEvent",
             "message.changed": "#/components/schemas/MessageChangedEvent",
             "message.sent": "#/components/schemas/MessageSentEvent",
             "naming.changed": "#/components/schemas/NamingChangedEvent",
             "needs_you.changed": "#/components/schemas/NeedsYouChangedEvent",
+            "new_chats.changed": "#/components/schemas/NewChatsChangedEvent",
             "notification_device.added": "#/components/schemas/NotificationDeviceAddedEvent",
             "notification_device.changed": "#/components/schemas/NotificationDeviceChangedEvent",
             "notification_device.removed": "#/components/schemas/NotificationDeviceRemovedEvent",
@@ -18886,6 +19034,46 @@
           }
         }
       },
+      "MachineBrowserWarningHiddenEvent": {
+        "type": "object",
+        "description": "The user has seen the `browser_warning`, so nobody has to show it any more.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user has seen the `browser_warning`, so nobody has to show it any more."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.browser_warning_hidden"
+            ]
+          }
+        }
+      },
+      "MachineChromeChangedEvent": {
+        "type": "object",
+        "description": "The user's Chrome there was connected or closed. Ask for its state again if you show it.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user's Chrome there was connected or closed. Ask for its state again if you show it."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.chrome_changed"
+            ]
+          }
+        }
+      },
       "MachineCommandQueuedEvent": {
         "type": "object",
         "description": "For the hub itself. A machine has something to do.",
@@ -19034,6 +19222,17 @@
         "type": "string",
         "pattern": "^mch_[0-9a-f]{32}$"
       },
+      "MachineName": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "MachinePairedEvent": {
         "type": "object",
         "description": "There is a new machine.",
@@ -19078,6 +19277,34 @@
             "type": "string",
             "enum": [
               "machine.removed"
+            ]
+          }
+        }
+      },
+      "MachineRenamedEvent": {
+        "type": "object",
+        "description": "A machine has another name.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A machine has another name.",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "machine.renamed"
             ]
           }
         }
@@ -20342,7 +20569,6 @@
       "NewAgent": {
         "type": "object",
         "required": [
-          "harness",
           "machine"
         ],
         "properties": {
@@ -20379,7 +20605,8 @@
             "description": "Work in the user's own folder instead of a new one. Only the user can choose this."
           },
           "harness": {
-            "type": "string"
+            "type": "string",
+            "description": "The user can leave it out. Then the chat gets the harness and settings of `/v1/new-chats`."
           },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
@@ -20474,6 +20701,49 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "NewChats": {
+        "type": "object",
+        "description": "The coding agent and settings for new chats that name none. Accounts have defaults of their own.",
+        "properties": {
+          "harness": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Without one, each new chat has to name its own.",
+            "default": null
+          },
+          "settings": {
+            "type": "object",
+            "description": "For this harness, by ID or category, such as `model`, `thought_level` or `mode`.",
+            "default": {},
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NewChatsChangedEvent": {
+        "type": "object",
+        "description": "What the user's new chats start with.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/NewChats",
+            "description": "What the user's new chats start with."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "new_chats.changed"
+            ]
           }
         }
       },
@@ -28135,6 +28405,45 @@
                 ],
                 "description": "In that harness's own words. By default, its small one.",
                 "default": null
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_NewChats": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The coding agent and settings for new chats that name none. Accounts have defaults of their own.",
+            "properties": {
+              "harness": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Without one, each new chat has to name its own.",
+                "default": null
+              },
+              "settings": {
+                "type": "object",
+                "description": "For this harness, by ID or category, such as `model`, `thought_level` or `mode`.",
+                "default": {},
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                }
               }
             }
           },

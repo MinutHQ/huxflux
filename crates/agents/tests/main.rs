@@ -47,6 +47,7 @@ mod send_message;
 mod set_choices;
 mod set_limits;
 mod set_naming;
+mod set_new_chats;
 mod set_settings;
 mod setup;
 mod stop_agent;

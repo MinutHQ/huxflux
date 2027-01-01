@@ -1,5 +1,7 @@
 use huxflux_kernel::{Error, MachineId, Result};
-use huxflux_protocol::{COMMAND_DONE, COMMAND_FAILED, HARNESSES, MACHINE_ACCESS, RunnerEvent};
+use huxflux_protocol::{
+    CHROME_CHANGED, COMMAND_DONE, COMMAND_FAILED, HARNESSES, MACHINE_ACCESS, RunnerEvent,
+};
 use huxflux_store::{NewEvent, Tx};
 
 use crate::{
@@ -27,6 +29,11 @@ pub(crate) fn receive_events(
         match event.kind.as_str() {
             HARNESSES => save_harnesses(tx, machine, &event.content()?)?,
             MACHINE_ACCESS => save_access(tx, machine, &event.content()?)?,
+            CHROME_CHANGED => {
+                let event =
+                    NewEvent::new(format!("machine:{machine}"), None, &MachineEvent::ChromeChanged {})?;
+                tx.publish(event)?;
+            }
             _ => {}
         }
         listener.received(tx, machine, event)?;

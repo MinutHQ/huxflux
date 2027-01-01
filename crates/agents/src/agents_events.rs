@@ -11,6 +11,7 @@ use utoipa::ToSchema;
 
 use crate::{
     agents_choices::Choices,
+    agents_defaults::NewChats,
     agents_model::{AgentFile, Entry, Message, MessageState, Question},
     agents_naming::{NameSource, Naming},
     agents_reading::Reading,
@@ -149,6 +150,9 @@ pub enum AgentEvent {
     /// What leaders can choose for their workers, in a project or everywhere.
     #[serde(rename = "choices.changed")]
     ChoicesChanged(Choices),
+    /// What the user's new chats start with.
+    #[serde(rename = "new_chats.changed")]
+    NewChatsChanged(NewChats),
     /// How agents get their names.
     #[serde(rename = "naming.changed")]
     NamingChanged(Naming),

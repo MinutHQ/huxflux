@@ -9,6 +9,7 @@ Runners: pairing, their connection, and the commands and events that travel over
 | Item | What it does |
 |---|---|
 | `pair_machine` | Adds a machine with a code from `access` |
+| `rename_machine`, `machine_name` | What people call it. A sandbox has the name of its machine. |
 | `remove_machine` | Ends its connection and its token |
 | `send_command` | Queues a command in the same transaction as the change that needs it |
 | `withdraw_command` | Takes one back that no runner should get any more, because its place is gone |
@@ -22,11 +23,12 @@ Runners: pairing, their connection, and the commands and events that travel over
 | `check_access` | Whether a machine can give an agent this access. The error says what is missing. |
 | `accounts`, `accounts_of`, `check_account` | The accounts of the harnesses on a machine. Those that were added have an ID, and the one that was already there is `first`. |
 | `add_account`, `rename_account`, `remove_account` | What the user does with them |
+| `hide_browser_warning` | The user has seen what is weaker about a browser on a Mac |
 | `default_account`, `set_default_account` | Which one a new agent gets: that of its project, else its repository, else the machine, else `first` |
 | `harness_title` | What people call a harness, whichever machine has it |
 | `machines`, `authenticate`, `waiting_work` | Reads |
 
-**Events:** `machine.paired`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.asleep`, `machine.harnesses_changed`, `machine.access_changed`, `machine.accounts_changed`, `machine.command_queued`, `machine.event_skipped`.
+**Events:** `machine.paired`, `machine.renamed`, `machine.connected`, `machine.disconnected`, `machine.removed`, `machine.asleep`, `machine.harnesses_changed`, `machine.access_changed`, `machine.chrome_changed`, `machine.browser_warning_hidden`, `machine.accounts_changed`, `machine.command_queued`, `machine.event_skipped`.
 
 ## Accounts
 

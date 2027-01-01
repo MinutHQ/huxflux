@@ -127,6 +127,9 @@ pub struct AccessWay {
     /// What stays open although the limits work. Missing if nothing does.
     #[serde(default)]
     pub warning: Option<String>,
+    /// What is weaker about a browser of its own there. Show it once, when the user turns that on.
+    #[serde(default)]
+    pub browser_warning: Option<String>,
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use crate::support::{event, hub};
 use huxflux_kernel::{ErrorKind, SpoolId};
-use huxflux_protocol::HubMessage;
+use huxflux_protocol::{CHROME_CHANGED, HubMessage};
 
 #[tokio::test]
 async fn an_event_sent_again_counts_once() {
@@ -17,6 +17,16 @@ async fn an_event_sent_again_counts_once() {
     link.say(event(4, "after dropped text")).await;
     assert_eq!(link.hear().await, HubMessage::Ack { last_event: 4 });
     assert_eq!(hub.seen().await, [1, 4]);
+}
+
+#[tokio::test]
+async fn clients_hear_that_chrome_may_have_another_state() {
+    let hub = hub();
+    let (machine, _) = hub.pair("laptop").await;
+    let (mut link, _) = hub.connect(machine, SpoolId::generate(), 0).await;
+    link.say(event(1, CHROME_CHANGED)).await;
+    link.hear().await;
+    assert!(hub.event_kinds().await.contains(&"machine.chrome_changed".into()));
 }
 
 #[tokio::test]

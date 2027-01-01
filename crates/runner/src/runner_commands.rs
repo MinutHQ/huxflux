@@ -25,7 +25,7 @@ use crate::{
     runner_files::share,
     runner_harnesses::AddedHarnesses,
     runner_hux::prepare,
-    runner_pages::{chrome, profiles},
+    runner_pages::{chrome, follow_chrome, profiles},
     runner_processes::Processes,
     runner_remains::Remains,
     runner_setup::Setup,
@@ -123,6 +123,9 @@ impl Runner {
         let harnesses = AddedHarnesses::open(&setup);
         let remains = Remains { runner: buffer.id(), workspaces: setup.home.join("workspaces") };
         let chrome = chrome(&setup);
+        if let Some(chrome) = &chrome {
+            follow_chrome(chrome, buffer.clone());
+        }
         let profiles = profiles(&setup);
         let tools = Arc::new(Tools {
             processes: Processes::new(buffer.clone(), &setup),

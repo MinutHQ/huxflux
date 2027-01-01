@@ -23,6 +23,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `fetch_file` | Gets a file from the agent's machine for the user, without asking the agent |
 | `tell_agent` | Passes on news from the hub itself, such as a failed check |
 | `rename_agent`, `set_naming` | The user's own name for an agent, and how the others are named |
+| `set_new_chats`, `new_chats` | The coding agent and settings of the user's new chats that name none |
 | `set_settings` | Chooses the model, effort, permission mode and whatever else the harness offers. Only the user can. Leaders use `choose_for_worker`. |
 | `set_limits`, `check_room` | How many workers of a project work at once, how many tokens it may use, and if it is paused |
 | `limits`, `tokens_of_project`, `busy_workers` | The limits, and what is used of them |
@@ -50,7 +51,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `reach`, `access` | What its programs can reach, for the machine and for people. The choice is in [`profiles`](../profiles). |
 | `agent`, `agents`, `agents_in_list`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `points`, `versions`, `files`, `settings`, `naming`, `is_active`, `quiet_since` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `agent.archived`, `agent.restored`, `agent.pinned_changed`, `agent.deleting`, `agent.deleting_failed`, `agent.deleted`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`, `secret.asked`, `secret.answered`. `naming.changed` is about `naming`, and `choices.changed` about `choices` or `project:<id>`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `agent.archived`, `agent.restored`, `agent.pinned_changed`, `agent.deleting`, `agent.deleting_failed`, `agent.deleted`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`, `secret.asked`, `secret.answered`. `naming.changed` is about `naming`, `new_chats.changed` about `new_chats`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 

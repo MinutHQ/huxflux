@@ -75,8 +75,13 @@ async fn a_machine_that_can_not_limit_agents_gets_none() {
     let machine = hub.pair().await;
     let mut runner = hub.connect(machine).await;
     let problem = Some("Install bubblewrap.".to_owned());
-    let ways =
-        vec![AccessWay { runs_in: RunsIn::Machine, level: AccessLevel::Limited, problem, warning: None }];
+    let ways = vec![AccessWay {
+        runs_in: RunsIn::Machine,
+        level: AccessLevel::Limited,
+        problem,
+        warning: None,
+        browser_warning: None,
+    }];
     runner.say(MACHINE_ACCESS, &KnownAccess { ways }).await;
     let new = new_agent(machine, "worker");
     let refused = hub.write(move |tx| create_agent(tx, Caller::User, new)).await.unwrap_err();
@@ -106,6 +111,7 @@ async fn a_copy_has_the_limits_of_the_original() {
         level: AccessLevel::Limited,
         problem: Some("No Docker.".into()),
         warning: None,
+        browser_warning: None,
     }];
     runner.say(MACHINE_ACCESS, &KnownAccess { ways }).await;
     let refused = hub.write(move |tx| copy_agent(tx, Caller::User, agent, new())).await.unwrap_err();

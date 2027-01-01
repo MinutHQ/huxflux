@@ -105,8 +105,15 @@ async fn one_connection_gets_one_try_and_no_answer_fits_another() {
 async fn a_key_that_was_taken_back_is_worth_nothing() {
     let user = User::new().await;
     let code = code(&user).await;
-    let answer = Stranger::of(&user).await.greets(&code, true).await;
+    let mut changes = user.chrome.changes();
+    let mut chrome = Stranger::of(&user).await;
+    assert!(!changes.has_changed().unwrap(), "nobody has proven anything yet");
+    let answer = chrome.greets(&code, true).await;
+    changes.changed().await.unwrap();
+    assert_eq!(user.chrome.state().await.unwrap(), ChromeState::Connected);
     user.chrome.forget().await.unwrap();
+    changes.changed().await.unwrap();
+    assert_eq!(user.chrome.state().await.unwrap(), ChromeState::NotSetUp);
     assert!(!fs::exists(user.place.folder.join("key")).unwrap());
     let key = answer["key"].as_str().unwrap();
     assert_eq!(Stranger::of(&user).await.greets(key, false).await["type"], "refused");

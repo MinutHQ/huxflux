@@ -81,6 +81,8 @@ pub struct NewAgent {
     pub name: Option<String>,
     /// The first message. Without a name, there must be one.
     pub message: Option<NewMessage>,
+    /// The user can leave it out. Then the chat gets the harness and settings of `/v1/new-chats`.
+    #[serde(default)]
     pub harness: String,
     /// Without one, the default of its project, repository or machine, or for a leader the one that it uses itself.
     #[serde(default)]

@@ -23,12 +23,19 @@ async fn a_machine_that_can_not_limit_agents_says_what_to_do() {
 
     let (mut link, _) = hub.connect(machine, SpoolId::generate(), 0).await;
     let ways = vec![
-        AccessWay { runs_in: RunsIn::Machine, level: AccessLevel::Full, problem: None, warning: None },
+        AccessWay {
+            runs_in: RunsIn::Machine,
+            level: AccessLevel::Full,
+            problem: None,
+            warning: None,
+            browser_warning: None,
+        },
         AccessWay {
             runs_in: RunsIn::Machine,
             level: AccessLevel::Limited,
             problem: Some("Install bubblewrap.".into()),
             warning: Some("Something stays open.".into()),
+            browser_warning: None,
         },
     ];
     let data = serde_json::to_value(KnownAccess { ways: ways.clone() }).unwrap();

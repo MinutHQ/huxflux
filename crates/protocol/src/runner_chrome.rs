@@ -7,6 +7,8 @@ use utoipa::ToSchema;
 pub const CHROME_STATE: &str = "chrome_state";
 /// Asks for a [`ChromeCode`].
 pub const CONNECT_CHROME: &str = "connect_chrome";
+/// An event without content. The [`ChromeState`] may be another one.
+pub const CHROME_CHANGED: &str = "chrome.changed";
 pub const FORGET_CHROME: &str = "forget_chrome";
 
 /// The hub's tool that says what an agent may use there. Agents aren't told about it: their machine asks as the agent,

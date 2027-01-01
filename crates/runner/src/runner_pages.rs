@@ -7,7 +7,7 @@ use huxflux_chrome::{Chrome, ChromePlace, Tab};
 use huxflux_kernel::{Clock, CommandId, Error, Result, WorkspaceId};
 use huxflux_live::Screens;
 use huxflux_pages::{Driver, Pages, Part, Place, Way, clear_left};
-use huxflux_protocol::{RunsIn, StartTurn, WorkspaceBrowser};
+use huxflux_protocol::{CHROME_CHANGED, RunsIn, StartTurn, WorkspaceBrowser};
 use huxflux_sandbox::{Back, Rules};
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -24,6 +24,13 @@ pub(crate) const BROWSER: &str = "browser";
 
 /// On a Mac, a browser can't protect this computer inside of our limits.
 const BESIDE: bool = cfg!(target_os = "macos");
+
+/// What the user should know before an agent with limits gets one.
+pub(crate) fn browser_warning() -> Option<String> {
+    let text = "On a Mac, the browser of an agent is protected by Chrome alone. A harmful page that breaks out of \
+                Chrome could open your files.";
+    BESIDE.then(|| text.to_owned())
+}
 
 /// Where browsers that run next to our limits keep their profiles until they end. What an earlier run left, because it
 /// was killed, is deleted.
@@ -69,6 +76,18 @@ pub(crate) fn chrome(setup: &Setup) -> Option<Chrome> {
         }
     });
     Some(chrome)
+}
+
+/// Tells the hub each time when the state of Chrome may be another one. Ends with the runner.
+pub(crate) fn follow_chrome(chrome: &Chrome, buffer: Buffer) {
+    let mut changes = chrome.changes();
+    tokio::spawn(async move {
+        while changes.changed().await.is_ok() {
+            if buffer.add(Write::Event { kind: CHROME_CHANGED, data: json!({}) }).await.is_err() {
+                return;
+            }
+        }
+    });
 }
 
 async fn pages(tools: &Tools, start: &StartTurn) -> Result<Pages> {

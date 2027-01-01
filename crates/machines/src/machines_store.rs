@@ -96,6 +96,17 @@ pub(crate) fn save_asleep(connection: &Connection, id: MachineId) -> Result<bool
     Ok(connection.execute(sql, [id.to_string()])? > 0)
 }
 
+pub(crate) fn name(connection: &Connection, id: MachineId) -> Result<Option<String>> {
+    let mut statement = connection.prepare_cached("SELECT name FROM machines WHERE id = ?1")?;
+    Ok(statement.query_row([id.to_string()], |row| row.get(0)).optional()?)
+}
+
+/// Whether it had another one before.
+pub(crate) fn save_name(connection: &Connection, id: MachineId, name: &str) -> Result<bool> {
+    let sql = "UPDATE machines SET name = ?2 WHERE id = ?1 AND name <> ?2";
+    Ok(connection.execute(sql, [&id.to_string(), name])? > 0)
+}
+
 pub(crate) fn remove_machine(connection: &Connection, id: MachineId) -> Result<bool> {
     Ok(connection.execute("DELETE FROM machines WHERE id = ?1", [id.to_string()])? > 0)
 }
@@ -119,6 +130,17 @@ pub(crate) fn save_offered(connection: &Connection, id: MachineId, harnesses: &s
 pub(crate) fn save_access(connection: &Connection, id: MachineId, ways: &[AccessWay]) -> Result<bool> {
     let sql = "UPDATE machines SET access = ?2 WHERE id = ?1 AND access <> ?2";
     Ok(connection.execute(sql, params![id.to_string(), serde_json::to_string(ways)?])? > 0)
+}
+
+pub(crate) fn is_browser_warning_seen(connection: &Connection) -> Result<bool> {
+    let sql = "SELECT EXISTS (SELECT 1 FROM machines_browser_warning)";
+    Ok(connection.prepare_cached(sql)?.query_row([], |row| row.get(0))?)
+}
+
+/// Whether this is the first time.
+pub(crate) fn save_browser_warning_seen(connection: &Connection, now: Timestamp) -> Result<bool> {
+    let sql = "INSERT OR IGNORE INTO machines_browser_warning (id, seen_at_ms) VALUES (1, ?1)";
+    Ok(connection.execute(sql, [now.as_millisecond()])? > 0)
 }
 
 pub(crate) fn machine_with_id(connection: &Connection, id: MachineId) -> Result<Option<Machine>> {

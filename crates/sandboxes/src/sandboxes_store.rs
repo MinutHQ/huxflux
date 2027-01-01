@@ -1,6 +1,7 @@
 use std::str::FromStr;
 
 use huxflux_kernel::{MachineId, Result, SandboxId};
+use huxflux_machines::machine_name;
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 use serde::de::DeserializeOwned;
 
@@ -47,19 +48,33 @@ fn sandbox(row: &Row<'_>) -> rusqlite::Result<Sandbox> {
     })
 }
 
+/// The user can rename the machine. Its first name stays for one whose machine is gone.
+fn with_name(connection: &Connection, one: Sandbox) -> Result<Sandbox> {
+    Ok(match machine_name(connection, one.machine)? {
+        Some(name) => Sandbox { name, ..one },
+        None => one,
+    })
+}
+
 pub(crate) fn sandboxes(connection: &Connection) -> Result<Vec<Sandbox>> {
     let mut statement = connection.prepare_cached("SELECT * FROM sandboxes ORDER BY id")?;
-    Ok(statement.query_map([], sandbox)?.collect::<rusqlite::Result<_>>()?)
+    let all: Vec<_> = statement.query_map([], sandbox)?.collect::<rusqlite::Result<_>>()?;
+    all.into_iter().map(|one| with_name(connection, one)).collect()
 }
 
 pub(crate) fn find(connection: &Connection, id: SandboxId) -> Result<Option<Sandbox>> {
     let mut statement = connection.prepare_cached("SELECT * FROM sandboxes WHERE id = ?1")?;
-    Ok(statement.query_row([id.to_string()], sandbox).optional()?)
+    statement
+        .query_row([id.to_string()], sandbox)
+        .optional()?
+        .map(|one| with_name(connection, one))
+        .transpose()
 }
 
 pub(crate) fn on_machine(connection: &Connection, machine: MachineId) -> Result<Option<Sandbox>> {
     let mut statement = connection.prepare_cached("SELECT * FROM sandboxes WHERE machine = ?1")?;
-    Ok(statement.query_row([machine.to_string()], sandbox).optional()?)
+    let one = statement.query_row([machine.to_string()], sandbox).optional()?;
+    one.map(|one| with_name(connection, one)).transpose()
 }
 
 pub(crate) fn save(connection: &Connection, one: &Sandbox) -> Result<()> {

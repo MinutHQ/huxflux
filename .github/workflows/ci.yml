@@ -200,9 +200,9 @@ jobs:
       - name: Test
         run: cargo nextest run --workspace --locked
 
-      # About twice what they need, because not every computer of GitHub is equally fast.
+      # About twice what they need: the same tests took 82 seconds on one computer of GitHub and 127 on another.
       - name: Tests are fast
-        run: node scripts/check-test-times.mjs 45 120
+        run: node scripts/check-test-times.mjs 45 165
 
       # The official clients of MCP and A2A, the plugin for Modal and the real Docker, which not every computer has. So
       # they are asked for by name. Choosing them with `--package` would build everything again with other features.

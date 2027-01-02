@@ -114,7 +114,7 @@ async fn a_copy_answers_its_own_entries() {
     let said = reply(&hub, &mut runner, agent, "two").await;
     send(&hub, agent, answer(said, None, "three")).await.unwrap();
     finish_next(&mut runner, "done").await;
-    let new = NewCopy { before: None, files: false, name: None };
+    let new = NewCopy { before: None, after: None, files: false, name: None };
     let copy = hub.write(move |tx| copy_agent(tx, Caller::User, agent, new)).await.unwrap();
     let quote = quote_of(&hub, copy, "three").await;
     let same = all(&hub, copy).await.into_iter().find(|entry| entry.content["text"] == "two").unwrap();

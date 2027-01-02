@@ -30,6 +30,8 @@ pub struct Entry {
     pub content: Value,
     /// Emoji on it, in the order in which they came. `entry.reactions` replaces them.
     pub reactions: Vec<Reaction>,
+    /// Missing if the user hasn't pinned it. `entry.pinned` changes it.
+    pub pinned_at_ms: Option<i64>,
 }
 
 /// One turn of a chat: the agent works until it is done, or needs a new message.

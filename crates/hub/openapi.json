@@ -806,6 +806,46 @@
         }
       }
     },
+    "/v1/agents/{id}/pins": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List what the user pinned in a chat, in the order of the chat. Without what is only in a version that the user left.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_Entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/points": {
       "get": {
         "tags": [
@@ -1361,6 +1401,46 @@
         }
       }
     },
+    "/v1/agents/{id}/transcript/{entry}/pin": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Pin an entry of a chat, on all devices. Up to 100 in one chat.",
+        "operationId": "pin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "entry",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EntryId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/agents/{id}/transcript/{entry}/reactions": {
       "put": {
         "tags": [
@@ -1397,6 +1477,46 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/transcript/{entry}/unpin": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Unpin an entry of a chat.",
+        "operationId": "unpin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "entry",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EntryId"
+            }
+          }
+        ],
         "responses": {
           "204": {},
           "default": {
@@ -18077,6 +18197,14 @@
             "type": "string",
             "description": "`KnownEntry` has the kinds and what each has as `content`. Ignore those that you don't know."
           },
+          "pinned_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing if the user hasn't pinned it. `entry.pinned` changes it."
+          },
           "position": {
             "type": "integer",
             "format": "int64",
@@ -18161,6 +18289,41 @@
       "EntryId": {
         "type": "string",
         "pattern": "^ent_[0-9a-f]{32}$"
+      },
+      "EntryPinnedEvent": {
+        "type": "object",
+        "description": "The user pinned an entry, or no longer.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user pinned an entry, or no longer.",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/EntryId"
+              },
+              "pinned_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "entry.pinned"
+            ]
+          }
+        }
       },
       "EntryReactionsEvent": {
         "type": "object",
@@ -19659,6 +19822,9 @@
             "$ref": "#/components/schemas/EntryChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/EntryPinnedEvent"
+          },
+          {
             "$ref": "#/components/schemas/EntryReactionsEvent"
           },
           {
@@ -20068,6 +20234,7 @@
             "decider.changed": "#/components/schemas/DeciderChangedEvent",
             "entry.added": "#/components/schemas/EntryAddedEvent",
             "entry.changed": "#/components/schemas/EntryChangedEvent",
+            "entry.pinned": "#/components/schemas/EntryPinnedEvent",
             "entry.reactions": "#/components/schemas/EntryReactionsEvent",
             "entry.text": "#/components/schemas/EntryTextEvent",
             "favourite_models.changed": "#/components/schemas/FavouriteModelsChangedEvent",
@@ -22747,11 +22914,22 @@
           "files"
         ],
         "properties": {
+          "after": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EntryId",
+                "description": "In place of `before`: keeps this entry, with the whole turn that it is in, and leaves out everything after that.\nAn agent can't go on from the middle of a turn. Fails with `turn_running` while the turn still runs."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "before": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/EntryId",
-                "description": "Leaves out this message and everything after it. Without it, only a turn that still runs is left out."
+                "description": "Leaves out this message and everything after it. Without this and `after`, only a turn that still runs is left\nout."
               },
               {
                 "type": "null"
@@ -33360,6 +33538,14 @@
                 "kind": {
                   "type": "string",
                   "description": "`KnownEntry` has the kinds and what each has as `content`. Ignore those that you don't know."
+                },
+                "pinned_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Missing if the user hasn't pinned it. `entry.pinned` changes it."
                 },
                 "position": {
                   "type": "integer",

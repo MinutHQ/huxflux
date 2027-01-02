@@ -1,4 +1,4 @@
-use huxflux_kernel::{AgentId, Error, Result, check_name};
+use huxflux_kernel::{AgentId, EntryId, Error, Result, check_name};
 use huxflux_machines::{check_access, machines};
 use huxflux_policy::{Caller, Subject, copy_levels};
 use huxflux_profiles::{access_of, copy_access};
@@ -9,10 +9,12 @@ use huxflux_workspaces::{NewWorkspace, Workspace, WorkspaceState, create_workspa
 
 use crate::{
     agents_copies::{NewCopy, copy_conversation},
+    agents_entry_store::visible_entry,
     agents_limits::check_room,
     agents_model::{AgentRecord, agent_not_found},
     agents_naming::NameSource,
     agents_reading_flow::read_up_to,
+    agents_replies::entry_not_found,
     agents_store,
     agents_versions::PastTurn,
     agents_versions_flow::{check_not_moving, no_files},
@@ -39,11 +41,7 @@ pub fn copy_agent(tx: &mut Tx<'_>, caller: Caller, id: AgentId, new: NewCopy) ->
 
     let mut turns = agents_versions_store::turns(tx.connection(), id)?;
     turns.retain(|turn| !turn.hidden);
-    let active = agents_store::active_turn(tx.connection(), id)?.map(|turn| turn.id);
-    let end = match new.before {
-        Some(message) => Some(turns.iter().position(|turn| turn.message == message).ok_or_else(not_a_point)?),
-        None => turns.iter().position(|turn| Some(turn.id) == active),
-    };
+    let end = end_of(tx, id, &turns, (new.before, new.after))?;
     let next = end.and_then(|end| turns.get(end)).cloned();
     turns.truncate(end.unwrap_or(turns.len()));
     let copy = new.files.then(|| files_of(tx, &from, &place, next.as_ref())).transpose()?;
@@ -69,6 +67,32 @@ pub fn copy_agent(tx: &mut Tx<'_>, caller: Caller, id: AgentId, new: NewCopy) ->
     copy_conversation(tx, &from, &to, &turns, (place.folder.as_deref(), new.files))?;
     read_up_to(tx, copied, u64::MAX)?;
     Ok(copied)
+}
+
+/// The first turn that the copy doesn't have.
+fn end_of(
+    tx: &Tx<'_>,
+    agent: AgentId,
+    turns: &[PastTurn],
+    which: (Option<EntryId>, Option<EntryId>),
+) -> Result<Option<usize>> {
+    let active = agents_store::active_turn(tx.connection(), agent)?.map(|turn| turn.id);
+    match which {
+        (None, None) => Ok(turns.iter().position(|turn| Some(turn.id) == active)),
+        (Some(message), None) => {
+            turns.iter().position(|turn| turn.message == message).map(Some).ok_or_else(not_a_point)
+        }
+        (None, Some(entry)) => {
+            let turn = visible_entry(tx.connection(), agent, entry)?.ok_or_else(entry_not_found)?.turn;
+            if Some(turn) == active {
+                let text = "The agent still works on this. Wait until it is done.";
+                return Err(Error::conflict("turn_running", text));
+            }
+            let place = turns.iter().position(|one| one.id == turn).ok_or_else(entry_not_found)?;
+            Ok(Some(place + 1).filter(|next| *next < turns.len()))
+        }
+        _ => Err(Error::invalid("invalid_copy", "Choose `before` or `after`, and not both.")),
+    }
 }
 
 /// As they were before `next`, or as they are now.

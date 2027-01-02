@@ -31,7 +31,7 @@ async fn a_worker_is_copied_with_its_conversation_and_files() {
     machine.outcome(agent).await;
     fs::write(folder.join("a.txt"), "second").await.unwrap();
 
-    let then = NewCopy { before: Some(second), files: true, name: None };
+    let then = NewCopy { before: Some(second), after: None, files: true, name: None };
     let (early, early_folder) = copied(&machine, agent, then).await;
     let (_, now_folder) = copied(&machine, agent, NewCopy { files: true, ..NewCopy::default() }).await;
     assert_eq!(fs::read_to_string(early_folder.join("a.txt")).await.unwrap(), "first");

@@ -2,14 +2,14 @@ use axum::{
     Extension,
     extract::{Path, State},
 };
-use huxflux_kernel::{AgentId, EntryId, Error};
+use huxflux_kernel::{AgentId, EntryId};
 use huxflux_policy::Caller;
 use huxflux_web::{Body, Failed, Reply, Web};
 use serde::Deserialize;
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::commands::set_reactions::set_reactions;
+use crate::{agents_pins_http::ids, commands::set_reactions::set_reactions};
 
 pub(crate) fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new().routes(routes!(react))
@@ -30,10 +30,9 @@ struct MyReactions {
 async fn react(
     State(web): State<Web>,
     Extension(caller): Extension<Caller>,
-    Path((id, entry)): Path<(String, String)>,
+    Path(which): Path<(String, String)>,
     Body(new, command): Body<MyReactions>,
 ) -> Result<Reply, Failed> {
-    let wrong = |_| Error::invalid("invalid_id", "Not an ID.");
-    let (id, entry): (AgentId, EntryId) = (id.parse().map_err(wrong)?, entry.parse().map_err(wrong)?);
+    let (id, entry) = ids(which)?;
     web.run(command, move |tx| set_reactions(tx, caller, id, entry, &new.emoji)).await
 }

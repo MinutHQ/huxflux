@@ -100,7 +100,7 @@ async fn a_copy_has_the_limits_of_the_original() {
     let agent = create(&hub, Caller::User, machine).await;
     choose(&hub, Scope::Default, FULL).await;
     choose(&hub, Scope::Agent(agent), SANDBOX).await;
-    let new = || NewCopy { before: None, files: false, name: None };
+    let new = || NewCopy { before: None, after: None, files: false, name: None };
     let copied = hub.write(move |tx| copy_agent(tx, Caller::User, agent, new())).await.unwrap();
     let limits = hub.read(move |connection| reach(connection, copied)).await;
     assert_eq!(limits.runs_in, RunsIn::LocalSandbox);

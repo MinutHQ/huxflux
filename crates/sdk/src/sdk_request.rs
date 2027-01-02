@@ -17,6 +17,8 @@ const NEW_ENTRIES: [&str; 2] = ["agent.moved", "agent.version_changed"];
 /// It comes often, and has all that changes in a list of agents.
 pub(crate) const DOING: &str = "agent.doing_changed";
 
+const PINNED: &str = "entry.pinned";
+
 pub(crate) struct Request {
     pub(crate) path: String,
     /// Of events that can change it, or their kinds.
@@ -52,7 +54,9 @@ impl Request {
         }
         let about = event.topic.split(':').next().unwrap_or_default();
         let names = [&*event.topic, about, &*event.kind];
-        !event.kind.starts_with("entry.") && self.topics.iter().any(|topic| names.contains(&&**topic))
+        // Agents write all the time. What the user pinned is a list of its own, and seldom changes.
+        let is_writing = event.kind.starts_with("entry.") && event.kind != PINNED;
+        !is_writing && self.topics.iter().any(|topic| names.contains(&&**topic))
     }
 
     /// Whether the event itself doesn't say how.

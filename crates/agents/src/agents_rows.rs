@@ -132,6 +132,7 @@ pub(crate) fn entry_row(row: &Row<'_>) -> rusqlite::Result<Entry> {
         ended_at_ms: row.get("ended_at_ms")?,
         kind: row.get("kind")?,
         reactions: parsed(row, "reactions")?.unwrap_or_default(),
+        pinned_at_ms: row.get("pinned_at_ms")?,
         content: json(row, "content")?.unwrap_or_default(),
     })
 }

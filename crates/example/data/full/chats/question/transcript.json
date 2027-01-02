@@ -17,11 +17,12 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000001e3",
       "kind": "message",
+      "pinned_at_ms": null,
       "position": 587,
       "reactions": [],
-      "seq": 1073,
+      "seq": 1074,
       "turn": "trn_000000000000000000000000000001e4"
     }
   ],
-  "seq": 1604
+  "seq": 1605
 }

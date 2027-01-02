@@ -27,9 +27,10 @@
       "ended_at_ms": 1773570064000,
       "id": "ent_000000000000000000000000000001df",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 585,
       "reactions": [],
-      "seq": 1059,
+      "seq": 1060,
       "turn": "trn_000000000000000000000000000001de"
     },
     {
@@ -49,11 +50,12 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000001dd",
       "kind": "message",
+      "pinned_at_ms": null,
       "position": 584,
       "reactions": [],
-      "seq": 1055,
+      "seq": 1056,
       "turn": "trn_000000000000000000000000000001de"
     }
   ],
-  "seq": 1604
+  "seq": 1605
 }

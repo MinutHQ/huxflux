@@ -8,9 +8,10 @@
       "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000035",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 57,
       "reactions": [],
-      "seq": 194,
+      "seq": 195,
       "turn": "trn_00000000000000000000000000000034"
     },
     {
@@ -30,11 +31,12 @@
       "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000033",
       "kind": "message",
+      "pinned_at_ms": null,
       "position": 56,
       "reactions": [],
-      "seq": 190,
+      "seq": 191,
       "turn": "trn_00000000000000000000000000000034"
     }
   ],
-  "seq": 197
+  "seq": 198
 }

@@ -80,6 +80,7 @@ An event tells what changed. What changes often can be kept up to date from even
 | `turn.changed` | Replace the turn with this `id`, if you show turns |
 | `entry.text` | Put `text` at the end of `content.text` |
 | `entry.reactions` | Replace the `reactions` of the entry with this `id` |
+| `entry.pinned` | Set the `pinned_at_ms` of the entry with this `id` |
 | `agent.moved`, `agent.version_changed` | Load the transcript again |
 | `agent.doing_changed` | Replace `doing` of this agent in your lists. It comes at most every few seconds for each agent |
 
@@ -155,6 +156,23 @@ Entries have `reactions`, each with an `emoji` and `by`, which is `user` or `age
 
 - **The agent learns of them with the user's next message.** A reaction alone starts nothing and allows nothing.
 - **Agents react to messages themselves,** with any coding agent. That doesn't make a chat unread.
+
+### Pin a message, and go on from one in a second chat
+
+`POST /v1/agents/{id}/transcript/{entry}/pin` pins an entry on all devices, and `…/unpin` takes that back. `GET /v1/agents/{id}/pins` lists them as whole entries, in the order of the chat. In the transcript, those have `pinned_at_ms`. After `entry.pinned`, or `agent.version_changed`, load the list again. To go to one, do as for [what a message answers](#answer-one-message-and-react-to-one).
+
+A second chat can start from any entry, with the conversation up to there:
+
+```json
+{ "after": "ent_…", "files": true }
+```
+
+`POST /v1/agents/{id}/copy` answers with the `id` of the new chat. The first one goes on as if nothing had happened.
+
+- **`after` keeps the whole turn of that entry,** because an agent can't go on from its middle. While that turn runs, it fails with `turn_running`. With `before`, the copy ends just before a message of the user, such as to send it in other words. Without both, it has all that is finished.
+- **With `files`, it starts with the files of that moment** in a folder of its own. `no_saved_files` means that they weren't kept, and `machine_offline` that the computer isn't there. Offer the copy without files then. A chat without a repository has none to copy.
+- **It works with every coding agent.** One that can start from an earlier moment itself does that, and the rest read the conversation again with the first message. That costs more tokens, and a very long one is shortened.
+- **An entry of kind `copied`** shows where the new chat began, and `from` is the first one.
 
 ### Who wrote a message
 

@@ -8,9 +8,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000fe",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 259,
       "reactions": [],
-      "seq": 642,
+      "seq": 643,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -40,9 +41,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000fd",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 257,
       "reactions": [],
-      "seq": 640,
+      "seq": 641,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -68,9 +70,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000fc",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 255,
       "reactions": [],
-      "seq": 638,
+      "seq": 639,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -81,9 +84,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000fb",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 254,
       "reactions": [],
-      "seq": 637,
+      "seq": 638,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -94,9 +98,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000fa",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 253,
       "reactions": [],
-      "seq": 636,
+      "seq": 637,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -126,9 +131,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f9",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 251,
       "reactions": [],
-      "seq": 634,
+      "seq": 635,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -154,9 +160,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f8",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 249,
       "reactions": [],
-      "seq": 632,
+      "seq": 633,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -167,9 +174,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000f7",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 248,
       "reactions": [],
-      "seq": 631,
+      "seq": 632,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -180,9 +188,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000f6",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 247,
       "reactions": [],
-      "seq": 630,
+      "seq": 631,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -212,9 +221,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f5",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 245,
       "reactions": [],
-      "seq": 628,
+      "seq": 629,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -240,9 +250,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f4",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 243,
       "reactions": [],
-      "seq": 626,
+      "seq": 627,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -253,9 +264,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000f3",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 242,
       "reactions": [],
-      "seq": 625,
+      "seq": 626,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -266,9 +278,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000f2",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 241,
       "reactions": [],
-      "seq": 624,
+      "seq": 625,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -298,9 +311,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f1",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 239,
       "reactions": [],
-      "seq": 622,
+      "seq": 623,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -326,9 +340,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f0",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 237,
       "reactions": [],
-      "seq": 620,
+      "seq": 621,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -339,9 +354,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ef",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 236,
       "reactions": [],
-      "seq": 619,
+      "seq": 620,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -352,9 +368,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ee",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 235,
       "reactions": [],
-      "seq": 618,
+      "seq": 619,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -384,9 +401,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000ed",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 233,
       "reactions": [],
-      "seq": 616,
+      "seq": 617,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -412,9 +430,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000ec",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 231,
       "reactions": [],
-      "seq": 614,
+      "seq": 615,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -425,9 +444,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000eb",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 230,
       "reactions": [],
-      "seq": 613,
+      "seq": 614,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -438,9 +458,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ea",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 229,
       "reactions": [],
-      "seq": 612,
+      "seq": 613,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -470,9 +491,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e9",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 227,
       "reactions": [],
-      "seq": 610,
+      "seq": 611,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -498,9 +520,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e8",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 225,
       "reactions": [],
-      "seq": 608,
+      "seq": 609,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -511,9 +534,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000e7",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 224,
       "reactions": [],
-      "seq": 607,
+      "seq": 608,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -524,9 +548,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000e6",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 223,
       "reactions": [],
-      "seq": 606,
+      "seq": 607,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -556,9 +581,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e5",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 221,
       "reactions": [],
-      "seq": 604,
+      "seq": 605,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -584,9 +610,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e4",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 219,
       "reactions": [],
-      "seq": 602,
+      "seq": 603,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -597,9 +624,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000e3",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 218,
       "reactions": [],
-      "seq": 601,
+      "seq": 602,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -610,9 +638,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000e2",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 217,
       "reactions": [],
-      "seq": 600,
+      "seq": 601,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -642,9 +671,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e1",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 215,
       "reactions": [],
-      "seq": 598,
+      "seq": 599,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -670,9 +700,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e0",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 213,
       "reactions": [],
-      "seq": 596,
+      "seq": 597,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -683,9 +714,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000df",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 212,
       "reactions": [],
-      "seq": 595,
+      "seq": 596,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -696,9 +728,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000de",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 211,
       "reactions": [],
-      "seq": 594,
+      "seq": 595,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -728,9 +761,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000dd",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 209,
       "reactions": [],
-      "seq": 592,
+      "seq": 593,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -756,9 +790,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000dc",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 207,
       "reactions": [],
-      "seq": 590,
+      "seq": 591,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -769,9 +804,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000db",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 206,
       "reactions": [],
-      "seq": 589,
+      "seq": 590,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -782,9 +818,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000da",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 205,
       "reactions": [],
-      "seq": 588,
+      "seq": 589,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -814,9 +851,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d9",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 203,
       "reactions": [],
-      "seq": 586,
+      "seq": 587,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -842,9 +880,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d8",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 201,
       "reactions": [],
-      "seq": 584,
+      "seq": 585,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -855,9 +894,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000d7",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 200,
       "reactions": [],
-      "seq": 583,
+      "seq": 584,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -868,9 +908,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000d6",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 199,
       "reactions": [],
-      "seq": 582,
+      "seq": 583,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -900,9 +941,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d5",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 197,
       "reactions": [],
-      "seq": 580,
+      "seq": 581,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -928,9 +970,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d4",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 195,
       "reactions": [],
-      "seq": 578,
+      "seq": 579,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -941,9 +984,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000d3",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 194,
       "reactions": [],
-      "seq": 577,
+      "seq": 578,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -954,9 +998,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000d2",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 193,
       "reactions": [],
-      "seq": 576,
+      "seq": 577,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -986,9 +1031,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d1",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 191,
       "reactions": [],
-      "seq": 574,
+      "seq": 575,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1014,9 +1060,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d0",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 189,
       "reactions": [],
-      "seq": 572,
+      "seq": 573,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1027,9 +1074,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000cf",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 188,
       "reactions": [],
-      "seq": 571,
+      "seq": 572,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1040,9 +1088,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ce",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 187,
       "reactions": [],
-      "seq": 570,
+      "seq": 571,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1072,9 +1121,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000cd",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 185,
       "reactions": [],
-      "seq": 568,
+      "seq": 569,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1100,9 +1150,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000cc",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 183,
       "reactions": [],
-      "seq": 566,
+      "seq": 567,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1113,9 +1164,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000cb",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 182,
       "reactions": [],
-      "seq": 565,
+      "seq": 566,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1126,9 +1178,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ca",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 181,
       "reactions": [],
-      "seq": 564,
+      "seq": 565,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1158,9 +1211,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c9",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 179,
       "reactions": [],
-      "seq": 562,
+      "seq": 563,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1186,9 +1240,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c8",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 177,
       "reactions": [],
-      "seq": 560,
+      "seq": 561,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1199,9 +1254,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000c7",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 176,
       "reactions": [],
-      "seq": 559,
+      "seq": 560,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1212,9 +1268,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000c6",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 175,
       "reactions": [],
-      "seq": 558,
+      "seq": 559,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1244,9 +1301,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c5",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 173,
       "reactions": [],
-      "seq": 556,
+      "seq": 557,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1272,9 +1330,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c4",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 171,
       "reactions": [],
-      "seq": 554,
+      "seq": 555,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1285,9 +1344,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000c3",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 170,
       "reactions": [],
-      "seq": 553,
+      "seq": 554,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1298,9 +1358,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000c2",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 169,
       "reactions": [],
-      "seq": 552,
+      "seq": 553,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1330,9 +1391,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c1",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 167,
       "reactions": [],
-      "seq": 550,
+      "seq": 551,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1358,9 +1420,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c0",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 165,
       "reactions": [],
-      "seq": 548,
+      "seq": 549,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1371,9 +1434,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000bf",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 164,
       "reactions": [],
-      "seq": 547,
+      "seq": 548,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1384,9 +1448,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000be",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 163,
       "reactions": [],
-      "seq": 546,
+      "seq": 547,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1416,9 +1481,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000bd",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 161,
       "reactions": [],
-      "seq": 544,
+      "seq": 545,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1444,9 +1510,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000bc",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 159,
       "reactions": [],
-      "seq": 542,
+      "seq": 543,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1457,9 +1524,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000bb",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 158,
       "reactions": [],
-      "seq": 541,
+      "seq": 542,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1470,9 +1538,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ba",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 157,
       "reactions": [],
-      "seq": 540,
+      "seq": 541,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1502,9 +1571,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b9",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 155,
       "reactions": [],
-      "seq": 538,
+      "seq": 539,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1530,9 +1600,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b8",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 153,
       "reactions": [],
-      "seq": 536,
+      "seq": 537,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1543,9 +1614,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000b7",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 152,
       "reactions": [],
-      "seq": 535,
+      "seq": 536,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1556,9 +1628,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000b6",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 151,
       "reactions": [],
-      "seq": 534,
+      "seq": 535,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1588,9 +1661,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b5",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 149,
       "reactions": [],
-      "seq": 532,
+      "seq": 533,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1616,9 +1690,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b4",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 147,
       "reactions": [],
-      "seq": 530,
+      "seq": 531,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1629,9 +1704,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000b3",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 146,
       "reactions": [],
-      "seq": 529,
+      "seq": 530,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1642,9 +1718,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000b2",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 145,
       "reactions": [],
-      "seq": 528,
+      "seq": 529,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1674,9 +1751,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b1",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 143,
       "reactions": [],
-      "seq": 526,
+      "seq": 527,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1702,9 +1780,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b0",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 141,
       "reactions": [],
-      "seq": 524,
+      "seq": 525,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1715,9 +1794,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000af",
       "kind": "thinking",
+      "pinned_at_ms": null,
       "position": 140,
       "reactions": [],
-      "seq": 523,
+      "seq": 524,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1728,9 +1808,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ae",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 139,
       "reactions": [],
-      "seq": 522,
+      "seq": 523,
       "turn": "trn_000000000000000000000000000000ad"
     },
     {
@@ -1750,11 +1831,12 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ac",
       "kind": "message",
+      "pinned_at_ms": null,
       "position": 138,
       "reactions": [],
-      "seq": 518,
+      "seq": 519,
       "turn": "trn_000000000000000000000000000000ad"
     }
   ],
-  "seq": 1604
+  "seq": 1605
 }

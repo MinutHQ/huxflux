@@ -192,6 +192,7 @@ mod tests {
             kind: (*kind).into(),
             content: content.clone(),
             reactions: Vec::new(),
+            pinned_at_ms: None,
         };
         all.iter().enumerate().map(entry).collect()
     }

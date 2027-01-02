@@ -17,9 +17,10 @@ const LISTS: [(&str, &str); 9] = [
     ("sandboxes", "/v1/sandboxes"),
 ];
 /// Of one chat.
-const CHAT: [(&str, &str); 7] = [
+const CHAT: [(&str, &str); 8] = [
     ("agent", ""),
     ("transcript", "/transcript?limit=200"),
+    ("pins", "/pins"),
     ("questions", "/questions"),
     ("queue", "/queue"),
     ("settings", "/settings"),

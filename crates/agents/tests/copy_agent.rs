@@ -51,7 +51,9 @@ async fn a_copy_goes_on_alone_from_the_same_moment() {
     let (agent, mut runner) = in_a_repository(&hub).await;
     talk(&hub, &mut runner, agent, "one").await;
     let (second, old) = talk(&hub, &mut runner, agent, "two").await;
-    let copied = copy(&hub, agent, NewCopy { before: Some(second), files: true, name: None }).await.unwrap();
+    let copied = copy(&hub, agent, NewCopy { before: Some(second), after: None, files: true, name: None })
+        .await
+        .unwrap();
 
     let (from, to) = (load(&hub, agent).await, load(&hub, copied).await);
     assert_eq!((to.name.as_str(), to.name_source), ("Fix login (copy)", NameSource::Task));
@@ -115,7 +117,7 @@ async fn the_files_of_now_need_the_machine() {
     .unwrap();
     let now = NewCopy { files: true, ..NewCopy::default() };
     assert_eq!(copy(&hub, agent, now).await, Err("machine_offline"));
-    let then = NewCopy { before: Some(first), files: true, name: None };
+    let then = NewCopy { before: Some(first), after: None, files: true, name: None };
     assert!(copy(&hub, agent, then).await.is_ok());
     assert!(copy(&hub, agent, NewCopy::default()).await.is_ok());
 }
@@ -243,4 +245,51 @@ async fn only_the_user_copies_and_only_what_there_is() {
     let unknown = NewCopy { before: Some(EntryId::generate()), ..NewCopy::default() };
     assert_eq!(copy(&hub, agent, unknown).await, Err("not_a_point"));
     assert_eq!(copy(&hub, AgentId::generate(), NewCopy::default()).await, Err("agent_not_found"));
+}
+
+#[tokio::test]
+async fn a_copy_can_end_with_the_turn_of_any_entry() {
+    let hub = hub();
+    let (agent, mut runner) = in_a_repository(&hub).await;
+    talk(&hub, &mut runner, agent, "one").await;
+    let (_, second) = talk(&hub, &mut runner, agent, "two").await;
+    let all = hub.read(move |connection| transcript(connection, agent, None, 50)).await;
+    let entry = |text: &str| {
+        all.iter().find(|entry| entry.content.get("text").is_some_and(|found| found == text)).unwrap().id
+    };
+    let after = |text: &str| NewCopy { after: Some(entry(text)), ..NewCopy::default() };
+    for text in ["one", "reply to one"] {
+        let copied = copy(&hub, agent, after(text)).await.unwrap();
+        assert_eq!(said(&hub, copied).await, ["one", "reply to one"], "the whole turn of {text}");
+    }
+    let copied = copy(&hub, agent, after("reply to two")).await.unwrap();
+    assert_eq!(said(&hub, copied).await, ["one", "reply to one", "two", "reply to two"]);
+
+    let with_files = NewCopy { files: true, ..after("reply to one") };
+    let copied = copy(&hub, agent, with_files).await.unwrap();
+    let workspace = load(&hub, copied).await.workspace;
+    let files = loop {
+        let (command, files) = runner.expect::<PrepareWorkspace>(PREPARE_WORKSPACE).await;
+        if files.workspace == workspace {
+            break files;
+        }
+        runner.done(command, &WorkspacePrepared { folder: "/w/3".into() }).await;
+    };
+    assert_eq!(files.copy.unwrap().saved, Some(second.turn.to_string()), "as they were before the next turn");
+
+    let both = NewCopy { before: Some(entry("two")), ..after("reply to one") };
+    assert_eq!(copy(&hub, agent, both).await, Err("invalid_copy"));
+    let unknown = NewCopy { after: Some(EntryId::generate()), ..NewCopy::default() };
+    assert_eq!(copy(&hub, agent, unknown).await, Err("entry_not_found"));
+}
+
+#[tokio::test]
+async fn a_copy_cannot_end_in_a_turn_that_runs() {
+    let hub = hub();
+    let (agent, mut runner) = in_a_repository(&hub).await;
+    talk(&hub, &mut runner, agent, "one").await;
+    let running = say(&hub, agent, "two").await;
+    start(&mut runner, "two").await;
+    let new = NewCopy { after: Some(running), ..NewCopy::default() };
+    assert_eq!(copy(&hub, agent, new).await, Err("turn_running"));
 }

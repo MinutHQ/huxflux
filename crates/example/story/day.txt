@@ -25,6 +25,7 @@ send dark Like this picture, please. | map.png
 minutes 6
 find darker /v1/agents/{dark}/transcript /content/text Done. The map now gets darker together with the rest of the app.
 put /v1/agents/{dark}/transcript/{darker}/reactions {"emoji": ["👍"]}
+post /v1/agents/{dark}/transcript/{darker}/pin {}
 say dark Which colors did you choose, and why?
 minutes 2
 find picture /v1/agents/{dark}/transcript /content/text This is how it looks now. The night is a dark blue, as in your picture.

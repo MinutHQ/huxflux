@@ -48,6 +48,7 @@ mod agents_in_use;
 mod agents_limits;
 mod agents_limits_store;
 mod agents_list_store;
+mod agents_migrations;
 mod agents_model;
 mod agents_moving;
 mod agents_moving_http;
@@ -59,6 +60,9 @@ mod agents_naming_store;
 mod agents_offered;
 mod agents_offered_http;
 mod agents_offers;
+mod agents_pins;
+mod agents_pins_http;
+mod agents_pins_store;
 mod agents_queries;
 mod agents_reactions;
 mod agents_reading;
@@ -120,6 +124,7 @@ mod commands {
     pub(crate) mod mark_unread;
     pub(crate) mod open_version;
     pub(crate) mod pin_agent;
+    pub(crate) mod pin_entry;
     pub(crate) mod react;
     pub(crate) mod remove_repository;
     pub(crate) mod rename_agent;
@@ -156,6 +161,7 @@ pub use agents_favourites::{FavouriteModel, FavouriteModels, favourite_models};
 pub use agents_http::{machine_routes, routes};
 pub use agents_in_use::InUse;
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
+pub use agents_migrations::MIGRATIONS;
 pub use agents_model::{
     Agent, AgentFile, Delivery, LastTurn, Message, MessageState, NewAgent, NewAttachment, NewMessage,
     Question, Settings, TurnResult,
@@ -164,6 +170,7 @@ pub use agents_moving::leave_machine;
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
 pub use agents_offered::{HarnessSettings, KnownSetting, KnownSettings, OfferedFrom, harness_settings};
 pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
+pub use agents_pins::pins;
 pub use agents_queries::{
     accounts_at_limit, agent, agent_in, agent_with_session, agents, agents_at_work, agents_in_list, context,
     files, had_turn, is_active, is_kept, last_turns, naming, new_line_name, open_questions, points,
@@ -215,6 +222,7 @@ pub use commands::{
     mark_unread::mark_unread,
     open_version::open_version,
     pin_agent::pin_agent,
+    pin_entry::pin_entry,
     react::{NewReaction, react},
     remove_repository::remove_repository,
     rename_agent::rename_agent,
@@ -231,166 +239,3 @@ pub use commands::{
     stop_agent::stop_agent,
     tell_agent::tell_agent,
 };
-
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 1,
-        sql: include_str!("../migrations/0001_agents.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 2,
-        sql: include_str!("../migrations/0002_settings.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 3,
-        sql: include_str!("../migrations/0003_approvals.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 4,
-        sql: include_str!("../migrations/0004_files.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 5,
-        sql: include_str!("../migrations/0005_news.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 6,
-        sql: include_str!("../migrations/0006_names.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 7,
-        sql: include_str!("../migrations/0007_limits.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 8,
-        sql: include_str!("../migrations/0008_harnesses.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 9,
-        sql: include_str!("../migrations/0009_last_turns.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 10,
-        sql: include_str!("../migrations/0010_usage_limits.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 11,
-        sql: include_str!("../migrations/0011_turn_times.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 12,
-        sql: include_str!("../migrations/0012_choices.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 13,
-        sql: include_str!("../migrations/0013_versions.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 14,
-        sql: include_str!("../migrations/0014_copies.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 15,
-        sql: include_str!("../migrations/0015_context.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 16,
-        sql: include_str!("../migrations/0016_connections.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 17,
-        sql: include_str!("../migrations/0017_reading.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 18,
-        sql: include_str!("../migrations/0018_commands.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 19,
-        sql: include_str!("../migrations/0019_secrets.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 20,
-        sql: include_str!("../migrations/0020_times.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 21,
-        sql: include_str!("../migrations/0021_authors.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 22,
-        sql: include_str!("../migrations/0022_tags.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 23,
-        sql: include_str!("../migrations/0023_questions.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 24,
-        sql: include_str!("../migrations/0024_accounts.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 25,
-        sql: include_str!("../migrations/0025_archive.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 26,
-        sql: include_str!("../migrations/0026_new_chats.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 27,
-        sql: include_str!("../migrations/0027_repositories.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 28,
-        sql: include_str!("../migrations/0028_archiving.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 29,
-        sql: include_str!("../migrations/0029_doing.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 30,
-        sql: include_str!("../migrations/0030_entry_ends.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 31,
-        sql: include_str!("../migrations/0031_favourites.sql"),
-    },
-    huxflux_store::Migration {
-        feature: "agents",
-        version: 32,
-        sql: include_str!("../migrations/0032_replies.sql"),
-    },
-];

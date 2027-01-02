@@ -130,6 +130,7 @@ mod tests {
             kind: kind.into(),
             content,
             reactions: Vec::new(),
+            pinned_at_ms: None,
         }
     }
 

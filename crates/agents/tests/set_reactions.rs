@@ -87,7 +87,7 @@ async fn a_copy_has_them_too() {
     let (agent, mut runner) = ready_agent(&hub).await;
     let said = reply(&hub, &mut runner, agent, "Done").await;
     react(&hub, agent, said, &["👍"]).await.unwrap();
-    let new = NewCopy { before: None, files: false, name: None };
+    let new = NewCopy { before: None, after: None, files: false, name: None };
     let copy = hub.write(move |tx| copy_agent(tx, Caller::User, agent, new)).await.unwrap();
     assert_eq!(emoji(&find(&hub, copy, "Done").await), ["👍"]);
 }

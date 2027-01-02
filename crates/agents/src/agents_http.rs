@@ -18,8 +18,8 @@ use crate::{
     agents_archive_http, agents_choices_http, agents_commands_http, agents_defaults_http, agents_emoji_http,
     agents_favourites_http,
     agents_model::{Agent, AgentFile, Message, NewAgent, NewMessage, Question, Settings, agent_not_found},
-    agents_moving_http, agents_naming_http, agents_offered_http, agents_queries, agents_reading_http,
-    agents_secrets_http,
+    agents_moving_http, agents_naming_http, agents_offered_http, agents_pins_http, agents_queries,
+    agents_reading_http, agents_secrets_http,
     agents_sessions::SwitchCost,
     agents_store, agents_tags_http, agents_transcript_http,
     agents_usage::LimitChoice,
@@ -38,6 +38,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .merge(agents_choices_http::routes())
         .merge(agents_defaults_http::routes())
         .merge(agents_emoji_http::routes())
+        .merge(agents_pins_http::routes())
         .merge(agents_favourites_http::routes())
         .merge(agents_offered_http::routes())
         .merge(agents_secrets_http::routes())

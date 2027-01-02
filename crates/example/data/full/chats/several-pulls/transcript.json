@@ -8,9 +8,10 @@
       "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000a1",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 132,
       "reactions": [],
-      "seq": 457,
+      "seq": 458,
       "turn": "trn_000000000000000000000000000000a0"
     },
     {
@@ -30,9 +31,10 @@
       "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000009f",
       "kind": "message",
+      "pinned_at_ms": null,
       "position": 131,
       "reactions": [],
-      "seq": 454,
+      "seq": 455,
       "turn": "trn_000000000000000000000000000000a0"
     },
     {
@@ -43,9 +45,10 @@
       "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000009d",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 130,
       "reactions": [],
-      "seq": 446,
+      "seq": 447,
       "turn": "trn_00000000000000000000000000000098"
     },
     {
@@ -75,9 +78,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_0000000000000000000000000000009c",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 128,
       "reactions": [],
-      "seq": 442,
+      "seq": 443,
       "turn": "trn_00000000000000000000000000000098"
     },
     {
@@ -102,9 +106,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_0000000000000000000000000000009b",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 126,
       "reactions": [],
-      "seq": 440,
+      "seq": 441,
       "turn": "trn_00000000000000000000000000000098"
     },
     {
@@ -134,9 +139,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_0000000000000000000000000000009a",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 124,
       "reactions": [],
-      "seq": 437,
+      "seq": 438,
       "turn": "trn_00000000000000000000000000000098"
     },
     {
@@ -161,9 +167,10 @@
       "ended_at_ms": 1773568264000,
       "id": "ent_00000000000000000000000000000099",
       "kind": "tool_call",
+      "pinned_at_ms": null,
       "position": 122,
       "reactions": [],
-      "seq": 435,
+      "seq": 436,
       "turn": "trn_00000000000000000000000000000098"
     },
     {
@@ -183,11 +190,12 @@
       "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000097",
       "kind": "message",
+      "pinned_at_ms": null,
       "position": 121,
       "reactions": [],
-      "seq": 431,
+      "seq": 432,
       "turn": "trn_00000000000000000000000000000098"
     }
   ],
-  "seq": 1604
+  "seq": 1605
 }

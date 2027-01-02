@@ -13,7 +13,7 @@ use utoipa::ToSchema;
 use crate::{
     agents_copies_store, agents_emoji_store, agents_entry_store, agents_harness_store,
     agents_model::AgentRecord,
-    agents_store,
+    agents_pins_store, agents_store,
     agents_versions::{PastTurn, session_at_the_end},
     agents_versions_store,
 };
@@ -23,8 +23,12 @@ pub(crate) const COPIED: &str = ItemKind::Copied.as_str();
 
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
 pub struct NewCopy {
-    /// Leaves out this message and everything after it. Without it, only a turn that still runs is left out.
+    /// Leaves out this message and everything after it. Without this and `after`, only a turn that still runs is left
+    /// out.
     pub before: Option<EntryId>,
+    /// In place of `before`: keeps this entry, with the whole turn that it is in, and leaves out everything after that.
+    /// An agent can't go on from the middle of a turn. Fails with `turn_running` while the turn still runs.
+    pub after: Option<EntryId>,
     /// Whether it starts with the files of that moment. Otherwise it starts anew, like any other worker.
     pub files: bool,
     pub name: Option<String>,
@@ -72,6 +76,9 @@ pub(crate) fn copy_conversation(
         same.insert(entry.id, id);
         if !entry.reactions.is_empty() {
             agents_emoji_store::copy(tx.connection(), entry.id, (to.id, id))?;
+        }
+        if let Some(at_ms) = entry.pinned_at_ms {
+            agents_pins_store::add(tx.connection(), to.id, id, at_ms)?;
         }
         if entry.ended_at_ms.is_some() {
             agents_entry_store::save_end(tx.connection(), id, entry.ended_at_ms)?;

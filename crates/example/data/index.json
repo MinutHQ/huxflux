@@ -80,6 +80,10 @@
     "get": "/v1/agents/agt_00000000000000000000000000000007/transcript?limit=200"
   },
   {
+    "file": "morning/chats/dark-mode/pins.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000007/pins"
+  },
+  {
     "file": "morning/chats/dark-mode/questions.json",
     "get": "/v1/agents/agt_00000000000000000000000000000007/questions"
   },
@@ -120,6 +124,10 @@
     "get": "/v1/agents/agt_0000000000000000000000000000002a/transcript?limit=200"
   },
   {
+    "file": "morning/chats/failed/pins.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000002a/pins"
+  },
+  {
     "file": "morning/chats/failed/questions.json",
     "get": "/v1/agents/agt_0000000000000000000000000000002a/questions"
   },
@@ -158,6 +166,10 @@
   {
     "file": "morning/chats/no-repository/transcript.json",
     "get": "/v1/agents/agt_00000000000000000000000000000031/transcript?limit=200"
+  },
+  {
+    "file": "morning/chats/no-repository/pins.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000031/pins"
   },
   {
     "file": "morning/chats/no-repository/questions.json",
@@ -252,6 +264,10 @@
     "get": "/v1/agents/agt_00000000000000000000000000000007/transcript?limit=200"
   },
   {
+    "file": "day/chats/dark-mode/pins.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000007/pins"
+  },
+  {
     "file": "day/chats/dark-mode/questions.json",
     "get": "/v1/agents/agt_00000000000000000000000000000007/questions"
   },
@@ -290,6 +306,10 @@
   {
     "file": "day/chats/being-written/transcript.json",
     "get": "/v1/agents/agt_00000000000000000000000000000088/transcript?limit=200"
+  },
+  {
+    "file": "day/chats/being-written/pins.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000088/pins"
   },
   {
     "file": "day/chats/being-written/questions.json",
@@ -332,6 +352,10 @@
     "get": "/v1/agents/agt_0000000000000000000000000000005c/transcript?limit=200"
   },
   {
+    "file": "day/chats/leader/pins.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000005c/pins"
+  },
+  {
     "file": "day/chats/leader/questions.json",
     "get": "/v1/agents/agt_0000000000000000000000000000005c/questions"
   },
@@ -370,6 +394,10 @@
   {
     "file": "day/chats/worker/transcript.json",
     "get": "/v1/agents/agt_0000000000000000000000000000006a/transcript?limit=200"
+  },
+  {
+    "file": "day/chats/worker/pins.json",
+    "get": "/v1/agents/agt_0000000000000000000000000000006a/pins"
   },
   {
     "file": "day/chats/worker/questions.json",
@@ -448,6 +476,10 @@
     "get": "/v1/agents/agt_000000000000000000000000000000aa/transcript?limit=200"
   },
   {
+    "file": "full/chats/long/pins.json",
+    "get": "/v1/agents/agt_000000000000000000000000000000aa/pins"
+  },
+  {
     "file": "full/chats/long/questions.json",
     "get": "/v1/agents/agt_000000000000000000000000000000aa/questions"
   },
@@ -492,6 +524,10 @@
     "get": "/v1/agents/agt_00000000000000000000000000000095/transcript?limit=200"
   },
   {
+    "file": "full/chats/several-pulls/pins.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000095/pins"
+  },
+  {
     "file": "full/chats/several-pulls/questions.json",
     "get": "/v1/agents/agt_00000000000000000000000000000095/questions"
   },
@@ -530,6 +566,10 @@
   {
     "file": "full/chats/permission/transcript.json",
     "get": "/v1/agents/agt_000000000000000000000000000001db/transcript?limit=200"
+  },
+  {
+    "file": "full/chats/permission/pins.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001db/pins"
   },
   {
     "file": "full/chats/permission/questions.json",
@@ -572,6 +612,10 @@
     "get": "/v1/agents/agt_000000000000000000000000000001e1/transcript?limit=200"
   },
   {
+    "file": "full/chats/question/pins.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001e1/pins"
+  },
+  {
     "file": "full/chats/question/questions.json",
     "get": "/v1/agents/agt_000000000000000000000000000001e1/questions"
   },
@@ -610,6 +654,10 @@
   {
     "file": "full/chats/bot/transcript.json",
     "get": "/v1/agents/agt_00000000000000000000000000000204/transcript?limit=200"
+  },
+  {
+    "file": "full/chats/bot/pins.json",
+    "get": "/v1/agents/agt_00000000000000000000000000000204/pins"
   },
   {
     "file": "full/chats/bot/questions.json",
@@ -652,6 +700,10 @@
     "get": "/v1/agents/agt_000000000000000000000000000001c7/transcript?limit=200"
   },
   {
+    "file": "full/chats/secret/pins.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001c7/pins"
+  },
+  {
     "file": "full/chats/secret/questions.json",
     "get": "/v1/agents/agt_000000000000000000000000000001c7/questions"
   },
@@ -690,6 +742,10 @@
   {
     "file": "full/chats/usage-limit/transcript.json",
     "get": "/v1/agents/agt_000000000000000000000000000001d2/transcript?limit=200"
+  },
+  {
+    "file": "full/chats/usage-limit/pins.json",
+    "get": "/v1/agents/agt_000000000000000000000000000001d2/pins"
   },
   {
     "file": "full/chats/usage-limit/questions.json",

@@ -14,6 +14,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `cancel_message` | Takes a message out of the queue |
 | `stop_agent` | Ends the current turn, or gives up what a usage limit interrupted |
 | `archive_agent`, `restore_agent` | Puts a chat away and brings it back |
+| `pin_entry`, `pins` | Entries that the user wants to find again, up to 100 in each chat. A copy has its own |
 | `pin_agent` | Keeps a chat at the top of lists |
 | `delete_agent` | Deletes a chat with its workspace |
 | `set_archiving`, `change_archiving`, `archiving` | What the hub does by itself when a chat is done: archive it once its pull request is merged, and stop what it left running. Both are off by default. `PUT /v1/archiving` replaces both, and `PATCH` leaves alone what it doesn't name. |
@@ -219,7 +220,7 @@ A message names a file as `@src/main.rs`, or `@"with spaces.md"`. An app finds n
 
 ## Copies
 
-- The user can copy an agent up to just before any message, or as it is now. A turn that still runs is left out, and so are the queue and the task. The original doesn't notice.
+- The user can copy an agent up to just before any message, with the whole turn of any entry, or as it is now. A turn that still runs is left out, and so are the queue and the task. The original doesn't notice.
 - A copy is a worker in the same project, on the same machine, with the same harness, settings and policy. It always has a workspace of its own.
 - **Files are a choice.** It starts with the files of that moment, also those that aren't committed, or anew from the same base. What is ignored, such as `.env`, isn't copied.
 - **The conversation is copied, not shared,** so either can be deleted. Turns with `copied` are no work of its own: nobody is notified about them, and what the user wrote in them is no permission for the copy. The machine has no files of them, so going back to one leaves the files alone.

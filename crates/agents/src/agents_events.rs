@@ -147,6 +147,9 @@ pub enum AgentEvent {
     /// The emoji on an entry are these now.
     #[serde(rename = "entry.reactions")]
     EntryReactions { id: EntryId, reactions: Vec<Reaction> },
+    /// The user pinned an entry, or no longer.
+    #[serde(rename = "entry.pinned")]
+    EntryPinned { id: EntryId, pinned_at_ms: Option<i64> },
     /// It asks the user something, and waits. `KnownQuestion` has the kinds.
     #[serde(rename = "question.asked")]
     QuestionAsked(Question),

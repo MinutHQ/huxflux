@@ -84,6 +84,7 @@ const ENTRY: &str =
     "SELECT e.position, e.seq, e.id, e.turn, e.kind, coalesce(e.at_ms, m.sent_at_ms) AS at_ms, e.ended_at_ms,
     (SELECT json_group_array(json_object('emoji', o.emoji, 'by', o.by, 'at_ms', o.at_ms) ORDER BY o.position)
      FROM agents_emoji o WHERE o.entry = e.id) AS reactions,
+    (SELECT p.at_ms FROM agents_pins p WHERE p.entry = e.id) AS pinned_at_ms,
     coalesce(
         (SELECT json_set(e.content, '$.text',
             json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))
@@ -110,6 +111,14 @@ const VISIBLE: &str =
 pub(crate) fn visible_entry(connection: &Connection, agent: AgentId, id: EntryId) -> Result<Option<Entry>> {
     let sql = format!("{ENTRY} WHERE {VISIBLE} AND e.id = ?2");
     one(connection, &sql, [agent.to_string(), id.to_string()], entry_row)
+}
+
+/// Oldest first.
+pub(crate) fn pinned(connection: &Connection, agent: AgentId) -> Result<Vec<Entry>> {
+    let sql = format!(
+        "{ENTRY} WHERE {VISIBLE} AND e.id IN (SELECT entry FROM agents_pins WHERE agent = ?1) ORDER BY e.position"
+    );
+    many(connection, &sql, [agent.to_string()], entry_row)
 }
 
 /// The next ones after this position, the newest of them first.

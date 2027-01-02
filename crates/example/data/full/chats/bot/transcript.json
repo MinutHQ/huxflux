@@ -22,9 +22,10 @@
       "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000209",
       "kind": "message",
+      "pinned_at_ms": null,
       "position": 637,
       "reactions": [],
-      "seq": 1327,
+      "seq": 1328,
       "turn": "trn_00000000000000000000000000000207"
     },
     {
@@ -35,9 +36,10 @@
       "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000208",
       "kind": "text",
+      "pinned_at_ms": null,
       "position": 636,
       "reactions": [],
-      "seq": 1322,
+      "seq": 1323,
       "turn": "trn_00000000000000000000000000000207"
     },
     {
@@ -60,11 +62,12 @@
       "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000206",
       "kind": "message",
+      "pinned_at_ms": null,
       "position": 635,
       "reactions": [],
-      "seq": 1318,
+      "seq": 1319,
       "turn": "trn_00000000000000000000000000000207"
     }
   ],
-  "seq": 1604
+  "seq": 1605
 }

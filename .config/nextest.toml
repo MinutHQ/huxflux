@@ -12,6 +12,11 @@ retries = 0
 filter = "test(a_day_with_100_workers)"
 slow-timeout = { period = "30s", terminate-after = 4 }
 
+# They play the whole story of the example, about 15 seconds of work for a computer with nothing else to do.
+[[profile.default.overrides]]
+filter = "package(huxflux-example) & test(/^(guide|recording|updates)::/)"
+slow-timeout = { period = "30s", terminate-after = 3 }
+
 # For scripts/check-test-times.mjs.
 [profile.default.junit]
 path = "junit.xml"

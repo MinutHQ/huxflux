@@ -51,6 +51,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.answer(200, b"known" if "session=secret" in (self.headers["Cookie"] or "") else b"stranger")
         bodies = {"/": page.encode(), "/big": b"\7" * (32 << 20), "/welcome": b"welcome", "/who": sys.argv[3].encode()}
         self.answer(200, bodies.get(self.path, str(self.headers).encode()), [("Content-Type", "text/html")] if self.path == "/" else [])
+# With the usual 5, many connections at once are dropped and only tried again after seconds.
+http.server.ThreadingHTTPServer.request_queue_size = 128
 servers = [http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler) for port in (site, api)]
 threading.Thread(target=servers[0].serve_forever, daemon=True).start()
 servers[1].serve_forever()

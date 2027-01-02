@@ -3,13 +3,13 @@ use std::time::Duration;
 use huxflux_agents::{agent_with_session, is_kept};
 use huxflux_kernel::{AgentId, MachineId, Result};
 use huxflux_machines::{Live, check_account};
-use huxflux_protocol::{ChatList, ChatOnMachine, ChatRepository, LIST_CHATS, ListChats};
+use huxflux_protocol::{ChatList, ChatOnMachine, ChatRepository, LIST_CHATS, ListChats, has_words};
 use huxflux_store::Store;
 use huxflux_workspaces::{folder_is_used, repository_like};
 use rusqlite::Connection;
 
 use crate::{
-    importer_chats_model::{ImportedChat, SavedChat, SavedChats, WhichChats},
+    importer_chats_model::{ChatImport, ImportedChat, SavedChat, SavedChats, WhichChats, WhichImported},
     importer_chats_store,
 };
 
@@ -17,8 +17,13 @@ use crate::{
 const PATIENCE: Duration = Duration::from_mins(2);
 
 /// Those that the user picked, the newest first.
-pub fn imported_chats(connection: &Connection) -> Result<Vec<ImportedChat>> {
-    importer_chats_store::chats(connection)
+pub fn imported_chats(connection: &Connection, which: &WhichImported) -> Result<Vec<ImportedChat>> {
+    importer_chats_store::chats(connection, which)
+}
+
+/// The newest first.
+pub fn chat_imports(connection: &Connection) -> Result<Vec<ChatImport>> {
+    importer_chats_store::imports(connection)
 }
 
 /// Asks the machine. It reads them and changes nothing.
@@ -28,11 +33,14 @@ pub async fn saved_chats(
     machine: MachineId,
     which: WhichChats,
 ) -> Result<SavedChats> {
-    let WhichChats { harness, account, after } = which;
+    let WhichChats { harness, account, after, text } = which;
     let name = harness.clone();
     store.read(move |connection| check_account(connection, machine, &name, account)).await?;
-    let content = ListChats { harness: harness.clone(), account, after };
-    let ChatList { chats, next } = live.ask(machine, LIST_CHATS, &content, PATIENCE).await?;
+    let content = ListChats { harness: harness.clone(), account, after, text: text.clone() };
+    let ChatList { mut chats, next } = live.ask(machine, LIST_CHATS, &content, PATIENCE).await?;
+    if let Some(text) = text {
+        chats.retain(|chat| has_words(&text, chat.title.as_deref(), &chat.folder));
+    }
     let describe = move |connection: &Connection| {
         chats.into_iter().map(|chat| described(connection, machine, &harness, chat)).collect()
     };

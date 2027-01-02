@@ -8,7 +8,7 @@ use huxflux_store::Tx;
 use huxflux_workspaces::{NewRepository, add_repository_in, is_address, repository_like};
 
 use crate::{
-    importer_chats_model::{WaitingChat, name_of, turns_of},
+    importer_chats_model::{ChatState, ImportedChat, name_of, turns_of},
     importer_chats_queries::{can_stay, here},
     importer_chats_service::tell,
     importer_chats_store as store,
@@ -23,19 +23,23 @@ pub(crate) struct WholeChat {
     pub(crate) repository: Option<ChatRepository>,
 }
 
-pub(crate) fn save(tx: &mut Tx<'_>, waiting: WaitingChat, whole: WholeChat) -> Result<()> {
-    let WaitingChat { chat, stay, changed_at_ms } = waiting;
+pub(crate) fn save(tx: &mut Tx<'_>, chat: ImportedChat, whole: WholeChat) -> Result<()> {
     let WholeChat { said, repository: home } = whole;
     let (harness, session) = (chat.harness.clone(), chat.session.clone());
+    let known = store::find(tx.connection(), &harness, &session)?;
+    if !known.is_some_and(|known| known.state == ChatState::Waiting) {
+        // The user left it out while it was read.
+        return Ok(());
+    }
     // It can have come here in another way since the user picked it.
     let agent = if let Some(agent) = here(tx.connection(), &harness, &session)? {
         agent
     } else {
-        let turns = turns_of(said, changed_at_ms.unwrap_or_else(|| tx.now().as_millisecond()));
+        let turns = turns_of(said, chat.changed_at_ms.unwrap_or_else(|| tx.now().as_millisecond()));
         if turns.is_empty() {
             return Err(Error::conflict("empty_chat", "Nothing was said in this chat."));
         }
-        let stays = stay && can_stay(tx.connection(), chat.machine, &chat.folder, home.as_ref())?;
+        let stays = chat.stay && can_stay(tx.connection(), chat.machine, &chat.folder, home.as_ref())?;
         let repository = home.as_ref().map(|home| repository(tx, &chat.machine, home)).transpose()?;
         let earlier = EarlierAgent {
             name: name_of(chat.title.as_deref(), &turns),

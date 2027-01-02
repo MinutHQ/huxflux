@@ -8,7 +8,7 @@ use tokio::{sync::broadcast::error::RecvError, time::sleep};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    importer_chats_model::WaitingChat,
+    importer_chats_model::ImportedChat,
     importer_chats_steps::{WholeChat, save},
     importer_chats_store as store,
     importer_events::ImportEvent,
@@ -72,12 +72,13 @@ impl ChatsService {
     async fn work(&self) -> Result<bool> {
         let mut away = BTreeSet::new();
         loop {
-            let waiting = self.store.read(store::waiting).await?;
-            let Some(next) = waiting.into_iter().find(|one| !away.contains(&one.chat.machine)) else {
+            let without = away.clone();
+            let next = self.store.read(move |connection| store::next_waiting(connection, &without));
+            let Some(next) = next.await? else {
                 return Ok(!away.is_empty());
             };
-            let (machine, harness) = (next.chat.machine, next.chat.harness.clone());
-            let session = next.chat.session.clone();
+            let (machine, harness) = (next.machine, next.harness.clone());
+            let session = next.session.clone();
             let Err(error) = self.import(next).await else { continue };
             if error.code() == "machine_not_connected" {
                 away.insert(machine);
@@ -93,8 +94,7 @@ impl ChatsService {
         }
     }
 
-    async fn import(&self, waiting: WaitingChat) -> Result<()> {
-        let chat = &waiting.chat;
+    async fn import(&self, chat: ImportedChat) -> Result<()> {
         let mut wanted = ReadChat {
             harness: chat.harness.clone(),
             account: chat.account,
@@ -113,6 +113,6 @@ impl ChatsService {
                 break;
             }
         }
-        self.store.write(move |tx| save(tx, waiting, whole)).await
+        self.store.write(move |tx| save(tx, chat, whole)).await
     }
 }

@@ -81,6 +81,13 @@ async fn a_chat_from_a_terminal_goes_on_here() {
     let all_done = |all: &Value| all.as_array().unwrap().iter().all(|chat| chat["state"] == "done");
     let done = until(&client, "/v1/import/chats", all_done).await;
     assert_eq!(done.as_array().unwrap().len(), 2);
+    let (_, imports) = client.get("/v1/import/chats/imports").await;
+    assert_eq!(
+        (&imports[0]["id"], &imports[0]["done"], &imports[0]["waiting"]),
+        (&done[0]["import"], &json!(2), &json!(0))
+    );
+    let (_, found) = client.get(&format!("{path}&text=LOGIN")).await;
+    assert_eq!((found["chats"].as_array().unwrap().len(), &found["chats"][0]["title"]), (1, &json!("Login")));
     let agent = |session: &str| {
         let mut chats = done.as_array().unwrap().iter();
         chats.find(|chat| chat["session"] == session).unwrap()["agent"].as_str().unwrap().to_owned()

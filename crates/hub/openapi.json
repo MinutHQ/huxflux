@@ -5097,7 +5097,7 @@
         "tags": [
           "hub"
         ],
-        "summary": "Check that the hub answers.",
+        "summary": "Check that the hub answers, and learn what it can do.",
         "operationId": "health",
         "responses": {
           "200": {
@@ -5193,6 +5193,47 @@
         ],
         "summary": "List the chats that the user picked to import, the newest first.",
         "operationId": "imported",
+        "parameters": [
+          {
+            "name": "import",
+            "in": "query",
+            "description": "Only those that were picked together.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ImportId"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ChatState"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Only older ones: the smallest `position` that you have.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 500, which is also what you get without it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5232,7 +5273,102 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created_ImportId"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Take chats back that wait or failed: all of an import, or one. Those that are here already stay.",
+        "operationId": "leave_out",
+        "parameters": [
+          {
+            "name": "import",
+            "in": "query",
+            "description": "All of this import.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ImportId"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Only those that wait, or only those that failed.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ChatState"
+            }
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "description": "Only this one. It needs the `harness` too.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "harness",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/import/chats/imports": {
+      "get": {
+        "tags": [
+          "import"
+        ],
+        "summary": "List what the user imported, the newest first, and how far each is. All chats that were picked together are one.",
+        "operationId": "imports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_ChatImport"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -5929,6 +6065,15 @@
             "name": "after",
             "in": "query",
             "description": "`next` of the page before.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "description": "Only chats with all of these words in their title or folder. Each answer has what was found so far, which can be\nnothing. Go on with `next` until it is missing.",
             "required": false,
             "schema": {
               "type": "string"
@@ -15533,6 +15678,42 @@
           "beta"
         ]
       },
+      "ChatImport": {
+        "type": "object",
+        "description": "Chats that the user picked together, and how far they are. Without those that were left out.",
+        "required": [
+          "id",
+          "asked_at_ms",
+          "waiting",
+          "done",
+          "failed"
+        ],
+        "properties": {
+          "asked_at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of the first one."
+          },
+          "done": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "$ref": "#/components/schemas/ImportId"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "ChatReading": {
         "type": "object",
         "description": "The same on every device.",
@@ -15681,6 +15862,17 @@
           },
           "harness": {
             "type": "string"
+          },
+          "import": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ImportId",
+                "description": "One from an earlier answer, for more chats that belong together with its own. Without it, a new one begins."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
@@ -17402,6 +17594,19 @@
           }
         }
       },
+      "Created_ImportId": {
+        "type": "object",
+        "description": "The ID of what a command made.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^imp_[0-9a-f]{32}$"
+          }
+        }
+      },
       "Created_MergeId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -18591,6 +18796,12 @@
           }
         }
       },
+      "Feature": {
+        "type": "string",
+        "enum": [
+          "import_chats"
+        ]
+      },
       "FetchId": {
         "type": "string",
         "pattern": "^fch_[0-9a-f]{32}$"
@@ -19167,9 +19378,17 @@
       "Health": {
         "type": "object",
         "required": [
-          "version"
+          "version",
+          "features"
         ],
         "properties": {
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "description": "What came after the first version, so a client can hide what this hub can't do. A hub without the field has none."
+          },
           "version": {
             "type": "string"
           }
@@ -19321,6 +19540,52 @@
           }
         }
       },
+      "ImportChatLeftOutEvent": {
+        "type": "object",
+        "description": "The user took this chat back before it was here, or after it failed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user took this chat back before it was here, or after it failed.",
+            "required": [
+              "harness",
+              "session"
+            ],
+            "properties": {
+              "harness": {
+                "type": "string"
+              },
+              "import": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ImportId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "session": {
+                "type": "string"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "import.chat_left_out"
+            ]
+          }
+        }
+      },
+      "ImportId": {
+        "type": "string",
+        "pattern": "^imp_[0-9a-f]{32}$"
+      },
       "ImportPreview": {
         "type": "object",
         "description": "What an import would do now. Nothing has changed yet.",
@@ -19391,11 +19656,13 @@
         "type": "object",
         "description": "A chat that the user picked.",
         "required": [
+          "position",
           "machine",
           "harness",
           "account",
           "session",
           "folder",
+          "stay",
           "state",
           "asked_at_ms"
         ],
@@ -19418,14 +19685,38 @@
             "type": "integer",
             "format": "int64"
           },
+          "changed_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
           "folder": {
             "type": "string"
           },
           "harness": {
             "type": "string"
           },
+          "import": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ImportId",
+                "description": "Those that were picked together have the same. Missing for one that came with the earlier version of Huxflux."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The newest has the largest. For `before`.",
+            "minimum": 0
           },
           "problem": {
             "type": [
@@ -19439,6 +19730,10 @@
           },
           "state": {
             "$ref": "#/components/schemas/ChatState"
+          },
+          "stay": {
+            "type": "boolean",
+            "description": "Whether the user wanted it to go on in its own folder. To try it again, send this and the rest as it is here."
           },
           "title": {
             "type": [
@@ -19924,6 +20219,9 @@
             "$ref": "#/components/schemas/ImportChatChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/ImportChatLeftOutEvent"
+          },
+          {
             "$ref": "#/components/schemas/LocalhostClosedEvent"
           },
           {
@@ -20320,6 +20618,7 @@
             "grant.revoked": "#/components/schemas/GrantRevokedEvent",
             "import.changed": "#/components/schemas/ImportChangedEvent",
             "import.chat_changed": "#/components/schemas/ImportChatChangedEvent",
+            "import.chat_left_out": "#/components/schemas/ImportChatLeftOutEvent",
             "localhost.closed": "#/components/schemas/LocalhostClosedEvent",
             "localhost.opened": "#/components/schemas/LocalhostOpenedEvent",
             "machine.access_changed": "#/components/schemas/MachineAccessChangedEvent",
@@ -33099,6 +33398,61 @@
           }
         }
       },
+      "Snapshot_Vec_ChatImport": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Chats that the user picked together, and how far they are. Without those that were left out.",
+              "required": [
+                "id",
+                "asked_at_ms",
+                "waiting",
+                "done",
+                "failed"
+              ],
+              "properties": {
+                "asked_at_ms": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Of the first one."
+                },
+                "done": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "failed": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ImportId"
+                },
+                "waiting": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_ChatTurn": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -33750,11 +34104,13 @@
               "type": "object",
               "description": "A chat that the user picked.",
               "required": [
+                "position",
                 "machine",
                 "harness",
                 "account",
                 "session",
                 "folder",
+                "stay",
                 "state",
                 "asked_at_ms"
               ],
@@ -33777,14 +34133,38 @@
                   "type": "integer",
                   "format": "int64"
                 },
+                "changed_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
                 "folder": {
                   "type": "string"
                 },
                 "harness": {
                   "type": "string"
                 },
+                "import": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ImportId",
+                      "description": "Those that were picked together have the same. Missing for one that came with the earlier version of Huxflux."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "machine": {
                   "$ref": "#/components/schemas/MachineId"
+                },
+                "position": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "The newest has the largest. For `before`.",
+                  "minimum": 0
                 },
                 "problem": {
                   "type": [
@@ -33798,6 +34178,10 @@
                 },
                 "state": {
                   "$ref": "#/components/schemas/ChatState"
+                },
+                "stay": {
+                  "type": "boolean",
+                  "description": "Whether the user wanted it to go on in its own folder. To try it again, send this and the rest as it is here."
                 },
                 "title": {
                   "type": [

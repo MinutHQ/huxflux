@@ -1,7 +1,7 @@
 //! Chats that the user had with a harness outside of this hub, such as in a terminal.
 
 use huxflux_agents::{EarlierMessage, EarlierTurn, Happened};
-use huxflux_kernel::{Account, AgentId, Error, MachineId, RepositoryId, Result};
+use huxflux_kernel::{Account, AgentId, Error, ImportId, MachineId, RepositoryId, Result};
 use huxflux_protocol::{ChatEntry, ChatRepository};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -24,6 +24,9 @@ pub struct WhichChats {
     pub account: Account,
     /// `next` of the page before.
     pub after: Option<String>,
+    /// Only chats with all of these words in their title or folder. Each answer has what was found so far, which can be
+    /// nothing. Go on with `next` until it is missing.
+    pub text: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
@@ -62,6 +65,8 @@ pub struct NewChats {
     pub harness: String,
     #[serde(default)]
     pub account: Account,
+    /// One from an earlier answer, for more chats that belong together with its own. Without it, a new one begins.
+    pub import: Option<ImportId>,
     /// Up to 200. Those that are here already or wait for their turn are left as they are.
     pub chats: Vec<PickedChat>,
 }
@@ -79,7 +84,7 @@ pub struct PickedChat {
     pub stay: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ChatState {
     /// For its turn, or for its machine to connect.
@@ -104,12 +109,19 @@ impl ChatState {
 /// A chat that the user picked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct ImportedChat {
+    /// Those that were picked together have the same. Missing for one that came with the earlier version of Huxflux.
+    pub import: Option<ImportId>,
+    /// The newest has the largest. For `before`.
+    pub position: u64,
     pub machine: MachineId,
     pub harness: String,
     pub account: Account,
     pub session: String,
     pub title: Option<String>,
     pub folder: String,
+    pub changed_at_ms: Option<i64>,
+    /// Whether the user wanted it to go on in its own folder. To try it again, send this and the rest as it is here.
+    pub stay: bool,
     pub state: ChatState,
     /// Why it failed.
     pub problem: Option<String>,
@@ -118,12 +130,40 @@ pub struct ImportedChat {
     pub asked_at_ms: i64,
 }
 
-/// One that waits, with what only the import needs.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct WaitingChat {
-    pub(crate) chat: ImportedChat,
-    pub(crate) stay: bool,
-    pub(crate) changed_at_ms: Option<i64>,
+/// Chats that the user picked together, and how far they are. Without those that were left out.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ChatImport {
+    pub id: ImportId,
+    /// Of the first one.
+    pub asked_at_ms: i64,
+    pub waiting: u32,
+    pub done: u32,
+    pub failed: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct WhichImported {
+    /// Only those that were picked together.
+    pub import: Option<ImportId>,
+    pub state: Option<ChatState>,
+    /// Only older ones: the smallest `position` that you have.
+    pub before: Option<u64>,
+    /// At most 500, which is also what you get without it.
+    pub limit: Option<u32>,
+}
+
+/// Needs the import, the chat or both.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct LeftOutChats {
+    /// All of this import.
+    pub import: Option<ImportId>,
+    /// Only those that wait, or only those that failed.
+    pub state: Option<ChatState>,
+    /// Only this one. It needs the `harness` too.
+    pub session: Option<String>,
+    pub harness: Option<String>,
 }
 
 pub(crate) fn check_picked(chats: &[PickedChat]) -> Result<()> {

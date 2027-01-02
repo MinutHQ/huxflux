@@ -101,6 +101,8 @@ ids! {
     MachineId = "mch";
     /// Another login of a harness on a machine.
     AccountId = "acc";
+    /// Chats that the user imported together.
+    ImportId = "imp";
     /// A machine that the hub made.
     SandboxId = "sbx";
     RepositoryId = "rep";

@@ -52,6 +52,7 @@ pub use runner_changes::{
 };
 pub use runner_chats::{
     ChatEntry, ChatList, ChatOnMachine, ChatPart, ChatRepository, LIST_CHATS, ListChats, READ_CHAT, ReadChat,
+    has_words,
 };
 pub use runner_chrome::{
     CHROME_CHANGED, CHROME_STATE, CONNECT_CHROME, ChromeCode, ChromeState, FORGET_CHROME, USE_SITE,

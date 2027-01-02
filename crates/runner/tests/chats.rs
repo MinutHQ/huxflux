@@ -47,7 +47,7 @@ async fn ask<T: DeserializeOwned>(
 }
 
 async fn list(machine: &Machine, harness: &str, after: Option<String>) -> Result<ChatList> {
-    let content = ListChats { harness: harness.into(), account: Account::First, after };
+    let content = ListChats { harness: harness.into(), account: Account::First, after, text: None };
     ask(machine, LIST_CHATS, &content).await
 }
 
@@ -127,4 +127,25 @@ async fn a_client_learns_why_there_are_none() {
     assert_eq!(list(&machine, "odd", None).await.unwrap_err().code(), "unknown_harness");
     with_chats(&mut machine, "signed-out", &[]).await;
     assert_eq!(list(&machine, "talker", None).await.unwrap_err().code(), "sign_in_required");
+}
+
+#[tokio::test]
+async fn a_search_goes_through_all_pages_at_once() {
+    let mut machine = Machine::start("", |_| {}).await;
+    let chats: Vec<_> = (0..9)
+        .map(|number| {
+            let title = if number % 4 == 0 { "Fix the Login" } else { "Plan" };
+            saved(&number.to_string(), "/gone/shop", title, &[])
+        })
+        .collect();
+    with_chats(&mut machine, "", &chats).await;
+    let search = async |text: &str| {
+        let (harness, text) = ("talker".into(), Some(text.into()));
+        let content = ListChats { harness, account: Account::First, after: None, text };
+        let found: ChatList = ask(&machine, LIST_CHATS, &content).await.unwrap();
+        assert_eq!(found.next, None);
+        found.chats.into_iter().map(|one| one.session).collect::<Vec<_>>()
+    };
+    assert_eq!(search("login SHOP").await, ["0", "4", "8"]);
+    assert_eq!(search("nothing").await, [""; 0]);
 }

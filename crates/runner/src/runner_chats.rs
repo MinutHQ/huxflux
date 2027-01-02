@@ -9,7 +9,9 @@ use std::{
 
 use huxflux_harness::{Archive, Said, SavedConversation};
 use huxflux_kernel::{Account, Error, Result};
-use huxflux_protocol::{ChatEntry, ChatList, ChatOnMachine, ChatPart, ChatRepository, ListChats, ReadChat};
+use huxflux_protocol::{
+    ChatEntry, ChatList, ChatOnMachine, ChatPart, ChatRepository, ListChats, ReadChat, has_words,
+};
 use serde_json::{Value, json};
 use tokio::{fs, sync::Semaphore};
 
@@ -19,6 +21,10 @@ use crate::runner_commands::{Tools, lock};
 const AT_ONCE: usize = 2;
 /// A user who works only here could have many pages without a chat.
 const MOST_PAGES: usize = 20;
+/// Of a search, for one answer.
+const ENOUGH: usize = 50;
+/// Then the user sees what was found until now.
+const LONGEST_SEARCH: Duration = Duration::from_secs(5);
 /// In bytes, for one answer. A single entry that is longer loses its content.
 const LARGEST: usize = 4 * 1024 * 1024;
 const KEPT: Duration = Duration::from_mins(2);
@@ -45,19 +51,32 @@ impl Chats {
         Self { tools, places: Semaphore::new(AT_ONCE), open: Mutex::default() }
     }
 
-    pub(crate) async fn list(&self, ListChats { harness, account, after }: ListChats) -> Result<ChatList> {
+    pub(crate) async fn list(
+        &self,
+        ListChats { harness, account, after, text }: ListChats,
+    ) -> Result<ChatList> {
         let _place = self.places.acquire().await.map_err(Error::internal)?;
         let mut archive = self.archive(&harness, account).await?;
         let (mut list, mut folders) = (ChatList { chats: Vec::new(), next: after }, HashMap::new());
-        for _ in 0..MOST_PAGES {
+        let (begun, mut pages) = (Instant::now(), 0);
+        loop {
             let page = archive.list(list.next.as_deref()).await?;
             list.next = page.next;
             for one in page.found {
+                let folder = one.folder.to_string_lossy();
+                if text.as_deref().is_some_and(|text| !has_words(text, one.title.as_deref(), &folder)) {
+                    continue;
+                }
                 if !self.is_own(&one.folder).await {
                     list.chats.push(self.described(one, &mut folders).await);
                 }
             }
-            if !list.chats.is_empty() || list.next.is_none() {
+            pages += 1;
+            let is_enough = match &text {
+                Some(_) => list.chats.len() >= ENOUGH || begun.elapsed() > LONGEST_SEARCH,
+                None => !list.chats.is_empty() || pages >= MOST_PAGES,
+            };
+            if is_enough || list.next.is_none() {
                 break;
             }
         }

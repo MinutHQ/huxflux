@@ -5,23 +5,24 @@ use std::time::Duration;
 use crate::support::{Earlier, World};
 use huxflux_agents::{agent, delete_agent};
 use huxflux_importer::{
-    ChatState, ChatsService, ImportedChat, NewChats, PickedChat, SavedChats, WhichChats, import_chats,
-    imported_chats, saved_chats,
+    ChatState, ChatsService, ImportedChat, NewChats, PickedChat, SavedChats, WhichChats, WhichImported,
+    chat_imports, import_chats, imported_chats, saved_chats,
 };
-use huxflux_kernel::{Account, AgentId, MachineId, Result, Supervisor};
+use huxflux_kernel::{Account, AgentId, ImportId, MachineId, Result, Supervisor};
 use huxflux_policy::{Caller, Subject};
 use huxflux_protocol::{
     ChatEntry, ChatList, ChatOnMachine, ChatPart, ChatRepository, LIST_CHATS, ListChats, READ_CHAT, ReadChat,
 };
 use huxflux_testkit::Runner;
 use huxflux_workspaces::{add_repository, repositories, workspace};
+use rusqlite::Connection;
 use serde_json::{Value, json};
 use tokio::{task::JoinHandle, time::timeout};
 use tokio_util::sync::CancellationToken;
 
 const AT: i64 = 1_700_000_000_000;
 
-fn picked(session: &str) -> PickedChat {
+pub(crate) fn picked(session: &str) -> PickedChat {
     PickedChat {
         session: session.into(),
         folder: "/home/me/app".into(),
@@ -31,8 +32,8 @@ fn picked(session: &str) -> PickedChat {
     }
 }
 
-fn from(machine: MachineId, chats: Vec<PickedChat>) -> NewChats {
-    NewChats { machine, harness: "claude".into(), account: Account::First, chats }
+pub(crate) fn from(machine: MachineId, chats: Vec<PickedChat>) -> NewChats {
+    NewChats { machine, harness: "claude".into(), account: Account::First, import: None, chats }
 }
 
 fn app() -> ChatRepository {
@@ -45,7 +46,11 @@ fn app() -> ChatRepository {
     }
 }
 
-fn user(text: &str) -> ChatEntry {
+pub(crate) fn all(connection: &Connection) -> Result<Vec<ImportedChat>> {
+    imported_chats(connection, &WhichImported::default())
+}
+
+pub(crate) fn user(text: &str) -> ChatEntry {
     ChatEntry::User { text: text.into() }
 }
 
@@ -53,11 +58,11 @@ fn says(text: &str) -> ChatEntry {
     ChatEntry::Agent { kind: "text".into(), content: json!({ "text": text }) }
 }
 
-fn whole(said: Vec<ChatEntry>) -> ChatPart {
+pub(crate) fn whole(said: Vec<ChatEntry>) -> ChatPart {
     ChatPart { said, has_folder: true, repository: Some(app()), more: false }
 }
 
-fn serve(world: &World) -> (CancellationToken, JoinHandle<()>) {
+pub(crate) fn serve(world: &World) -> (CancellationToken, JoinHandle<()>) {
     let service = ChatsService { store: world.hub.store.clone(), live: world.hub.live.clone() };
     let stop = CancellationToken::new();
     let stopped = stop.clone().cancelled_owned();
@@ -65,17 +70,17 @@ fn serve(world: &World) -> (CancellationToken, JoinHandle<()>) {
     (stop, tokio::spawn(async { running.await.unwrap() }))
 }
 
-async fn pick(world: &World, chats: Vec<PickedChat>) {
+pub(crate) async fn pick(world: &World, chats: Vec<PickedChat>) -> ImportId {
     let new = from(world.machine, chats);
-    world.hub.write(move |tx| import_chats(tx, Caller::User, new)).await.unwrap();
+    world.hub.write(move |tx| import_chats(tx, Caller::User, new)).await.unwrap()
 }
 
 /// Once none of them waits any more, the newest first.
-async fn finished(world: &World) -> Vec<ImportedChat> {
+pub(crate) async fn finished(world: &World) -> Vec<ImportedChat> {
     let mut events = world.hub.store.subscribe();
     let waiting = async {
         loop {
-            let chats = world.hub.read(imported_chats).await;
+            let chats = world.hub.read(all).await;
             if chats.iter().all(|chat| chat.state != ChatState::Waiting) {
                 return chats;
             }
@@ -85,7 +90,7 @@ async fn finished(world: &World) -> Vec<ImportedChat> {
     timeout(Duration::from_secs(10), waiting).await.unwrap()
 }
 
-async fn read_by(runner: &mut Runner, part: &ChatPart) -> ReadChat {
+pub(crate) async fn read_by(runner: &mut Runner, part: &ChatPart) -> ReadChat {
     let question = runner.answer(part).await;
     assert_eq!(question.kind, READ_CHAT);
     serde_json::from_value(question.data).unwrap()
@@ -104,7 +109,7 @@ async fn only_the_user_picks_and_only_real_ones() {
         let refused = world.hub.write(move |tx| import_chats(tx, caller, new)).await;
         assert_eq!(refused.unwrap_err().code(), code);
     }
-    assert_eq!(world.hub.read(imported_chats).await, []);
+    assert_eq!(world.hub.read(all).await, []);
 }
 
 #[tokio::test]
@@ -208,7 +213,7 @@ async fn it_waits_for_the_machine_and_goes_on_after_a_restart() {
     pick(&world, vec![picked("a")]).await;
     stop.cancel();
     ended.await.unwrap();
-    assert_eq!(world.hub.read(imported_chats).await[0].state, ChatState::Waiting);
+    assert_eq!(world.hub.read(all).await[0].state, ChatState::Waiting);
 
     let mut runner = world.hub.connect(world.machine).await;
     let (_stop, _ended) = serve(&world);
@@ -216,8 +221,60 @@ async fn it_waits_for_the_machine_and_goes_on_after_a_restart() {
     assert_eq!(finished(&world).await[0].state, ChatState::Done);
 }
 
-async fn list(world: &World, runner: &mut Runner, chats: Vec<ChatOnMachine>) -> Result<SavedChats> {
-    let which = WhichChats { harness: "claude".into(), account: Account::First, after: Some("x".into()) };
+#[tokio::test]
+async fn those_picked_together_are_counted_and_listed_in_pages() {
+    let world = World::new().await;
+    let first = pick(&world, vec![picked("a"), picked("b"), picked("c")]).await;
+    let second = pick(&world, vec![picked("d")]).await;
+    assert_ne!(first, second);
+    let more = NewChats { import: Some(first), ..from(world.machine, vec![picked("e")]) };
+    let same = world.hub.write(move |tx| import_chats(tx, Caller::User, more)).await.unwrap();
+    assert_eq!(same, first);
+
+    let imports = world.hub.read(chat_imports).await;
+    let mut counts: Vec<_> = imports.iter().map(|one| (one.id, one.waiting, one.done, one.failed)).collect();
+    counts.sort_by_key(|one| one.1);
+    assert_eq!(counts, [(second, 1, 0, 0), (first, 4, 0, 0)]);
+
+    let page = async |before| {
+        let which = WhichImported { import: Some(first), before, limit: Some(2), ..WhichImported::default() };
+        world.hub.read(move |connection| imported_chats(connection, &which)).await
+    };
+    let newest = page(None).await;
+    let older = page(newest.last().map(|chat| chat.position)).await;
+    let sessions =
+        |chats: &[ImportedChat]| -> Vec<_> { chats.iter().map(|one| one.session.clone()).collect() };
+    assert_eq!(
+        (sessions(&newest), sessions(&older)),
+        (vec!["e".into(), "c".into()], vec!["b".into(), "a".into()])
+    );
+}
+
+#[tokio::test]
+async fn one_that_failed_can_be_tried_again_from_what_is_known() {
+    let world = World::new().await;
+    let mut runner = world.hub.connect(world.machine).await;
+    let (_stop, _ended) = serve(&world);
+    pick(&world, vec![PickedChat { stay: true, ..picked("a") }]).await;
+    read_by(&mut runner, &whole(vec![])).await;
+    let failed = finished(&world).await.remove(0);
+    assert_eq!((failed.state, failed.changed_at_ms, failed.stay), (ChatState::Failed, Some(AT), true));
+
+    let ImportedChat { session, folder, title, changed_at_ms, stay, .. } = failed;
+    pick(&world, vec![PickedChat { session, folder, title, changed_at_ms, stay }]).await;
+    read_by(&mut runner, &whole(vec![user("Hi")])).await;
+    assert_eq!(finished(&world).await[0].state, ChatState::Done);
+}
+
+async fn list(
+    world: &World,
+    runner: &mut Runner,
+    text: Option<&str>,
+    chats: Vec<ChatOnMachine>,
+) -> Result<SavedChats> {
+    let text = text.map(Into::into);
+    let which =
+        WhichChats { harness: "claude".into(), account: Account::First, after: Some("x".into()), text };
     let answer = ChatList { chats, next: Some("y".into()) };
     let asking = saved_chats(&world.hub.store, &world.hub.live, world.machine, which);
     let (found, question) = tokio::join!(asking, runner.answer(&answer));
@@ -244,7 +301,7 @@ async fn the_list_tells_what_is_here_already() {
         let inside = ChatRepository { is_top: false, ..app() };
         vec![one("a", Some(app())), one("b", Some(inside)), one("c", None)]
     };
-    let found = list(&world, &mut runner, chats()).await.unwrap();
+    let found = list(&world, &mut runner, None, chats()).await.unwrap();
     assert_eq!(found.next.as_deref(), Some("y"));
     let shown = |found: &SavedChats| -> Vec<_> {
         found.chats.iter().map(|one| (one.repository_id, one.can_stay, one.agent)).collect()
@@ -255,7 +312,7 @@ async fn the_list_tells_what_is_here_already() {
     pick(&world, vec![PickedChat { stay: true, ..picked("a") }]).await;
     read_by(&mut runner, &whole(vec![user("Hi")])).await;
     let agent = finished(&world).await[0].agent;
-    let found = list(&world, &mut runner, chats()).await.unwrap();
+    let found = list(&world, &mut runner, None, chats()).await.unwrap();
     assert_eq!(shown(&found)[0], (Some(id), false, agent), "its folder is in use now");
     assert_eq!(world.hub.read(repositories).await.len(), 1);
 }
@@ -268,6 +325,24 @@ async fn one_from_the_earlier_version_is_known_too() {
     earlier.message("one", "user", "Hello", 1, Value::Null);
     world.import(&earlier).await;
     pick(&world, vec![picked("a")]).await;
-    let chats = world.hub.read(imported_chats).await;
+    let chats = world.hub.read(all).await;
     assert_eq!((chats.len(), chats[0].agent), (1, Some(world.agent("one").await.id)));
+}
+
+#[tokio::test]
+async fn a_machine_that_cannot_search_sends_all_and_the_hub_picks() {
+    let world = World::new().await;
+    let mut runner = world.hub.connect(world.machine).await;
+    let one = |title: &str, folder: &str| ChatOnMachine {
+        session: title.into(),
+        folder: folder.into(),
+        title: Some(title.into()),
+        changed_at_ms: None,
+        has_folder: true,
+        repository: None,
+    };
+    let chats = vec![one("Fix the login", "/home/me/app"), one("Login", "/home/me/web"), one("Plan", "/tmp")];
+    let found = list(&world, &mut runner, Some("LOGIN app"), chats).await.unwrap();
+    let titles: Vec<_> = found.chats.iter().map(|one| one.title.as_deref()).collect();
+    assert_eq!((titles, found.next.as_deref()), (vec![Some("Fix the login")], Some("y")));
 }

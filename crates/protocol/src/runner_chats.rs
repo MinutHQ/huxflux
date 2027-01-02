@@ -18,6 +18,15 @@ pub struct ListChats {
     pub account: Account,
     /// `next` of the list before.
     pub after: Option<String>,
+    /// Only those with all of these words. An older runner sends the others too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+/// Whether a chat has all of these words in its title or folder, in any order.
+pub fn has_words(text: &str, title: Option<&str>, folder: &str) -> bool {
+    let all = format!("{}\n{folder}", title.unwrap_or_default()).to_lowercase();
+    text.to_lowercase().split_whitespace().all(|word| all.contains(word))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -219,11 +219,20 @@ pub(crate) fn routes(
 #[derive(Debug, Serialize, ToSchema)]
 struct Health {
     version: String,
+    /// What came after the first version, so a client can hide what this hub can't do. A hub without the field has none.
+    features: Vec<Feature>,
 }
 
-/// Check that the hub answers.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum Feature {
+    /// `/v1/import/chats` and the chats of a machine.
+    ImportChats,
+}
+
+/// Check that the hub answers, and learn what it can do.
 #[utoipa::path(get, path = "/v1/health", tag = "hub", security(()),
     responses((status = 200, body = Health)))]
 async fn health() -> Json<Health> {
-    Json(Health { version: running_text().into() })
+    Json(Health { version: running_text().into(), features: vec![Feature::ImportChats] })
 }

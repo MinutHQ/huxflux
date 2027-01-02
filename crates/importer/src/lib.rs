@@ -4,6 +4,7 @@
 mod importer_events;
 mod commands {
     pub(crate) mod import_chats;
+    pub(crate) mod leave_out_chats;
     pub(crate) mod start_import;
 }
 mod importer_chats_http;
@@ -27,11 +28,14 @@ mod importer_store;
 mod importer_talk;
 mod importer_tasks;
 
-pub use commands::{import_chats::import_chats, start_import::start_import};
-pub use importer_chats_model::{
-    ChatState, ImportedChat, NewChats, PickedChat, SavedChat, SavedChats, WhichChats,
+pub use commands::{
+    import_chats::import_chats, leave_out_chats::leave_out_chats, start_import::start_import,
 };
-pub use importer_chats_queries::{imported_chats, saved_chats};
+pub use importer_chats_model::{
+    ChatImport, ChatState, ImportedChat, LeftOutChats, NewChats, PickedChat, SavedChat, SavedChats,
+    WhichChats, WhichImported,
+};
+pub use importer_chats_queries::{chat_imports, imported_chats, saved_chats};
 pub use importer_chats_service::ChatsService;
 pub use importer_events::ImportEvent;
 pub use importer_http::{Copies, routes};
@@ -51,5 +55,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "importer",
         version: 2,
         sql: include_str!("../migrations/0002_chats.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "importer",
+        version: 3,
+        sql: include_str!("../migrations/0003_together.sql"),
     },
 ];

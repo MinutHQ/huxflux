@@ -19,11 +19,12 @@ The earlier version is `apps/server`: a Node program with its data in `~/huxflux
 | `ImporterService` | Does the work in the background |
 | `Copies`, `Ports` | Where the database is copied to, and where the earlier version could answer |
 | `saved_chats` | The chats that a coding agent has on a machine |
-| `import_chats`, `imported_chats` | Imports the ones that the user picked, and how far that is |
+| `import_chats`, `imported_chats`, `chat_imports` | Imports the ones that the user picked, and how far that is |
+| `leave_out_chats` | Cancels those that wait, and dismisses those that failed |
 | `ChatsService` | Does that in the background |
-| `routes` | `GET /v1/import/preview`, `GET` and `POST /v1/import`, `GET /v1/machines/{id}/chats`, and `GET` and `POST /v1/import/chats` |
+| `routes` | `GET /v1/import/preview`, `GET` and `POST /v1/import`, `GET /v1/machines/{id}/chats`, `GET`, `POST` and `DELETE /v1/import/chats`, and `GET /v1/import/chats/imports` |
 
-**Events:** `import.changed`, about `import`, when one starts and ends, and at each percent. `import.chat_changed`, about `import`, when the user picks a chat, and when it is here or failed.
+**Events:** `import.changed`, about `import`, when one starts and ends, and at each percent. `import.chat_changed`, about `import`, when the user picks a chat, and when it is here or failed. `import.chat_left_out`, about `import`, when the user takes one back.
 
 ## Chats from a coding agent
 

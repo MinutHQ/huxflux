@@ -17,7 +17,7 @@ use huxflux_workspaces::{
 };
 
 use crate::{
-    importer_chats_model::{ChatState, ImportedChat, WaitingChat},
+    importer_chats_model::{ChatState, ImportedChat},
     importer_chats_store,
     importer_model::Kind,
     importer_plan::{EarlierRepository, PlannedAgent, PlannedRepository, line_prefix},
@@ -97,18 +97,22 @@ pub(crate) fn conversation(
     if let Some(EarlierSession { session, .. }) = session {
         // The harness has this chat too, and lists it with its others.
         let chat = ImportedChat {
+            import: None,
+            position: 0,
             machine,
             harness,
             account: Account::First,
             session,
             title: Some(title),
             folder,
+            changed_at_ms: None,
+            stay: false,
             state: ChatState::Done,
             problem: None,
             agent: Some(id),
             asked_at_ms: tx.now().as_millisecond(),
         };
-        importer_chats_store::save(tx.connection(), &WaitingChat { chat, stay: false, changed_at_ms: None })?;
+        importer_chats_store::save(tx.connection(), &chat)?;
     }
     if let Some(address) = agent.pull.and_then(|pull| hosts.find(&pull).ok()) {
         link_pull(tx, BY, id, address)?;

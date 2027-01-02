@@ -99,37 +99,50 @@ private struct HeadingMenu: View {
 private struct LinkButton: View {
     let session: EditorSession
     @State private var isOpen = false
-    @State private var address = ""
 
     var body: some View {
-        Toggle("Link", systemImage: "link", isOn: Binding(get: { session.link != nil }, set: { _ in open() }))
-            .help("Link")
+        // A toggle of a toolbar shows no popover.
+        Button("Link", systemImage: "link") { isOpen = true }
+            .foregroundStyle(session.link == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
+            .help(session.link.map { "Link to \($0)" } ?? "Link")
             .popover(isPresented: $isOpen, arrowEdge: .bottom) {
-                HStack {
-                    TextField("Address", text: $address, prompt: Text("https://"))
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 260)
-                        .onSubmit(finish)
-                    Button(isRemoving ? "Remove" : "Set", action: finish).keyboardShortcut(.defaultAction)
+                LinkForm(current: session.link) { address in
+                    isOpen = false
+                    session.perform(.link(address))
+                    session.perform(.focus)
                 }
-                .padding(12)
             }
+    }
+}
+
+private struct LinkForm: View {
+    let current: String?
+    let finish: (String) -> Void
+    @State private var address: String
+    @FocusState private var isTyping: Bool
+
+    init(current: String?, finish: @escaping (String) -> Void) {
+        self.current = current
+        self.finish = finish
+        _address = State(initialValue: current ?? "")
+    }
+
+    var body: some View {
+        HStack {
+            TextField("Address", text: $address, prompt: Text("https://"))
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 260)
+                .focused($isTyping)
+            // Return presses it too.
+            Button(typed.isEmpty && current != nil ? "Remove" : "Set") { finish(typed) }
+                .keyboardShortcut(.defaultAction)
+                .disabled(typed.isEmpty && current == nil)
+        }
+        .padding(12)
+        .onAppear { isTyping = true }
     }
 
     private var typed: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var isRemoving: Bool { typed.isEmpty && session.link != nil }
-
-    private func open() {
-        address = session.link ?? ""
-        isOpen = true
-    }
-
-    private func finish() {
-        guard isOpen else { return }
-        isOpen = false
-        session.perform(.link(typed))
-        session.perform(.focus)
-    }
 }
 
 private struct PictureButton: View {

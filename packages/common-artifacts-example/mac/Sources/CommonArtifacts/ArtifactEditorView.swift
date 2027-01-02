@@ -25,7 +25,7 @@ struct ArtifactEditorView: View {
             if let session {
                 EditorToolbar(session: session, isPage: artifact.isPage)
                 if !session.state.people.isEmpty {
-                    ToolbarItem(placement: .primaryAction) { VisitorsView(visitors: session.state.people) }
+                    ToolbarItem(placement: .primaryAction) { PeopleView(people: session.state.people) }
                 }
                 ToolbarItem(placement: .primaryAction) { agentButton(session) }
                 ToolbarItem(placement: .primaryAction) {
@@ -106,20 +106,20 @@ private struct NoticeBar: View {
 }
 
 /// Who else has this open.
-private struct VisitorsView: View {
-    let visitors: [EditorState.Visitor]
+private struct PeopleView: View {
+    let people: [EditorState.Person]
 
     var body: some View {
         HStack(spacing: -5) {
-            ForEach(visitors) { visitor in
-                Text(visitor.name.prefix(1))
+            ForEach(people) { person in
+                Text(person.name.prefix(1))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 22, height: 22)
-                    .background(Color(css: visitor.color) ?? .gray, in: .circle)
+                    .background(Color(css: person.color) ?? .gray, in: .circle)
                     .overlay(Circle().strokeBorder(.background, lineWidth: 1.5))
-                    .help("\(visitor.name), \(visitor.device)")
-                    .accessibilityLabel("\(visitor.name), \(visitor.device)")
+                    .help("\(person.name), \(person.device)")
+                    .accessibilityLabel("\(person.name), \(person.device)")
             }
         }
         .padding(.trailing, 6)

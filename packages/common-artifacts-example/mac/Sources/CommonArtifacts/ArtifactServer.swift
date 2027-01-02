@@ -29,7 +29,18 @@ struct ServerProblem: LocalizedError {
 
 /// The API of the example server, as one person.
 struct ArtifactServer {
-    static let address = URL(string: ProcessInfo.processInfo.environment["COMMON_ARTIFACTS_SERVER"] ?? "http://127.0.0.1:4800")!
+    static let address: URL = {
+        let given = ProcessInfo.processInfo.environment["COMMON_ARTIFACTS_SERVER"] ?? "http://127.0.0.1:4800"
+        guard let address = parseAddress(given) else {
+            fatalError("COMMON_ARTIFACTS_SERVER has to be a whole address, such as http://127.0.0.1:4800. It is \"\(given)\".")
+        }
+        return address
+    }()
+
+    static func parseAddress(_ text: String) -> URL? {
+        guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil else { return nil }
+        return url
+    }
 
     let person: String
 

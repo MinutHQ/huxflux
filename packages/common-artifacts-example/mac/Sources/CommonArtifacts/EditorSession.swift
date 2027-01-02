@@ -13,6 +13,7 @@ final class EditorSession: NSObject {
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let address: URL
     @ObservationIgnored private var nextTry: Task<Void, Never>?
+    @ObservationIgnored private var isEnded = false
 
     init(address: URL) {
         self.address = address
@@ -47,6 +48,7 @@ final class EditorSession: NSObject {
 
     /// Takes leave of the server. The web view lives until the page has done so.
     func end() {
+        isEnded = true
         nextTry?.cancel()
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "editor")
         webView.evaluateJavaScript("artifactEditor.end()") { [webView] _, _ in webView.stopLoading() }
@@ -75,7 +77,7 @@ final class EditorSession: NSObject {
     }
 
     private func follow(_ link: String) {
-        guard let url = URL(string: link), ["http", "https", "mailto"].contains(url.scheme?.lowercased()) else { return }
+        guard let url = URL(string: link), ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased()) else { return }
         NSWorkspace.shared.open(url)
     }
 
@@ -83,8 +85,15 @@ final class EditorSession: NSObject {
         webView.load(URLRequest(url: address))
     }
 
-    private func openLater() {
+    /// Nothing of the page before holds for the next one.
+    private func forgetPage() {
         isReady = false
+        state = EditorState()
+        selection = nil
+    }
+
+    private func openLater() {
+        guard !isEnded else { return }
         nextTry?.cancel()
         nextTry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
@@ -103,8 +112,15 @@ final class EditorSession: NSObject {
 extension EditorSession: WKNavigationDelegate {
     /// Only the editor itself is shown here. It reports links instead of following them.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        guard action.targetFrame?.isMainFrame ?? true else { return .allow }
+        guard action.targetFrame?.isMainFrame ?? true else {
+            // The page that is edited is in a frame without an address.
+            return action.request.url?.scheme == "about" ? .allow : .cancel
+        }
         return action.request.url == address ? .allow : .cancel
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        forgetPage()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -112,7 +128,7 @@ extension EditorSession: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        state.connected = false
+        forgetPage()
         openLater()
     }
 }
@@ -124,6 +140,8 @@ private final class ReportReceiver: NSObject, WKScriptMessageHandler {
     init(session: EditorSession) { self.session = session }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        // Only the editor speaks for itself, not the page that is edited.
+        guard message.frameInfo.isMainFrame, JSONSerialization.isValidJSONObject(message.body) else { return }
         session?.hear(message.body)
     }
 }

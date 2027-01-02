@@ -8097,7 +8097,7 @@
         "tags": [
           "workspaces"
         ],
-        "summary": "Add a repository. One that was removed comes back, known by its address or folder, with its settings and the chats\nthat were archived with it. Fails with `folder_missing` or `folder_closed` if the folder isn't there or can't be read.\nIf the machine can't say it now, the repository is added, and `folder_unchecked` says why.",
+        "summary": "Add a repository. One that was removed comes back with its settings and the chats that were archived with it, known\nby its address or folder. Fails with `folder_missing` or `folder_closed` if the folder can't be used.",
         "operationId": "add",
         "requestBody": {
           "content": {
@@ -8340,7 +8340,7 @@
         "tags": [
           "workbench"
         ],
-        "summary": "List the lines of a repository where work can start, such as its branches. They come from the machine's copy, which\ncan be older than the repository. Without a copy, the machine asks where the repository is, and it fails with\n`repository_unreachable` if that doesn't work.",
+        "summary": "List the lines of a repository where work can start, such as its branches. They come from the machine's copy, which\ncan be old. Without one, the repository itself is asked, which can fail with `repository_unreachable`.",
         "operationId": "lines",
         "parameters": [
           {
@@ -11563,7 +11563,7 @@
               "string",
               "null"
             ],
-            "description": "Why nobody knows whether the folder exists, for the user. Missing if it does, or if there is none."
+            "description": "Why the machine can't say now whether the folder exists, as a warning for the user. The repository is added\nanyway. Missing if the folder exists, or if there is none."
           },
           "id": {
             "$ref": "#/components/schemas/RepositoryId"
@@ -12838,7 +12838,7 @@
         "properties": {
           "archive_merged": {
             "type": "boolean",
-            "description": "Archive a chat when its pull request is merged, whoever did that, and no other one of it is open. It finishes\nits turn first. It stays if it is pinned, has more messages to answer, or belongs to a project or an outside\nagent.",
+            "description": "Archive a chat after its turn once its pull request is merged and no other one is open. It stays if it is\npinned, has more messages to answer, or belongs to a project or an outside agent.",
             "default": false
           },
           "stop_programs": {
@@ -28870,7 +28870,7 @@
             "properties": {
               "archive_merged": {
                 "type": "boolean",
-                "description": "Archive a chat when its pull request is merged, whoever did that, and no other one of it is open. It finishes\nits turn first. It stays if it is pinned, has more messages to answer, or belongs to a project or an outside\nagent.",
+                "description": "Archive a chat after its turn once its pull request is merged and no other one is open. It stays if it is\npinned, has more messages to answer, or belongs to a project or an outside agent.",
                 "default": false
               },
               "stop_programs": {

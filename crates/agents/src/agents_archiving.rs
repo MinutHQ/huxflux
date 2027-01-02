@@ -9,9 +9,8 @@ use crate::agents_archiving_store::saved_archiving;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
 pub struct Archiving {
-    /// Archive a chat when its pull request is merged, whoever did that, and no other one of it is open. It finishes
-    /// its turn first. It stays if it is pinned, has more messages to answer, or belongs to a project or an outside
-    /// agent.
+    /// Archive a chat after its turn once its pull request is merged and no other one is open. It stays if it is
+    /// pinned, has more messages to answer, or belongs to a project or an outside agent.
     pub archive_merged: bool,
     /// When a chat is archived, stop what its agent, its scripts and its closed terminals left running. Open terminals
     /// stay.

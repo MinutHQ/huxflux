@@ -36,8 +36,7 @@ struct Wanted {
 }
 
 /// List the lines of a repository where work can start, such as its branches. They come from the machine's copy, which
-/// can be older than the repository. Without a copy, the machine asks where the repository is, and it fails with
-/// `repository_unreachable` if that doesn't work.
+/// can be old. Without one, the repository itself is asked, which can fail with `repository_unreachable`.
 #[utoipa::path(get, path = "/v1/repositories/{id}/lines", tag = "workbench",
     params(("id" = RepositoryId, Path), Wanted), responses((status = 200, body = LineList)))]
 async fn lines(

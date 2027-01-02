@@ -33,13 +33,13 @@ struct FolderOnMachine {
 #[derive(Debug, Serialize, ToSchema)]
 struct AddedRepository {
     id: RepositoryId,
-    /// Why nobody knows whether the folder exists, for the user. Missing if it does, or if there is none.
+    /// Why the machine can't say now whether the folder exists, as a warning for the user. The repository is added
+    /// anyway. Missing if the folder exists, or if there is none.
     folder_unchecked: Option<String>,
 }
 
-/// Add a repository. One that was removed comes back, known by its address or folder, with its settings and the chats
-/// that were archived with it. Fails with `folder_missing` or `folder_closed` if the folder isn't there or can't be read.
-/// If the machine can't say it now, the repository is added, and `folder_unchecked` says why.
+/// Add a repository. One that was removed comes back with its settings and the chats that were archived with it, known
+/// by its address or folder. Fails with `folder_missing` or `folder_closed` if the folder can't be used.
 #[utoipa::path(post, path = "/v1/repositories", tag = "workspaces", request_body = NewRepository,
     responses((status = 200, body = AddedRepository)))]
 async fn add(

@@ -64,7 +64,7 @@ export function ArtifactScreen({ artifact, me, isDark, onBack, onChanged }: Prop
         <h2>{artifact.title}</h2>
         <Status {...state} />
         <People people={state.people} />
-        <button className="agent" onMouseDown={(event) => event.preventDefault()} onClick={() => void letAgent()} disabled={isWorking} title="A pretend agent changes the version of now, while you go on writing">
+        <button className="agent" onMouseDown={(event) => event.preventDefault()} onClick={() => void letAgent()} disabled={isWorking} title="A pretend agent changes one thing after the other, while you go on writing">
           <IconSparkles size={16} stroke={1.6} className={isWorking ? "busy" : ""} />
           <span>{isWorking ? "Agent works. Keep writing." : "Let the agent edit"}</span>
         </button>

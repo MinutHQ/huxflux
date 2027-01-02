@@ -38,6 +38,7 @@ class Caret extends WidgetType {
   constructor(
     private name: string,
     private color: string,
+    private isAgent: boolean,
   ) {
     super()
   }
@@ -52,7 +53,8 @@ class Caret extends WidgetType {
     caret.style.setProperty("--person", this.color)
     caret.setAttribute("aria-hidden", "true")
     const label = caret.appendChild(document.createElement("span"))
-    label.className = "editor-caret-name"
+    // An agent has just written what is above its cursor, and others want to read it.
+    label.className = this.isAgent ? "editor-caret-name is-below" : "editor-caret-name"
     label.textContent = this.name
     return caret
   }
@@ -85,7 +87,7 @@ export function showPeople(view: EditorView, session: Session, places: Places, p
       const attributes = { style: `background-color: color-mix(in srgb, ${color} 25%, transparent)` }
       marks.push(Decoration.mark({ attributes }).range(Math.min(anchor, head), Math.max(anchor, head)))
     }
-    marks.push(Decoration.widget({ widget: new Caret(labelOf(person), color), side: 1 }).range(head))
+    marks.push(Decoration.widget({ widget: new Caret(labelOf(person), color, person.by.agent !== undefined), side: 1 }).range(head))
   }
   view.dispatch({ effects: setCursors.of(Decoration.set(marks, true)) })
 }

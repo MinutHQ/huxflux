@@ -6,7 +6,7 @@ use loro::{ExportMode, LoroDoc, LoroText, VersionVector};
 use crate::{
     checking::{check, counted},
     difference::{edits, merged as merged_text},
-    page_document, page_merge,
+    page_document, page_merge, place,
 };
 
 /// The most that can be changed together, in bytes. What is larger can still be changed as a file.
@@ -189,6 +189,15 @@ impl Document {
             Ok(doc.export(ExportMode::updates(&version))?)
         })
         .map_err(|_| unknown())
+    }
+
+    /// Where the newest change since this version is, as editors say it about their own cursor. It shows people where
+    /// an agent works that has no editor. `None` if nothing is left there.
+    pub fn place_since(&self, version: &[u8]) -> Result<Option<String>> {
+        self.guarded(|doc| {
+            let version = VersionVector::decode(version)?;
+            place::changed(doc, self.kind, &doc.try_vv_to_frontiers(&version)?)
+        })
     }
 
     /// What it includes, in Loro's format.

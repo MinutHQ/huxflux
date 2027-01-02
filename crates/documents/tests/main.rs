@@ -7,4 +7,5 @@ mod html;
 mod html_merge;
 mod markdown;
 mod pages;
+mod place;
 mod support;

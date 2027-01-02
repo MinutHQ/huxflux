@@ -26,6 +26,10 @@ export class SharedDocument {
      */
     static open(kind: string, saved: Uint8Array | number[], changes: Uint8Array[], own: string): SharedDocument;
     /**
+     * Where the newest change since this version is, as a cursor for the other editors.
+     */
+    placeSince(version: Uint8Array | number[]): string | undefined;
+    /**
      * Takes what an editor sent. Returns what everybody else has to get, which is empty if it was known already.
      */
     receive(json: string, editor: string): Uint8Array;
@@ -61,6 +65,7 @@ export interface InitOutput {
     readonly shareddocument_isHarmed: (a: number) => number;
     readonly shareddocument_merge: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly shareddocument_open: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly shareddocument_placeSince: (a: number, b: number, c: number) => [number, number, number, number];
     readonly shareddocument_receive: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly shareddocument_since: (a: number, b: number, c: number) => [number, number, number, number];
     readonly shareddocument_size: (a: number) => number;

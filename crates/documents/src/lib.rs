@@ -11,6 +11,7 @@ mod page_nodes;
 mod page_parts;
 mod page_source;
 mod page_tag;
+mod place;
 
 pub use checking::MOST_AT_ONCE;
 pub use document::{Document, Kind, LARGEST, Peer, Received, merged};

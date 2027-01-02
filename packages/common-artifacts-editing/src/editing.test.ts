@@ -219,3 +219,86 @@ describe("over HTTP", () => {
     expect((await ask(editing, "nothing", "")).status).toBe(404)
   })
 })
+
+describe("an agent that works step by step", () => {
+  const TRIP = "# Trip\n\nFriday\n"
+
+  it("is seen where it works, and makes one version of all steps", async () => {
+    const { artifacts, editing, id, content } = await home({ "trip.md": TRIP })
+    const ada = await writer(editing, id, ADA)
+    const work = await editing.work(AGENT, id, "for Ada")
+    expect(ada.news).toMatchObject([{ type: "people", people: [{ by: { agent: { name: "Helper" } }, device: "for Ada", cursor: null }] }])
+    await work.replace("# Trip", "# Autumn trip")
+    expect(ada.text).toBe("# Autumn trip\n\nFriday\n")
+    expect(ada.news.at(-2)).toMatchObject({ type: "changed", agent: "Helper", editor: expect.any(String) })
+    const cursor = ada.news.at(-1)
+    expect(cursor).toMatchObject({ type: "cursor", cursor: expect.stringMatching(/^(.+)\.\1$/) })
+    await ada.type("Friday", " at four")
+    await work.replace("Friday at four", "Friday at five")
+    await work.write(`${work.read()}\n- Tent\n`)
+    const saved = await work.done()
+    expect(await content()).toBe("# Autumn trip\n\nFriday at five\n\n- Tent\n")
+    expect(ada.text).toBe(await content())
+    expect(saved?.artifact.updatedBy).toMatchObject({ agent: { name: "Helper" }, person: { name: "Ada" } })
+    expect((await artifacts.listVersions(ADA, id)).items).toHaveLength(2)
+    expect(ada.news.at(-1)).toEqual({ type: "people", people: [] })
+    await expect(work.replace("Tent", "Boat")).rejects.toMatchObject({ code: "not_open" })
+  })
+
+  it("keeps what people wrote since it read the file", async () => {
+    const { artifacts, editing, id, content } = await home({ "trip.md": TRIP })
+    const ada = await writer(editing, id, ADA)
+    await ada.type("Friday", " at four")
+    const work = await editing.work(AGENT, id)
+    expect((await artifacts.listVersions(ADA, id)).items, "what people wrote before has its own").toHaveLength(2)
+    await ada.type("four", ", sharp")
+    await work.write(work.known.replace("# Trip", "# Lake"))
+    expect(ada.text).toBe("# Lake\n\nFriday at four, sharp\n")
+    await work.replace("# Lake", "# The lake")
+    expect(work.known).toBe("# The lake\n\nFriday at four\n")
+    await work.done()
+    expect(await content()).toBe("# The lake\n\nFriday at four, sharp\n")
+  })
+
+  it("hears why a step didn't work, and nothing changes", async () => {
+    const { editing, id } = await home({ "trip.md": "a\na\n" })
+    const ada = await writer(editing, id, ADA)
+    const work = await editing.work(AGENT, id)
+    await expect(work.replace("b", "c")).rejects.toMatchObject({ code: "not_there" })
+    await expect(work.replace("", "c")).rejects.toMatchObject({ code: "not_there" })
+    await expect(work.replace("a", "c")).rejects.toMatchObject({ code: "not_clear" })
+    await work.replace("a\na", "$& $1")
+    expect(ada.text).toBe("$& $1\n")
+    expect(await (await editing.work(AGENT, id)).done(), "nothing is new").toBeNull()
+  })
+
+  it("has no version in the middle, and what it did stays if it gives up", async () => {
+    const { artifacts, editing, id, content } = await home({ "trip.md": TRIP }, { pauseMs: 0, goneMs: 0 })
+    const work = await editing.work(AGENT, id)
+    await work.replace("Trip", "Lake")
+    await new Promise((done) => setTimeout(done, 1500))
+    expect((await artifacts.listVersions(ADA, id)).items).toHaveLength(1)
+    work.leave()
+    await expect.poll(content, { timeout: 4000 }).toBe("# Lake\n\nFriday\n")
+  })
+
+  it("is gone after it did nothing for a long time", async () => {
+    const { editing, id } = await home({ "trip.md": TRIP }, { idleMs: 0 })
+    const ada = await writer(editing, id, ADA)
+    const work = await editing.work(AGENT, id)
+    await expect.poll(() => ada.news.at(-1), { timeout: 4000 }).toEqual({ type: "people", people: [] })
+    await expect(work.write("# Lake")).rejects.toMatchObject({ code: "not_open" })
+  })
+
+  it("ends when the agent may not change the artifact any more", async () => {
+    const { host, editing, id } = await home({ "trip.md": TRIP })
+    const grace: Caller = { ...GRACE, actingAs: "agent", agent: { name: "Other" } }
+    host.store.share(id, "grace", ["read"], ["read"])
+    await expect(editing.work(grace, id)).rejects.toMatchObject({ code: "not_allowed" })
+    host.store.share(id, "grace", ["read", "write"], ["read", "write"])
+    const work = await editing.work(grace, id)
+    host.store.share(id, "grace", ["read"], ["read"])
+    await editing.checkAccess(id)
+    await expect(work.replace("Trip", "Lake")).rejects.toMatchObject({ code: "not_allowed" })
+  })
+})

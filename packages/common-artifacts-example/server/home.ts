@@ -2,7 +2,7 @@ import { createEditing } from "@common-artifacts/editing"
 import { createArtifacts, type Action, type Author, type Caller } from "@common-artifacts/sdk/server"
 import { memoryHost } from "@common-artifacts/sdk/testing"
 
-import { changed } from "./agent.ts"
+import { workOn } from "./agent.ts"
 import { AT_FIRST, type Sample } from "./samples.ts"
 
 export const PEOPLE = [
@@ -61,17 +61,20 @@ export class Home {
       const next = files.map((file) => (file === entry ? { path: file.path, type: file.type, content } : file))
       return this.editing.publish(by, { ...fields, artifact: id, basedOn, files: next })
     }
-    return { manifest, source, publish }
+    return { source, publish }
   }
 
-  /** What an agent does: it reads the version of now, works for a while, and publishes. People go on meanwhile. */
-  async askAgent(person: Caller, id: string, workMs: number): Promise<void> {
-    await this.editing.save(id)
+  /** Lets the agent work in front of everybody. People go on meanwhile, and all its steps become one version. */
+  async askAgent(person: Caller, id: string, stepMs: number): Promise<void> {
     const caller: Caller = { actingAs: "agent", agent: AGENT, person: person.person }
-    const { current } = await this.artifacts.get(caller, id)
-    const { manifest, source, publish } = await this.#read(caller, id, current)
-    await new Promise((resolve) => setTimeout(resolve, workMs))
-    await publish(caller, changed(source, manifest.kind), current)
+    const { kind } = await this.artifacts.get(caller, id)
+    const work = await this.editing.work(caller, id, `for ${person.person.name}`)
+    try {
+      await workOn(work, kind, () => new Promise((resolve) => setTimeout(resolve, stepMs)))
+      await work.done()
+    } finally {
+      work.leave()
+    }
   }
 
   /** As a new version, so nothing is lost. */

@@ -56,8 +56,8 @@ export function binding(session: Session, places: Places): Extension {
   return [clean, pass]
 }
 
-/** What others did, or what was taken back, goes into the editor. */
-export function show(view: EditorView, session: Session, places: Places, event: LoroEventBatch): void {
+/** What others did, or what was taken back, goes into the editor. Returns where there are new words. */
+export function show(view: EditorView, session: Session, places: Places, event: LoroEventBatch): Array<[number, number]> {
   const changes: Array<{ from: number; to: number; insert: Text }> = []
   let hasReturns = places.hasReturns
   for (const { diff } of event.events) {
@@ -73,24 +73,26 @@ export function show(view: EditorView, session: Session, places: Places, event: 
     }
   }
   if (hasReturns) places.look()
-  const last = event.by === "local" ? endOf(changes) : null
+  const added = addedBy(changes)
+  const last = event.by === "local" ? (added.at(-1)?.[1] ?? null) : null
   view.dispatch({
     changes,
     annotations: fromSession.of(true),
     ...(last === null ? {} : { selection: { anchor: last }, scrollIntoView: true }),
   })
-  if (!isSame(view, session, places)) showAgain(view, places)
+  if (isSame(view, session, places)) return added.filter(([from, to]) => to > from)
+  showAgain(view, places)
+  return []
 }
 
-/** Where the last change ends, in the new text. */
-function endOf(changes: Array<{ from: number; to: number; insert: Text }>): number | null {
+/** From where to where each change is in the new text. */
+function addedBy(changes: Array<{ from: number; to: number; insert: Text }>): Array<[number, number]> {
   let moved = 0
-  let end: number | null = null
-  for (const { from, to, insert } of changes) {
-    end = from + moved + insert.length
+  return changes.map(({ from, to, insert }) => {
+    const start = from + moved
     moved += insert.length - (to - from)
-  }
-  return end
+    return [start, start + insert.length]
+  })
 }
 
 /** With `\r\n`, others can have taken away only one half of it. */

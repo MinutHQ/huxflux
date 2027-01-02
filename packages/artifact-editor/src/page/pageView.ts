@@ -1,5 +1,6 @@
 import type { Delta, LoroEventBatch, TreeID } from "loro-crdt"
 
+import { arrive, arriveWhole } from "../arriving"
 import type { Action, PageSelection, Person } from "../messages"
 import type { Session } from "../session"
 import { act } from "./actions"
@@ -225,7 +226,7 @@ export class PageView {
   }
 
   /** What others did, or what was taken back. */
-  changed(event: LoroEventBatch): void {
+  changed(event: LoroEventBatch, agent: string | null): void {
     const { screen } = this
     if (!screen) return
     const { current, caret, picked } = this
@@ -249,9 +250,13 @@ export class PageView {
       }
     }
     if (isAround) this.furnish()
-    for (const parent of parents) screen.arrange(parent)
+    const made = Array.from(parents, (parent) => screen.arrange(parent)).flat()
     for (const id of changed) screen.change(id)
     for (const [id, delta] of words) this.follow(id, delta)
+    if (agent) {
+      made.forEach(arriveWhole)
+      arrive(Array.from(words, ([id, delta]) => this.added(id, delta)).flat(), agent)
+    }
     const isOwn = event.by === "local"
     const last = Array.from(words).at(-1)
     if (isOwn && last && screen.get(last[0])?.leaf) this.pick(last[0], endOf(last[1]))
@@ -262,6 +267,18 @@ export class PageView {
       else if (picked) this.picked = picked
     } else this.picked = null
     this.draw()
+  }
+
+  /** Where the new words of a block are on the screen. */
+  private added(id: TreeID, delta: Delta<string>[]): Range[] {
+    const leaf = this.screen?.get(id)?.leaf
+    if (!leaf || leaf.isHeld) return []
+    let at = 0
+    return delta.flatMap(({ retain, insert }) => {
+      const from = at
+      at += retain ?? insert?.length ?? 0
+      return insert === undefined ? [] : [leaf.range({ anchor: from, head: at })]
+    })
   }
 
   private follow(id: TreeID, delta: Delta<string>[]): void {

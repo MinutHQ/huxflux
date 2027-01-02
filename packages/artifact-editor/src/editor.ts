@@ -9,7 +9,8 @@ import { Session } from "./session"
 
 interface View {
   act(action: Action): void
-  changed(event: LoroEventBatch): void
+  /** `agent` is its colour, if an agent did it. */
+  changed(event: LoroEventBatch, agent: string | null): void
   showPeople(people: Person[]): void
   lock(isLocked: boolean): void
   measure(): void
@@ -39,7 +40,7 @@ export class ArtifactEditor {
     this.session = new Session({
       report: (one) => this.pass(one),
       begin: (session) => this.begin(session),
-      changed: (event) => this.view?.changed(event),
+      changed: (event, agent) => this.view?.changed(event, agent),
       peopleChanged: (people) => {
         this.view?.showPeople(people)
         this.tell()

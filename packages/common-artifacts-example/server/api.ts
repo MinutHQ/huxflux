@@ -4,7 +4,8 @@ import { ArtifactError, type Caller } from "@common-artifacts/sdk/server"
 import { PEOPLE, type Home } from "./home.ts"
 import { NEW } from "./samples.ts"
 
-const AGENT_MS = 4000
+/** Between two steps of the agent. */
+const STEP_MS = 1400
 const STATUS: Record<string, number> = { invalid: 400, not_signed_in: 401, not_allowed: 403, not_found: 404, gone: 410, conflict: 409 }
 
 const nothing = () => new Response(null, { status: 204 })
@@ -45,7 +46,7 @@ async function artifacts(home: Home, request: Request, caller: Caller, [id, what
     const device = request.headers.get("x-device") ?? "Web"
     return answerEditing(home.editing, { request, caller, artifact: id, rest: which, device }, console.error)
   }
-  if (isPost && what === "agent") return home.askAgent(caller, id, AGENT_MS).then(nothing)
+  if (isPost && what === "agent") return home.askAgent(caller, id, STEP_MS).then(nothing)
   if (isPost && what === "versions" && then === "restore") return home.restore(caller, id, which).then(nothing)
   if (isPost) throw notFound()
   if (what === undefined) return Response.json(await home.get(caller, id))

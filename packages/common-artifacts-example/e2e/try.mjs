@@ -31,6 +31,8 @@ const until = async (read, wanted, what) => {
 }
 /** On a Mac, the key End only scrolls. */
 const END = process.platform === "darwin" ? "Meta+ArrowRight" : "End"
+/** How many words are still coming in. */
+const arriving = (place) => place.locator("body").evaluate(() => [...CSS.highlights.values()].reduce((sum, one) => sum + one.size, 0))
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 
 try {
@@ -49,8 +51,14 @@ try {
   await until(text(ada), (now) => now.includes("Grace too."), "Ada sees what Grace writes")
   await button(ada, "Let the agent edit").click()
   await ada.keyboard.type(" More, while the agent works.")
+  await grace.getByText("Three days at the lake").waitFor()
+  await until(() => arriving(grace), (now) => now > 0, "Grace sees the new words come in")
+  await until(text(ada), (now) => !now.includes("platform two") && now.includes("five o'clock"), "the agent goes on step by step")
+  assert.equal(await grace.locator(".editor-caret-name", { hasText: "Helper · for Ada" }).count(), 1, "the agent is seen where it works")
   await picture(ada, "document")
   await until(text(ada), (now) => now.includes("platform two") && now.includes("while the agent works"), "the agent's change is merged")
+  await button(ada, "Let the agent edit").waitFor()
+  await until(() => arriving(grace), (now) => now === 0, "the new words look like all others")
   await button(grace, "Versions").click()
   await grace.getByText("Helper, for Ada").waitFor()
   await picture(grace, "versions-dark")
@@ -72,7 +80,11 @@ try {
   await picture(ada, "link")
   await ada.keyboard.press("Escape")
   await button(ada, "Let the agent edit").click()
+  await other.getByText("Three nights by the lake, again").waitFor()
+  await until(() => arriving(other), (now) => now > 0, "Grace sees the new words of a page come in")
   await other.getByText("Canoe").waitFor()
+  await button(ada, "Let the agent edit").waitFor()
+  await until(() => arriving(other), (now) => now === 0, "the new words of a page look like all others")
   await picture(grace, "page-dark")
   await button(ada, "Page").click()
   await frame.getByText("Click here and write.").waitFor()

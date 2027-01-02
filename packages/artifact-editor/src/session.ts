@@ -1,6 +1,7 @@
 import { LoroDoc, LoroText, UndoManager, VersionVector, type LoroEventBatch, type PeerID } from "loro-crdt"
 
 import { fromBase64, toBase64 } from "./base64"
+import { colorOf } from "./people"
 import type { News, Opened, Person, Report, Unsent, Version } from "./messages"
 
 /** So that fast typing is a few requests in a second, and nobody notices. */
@@ -22,7 +23,7 @@ export interface SessionHost {
   /** There is another document now, such as at the start. */
   begin(session: Session): void
   /** Somebody else changed something, or the user took something back. */
-  changed(event: LoroEventBatch): void
+  changed(event: LoroEventBatch, agent: string | null): void
   peopleChanged(people: Person[]): void
 }
 
@@ -32,6 +33,8 @@ export class Session {
   undoManager: UndoManager | null = null
   people: Person[] = []
   version: Version = ""
+  /** The colour of the agent whose change is being put in right now. */
+  private arriving: string | null = null
   connected = false
   private opened: Opened | null = null
   /** What of the user's own changes the hub has. */
@@ -114,15 +117,18 @@ export class Session {
     this.doc = new LoroDoc()
     this.undoManager = null
     this.stopListening = this.doc.subscribe((event) => {
-      if (event.by !== "local" || event.origin !== TYPED) this.host.changed(event)
+      if (event.by !== "local" || event.origin !== TYPED) this.host.changed(event, this.arriving)
     })
     this.doc.setPeerId(opened.editor as PeerID)
     this.undoManager = new UndoManager(this.doc, { mergeInterval: 600, maxUndoSteps: 500 })
   }
 
   hear(news: News): void {
-    if (news.type === "changed") this.doc.import(fromBase64(news.changes))
-    else if (news.type === "people") this.setPeople(news.people)
+    if (news.type === "changed") {
+      this.arriving = news.agent === undefined ? null : colorOf(news.editor ?? "")
+      this.doc.import(fromBase64(news.changes))
+      this.arriving = null
+    } else if (news.type === "people") this.setPeople(news.people)
     else if (news.type === "saved") this.version = news.version
     else if (news.type === "cursor") {
       const moved = (one: Person) => (one.editor === news.editor ? { ...one, cursor: news.cursor } : one)

@@ -5,6 +5,7 @@ import { loadMerging } from "./merging.ts"
 import { EditingError, notOpen, type News, type Opened, type Opening } from "./messages.ts"
 import { Room } from "./room.ts"
 import { checkWrite, readText, sourceOf, withSource } from "./versions.ts"
+import { Work } from "./work.ts"
 
 export interface EditingOptions<Context = unknown> {
   artifacts: Artifacts<Context>
@@ -84,13 +85,34 @@ export class Editing<Context = unknown> {
       await this.#save(room, artifact)
       await this.#pull(room, caller, artifact)
       const base = basedOn === room.base.version ? room.base : await readText(this.#artifacts, caller, artifact, basedOn)
-      room.merge(base.source, wanted.source, Date.now())
+      room.merge(base.source, wanted.source, caller, Date.now())
       const files = publication.files.map((file) => (file === wanted.file ? { ...wanted.file, content: room.written() } : file))
       const seen = room.changed
       const saved = await this.#artifacts.publish(caller, { ...publication, files, basedOn: room.base.version })
       room.saved(await readText(this.#artifacts, caller, artifact, saved.artifact.current), seen)
       return saved
     })
+  }
+
+  /**
+   * Lets an agent change the artifact step by step, while people watch and go on writing. End it with `done` or
+   * `leave`, also after a failure. `device` is shown next to the agent's name, such as "for Ada".
+   */
+  async work(caller: Caller<Context>, artifact: string, device = ""): Promise<Work<Context>> {
+    // First what people wrote, as a version of their own.
+    await this.save(artifact)
+    let hear: (news: News) => void = () => undefined
+    const { opened } = await this.open(caller, artifact, {}, device, (news) => hear(news))
+    const room = await this.#known({ artifact, ...opened })
+    room.works(opened.editor, Date.now())
+    const work = new Work<Context>(caller, {
+      room,
+      editor: opened.editor,
+      check: async () => void (await checkWrite(this.#artifacts, caller, artifact)),
+      save: () => this.#within(caller, artifact, () => this.#save(room, artifact, caller)),
+    })
+    hear = (news) => work.hear(news)
+    return work
   }
 
   /** After a version was published in another way, so that people who edit get it now. */
@@ -158,26 +180,25 @@ export class Editing<Context = unknown> {
     if (current === room.base.version) return
     const next = await readText(this.#artifacts, caller, artifact, current)
     const before = room.changed
-    room.merge(room.base.source, next.source, Date.now())
+    room.merge(room.base.source, next.source, caller, Date.now())
     room.saved(next, null)
     room.writer ??= caller
     const now = Date.now()
     room.changed = room.written() === next.source ? null : (before ?? { since: now, last: now })
   }
 
-  async #save(room: Room<Context>, artifact: string): Promise<void> {
-    const { writer } = room
-    if (!room.changed || !writer) return
+  async #save(room: Room<Context>, artifact: string, writer = room.writer): Promise<Saved | null> {
+    if (!room.changed || !writer) return null
     for (let tries = 0; ; tries += 1) {
       const [seen, source] = [room.changed, room.written()]
       if (source === room.base.source) {
         room.changed = null
-        return
+        return null
       }
       try {
         const saved = await this.#artifacts.publish(writer, withSource(artifact, room.base, source))
         room.saved(await readText(this.#artifacts, writer, artifact, saved.artifact.current), seen)
-        return
+        return saved
       } catch (error) {
         if (!(error instanceof ArtifactError) || error.code !== "conflict" || tries === 4) throw error
         await this.#pull(room, writer, artifact)
@@ -193,6 +214,7 @@ export class Editing<Context = unknown> {
       const { room } = await opening.catch(() => ({ room: null }))
       if (!room) continue
       if (checks) await this.checkAccess(artifact)
+      room.endIdle(this.#timing.idleMs, now)
       if (room.isDue(this.#timing, now)) {
         await this.save(artifact).catch((error: unknown) => {
           room.notBefore = Date.now() + 30_000

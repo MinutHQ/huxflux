@@ -32,7 +32,8 @@ export interface Opened {
 
 /** All later events. */
 export type News =
-  | { type: "changed"; changes: string }
+  /** `agent` is the name of the agent that did it, so that an app can show its words in another way. */
+  | { type: "changed"; changes: string; agent?: string; editor?: string }
   | { type: "people"; people: Editor[] }
   | { type: "cursor"; editor: string; cursor: string | null }
   | { type: "saved"; version: string }

@@ -53,6 +53,7 @@ Colours and fonts are CSS variables, see [theme.ts](./src/markdown/theme.ts).
 - **Nothing in a document runs or is loaded.** HTML in Markdown is shown as text, and a picture as its description. Links only open with a click, and only `http`, `https`, `mailto` and `tel`.
 - **Formatted text is pasted as Markdown,** read without running or loading anything.
 - **Undo only takes back what this window did.**
+- **Words of an agent fade in** one after the other, in its colour. That is only a look: they are in the document at once, and nothing that a person types waits for it. It needs `agent` in the `changed` message, and with reduced motion only the colour is seen.
 - **A cursor or name from somebody else is never trusted,** and never HTML.
 
 ## Pages

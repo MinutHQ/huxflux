@@ -45,7 +45,7 @@ const looks = EditorView.theme({
     zIndex: "1",
   },
   // The name would be cut off above the first line.
-  ".cm-line:first-child .editor-caret-name": { bottom: "auto", top: "100%", borderRadius: "0 3px 3px 3px" },
+  ".cm-line:first-child .editor-caret-name, .editor-caret-name.is-below": { bottom: "auto", top: "100%", borderRadius: "0 3px 3px 3px" },
 })
 
 const words = HighlightStyle.define([

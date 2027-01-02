@@ -41,6 +41,8 @@ export class Room<Context = unknown> {
   #kept: { start: Uint8Array; changes: Uint8Array[] }
   readonly #editors = new Map<string, Caller<Context>>()
   readonly #people = new Map<string, Present<Context>>()
+  /** Agents at work, and when they made their last step. */
+  readonly #working = new Map<string, number>()
 
   constructor(base: Text, now: number) {
     this.base = base
@@ -108,7 +110,7 @@ export class Room<Context = unknown> {
     const passedOn = this.#change(now, (document) => document.receive(changes, editor))
     if (passedOn.length === 0) return
     this.writer = caller
-    this.tell({ type: "changed", changes: toBase64(passedOn) }, editor)
+    this.#pass(passedOn, caller, editor)
   }
 
   point(caller: Caller<Context>, editor: string, cursor: string | null, now: number): void {
@@ -118,9 +120,28 @@ export class Room<Context = unknown> {
   }
 
   /** Puts in what somebody changed from `base` to `next`, whatever people did since. */
-  merge(base: string, next: string, now: number): void {
+  merge(base: string, next: string, caller: Caller<Context>, now: number): void {
     const changes = this.#change(now, (document) => document.merge(base, next))
-    if (changes.length > 0) this.tell({ type: "changed", changes: toBase64(changes) })
+    if (changes.length > 0) this.#pass(changes, caller)
+  }
+
+  #pass(changes: Uint8Array, by: Caller<Context>, editor?: string): void {
+    const agent = by.actingAs === "agent" && { agent: by.agent.name }
+    this.tell({ type: "changed", changes: toBase64(changes), ...agent, ...(editor !== undefined && { editor }) }, editor)
+  }
+
+  /** One step of an agent that works in here without an editor. Everybody sees what it did, and where. */
+  step(caller: Caller<Context>, editor: string, change: (now: string) => { base: string; next: string }, now: number): void {
+    const present = this.#present(caller, editor, 0, now)
+    this.#working.set(editor, now)
+    const before = this.#document.version()
+    const { base, next } = change(this.written())
+    const changes = this.#change(now, (document) => document.merge(base, next))
+    if (changes.length === 0) return
+    this.writer = caller
+    present.shown.cursor = this.#document.placeSince(before) ?? null
+    this.#pass(changes, caller, editor)
+    this.tell({ type: "cursor", editor, cursor: present.shown.cursor }, editor)
   }
 
   /** `seen` is `changed` from when the version was made. Whatever came later isn't in it. */
@@ -130,8 +151,26 @@ export class Room<Context = unknown> {
     this.tell({ type: "saved", version: base.version })
   }
 
+  /** Whether an agent is in the middle of something that becomes one version. */
+  get isWorkedOn(): boolean {
+    return this.#working.size > 0
+  }
+
+  /** From now on, this editor is an agent at work. */
+  works(editor: string, now: number): void {
+    this.#working.set(editor, now)
+  }
+
+  endIdle(idleMs: number, now: number): void {
+    const message = "The agent did nothing for a long time."
+    for (const [editor, at] of [...this.#working]) {
+      if (now - at >= idleMs) this.end(editor, { type: "closed", code: "not_open", message, again: false }, now)
+    }
+  }
+
   isDue({ pauseMs, longestMs, goneMs }: Timing, now: number): boolean {
     if (!this.changed || now < this.notBefore) return false
+    if (this.isWorkedOn) return now - this.changed.since >= longestMs
     const hasLeft = this.#leftAt !== null && now - this.#leftAt >= goneMs
     return hasLeft || now - this.changed.last >= pauseMs || now - this.changed.since >= longestMs
   }
@@ -153,6 +192,7 @@ export class Room<Context = unknown> {
     const present = this.#people.get(editor)
     if (!present || (hear && present.hear !== hear)) return
     this.#people.delete(editor)
+    this.#working.delete(editor)
     if (news) present.hear(news)
     if (this.#people.size === 0) this.#leftAt = now
     this.#tellPeople()

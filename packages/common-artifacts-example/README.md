@@ -14,7 +14,7 @@ The second command needs [Rust](https://rustup.rs), and says which `wasm-bindgen
 
 - **Everything is in memory** and is gone when it stops.
 - **Anybody can be anybody.** Only this computer can reach it. A real system signs people in.
-- **The agent is pretend.** It reads the version of now, waits 4 seconds, and publishes a few changes of its own.
+- **The agent is pretend.** It changes one thing after the other, such as a title, a tick or a new card, and everybody sees where it works. All its steps become one version.
 
 | | |
 |---|---|

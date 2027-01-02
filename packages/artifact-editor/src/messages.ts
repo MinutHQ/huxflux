@@ -27,7 +27,8 @@ export interface Opened {
 
 /** All later events of it. */
 export type News =
-  | { type: "changed"; changes: string }
+  /** `agent` is the name of the agent that did it, and `editor` its place among the people if it has one. */
+  | { type: "changed"; changes: string; agent?: string; editor?: string }
   | { type: "people"; people: Person[] }
   | { type: "cursor"; editor: string; cursor?: string | null }
   | { type: "saved"; version: Version }

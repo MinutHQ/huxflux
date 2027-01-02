@@ -7,10 +7,12 @@ export interface Timing {
   goneMs: number
   /** How long an editor without a connection can come back with its changes. */
   keptMs: number
+  /** An agent that does nothing for this long is gone, such as after a crash of what it runs in. */
+  idleMs: number
 }
 
 const MINUTE = 60_000
-export const TIMING: Timing = { pauseMs: MINUTE, longestMs: 10 * MINUTE, goneMs: 5000, keptMs: 60 * MINUTE }
+export const TIMING: Timing = { pauseMs: MINUTE, longestMs: 10 * MINUTE, goneMs: 5000, keptMs: 60 * MINUTE, idleMs: 30 * MINUTE }
 
 export const MOST_PEOPLE = 50
 export const MOST_OPEN = 200

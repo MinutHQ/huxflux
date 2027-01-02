@@ -6,6 +6,7 @@ import { GFM } from "@lezer/markdown"
 import type { LoroEventBatch } from "loro-crdt"
 
 import type { Action, Person, TextSelection } from "../messages"
+import { arrive } from "../arriving"
 import type { Session } from "../session"
 import { act, firstPlace } from "./actions"
 import { asText, binding, show } from "./binding"
@@ -113,8 +114,22 @@ export class MarkdownView {
     act(this.view, this.session, action)
   }
 
-  changed(event: LoroEventBatch): void {
-    show(this.view, this.session, this.places, event)
+  changed(event: LoroEventBatch, agent: string | null): void {
+    const added = show(this.view, this.session, this.places, event)
+    if (agent) arrive(this.rangesOf(added), agent)
+  }
+
+  /** What of these places is on the screen. */
+  private rangesOf(places: Array<[number, number]>): Range[] {
+    const { from: top, to: bottom } = this.view.viewport
+    return places.flatMap(([from, to]) => {
+      if (to <= top || from >= bottom) return []
+      const range = document.createRange()
+      const [start, end] = [this.view.domAtPos(Math.max(from, top), 1), this.view.domAtPos(Math.min(to, bottom), -1)]
+      range.setStart(start.node, start.offset)
+      range.setEnd(end.node, end.offset)
+      return [range]
+    })
   }
 
   showPeople(people: Person[]): void {

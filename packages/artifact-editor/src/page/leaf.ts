@@ -267,13 +267,16 @@ export class Leaf {
     selection?.setBaseAndExtent(...from, ...to)
   }
 
-  /** Where these words are on the screen, for the cursors of others. */
-  boxes({ anchor, head }: Selected): DOMRect[] {
+  range({ anchor, head }: Selected): Range {
     const range = this.element.ownerDocument.createRange()
-    const [from, to] = [this.toScreen(Math.min(anchor, head)), this.toScreen(Math.max(anchor, head))]
-    range.setStart(...from)
-    range.setEnd(...to)
-    const found = Array.from(range.getClientRects())
+    range.setStart(...this.toScreen(Math.min(anchor, head)))
+    range.setEnd(...this.toScreen(Math.max(anchor, head)))
+    return range
+  }
+
+  /** Where these words are on the screen, for the cursors of others. */
+  boxes(selected: Selected): DOMRect[] {
+    const found = Array.from(this.range(selected).getClientRects())
     return found.length > 0 ? found : [this.element.getBoundingClientRect()]
   }
 }

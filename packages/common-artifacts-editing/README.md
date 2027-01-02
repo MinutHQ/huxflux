@@ -13,12 +13,19 @@ const response = await answerEditing(editing, { request, caller, artifact, rest:
 // An agent that worked on an earlier version. What people wrote since then stays.
 await editing.publish(agent, { artifact, basedOn, title, text, files })
 
+// Or step by step, while everybody watches. All steps become one version.
+const work = await editing.work(agent, artifact, "for Ada")
+await work.replace("# Trip", "# Autumn trip")
+await work.write(await revised(work.read())) // the whole file is fine too
+await work.done() // or `work.leave()` after a failure
+
 await editing.close() // before the server stops, so that everything becomes a version
 ```
 
 [common-artifacts-example](../common-artifacts-example/README.md) is a whole system with it.
 
 - **Every version is an ordinary one** of the SDK, by whoever wrote last. One is made a minute after the last change, 10 minutes after the first, or 5 seconds after the last person has left. `timing` changes that.
+- **An agent at work** is there like a person, with its name where it made its last step. A step can be a word or a whole section, and arrives as one change. `replace` needs text that is in the file exactly once, and says so if it isn't. What people write meanwhile stays, and is in the agent's version too. Their undo never takes back what the agent did.
 - **Access is asked for** with each change, and every 30 seconds for those who only watch. Call `checkAccess` when you take it away.
 - **The merging is the same code as in a Huxflux hub,** [documents](../../crates/documents) as WebAssembly. Nothing else of Huxflux is in it. `pnpm wasm` builds it, and needs Rust and `wasm-bindgen`.
 

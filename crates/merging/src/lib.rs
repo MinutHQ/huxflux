@@ -76,6 +76,12 @@ impl SharedDocument {
         self.0.since(version).map_err(|error| thrown(&error))
     }
 
+    /// Where the newest change since this version is, as a cursor for the other editors.
+    #[wasm_bindgen(js_name = placeSince)]
+    pub fn place_since(&self, version: &[u8]) -> Result<Option<String>, JsValue> {
+        self.0.place_since(version).map_err(|error| thrown(&error))
+    }
+
     /// What it includes.
     pub fn version(&self) -> Vec<u8> {
         self.0.version()

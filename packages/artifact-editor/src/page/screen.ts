@@ -108,10 +108,10 @@ export class Screen {
     for (const leaf of leaves) leaf.show(leaf.source)
   }
 
-  /** Puts what is in this part in the right order, with what is new and without what is gone. */
-  arrange(parent: TreeID | undefined): void {
+  /** Puts what is in this part in the right order, with what is new and without what is gone. Returns what is new. */
+  arrange(parent: TreeID | undefined): HTMLElement[] {
     const box = parent ? this.shown.get(parent)?.element : this.page.body
-    if (!box || (parent && !this.parts.isThere(parent))) return
+    if (!box || (parent && !this.parts.isThere(parent))) return []
     const before = new Set(this.shown.keys())
     const wanted = this.parts.children(parent).flatMap((id) => {
       const known = this.shown.get(id)
@@ -126,6 +126,7 @@ export class Screen {
     })
     while (box.children.length > wanted.length) box.lastElementChild?.remove()
     this.write(Array.from(this.shown.values()).filter(({ id }) => !before.has(id)))
+    return wanted.filter((element) => !before.has(this.ids.get(element)!))
   }
 
   private forget(id: TreeID): void {

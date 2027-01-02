@@ -27,7 +27,7 @@ use crate::{
 };
 
 /// What agents can use. `commands` lets it offer some.
-const QUIRKS: &str = "commands,forks,knows-limits";
+const QUIRKS: &str = "commands,forks";
 
 pub(crate) struct Example {
     pub(crate) address: SocketAddr,

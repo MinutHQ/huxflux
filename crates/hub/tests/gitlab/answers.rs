@@ -1,6 +1,8 @@
 //! What GitLab says, as its documentation shows it, for what the tests describe in Huxflux's terms.
 
-use huxflux_pulls::{Check, CheckState, Comment, Details, Mergeable, PullState, Reason, Review, ReviewState};
+use huxflux_pulls::{
+    Check, CheckState, Comment, Details, Mergeable, PullState, Reason, Review, ReviewRequest, ReviewState,
+};
 use serde_json::{Value, json};
 
 use super::server::{Merge, Project};
@@ -24,7 +26,8 @@ pub(crate) fn project(project: &Project, parent: Option<&Project>) -> Value {
 }
 
 pub(crate) fn summary(project: &Project, pull: &Merge, from: Option<u64>, address: &str) -> Value {
-    let Details { summary, reviews, .. } = &pull.details;
+    let Details { summary, reviews, review_requests, .. } = &pull.details;
+    let reviewers = reviews.iter().map(|one| one.author.name.as_str()).chain(asked(review_requests));
     let at = |state| summary.closed_at_ms.filter(|_| summary.state == state).map(time);
     let notes = pull.details.comments.len()
         + pull.details.threads.iter().map(|thread| thread.comments.len()).sum::<usize>();
@@ -44,7 +47,7 @@ pub(crate) fn summary(project: &Project, pull: &Merge, from: Option<u64>, addres
         "created_at": time(summary.created_at_ms), "updated_at": time(summary.updated_at_ms),
         "merged_at": at(PullState::Merged), "closed_at": at(PullState::Closed),
         "user_notes_count": notes, "has_conflicts": pull.details.merge.reasons.contains(&Reason::Conflicts),
-        "reviewers": reviews.iter().map(|one| json!({ "username": one.author.name })).collect::<Vec<_>>(),
+        "reviewers": reviewers.map(|name| json!({ "username": name })).collect::<Vec<_>>(),
         "detailed_merge_status": merge_word(&pull.details),
     })
 }
@@ -107,6 +110,10 @@ pub(crate) fn approvals(pull: &Merge, id_of: impl Fn(&str) -> u64) -> Value {
     json!({ "approved_by": approved.collect::<Vec<_>>() })
 }
 
+fn asked(requests: &[ReviewRequest]) -> impl Iterator<Item = &str> {
+    requests.iter().filter_map(|one| one.name.as_deref())
+}
+
 pub(crate) fn reviewers(pull: &Merge, id_of: impl Fn(&str) -> u64) -> Vec<Value> {
     let state = |review: &Review| match review.state {
         ReviewState::Approved => "approved",
@@ -118,7 +125,11 @@ pub(crate) fn reviewers(pull: &Merge, id_of: impl Fn(&str) -> u64) -> Vec<Value>
         let user = json!({ "id": id_of(&review.author.name), "username": review.author.name });
         json!({ "user": user, "state": state(review), "created_at": time(0) })
     };
-    pull.details.reviews.iter().map(reviewer).collect()
+    let waiting = asked(&pull.details.review_requests).map(|name| {
+        let user = json!({ "id": id_of(name), "username": name });
+        json!({ "user": user, "state": "unreviewed", "created_at": time(0) })
+    });
+    pull.details.reviews.iter().map(reviewer).chain(waiting).collect()
 }
 
 /// The words of the notes by GitLab itself are from memory.

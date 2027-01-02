@@ -243,6 +243,9 @@ pub struct Details {
     /// Of the newest commit only.
     pub checks: Vec<Check>,
     pub reviews: Vec<Review>,
+    /// Who was asked for a review and hasn't given it yet.
+    #[serde(default)]
+    pub review_requests: Vec<ReviewRequest>,
     pub threads: Vec<Thread>,
     /// Those that are not in a thread.
     pub comments: Vec<Comment>,
@@ -358,6 +361,17 @@ pub struct Review {
     pub text: String,
     pub url: String,
     pub at_ms: i64,
+}
+
+/// Someone who was asked for a review and hasn't given it yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[schema(as = PullReviewRequest)]
+pub struct ReviewRequest {
+    /// Missing if the host doesn't say it, as for some teams.
+    pub name: Option<String>,
+    /// The user of this hub, by their account on the code host. Nobody knows whether they are in a team.
+    pub is_own: bool,
+    pub is_team: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

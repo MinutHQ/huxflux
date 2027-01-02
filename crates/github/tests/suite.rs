@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::support::{
     pair,
-    pull::{Pull, check, said, with},
+    pull::{Pull, check, requested, said, with},
     server::{Fault, Server},
 };
 
@@ -109,7 +109,7 @@ fn comment(comment: &Comment) -> Value {
 }
 
 fn translated(repository: &str, pull: Details) -> Pull {
-    let Details { summary, merge, checks, reviews, threads, comments } = pull;
+    let Details { summary, merge, checks, reviews, review_requests, threads, comments } = pull;
     let (merge_state, decision, checks_state) = match (merge.mergeable, merge.reasons.first()) {
         (Mergeable::Yes, _) => ("CLEAN", None, "SUCCESS"),
         (Mergeable::No, Some(Reason::Conflicts)) => ("DIRTY", None, "SUCCESS"),
@@ -165,6 +165,7 @@ fn translated(repository: &str, pull: Details) -> Pull {
         reviews: reviews.collect(),
         threads: threads.collect(),
         comments: comments.iter().map(comment).collect(),
+        requested: review_requests.iter().filter_map(|one| one.name.as_deref()).map(requested).collect(),
         stacked: None,
     }
 }

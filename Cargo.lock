@@ -2738,6 +2738,7 @@ dependencies = [
  "huxflux-tunnel",
  "huxflux-vcs",
  "huxflux-web",
+ "jiff",
  "minisign",
  "rcgen",
  "reqwest",

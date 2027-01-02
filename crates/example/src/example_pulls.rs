@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-/// `checks` and `reviews` are maps from names to states there, and everything else is as in the API.
+/// `checks` and `reviews` are maps from names to states there, `review_requests` are names, and everything else is as in the API.
 pub(crate) fn complete(repository: &str, short: &Value, now_ms: i64) -> Value {
     let text = |name: &str| short.get(name).cloned();
     let number = short["number"].as_u64().unwrap_or(1);
@@ -23,13 +23,19 @@ pub(crate) fn complete(repository: &str, short: &Value, now_ms: i64) -> Value {
             "at_ms": now_ms,
         })
     });
+    // Robin is the user.
+    let requests = short["review_requests"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|name| json!({ "name": name, "is_own": name == "robin", "is_team": false }));
     json!({
         "summary": {
             "number": number,
             "url": format!("https://code.example/{repository}/pull/{number}"),
             "title": text("title"),
             "state": state,
-            "author": "robin",
+            "author": text("author").unwrap_or_else(|| "robin".into()),
             "from": repository,
             "line": text("line").unwrap_or_else(|| format!("change-{number}").into()),
             "commit": commit,
@@ -46,6 +52,7 @@ pub(crate) fn complete(repository: &str, short: &Value, now_ms: i64) -> Value {
         },
         "checks": checks.collect::<Vec<_>>(),
         "reviews": reviews.collect::<Vec<_>>(),
+        "review_requests": requests.collect::<Vec<_>>(),
         "threads": text("threads").unwrap_or_else(|| json!([])),
         "comments": text("comments").unwrap_or_else(|| json!([])),
     })

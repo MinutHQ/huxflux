@@ -24973,7 +24973,8 @@
           "number",
           "checks",
           "links",
-          "attention"
+          "attention",
+          "review_requests"
         ],
         "properties": {
           "attention": {
@@ -25036,6 +25037,13 @@
           },
           "repository": {
             "type": "string"
+          },
+          "review_requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullReviewRequest"
+            },
+            "description": "Who still has to review it. The user does if one of them has `is_own`. Empty once it is closed."
           },
           "summary": {
             "oneOf": [
@@ -25583,6 +25591,30 @@
           },
           "url": {
             "type": "string"
+          }
+        }
+      },
+      "PullReviewRequest": {
+        "type": "object",
+        "description": "Someone who was asked for a review and hasn't given it yet.",
+        "required": [
+          "is_own",
+          "is_team"
+        ],
+        "properties": {
+          "is_own": {
+            "type": "boolean",
+            "description": "The user of this hub, by their account on the code host. Nobody knows whether they are in a team."
+          },
+          "is_team": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Missing if the host doesn't say it, as for some teams."
           }
         }
       },
@@ -32534,7 +32566,8 @@
                 "number",
                 "checks",
                 "links",
-                "attention"
+                "attention",
+                "review_requests"
               ],
               "properties": {
                 "attention": {
@@ -32597,6 +32630,13 @@
                 },
                 "repository": {
                   "type": "string"
+                },
+                "review_requests": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PullReviewRequest"
+                  },
+                  "description": "Who still has to review it. The user does if one of them has `is_own`. Empty once it is closed."
                 },
                 "summary": {
                   "oneOf": [

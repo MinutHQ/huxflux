@@ -4,11 +4,11 @@
       "address": null,
       "asked_at_ms": 1772447884000,
       "ends_at_ms": 1772448184000,
-      "id": "cnr_00000000000000000000000000000255",
+      "id": "cnr_00000000000000000000000000000258",
       "name": "Travel planner",
       "picture": null,
       "returns_to": "agents.example"
     }
   ],
-  "seq": 1467
+  "seq": 1491
 }

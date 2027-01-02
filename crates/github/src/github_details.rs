@@ -3,7 +3,7 @@
 use huxflux_kernel::Used;
 use huxflux_pulls::{
     Author, Check, CheckState, Comment, Details, HostError, HostErrorKind, Merge, Mergeable, PullState,
-    Reason, Review, ReviewState, Summary, Thread,
+    Reason, Review, ReviewRequest, ReviewState, Summary, Thread,
 };
 use jiff::Timestamp;
 use serde_json::Value;
@@ -12,7 +12,7 @@ use crate::{
     github_changes::NOBODY,
     github_program::unavailable,
     github_query::{
-        Answered, Brief, Context, Conversation, Limit, List, Problem, Pull, Reviewed, Rollup, Said,
+        Answered, Brief, Context, Conversation, Limit, List, Problem, Pull, Requested, Reviewed, Rollup, Said,
     },
 };
 
@@ -125,6 +125,7 @@ impl Pull {
             checks,
             // Its author is still writing a review without a time.
             reviews: reviews.filter(|review| review.submitted_at.is_some()).map(Into::into).collect(),
+            review_requests: self.review_requests.into_iter().flat_map(List::all).map(Into::into).collect(),
             threads: self.review_threads.all().map(Into::into).collect(),
             comments: visible(self.comments),
         }
@@ -253,6 +254,15 @@ impl From<Said> for Comment {
     fn from(mut said: Said) -> Self {
         let author = said.author();
         Self { id: said.id, author, text: said.body, url: said.url, at_ms: said.created_at.as_millisecond() }
+    }
+}
+
+impl From<Requested> for ReviewRequest {
+    fn from(Requested { requested_reviewer: who }: Requested) -> Self {
+        // Everyone can see people, so one that is hidden is a team.
+        let is_team = who.as_ref().is_none_or(|who| who.kind == "Team");
+        let is_own = who.as_ref().is_some_and(|who| who.is_viewer);
+        Self { name: who.and_then(|who| who.login), is_own, is_team }
     }
 }
 

@@ -57,11 +57,11 @@
       "asleep": false,
       "connected": false,
       "harnesses": [],
-      "id": "mch_00000000000000000000000000000254",
+      "id": "mch_00000000000000000000000000000257",
       "last_seen_at_ms": null,
       "name": "Test machine",
       "version": null
     }
   ],
-  "seq": 1467
+  "seq": 1491
 }

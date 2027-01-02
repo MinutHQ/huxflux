@@ -6,7 +6,7 @@ use huxflux_pulls::{
     CheckState, Details, HostErrorKind, Mergeable, PullState, Reason, ReviewState, Summary, Thread,
 };
 
-use crate::{Place, author, check, comment, merge, pull, review};
+use crate::{Place, asked, author, check, comment, merge, pull, review};
 pub use crate::{suite_errors::*, suite_merge::*, suite_open::*};
 
 const APP: &str = "me/app";
@@ -214,6 +214,20 @@ pub async fn reviews_and_threads_are_read(place: &dyn Place) {
     assert_eq!((again.reviews, again.threads), (read.reviews, read.threads));
 }
 
+pub async fn it_says_who_still_has_to_review(place: &dyn Place) {
+    place.add(APP, None);
+    let mut one = pull(APP, 1, "a", "c1", place.now_ms());
+    one.reviews = vec![review("ann", ReviewState::Approved, place.now_ms())];
+    one.review_requests = vec![asked("bo"), asked("me")];
+    place.put(APP, one.clone());
+    assert_eq!(details(place, 1).await.review_requests, one.review_requests);
+    one.review_requests.clear();
+    place.pass(MINUTE);
+    one.summary.updated_at_ms = place.now_ms();
+    place.put(APP, one);
+    assert_eq!(details(place, 1).await.review_requests, []);
+}
+
 pub async fn it_says_why_it_cannot_be_merged(place: &dyn Place) {
     use Reason::{ChangesRequested, ChecksFailing, ChecksPending, Conflicts, ReviewNeeded};
     place.add(APP, None);
@@ -250,6 +264,7 @@ macro_rules! code_host_suite {
             checks_belong_to_the_newest_commit
             it_says_who_has_a_say
             reviews_and_threads_are_read
+            it_says_who_still_has_to_review
             it_says_why_it_cannot_be_merged
             it_is_opened_once
             a_lost_answer_opens_no_second_one

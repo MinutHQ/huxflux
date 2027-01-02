@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use huxflux_pulls::{
     Author, Check, CheckState, CodeHost, Comment, Details, Merge, Mergeable, PullState, Reason, Review,
-    ReviewState, Summary,
+    ReviewRequest, ReviewState, Summary,
 };
 
 /// The account that the hub is signed in with.
@@ -79,6 +79,10 @@ pub fn review(name: &str, state: ReviewState, at_ms: i64) -> Review {
     Review { id, author, state, text: String::new(), url: String::new(), at_ms }
 }
 
+pub fn asked(name: &str) -> ReviewRequest {
+    ReviewRequest { name: Some(name.into()), is_own: name == ME, is_team: false }
+}
+
 pub fn merge(mergeable: Mergeable, reasons: &[Reason]) -> Merge {
     Merge { mergeable, reasons: reasons.into(), note: None, is_queued: false }
 }
@@ -99,6 +103,7 @@ pub fn pull(repository: &str, number: u64, line: &str, commit: &str, at_ms: i64)
         updated_at_ms: at_ms,
         closed_at_ms: None,
     };
-    let (checks, reviews, threads, comments) = Default::default();
-    Details { summary, merge: merge(Mergeable::Yes, &[]), checks, reviews, threads, comments }
+    let (checks, reviews, review_requests, threads, comments) = Default::default();
+    let merge = merge(Mergeable::Yes, &[]);
+    Details { summary, merge, checks, reviews, review_requests, threads, comments }
 }

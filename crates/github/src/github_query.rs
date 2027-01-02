@@ -22,6 +22,8 @@ fragment brief on PullRequest {
   headRepository { nameWithOwner }
 }";
 
+/// Nothing of a team may be asked, or the whole query fails for a sign-in without the right `read:org`.
+///
 /// The cost depends on the number of lists, so 20 pull requests with 30 threads each cost about 7 points.
 const FIELDS: &str = "
 fragment all on PullRequest {
@@ -38,6 +40,9 @@ fragment all on PullRequest {
     ...said url isMinimized
   } } } }
   comments(last: 50) { pageInfo { ...before } nodes { ...said url isMinimized } }
+  reviewRequests(first: 50) { nodes { requestedReviewer {
+    __typename ... on User { login isViewer } ... on Bot { login } ... on Mannequin { login }
+  } } }
 }
 fragment before on PageInfo { hasPreviousPage startCursor }";
 
@@ -166,6 +171,24 @@ pub(crate) struct Pull {
     pub(crate) reviews: Option<List<Reviewed>>,
     pub(crate) review_threads: List<Conversation>,
     pub(crate) comments: List<Said>,
+    pub(crate) review_requests: Option<List<Requested>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Requested {
+    /// Missing if the user may not see who it is, such as a team.
+    pub(crate) requested_reviewer: Option<Reviewer>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Reviewer {
+    #[serde(rename = "__typename")]
+    pub(crate) kind: String,
+    pub(crate) login: Option<String>,
+    #[serde(default)]
+    pub(crate) is_viewer: bool,
 }
 
 #[derive(Deserialize)]

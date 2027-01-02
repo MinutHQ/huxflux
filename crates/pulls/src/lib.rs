@@ -44,7 +44,7 @@ pub use pulls_events::PullEvent;
 pub use pulls_host::{
     Answer, Author, Changes, Check, CheckState, CodeHost, Comment, Description, Details, FoundRepository,
     HostCapability, HostError, HostErrorKind, Merge, Mergeable, NewPull, PullState, Reason, Request, Review,
-    ReviewState, Summary, Thread,
+    ReviewRequest, ReviewState, Summary, Thread,
 };
 pub use pulls_http::routes;
 pub use pulls_merge::{MergeOutcome, MergeProgress, MergePull, UserMerge, merge_options, merge_pull};

@@ -102,7 +102,9 @@ impl Server {
         let authors = details.comments.iter().map(|one| &one.author);
         let authors = authors.chain(details.reviews.iter().map(|one| &one.author));
         let in_threads = details.threads.iter().flat_map(|one| &one.comments).map(|one| &one.author);
-        for Author { name, is_trusted, .. } in authors.chain(in_threads) {
+        let people = authors.chain(in_threads).map(|Author { name, is_trusted, .. }| (name, is_trusted));
+        let asked = details.review_requests.iter().filter_map(|one| one.name.as_ref());
+        for (name, is_trusted) in people.chain(asked.map(|name| (name, &true))) {
             let id = 1 + u64::try_from(known.people.len()).unwrap();
             known.people.entry(name.clone()).or_insert((id, *is_trusted));
         }

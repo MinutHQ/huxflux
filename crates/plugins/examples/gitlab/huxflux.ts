@@ -118,6 +118,12 @@ export interface Review extends Comment {
   state: "approved" | "changes_requested" | "dismissed" | "unknown";
 }
 
+export interface ReviewRequest {
+  name: string;
+  is_own: boolean;
+  is_team: boolean;
+}
+
 export interface Thread {
   id: string;
   is_resolved: boolean;
@@ -131,6 +137,7 @@ export interface Details {
   merge: Merge;
   checks: Check[];
   reviews: Review[];
+  review_requests: ReviewRequest[];
   threads: Thread[];
   comments: Comment[];
 }

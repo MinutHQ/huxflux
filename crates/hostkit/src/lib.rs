@@ -14,5 +14,5 @@ mod suite_merge;
 mod suite_open;
 mod world;
 
-pub use place::{Fault, ME, Place, author, check, comment, merge, pull, review};
+pub use place::{Fault, ME, Place, asked, author, check, comment, merge, pull, review};
 pub use world::{MINUTE, Worker, World};

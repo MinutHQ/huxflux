@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::support::{
     pair,
-    pull::{Pull, check, open, said, with},
+    pull::{Pull, check, open, requested, said, with},
 };
 
 #[tokio::test]
@@ -29,6 +29,22 @@ async fn checks_belong_to_the_commit_and_new_words_are_shown() {
     assert!(checks.iter().all(|check| check.commit == "c1"));
     assert_eq!((checks[0].name.as_str(), checks[8].name.as_str()), ("CI / test", "old"));
     assert_eq!(checks[7].note.as_deref(), Some("ACTION_REQUIRED"));
+}
+
+#[tokio::test]
+async fn a_team_that_is_asked_for_a_review_has_no_name() {
+    let (server, github, _) = pair().await;
+    let bot = json!({ "requestedReviewer": { "__typename": "Bot", "login": "helper" } });
+    let team = json!({ "requestedReviewer": { "__typename": "Team" } });
+    let hidden = json!({ "requestedReviewer": null });
+    let asked = vec![requested("me"), bot, team, hidden];
+    server.open("me/app", Pull { requested: asked, ..open(1, "a", "c1") });
+    let details = github.details("me/app", &[1]).await.result.unwrap();
+    let requests = details[0].review_requests.iter();
+    let found: Vec<_> = requests.map(|one| (one.name.as_deref(), one.is_own, one.is_team)).collect();
+    let expected =
+        [(Some("me"), true, false), (Some("helper"), false, false), (None, false, true), (None, false, true)];
+    assert_eq!(found, expected);
 }
 
 #[tokio::test]

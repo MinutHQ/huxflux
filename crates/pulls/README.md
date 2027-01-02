@@ -32,6 +32,7 @@ Pull requests, reviews and checks, for any code host.
 - **An agent is told once.** Each item is marked as told in the transaction that saves the message. The same check that fails again on the same commit isn't news.
 - **Only people with a say are passed on.** On a public repository anyone can comment, also with instructions for an agent. Such comments are shown in apps but not sent to the agent.
 - **The user's own reviews and comments are passed on,** unless one of the pull request's agents was working when they were written. Agents use the same account, so those can be the agent's own.
+- **`review_requests` says who still has to review an open one,** and `is_own` that it is the user. It isn't in `attention`, because most code hosts let nobody review their own. A team has no name if the host can't say it, and nobody knows whether the user is in it.
 - **The user can turn off reviews or failed checks** for all agents. What comes while it is off is held back for good: turning it on again wakes nobody with old news.
 - **What was held back** is listed with the pull request, with the reason. The user can pass it on.
 - **One queue for each host, one request at a time.** What the user waits for goes first and doesn't count towards the background's share, a fifth of the host's limit.

@@ -9,7 +9,7 @@ use crate::{
     pulls_code_hosts::PullAddress,
     pulls_host::{
         Check, CheckState, Comment, Description, Details, HostError, Merge, PullState, Reason, Review,
-        ReviewState, Summary, Thread,
+        ReviewRequest, ReviewState, Summary, Thread,
     },
     pulls_merge::UserMerge,
 };
@@ -31,6 +31,8 @@ pub struct Pull {
     pub links: Vec<Link>,
     /// Why someone has to look at it. Empty if nobody has to.
     pub attention: Vec<Reason>,
+    /// Who still has to review it. The user does if one of them has `is_own`. Empty once it is closed.
+    pub review_requests: Vec<ReviewRequest>,
     /// How old this is.
     pub read_at_ms: Option<i64>,
     /// Why it can't be read now.
@@ -166,7 +168,9 @@ impl PullRecord {
     }
 
     pub(crate) fn view(self, links: Vec<Link>, user_merge: Option<UserMerge>) -> PullDetails {
-        let attention = self.details.as_ref().filter(|_| self.is_open()).map(attention).unwrap_or_default();
+        let open = self.details.as_ref().filter(|_| self.is_open());
+        let attention = open.map(attention).unwrap_or_default();
+        let review_requests = open.map(|details| details.review_requests.clone()).unwrap_or_default();
         let checks = checks_state(self.summary.as_ref(), self.details.as_ref());
         let details = self.details;
         let pull = Pull {
@@ -180,6 +184,7 @@ impl PullRecord {
             user_merge,
             links,
             attention,
+            review_requests,
             read_at_ms: self.read_at_ms,
             problem: self.problem,
         };
@@ -267,8 +272,9 @@ mod tests {
                 Merge { mergeable: Mergeable::Yes, reasons: Vec::new(), note: None, is_queued: false };
             let checks = states.iter().copied().map(check).collect();
             let (reviews, threads, comments) = (Vec::new(), Vec::new(), Vec::new());
+            let (summary, review_requests) = (summary("1", 5), Vec::new());
             record.details =
-                Some(Details { summary: summary("1", 5), merge, checks, reviews, threads, comments });
+                Some(Details { summary, merge, checks, reviews, review_requests, threads, comments });
             record.view(Vec::new(), None).pull.checks
         };
         assert_eq!(state(&[], "1"), ChecksState::None);
@@ -301,6 +307,7 @@ mod tests {
             Check { name: "t".into(), commit: "1".into(), state: CheckState::Failed, url: None, note: None };
         let thread =
             Thread { id: "t".into(), is_resolved: false, file: None, line: None, comments: Vec::new() };
+        let asked = ReviewRequest { name: Some("me".into()), is_own: true, is_team: false };
         let mut details = Details {
             summary: summary("1", 5),
             merge,
@@ -309,12 +316,15 @@ mod tests {
                 review("ann", ReviewState::ChangesRequested),
                 review("ann", ReviewState::Commented),
             ],
+            review_requests: vec![asked.clone()],
             threads: vec![thread],
             comments: Vec::new(),
         };
         record.details = Some(details.clone());
         let all = [Reason::Conflicts, Reason::ChecksFailing, Reason::ChangesRequested, Reason::ThreadsOpen];
         assert_eq!(reasons(&record), all);
+        let requests = |record: &PullRecord| record.clone().view(Vec::new(), None).pull.review_requests;
+        assert_eq!(requests(&record), [asked]);
 
         details.merge.reasons.clear();
         details.checks[0].state = CheckState::Passed;
@@ -327,5 +337,6 @@ mod tests {
         let mut closed = failing;
         closed.summary.as_mut().unwrap().state = PullState::Closed;
         assert_eq!(reasons(&closed), []);
+        assert_eq!(requests(&closed), [], "nobody has to review it any more");
     }
 }

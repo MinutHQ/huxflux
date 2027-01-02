@@ -23,6 +23,7 @@
       "problem": null,
       "read_at_ms": 1772436840000,
       "repository": "lantern/lantern-app",
+      "review_requests": [],
       "summary": {
         "author": "robin",
         "base": "main",

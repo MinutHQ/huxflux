@@ -2,7 +2,7 @@
 import { type Asking, Problem } from "./api.ts";
 import { checksOf, mergeOf } from "./checks.ts";
 import type { Approvals, Discussion, Member, MergeRequest, Note, Project, Reviewer, User } from "./gitlab.ts";
-import type { Author, Comment, Details, Review, Thread } from "./huxflux.ts";
+import type { Author, Comment, Details, Review, ReviewRequest, Thread } from "./huxflux.ts";
 import { isInTrain } from "./merging.ts";
 import { project, summaryOf } from "./pulls.ts";
 
@@ -40,6 +40,7 @@ export async function findDetails(asking: Asking, repository: string, numbers: n
       merge: { ...mergeOf(one), is_queued: await isInTrain(asking, one) },
       checks: await checksOf(asking, one),
       reviews: reviewsOf(all, who),
+      review_requests: requestsOf(all, who),
       threads: discussions.filter((some) => !some.individual_note).flatMap((some) => threadOf(one, some, who)),
       comments: discussions.filter((some) => some.individual_note).flatMap((some) => commentsOf(one, some, who)),
     });
@@ -150,6 +151,11 @@ function stateOf(word: string): Review["state"] | undefined {
     default:
       return "unknown";
   }
+}
+
+function requestsOf({ reviewers }: Read, who: Who): ReviewRequest[] {
+  const waiting = reviewers.filter(({ state }) => state === "unreviewed" || state === "review_started");
+  return waiting.map(({ user }) => ({ name: user.username, is_own: who(user).is_own, is_team: false }));
 }
 
 function reviewsOf({ one, approvals, reviewers, discussions }: Read, who: Who): Review[] {

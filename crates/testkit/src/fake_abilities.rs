@@ -1,4 +1,5 @@
 use crate::fake_agent::Agent;
+use jiff::{Span, Timestamp, Unit};
 use serde_json::{Map, Value, json};
 
 /// What the fake agent says that it can do.
@@ -40,9 +41,16 @@ pub(crate) fn settings(model: &str, mode: &str, fast: bool) -> Value {
     ])
 }
 
+/// A time, or one from now on, such as `in 3h`. To the nearest minute.
+fn moment(text: &str) -> String {
+    let Some(span) = text.strip_prefix("in ") else { return text.into() };
+    let at = Timestamp::now() + span.parse::<Span>().unwrap();
+    at.round(Unit::Minute).unwrap().to_string()
+}
+
 /// The user's plan is used up, until this time if there is one.
 pub(crate) fn limit(id: &Value, resets_at: &str) {
-    let resets_at = Some(resets_at).filter(|at| !at.is_empty());
+    let resets_at = Some(moment(resets_at)).filter(|at| !at.is_empty());
     let data = json!({ "errorKind": "rate_limit", "resetsAt": resets_at });
     Agent::send(&json!({ "jsonrpc": "2.0", "id": id,
         "error": { "code": -32003, "message": "Quota exceeded", "data": data } }));
@@ -125,10 +133,29 @@ pub(crate) fn tokens(rest: &str) -> Value {
     json!({ "sessionUpdate": "token_usage", "usage": usage })
 }
 
-/// The plan of the user, and how much of it is used in percent.
-pub(crate) fn quota(percent: &str) {
-    let used: f64 = percent.parse().unwrap();
-    let meters = json!([{ "meterId": "week", "usedPercent": used, "resetsAt": "2100-01-01T00:00:00Z" }]);
+/// How much of five hours and of the week the user has used, in percent, and when both start again.
+/// Such as `30 55 2h 90h`. Only the first is needed.
+pub(crate) fn quota(rest: &str) {
+    let mut words = rest.split(' ');
+    let now = words.next().unwrap();
+    let week = words.next().unwrap_or(now);
+    let mut meter = |id: &str, label: &str, window: &str, hours: i64, used: &str| {
+        let used: f64 = used.parse().unwrap();
+        let status = if used >= 100.0 { "exceeded" } else { "ok" };
+        // The same until it has reset, or each report would be news.
+        let length = hours * 3600;
+        let next = (Timestamp::now().as_second() / length + 1) * length;
+        let resets_at = words.next().map_or_else(
+            || Timestamp::from_second(next).unwrap().to_string(),
+            |span| moment(&format!("in {span}")),
+        );
+        json!({ "meterId": id, "label": label, "window": window, "usedPercent": used, "status": status,
+            "resetsAt": resets_at })
+    };
+    let meters = [
+        meter("five_hour", "5 hour limit", "PT5H", 5, now),
+        meter("seven_day", "Weekly limit", "P7D", 7 * 24, week),
+    ];
     let params = json!({ "pools": [{ "poolId": "plan", "meters": meters }] });
     Agent::send(&json!({ "jsonrpc": "2.0", "method": "quota/status_update", "params": params }));
 }

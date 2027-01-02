@@ -27,6 +27,7 @@ huxflux-store.workspace = true
 huxflux-tools.workspace = true
 huxflux-tunnel.workspace = true
 huxflux-vcs.workspace = true
+jiff.workspace = true
 minisign.workspace = true
 rcgen = { workspace = true, features = ["x509-parser"] }
 huxflux-web.workspace = true

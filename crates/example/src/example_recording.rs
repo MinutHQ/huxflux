@@ -14,6 +14,7 @@ use crate::{example_captures::Capture, example_story::Story};
 /// Where the example is in the data, instead of a temporary folder.
 const FOLDER: &str = "/example";
 const ID_DIGITS: usize = 32;
+const HOUR_MS: i64 = 3_600_000;
 /// What the names of lines start with.
 const LINE: &str = "\"huxflux/";
 
@@ -67,8 +68,14 @@ impl Recording {
                 let fields = fields.into_iter().map(|(name, value)| {
                     let is_real = name.ends_with("_ms") && value.as_i64() >= Some(self.recorded_after_ms);
                     let is_far = value.as_i64() >= Some(self.recorded_after_ms + 86_400_000_000);
-                    let value =
-                        if is_real && !is_far { self.story_ends_ms.into() } else { self.fixed(value) };
+                    // What lies ahead, such as when a limit resets, stays as many hours away.
+                    let ahead_ms = value.as_i64().unwrap_or_default() - self.recorded_after_ms;
+                    let ahead_ms = (ahead_ms + HOUR_MS / 2).div_euclid(HOUR_MS) * HOUR_MS;
+                    let value = if is_real && !is_far {
+                        (self.story_ends_ms + ahead_ms).into()
+                    } else {
+                        self.fixed(value)
+                    };
                     (name, value)
                 });
                 Value::Object(fields.collect())

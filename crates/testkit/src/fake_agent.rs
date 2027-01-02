@@ -167,7 +167,7 @@ impl Agent {
             "session/load" => {
                 (0..500).for_each(|number| Self::say(&format!("old {number}")));
                 Self::update("ses-1", &fake_abilities::tokens("9000"));
-                fake_abilities::report_if(self.has("knows-limits"), "quota", "30");
+                fake_abilities::report_if(self.has("knows-limits"), "quota", "30 55");
                 Self::reply(id, &json!({ "configOptions": self.settings() }));
             }
             "session/set_config_option" => {

@@ -20,6 +20,7 @@ pub(crate) struct Pull {
     pub(crate) reviews: Vec<Value>,
     pub(crate) threads: Vec<Value>,
     pub(crate) comments: Vec<Value>,
+    pub(crate) requested: Vec<Value>,
     /// Its place in a stack of pull requests.
     pub(crate) stacked: Option<u32>,
 }
@@ -76,6 +77,11 @@ pub(crate) fn said(id: &str, by: &str, association: &str, at: Timestamp) -> Valu
         "authorAssociation": association, "viewerDidAuthor": by == "me", "isMinimized": false,
         "author": { "__typename": if by == "app" { "Bot" } else { "User" }, "login": by },
     })
+}
+
+pub(crate) fn requested(name: &str) -> Value {
+    let who = json!({ "__typename": "User", "login": name, "isViewer": name == "me" });
+    json!({ "requestedReviewer": who })
 }
 
 pub(crate) fn with(mut value: Value, more: &Value) -> Value {
@@ -141,6 +147,7 @@ impl Pull {
             "commits": { "nodes": [{ "commit": { "oid": self.commit, "statusCheckRollup": checks } }] },
             "reviews": last(&self.reviews, 50, None), "reviewThreads": threads(&self.threads, 30, 20, None),
             "comments": last(&self.comments, 50, None), "isInMergeQueue": false,
+            "reviewRequests": first(&self.requested, 50, None),
         })
     }
 }

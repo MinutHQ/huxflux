@@ -105,7 +105,11 @@ until {folder}/settings-1
 write src/map_settings.rs fn map_settings() {}\n
 run git checkout --quiet -b settings/map && git add . && git commit --quiet --message "Move the map settings"
 until {folder}/settings-2
+quota 34 58 2h 76h
 tell Three pull requests are open. Please look at them in this order:\n\n1. Account settings\n2. Map settings\n3. The old page
+== Read Kim's pull request about distances, before I review it.
+think Kim asks for a review, so I only read and change nothing.
+tell Kim's change is small and has tests. One thing to ask: should people see miles or kilometres at first?
 == Go through all files and clean up the old sync code.
 tell I go through the files one by one.
 repeat 70
@@ -121,7 +125,8 @@ use ask_for_secret {"what": "Deploy key", "why": "To publish the server to the t
 tell I go on as soon as I have the key.
 == Compare all translations with the English text.
 open src/main.rs
-limit 2100-01-01T00:00:00Z
+quota 100 62 3h 100h
+limit in 3h
 == Delete the demo data, we don't need it any more.
 run echo "12 demo hikes"
 ask Delete the demo data: rm -r data/demo

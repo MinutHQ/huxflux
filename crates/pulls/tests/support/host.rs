@@ -352,6 +352,7 @@ pub(crate) fn open(number: u64, line: &str, commit: &str, clock: &Clock) -> Deta
         merge,
         checks: Vec::new(),
         reviews: Vec::new(),
+        review_requests: Vec::new(),
         threads: Vec::new(),
         comments: Vec::new(),
     }

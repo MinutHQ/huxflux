@@ -13,11 +13,18 @@ pull lantern-app {"number": 42, "title": "Move the account settings to their own
   "state": "open", "checks": {"build": "passed", "test": "passed"},
   "reviews": {"kim": "approved"}}
 pull lantern-app {"number": 43, "title": "Move the map settings to their own page", "line": "settings/map",
-  "state": "open", "checks": {"build": "passed", "test": "pending"}, "reasons": ["checks_pending"], "mergeable": "no"}
+  "state": "open", "checks": {"build": "passed", "test": "pending"}, "reasons": ["checks_pending"], "mergeable": "no",
+  "review_requests": ["kim"]}
 pull lantern-app {"number": 44, "title": "Remove the old settings page", "line": "settings/old", "state": "draft"}
 post account-pull=/v1/pulls/link {"agent": "{many-pulls}", "url": "https://code.example/lantern/lantern-app/pull/42"}
 post /v1/pulls/link {"agent": "{many-pulls}", "url": "https://code.example/lantern/lantern-app/pull/43"}
 post /v1/pulls/link {"agent": "{many-pulls}", "url": "https://code.example/lantern/lantern-app/pull/44"}
+
+# A pull request of someone else, who asks the user for a review.
+chat review lantern-app Kim's pull request | Read Kim's pull request about distances, before I review it.
+pull lantern-app {"number": 40, "title": "Show distances in miles", "line": "kim/miles", "author": "kim",
+  "state": "open", "checks": {"build": "passed", "test": "passed"}, "review_requests": ["robin"]}
+post /v1/pulls/link {"agent": "{review}", "url": "https://code.example/lantern/lantern-app/pull/40"}
 
 # A pull request that nobody takes care of any more.
 chat photos lantern-app Smaller photos
@@ -140,6 +147,7 @@ save-chat full/chats/bot {hut}
 save-chat full/chats/secret {secret}
 save-chat full/chats/usage-limit {limit}
 save-project full/project {reached}
+save full/usage-limits /v1/usage/limits
 save full/approvals /v1/approvals
 save full/secret-requests /v1/secret-requests
 save full/connections /v1/connections

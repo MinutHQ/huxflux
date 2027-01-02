@@ -210,6 +210,7 @@ mod tests {
             merge,
             checks: Vec::new(),
             reviews: Vec::new(),
+            review_requests: Vec::new(),
             threads: Vec::new(),
             comments: Vec::new(),
         }

@@ -21,6 +21,7 @@
       "problem": null,
       "read_at_ms": 1772447824000,
       "repository": "lantern/lantern-app",
+      "review_requests": [],
       "summary": {
         "author": "robin",
         "base": "main",
@@ -60,6 +61,13 @@
       "problem": null,
       "read_at_ms": 1772447824000,
       "repository": "lantern/lantern-app",
+      "review_requests": [
+        {
+          "is_own": false,
+          "is_team": false,
+          "name": "kim"
+        }
+      ],
       "summary": {
         "author": "robin",
         "base": "main",
@@ -97,6 +105,7 @@
       "problem": null,
       "read_at_ms": 1772447884000,
       "repository": "lantern/lantern-app",
+      "review_requests": [],
       "summary": {
         "author": "robin",
         "base": "main",
@@ -114,5 +123,5 @@
       "user_merge": null
     }
   ],
-  "seq": 1467
+  "seq": 1491
 }

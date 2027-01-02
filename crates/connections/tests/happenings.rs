@@ -51,7 +51,15 @@ fn details(state: PullState, commit: &str, checks: &[CheckState]) -> Details {
     };
     let merge = Merge { mergeable: Mergeable::Unknown, reasons: vec![], note: None, is_queued: false };
     let checks = checks.iter().map(check).collect();
-    Details { summary, merge, checks, reviews: vec![], threads: vec![], comments: vec![] }
+    Details {
+        summary,
+        merge,
+        checks,
+        reviews: vec![],
+        review_requests: vec![],
+        threads: vec![],
+        comments: vec![],
+    }
 }
 
 fn say(tx: &mut Tx<'_>, pull: PullId, kind: &'static str, data: Value) -> huxflux_kernel::Result<()> {

@@ -22,11 +22,12 @@ GitHub, following the [code host standard](../../plans/004-protocols.md#code-hos
 - **What stands in the way is worked out here,** from the checks, reviews, branch protection and rulesets, because GitHub tells an administrator only that something does. A rule that GitHub says nothing about is named with that remark. If nothing can be named, it can't be skipped.
 - **One in a stack isn't merged,** because GitHub would merge those below it as well.
 - **A line is deleted only at the commit that was merged,** which GitHub checks in the same step.
+- **A team that is asked for a review has no name here.** Asking for it fails the whole request if the sign-in has no `read:org` right.
 - Someone has a say if GitHub calls them owner, member or collaborator. Apps do too, because someone with rights added them.
 
 ## Limits
 
-The first answer has the last 50 reviews and comments, the last 30 threads with 20 comments each, and the first 100 checks. The rest is read page by page, up to 30 more for each request of the hub.
+The first answer has the last 50 reviews and comments, the last 30 threads with 20 comments each, and the first 100 checks and 50 people who are asked for a review. The rest, but for those people, is read page by page, up to 30 more for each request of the hub.
 
 ## Tests
 

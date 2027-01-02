@@ -1306,6 +1306,26 @@
             }
           },
           {
+            "name": "after",
+            "in": "query",
+            "description": "The `position` of the newest entry you have, if there are newer ones. Returns the next after it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "around",
+            "in": "query",
+            "description": "Returns this entry with what came before and after it. Use it to go to what a message answers.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "description": "At most 200.",
@@ -1328,6 +1348,57 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/transcript/{entry}/reactions": {
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Put emoji on an entry, in place of those that you put there before. What the agent put there stays.",
+        "description": "The agent hears of it with your next message. A reaction alone never starts a turn, and never allows anything.",
+        "operationId": "react",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "entry",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EntryId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyReactions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -17780,7 +17851,8 @@
           "id",
           "turn",
           "kind",
-          "content"
+          "content",
+          "reactions"
         ],
         "properties": {
           "at_ms": {
@@ -17812,6 +17884,13 @@
             "format": "int64",
             "description": "Load older entries with this.",
             "minimum": 0
+          },
+          "reactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reaction"
+            },
+            "description": "Emoji on it, in the order in which they came. `entry.reactions` replaces them."
           },
           "seq": {
             "type": "integer",
@@ -17884,6 +17963,41 @@
       "EntryId": {
         "type": "string",
         "pattern": "^ent_[0-9a-f]{32}$"
+      },
+      "EntryReactionsEvent": {
+        "type": "object",
+        "description": "The emoji on an entry are these now.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The emoji on an entry are these now.",
+            "required": [
+              "id",
+              "reactions"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/EntryId"
+              },
+              "reactions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Reaction"
+                }
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "entry.reactions"
+            ]
+          }
+        }
       },
       "EntryTextEvent": {
         "type": "object",
@@ -19266,6 +19380,9 @@
             "$ref": "#/components/schemas/EntryChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/EntryReactionsEvent"
+          },
+          {
             "$ref": "#/components/schemas/EntryTextEvent"
           },
           {
@@ -19669,6 +19786,7 @@
             "decider.changed": "#/components/schemas/DeciderChangedEvent",
             "entry.added": "#/components/schemas/EntryAddedEvent",
             "entry.changed": "#/components/schemas/EntryChangedEvent",
+            "entry.reactions": "#/components/schemas/EntryReactionsEvent",
             "entry.text": "#/components/schemas/EntryTextEvent",
             "favourite_models.changed": "#/components/schemas/FavouriteModelsChangedEvent",
             "grant.recorded": "#/components/schemas/GrantRecordedEvent",
@@ -21142,6 +21260,16 @@
           "id": {
             "$ref": "#/components/schemas/EntryId"
           },
+          "reply_to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Quote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sent_at_ms": {
             "type": "integer",
             "format": "int64"
@@ -21490,6 +21618,21 @@
           },
           "muted": {
             "type": "boolean"
+          }
+        }
+      },
+      "MyReactions": {
+        "type": "object",
+        "required": [
+          "emoji"
+        ],
+        "properties": {
+          "emoji": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "At most ten. Empty takes all of yours away."
           }
         }
       },
@@ -22581,6 +22724,17 @@
             },
             "description": "At most 20, uploaded before."
           },
+          "reply_to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NewReply",
+                "description": "What it answers, if the user chose something in the chat. Then it is never a command."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tags": {
             "type": "array",
             "items": {
@@ -22735,6 +22889,26 @@
             "format": "int32",
             "description": "With this, it starts at once. Without it, the leader proposes the limits first.",
             "minimum": 0
+          }
+        }
+      },
+      "NewReply": {
+        "type": "object",
+        "description": "What a new message answers.",
+        "required": [
+          "entry"
+        ],
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/EntryId",
+            "description": "An entry of the chat's transcript with something to read in it."
+          },
+          "part": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The words that the user selected, as the app showed them. Without them, the whole entry is answered. After 4000\nletters they are cut off."
           }
         }
       },
@@ -26774,6 +26948,48 @@
           }
         }
       },
+      "Quote": {
+        "type": "object",
+        "description": "What a message answers, as it was when the message was sent. It stays like that, whatever happens to the entry.",
+        "required": [
+          "entry",
+          "text",
+          "is_part"
+        ],
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Author",
+                "description": "Who wrote that. Missing if it was the agent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry": {
+            "$ref": "#/components/schemas/EntryId"
+          },
+          "is_part": {
+            "type": "boolean",
+            "description": "The user selected these words."
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Where the entry is in the transcript. Missing if it isn't in the version that the chat shows, such as after\ngoing back to before it. Then show the quote without a way to go there.",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string",
+            "description": "The start of the entry, or the words of it that the user selected."
+          }
+        }
+      },
       "Reach": {
         "type": "string",
         "description": "What programs in the terminal can reach.",
@@ -26781,6 +26997,34 @@
           "agent",
           "everything"
         ]
+      },
+      "ReactedBy": {
+        "type": "string",
+        "description": "There can be others in later versions. Show them without a name.",
+        "enum": [
+          "user",
+          "agent"
+        ]
+      },
+      "Reaction": {
+        "type": "object",
+        "required": [
+          "emoji",
+          "by",
+          "at_ms"
+        ],
+        "properties": {
+          "at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "by": {
+            "$ref": "#/components/schemas/ReactedBy"
+          },
+          "emoji": {
+            "type": "string"
+          }
+        }
       },
       "ReadTo": {
         "type": "object",
@@ -29159,6 +29403,17 @@
             "items": {
               "$ref": "#/components/schemas/Attachment"
             }
+          },
+          "reply_to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Quote",
+                "description": "What it answers."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tags": {
             "type": "array",
@@ -32628,7 +32883,8 @@
                 "id",
                 "turn",
                 "kind",
-                "content"
+                "content",
+                "reactions"
               ],
               "properties": {
                 "at_ms": {
@@ -32660,6 +32916,13 @@
                   "format": "int64",
                   "description": "Load older entries with this.",
                   "minimum": 0
+                },
+                "reactions": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reaction"
+                  },
+                  "description": "Emoji on it, in the order in which they came. `entry.reactions` replaces them."
                 },
                 "seq": {
                   "type": "integer",
@@ -33078,6 +33341,16 @@
                 },
                 "id": {
                   "$ref": "#/components/schemas/EntryId"
+                },
+                "reply_to": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Quote"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "sent_at_ms": {
                   "type": "integer",

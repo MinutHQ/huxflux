@@ -10,6 +10,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 |---|---|
 | `create_agent` | Starts a worker with its own workspace, and with its first message if there is one. For an agent, the policy decides. |
 | `send_message` | Saves a message for the next turn, or puts it into the running one |
+| `set_reactions`, `react` | Emoji on an entry, from the user and from the agent |
 | `cancel_message` | Takes a message out of the queue |
 | `stop_agent` | Ends the current turn, or gives up what a usage limit interrupted |
 | `archive_agent`, `restore_agent` | Puts a chat away and brings it back |
@@ -55,7 +56,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `reach`, `access` | What its programs can reach, for the machine and for people. The choice is in [`profiles`](../profiles). |
 | `agent`, `agents`, `agents_in_list`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `turns`, `points`, `versions`, `files`, `settings`, `naming`, `is_active`, `quiet_since` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `agent.archived`, `agent.restored`, `agent.pinned_changed`, `agent.deleting`, `agent.deleting_failed`, `agent.deleted`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`, `secret.asked`, `secret.answered`. `naming.changed` is about `naming`, `archiving.changed` about `archiving`, `new_chats.changed` about `new_chats`, `favourite_models.changed` about `favourite_models`, and `choices.changed` about `choices` or `project:<id>`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `agent.archived`, `agent.restored`, `agent.pinned_changed`, `agent.deleting`, `agent.deleting_failed`, `agent.deleted`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `entry.reactions`, `question.asked`, `question.answered`, `question.withdrawn`, `secret.asked`, `secret.answered`. `naming.changed` is about `naming`, `archiving.changed` about `archiving`, `new_chats.changed` about `new_chats`, `favourite_models.changed` about `favourite_models`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 
@@ -64,7 +65,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - `Activity` is worked out from the active turn and the machine's connection. It is never saved, so it can't be out of date.
 - When a turn ends, for whatever reason, the next message in the queue starts a new one in the same transaction.
 - A message is delivered once the machine confirms it. Until then, it is waiting.
-- **The three `entry.…` events are enough to keep a transcript up to date,** messages included. Only after `agent.moved` and `agent.version_changed` it has to be loaded again.
+- **The four `entry.…` events are enough to keep a transcript up to date,** messages included. Only after `agent.moved` and `agent.version_changed` it has to be loaded again.
 - **An answer has to fit the question,** or it is refused and the question stays open. Otherwise the agent would wait forever for one that its machine didn't understand.
 - If a turn ends before the agent received the message that started it, that message is `failed`, or `cancelled` if the user stopped the turn. It is not tried again, or a broken start would repeat forever. Other messages return to the queue.
 - Settings are named and listed by the harness. No name or value is known here. A choice applies from the next turn that is sent, and the turn fails if the harness doesn't accept it.
@@ -109,6 +110,15 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - `user_message` never finds its messages, so they can't be the reason for a permission.
 - It answers the forms of its own workers. It allows something only if the user passed that on, and only once at a time.
 - One that the user has muted, in a chat or everywhere, can't write, answer or start anything there. Its work goes on.
+
+### Answers and reactions
+
+- **`reply_to` keeps a copy of the words that it answers,** so the quote stays when its entry is far up or in a version that the user left. Its `position` is looked up with each read.
+- The agent reads the quote in front of the message, each line marked with `>`. It never becomes part of the user's own text, so `user_message` can't find the agent's words in it.
+- **Only the user can answer like this.** Nobody checks that a selected part was said, because apps show Markdown in another form.
+- An answer is never a command, because nothing can come before one.
+- **The user's emoji reach the agent with the next message from the user,** each once. If that message is lost, they come with the one after it. They start no turn and are no permission.
+- An agent knows no IDs of messages, so its tool `react` finds one by some of its words.
 
 ### Who wrote a message
 

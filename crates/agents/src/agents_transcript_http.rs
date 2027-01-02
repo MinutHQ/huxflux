@@ -1,13 +1,13 @@
 //! What a chat shows: what was said and done, and the turns that this belongs to.
 
 use axum::{Json, extract::State};
-use huxflux_kernel::{AgentId, TurnId};
+use huxflux_kernel::{AgentId, EntryId, Error, TurnId};
 use huxflux_web::{Failed, Id, Query, Snapshot, Web};
 use serde::Deserialize;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    agents_model::{ChatTurn, Entry},
+    agents_entries::{ChatTurn, Entry, transcript_after, transcript_around},
     agents_queries,
 };
 
@@ -22,6 +22,11 @@ pub(crate) fn routes() -> OpenApiRouter<Web> {
 struct Page {
     /// The `position` of the oldest entry you have. Without it, the newest entries are returned.
     before: Option<u64>,
+    /// The `position` of the newest entry you have, if there are newer ones. Returns the next after it.
+    after: Option<u64>,
+    /// Returns this entry with what came before and after it. Use it to go to what a message answers.
+    #[param(value_type = Option<String>)]
+    around: Option<EntryId>,
     /// At most 200.
     #[param(default = 50)]
     limit: Option<u32>,
@@ -51,7 +56,12 @@ async fn get_transcript(
     let limit = page.limit.unwrap_or(50).min(MAX_PAGE);
     web.read(move |connection| {
         agents_queries::agent(connection, id)?;
-        agents_queries::transcript(connection, id, page.before, limit)
+        match (page.before, page.after, page.around) {
+            (before, None, None) => agents_queries::transcript(connection, id, before, limit),
+            (None, Some(after), None) => transcript_after(connection, id, after, limit),
+            (None, None, Some(entry)) => transcript_around(connection, id, entry, limit),
+            _ => Err(Error::invalid("one_place", "Give only one of `before`, `after` and `around`.")),
+        }
     })
     .await
 }

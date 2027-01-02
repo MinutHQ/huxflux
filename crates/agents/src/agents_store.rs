@@ -257,8 +257,8 @@ pub(crate) fn set_stop_command(connection: &Connection, turn: TurnId, command: C
 pub(crate) fn add_message(connection: &Connection, message: &Message, key: Option<&str>) -> Result<()> {
     connection.execute(
         "INSERT INTO agents_messages (id, agent, author, approval, about, text, files, send_key, sent_at_ms, connection,
-             is_command, sender, tags, to_worker, held)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+             is_command, sender, tags, to_worker, held, reply_to)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         params![
             message.id.to_string(),
             message.agent.to_string(),
@@ -275,6 +275,7 @@ pub(crate) fn add_message(connection: &Connection, message: &Message, key: Optio
             serde_json::to_string(&message.tags)?,
             is_for_worker(&message.tags),
             message.held,
+            message.reply_to.as_ref().map(serde_json::to_string).transpose()?,
         ],
     )?;
     Ok(())

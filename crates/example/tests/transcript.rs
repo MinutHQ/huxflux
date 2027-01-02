@@ -18,6 +18,7 @@ pub(crate) fn follow(entries: &mut Vec<Value>, event: &Value) {
                 entry[field] = data[field].clone();
             }
         }
+        ("entry.reactions", Some(entry)) => entry["reactions"] = data["reactions"].clone(),
         ("entry.text", Some(entry)) => {
             let text = entry["content"]["text"].as_str().unwrap().to_owned();
             entry["content"]["text"] = json!(text + data["text"].as_str().unwrap());

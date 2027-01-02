@@ -7,14 +7,14 @@ use huxflux_store::{NewEvent, Tx, current_seq};
 use rusqlite::Connection;
 
 use crate::{
-    agents_authors::told,
+    agents_authors::{in_lines, told},
     agents_callers::is_started_by,
-    agents_entry_store,
+    agents_emoji, agents_entry_store,
     agents_events::AgentEvent,
     agents_flow::{publish_entry, start_next},
     agents_model::{AgentRecord, Message, MessageState, Turn, agent_not_found},
     agents_queries::is_active,
-    agents_reading_store, agents_store,
+    agents_reading_store, agents_replies, agents_store,
     agents_tags::{HeldTalk, MOST_TALK, Mention, ToBot, bots_in, start_of, tagged_in},
     agents_tags_store::{self, SavedMention},
     agents_turn::TurnState,
@@ -43,7 +43,16 @@ pub(crate) fn check_can_tag(connection: &Connection, chat: &AgentRecord, tags: &
 pub(crate) fn input(connection: &Connection, message: Message) -> Result<Input> {
     let bot = bots_in(&message.tags).next();
     let name = bot.map(|bot| bot_author(connection, bot)).transpose()?.map(|bot| bot.name);
-    let text = told(&message.author, message.text, name.as_deref());
+    let mut before = Vec::new();
+    // A command has to be the first thing in a message, so it brings nothing. The next message does.
+    if message.is_from_user() && !message.command {
+        before.extend(agents_emoji::as_read(connection, message.agent, message.id)?);
+        before.extend(message.reply_to.as_ref().map(agents_replies::as_read));
+    }
+    let mut text = told(&message.author, message.text, name.as_deref());
+    if !before.is_empty() {
+        text = format!("{}\n\n{text}", before.join("\n"));
+    }
     Ok(Input { id: message.id, text, files: message.files, command: message.command })
 }
 
@@ -172,11 +181,14 @@ pub fn waiting_for_bots(connection: &Connection) -> Result<Vec<ToBot>> {
     Ok(waiting)
 }
 
-/// What a tagged bot gets to read: this entry and nothing else of the chat. Files are only named.
+/// What a tagged bot gets to read: this entry with what it answers, and nothing else of the chat. Files are only named.
 pub fn words_for_bot(connection: &Connection, entry: EntryId) -> Result<String> {
     let mut text = text_of(connection, entry)?.unwrap_or_default();
-    let files = agents_store::message(connection, entry)?.map(|message| message.files).unwrap_or_default();
-    for file in files {
+    let message = agents_store::message(connection, entry)?;
+    if let Some(quote) = message.as_ref().and_then(|message| message.reply_to.as_ref()) {
+        text = format!("{}\n\n{text}", in_lines(&quote.text));
+    }
+    for file in message.map(|message| message.files).unwrap_or_default() {
         text.extend(["\n(attached here: ", &file.name, ")"]);
     }
     Ok(text)

@@ -87,10 +87,10 @@ impl Tool for ListTasks {
     fn definition(&self) -> Definition {
         Definition {
             name: "list_tasks".into(),
-            description: "Lists the tasks you can see, or one of them in full.".into(),
+            description: "Lists the tasks, or shows one.".into(),
             input: json!({ "type": "object", "properties": {
-                "task": { "type": "integer", "description": "Number of the one to show in full" },
-                "finished": { "type": "boolean", "description": "List finished ones instead" },
+                "task": { "type": "integer", "description": "Number of the one to show" },
+                "finished": { "type": "boolean", "description": "Only finished ones" },
             }}),
             roles: Role::ALL.into(),
         }
@@ -238,7 +238,7 @@ impl Tool for SaveTask {
                 "state": { "enum": ["finished", "blocked", "working", "closed", "open"] },
                 "comment": text("A remark. With `blocked`, what you need. With `working`, the solution."),
                 "before": { "type": "integer", "description": "Leaders: move it before this task" },
-                "repository": text("Leaders: name of the one it belongs in"),
+                "repository": text("Leaders: its name"),
                 "assign": text("Leaders: `new`, `me` or a worker's ID. Alone, or with `repository`."),
             }}),
             roles: Role::ALL.into(),

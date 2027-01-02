@@ -1,6 +1,6 @@
 //! What a conversation consists of. Newer harnesses and hubs add more, so readers skip what they don't know.
 
-use huxflux_kernel::{AgentId, FileHash, RequestId};
+use huxflux_kernel::{AgentId, EntryId, FileHash, RequestId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -99,6 +99,24 @@ pub struct SentMessage {
     pub about: Option<String>,
     /// It was a command of the harness.
     pub command: bool,
+    /// What it answers.
+    #[serde(default)]
+    pub reply_to: Option<Quote>,
+}
+
+/// What a message answers, as it was when the message was sent. It stays like that, whatever happens to the entry.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Quote {
+    pub entry: EntryId,
+    /// Who wrote that. Missing if it was the agent.
+    pub author: Option<Author>,
+    /// The start of the entry, or the words of it that the user selected.
+    pub text: String,
+    /// The user selected these words.
+    pub is_part: bool,
+    /// Where the entry is in the transcript. Missing if it isn't in the version that the chat shows, such as after
+    /// going back to before it. Then show the quote without a way to go there.
+    pub position: Option<u64>,
 }
 
 /// As the harness reports it, so it can have more fields than these.

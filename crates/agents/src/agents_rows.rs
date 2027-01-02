@@ -9,7 +9,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::{
-    agents_model::{AgentRecord, Entry, Message, MessageState, Question, Turn},
+    agents_entries::Entry,
+    agents_model::{AgentRecord, Message, MessageState, Question, Turn},
     agents_naming::NameSource,
     agents_turn::TurnState,
 };
@@ -103,6 +104,7 @@ pub(crate) fn message_row(row: &Row<'_>) -> rusqlite::Result<Message> {
         approval: optional_id(row, "approval")?,
         about: row.get("about")?,
         text: row.get("text")?,
+        reply_to: parsed(row, "reply_to")?,
         command: row.get("is_command")?,
         files: parsed(row, "files")?.unwrap_or_default(),
         state: state_of(row, "state", &MessageState::ALL, MessageState::as_str)?,
@@ -129,6 +131,7 @@ pub(crate) fn entry_row(row: &Row<'_>) -> rusqlite::Result<Entry> {
         at_ms: row.get("at_ms")?,
         ended_at_ms: row.get("ended_at_ms")?,
         kind: row.get("kind")?,
+        reactions: parsed(row, "reactions")?.unwrap_or_default(),
         content: json(row, "content")?.unwrap_or_default(),
     })
 }

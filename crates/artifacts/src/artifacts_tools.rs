@@ -98,18 +98,18 @@ impl Tool for PublishArtifact {
         Definition {
             name: TOOL_NAMES[0].into(),
             description: "Shows the user a document, web page, picture or file that you made. Pages can use \
-                          scripts, but have no network, so include everything they load."
+                          scripts, but no network, so include all they load."
                 .into(),
             input: json!({ "type": "object", "required": ["files"], "properties": {
                 "files": {
                     "type": "array", "items": { "type": "string" },
-                    "description": "Paths in your workspace. A folder means all in it that isn't hidden.",
+                    "description": "Paths in your workspace, also of folders",
                 },
                 "title": { "type": "string" },
-                "text": text("What it shows, for those who can't see it"),
+                "text": text("For those who can't see it"),
                 "kind": { "enum": ["markdown", "html", "image", "file"] },
-                "artifact": { "type": "integer", "description": "Number, to make a new version of it" },
-                "base": { "type": "integer", "description": "With `artifact`: the version you changed" },
+                "artifact": { "type": "integer", "description": "To make a new version of it" },
+                "base": { "type": "integer", "description": "The version you changed" },
                 "data": {
                     "type": "object",
                     "description": "What a page saves for all who open it, by name: {\"votes\": {\"see\": \
@@ -208,7 +208,7 @@ impl Tool for ReadArtifact {
     fn definition(&self) -> Definition {
         Definition {
             name: TOOL_NAMES[1].into(),
-            description: "Lists artifacts, or shows one of them, or a file in it.".into(),
+            description: "Lists artifacts, or shows one or a file in it.".into(),
             input: json!({ "type": "object", "properties": {
                 "artifact": { "type": "integer" },
                 "version": { "type": "integer" },

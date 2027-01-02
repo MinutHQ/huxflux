@@ -25,6 +25,7 @@ pub fn tell_agent(tx: &mut Tx<'_>, agent: AgentId, about: String, text: String) 
         approval: None,
         about: Some(about),
         text,
+        reply_to: None,
         command: false,
         files: Vec::new(),
         state: MessageState::Waiting,

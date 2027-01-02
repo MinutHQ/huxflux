@@ -21,11 +21,12 @@
         "toolCallId": "call-1"
       },
       "ended_at_ms": 1773570064000,
-      "id": "ent_000000000000000000000000000001d5",
+      "id": "ent_000000000000000000000000000001d6",
       "kind": "tool_call",
-      "position": 569,
-      "seq": 1000,
-      "turn": "trn_000000000000000000000000000001d4"
+      "position": 571,
+      "reactions": [],
+      "seq": 1005,
+      "turn": "trn_000000000000000000000000000001d5"
     },
     {
       "at_ms": 1773570064000,
@@ -37,16 +38,18 @@
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "Compare all translations with the English text."
       },
       "ended_at_ms": null,
-      "id": "ent_000000000000000000000000000001d3",
+      "id": "ent_000000000000000000000000000001d4",
       "kind": "message",
-      "position": 568,
-      "seq": 996,
-      "turn": "trn_000000000000000000000000000001d4"
+      "position": 570,
+      "reactions": [],
+      "seq": 1001,
+      "turn": "trn_000000000000000000000000000001d5"
     }
   ],
-  "seq": 1599
+  "seq": 1604
 }

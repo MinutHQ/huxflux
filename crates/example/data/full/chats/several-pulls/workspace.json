@@ -2,8 +2,8 @@
   "data": {
     "base": null,
     "failure": null,
-    "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000095",
-    "id": "wsp_00000000000000000000000000000095",
+    "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000096",
+    "id": "wsp_00000000000000000000000000000096",
     "line": "settings/map",
     "machine": "mch_00000000000000000000000000000002",
     "operation": null,
@@ -11,5 +11,5 @@
     "state": "ready",
     "used_folder": null
   },
-  "seq": 1599
+  "seq": 1604
 }

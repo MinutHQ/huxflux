@@ -64,8 +64,7 @@ struct StartProject;
 
 impl Tool for StartProject {
     fn definition(&self) -> Definition {
-        let description = "Proposes a project that you lead, for work that needs several workers. If you lead \
-                           one, proposes other limits for it. The user approves it.";
+        let description = "Proposes a project that you lead, for work for several workers, or other limits for the one you lead. The user approves it.";
         Definition {
             name: "start_project".into(),
             description: description.into(),
@@ -73,7 +72,7 @@ impl Tool for StartProject {
                 "name": { "type": "string" },
                 "goal": { "type": "string" },
                 "workers": { "type": "integer", "description": "The most that work at once" },
-                "tokens": { "type": "integer", "description": "The most that all may use together" },
+                "tokens": { "type": "integer", "description": "The most for all together" },
                 "uses": {
                     "type": "array",
                     "description": "What workers should run on, if it matters",

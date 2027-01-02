@@ -6,7 +6,8 @@ use rusqlite::{Connection, params};
 use serde_json::Value;
 
 use crate::{
-    agents_model::{Entry, Turn},
+    agents_entries::Entry,
+    agents_model::Turn,
     agents_rows::entry_row,
     agents_store::{many, one},
 };
@@ -77,9 +78,12 @@ pub(crate) fn save_end(connection: &Connection, id: EntryId, at_ms: Option<i64>)
     Ok(one(connection, sql, params![id.to_string(), at_ms], |row| row.get("ended_at_ms"))?.flatten())
 }
 
-/// Text that came in pieces is joined, and a message has what was sent.
+/// Text that came in pieces is joined, and a message has what was sent. What it answers has a position only if that is
+/// in the version of the chat that is shown.
 const ENTRY: &str =
     "SELECT e.position, e.seq, e.id, e.turn, e.kind, coalesce(e.at_ms, m.sent_at_ms) AS at_ms, e.ended_at_ms,
+    (SELECT json_group_array(json_object('emoji', o.emoji, 'by', o.by, 'at_ms', o.at_ms) ORDER BY o.position)
+     FROM agents_emoji o WHERE o.entry = e.id) AS reactions,
     coalesce(
         (SELECT json_set(e.content, '$.text',
             json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))
@@ -87,7 +91,10 @@ const ENTRY: &str =
         e.content,
         json_object('text', m.text, 'files', json(m.files), 'author',
             json(coalesce(m.sender, json_object('kind', 'huxflux'))), 'tags', json(m.tags), 'approval', m.approval, 'about', m.about,
-            'command', json(iif(m.is_command, 'true', 'false')))
+            'command', json(iif(m.is_command, 'true', 'false')),
+            'reply_to', json(iif(m.reply_to IS NULL, 'null', json_set(m.reply_to, '$.position',
+                (SELECT r.position FROM agents_entries r JOIN agents_turns t ON t.id = r.turn
+                 WHERE r.id = m.reply_to ->> '$.entry' AND r.agent = m.agent AND t.hidden = 0)))))
     ) AS content
     FROM agents_entries e LEFT JOIN agents_messages m ON m.id = e.id";
 
@@ -98,6 +105,25 @@ pub(crate) fn entry(connection: &Connection, id: EntryId) -> Result<Option<Entry
 /// What isn't in a version that the user left.
 const VISIBLE: &str =
     "e.agent = ?1 AND e.turn NOT IN (SELECT id FROM agents_turns WHERE agent = ?1 AND hidden = 1)";
+
+/// Nothing if it belongs to a version that the user left.
+pub(crate) fn visible_entry(connection: &Connection, agent: AgentId, id: EntryId) -> Result<Option<Entry>> {
+    let sql = format!("{ENTRY} WHERE {VISIBLE} AND e.id = ?2");
+    one(connection, &sql, [agent.to_string(), id.to_string()], entry_row)
+}
+
+/// The next ones after this position, the newest of them first.
+pub(crate) fn entries_after(
+    connection: &Connection,
+    agent: AgentId,
+    after: u64,
+    limit: u32,
+) -> Result<Vec<Entry>> {
+    let sql = format!("{ENTRY} WHERE {VISIBLE} AND e.position > ?2 ORDER BY e.position LIMIT ?3");
+    let mut found = many(connection, &sql, params![agent.to_string(), after, limit], entry_row)?;
+    found.reverse();
+    Ok(found)
+}
 
 /// The worker isn't told about what went only to others.
 const FOR_WORKER: &str = "e.id NOT IN (SELECT id FROM agents_messages WHERE agent = ?1 AND to_worker = 0)";

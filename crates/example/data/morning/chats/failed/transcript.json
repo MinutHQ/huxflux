@@ -6,11 +6,12 @@
         "text": "I look for the code that reads the battery."
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000002f",
+      "id": "ent_00000000000000000000000000000030",
       "kind": "text",
-      "position": 53,
-      "seq": 173,
-      "turn": "trn_0000000000000000000000000000002c"
+      "position": 55,
+      "reactions": [],
+      "seq": 177,
+      "turn": "trn_0000000000000000000000000000002d"
     },
     {
       "at_ms": 1773559560000,
@@ -37,11 +38,12 @@
         "toolCallId": "call-2"
       },
       "ended_at_ms": 1773559560000,
-      "id": "ent_0000000000000000000000000000002e",
+      "id": "ent_0000000000000000000000000000002f",
       "kind": "tool_call",
-      "position": 51,
-      "seq": 171,
-      "turn": "trn_0000000000000000000000000000002c"
+      "position": 53,
+      "reactions": [],
+      "seq": 175,
+      "turn": "trn_0000000000000000000000000000002d"
     },
     {
       "at_ms": 1773559560000,
@@ -64,11 +66,12 @@
         "toolCallId": "call-1"
       },
       "ended_at_ms": 1773559560000,
-      "id": "ent_0000000000000000000000000000002d",
+      "id": "ent_0000000000000000000000000000002e",
       "kind": "tool_call",
-      "position": 49,
-      "seq": 169,
-      "turn": "trn_0000000000000000000000000000002c"
+      "position": 51,
+      "reactions": [],
+      "seq": 173,
+      "turn": "trn_0000000000000000000000000000002d"
     },
     {
       "at_ms": 1773559560000,
@@ -80,16 +83,18 @@
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "The app crashes when the battery is below 5 %. Find out why."
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000002b",
+      "id": "ent_0000000000000000000000000000002c",
       "kind": "message",
-      "position": 48,
-      "seq": 165,
-      "turn": "trn_0000000000000000000000000000002c"
+      "position": 50,
+      "reactions": [],
+      "seq": 169,
+      "turn": "trn_0000000000000000000000000000002d"
     }
   ],
-  "seq": 193
+  "seq": 197
 }

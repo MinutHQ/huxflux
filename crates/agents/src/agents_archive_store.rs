@@ -107,6 +107,7 @@ pub(crate) fn wipe(connection: &Connection, agent: AgentId, now_ms: i64) -> Resu
         "agents_secrets",
         "agents_to_bots",
         "agents_mentions",
+        "agents_emoji",
     ] {
         connection.execute(&format!("DELETE FROM {table} WHERE agent = ?1"), [&id])?;
     }

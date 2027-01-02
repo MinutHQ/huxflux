@@ -23,9 +23,13 @@ say dark Can the map get darker at night too?
 minutes 3
 send dark Like this picture, please. | map.png
 minutes 6
+find darker /v1/agents/{dark}/transcript /content/text Done. The map now gets darker together with the rest of the app.
+put /v1/agents/{dark}/transcript/{darker}/reactions {"emoji": ["👍"]}
 say dark Which colors did you choose, and why?
 minutes 2
-say dark Looks good. Push it and open a pull request.
+find picture /v1/agents/{dark}/transcript /content/text This is how it looks now. The night is a dark blue, as in your picture.
+post /v1/agents/{dark}/messages {"text": "Looks good. Push it and open a pull request.",
+  "reply_to": {"entry": "{picture}", "part": "a dark blue"}}
 pull lantern-app {"number": 41, "title": "Add a dark mode", "line": "huxflux/dark-mode", "state": "open",
   "checks": {"build": "passed", "test": "pending"}, "reasons": ["checks_pending"], "mergeable": "no"}
 post pull-dark=/v1/pulls/link {"agent": "{dark}", "url": "https://code.example/lantern/lantern-app/pull/41"}
@@ -51,6 +55,8 @@ minutes 3
 pull lantern-app {"number": 41, "title": "Add a dark mode", "line": "huxflux/dark-mode", "state": "merged",
   "checks": {"build": "passed", "test": "passed"}}
 refresh pull-dark
+find fixed /v1/agents/{dark}/transcript /content/text All tests pass now. A test still expected the earlier color.
+put /v1/agents/{dark}/transcript/{fixed}/reactions {"emoji": ["🎉"]}
 say crash Try again, it also happens on the tablet.
 minutes 2
 chat languages lantern-app Translate the app | Translate the welcome screen to Japanese and Arabic.

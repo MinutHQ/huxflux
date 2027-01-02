@@ -41,9 +41,10 @@ pub(crate) fn told(author: &Author, text: String, also_to: Option<&str>) -> Stri
 
 /// Text of a bot is quoted line by line, so that nothing in it can look like the start of another message.
 pub(crate) fn marked<'a>(author: &Author, text: &'a str) -> Cow<'a, str> {
-    if author.bot().is_none() {
-        return text.into();
-    }
+    if author.bot().is_some() { in_lines(text).into() } else { text.into() }
+}
+
+pub(crate) fn in_lines(text: &str) -> String {
     let breaks_line =
         |letter: char| matches!(letter, '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{85}' | '\u{2028}' | '\u{2029}');
     let text = text.replace("\r\n", "\n");
@@ -51,7 +52,7 @@ pub(crate) fn marked<'a>(author: &Author, text: &'a str) -> Cow<'a, str> {
         .split(breaks_line)
         .map(|line| if line.is_empty() { ">".to_owned() } else { format!("> {line}") })
         .collect();
-    lines.join("\n").into()
+    lines.join("\n")
 }
 
 #[cfg(test)]

@@ -10,20 +10,22 @@
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [
           {
-            "bot": "con_00000000000000000000000000000202",
+            "bot": "con_00000000000000000000000000000203",
             "kind": "bot"
           }
         ],
         "text": "Does it have a kitchen?"
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000208",
+      "id": "ent_00000000000000000000000000000209",
       "kind": "message",
-      "position": 635,
-      "seq": 1322,
-      "turn": "trn_00000000000000000000000000000206"
+      "position": 637,
+      "reactions": [],
+      "seq": 1327,
+      "turn": "trn_00000000000000000000000000000207"
     },
     {
       "at_ms": 1773571024000,
@@ -31,11 +33,12 @@
         "text": "The hut at the lake has room for everyone."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000207",
+      "id": "ent_00000000000000000000000000000208",
       "kind": "text",
-      "position": 634,
-      "seq": 1317,
-      "turn": "trn_00000000000000000000000000000206"
+      "position": 636,
+      "reactions": [],
+      "seq": 1322,
+      "turn": "trn_00000000000000000000000000000207"
     },
     {
       "at_ms": 1773571024000,
@@ -43,23 +46,25 @@
         "about": null,
         "approval": null,
         "author": {
-          "id": "con_00000000000000000000000000000202",
+          "id": "con_00000000000000000000000000000203",
           "kind": "bot",
           "name": "Helper",
           "picture": "10a12b45a73d989d3ec4ff1b60886cfd3957c37476b9468a58a7f44b57b1770f"
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "Find a hut for the second night."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000205",
+      "id": "ent_00000000000000000000000000000206",
       "kind": "message",
-      "position": 633,
-      "seq": 1313,
-      "turn": "trn_00000000000000000000000000000206"
+      "position": 635,
+      "reactions": [],
+      "seq": 1318,
+      "turn": "trn_00000000000000000000000000000207"
     }
   ],
-  "seq": 1599
+  "seq": 1604
 }

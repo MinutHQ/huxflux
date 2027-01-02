@@ -112,6 +112,7 @@ pub(crate) async fn send(
     let new = NewMessage {
         text: text.into(),
         tags: Vec::new(),
+        reply_to: None,
         files: files.collect(),
         delivery,
         key: None,

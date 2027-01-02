@@ -6,11 +6,12 @@
         "text": "Map tiles can be saved now."
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000007d",
+      "id": "ent_0000000000000000000000000000007e",
       "kind": "text",
-      "position": 104,
-      "seq": 361,
-      "turn": "trn_0000000000000000000000000000006d"
+      "position": 106,
+      "reactions": [],
+      "seq": 366,
+      "turn": "trn_0000000000000000000000000000006e"
     },
     {
       "at_ms": 1773566100000,
@@ -34,11 +35,12 @@
         "toolCallId": "call-7"
       },
       "ended_at_ms": 1773566100000,
-      "id": "ent_0000000000000000000000000000007a",
+      "id": "ent_0000000000000000000000000000007b",
       "kind": "tool_call",
-      "position": 102,
-      "seq": 353,
-      "turn": "trn_0000000000000000000000000000006d"
+      "position": 104,
+      "reactions": [],
+      "seq": 358,
+      "turn": "trn_0000000000000000000000000000006e"
     },
     {
       "at_ms": 1773566100000,
@@ -65,11 +67,12 @@
         "toolCallId": "call-4"
       },
       "ended_at_ms": 1773566100000,
-      "id": "ent_00000000000000000000000000000079",
+      "id": "ent_0000000000000000000000000000007a",
       "kind": "tool_call",
-      "position": 100,
-      "seq": 350,
-      "turn": "trn_0000000000000000000000000000006d"
+      "position": 102,
+      "reactions": [],
+      "seq": 355,
+      "turn": "trn_0000000000000000000000000000006e"
     },
     {
       "at_ms": 1773566100000,
@@ -91,11 +94,12 @@
         "toolCallId": "call-3"
       },
       "ended_at_ms": 1773566100000,
-      "id": "ent_00000000000000000000000000000078",
+      "id": "ent_00000000000000000000000000000079",
       "kind": "tool_call",
-      "position": 98,
-      "seq": 348,
-      "turn": "trn_0000000000000000000000000000006d"
+      "position": 100,
+      "reactions": [],
+      "seq": 353,
+      "turn": "trn_0000000000000000000000000000006e"
     },
     {
       "at_ms": 1773566100000,
@@ -118,32 +122,35 @@
         "toolCallId": "call-2"
       },
       "ended_at_ms": 1773566100000,
-      "id": "ent_00000000000000000000000000000077",
+      "id": "ent_00000000000000000000000000000078",
       "kind": "tool_call",
-      "position": 96,
-      "seq": 346,
-      "turn": "trn_0000000000000000000000000000006d"
+      "position": 98,
+      "reactions": [],
+      "seq": 351,
+      "turn": "trn_0000000000000000000000000000006e"
     },
     {
       "at_ms": 1773565980000,
       "content": {
-        "about": "task:tsk_00000000000000000000000000000063",
+        "about": "task:tsk_00000000000000000000000000000064",
         "approval": null,
         "author": {
           "kind": "huxflux"
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000006c",
+      "id": "ent_0000000000000000000000000000006d",
       "kind": "message",
-      "position": 90,
-      "seq": 323,
-      "turn": "trn_0000000000000000000000000000006d"
+      "position": 92,
+      "reactions": [],
+      "seq": 328,
+      "turn": "trn_0000000000000000000000000000006e"
     }
   ],
-  "seq": 402
+  "seq": 407
 }

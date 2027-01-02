@@ -33,6 +33,7 @@ tokens 17000 4250
 tell Done. The map now gets darker together with the rest of the app.
 == Like this picture, please.
 think The sky in the picture is blue and not black.
+use react {"emoji": "👀"}
 write src/night.rs /// Makes map tiles darker, and a little blue.\npub fn night(color: u8) -> u8 {\n    color / 3 + 12\n}\n
 picture {story}/map.png
 used 58000 200000 0.3

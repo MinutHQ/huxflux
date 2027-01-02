@@ -6,11 +6,12 @@
         "text": "## Version 2.4\n\n**Dark mode.** The app now follows your system, and the map gets darker at night.\n\n**Saved maps.** Take a region with you"
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000008e",
+      "id": "ent_0000000000000000000000000000008f",
       "kind": "text",
-      "position": 118,
-      "seq": 399,
-      "turn": "trn_0000000000000000000000000000008b"
+      "position": 120,
+      "reactions": [],
+      "seq": 404,
+      "turn": "trn_0000000000000000000000000000008c"
     },
     {
       "at_ms": 1773567060000,
@@ -18,11 +19,12 @@
         "text": "Version 2.4 has the dark mode and the saved maps."
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000008d",
+      "id": "ent_0000000000000000000000000000008e",
       "kind": "thinking",
-      "position": 117,
-      "seq": 398,
-      "turn": "trn_0000000000000000000000000000008b"
+      "position": 119,
+      "reactions": [],
+      "seq": 403,
+      "turn": "trn_0000000000000000000000000000008c"
     },
     {
       "at_ms": 1773567060000,
@@ -34,16 +36,18 @@
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "Write the release notes for version 2.4."
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000008a",
+      "id": "ent_0000000000000000000000000000008b",
       "kind": "message",
-      "position": 116,
-      "seq": 394,
-      "turn": "trn_0000000000000000000000000000008b"
+      "position": 118,
+      "reactions": [],
+      "seq": 399,
+      "turn": "trn_0000000000000000000000000000008c"
     }
   ],
-  "seq": 402
+  "seq": 407
 }

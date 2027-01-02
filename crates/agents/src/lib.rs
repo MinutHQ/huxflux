@@ -29,6 +29,10 @@ mod agents_doing_service;
 mod agents_doing_store;
 mod agents_earlier;
 mod agents_earlier_store;
+mod agents_emoji;
+mod agents_emoji_http;
+mod agents_emoji_store;
+mod agents_entries;
 mod agents_entry_store;
 mod agents_events;
 mod agents_favourites;
@@ -61,6 +65,7 @@ mod agents_reading;
 mod agents_reading_flow;
 mod agents_reading_http;
 mod agents_reading_store;
+mod agents_replies;
 mod agents_repositories_http;
 mod agents_rows;
 mod agents_seat;
@@ -115,6 +120,7 @@ mod commands {
     pub(crate) mod mark_unread;
     pub(crate) mod open_version;
     pub(crate) mod pin_agent;
+    pub(crate) mod react;
     pub(crate) mod remove_repository;
     pub(crate) mod rename_agent;
     pub(crate) mod restore_agent;
@@ -125,6 +131,7 @@ mod commands {
     pub(crate) mod set_limits;
     pub(crate) mod set_naming;
     pub(crate) mod set_new_chats;
+    pub(crate) mod set_reactions;
     pub(crate) mod set_settings;
     pub(crate) mod stop_agent;
     pub(crate) mod tell_agent;
@@ -142,14 +149,16 @@ pub use agents_defaults::{NewChats, new_chats};
 pub use agents_doing::Doing;
 pub use agents_doing_service::DoingService;
 pub use agents_earlier::{EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened};
+pub use agents_emoji::{ReactedBy, Reaction};
+pub use agents_entries::{ChatTurn, Entry, transcript_after, transcript_around};
 pub use agents_events::AgentEvent;
 pub use agents_favourites::{FavouriteModel, FavouriteModels, favourite_models};
 pub use agents_http::{machine_routes, routes};
 pub use agents_in_use::InUse;
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{
-    Agent, AgentFile, ChatTurn, Delivery, Entry, LastTurn, Message, MessageState, NewAgent, NewAttachment,
-    NewMessage, Question, Settings, TurnResult,
+    Agent, AgentFile, Delivery, LastTurn, Message, MessageState, NewAgent, NewAttachment, NewMessage,
+    Question, Settings, TurnResult,
 };
 pub use agents_moving::leave_machine;
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
@@ -164,6 +173,7 @@ pub use agents_queries::{
 pub use agents_reactions::AgentsListener;
 pub use agents_reading::Reading;
 pub use agents_reading_flow::{reading, readings};
+pub use agents_replies::NewReply;
 pub use agents_seat::Seat;
 pub use agents_secrets::{SecretAnswer, SecretFor, SecretRequest, SecretState, WantedSecret};
 pub use agents_secrets_queries::{secret_choices, waiting_secrets, waits_for_secret};
@@ -205,6 +215,7 @@ pub use commands::{
     mark_unread::mark_unread,
     open_version::open_version,
     pin_agent::pin_agent,
+    react::{NewReaction, react},
     remove_repository::remove_repository,
     rename_agent::rename_agent,
     restore_agent::restore_agent,
@@ -215,6 +226,7 @@ pub use commands::{
     set_limits::set_limits,
     set_naming::set_naming,
     set_new_chats::set_new_chats,
+    set_reactions::set_reactions,
     set_settings::set_settings,
     stop_agent::stop_agent,
     tell_agent::tell_agent,
@@ -375,5 +387,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 31,
         sql: include_str!("../migrations/0031_favourites.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 32,
+        sql: include_str!("../migrations/0032_replies.sql"),
     },
 ];

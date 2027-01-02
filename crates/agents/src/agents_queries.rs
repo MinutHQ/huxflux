@@ -9,14 +9,15 @@ use rusqlite::Connection;
 use crate::{
     agents_activity::activity,
     agents_archive_store::is_archived,
+    agents_entries::{ChatTurn, Entry},
     agents_entry_store, agents_files_store,
     agents_handover::{self, MAX_HANDOVER},
     agents_harness_store,
     agents_in_use::in_use,
     agents_list_store::{self, Listed},
     agents_model::{
-        Agent, AgentFile, AgentRecord, ChatTurn, Entry, LastTurn, Message, Question, Settings, Turn,
-        TurnResult, agent_not_found,
+        Agent, AgentFile, AgentRecord, LastTurn, Message, Question, Settings, Turn, TurnResult,
+        agent_not_found,
     },
     agents_names::line_name,
     agents_naming::Naming,
@@ -198,7 +199,13 @@ pub fn versions(connection: &Connection, id: AgentId) -> Result<Vec<Version>> {
 
 /// In the order in which they will be sent.
 pub fn waiting_messages(connection: &Connection, agent: AgentId) -> Result<Vec<Message>> {
-    agents_store::waiting_messages(connection, agent)
+    let mut waiting = agents_store::waiting_messages(connection, agent)?;
+    // The user can go back while a message waits.
+    for quote in waiting.iter_mut().filter_map(|message| message.reply_to.as_mut()) {
+        let entry = agents_entry_store::visible_entry(connection, agent, quote.entry)?;
+        quote.position = entry.map(|entry| entry.position);
+    }
+    Ok(waiting)
 }
 
 /// The newest message to this agent that has exactly these words and that the user wrote.

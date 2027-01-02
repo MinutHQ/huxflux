@@ -9,7 +9,7 @@
     "doing": null,
     "effort": null,
     "harness": "scripted",
-    "id": "agt_000000000000000000000000000000a9",
+    "id": "agt_000000000000000000000000000000aa",
     "is_deleting": false,
     "leads": false,
     "line": "huxflux/clean-up-the-old-sync-code",
@@ -44,7 +44,7 @@
     },
     "usage_limit": null,
     "waiting_messages": 0,
-    "workspace": "wsp_000000000000000000000000000000aa"
+    "workspace": "wsp_000000000000000000000000000000ab"
   },
-  "seq": 1599
+  "seq": 1604
 }

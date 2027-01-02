@@ -7,7 +7,8 @@ const WORDS: &str = include_str!("../story/words.txt");
 
 /// One step per line, for the fake agent.
 pub(crate) fn steps(message: &str) -> String {
-    let (first, rest) = message.trim().split_once('\n').unwrap_or((message.trim(), ""));
+    let message = without_quotes(message);
+    let (first, rest) = message.split_once('\n').unwrap_or((message, ""));
     let word =
         first.split(' ').next().unwrap_or_default().trim_end_matches(['.', '!', '?', ':']).to_lowercase();
     if word == "steps" {
@@ -21,6 +22,15 @@ pub(crate) fn steps(message: &str) -> String {
     };
     let folder = std::env::var("HUXFLUX_EXAMPLE_FOLDER").unwrap_or_default();
     repeated(steps).replace("{story}", "{folder}/story").replace("{folder}", &folder)
+}
+
+/// Without what Huxflux writes before it about a message that it answers, and about emoji.
+fn without_quotes(message: &str) -> &str {
+    let message = message.trim();
+    if !message.starts_with("[In reply to ") && !message.starts_with("[The user reacted ") {
+        return message;
+    }
+    message.split_once("\n\n").map_or(message, |(_, own)| own)
 }
 
 fn blocks(text: &str) -> impl Iterator<Item = (&str, &str)> {
@@ -48,6 +58,9 @@ mod tests {
         assert!(steps("Fail!").contains("\nfail "));
         assert!(steps("help").lines().all(|line| line.starts_with("tell ")));
         assert!(steps("hello\nthere").starts_with("tell You wrote: hello\\n"));
+        let answer =
+            "[The user reacted with 👍 to what you said]\n> help\n[In reply to what you said]\n> a\n\nFail!";
+        assert!(steps(answer).contains("\nfail "));
         assert_eq!(steps("steps\nrun ls\ntell Done"), "run ls\ntell Done");
     }
 

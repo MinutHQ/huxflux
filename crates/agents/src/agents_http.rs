@@ -15,7 +15,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     agents_access::{access, credential_on},
-    agents_archive_http, agents_choices_http, agents_commands_http, agents_defaults_http,
+    agents_archive_http, agents_choices_http, agents_commands_http, agents_defaults_http, agents_emoji_http,
     agents_favourites_http,
     agents_model::{Agent, AgentFile, Message, NewAgent, NewMessage, Question, Settings, agent_not_found},
     agents_moving_http, agents_naming_http, agents_offered_http, agents_queries, agents_reading_http,
@@ -37,6 +37,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .merge(agents_archive_http::routes())
         .merge(agents_choices_http::routes())
         .merge(agents_defaults_http::routes())
+        .merge(agents_emoji_http::routes())
         .merge(agents_favourites_http::routes())
         .merge(agents_offered_http::routes())
         .merge(agents_secrets_http::routes())

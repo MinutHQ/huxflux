@@ -31,6 +31,7 @@ pub fn answer_approval(tx: &mut Tx<'_>, caller: Caller, id: RequestId, answer: A
         approval: Some(id),
         about: None,
         text,
+        reply_to: None,
         command: false,
         files: Vec::new(),
         state: MessageState::Waiting,

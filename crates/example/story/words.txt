@@ -5,6 +5,7 @@ tell - `change`: changes files\n- `plan`: works through a plan\n- `picture`: sho
 tell - `permission`: asks for permission\n- `question`: asks for a choice\n- `form`: asks for several things\n- `secret`: asks for a key\n- `project`: proposes a project\n
 tell - `artifact`: publishes a page\n- `burst`: a lot of text at once\n- `long`: many steps, for scrolling\n- `work`: works for a minute, so that you can stop it\n
 tell - `fail`: its turn fails\n- `crash`: its program ends\n- `limit`: has no usage left\n
+tell - `react`: puts an emoji on your message\n
 tell - `steps`: does what the next lines say, such as `tell Hello` or `run ls`\n
 == slow
 slow 120 This answer comes word by word, as from a real agent. An app should show each part as soon as it arrives, keep what is there already, and stay at the end only if the user is there.\n\n
@@ -56,6 +57,8 @@ tell I go on as soon as I have it.
 == project
 use start_project {"name": "A new project", "goal": "Try how a project starts.", "workers": 2, "tokens": 1000000}
 tell It starts once you agree.
+== react
+use react {"emoji": "👍"}
 == artifact
 write page/index.html <!doctype html><title>Hello</title><h1>Hello from the scripted agent</h1>\n
 use publish_artifact {"files": ["page/index.html"], "title": "Hello", "text": "A page that says hello."}

@@ -19,6 +19,7 @@ use crate::{
     agents_limits::check_room,
     agents_model::{Message, MessageState, NewMessage, agent_not_found, check_content},
     agents_queries::{has_workspace, leads},
+    agents_replies::quote,
     agents_store,
     agents_tags::{bots_in, checked, is_for_worker},
     agents_tags_flow::{
@@ -43,6 +44,7 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
     if let Some(sent) = sent_before(tx, to, &new, &author, &tags)? {
         return Ok(sent);
     }
+    let reply_to = quote(tx.connection(), caller, to, &new)?;
     if !has_workspace(tx.connection(), &agent)? {
         return Err(Error::conflict("no_workspace", "The agent has no workspace to work in."));
     }
@@ -65,7 +67,8 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
     }
 
     let id = EntryId::generate();
-    let command = to_worker && is_command(caller, &new, || commands(tx.connection(), to))?;
+    let command =
+        to_worker && reply_to.is_none() && is_command(caller, &new, || commands(tx.connection(), to))?;
     let owner = sender.map_or(Who::User, |sender| Who::Machine(sender.machine));
     let readers = [Who::Machine(agent.machine), Who::User];
     let files = attach(tx, new.files, owner, &readers, &id.to_string())?;
@@ -78,6 +81,7 @@ pub fn send_message(tx: &mut Tx<'_>, caller: Caller, to: AgentId, new: NewMessag
         approval: None,
         about: None,
         text: new.text,
+        reply_to,
         command,
         files,
         state: MessageState::Waiting,
@@ -126,7 +130,14 @@ fn sent_before(
     let Some(key) = &new.key else { return Ok(None) };
     let Some(sent) = agents_store::message_with_key(tx.connection(), to, key)? else { return Ok(None) };
     let has_same_files = sent.files.iter().map(|file| file.hash).eq(new.files.iter().map(|file| file.hash));
-    if sent.text == new.text && sent.tags == tags && has_same_files && is_same(&sent.author, author) {
+    let answers = |sent: &Message| sent.reply_to.as_ref().map(|quote| quote.entry);
+    let has_same_reply = answers(&sent) == new.reply_to.as_ref().map(|reply| reply.entry);
+    if sent.text == new.text
+        && has_same_reply
+        && sent.tags == tags
+        && has_same_files
+        && is_same(&sent.author, author)
+    {
         Ok(Some(sent.id))
     } else {
         Err(Error::conflict("key_reused", "Another message was sent with this key."))

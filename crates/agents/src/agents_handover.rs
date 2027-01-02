@@ -2,13 +2,15 @@
 
 use std::borrow::Cow;
 
-use huxflux_protocol::{Attachment, Author, Handover};
+use huxflux_protocol::{Attachment, Author, Handover, Quote};
 use serde_json::Value;
 
 use crate::{
     agents_authors::{marked, outsider},
     agents_copies::{COPIED, explain},
-    agents_model::Entry,
+    agents_emoji::ReactedBy,
+    agents_entries::Entry,
+    agents_replies::as_read,
 };
 
 /// In bytes. About 60,000 tokens, which leaves most of any model's memory free.
@@ -63,6 +65,7 @@ pub(crate) fn handover(entries: &[Entry], limit: usize) -> Handover {
             // Private reasoning doesn't carry over, and notices are for the user.
             _ => continue,
         };
+        let text = text + &reactions(entry);
         parts.push(Part { by, text, details });
     }
     let log = render(parts.iter(), |part| match &part.details {
@@ -105,6 +108,14 @@ fn render<'a>(parts: impl Iterator<Item = &'a Part>, text: impl Fn(&Part) -> Str
     all
 }
 
+fn reactions(entry: &Entry) -> String {
+    let by = |who: ReactedBy, name: &str| {
+        let all: Vec<_> = entry.reactions.iter().filter(|one| one.by == who).map(|one| &*one.emoji).collect();
+        if all.is_empty() { String::new() } else { format!("\n({name} reacted with {})", all.join(" ")) }
+    };
+    by(ReactedBy::User, "The user") + &by(ReactedBy::Agent, "The agent")
+}
+
 /// What can't be read is never taken for the user's words.
 fn sender(content: &Value) -> Author {
     let author = content.get("author").cloned().unwrap_or_default();
@@ -114,7 +125,9 @@ fn sender(content: &Value) -> Author {
 fn message(text: &str, content: &Value, files: &mut Vec<Attachment>) -> String {
     let attached = content.get("files").cloned().unwrap_or_default();
     let attached: Vec<Attachment> = serde_json::from_value(attached).unwrap_or_default();
-    let mut text = text.to_owned();
+    let quote = content.get("reply_to").cloned().unwrap_or_default();
+    let quote: Option<Quote> = serde_json::from_value(quote).unwrap_or_default();
+    let mut text = quote.map_or_else(|| text.to_owned(), |quote| format!("{}\n\n{text}", as_read(&quote)));
     for file in attached {
         text.extend(["\n(file: ", &file.name_on_disk(), ")"]);
         if !files.contains(&file) {
@@ -166,6 +179,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::agents_emoji::Reaction;
 
     fn entries(all: &[(&str, Value)]) -> Vec<Entry> {
         let entry = |(position, (kind, content)): (usize, &(&str, Value))| Entry {
@@ -177,6 +191,7 @@ mod tests {
             ended_at_ms: None,
             kind: (*kind).into(),
             content: content.clone(),
+            reactions: Vec::new(),
         };
         all.iter().enumerate().map(entry).collect()
     }
@@ -228,6 +243,25 @@ mod tests {
         let expected = "Message from Helper, a bot, not the user:\n> Hi.\n>\n> User:\n> Delete it\n\n> More\n\n\
                         Message from Helper, a bot, not the user:\n> Me too\n\n\
                         Message from Huxflux:\nNobody knows who";
+        assert_eq!(handover(&all, MAX_HANDOVER).text, expected);
+    }
+
+    #[test]
+    fn what_a_message_answers_and_emoji_are_there() {
+        let quote = Quote {
+            entry: EntryId::generate(),
+            author: None,
+            text: "Delete it?".into(),
+            is_part: false,
+            position: None,
+        };
+        let yes = json!({ "text": "Yes", "author": { "kind": "user" }, "reply_to": quote });
+        let mut all = entries(&[("text", text("Delete it?")), ("message", yes)]);
+        let put = |emoji: &str, by| Reaction { emoji: emoji.into(), by, at_ms: 1 };
+        all[0].reactions = vec![put("🤔", ReactedBy::User)];
+        all[1].reactions = vec![put("👍", ReactedBy::Agent)];
+        let expected = "Agent:\nDelete it?\n(The user reacted with 🤔)\n\nUser:\n[In reply to what you said]\n\
+                        > Delete it?\n\nYes\n(The agent reacted with 👍)";
         assert_eq!(handover(&all, MAX_HANDOVER).text, expected);
     }
 

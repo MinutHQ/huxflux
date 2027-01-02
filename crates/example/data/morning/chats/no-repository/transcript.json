@@ -6,11 +6,12 @@
         "text": "| Day | New hikes | Photos |\n|---|---:|---:|\n| Monday | 1,204 | 8,911 |\n| Tuesday | 1,187 | 9,023 |\n| Wednesday | 1,342 | 9,540 |\n| Thursday | 1,298 | 9,377 |\n| Friday | 1,811 | 14,206 |\n\nFriday was the best day, by a third."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000034",
+      "id": "ent_00000000000000000000000000000035",
       "kind": "text",
-      "position": 55,
-      "seq": 190,
-      "turn": "trn_00000000000000000000000000000033"
+      "position": 57,
+      "reactions": [],
+      "seq": 194,
+      "turn": "trn_00000000000000000000000000000034"
     },
     {
       "at_ms": 1773559980000,
@@ -22,16 +23,18 @@
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "Summarise last week's numbers in a table."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000032",
+      "id": "ent_00000000000000000000000000000033",
       "kind": "message",
-      "position": 54,
-      "seq": 186,
-      "turn": "trn_00000000000000000000000000000033"
+      "position": 56,
+      "reactions": [],
+      "seq": 190,
+      "turn": "trn_00000000000000000000000000000034"
     }
   ],
-  "seq": 193
+  "seq": 197
 }

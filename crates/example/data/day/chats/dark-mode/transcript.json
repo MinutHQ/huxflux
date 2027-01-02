@@ -6,11 +6,18 @@
         "text": "All tests pass now. A test still expected the earlier color."
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000003e",
+      "id": "ent_0000000000000000000000000000003f",
       "kind": "text",
-      "position": 66,
-      "seq": 217,
-      "turn": "trn_00000000000000000000000000000037"
+      "position": 68,
+      "reactions": [
+        {
+          "at_ms": 1773565620000,
+          "by": "user",
+          "emoji": "🎉"
+        }
+      ],
+      "seq": 221,
+      "turn": "trn_00000000000000000000000000000038"
     },
     {
       "at_ms": 1773565620000,
@@ -34,14 +41,15 @@
         },
         "status": "completed",
         "title": "git add . && git commit --quiet --message \"Fix the color at night\"",
-        "toolCallId": "call-39"
+        "toolCallId": "call-40"
       },
       "ended_at_ms": 1773565620000,
-      "id": "ent_0000000000000000000000000000003d",
+      "id": "ent_0000000000000000000000000000003e",
       "kind": "tool_call",
-      "position": 64,
-      "seq": 214,
-      "turn": "trn_00000000000000000000000000000037"
+      "position": 66,
+      "reactions": [],
+      "seq": 218,
+      "turn": "trn_00000000000000000000000000000038"
     },
     {
       "at_ms": 1773565620000,
@@ -65,14 +73,15 @@
         },
         "status": "completed",
         "title": "echo \"3 tests passed\"",
-        "toolCallId": "call-38"
+        "toolCallId": "call-39"
       },
       "ended_at_ms": 1773565620000,
-      "id": "ent_0000000000000000000000000000003c",
+      "id": "ent_0000000000000000000000000000003d",
       "kind": "tool_call",
-      "position": 62,
-      "seq": 212,
-      "turn": "trn_00000000000000000000000000000037"
+      "position": 64,
+      "reactions": [],
+      "seq": 216,
+      "turn": "trn_00000000000000000000000000000038"
     },
     {
       "at_ms": 1773565620000,
@@ -91,14 +100,15 @@
         },
         "status": "completed",
         "title": "Edit src/night.rs",
-        "toolCallId": "call-37"
+        "toolCallId": "call-38"
       },
       "ended_at_ms": 1773565620000,
-      "id": "ent_0000000000000000000000000000003b",
+      "id": "ent_0000000000000000000000000000003c",
       "kind": "tool_call",
-      "position": 60,
-      "seq": 210,
-      "turn": "trn_00000000000000000000000000000037"
+      "position": 62,
+      "reactions": [],
+      "seq": 214,
+      "turn": "trn_00000000000000000000000000000038"
     },
     {
       "at_ms": 1773565620000,
@@ -122,14 +132,15 @@
         },
         "status": "failed",
         "title": "echo \"test night ... FAILED: expected 97, got 85\" && exit 1",
-        "toolCallId": "call-36"
+        "toolCallId": "call-37"
       },
       "ended_at_ms": 1773565620000,
-      "id": "ent_0000000000000000000000000000003a",
+      "id": "ent_0000000000000000000000000000003b",
       "kind": "tool_call",
-      "position": 58,
-      "seq": 208,
-      "turn": "trn_00000000000000000000000000000037"
+      "position": 60,
+      "reactions": [],
+      "seq": 212,
+      "turn": "trn_00000000000000000000000000000038"
     },
     {
       "at_ms": 1773565620000,
@@ -137,31 +148,34 @@
         "text": "Pull request 41 has a failed check called test."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000039",
+      "id": "ent_0000000000000000000000000000003a",
       "kind": "thinking",
-      "position": 57,
-      "seq": 207,
-      "turn": "trn_00000000000000000000000000000037"
+      "position": 59,
+      "reactions": [],
+      "seq": 211,
+      "turn": "trn_00000000000000000000000000000038"
     },
     {
       "at_ms": 1773565620000,
       "content": {
-        "about": "pull:pul_00000000000000000000000000000028",
+        "about": "pull:pul_00000000000000000000000000000029",
         "approval": null,
         "author": {
           "kind": "huxflux"
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "News about pull request #41 \"Add a dark mode\" (huxflux/dark-mode): https://code.example/lantern/lantern-app/pull/41\n- Check \"test\" failed on 00000000"
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000036",
+      "id": "ent_00000000000000000000000000000037",
       "kind": "message",
-      "position": 56,
-      "seq": 204,
-      "turn": "trn_00000000000000000000000000000037"
+      "position": 58,
+      "reactions": [],
+      "seq": 208,
+      "turn": "trn_00000000000000000000000000000038"
     },
     {
       "at_ms": 1773558900000,
@@ -169,11 +183,12 @@
         "text": "The pull request is open: https://code.example/lantern/lantern-app/pull/41"
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000027",
+      "id": "ent_00000000000000000000000000000028",
       "kind": "text",
-      "position": 47,
-      "seq": 148,
-      "turn": "trn_00000000000000000000000000000025"
+      "position": 49,
+      "reactions": [],
+      "seq": 152,
+      "turn": "trn_00000000000000000000000000000026"
     },
     {
       "at_ms": 1773558900000,
@@ -197,14 +212,15 @@
         },
         "status": "completed",
         "title": "git add . && git commit --quiet --message \"Add a dark mode\" && git log --oneline",
-        "toolCallId": "call-31"
+        "toolCallId": "call-32"
       },
       "ended_at_ms": 1773558900000,
-      "id": "ent_00000000000000000000000000000026",
+      "id": "ent_00000000000000000000000000000027",
       "kind": "tool_call",
-      "position": 45,
-      "seq": 145,
-      "turn": "trn_00000000000000000000000000000025"
+      "position": 47,
+      "reactions": [],
+      "seq": 149,
+      "turn": "trn_00000000000000000000000000000026"
     },
     {
       "at_ms": 1773558900000,
@@ -216,15 +232,23 @@
         },
         "command": false,
         "files": [],
+        "reply_to": {
+          "author": null,
+          "entry": "ent_00000000000000000000000000000021",
+          "is_part": true,
+          "position": 43,
+          "text": "a dark blue"
+        },
         "tags": [],
         "text": "Looks good. Push it and open a pull request."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000024",
+      "id": "ent_00000000000000000000000000000025",
       "kind": "message",
-      "position": 44,
-      "seq": 142,
-      "turn": "trn_00000000000000000000000000000025"
+      "position": 46,
+      "reactions": [],
+      "seq": 146,
+      "turn": "trn_00000000000000000000000000000026"
     },
     {
       "at_ms": 1773558780000,
@@ -232,11 +256,12 @@
         "text": "## Colors\n\n| Name | Light | Dark |\n|---|---|---|\n| Background | `#ffffff` | `#1c1917` |\n| Text | `#1c1917` | `#fafaf9` |\n\nThe contrast is 16:1 in both, and [the guidelines](https://guidelines.example/contrast) ask for 4.5:1.\n\n```css\n.dark {\n  --background: #1c1917;\n  --text: #fafaf9;\n}\n```"
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000023",
+      "id": "ent_00000000000000000000000000000024",
       "kind": "text",
-      "position": 43,
-      "seq": 134,
-      "turn": "trn_00000000000000000000000000000022"
+      "position": 45,
+      "reactions": [],
+      "seq": 138,
+      "turn": "trn_00000000000000000000000000000023"
     },
     {
       "at_ms": 1773558780000,
@@ -248,15 +273,17 @@
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "Which colors did you choose, and why?"
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000021",
+      "id": "ent_00000000000000000000000000000022",
       "kind": "message",
-      "position": 42,
-      "seq": 130,
-      "turn": "trn_00000000000000000000000000000022"
+      "position": 44,
+      "reactions": [],
+      "seq": 134,
+      "turn": "trn_00000000000000000000000000000023"
     },
     {
       "at_ms": 1773558420000,
@@ -264,10 +291,11 @@
         "text": "This is how it looks now. The night is a dark blue, as in your picture."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000020",
+      "id": "ent_00000000000000000000000000000021",
       "kind": "text",
-      "position": 41,
-      "seq": 122,
+      "position": 43,
+      "reactions": [],
+      "seq": 125,
       "turn": "trn_0000000000000000000000000000001c"
     },
     {
@@ -284,10 +312,11 @@
         "type": "image"
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000001f",
+      "id": "ent_00000000000000000000000000000020",
       "kind": "content",
-      "position": 40,
-      "seq": 120,
+      "position": 42,
+      "reactions": [],
+      "seq": 123,
       "turn": "trn_0000000000000000000000000000001c"
     },
     {
@@ -307,12 +336,41 @@
         },
         "status": "completed",
         "title": "Edit src/night.rs",
+        "toolCallId": "call-24"
+      },
+      "ended_at_ms": 1773558420000,
+      "id": "ent_0000000000000000000000000000001f",
+      "kind": "tool_call",
+      "position": 40,
+      "reactions": [],
+      "seq": 121,
+      "turn": "trn_0000000000000000000000000000001c"
+    },
+    {
+      "at_ms": 1773558420000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "Done.",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "other",
+        "rawInput": {
+          "emoji": "👀"
+        },
+        "status": "completed",
+        "title": "react",
         "toolCallId": "call-23"
       },
       "ended_at_ms": 1773558420000,
       "id": "ent_0000000000000000000000000000001e",
       "kind": "tool_call",
       "position": 38,
+      "reactions": [],
       "seq": 118,
       "turn": "trn_0000000000000000000000000000001c"
     },
@@ -325,6 +383,7 @@
       "id": "ent_0000000000000000000000000000001d",
       "kind": "thinking",
       "position": 37,
+      "reactions": [],
       "seq": 117,
       "turn": "trn_0000000000000000000000000000001c"
     },
@@ -347,6 +406,7 @@
             "width": 480
           }
         ],
+        "reply_to": null,
         "tags": [],
         "text": "Like this picture, please."
       },
@@ -354,6 +414,13 @@
       "id": "ent_0000000000000000000000000000001b",
       "kind": "message",
       "position": 36,
+      "reactions": [
+        {
+          "at_ms": 1773558420000,
+          "by": "agent",
+          "emoji": "👀"
+        }
+      ],
       "seq": 114,
       "turn": "trn_0000000000000000000000000000001c"
     },
@@ -366,6 +433,13 @@
       "id": "ent_0000000000000000000000000000001a",
       "kind": "text",
       "position": 35,
+      "reactions": [
+        {
+          "at_ms": 1773558780000,
+          "by": "user",
+          "emoji": "👍"
+        }
+      ],
       "seq": 106,
       "turn": "trn_00000000000000000000000000000013"
     },
@@ -397,6 +471,7 @@
       "id": "ent_00000000000000000000000000000019",
       "kind": "tool_call",
       "position": 33,
+      "reactions": [],
       "seq": 103,
       "turn": "trn_00000000000000000000000000000013"
     },
@@ -423,6 +498,7 @@
       "id": "ent_00000000000000000000000000000018",
       "kind": "tool_call",
       "position": 31,
+      "reactions": [],
       "seq": 101,
       "turn": "trn_00000000000000000000000000000013"
     },
@@ -435,6 +511,7 @@
       "id": "ent_00000000000000000000000000000017",
       "kind": "text",
       "position": 30,
+      "reactions": [],
       "seq": 100,
       "turn": "trn_00000000000000000000000000000013"
     },
@@ -466,6 +543,7 @@
       "id": "ent_00000000000000000000000000000016",
       "kind": "tool_call",
       "position": 28,
+      "reactions": [],
       "seq": 98,
       "turn": "trn_00000000000000000000000000000013"
     },
@@ -493,6 +571,7 @@
       "id": "ent_00000000000000000000000000000015",
       "kind": "tool_call",
       "position": 26,
+      "reactions": [],
       "seq": 96,
       "turn": "trn_00000000000000000000000000000013"
     },
@@ -505,6 +584,7 @@
       "id": "ent_00000000000000000000000000000014",
       "kind": "thinking",
       "position": 25,
+      "reactions": [],
       "seq": 95,
       "turn": "trn_00000000000000000000000000000013"
     },
@@ -518,6 +598,7 @@
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "Can the map get darker at night too?"
       },
@@ -525,6 +606,7 @@
       "id": "ent_00000000000000000000000000000012",
       "kind": "message",
       "position": 24,
+      "reactions": [],
       "seq": 92,
       "turn": "trn_00000000000000000000000000000013"
     },
@@ -537,6 +619,7 @@
       "id": "ent_00000000000000000000000000000011",
       "kind": "text",
       "position": 23,
+      "reactions": [],
       "seq": 84,
       "turn": "trn_0000000000000000000000000000000a"
     },
@@ -568,6 +651,7 @@
       "id": "ent_00000000000000000000000000000010",
       "kind": "tool_call",
       "position": 20,
+      "reactions": [],
       "seq": 80,
       "turn": "trn_0000000000000000000000000000000a"
     },
@@ -594,6 +678,7 @@
       "id": "ent_0000000000000000000000000000000f",
       "kind": "tool_call",
       "position": 18,
+      "reactions": [],
       "seq": 78,
       "turn": "trn_0000000000000000000000000000000a"
     },
@@ -620,6 +705,7 @@
       "id": "ent_0000000000000000000000000000000e",
       "kind": "tool_call",
       "position": 15,
+      "reactions": [],
       "seq": 75,
       "turn": "trn_0000000000000000000000000000000a"
     },
@@ -647,6 +733,7 @@
       "id": "ent_0000000000000000000000000000000d",
       "kind": "tool_call",
       "position": 12,
+      "reactions": [],
       "seq": 72,
       "turn": "trn_0000000000000000000000000000000a"
     },
@@ -675,6 +762,7 @@
       "id": "ent_0000000000000000000000000000000c",
       "kind": "plan",
       "position": 11,
+      "reactions": [],
       "seq": 71,
       "turn": "trn_0000000000000000000000000000000a"
     },
@@ -687,6 +775,7 @@
       "id": "ent_0000000000000000000000000000000b",
       "kind": "thinking",
       "position": 10,
+      "reactions": [],
       "seq": 70,
       "turn": "trn_0000000000000000000000000000000a"
     },
@@ -700,6 +789,7 @@
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "Add a dark mode to the settings page. Follow the system by default."
       },
@@ -707,9 +797,10 @@
       "id": "ent_00000000000000000000000000000009",
       "kind": "message",
       "position": 9,
+      "reactions": [],
       "seq": 66,
       "turn": "trn_0000000000000000000000000000000a"
     }
   ],
-  "seq": 402
+  "seq": 407
 }

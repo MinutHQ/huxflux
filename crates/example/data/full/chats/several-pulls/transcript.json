@@ -6,31 +6,34 @@
         "text": "You wrote: News about pull request #42 \"Move the account settings to their own page\" (settings/account): https://code.example/lantern/lantern-app/pull/42\n\nWrite `help` to see what I can do."
       },
       "ended_at_ms": null,
-      "id": "ent_000000000000000000000000000000a0",
+      "id": "ent_000000000000000000000000000000a1",
       "kind": "text",
-      "position": 130,
-      "seq": 452,
-      "turn": "trn_0000000000000000000000000000009f"
+      "position": 132,
+      "reactions": [],
+      "seq": 457,
+      "turn": "trn_000000000000000000000000000000a0"
     },
     {
       "at_ms": 1773568264000,
       "content": {
-        "about": "pull:pul_0000000000000000000000000000009d",
+        "about": "pull:pul_0000000000000000000000000000009e",
         "approval": null,
         "author": {
           "kind": "huxflux"
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "News about pull request #42 \"Move the account settings to their own page\" (settings/account): https://code.example/lantern/lantern-app/pull/42\n- kim approved it: https://code.example/lantern/lantern-app/pull/42#kim\n  > Nice and small."
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000009e",
+      "id": "ent_0000000000000000000000000000009f",
       "kind": "message",
-      "position": 129,
-      "seq": 449,
-      "turn": "trn_0000000000000000000000000000009f"
+      "position": 131,
+      "reactions": [],
+      "seq": 454,
+      "turn": "trn_000000000000000000000000000000a0"
     },
     {
       "at_ms": 1773568264000,
@@ -38,11 +41,12 @@
         "text": "Three pull requests are open. Please look at them in this order:\n\n1. Account settings\n2. Map settings\n3. The old page"
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000009c",
+      "id": "ent_0000000000000000000000000000009d",
       "kind": "text",
-      "position": 128,
-      "seq": 441,
-      "turn": "trn_00000000000000000000000000000097"
+      "position": 130,
+      "reactions": [],
+      "seq": 446,
+      "turn": "trn_00000000000000000000000000000098"
     },
     {
       "at_ms": 1773568264000,
@@ -69,11 +73,12 @@
         "toolCallId": "call-5"
       },
       "ended_at_ms": 1773568264000,
-      "id": "ent_0000000000000000000000000000009b",
+      "id": "ent_0000000000000000000000000000009c",
       "kind": "tool_call",
-      "position": 126,
-      "seq": 437,
-      "turn": "trn_00000000000000000000000000000097"
+      "position": 128,
+      "reactions": [],
+      "seq": 442,
+      "turn": "trn_00000000000000000000000000000098"
     },
     {
       "at_ms": 1773568264000,
@@ -95,11 +100,12 @@
         "toolCallId": "call-4"
       },
       "ended_at_ms": 1773568264000,
-      "id": "ent_0000000000000000000000000000009a",
+      "id": "ent_0000000000000000000000000000009b",
       "kind": "tool_call",
-      "position": 124,
-      "seq": 435,
-      "turn": "trn_00000000000000000000000000000097"
+      "position": 126,
+      "reactions": [],
+      "seq": 440,
+      "turn": "trn_00000000000000000000000000000098"
     },
     {
       "at_ms": 1773568264000,
@@ -126,11 +132,12 @@
         "toolCallId": "call-2"
       },
       "ended_at_ms": 1773568264000,
-      "id": "ent_00000000000000000000000000000099",
+      "id": "ent_0000000000000000000000000000009a",
       "kind": "tool_call",
-      "position": 122,
-      "seq": 432,
-      "turn": "trn_00000000000000000000000000000097"
+      "position": 124,
+      "reactions": [],
+      "seq": 437,
+      "turn": "trn_00000000000000000000000000000098"
     },
     {
       "at_ms": 1773568264000,
@@ -152,11 +159,12 @@
         "toolCallId": "call-1"
       },
       "ended_at_ms": 1773568264000,
-      "id": "ent_00000000000000000000000000000098",
+      "id": "ent_00000000000000000000000000000099",
       "kind": "tool_call",
-      "position": 120,
-      "seq": 430,
-      "turn": "trn_00000000000000000000000000000097"
+      "position": 122,
+      "reactions": [],
+      "seq": 435,
+      "turn": "trn_00000000000000000000000000000098"
     },
     {
       "at_ms": 1773568264000,
@@ -168,16 +176,18 @@
         },
         "command": false,
         "files": [],
+        "reply_to": null,
         "tags": [],
         "text": "Split the settings page into three pull requests."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000096",
+      "id": "ent_00000000000000000000000000000097",
       "kind": "message",
-      "position": 119,
-      "seq": 426,
-      "turn": "trn_00000000000000000000000000000097"
+      "position": 121,
+      "reactions": [],
+      "seq": 431,
+      "turn": "trn_00000000000000000000000000000098"
     }
   ],
-  "seq": 1599
+  "seq": 1604
 }

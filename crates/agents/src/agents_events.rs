@@ -14,8 +14,10 @@ use crate::{
     agents_choices::Choices,
     agents_defaults::NewChats,
     agents_doing::Doing,
+    agents_emoji::Reaction,
+    agents_entries::{ChatTurn, Entry},
     agents_favourites::FavouriteModels,
-    agents_model::{AgentFile, ChatTurn, Entry, Message, MessageState, Question},
+    agents_model::{AgentFile, Message, MessageState, Question},
     agents_naming::{NameSource, Naming},
     agents_reading::Reading,
     agents_secrets::SecretState,
@@ -142,6 +144,9 @@ pub enum AgentEvent {
     /// More text at the end of an entry.
     #[serde(rename = "entry.text")]
     EntryText(TurnText),
+    /// The emoji on an entry are these now.
+    #[serde(rename = "entry.reactions")]
+    EntryReactions { id: EntryId, reactions: Vec<Reaction> },
     /// It asks the user something, and waits. `KnownQuestion` has the kinds.
     #[serde(rename = "question.asked")]
     QuestionAsked(Question),

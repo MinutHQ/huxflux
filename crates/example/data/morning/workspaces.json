@@ -39,8 +39,8 @@
     {
       "base": null,
       "failure": null,
-      "folder": "/example/runner/workspaces/wsp_0000000000000000000000000000002a",
-      "id": "wsp_0000000000000000000000000000002a",
+      "folder": "/example/runner/workspaces/wsp_0000000000000000000000000000002b",
+      "id": "wsp_0000000000000000000000000000002b",
       "line": "huxflux/crash-when-the-battery-is-low",
       "machine": "mch_00000000000000000000000000000002",
       "operation": null,
@@ -51,8 +51,8 @@
     {
       "base": null,
       "failure": null,
-      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000031",
-      "id": "wsp_00000000000000000000000000000031",
+      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000032",
+      "id": "wsp_00000000000000000000000000000032",
       "line": null,
       "machine": "mch_00000000000000000000000000000002",
       "operation": null,
@@ -61,5 +61,5 @@
       "used_folder": null
     }
   ],
-  "seq": 193
+  "seq": 197
 }

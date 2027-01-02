@@ -1,7 +1,13 @@
+use std::collections::BTreeMap;
+
 use huxflux_kernel::{AgentId, EntryId, Result, TurnId};
+use huxflux_protocol::Quote;
 use rusqlite::{Connection, Row};
 
-use crate::{agents_rows::id, agents_store::many};
+use crate::{
+    agents_rows::{id, parsed},
+    agents_store::{many, one},
+};
 
 /// Those that belong to a turn, in the order in which they were sent.
 pub(crate) fn messages(connection: &Connection, agent: AgentId) -> Result<Vec<(EntryId, TurnId)>> {
@@ -20,12 +26,31 @@ pub(crate) fn copy_message(
 ) -> Result<()> {
     connection.execute(
         "INSERT INTO agents_messages (id, agent, author, approval, about, text, files, state, sent_at_ms, turn,
-             is_command, sender, connection, tags, to_worker)
+             is_command, sender, connection, tags, to_worker, reply_to)
          SELECT ?2, ?3, author, approval, about, text, files, state, sent_at_ms, ?4, is_command, sender, connection,
-             tags, to_worker
+             tags, to_worker, reply_to
          FROM agents_messages WHERE id = ?1",
         [message.to_string(), new.to_string(), agent.to_string(), turn.to_string()],
     )?;
+    Ok(())
+}
+
+/// What a copied message answers is in the copy too.
+pub(crate) fn answer_copies(
+    connection: &Connection,
+    message: EntryId,
+    same: &BTreeMap<EntryId, EntryId>,
+) -> Result<()> {
+    let sql = "SELECT reply_to FROM agents_messages WHERE id = ?1";
+    let quote: Option<Quote> =
+        one(connection, sql, [message.to_string()], |row| parsed(row, "reply_to"))?.flatten();
+    let Some((quote, copied)) = quote.and_then(|quote| same.get(&quote.entry).map(|copied| (quote, *copied)))
+    else {
+        return Ok(());
+    };
+    let quote = serde_json::to_string(&Quote { entry: copied, ..quote })?;
+    connection
+        .execute("UPDATE agents_messages SET reply_to = ?2 WHERE id = ?1", [message.to_string(), quote])?;
     Ok(())
 }
 

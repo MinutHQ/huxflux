@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use utoipa::ToSchema;
 
 use crate::{
-    agents_copies_store, agents_entry_store, agents_harness_store,
+    agents_copies_store, agents_emoji_store, agents_entry_store, agents_harness_store,
     agents_model::AgentRecord,
     agents_store,
     agents_versions::{PastTurn, session_at_the_end},
@@ -54,6 +54,7 @@ pub(crate) fn copy_conversation(
             copy_message(tx, *message, *new, to, *turn)?;
         }
     }
+    let mut same = BTreeMap::new();
     for entry in agents_entry_store::entries_since(tx.connection(), from.id, 0, None)? {
         let Some(turn) = turns.get(&entry.turn) else { continue };
         let is_message = entry.kind == ItemKind::Message.as_str();
@@ -68,12 +69,19 @@ pub(crate) fn copy_conversation(
             &entry.kind,
             content,
         )?;
+        same.insert(entry.id, id);
+        if !entry.reactions.is_empty() {
+            agents_emoji_store::copy(tx.connection(), entry.id, (to.id, id))?;
+        }
         if entry.ended_at_ms.is_some() {
             agents_entry_store::save_end(tx.connection(), id, entry.ended_at_ms)?;
         }
         for hash in shown_files(&entry.content).into_iter().filter(|_| !is_message) {
             keep(tx, hash, &[], id)?;
         }
+    }
+    for new in messages.values() {
+        agents_copies_store::answer_copies(tx.connection(), *new, &same)?;
     }
     if let Some(first) = turns.values().next() {
         let content = json!({ "from": from.id, "folder": folder, "files": files });

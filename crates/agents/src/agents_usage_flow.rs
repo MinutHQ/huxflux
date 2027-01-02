@@ -91,6 +91,7 @@ fn go_on_message(tx: &mut Tx<'_>, agent: AgentId) -> Result<Message> {
         approval: None,
         about: Some(USAGE_LIMIT.into()),
         text: "Continue.".into(),
+        reply_to: None,
         command: false,
         files: Vec::new(),
         state: MessageState::Waiting,

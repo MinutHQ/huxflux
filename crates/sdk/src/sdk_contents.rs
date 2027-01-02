@@ -172,6 +172,14 @@ impl Contents {
                 }
                 pending.change(id);
             }
+            ("entry.reactions", Some(item)) => {
+                let (Some(item), Some(reactions)) = (item.as_object_mut(), event.data.get("reactions"))
+                else {
+                    return Meaning::Load;
+                };
+                item.insert("reactions".into(), reactions.clone());
+                pending.change(id);
+            }
             ("entry.text", Some(item)) => {
                 let text = item.get_mut("content").and_then(|content| content.get_mut("text"));
                 let (Some(Value::String(text)), Some(more)) =
@@ -309,10 +317,16 @@ mod tests {
             &event("entry.changed", json!({ "id": "one", "content": { "text": "ab" }, "ended_at_ms": 7 })),
             &mut pending,
         );
+        let liked = json!({ "id": "one", "reactions": [{ "emoji": "👍" }] });
+        chat.hear(&event("entry.reactions", liked.clone()), &mut pending);
         chat.hear(&more(), &mut pending);
         let expected = Update::Changed {
             ids: None,
-            items: vec![json!({ "id": "one", "content": { "text": "abb" }, "ended_at_ms": 7 }).to_string()],
+            items: vec![
+                json!({ "id": "one", "content": { "text": "abb" }, "ended_at_ms": 7,
+                    "reactions": liked["reactions"] })
+                .to_string(),
+            ],
             texts: Vec::new(),
             is_fresh: true,
             seq: 5,

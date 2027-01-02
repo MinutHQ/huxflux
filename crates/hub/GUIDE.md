@@ -79,6 +79,7 @@ An event tells what changed. What changes often can be kept up to date from even
 | `entry.changed` | Replace the `content` and `ended_at_ms` of the entry with this `id` |
 | `turn.changed` | Replace the turn with this `id`, if you show turns |
 | `entry.text` | Put `text` at the end of `content.text` |
+| `entry.reactions` | Replace the `reactions` of the entry with this `id` |
 | `agent.moved`, `agent.version_changed` | Load the transcript again |
 | `agent.doing_changed` | Replace `doing` of this agent in your lists. It comes at most every few seconds for each agent |
 
@@ -118,6 +119,25 @@ test "$FIRST" = "$AGAIN"
 Save the command with its key before you send it, and delete it when an answer came. The hub remembers keys for a day. This works for every `POST`, `PUT` and `DELETE` that changes something. Uploads don't need it.
 
 The message waits in `…/queue` until the agent takes it. Then `entry.added` puts it into the transcript, with the same ID.
+
+### Answer one message, and react to one
+
+To answer something in the chat, name its entry. Add `part` if the user selected some words of it:
+
+```json
+{ "text": "Yes, that one", "reply_to": { "entry": "ent_…", "part": "the second plan" } }
+```
+
+The user can answer everything that has words: what the agent said, messages, and uses of tools. The agent reads the quote before the message.
+
+- **The message keeps the quote.** `reply_to` in the queue and in the `content` of the entry has the `text`, its `author` (missing for the agent), and whether the user selected it with `is_part`. So you can show it without loading what it is from, and it stays the same.
+- **To go there,** look for the `entry` in what you have. If it is further up, load `…/transcript?around=ent_…`, and go on in both directions with `?before=` and `?after=`.
+- **If `position` is missing,** the entry isn't in the chat that the user sees, because they went back to before it. Show the quote without a way to go there.
+
+Entries have `reactions`, each with an `emoji` and `by`, which is `user` or `agent`. `PUT /v1/agents/{id}/transcript/{entry}/reactions` with `{"emoji": ["👍"]}` replaces those of the user.
+
+- **The agent learns of them with the user's next message.** A reaction alone starts nothing and allows nothing.
+- **Agents react to messages themselves,** with any coding agent. That doesn't make a chat unread.
 
 ### Who wrote a message
 
@@ -365,6 +385,7 @@ Write one of these words to a scripted agent in the example hub:
 | `long` | Many steps, for scrolling |
 | `think`, `tools`, `plan` | Thoughts, tools of which one fails, a plan that gets done |
 | `change`, `picture`, `artifact` | Changes files, shows a picture, publishes a page |
+| `react` | Puts an emoji on your message |
 | `permission`, `question`, `form`, `secret`, `project` | Waits for the user |
 | `work` | Works for a minute, so that you can stop it |
 | `fail`, `crash`, `limit` | Its turn fails, its program ends, its usage limit is reached |

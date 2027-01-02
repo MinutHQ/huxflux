@@ -60,3 +60,47 @@ async fn it_has_its_base_from_the_start_and_keeps_it_when_it_comes_back() {
         assert_eq!(hub.read(repositories).await[0].base.as_deref(), Some(expected));
     }
 }
+
+/// Every client could read it, and keeps a copy of the list.
+#[tokio::test]
+async fn a_password_in_an_address_is_refused_and_one_from_before_is_removed() {
+    const CLEAN: &str = include_str!("../migrations/0015_no_passwords.sql");
+    let hub = hub();
+    let refused =
+        hub.write(|tx| add_repository(tx, Caller::User, "app", Some("ssh://git:secret@example.com/a"))).await;
+    assert_eq!(refused.unwrap_err().code(), "password_in_url");
+
+    let addresses = [
+        ("ssh://git:secret@example.com/a", Some("ssh://git@example.com/a")),
+        ("ssh://git:sec@ret@example.com:22/a:b@c", Some("ssh://git@example.com:22/a:b@c")),
+        ("ssh://git%3Asecret@example.com/b", Some("ssh://git@example.com/b")),
+        ("ssh://:secret@example.com", Some("ssh://example.com")),
+        ("ssh://git:secret@example.com/twice", None),
+        ("ssh://git@example.com/twice", Some("ssh://git@example.com/twice")),
+        ("ssh://example.com:22/a@b", Some("ssh://example.com:22/a@b")),
+        ("git@example.com:a/b.git", Some("git@example.com:a/b.git")),
+        (URL, Some(URL)),
+    ];
+    let found = hub.write(move |tx| {
+        let connection = tx.connection();
+        for (number, (url, _)) in addresses.iter().enumerate() {
+            let sql = "INSERT INTO workspaces_repositories (id, name, url) VALUES (?1, 'a', ?2)";
+            connection.execute(sql, [&number.to_string(), *url])?;
+            let sql = "INSERT INTO events (at_ms, topic, kind, data)
+                       VALUES (1, 'repository:1', 'repository.added', json_object('url', ?1))";
+            connection.execute(sql, [url])?;
+        }
+        connection.execute_batch(CLEAN)?;
+        let sql = "SELECT url FROM workspaces_repositories ORDER BY id";
+        let saved: Vec<Option<String>> =
+            connection.prepare(sql)?.query_map([], |row| row.get(0))?.collect::<Result<_, _>>()?;
+        let sql = "SELECT count(*) FROM events WHERE data LIKE '%sec%ret%'";
+        let events: u32 = connection.query_row(sql, [], |row| row.get(0))?;
+        let sql = "SELECT count(*) FROM events WHERE data LIKE ?1";
+        let others: u32 = connection.query_row(sql, [format!("%{URL}%")], |row| row.get(0))?;
+        Ok((saved, events, others))
+    });
+    let (saved, events, others) = found.await.unwrap();
+    let expected: Vec<_> = addresses.iter().map(|(_, url)| url.map(ToOwned::to_owned)).collect();
+    assert_eq!((saved, events, others), (expected, 0, 1));
+}

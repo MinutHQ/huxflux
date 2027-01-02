@@ -156,4 +156,9 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         version: 14,
         sql: include_str!("../migrations/0014_source_control.sql"),
     },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 15,
+        sql: include_str!("../migrations/0015_no_passwords.sql"),
+    },
 ];

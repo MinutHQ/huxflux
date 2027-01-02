@@ -219,8 +219,13 @@ pub(crate) fn check_url(url: &str) -> Result<&str> {
     if !["https", "http", "ssh"].contains(&scheme) || host.is_empty() || host.starts_with('-') {
         return Err(invalid());
     }
-    if scheme != "ssh" && host.contains('@') {
+    let Some((who, _)) = host.rsplit_once('@') else { return Ok(url) };
+    if scheme != "ssh" {
         return Err(Error::invalid("password_in_url", "Remove the user name or password from the address."));
+    }
+    if who.contains(':') || who.to_lowercase().contains("%3a") {
+        let text = "Remove the password from the address. SSH signs in with a key.";
+        return Err(Error::invalid("password_in_url", text));
     }
     Ok(url)
 }
@@ -304,7 +309,13 @@ mod tests {
 
     #[test]
     fn only_plain_addresses_without_passwords_are_accepted() {
-        for good in ["https://example.com/a/b.git", "ssh://git@example.com/a", "git@example.com:a/b.git"] {
+        for good in [
+            "https://example.com/a/b.git",
+            "ssh://git@example.com/a",
+            "ssh://git@example.com:22/a:b@c",
+            "ssh://example.com:22/a",
+            "git@example.com:a/b.git",
+        ] {
             assert_eq!(check_url(good).ok(), Some(good));
         }
         for bad in [
@@ -320,8 +331,15 @@ mod tests {
         ] {
             assert_eq!(check_url(bad).map_err(|error| error.code()), Err("invalid_url"), "{bad}");
         }
-        let secret = check_url("https://me:token@example.com/a");
-        assert_eq!(secret.map_err(|error| error.code()), Err("password_in_url"));
+        for secret in [
+            "https://me:token@example.com/a",
+            "ssh://me:secret@example.com/a",
+            "ssh://me:sec@ret@example.com:22/a",
+            "ssh://:secret@example.com/a",
+            "ssh://me%3Asecret@example.com/a",
+        ] {
+            assert_eq!(check_url(secret).map_err(|error| error.code()), Err("password_in_url"), "{secret}");
+        }
     }
 
     #[test]

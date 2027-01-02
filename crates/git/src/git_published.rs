@@ -208,6 +208,7 @@ pub(crate) fn without_password(address: &str) -> String {
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
     let host = match host.rsplit_once('@') {
         Some((who, host)) if scheme == "ssh" => {
+            let who = who.replace("%3A", ":").replace("%3a", ":");
             format!("{}@{host}", who.split(':').next().unwrap_or_default())
         }
         Some((_, host)) => host.to_owned(),
@@ -227,6 +228,7 @@ mod tests {
             ("https://secret@example.com/a@b", "https://example.com/a@b"),
             ("https://example.com/a/b", "https://example.com/a/b"),
             ("ssh://git:secret@example.com:22/a", "ssh://git@example.com:22/a"),
+            ("ssh://git%3Asecret@example.com/a", "ssh://git@example.com/a"),
             ("git@example.com:a/b.git", "git@example.com:a/b.git"),
             ("/home/me/a", "/home/me/a"),
         ] {

@@ -1,6 +1,6 @@
 # A small system with Common Artifacts
 
-A server and a web page where people and a pretend agent edit documents and pages together. It uses only the `@common-artifacts` packages and nothing of Huxflux.
+A server, a web page and a Mac app where people and a pretend agent edit documents and pages together. It uses only the `@common-artifacts` packages and nothing of Huxflux.
 
 ```console
 $ pnpm install --filter @common-artifacts/example...
@@ -28,14 +28,16 @@ The second command needs [Rust](https://rustup.rs), and says which `wasm-bindgen
 
 ## The Mac app
 
-Needs Xcode 16 or later, and the server from above.
+Needs Xcode 16 or later, and the server from above. In this folder:
 
 ```console
 $ mac/build.sh
 $ open "mac/.build/Common Artifacts.app"
 ```
 
-File > New Window gives a second window, which can be somebody else. View > Appearance changes between light and dark. `COMMON_ARTIFACTS_SERVER` changes the address of the server.
+File > New Window gives a second window, which can be somebody else. View > Appearance changes between light and dark. `COMMON_ARTIFACTS_SERVER` changes the address of the server, such as `http://127.0.0.1:4900`. `swift test --package-path mac` runs its tests.
+
+What you write without a connection waits only as long as the document is open. Choose another one or quit before the server is back, and it is lost.
 
 ## In an app
 

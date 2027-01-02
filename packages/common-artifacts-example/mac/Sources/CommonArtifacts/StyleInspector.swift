@@ -116,14 +116,16 @@ private struct PixelField: View {
     }
 
     private func set(_ pixels: Int) {
-        let allowed = min(max(pixels, range.lowerBound), range.upperBound)
-        if allowed != parsePixels(value) { change("\(allowed)px") }
+        // Leaving the field sets it again. That must not bring a value from elsewhere into the range.
+        guard pixels != parsePixels(value) else { return }
+        change("\(min(max(pixels, range.lowerBound), range.upperBound))px")
     }
 }
 
-private func parsePixels(_ value: String?) -> Int {
-    guard let value, let number = Double(value.replacing("px", with: "")) else { return 0 }
-    return Int(number.rounded())
+/// A style can be larger than any `Int`, such as `calc(infinity * 1px)` for round corners.
+func parsePixels(_ value: String?) -> Int {
+    guard let value, let number = Double(value.replacing("px", with: "")), !number.isNaN else { return 0 }
+    return Int(min(max(number, -99_999), 99_999).rounded())
 }
 
 private func getBlockTitle(_ element: String) -> String {

@@ -35,7 +35,7 @@ enum EditorAction {
         case .list(let kind): ["name": "list", "kind": kind.rawValue]
         case .link(let url): ["name": "link", "url": url]
         case .style(let property, let value): ["name": "style", "property": property, "value": value]
-        case .picture(let url): ["name": "picture", "url": url, "alt": ""]
+        case .picture(let url): ["name": "picture", "url": url]
         case .move(let to): ["name": "move", "to": to]
         case .select(let block): ["name": "select", "block": block]
         }
@@ -43,7 +43,7 @@ enum EditorAction {
 }
 
 struct EditorState: Decodable {
-    struct Visitor: Decodable, Identifiable {
+    struct Person: Decodable, Identifiable {
         let editor: String
         let name: String
         let device: String
@@ -56,7 +56,7 @@ struct EditorState: Decodable {
     var canUndo = false
     var canRedo = false
     var version = ""
-    var people: [Visitor] = []
+    var people: [Person] = []
 }
 
 struct TextSelection: Decodable {

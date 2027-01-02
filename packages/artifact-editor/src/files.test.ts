@@ -14,7 +14,7 @@ test("only pictures, fonts and styles of this artifact are loaded", async () => 
   const file = (path: string, type: string, size = 3) => ({ path, type, size, sha256: `hash-of-${path}` })
   const files = [file("a.png", "image/png"), file("x.js", "text/javascript"), file("big.png", "image/png", 20_000_000)]
   let isAway = true
-  const loads = new ArtifactFiles("https://hub/v1/artifacts/art_1", (url) => {
+  const loads = new ArtifactFiles("https://hub/v1/artifacts/art_1", "https://hub/v1/files/", (url) => {
     asked.push(url)
     if (isAway) return Promise.reject(new TypeError("no network"))
     return Promise.resolve(url.includes("/files/") ? new Response("abc") : Response.json({ entry: "index.html", files }))

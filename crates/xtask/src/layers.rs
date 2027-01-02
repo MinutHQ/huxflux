@@ -102,6 +102,8 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("phones", &["kernel"]),
     // It runs in a web page.
     ("browser", &["kernel", "tunnel"]),
+    // It runs in servers of others, which have no hub.
+    ("merging", &["kernel", "documents"]),
     // It runs in an app, and knows the hub only by its API.
     ("viewer", &["kernel", "tunnel"]),
     ("sdk", &["kernel", "tunnel", "viewer"]),

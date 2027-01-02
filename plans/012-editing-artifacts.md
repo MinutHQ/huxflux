@@ -49,7 +49,7 @@ These are single runs on one computer with somewhat different content, so the ti
 
 ## Other systems
 
-Live editing becomes an optional feature of [Common Artifacts](./007-common-artifacts-protocol.md), in a package of its own, because the main one has no dependencies. A system without it works as today: one version after another. It is added to the specification once it works between two hubs.
+Live editing becomes an optional feature of [Common Artifacts](./007-common-artifacts-protocol.md), in a package of its own, because the main one has no dependencies. A system without it works as today: one version after another. For servers in TypeScript it is [`@common-artifacts/editing`](../packages/common-artifacts-editing/README.md), with the hub's own merging as WebAssembly, and the editor is `@common-artifacts/editor`. Neither needs anything of Huxflux. It is added to the specification once it works between two hubs.
 
 ## Steps
 

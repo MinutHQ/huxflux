@@ -19,11 +19,11 @@ export type Place = { parent: TreeID | undefined; index: number }
 
 /** To make a part that wasn't there. */
 export interface NewPart {
-  before?: string
-  open?: string
-  close?: string
-  fixed?: string
-  words?: string
+  before?: string | undefined
+  open?: string | undefined
+  close?: string | undefined
+  fixed?: string | undefined
+  words?: string | undefined
 }
 
 const KEYS = { before: "b", open: "o", close: "c", fixed: "x" } as const

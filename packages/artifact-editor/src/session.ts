@@ -1,7 +1,7 @@
 import { LoroDoc, LoroText, UndoManager, VersionVector, type LoroEventBatch, type PeerID } from "loro-crdt"
 
 import { fromBase64, toBase64 } from "./base64"
-import type { News, Opened, Person, Report, Unsent } from "./messages"
+import type { News, Opened, Person, Report, Unsent, Version } from "./messages"
 
 /** So that fast typing is a few requests in a second, and nobody notices. */
 const COLLECT_MS = 40
@@ -31,7 +31,7 @@ export class Session {
   doc = new LoroDoc()
   undoManager: UndoManager | null = null
   people: Person[] = []
-  version = 0
+  version: Version = 0
   connected = false
   private opened: Opened | null = null
   /** What of the user's own changes the hub has. */

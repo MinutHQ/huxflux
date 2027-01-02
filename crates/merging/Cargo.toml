@@ -1,0 +1,27 @@
+[package]
+name = "huxflux-merging"
+description = "The merging of documents for servers in JavaScript"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+huxflux-documents.workspace = true
+huxflux-kernel.workspace = true
+js-sys = "0.3"
+wasm-bindgen.workspace = true
+
+# These have no source of random numbers there unless asked to use the one of JavaScript.
+[target.'cfg(target_family = "wasm")'.dependencies]
+getrandom = { workspace = true, features = ["wasm_js"] }
+uuid = { workspace = true, features = ["js"] }

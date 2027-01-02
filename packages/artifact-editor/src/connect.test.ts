@@ -1,13 +1,13 @@
 import { expect, test, vi } from "vitest"
 
-import { HubConnection } from "./connect"
+import { EditingConnection } from "./connect"
 import type { ArtifactEditor } from "./editor"
 import type { Command } from "./messages"
 
 const refusal = (status: number, code: string) => new Response(JSON.stringify({ error: { code, message: "No." } }), { status })
 
 /** What the editor hears when the hub answers like this. */
-async function hears(answer: () => Response | Promise<Response>, act: (connection: HubConnection) => void): Promise<[Command[], string[]]> {
+async function hears(answer: () => Response | Promise<Response>, act: (connection: EditingConnection) => void): Promise<[Command[], string[]]> {
   const heard: Command[] = []
   const asked: string[] = []
   const ask = async (url: RequestInfo | URL) => {
@@ -15,7 +15,7 @@ async function hears(answer: () => Response | Promise<Response>, act: (connectio
     return answer()
   }
   const editor = { do: (command: Command) => void heard.push(command) } as unknown as ArtifactEditor
-  act(new HubConnection({ url: "/editing", fetch: ask }, () => editor))
+  act(new EditingConnection({ url: "/editing", fetch: ask }, () => editor))
   await vi.waitFor(() => expect(heard.at(-1)?.type).toMatch(/offline|answer/))
   return [heard, asked]
 }
@@ -30,7 +30,7 @@ test("events arrive in order, wherever they are cut", async () => {
         all.close()
       },
     })
-  const open = (connection: HubConnection) => connection.hear({ type: "connect", query: { document: "a b", editor: undefined } })
+  const open = (connection: EditingConnection) => connection.hear({ type: "connect", query: { document: "a b", editor: undefined } })
   const [heard, asked] = await hears(() => new Response(stream()), open)
   expect(heard).toEqual([
     { type: "open", data: { document: "gr\u00f6\u00dfer" } },
@@ -41,8 +41,8 @@ test("events arrive in order, wherever they are cut", async () => {
 })
 
 test("the editor hears why the hub refused", async () => {
-  const open = (connection: HubConnection) => connection.hear({ type: "connect", query: {} })
-  const send = (connection: HubConnection) => connection.hear({ type: "send", id: 3, to: "changes", body: {} })
+  const open = (connection: EditingConnection) => connection.hear({ type: "connect", query: {} })
+  const send = (connection: EditingConnection) => connection.hear({ type: "send", id: 3, to: "changes", body: {} })
   expect((await hears(() => refusal(403, "not_allowed"), open))[0]).toEqual([{ type: "offline", code: "not_allowed" }])
   expect((await hears(() => refusal(429, "too_fast"), send))[0]).toEqual([{ type: "answer", id: 3, code: "too_fast" }])
   expect((await hears(() => new Response(null, { status: 204 }), send))[0]).toEqual([{ type: "answer", id: 3, code: undefined }])
@@ -59,8 +59,8 @@ test("what was kept is sent before the editor begins, and forgotten", async () =
     setItem: (name: string, value: string) => void all.set(name, value),
     removeItem: (name: string) => void all.delete(name),
   }
-  const keep = (connection: HubConnection) => connection.hear({ type: "keep", unsent })
-  const connect = (connection: HubConnection) => connection.hear({ type: "connect", query: {} })
+  const keep = (connection: EditingConnection) => connection.hear({ type: "keep", unsent })
+  const connect = (connection: EditingConnection) => connection.hear({ type: "connect", query: {} })
   let document = "doc"
   let posted: Response = refusal(503, "internal")
   const asked: string[] = []
@@ -70,10 +70,10 @@ test("what was kept is sent before the editor begins, and forgotten", async () =
     if (init?.method === "POST") return posted.clone()
     return new Response(`event: open\ndata: {"document":"${document}","editor":"7"}\n\n`)
   }
-  const visit = async (act: (connection: HubConnection) => void) => {
+  const visit = async (act: (connection: EditingConnection) => void) => {
     const heard: Command[] = []
     const editor = { do: (command: Command) => void heard.push(command) } as unknown as ArtifactEditor
-    const connection = new HubConnection({ url: "/editing", fetch: ask, storage, lost: (words) => lost.push(words) }, () => editor)
+    const connection = new EditingConnection({ url: "/editing", fetch: ask, storage, lost: (words) => lost.push(words) }, () => editor)
     act(connection)
     await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("offline"))
     connection.end()

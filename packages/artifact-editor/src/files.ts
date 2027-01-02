@@ -1,3 +1,5 @@
+import type { Version } from "./messages"
+
 interface Manifest {
   entry: string
   files: Array<{ path: string; type: string; sha256: string; size: number }>
@@ -27,21 +29,22 @@ export function resolved(entry: string, address: string): string | null {
 
 /** Loads the files next to a page, from the newest version that the editor knows. */
 export class ArtifactFiles {
-  private manifests = new Map<number, Promise<Manifest | null>>()
+  private manifests = new Map<Version, Promise<Manifest | null>>()
 
-  /** `artifact` is the address of the artifact, and `ask` adds what the hub wants to see. */
+  /** Both are addresses. `files` comes before the hash of a file, and `ask` adds what the server wants to see. */
   constructor(
     private artifact: string,
+    private files: string,
     private ask: (url: string) => Promise<Response>,
   ) {}
 
-  private async read(version: number): Promise<Manifest | null> {
+  private async read(version: Version): Promise<Manifest | null> {
     const answer = await this.ask(`${this.artifact}/versions/${version}`)
     return answer.ok ? ((await answer.json()) as Manifest) : null
   }
 
   /** As a `data:` address, or `null` if there is no such file. */
-  async load(version: number, address: string): Promise<string | null> {
+  async load(version: Version, address: string): Promise<string | null> {
     const reading = this.manifests.get(version) ?? this.read(version).catch(() => null)
     this.manifests.set(version, reading)
     const manifest = await reading
@@ -50,7 +53,7 @@ export class ArtifactFiles {
     const path = manifest && resolved(manifest.entry, address)
     const file = manifest?.files.find((one) => one.path === path)
     if (!file || !SHOWN.test(file.type) || file.size > LARGEST) return null
-    const answer = await this.ask(`${this.artifact.replace(/\/artifacts\/[^/]*$/, "/files/")}${file.sha256}`)
+    const answer = await this.ask(`${this.files}${file.sha256}`)
     if (!answer.ok) return null
     const bytes = new Uint8Array(await answer.arrayBuffer())
     let letters = ""

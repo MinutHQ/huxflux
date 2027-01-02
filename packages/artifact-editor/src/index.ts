@@ -1,5 +1,5 @@
-export { HubConnection, type HubAddress } from "./connect"
+export { EditingConnection, type EditingAddress } from "./connect"
 export type { DraftStorage } from "./drafts"
 export { asAddress as pictureAddress } from "./page/picture"
 export { ArtifactEditor } from "./editor"
-export type { Action, Command, News, Opened, PageSelection, Person, Report, StyleName, TextSelection, Unsent } from "./messages"
+export type { Action, Command, News, Opened, PageSelection, Person, Report, StyleName, TextSelection, Unsent, Version } from "./messages"

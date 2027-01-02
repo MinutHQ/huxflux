@@ -3,11 +3,11 @@
 use std::{
     collections::{HashMap, HashSet},
     hash::{DefaultHasher, Hash, Hasher},
-    time::Instant,
 };
 
 use loro::{LoroText, LoroTree, TreeID, TreeParentId};
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
+use web_time::Instant;
 
 use crate::{
     difference::{PATIENCE, alike},

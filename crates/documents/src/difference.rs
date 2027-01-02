@@ -1,12 +1,9 @@
 //! Merges two changes of the same text. Nobody has to choose a side: what either of them wrote is in the result.
 
-use std::{
-    cmp::Ordering,
-    ops::Range,
-    time::{Duration, Instant},
-};
+use std::{cmp::Ordering, ops::Range, time::Duration};
 
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
+use web_time::Instant;
 
 /// After this, the rest of a very different text counts as replaced.
 pub(crate) const PATIENCE: Duration = Duration::from_millis(200);

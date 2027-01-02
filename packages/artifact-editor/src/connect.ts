@@ -2,12 +2,14 @@ import { Drafts, type DraftStorage } from "./drafts"
 import type { ArtifactEditor } from "./editor"
 import { eventsOf } from "./events"
 import { ArtifactFiles } from "./files"
-import type { News, Opened, Report, Unsent } from "./messages"
+import type { News, Opened, Report, Unsent, Version } from "./messages"
 
-export interface HubAddress {
+export interface EditingAddress {
   /** Such as `/v1/artifacts/art_…/editing`, with the address of the hub in front if the page is from elsewhere. */
   url: string
   headers?: Record<string, string>
+  /** What comes before the hash of a file, such as `/v1/files/`. If it is missing, `files/` beside `editing`. */
+  files?: string
   /** For a relay, or an app with its own way to the hub. */
   fetch?: typeof fetch
   /** Keeps what couldn't be sent, and sends it when the page is opened again. It isn't encrypted there. */
@@ -20,19 +22,21 @@ export interface HubAddress {
 const canPass = (status: number, code: string) => status >= 500 || [401, 408, 429].includes(status) || code === "not_open"
 
 /** Carries the messages of an editor to a hub, for web pages. Apps do the same in their own language. */
-export class HubConnection {
+export class EditingConnection {
   private stream: AbortController | null = null
   private isEnded = false
   private drafts: Drafts | null
   private files: ArtifactFiles
-  private version = 0
+  private version: Version = 0
 
   constructor(
-    private hub: HubAddress,
+    private hub: EditingAddress,
     private editor: () => ArtifactEditor,
   ) {
     this.drafts = hub.storage ? new Drafts(hub.storage, hub.url) : null
-    this.files = new ArtifactFiles(hub.url.replace(/\/editing$/, ""), (url) => this.fetch(url, { headers: hub.headers }))
+    const artifact = hub.url.replace(/\/editing$/, "")
+    const ask = (url: string) => this.fetch(url, { headers: hub.headers ?? {} })
+    this.files = new ArtifactFiles(artifact, hub.files ?? `${artifact}/files/`, ask)
   }
 
   /** Give it every report of the editor. */

@@ -1,4 +1,4 @@
-import { HubConnection, type Report } from "../src"
+import { EditingConnection, type Report } from "../src"
 import { Hub, publishing } from "./hub"
 import { Pane, make } from "./pane"
 import { THINGS, thingOf } from "./things"
@@ -24,15 +24,16 @@ async function start(): Promise<void> {
   make("p", top, "", "This is a real hub. Open the same address in a second window.")
   const thing = thingOf(given.get("kind"))
   addAgent(top, hub, `/v1/artifacts/${artifact}`, thing)
-  let connection: HubConnection | null = null
+  let connection: EditingConnection | null = null
   const pane = new Pane(make("main", document.body, "panes"), THINGS[thing].title, (report: Report) => connection?.hear(report), thing)
   const address = {
     url: `${url}/v1/artifacts/${artifact}/editing`,
+    files: `${url}/v1/files/`,
     headers: { authorization: `Bearer ${hub.token}` },
     storage: localStorage,
     lost: (words: string) => pane.say(`These words couldn't be saved any more:\n${words}`),
   }
-  connection = new HubConnection(address, () => pane.channel)
+  connection = new EditingConnection(address, () => pane.channel)
   pane.start()
 }
 

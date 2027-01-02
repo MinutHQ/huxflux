@@ -8,15 +8,18 @@ export interface Person {
   editor: string
   by: { person?: { name: string } | null; agent?: { name: string } | null }
   device: string
-  cursor?: string | null
+  cursor?: string | null | undefined
 }
+
+/** A number, or any other text that the server uses for it. */
+export type Version = number | string
 
 /** The first event of `GET /v1/artifacts/{id}/editing`. */
 export interface Opened {
   document: string
   editor: string
   kind: string
-  version: number
+  version: Version
   changes: string
   known: string
   people: Person[]
@@ -27,7 +30,7 @@ export type News =
   | { type: "changed"; changes: string }
   | { type: "people"; people: Person[] }
   | { type: "cursor"; editor: string; cursor?: string | null }
-  | { type: "saved"; version: number }
+  | { type: "saved"; version: Version }
   | { type: "closed"; code: string; message: string; again: boolean }
 
 /** What a button of the app does. `on` is missing to switch between both. */
@@ -70,9 +73,9 @@ export type Command =
   /** The data of an event `news`. */
   | { type: "news"; data: News }
   /** The stream has ended or couldn't be opened. `code` is that of the hub's error, if there was one. */
-  | { type: "offline"; code?: string }
+  | { type: "offline"; code?: string | undefined }
   /** What became of a `send`. Without `code`, it arrived. Use `no_connection` if the hub didn't answer. */
-  | { type: "answer"; id: number; code?: string }
+  | { type: "answer"; id: number; code?: string | undefined }
   | { type: "do"; action: Action }
   | { type: "look"; dark?: boolean; readOnly?: boolean; textSize?: number }
   /** What became of a `load`: the file as a `data:` address, or `null` if there is none. */
@@ -138,7 +141,7 @@ export type Report =
       canUndo: boolean
       canRedo: boolean
       /** The version of the artifact that was saved last. */
-      version: number
+      version: Version
       people: Array<{ editor: string; name: string; device: string; color: string }>
     }
   /** Replace what you kept before for this editor, or forget it with `null`. */

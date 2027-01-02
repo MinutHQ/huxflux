@@ -1,5 +1,5 @@
 {
-  "name": "@huxflux/artifact-editor",
+  "name": "@common-artifacts/editor",
   "version": "0.0.0",
   "private": true,
   "type": "module",

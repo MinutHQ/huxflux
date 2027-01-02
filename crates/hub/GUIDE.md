@@ -272,8 +272,8 @@ Send a file larger than `max_part` in parts, with `Content-Range: bytes 0-419430
 The user can edit a document or a page (`kind` is `markdown` or `html`) together with other people and with agents. Put [artifact-editor](../../packages/artifact-editor/README.md) in a web view. It shows the artifact, merges, and can undo. Your app carries its messages and has the buttons. Try it with the example hub:
 
 ```console
-$ pnpm install --filter @huxflux/artifact-editor
-$ pnpm --filter @huxflux/artifact-editor try
+$ pnpm install --filter @common-artifacts/editor
+$ pnpm --filter @common-artifacts/editor try
 ```
 
 It prints an address. Open it in two windows. With `try --page`, it is a page instead of a document.

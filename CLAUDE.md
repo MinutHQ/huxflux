@@ -65,7 +65,10 @@ packages/
   shared/      Cross-platform types, hooks, API client, websocket logic.
   ui/          Headless / shadcn primitives. Used by web (and mobile where compatible).
   tokens/      Design tokens (CSS variables, TS exports).
+  common-artifacts/ Exchanges artifacts between systems. This and the next three stand alone: nothing of Huxflux in them.
   artifact-editor/ Edits an artifact together with others, in a page or in the web view of an app.
+  common-artifacts-editing/ The server's side of it, in TypeScript. Its WebAssembly part comes from crates/merging.
+  common-artifacts-example/ A small server and web page with all of them.
   relay-client/ Reaches a hub through a relay from a web page. Its WebAssembly part comes from crates/browser.
 ```
 

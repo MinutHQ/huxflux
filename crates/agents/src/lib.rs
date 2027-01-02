@@ -37,6 +37,7 @@ mod agents_flow;
 mod agents_handover;
 mod agents_harness_store;
 mod agents_http;
+mod agents_in_use;
 mod agents_limits;
 mod agents_limits_store;
 mod agents_list_store;
@@ -137,6 +138,7 @@ pub use agents_doing_service::DoingService;
 pub use agents_earlier::{EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened};
 pub use agents_events::AgentEvent;
 pub use agents_http::{machine_routes, routes};
+pub use agents_in_use::InUse;
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{
     Agent, AgentFile, ChatTurn, Delivery, Entry, LastTurn, Message, MessageState, NewAgent, NewAttachment,

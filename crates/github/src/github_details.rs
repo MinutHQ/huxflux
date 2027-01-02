@@ -103,7 +103,9 @@ impl Brief {
             created_at_ms: self.created_at.as_millisecond(),
             updated_at_ms: self.updated_at.as_millisecond(),
             closed_at_ms: self.closed_at.map(Timestamp::as_millisecond),
+            lines: None,
         }
+        .with_lines(self.additions, self.deletions)
     }
 }
 

@@ -15,6 +15,7 @@ use crate::{
     agents_activity::Activity,
     agents_commands::AsCommand,
     agents_doing::Doing,
+    agents_in_use::InUse,
     agents_limits::Tokens,
     agents_naming::{NameSource, NamingUse},
     agents_reading::Reading,
@@ -46,6 +47,11 @@ pub struct Agent {
     pub harness: String,
     /// Its login, by the list of its machine.
     pub account: Account,
+    /// What its next turn uses. Missing until its harness has started once, unless somebody chose it. Load the
+    /// agent again after `agent.settings_changed`.
+    pub model: Option<InUse>,
+    /// How hard it thinks. Also missing if its model has nothing to choose.
+    pub effort: Option<InUse>,
     pub machine: MachineId,
     pub workspace: WorkspaceId,
     /// Missing for a worker in an empty folder.

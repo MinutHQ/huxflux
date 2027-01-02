@@ -161,4 +161,9 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         version: 15,
         sql: include_str!("../migrations/0015_no_passwords.sql"),
     },
+    huxflux_store::Migration {
+        feature: "workspaces",
+        version: 16,
+        sql: include_str!("../migrations/0016_no_hidden_passwords.sql"),
+    },
 ];

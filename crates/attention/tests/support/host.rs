@@ -61,6 +61,7 @@ fn details(number: u64) -> Details {
         created_at_ms: 0,
         updated_at_ms: 0,
         closed_at_ms: None,
+        lines: None,
     };
     let merge =
         Merge { mergeable: Mergeable::No, reasons: vec![Reason::Conflicts], note: None, is_queued: false };

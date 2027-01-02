@@ -10,12 +10,17 @@
       "kind": "execute",
       "text": "Running echo \"12 demo hikes\""
     },
+    "effort": null,
     "harness": "scripted",
     "id": "agt_000000000000000000000000000001da",
     "is_deleting": false,
     "leads": false,
     "line": "huxflux/delete-the-demo-data",
     "machine": "mch_00000000000000000000000000000002",
+    "model": {
+      "name": "Small",
+      "value": "small"
+    },
     "name": "Delete the demo data",
     "name_source": "user",
     "naming": {

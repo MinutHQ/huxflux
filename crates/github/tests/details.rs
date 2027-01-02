@@ -111,6 +111,8 @@ async fn why_it_cannot_be_merged_is_never_guessed() {
     server.open("me/app", Pull { merge_state: "SOMETHING_NEW", ..open(6, "a", "1") });
     let mut details = github.details("me/app", &[1, 2, 3, 4, 5, 6]).await.result.unwrap();
     details.sort_by_key(|details| details.summary.number);
+    let lines = details[1].summary.lines.map(|lines| (lines.added, lines.removed));
+    assert_eq!(lines, Some((12, 2)));
     let merges: Vec<_> =
         details.into_iter().map(|one| (one.merge.mergeable, one.merge.reasons, one.merge.note)).collect();
     let no = |reasons: &[Reason], note: Option<&str>| (Mergeable::No, reasons.to_vec(), note.map(Into::into));

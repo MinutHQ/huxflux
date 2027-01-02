@@ -131,8 +131,13 @@ async fn what_there_is_to_choose_is_shown_before_the_first_turn() {
         .await;
     let known = load(&hub, first).await;
     assert_eq!((known.offered, known.offered_to_another), (Some(offer("small", "ask")), false));
+    let model = async || crate::support::load(&hub, first).await.model.map(|model| model.value);
+    assert_eq!(model().await.as_deref(), Some("small"), "what the harness has by itself");
+    set(&hub, Caller::User, first, json!({ "model": "large" })).await.unwrap();
+    assert_eq!(model().await.as_deref(), Some("large"));
+    set(&hub, Caller::User, first, json!({ "model": null })).await.unwrap();
     let changed = hub.events_about(&format!("agent:{first}")).await;
-    assert_eq!(changed.iter().filter(|kind| *kind == "agent.settings_changed").count(), 1);
+    assert_eq!(changed.iter().filter(|kind| *kind == "agent.settings_changed").count(), 3);
 
     let machine = crate::support::load(&hub, first).await.machine;
     let second = create(&hub, Caller::User, machine).await;

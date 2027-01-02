@@ -234,6 +234,7 @@ mod tests {
             created_at_ms: 0,
             updated_at_ms: 0,
             closed_at_ms: None,
+            lines: None,
         };
         MergeState {
             summary,

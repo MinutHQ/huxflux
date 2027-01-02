@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use huxflux_pulls::{CodeHost, HostErrorKind, PullState};
+use huxflux_pulls::{CodeHost, HostErrorKind, PullState, Summary};
 
 use crate::support::{
     pair,
@@ -75,7 +75,9 @@ async fn a_pull_request_is_translated() {
     let states: Vec<_> = pulls.iter().map(|pull| pull.state).collect();
     assert_eq!(states, [PullState::Open, PullState::Draft, PullState::Merged, PullState::Closed]);
     let read = github.details("me/app", &[1, 2, 3, 4]).await.result.unwrap();
-    let mut read: Vec<_> = read.into_iter().map(|details| details.summary).collect();
+    assert!(read.iter().all(|details| details.summary.lines.is_some()), "only known from the details");
+    let mut read: Vec<_> =
+        read.into_iter().map(|details| Summary { lines: None, ..details.summary }).collect();
     read.sort_by_key(|pull| pull.number);
     assert_eq!(read, pulls, "both ways of reading agree");
     assert_eq!((pulls[0].from.as_deref(), pulls[0].base.as_str()), (Some("you/app"), "main"));

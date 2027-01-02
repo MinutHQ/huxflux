@@ -345,6 +345,7 @@ pub(crate) fn open(number: u64, line: &str, commit: &str, clock: &Clock) -> Deta
         created_at_ms: clock.now().as_millisecond(),
         updated_at_ms: 0,
         closed_at_ms: None,
+        lines: None,
     };
     let merge = Merge { mergeable: Mergeable::Unknown, reasons: Vec::new(), note: None, is_queued: false };
     Details {

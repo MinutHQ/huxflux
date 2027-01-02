@@ -100,6 +100,7 @@ impl From<Listed> for Summary {
             created_at_ms: one.created_at.as_millisecond(),
             updated_at_ms: one.updated_at.as_millisecond(),
             closed_at_ms: one.closed_at.map(Timestamp::as_millisecond),
+            lines: None,
         }
     }
 }

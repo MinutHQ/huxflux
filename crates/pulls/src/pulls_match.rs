@@ -68,6 +68,7 @@ mod tests {
             created_at_ms: from_ms,
             updated_at_ms: from_ms,
             closed_at_ms,
+            lines: None,
         }
     }
 

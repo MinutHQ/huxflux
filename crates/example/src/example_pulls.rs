@@ -43,6 +43,7 @@ pub(crate) fn complete(repository: &str, short: &Value, now_ms: i64) -> Value {
             "created_at_ms": now_ms,
             "updated_at_ms": now_ms,
             "closed_at_ms": closed_at,
+            "lines": text("lines").unwrap_or_else(|| json!({ "added": 3 * number + 7, "removed": number / 2 })),
         },
         "merge": {
             "mergeable": text("mergeable").unwrap_or_else(|| "yes".into()),

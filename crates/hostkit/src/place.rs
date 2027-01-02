@@ -102,6 +102,7 @@ pub fn pull(repository: &str, number: u64, line: &str, commit: &str, at_ms: i64)
         created_at_ms: at_ms,
         updated_at_ms: at_ms,
         closed_at_ms: None,
+        lines: None,
     };
     let (checks, reviews, review_requests, threads, comments) = Default::default();
     let merge = merge(Mergeable::Yes, &[]);

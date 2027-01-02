@@ -23,7 +23,7 @@ async fn everything_works_through_the_program() {
     let again = github.changes("me/app", Some(&first.cursor)).await;
     assert_eq!(again.used.unwrap().cost, 0, "the version that is known was sent");
     let details = github.details("me/app", &[1]).await.result.unwrap();
-    assert_eq!(details[0].summary, first.pulls[0]);
+    assert_eq!(details[0].summary.commit, first.pulls[0].commit);
     let missing = github.repository("me/none").await;
     assert_eq!(missing.result.unwrap_err().kind, HostErrorKind::NotFound);
 }

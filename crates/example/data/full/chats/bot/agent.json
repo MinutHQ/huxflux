@@ -7,12 +7,17 @@
     "chosen_because": null,
     "connection": "con_00000000000000000000000000000202",
     "doing": null,
+    "effort": null,
     "harness": "scripted",
     "id": "agt_00000000000000000000000000000203",
     "is_deleting": false,
     "leads": false,
     "line": null,
     "machine": "mch_00000000000000000000000000000002",
+    "model": {
+      "name": "Small",
+      "value": "small"
+    },
     "name": "Find a hut for the second night.",
     "name_source": "message",
     "naming": {

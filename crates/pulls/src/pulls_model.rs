@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use huxflux_kernel::{AgentId, Error, PullId};
+use huxflux_protocol::Lines;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -161,7 +162,8 @@ impl PullRecord {
         if self.summary.as_ref().is_none_or(|known| known.commit != summary.commit) {
             self.commit_at_ms = now_ms;
         }
-        self.summary = Some(summary.clone());
+        let lines = summary.lines.or_else(|| self.summary.as_ref()?.lines);
+        self.summary = Some(Summary { lines, ..summary.clone() });
         true
     }
 
@@ -221,6 +223,13 @@ pub(crate) fn pull_not_found() -> Error {
     Error::not_found("pull_not_found", "There is no such pull request.")
 }
 
+impl Summary {
+    #[must_use]
+    pub fn with_lines(self, added: u64, removed: u64) -> Self {
+        Self { lines: Some(Lines { added, removed }), ..self }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,11 +249,24 @@ mod tests {
             created_at_ms: 0,
             updated_at_ms,
             closed_at_ms: None,
+            lines: None,
         }
     }
 
     fn record() -> PullRecord {
         PullRecord::new(PullAddress { host: "h".into(), repository: "r".into(), number: 1 })
+    }
+
+    #[test]
+    fn an_answer_without_lines_keeps_the_known_ones() {
+        let lines = |added| Some(Lines { added, removed: 1 });
+        let mut record = record();
+        for (commit, said, expected) in
+            [("1", None, None), ("1", lines(3), lines(3)), ("2", None, lines(3)), ("2", lines(4), lines(4))]
+        {
+            record.update(&Summary { lines: said, ..summary(commit, 5) }, 100);
+            assert_eq!(record.summary.as_ref().unwrap().lines, expected);
+        }
     }
 
     #[test]

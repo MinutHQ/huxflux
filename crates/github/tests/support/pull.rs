@@ -141,6 +141,7 @@ impl Pull {
             "number": self.number, "url": self.url(repository), "title": format!("Title {}", self.number),
             "state": self.state, "isDraft": self.is_draft, "headRefName": self.line, "headRefOid": self.commit,
             "baseRefName": "main", "createdAt": self.created, "updatedAt": self.updated, "closedAt": self.closed(),
+            "additions": 10 + self.number, "deletions": self.number,
             "mergeable": "MERGEABLE", "mergeStateStatus": self.merge_state, "reviewDecision": self.decision,
             "author": { "__typename": "User", "login": "Me" },
             "headRepository": { "nameWithOwner": self.from.unwrap_or(repository) },

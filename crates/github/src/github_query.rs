@@ -18,6 +18,7 @@ fragment said on Comment {
 pub(crate) const BRIEF: &str = "
 fragment brief on PullRequest {
   number url title state isDraft headRefName headRefOid baseRefName createdAt updatedAt closedAt
+  additions deletions
   author { ...who }
   headRepository { nameWithOwner }
 }";
@@ -153,6 +154,8 @@ pub(crate) struct Brief {
     pub(crate) created_at: Timestamp,
     pub(crate) updated_at: Timestamp,
     pub(crate) closed_at: Option<Timestamp>,
+    pub(crate) additions: u64,
+    pub(crate) deletions: u64,
     pub(crate) author: Option<Actor>,
     pub(crate) head_repository: Option<Repository>,
 }

@@ -2,6 +2,7 @@
 
 use huxflux_kernel::{AgentId, Result};
 use rusqlite::{Connection, Row};
+use serde_json::Value;
 
 use crate::{
     agents_doing::Doing,
@@ -10,7 +11,7 @@ use crate::{
     agents_naming::NamingUse,
     agents_reading::Marks,
     agents_reading_store::{MARKS, marks_row},
-    agents_rows::{agent_row, id, parsed, state_of},
+    agents_rows::{agent_row, id, json, parsed, state_of},
     agents_store::{many, one},
     agents_turn::TurnState,
     agents_usage::UsageLimit,
@@ -18,6 +19,7 @@ use crate::{
 
 pub(crate) struct Listed {
     pub(crate) record: AgentRecord,
+    pub(crate) offered: Option<Value>,
     pub(crate) turn: Option<TurnState>,
     pub(crate) doing: Option<Doing>,
     pub(crate) usage_limit: Option<UsageLimit>,
@@ -35,7 +37,7 @@ pub(crate) struct Listed {
 
 fn select() -> String {
     format!(
-        "SELECT a.*, h.settings, {MARKS},
+        "SELECT a.*, h.settings, h.offered_settings, {MARKS},
          (SELECT state FROM agents_turns WHERE agent = a.id AND ended = 0) AS state,
          (SELECT doing FROM agents_turns WHERE agent = a.id AND ended = 0) AS doing,
          EXISTS (SELECT 1 FROM agents_moves WHERE agent = a.id) AS is_moving,
@@ -71,6 +73,7 @@ fn row(row: &Row<'_>) -> rusqlite::Result<Listed> {
     };
     Ok(Listed {
         record: agent_row(row)?,
+        offered: json(row, "offered_settings")?,
         turn: if has("state")? {
             Some(state_of(row, "state", &TurnState::ALL, TurnState::as_str)?)
         } else {

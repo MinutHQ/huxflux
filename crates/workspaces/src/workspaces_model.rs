@@ -213,21 +213,34 @@ pub(crate) fn check_url(url: &str) -> Result<&str> {
         let is_ssh = url.split_once(':').is_some_and(|(host, path)| {
             !path.is_empty() && !path.starts_with(':') && host.contains('@') && !host.contains('/')
         });
-        return if is_ssh { Ok(url) } else { Err(invalid()) };
+        return match url.split('@').next() {
+            _ if !is_ssh => Err(invalid()),
+            Some(who) if who.to_lowercase().contains("%3a") => Err(ssh_password()),
+            _ => Ok(url),
+        };
     };
     let host = rest.split('/').next().unwrap_or_default();
     if !["https", "http", "ssh"].contains(&scheme) || host.is_empty() || host.starts_with('-') {
         return Err(invalid());
     }
-    let Some((who, _)) = host.rsplit_once('@') else { return Ok(url) };
-    if scheme != "ssh" {
+    let (who, place) = host.rsplit_once('@').unwrap_or(("", host));
+    // A password with a `/` ends the host too early, and its start looks like a port.
+    let has_port = |(_, port): (&str, &str)| port.chars().all(|c| c.is_ascii_digit());
+    let is_cut = !place.starts_with('[') && !place.split_once(':').is_none_or(has_port);
+    if is_cut && !rest.contains('@') {
+        return Err(invalid());
+    }
+    if scheme != "ssh" && (host.contains('@') || is_cut) {
         return Err(Error::invalid("password_in_url", "Remove the user name or password from the address."));
     }
-    if who.contains(':') || who.to_lowercase().contains("%3a") {
-        let text = "Remove the password from the address. SSH signs in with a key.";
-        return Err(Error::invalid("password_in_url", text));
+    if is_cut || who.contains(':') || who.to_lowercase().contains("%3a") {
+        return Err(ssh_password());
     }
     Ok(url)
+}
+
+fn ssh_password() -> Error {
+    Error::invalid("password_in_url", "Remove the password from the address. SSH signs in with a key.")
 }
 
 /// Of a repository, as a list shows it.
@@ -329,6 +342,10 @@ mod tests {
             "ssh://git@example.com:22/a:b@c",
             "ssh://example.com:22/a",
             "git@example.com:a/b.git",
+            "git@example.com:a%3Ab@c",
+            "https://example.com:8443/@a/b",
+            "ssh://git@[::1]:22/a@b",
+            "https://[fd00::1]/a@b",
         ] {
             assert_eq!(check_url(good).ok(), Some(good));
         }
@@ -342,6 +359,7 @@ mod tests {
             "https://",
             "ssh://-oProxyCommand=x/a",
             "a@b::x",
+            "https://example.com:port/a",
         ] {
             assert_eq!(check_url(bad).map_err(|error| error.code()), Err("invalid_url"), "{bad}");
         }
@@ -351,6 +369,11 @@ mod tests {
             "ssh://me:sec@ret@example.com:22/a",
             "ssh://:secret@example.com/a",
             "ssh://me%3Asecret@example.com/a",
+            "me%3Asecret@example.com:a/b",
+            "me%3asec@ret@example.com:a/b",
+            "https://me:sec/ret@example.com/a",
+            "ssh://me:sec/ret@example.com/a",
+            "ssh://me@work:sec/r/et@example.com/a",
         ] {
             assert_eq!(check_url(secret).map_err(|error| error.code()), Err("password_in_url"), "{secret}");
         }

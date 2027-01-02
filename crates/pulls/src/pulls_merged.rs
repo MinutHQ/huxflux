@@ -81,7 +81,7 @@ pub(crate) fn merged(
         };
         pull.update(&summary, now_ms);
         if let Some(details) = &mut pull.details {
-            details.summary = summary;
+            details.summary = pull.summary.clone().unwrap_or(summary);
         }
         pulls_store::save_pull(tx.connection(), &pull)?;
         note_merged(tx, None, &pull)?;

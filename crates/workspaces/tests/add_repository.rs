@@ -64,7 +64,10 @@ async fn it_has_its_base_from_the_start_and_keeps_it_when_it_comes_back() {
 /// Every client could read it, and keeps a copy of the list.
 #[tokio::test]
 async fn a_password_in_an_address_is_refused_and_one_from_before_is_removed() {
-    const CLEAN: &str = include_str!("../migrations/0015_no_passwords.sql");
+    const CLEAN: [&str; 2] = [
+        include_str!("../migrations/0015_no_passwords.sql"),
+        include_str!("../migrations/0016_no_hidden_passwords.sql"),
+    ];
     let hub = hub();
     let refused =
         hub.write(|tx| add_repository(tx, Caller::User, "app", Some("ssh://git:secret@example.com/a"))).await;
@@ -80,21 +83,27 @@ async fn a_password_in_an_address_is_refused_and_one_from_before_is_removed() {
         ("ssh://example.com:22/a@b", Some("ssh://example.com:22/a@b")),
         ("git@example.com:a/b.git", Some("git@example.com:a/b.git")),
         (URL, Some(URL)),
+        ("https://me:sec/ret@example.com/cut", Some("https://example.com/cut")),
+        ("ssh://me@work:sec/r/et@example.com/cut", Some("ssh://example.com/cut")),
+        ("me%3Asecret@example.com:a/b.git", Some("me@example.com:a/b.git")),
+        ("git%3asecret@example.com:a/b.git", None),
+        ("https://example.com:8443/@a/b", Some("https://example.com:8443/@a/b")),
+        ("https://[fd00::1]/a@b", Some("https://[fd00::1]/a@b")),
     ];
     let found = hub.write(move |tx| {
         let connection = tx.connection();
         for (number, (url, _)) in addresses.iter().enumerate() {
             let sql = "INSERT INTO workspaces_repositories (id, name, url) VALUES (?1, 'a', ?2)";
-            connection.execute(sql, [&number.to_string(), *url])?;
+            connection.execute(sql, [&format!("{number:02}"), *url])?;
             let sql = "INSERT INTO events (at_ms, topic, kind, data)
                        VALUES (1, 'repository:1', 'repository.added', json_object('url', ?1))";
             connection.execute(sql, [url])?;
         }
-        connection.execute_batch(CLEAN)?;
+        CLEAN.iter().try_for_each(|clean| connection.execute_batch(clean))?;
         let sql = "SELECT url FROM workspaces_repositories ORDER BY id";
         let saved: Vec<Option<String>> =
             connection.prepare(sql)?.query_map([], |row| row.get(0))?.collect::<Result<_, _>>()?;
-        let sql = "SELECT count(*) FROM events WHERE data LIKE '%sec%ret%'";
+        let sql = "SELECT count(*) FROM events WHERE data LIKE '%sec%r%et%'";
         let events: u32 = connection.query_row(sql, [], |row| row.get(0))?;
         let sql = "SELECT count(*) FROM events WHERE data LIKE ?1";
         let others: u32 = connection.query_row(sql, [format!("%{URL}%")], |row| row.get(0))?;

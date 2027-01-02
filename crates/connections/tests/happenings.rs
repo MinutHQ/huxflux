@@ -41,6 +41,7 @@ fn details(state: PullState, commit: &str, checks: &[CheckState]) -> Details {
         created_at_ms: 0,
         updated_at_ms: 0,
         closed_at_ms: None,
+        lines: None,
     };
     let check = |state: &CheckState| Check {
         name: "test".into(),

@@ -205,7 +205,15 @@ fn place<'a, 'b>(remotes: &'a [Remote], name: &'b str) -> Option<(&'a Remote, &'
 /// A user name alone can be a token too. Only SSH needs one.
 pub(crate) fn without_password(address: &str) -> String {
     let Some((scheme, rest)) = address.split_once("://") else { return address.to_owned() };
-    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let (mut host, mut path) = rest.split_once('/').unwrap_or((rest, ""));
+    // A password with a `/` ends the host too early, and its start looks like a port.
+    let place = host.rsplit('@').next().unwrap_or(host);
+    let port = place.split_once(':').filter(|_| !place.starts_with('['));
+    if let Some((_, behind)) = rest.rsplit_once('@')
+        && port.is_some_and(|(_, port)| !port.chars().all(|c| c.is_ascii_digit()))
+    {
+        (host, path) = behind.split_once('/').unwrap_or((behind, ""));
+    }
     let host = match host.rsplit_once('@') {
         Some((who, host)) if scheme == "ssh" => {
             let who = who.replace("%3A", ":").replace("%3a", ":");
@@ -231,6 +239,10 @@ mod tests {
             ("ssh://git%3Asecret@example.com/a", "ssh://git@example.com/a"),
             ("git@example.com:a/b.git", "git@example.com:a/b.git"),
             ("/home/me/a", "/home/me/a"),
+            ("https://me:sec/ret@example.com/a", "https://example.com/a"),
+            ("ssh://me:sec/ret@example.com/a", "ssh://example.com/a"),
+            ("https://[::1]:80/a@b", "https://[::1]:80/a@b"),
+            ("https://example.com:80/a@b", "https://example.com:80/a@b"),
         ] {
             assert_eq!(without_password(address), expected);
         }

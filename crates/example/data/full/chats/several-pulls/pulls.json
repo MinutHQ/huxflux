@@ -30,6 +30,10 @@
         "created_at_ms": 1773568264000,
         "from": "lantern/lantern-app",
         "line": "settings/old",
+        "lines": {
+          "added": 139,
+          "removed": 22
+        },
         "number": 44,
         "state": "draft",
         "title": "Remove the old settings page",
@@ -76,6 +80,10 @@
         "created_at_ms": 1773568264000,
         "from": "lantern/lantern-app",
         "line": "settings/map",
+        "lines": {
+          "added": 136,
+          "removed": 21
+        },
         "number": 43,
         "state": "open",
         "title": "Move the map settings to their own page",
@@ -114,6 +122,10 @@
         "created_at_ms": 1773568264000,
         "from": "lantern/lantern-app",
         "line": "settings/account",
+        "lines": {
+          "added": 133,
+          "removed": 21
+        },
         "number": 42,
         "state": "open",
         "title": "Move the account settings to their own page",

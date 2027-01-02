@@ -11960,6 +11960,17 @@
               }
             ]
           },
+          "effort": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InUse",
+                "description": "How hard it thinks. Also missing if its model has nothing to choose."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "harness": {
             "type": "string"
           },
@@ -11983,6 +11994,17 @@
           },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
+          },
+          "model": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InUse",
+                "description": "What its next turn uses. Missing until its harness has started once, unless somebody chose it. Load the\nagent again after `agent.settings_changed`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "type": "string"
@@ -18607,6 +18629,24 @@
           "done",
           "failed"
         ]
+      },
+      "InUse": {
+        "type": "object",
+        "description": "What one setting is now.",
+        "required": [
+          "value",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "For people. The same as `value` if the harness has no name for it."
+          },
+          "value": {
+            "type": "string",
+            "description": "By which the harness knows it."
+          }
+        }
       },
       "Inputs": {
         "type": "object",
@@ -26255,6 +26295,17 @@
           "line": {
             "type": "string"
           },
+          "lines": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Lines",
+                "description": "All that it changes. Missing if the code host doesn't say, or hasn't been asked yet. After a new commit, it\ncan be that of the last one for a moment."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "number": {
             "type": "integer",
             "format": "int64",
@@ -29424,6 +29475,17 @@
                   }
                 ]
               },
+              "effort": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/InUse",
+                    "description": "How hard it thinks. Also missing if its model has nothing to choose."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "harness": {
                 "type": "string"
               },
@@ -29447,6 +29509,17 @@
               },
               "machine": {
                 "$ref": "#/components/schemas/MachineId"
+              },
+              "model": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/InUse",
+                    "description": "What its next turn uses. Missing until its harness has started once, unless somebody chose it. Load the\nagent again after `agent.settings_changed`."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "name": {
                 "type": "string"
@@ -31320,6 +31393,17 @@
                     }
                   ]
                 },
+                "effort": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/InUse",
+                      "description": "How hard it thinks. Also missing if its model has nothing to choose."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "harness": {
                   "type": "string"
                 },
@@ -31343,6 +31427,17 @@
                 },
                 "machine": {
                   "$ref": "#/components/schemas/MachineId"
+                },
+                "model": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/InUse",
+                      "description": "What its next turn uses. Missing until its harness has started once, unless somebody chose it. Load the\nagent again after `agent.settings_changed`."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "name": {
                   "type": "string"

@@ -7,12 +7,17 @@
     "chosen_because": null,
     "connection": null,
     "doing": null,
+    "effort": null,
     "harness": "scripted",
     "id": "agt_00000000000000000000000000000087",
     "is_deleting": false,
     "leads": false,
     "line": "huxflux/release-notes",
     "machine": "mch_00000000000000000000000000000002",
+    "model": {
+      "name": "Small",
+      "value": "small"
+    },
     "name": "Release notes",
     "name_source": "user",
     "naming": {

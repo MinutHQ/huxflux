@@ -8,12 +8,17 @@
       "chosen_because": null,
       "connection": null,
       "doing": null,
+      "effort": null,
       "harness": "scripted",
       "id": "agt_00000000000000000000000000000007",
       "is_deleting": false,
       "leads": false,
       "line": "huxflux/dark-mode",
       "machine": "mch_00000000000000000000000000000002",
+      "model": {
+        "name": "Small",
+        "value": "small"
+      },
       "name": "Dark mode",
       "name_source": "user",
       "naming": {
@@ -50,12 +55,17 @@
       "chosen_because": null,
       "connection": null,
       "doing": null,
+      "effort": null,
       "harness": "scripted",
       "id": "agt_00000000000000000000000000000029",
       "is_deleting": false,
       "leads": false,
       "line": "huxflux/crash-when-the-battery-is-low",
       "machine": "mch_00000000000000000000000000000002",
+      "model": {
+        "name": "Small",
+        "value": "small"
+      },
       "name": "Crash when the battery is low",
       "name_source": "user",
       "naming": {
@@ -92,12 +102,17 @@
       "chosen_because": null,
       "connection": null,
       "doing": null,
+      "effort": null,
       "harness": "scripted",
       "id": "agt_00000000000000000000000000000030",
       "is_deleting": false,
       "leads": false,
       "line": null,
       "machine": "mch_00000000000000000000000000000002",
+      "model": {
+        "name": "Small",
+        "value": "small"
+      },
       "name": "Weekly numbers",
       "name_source": "user",
       "naming": {

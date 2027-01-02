@@ -7,12 +7,17 @@
     "chosen_because": null,
     "connection": null,
     "doing": null,
+    "effort": null,
     "harness": "scripted",
     "id": "agt_000000000000000000000000000000a9",
     "is_deleting": false,
     "leads": false,
     "line": "huxflux/clean-up-the-old-sync-code",
     "machine": "mch_00000000000000000000000000000002",
+    "model": {
+      "name": "Small",
+      "value": "small"
+    },
     "name": "Clean up the old sync code",
     "name_source": "user",
     "naming": {

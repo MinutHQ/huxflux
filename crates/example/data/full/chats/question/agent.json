@@ -7,12 +7,17 @@
     "chosen_because": null,
     "connection": null,
     "doing": null,
+    "effort": null,
     "harness": "scripted",
     "id": "agt_000000000000000000000000000001e0",
     "is_deleting": false,
     "leads": false,
     "line": null,
     "machine": "mch_00000000000000000000000000000002",
+    "model": {
+      "name": "Small",
+      "value": "small"
+    },
     "name": "Name for the new app",
     "name_source": "user",
     "naming": {

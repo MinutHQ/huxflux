@@ -12,6 +12,7 @@ use crate::{
     agents_entry_store, agents_files_store,
     agents_handover::{self, MAX_HANDOVER},
     agents_harness_store,
+    agents_in_use::in_use,
     agents_list_store::{self, Listed},
     agents_model::{
         Agent, AgentFile, AgentRecord, ChatTurn, Entry, LastTurn, Message, Question, Settings, Turn,
@@ -318,6 +319,7 @@ fn describe(
 ) -> Agent {
     let Listed {
         record,
+        offered,
         turn,
         doing,
         usage_limit,
@@ -332,10 +334,13 @@ fn describe(
         is_deleting,
     } = listed;
     let connected = connected.contains(&record.machine);
+    let uses = |category| in_use(offered.as_ref(), &record.settings, category);
     let Place { repository, line } = place.unwrap_or_default();
     Agent {
         activity: activity(turn, usage_limit.as_ref(), is_moving, connected),
         doing,
+        model: uses("model"),
+        effort: uses("thought_level"),
         repository,
         line,
         usage_limit,

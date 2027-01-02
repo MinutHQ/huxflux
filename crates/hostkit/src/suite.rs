@@ -114,6 +114,8 @@ pub async fn both_ways_of_reading_agree(place: &dyn Place) {
     let read = place.host().details(APP, &[1, 2, 3, 4]).await.result.unwrap();
     let mut read: Vec<_> = read.into_iter().map(|details| details.summary).collect();
     read.sort_by_key(|pull| pull.number);
+    // Lists don't always have them.
+    read.iter_mut().chain(&mut listed).for_each(|pull| pull.lines = None);
     assert_eq!(read, listed);
     for (one, expected) in listed.iter_mut().zip(&expected) {
         let page = place.host().recognise_pull(&one.url);

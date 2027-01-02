@@ -30,6 +30,10 @@
         "created_at_ms": 1773565620000,
         "from": "lantern/lantern-app",
         "line": "huxflux/dark-mode",
+        "lines": {
+          "added": 130,
+          "removed": 20
+        },
         "number": 41,
         "state": "merged",
         "title": "Add a dark mode",

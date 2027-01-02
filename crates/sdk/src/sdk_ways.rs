@@ -325,14 +325,15 @@ async fn send_home(home: &Home, ask: Ask) -> Result<Response<Content>, Failure> 
     let request = home.http.request(ask.method, url).headers(ask.headers);
     let request = request.header(API.0, API.1).header(AUTHORIZATION, home.authorization.clone());
     let json = HeaderValue::from_static("application/json");
-    let mut request = request.body(ask.body).build().map_err(|error| lost(&error))?;
+    let mut request = request.body(ask.body).build().map_err(lost)?;
     request.headers_mut().entry(hyper::header::CONTENT_TYPE).or_insert(json);
-    let response = home.http.execute(request).await.map_err(|error| lost(&error))?;
+    let response = home.http.execute(request).await.map_err(lost)?;
     Ok(Response::from(response).map(|body: reqwest::Body| body.map_err(io::Error::other).boxed_unsync()))
 }
 
-/// Without the address, which people don't need to read in a message.
-fn lost(error: &reqwest::Error) -> Failure {
+/// Without the address, also in the log. What the user typed can be in it, such as an address with a password.
+fn lost(error: reqwest::Error) -> Failure {
+    let error = error.without_url();
     tracing::debug!("the hub didn't answer: {error:?}");
     Failure::NoAnswer(Problem::unavailable(if error.is_connect() { "Nothing answers there." } else { "" }))
 }

@@ -2,6 +2,7 @@
 //! decided here, so that every host gets the same tested behaviour.
 
 use huxflux_kernel::Used;
+use huxflux_protocol::Lines;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -234,6 +235,10 @@ pub struct Summary {
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
     pub closed_at_ms: Option<i64>,
+    /// All that it changes. Missing if the code host doesn't say, or hasn't been asked yet. After a new commit, it
+    /// can be that of the last one for a moment.
+    #[serde(default)]
+    pub lines: Option<Lines>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

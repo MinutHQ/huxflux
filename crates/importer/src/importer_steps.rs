@@ -109,6 +109,8 @@ pub(crate) fn conversation(
             stay: false,
             state: ChatState::Done,
             problem: None,
+            code: None,
+            can_try_again: false,
             agent: Some(id),
             asked_at_ms: tx.now().as_millisecond(),
         };

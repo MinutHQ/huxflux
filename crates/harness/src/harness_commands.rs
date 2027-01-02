@@ -9,6 +9,8 @@ const MOST: usize = 1000;
 const LONGEST_NAME: usize = 200;
 const LONGEST_DESCRIPTION: usize = 1000;
 const LONGEST_HINT: usize = 300;
+/// How the names of skills begin in Codex and Pi.
+const SKILLS: [&str; 2] = ["$", "skill:"];
 
 /// All of them, if this update lists them.
 pub(crate) fn commands(update: &Value) -> Option<Vec<OfferedCommand>> {
@@ -45,6 +47,7 @@ fn command(listed: &Value) -> Option<OfferedCommand> {
         description: cut(description, LONGEST_DESCRIPTION),
         hint: hint.filter(|hint| !hint.is_empty()).map(|hint| cut(&hint, LONGEST_HINT)),
         source,
+        is_skill: SKILLS.iter().any(|begin| name.starts_with(begin)),
     })
 }
 
@@ -102,6 +105,7 @@ mod tests {
             description: description.into(),
             hint: hint.map(Into::into),
             source,
+            is_skill: false,
         };
         assert_eq!(
             read(&listed),
@@ -122,6 +126,7 @@ mod tests {
             { "name": "plugin:do it" }, { "name": "写" }, { "name": "$pdf" }, { "name": "写" },
         ]);
         assert_eq!(names(&listed), ["plugin:do it", "写", "$pdf"]);
+        assert_eq!(read(&listed).iter().map(|one| one.is_skill).collect::<Vec<_>>(), [false, false, true]);
         assert_eq!(names(&json!([])), [""; 0]);
         for wrong in [json!({}), json!({ "sessionUpdate": "available_commands_update" }), json!("x")] {
             assert!(commands(&wrong).is_none());

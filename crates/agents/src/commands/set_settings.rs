@@ -37,6 +37,7 @@ pub(crate) fn apply_settings(
     let offered = agents_harness_store::offered(tx.connection(), id, &agent.harness)?;
     let mut settings = agent.settings.clone();
     let mut chosen = Vec::new();
+    let mut unreported = agents_harness_store::unreported(tx.connection(), id, &agent.harness)?;
     for (name, value) in changes {
         let own_id = offered.as_ref().and_then(|offered| id_of(offered, &name));
         // Also under its other name, or the two could contradict each other.
@@ -44,6 +45,9 @@ pub(crate) fn apply_settings(
             let id = offered.as_ref().and_then(|offered| id_of(offered, other));
             *other != name && (id.is_none() || id != own_id)
         });
+        if let Some(own_id) = own_id {
+            unreported.insert(own_id.into(), value.clone());
+        }
         if let Some(value) = value {
             let name = own_id.map_or(name, ToOwned::to_owned);
             settings.insert(name.clone(), value);
@@ -57,6 +61,7 @@ pub(crate) fn apply_settings(
         return Ok(());
     }
     agents_harness_store::save_settings(tx.connection(), id, &agent.harness, &settings)?;
+    agents_harness_store::save_unreported(tx.connection(), id, &agent.harness, &unreported)?;
     settings_changed(tx, id, Some(caller))
 }
 

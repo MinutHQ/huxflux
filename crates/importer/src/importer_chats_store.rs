@@ -1,11 +1,13 @@
 use std::collections::BTreeSet;
 
-use huxflux_kernel::{AgentId, MachineId, Result};
+use huxflux_kernel::{AgentId, Error, MachineId, Result};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
 use crate::importer_chats_model::{ChatImport, ChatState, ImportedChat, LeftOutChats, WhichImported};
 
 const MOST_LISTED: u32 = 500;
+/// The chat is empty or gone, or its harness can't repeat any.
+const FINAL: [&str; 3] = ["empty_chat", "session_lost", "not_supported"];
 
 pub(crate) fn find(connection: &Connection, harness: &str, session: &str) -> Result<Option<ImportedChat>> {
     let sql = "SELECT * FROM importer_chats WHERE harness = ?1 AND session = ?2";
@@ -94,16 +96,18 @@ pub(crate) fn save(connection: &Connection, chat: &ImportedChat) -> Result<()> {
 }
 
 pub(crate) fn done(connection: &Connection, harness: &str, session: &str, agent: AgentId) -> Result<()> {
-    let sql = "UPDATE importer_chats SET state = ?3, agent = ?4, problem = NULL
+    let sql = "UPDATE importer_chats SET state = ?3, agent = ?4, problem = NULL, code = NULL
                WHERE harness = ?1 AND session = ?2";
     let agent = agent.to_string();
     connection.prepare_cached(sql)?.execute([harness, session, ChatState::Done.as_str(), &agent])?;
     Ok(())
 }
 
-pub(crate) fn failed(connection: &Connection, harness: &str, session: &str, problem: &str) -> Result<()> {
-    let sql = "UPDATE importer_chats SET state = ?3, problem = ?4 WHERE harness = ?1 AND session = ?2";
-    connection.prepare_cached(sql)?.execute([harness, session, ChatState::Failed.as_str(), problem])?;
+pub(crate) fn failed(connection: &Connection, harness: &str, session: &str, why: &Error) -> Result<()> {
+    let sql = "UPDATE importer_chats SET state = ?3, problem = ?4, code = ?5
+               WHERE harness = ?1 AND session = ?2";
+    let state = ChatState::Failed.as_str();
+    connection.prepare_cached(sql)?.execute([harness, session, state, why.message(), why.code()])?;
     Ok(())
 }
 
@@ -115,6 +119,8 @@ fn chat_row(row: &Row<'_>) -> rusqlite::Result<ImportedChat> {
     let text = |name| row.get::<_, String>(name);
     let import: Option<String> = row.get("import")?;
     let (state, agent) = (text("state")?, row.get::<_, Option<String>>("agent")?);
+    let state = ChatState::ALL.into_iter().find(|known| known.as_str() == state);
+    let (state, code) = (state.ok_or_else(|| wrong("not a state"))?, row.get::<_, Option<String>>("code")?);
     Ok(ImportedChat {
         import: import.map(|id| id.parse().map_err(|_| wrong("not an import"))).transpose()?,
         position: row.get("position")?,
@@ -126,10 +132,11 @@ fn chat_row(row: &Row<'_>) -> rusqlite::Result<ImportedChat> {
         folder: text("folder")?,
         changed_at_ms: row.get("changed_at_ms")?,
         stay: row.get("stay")?,
-        state: (ChatState::ALL.into_iter())
-            .find(|known| known.as_str() == state)
-            .ok_or_else(|| wrong("not a state"))?,
+        can_try_again: state == ChatState::Failed
+            && !code.as_deref().is_some_and(|code| FINAL.contains(&code)),
+        state,
         problem: row.get("problem")?,
+        code,
         agent: agent.map(|agent| agent.parse().map_err(|_| wrong("not an agent"))).transpose()?,
         asked_at_ms: row.get("asked_at_ms")?,
     })

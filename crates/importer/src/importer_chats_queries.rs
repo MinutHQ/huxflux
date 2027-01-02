@@ -1,9 +1,11 @@
 use std::time::Duration;
 
 use huxflux_agents::{agent_with_session, is_kept};
-use huxflux_kernel::{AgentId, MachineId, Result};
+use huxflux_kernel::{AgentId, Error, MachineId, Result};
 use huxflux_machines::{Live, check_account};
+use huxflux_policy::Caller;
 use huxflux_protocol::{ChatList, ChatOnMachine, ChatRepository, LIST_CHATS, ListChats, has_words};
+use huxflux_sandboxes::wake_sandbox;
 use huxflux_store::Store;
 use huxflux_workspaces::{folder_is_used, repository_like};
 use rusqlite::Connection;
@@ -36,8 +38,14 @@ pub async fn saved_chats(
     let WhichChats { harness, account, after, text } = which;
     let name = harness.clone();
     store.read(move |connection| check_account(connection, machine, &name, account)).await?;
+    live.note_use(machine, store.clock.now().as_millisecond());
     let content = ListChats { harness: harness.clone(), account, after, text: text.clone() };
-    let ChatList { mut chats, next } = live.ask(machine, LIST_CHATS, &content, PATIENCE).await?;
+    let ChatList { mut chats, next } = match live.ask(machine, LIST_CHATS, &content, PATIENCE).await {
+        Err(error) if error.code() == "machine_not_connected" => {
+            return Err(waking(store, machine).await?.unwrap_or(error));
+        }
+        answer => answer?,
+    };
     if let Some(text) = text {
         chats.retain(|chat| has_words(&text, chat.title.as_deref(), &chat.folder));
     }
@@ -45,6 +53,13 @@ pub async fn saved_chats(
         chats.into_iter().map(|chat| described(connection, machine, &harness, chat)).collect()
     };
     Ok(SavedChats { chats: store.read(describe).await?, next })
+}
+
+/// Starts a sandbox that was paused.
+async fn waking(store: &Store, machine: MachineId) -> Result<Option<Error>> {
+    let is_waking = store.write(move |tx| wake_sandbox(tx, Caller::User, machine)).await?;
+    let text = "The sandbox was paused and starts now. Try again in a moment.";
+    Ok(is_waking.then(|| Error::conflict("sandbox_waking", text)))
 }
 
 /// The agent that has this chat, if the user hasn't deleted it.

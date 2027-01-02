@@ -125,7 +125,7 @@
       "reading": {
         "has_news": false,
         "marked_unread": false,
-        "read_to": 196,
+        "read_to": 197,
         "unread": false
       },
       "repository": null,
@@ -421,5 +421,5 @@
       "workspace": "wsp_0000000000000000000000000000008a"
     }
   ],
-  "seq": 411
+  "seq": 412
 }

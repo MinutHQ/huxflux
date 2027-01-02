@@ -24,6 +24,7 @@ pub(crate) fn fake(quirks: &str) -> Harness {
         shared_login: None,
         accounts: None,
         keychain: None,
+        skills: None,
         answer_tokens: None,
     }
 }

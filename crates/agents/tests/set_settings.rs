@@ -191,3 +191,44 @@ async fn a_machine_can_only_report_about_its_own_agents() {
         .await;
     assert_eq!(load(&hub, agent).await.offered, None);
 }
+
+#[tokio::test]
+async fn a_change_shows_at_once_and_what_was_taken_back_is_unknown() {
+    let hub = hub();
+    let (agent, mut runner) = ready_agent(&hub).await;
+    let told = AgentSettings { agent, harness: "claude".into(), settings: offer("small", "ask") };
+    runner.say(AGENT_SETTINGS, &told).await;
+    let now = async || {
+        let all = load(&hub, agent).await;
+        assert_eq!(all.harness, "claude");
+        let offered = all.offered.unwrap();
+        [offered[0]["currentValue"].clone(), offered[1]["currentValue"].clone()]
+    };
+    let changes = json!({ "model": "large", "mode": "auto" });
+    assert_eq!(set(&hub, Caller::User, agent, changes).await, Ok(()));
+    assert_eq!(now().await, ["large", "auto"]);
+    assert_eq!(set(&hub, Caller::User, agent, json!({ "mode": null })).await, Ok(()));
+    assert_eq!(now().await, [json!("large"), Value::Null]);
+
+    runner.say(AGENT_SETTINGS, &told).await;
+    assert_eq!(now().await, ["small", "ask"], "the harness knows better, also if it says the same as before");
+}
+
+#[tokio::test]
+async fn only_other_choices_are_news_for_new_chats() {
+    let hub = hub();
+    let (agent, mut runner) = ready_agent(&hub).await;
+    let mut settings = offer("small", "ask");
+    let mut news = Vec::new();
+    for change in ["first", "only the mode", "another model"] {
+        match change {
+            "only the mode" => settings[1]["currentValue"] = json!("edit"),
+            "another model" => settings[0]["options"][0]["value"] = json!("tiny"),
+            _ => {}
+        }
+        let told = AgentSettings { agent, harness: "claude".into(), settings: settings.clone() };
+        runner.say(AGENT_SETTINGS, &told).await;
+        news.push(hub.events_about("harness_settings").await.len());
+    }
+    assert_eq!(news, [1, 1, 2]);
+}

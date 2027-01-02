@@ -259,6 +259,7 @@ async fn one_that_failed_can_be_tried_again_from_what_is_known() {
     read_by(&mut runner, &whole(vec![])).await;
     let failed = finished(&world).await.remove(0);
     assert_eq!((failed.state, failed.changed_at_ms, failed.stay), (ChatState::Failed, Some(AT), true));
+    assert_eq!((failed.code.as_deref(), failed.can_try_again), (Some("empty_chat"), false));
 
     let ImportedChat { session, folder, title, changed_at_ms, stay, .. } = failed;
     pick(&world, vec![PickedChat { session, folder, title, changed_at_ms, stay }]).await;

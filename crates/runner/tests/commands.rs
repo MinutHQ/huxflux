@@ -9,6 +9,7 @@ use crate::{
 use huxflux_agents::{
     AsCommand, Delivery, NewMessage, change_harness, commands, send_message, waiting_messages,
 };
+use huxflux_harness::Harness;
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
 use tokio::time::{sleep, timeout};
@@ -131,4 +132,30 @@ async fn another_harness_has_its_own_and_runs_no_old_ones() {
     until_listed(&machine, agent, &["compact"]).await;
     run(&machine, agent, "/review").await;
     assert_eq!(machine.outcome(agent).await, failed("command_not_found"));
+}
+
+#[tokio::test]
+async fn skills_are_known_by_their_folder() {
+    let (machine, _) = with_files_and("commands", 0, |setup| {
+        let skilled = Harness { skills: Some(".fake/skills".into()), ..fake("skilled", "commands") };
+        setup.harnesses.add(&serde_json::to_string(&[skilled]).unwrap()).unwrap();
+    })
+    .await;
+    let mine = machine.setup.user_home.join(".fake/skills/review");
+    tokio::fs::create_dir_all(mine).await.unwrap();
+    for (harness, skills) in [("fake", vec![]), ("skilled", vec!["review"])] {
+        let agent = machine.agent().await;
+        let change = move |tx: &mut huxflux_store::Tx<'_>| {
+            change_harness(tx, Caller::User, agent, (harness, None), BTreeMap::new())
+        };
+        if harness != "fake" {
+            machine.hub.write(change).await.unwrap();
+        }
+        machine.say(agent, "hello").await;
+        machine.outcome(agent).await;
+        until_listed(&machine, agent, &["review", "compact"]).await;
+        let known = machine.hub.read(move |connection| commands(connection, agent)).await.commands;
+        let found: Vec<_> = known.iter().filter(|one| one.is_skill).map(|one| one.name.as_str()).collect();
+        assert_eq!(found, skills);
+    }
 }

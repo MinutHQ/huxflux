@@ -124,10 +124,13 @@ pub struct NewAgent {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Settings {
+    /// Which one all of this belongs to. After a change of the harness, ignore an answer that names the old one.
+    pub harness: String,
     /// Every turn starts with these. The harness decides about the rest.
     pub chosen: BTreeMap<String, Value>,
     /// What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.
-    /// `currentValue` is what applies now. Missing if this isn't known yet.
+    /// `currentValue` is what applies now, or from the next turn if the user has just changed it. After the user took a
+    /// setting back, it is missing until the next turn, when the harness says what it chose itself.
     pub offered: Option<Value>,
     /// The agent hasn't started yet, so `offered` is from another agent with the same harness and machine.
     pub offered_to_another: bool,

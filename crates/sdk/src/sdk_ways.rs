@@ -170,7 +170,8 @@ impl Ways {
     }
 
     async fn greet(&self, way: Way) -> Result<Greeting, Failure> {
-        let response = self.send_over(way, Ask::get("/v1/remote")).await?;
+        let sent = timeout(self.timing.answer, self.send_over(way, Ask::get("/v1/remote")));
+        let response = sent.await.map_err(|_| too_slow())??;
         let text = self.read(response).await?;
         serde_json::from_slice(&text)
             .map_err(|_| Failure::NoAnswer(Problem::unavailable("Something else answers there.")))
@@ -296,7 +297,7 @@ impl Ways {
                 .await
             }
         });
-        timeout(self.timing.answer, patient).await.map_err(|_| too_slow())?
+        timeout(self.timing.long_answer, patient).await.map_err(|_| too_slow())?
     }
 
     async fn check(&self, response: Response<Content>) -> Result<Response<Content>, Failure> {

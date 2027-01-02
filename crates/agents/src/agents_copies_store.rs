@@ -75,9 +75,10 @@ pub(crate) fn copy_turn(
 /// With how they are set, but without what they know.
 pub(crate) fn copy_harnesses(connection: &Connection, from: AgentId, to: AgentId) -> Result<()> {
     connection.execute(
-        "INSERT INTO agents_harnesses (agent, harness, settings, offered_settings)
-         SELECT ?2, harness, settings, offered_settings FROM agents_harnesses WHERE agent = ?1
-         ON CONFLICT DO UPDATE SET offered_settings = excluded.offered_settings",
+        "INSERT INTO agents_harnesses (agent, harness, settings, offered_settings, unreported)
+         SELECT ?2, harness, settings, offered_settings, unreported FROM agents_harnesses WHERE agent = ?1
+         ON CONFLICT DO UPDATE SET offered_settings = excluded.offered_settings,
+             unreported = excluded.unreported",
         [from.to_string(), to.to_string()],
     )?;
     Ok(())

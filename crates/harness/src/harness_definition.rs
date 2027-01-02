@@ -54,6 +54,9 @@ pub struct Harness {
     /// How to read tokens from its answer, if it doesn't report each call to a model.
     #[serde(default)]
     pub answer_tokens: Option<AnswerTokens>,
+    /// The folder with skills, in a repository and in the user's home. Only for one that lists them like its commands.
+    #[serde(default)]
+    pub skills: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

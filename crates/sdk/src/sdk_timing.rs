@@ -5,8 +5,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub struct Timing {
     /// The hub says something at least every 15 seconds. After this long without anything, the connection is dead.
     pub silence: Duration,
-    /// Until an answer begins.
+    /// Until a short answer begins.
     pub answer: Duration,
+    /// The same for what an app asks. Some machines have to download or to look for something first.
+    pub long_answer: Duration,
     /// For the hub at home, before the relay is tried.
     pub home: Duration,
     /// After the first failed try. Later ones wait up to `longest_wait`.
@@ -29,6 +31,7 @@ impl Default for Timing {
         Self {
             silence: Duration::from_secs(30),
             answer: Duration::from_mins(1),
+            long_answer: Duration::from_secs(150),
             home: Duration::from_secs(3),
             first_wait: Duration::from_millis(500),
             longest_wait: Duration::from_secs(30),

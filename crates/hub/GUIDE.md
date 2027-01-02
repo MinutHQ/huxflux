@@ -106,6 +106,7 @@ ask -X PUT "$HUB/v1/new-chats" --json '{"harness": "scripted", "settings": {"mod
 
 For what there is to choose, ask `GET /v1/harness-settings?harness=&machine=`. It has the models, effort, modes and switches as the last agent with this harness listed them, so nothing has to run.
 
+- **Load it again after `harness_settings.changed`,** which names the `harness` and the `machine`. It comes when there is something else to choose, such as a new model.
 - **`known`** says which setting means the plan mode and which the fast mode, with the values for on and off. Each harness has its own names for them.
 - **`from` is `another_machine`** if nobody has used the harness on this one yet. The models can differ there.
 - **`offered` is `null`** if nobody has used it anywhere. Start the chat with the harness's own default, or with what the user types: `settings` also takes `model`, `thought_level` and `mode`, and the machine checks them.
@@ -136,11 +137,11 @@ until ask "$HUB/v1/import/chats" | jq -e '.data[0].state == "done"'; do sleep 0.
 
 `features` of `GET /v1/health` has `import_chats` if the hub can do this.
 
-- **Ask for each coding agent** in `harnesses` of the machine that is `installed`, and for each account of it. `not_supported` means that it can't list its chats, so leave it out. After `sign_in_required`, show the message: the user has to sign in first.
+- **Ask for each coding agent** in `harnesses` of the machine that is `installed`, and for each account of it. `not_supported` means that it can't list its chats, so leave it out. After `sandbox_waking`, ask again in a few seconds. The first list can take two minutes, because the machine may have to download something. After `sign_in_required`, show the message: the user has to sign in first.
 - **For more,** send `next` as `after`. Dates aren't in every list, and nobody knows when a single message was sent. All have the time of the chat's last change.
 - **Show those with an `agent` as imported,** and open that chat instead. Sending one again does nothing, unless the user deleted it here.
 - **Send a chat as it came from the list.** With `"stay": true`, it goes on in its own folder with all that the coding agent knows of it. Offer that only with `can_stay`. Otherwise, it gets a new folder and branch with the user's next message, and its agent is told what was said.
-- **It happens in the background.** `import.chat_changed`, about `import`, has the new state of one chat: `waiting`, `done` with its `agent`, or `failed` with a `problem` for the user. To try a failed one again, send it as it is in the list of imported chats.
+- **It happens in the background.** `import.chat_changed`, about `import`, has the new state of one chat: `waiting`, `done` with its `agent`, or `failed` with a `problem` for the user. To try a failed one again, send it as it is in the list of imported chats, if `can_try_again` says that this can help. `code` is for programs: after `sign_in_required`, the user signs in first.
 - **To search,** add `text`. It finds chats that have all of these words in their title or folder, not in what was said. An answer can have no chats and still a `next`: there is more to look through, so go on. Ask each coding agent and account on its own, and show what comes first.
 - **Chats that were picked together are one import.** The answer to `POST` has its `id`. At most 200 fit in a request: send the others with this ID as `import`. `GET /v1/import/chats/imports` counts for each how many wait, are done and failed, and `GET /v1/import/chats?import=` has its chats. For more than 500, send the smallest `position` as `before`.
 - **To cancel or dismiss,** send `DELETE /v1/import/chats?import=…&state=waiting`, or `state=failed`. For one chat, send `harness=…&session=…`. Those that are here already stay. `import.chat_left_out` tells other clients.

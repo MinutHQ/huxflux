@@ -42,6 +42,8 @@ pub fn import_chats(tx: &mut Tx<'_>, caller: Caller, new: NewChats) -> Result<Im
             stay: picked.stay,
             state: ChatState::Waiting,
             problem: None,
+            code: None,
+            can_try_again: false,
             agent: None,
             asked_at_ms: tx.now().as_millisecond(),
         };

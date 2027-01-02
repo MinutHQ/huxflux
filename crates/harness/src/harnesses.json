@@ -2,6 +2,7 @@
   {
     "name": "claude",
     "title": "Claude",
+    "skills": ".claude/skills",
     "install": "curl -fsSL https://claude.ai/install.sh | bash",
     "sign_in": "claude auth login",
     "accounts": {

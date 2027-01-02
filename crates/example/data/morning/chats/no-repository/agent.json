@@ -30,7 +30,7 @@
     "reading": {
       "has_news": false,
       "marked_unread": false,
-      "read_to": 196,
+      "read_to": 197,
       "unread": false
     },
     "repository": null,
@@ -43,5 +43,5 @@
     "waiting_messages": 0,
     "workspace": "wsp_00000000000000000000000000000032"
   },
-  "seq": 198
+  "seq": 199
 }

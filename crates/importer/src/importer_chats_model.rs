@@ -125,6 +125,10 @@ pub struct ImportedChat {
     pub state: ChatState,
     /// Why it failed.
     pub problem: Option<String>,
+    /// Which problem that is, such as `sign_in_required`.
+    pub code: Option<String>,
+    /// Whether it failed in a way that another try can change.
+    pub can_try_again: bool,
     /// Missing until it is done. It can be deleted by now.
     pub agent: Option<AgentId>,
     pub asked_at_ms: i64,

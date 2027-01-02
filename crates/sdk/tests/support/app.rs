@@ -31,6 +31,7 @@ pub(crate) fn quick() -> Timing {
     Timing {
         silence: Duration::from_millis(400),
         answer: Duration::from_millis(1500),
+        long_answer: Duration::from_millis(1500),
         home: Duration::from_millis(500),
         first_wait: Duration::from_millis(5),
         longest_wait: Duration::from_millis(40),

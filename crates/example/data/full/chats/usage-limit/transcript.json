@@ -26,7 +26,7 @@
       "pinned_at_ms": null,
       "position": 574,
       "reactions": [],
-      "seq": 1009,
+      "seq": 1011,
       "turn": "trn_000000000000000000000000000001d6"
     },
     {
@@ -49,9 +49,9 @@
       "pinned_at_ms": null,
       "position": 573,
       "reactions": [],
-      "seq": 1005,
+      "seq": 1007,
       "turn": "trn_000000000000000000000000000001d6"
     }
   ],
-  "seq": 1608
+  "seq": 1610
 }

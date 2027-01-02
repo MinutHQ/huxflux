@@ -26,6 +26,9 @@ pub struct OfferedCommand {
     pub hint: Option<String>,
     /// Missing if the harness doesn't say.
     pub source: Option<CommandSource>,
+    /// Whether it is a skill. Also `false` if nobody knows, such as for one that is a part of the harness.
+    #[serde(default)]
+    pub is_skill: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

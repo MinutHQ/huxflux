@@ -223,6 +223,7 @@ mod tests {
                     description: String::new(),
                     hint: None,
                     source: None,
+                    is_skill: false,
                 }],
             })
         };

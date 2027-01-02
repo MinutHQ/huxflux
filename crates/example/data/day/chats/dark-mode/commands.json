@@ -4,12 +4,14 @@
       {
         "description": "Does review",
         "hint": "[what]",
+        "is_skill": false,
         "name": "review",
         "source": "repository"
       },
       {
         "description": "Does compact",
         "hint": "[what]",
+        "is_skill": false,
         "name": "compact",
         "source": "repository"
       }
@@ -18,5 +20,5 @@
     "harness": "scripted",
     "seen_at_ms": 1773558000000
   },
-  "seq": 411
+  "seq": 412
 }

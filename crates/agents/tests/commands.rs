@@ -20,7 +20,13 @@ use huxflux_testkit::{Hub, Runner};
 use huxflux_workspaces::add_repository;
 
 fn offered(name: &str, source: Option<CommandSource>) -> OfferedCommand {
-    OfferedCommand { name: name.into(), description: format!("Does {name}"), hint: None, source }
+    OfferedCommand {
+        name: name.into(),
+        description: format!("Does {name}"),
+        hint: None,
+        source,
+        is_skill: false,
+    }
 }
 
 async fn list(runner: &mut Runner, agent: AgentId, harness: &str, names: &[&str]) {

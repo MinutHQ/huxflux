@@ -38,4 +38,5 @@ pub const MIGRATIONS: &[Migration] = &[
     migration(31, include_str!("../migrations/0031_favourites.sql")),
     migration(32, include_str!("../migrations/0032_replies.sql")),
     migration(33, include_str!("../migrations/0033_pins.sql")),
+    migration(34, include_str!("../migrations/0034_unreported.sql")),
 ];

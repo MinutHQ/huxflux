@@ -1,5 +1,7 @@
 //! What a new agent can be set to, before its program has ever started. And which settings mean the same everywhere.
 
+use std::collections::BTreeMap;
+
 use huxflux_kernel::{MachineId, Result, setting_values};
 use rusqlite::Connection;
 use serde::Serialize;
@@ -47,6 +49,32 @@ pub struct KnownSetting {
     pub off: Option<Value>,
 }
 
+/// By the ID of the setting. `None` leaves it to the harness again.
+pub(crate) type Changes = BTreeMap<String, Option<Value>>;
+
+/// What the harness listed, as it is after these changes.
+pub(crate) fn with_changes(offered: Option<Value>, changes: &Changes) -> Option<Value> {
+    let mut offered = offered?;
+    for setting in offered.as_array_mut().into_iter().flatten() {
+        let change = setting.get("id").and_then(Value::as_str).and_then(|id| changes.get(id));
+        let (Some(change), Some(setting)) = (change.cloned(), setting.as_object_mut()) else { continue };
+        match change {
+            Some(value) => setting.insert("currentValue".into(), value),
+            None => setting.remove("currentValue"),
+        };
+    }
+    Some(offered)
+}
+
+/// What there is to choose, without how the last agent was set.
+pub(crate) fn choices(connection: &Connection, machine: MachineId, harness: &str) -> Result<Option<Value>> {
+    let mut offered = agents_harness_store::offered_to_others(connection, machine, harness)?;
+    for setting in offered.iter_mut().filter_map(Value::as_array_mut).flatten() {
+        setting.as_object_mut().and_then(|setting| setting.remove("currentValue"));
+    }
+    Ok(offered)
+}
+
 /// Starts nothing to find out.
 pub fn harness_settings(
     connection: &Connection,
@@ -80,7 +108,8 @@ pub(crate) fn known(offered: Option<&Value>) -> KnownSettings {
 fn known_as(setting: &Value, on: &[&str], off: &[&str]) -> Option<KnownSetting> {
     let id = setting.get("id")?.as_str()?.to_owned();
     if setting.get("options").is_none() {
-        let is_switch = setting.get("currentValue").is_some_and(Value::is_boolean);
+        // Without a value, the user has just taken it back.
+        let is_switch = setting.get("currentValue").is_none_or(Value::is_boolean);
         return is_switch.then_some(KnownSetting { setting: id, on: json!(true), off: Some(json!(false)) });
     }
     let values = setting_values(setting);

@@ -9,6 +9,7 @@ use crate::{
     agents_limits::Tokens,
     agents_model::AgentRecord,
     agents_naming::NamingUse,
+    agents_offered::with_changes,
     agents_reading::Marks,
     agents_reading_store::{MARKS, marks_row},
     agents_rows::{agent_row, id, json, parsed, state_of},
@@ -37,7 +38,7 @@ pub(crate) struct Listed {
 
 fn select() -> String {
     format!(
-        "SELECT a.*, h.settings, h.offered_settings, {MARKS},
+        "SELECT a.*, h.settings, h.offered_settings, h.unreported, {MARKS},
          (SELECT state FROM agents_turns WHERE agent = a.id AND ended = 0) AS state,
          (SELECT doing FROM agents_turns WHERE agent = a.id AND ended = 0) AS doing,
          EXISTS (SELECT 1 FROM agents_moves WHERE agent = a.id) AS is_moving,
@@ -73,7 +74,10 @@ fn row(row: &Row<'_>) -> rusqlite::Result<Listed> {
     };
     Ok(Listed {
         record: agent_row(row)?,
-        offered: json(row, "offered_settings")?,
+        offered: with_changes(
+            json(row, "offered_settings")?,
+            &parsed(row, "unreported")?.unwrap_or_default(),
+        ),
         turn: if has("state")? {
             Some(state_of(row, "state", &TurnState::ALL, TurnState::as_str)?)
         } else {

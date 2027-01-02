@@ -19329,6 +19329,38 @@
           }
         }
       },
+      "HarnessSettingsChangedEvent": {
+        "type": "object",
+        "description": "There is something else to choose for this harness, such as a new model.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "There is something else to choose for this harness, such as a new model.",
+            "required": [
+              "machine",
+              "harness"
+            ],
+            "properties": {
+              "harness": {
+                "type": "string"
+              },
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "harness_settings.changed"
+            ]
+          }
+        }
+      },
       "HarnessSignIn": {
         "type": "object",
         "required": [
@@ -19664,6 +19696,7 @@
           "folder",
           "stay",
           "state",
+          "can_try_again",
           "asked_at_ms"
         ],
         "properties": {
@@ -19685,12 +19718,23 @@
             "type": "integer",
             "format": "int64"
           },
+          "can_try_again": {
+            "type": "boolean",
+            "description": "Whether it failed in a way that another try can change."
+          },
           "changed_at_ms": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int64"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Which problem that is, such as `sign_in_required`."
           },
           "folder": {
             "type": "string"
@@ -20213,6 +20257,9 @@
             "$ref": "#/components/schemas/GrantRevokedEvent"
           },
           {
+            "$ref": "#/components/schemas/HarnessSettingsChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/ImportChangedEvent"
           },
           {
@@ -20616,6 +20663,7 @@
             "favourite_models.changed": "#/components/schemas/FavouriteModelsChangedEvent",
             "grant.recorded": "#/components/schemas/GrantRecordedEvent",
             "grant.revoked": "#/components/schemas/GrantRevokedEvent",
+            "harness_settings.changed": "#/components/schemas/HarnessSettingsChangedEvent",
             "import.changed": "#/components/schemas/ImportChangedEvent",
             "import.chat_changed": "#/components/schemas/ImportChatChangedEvent",
             "import.chat_left_out": "#/components/schemas/ImportChatLeftOutEvent",
@@ -24402,6 +24450,10 @@
               "null"
             ],
             "description": "What to write after the name, if the harness says so."
+          },
+          "is_skill": {
+            "type": "boolean",
+            "description": "Whether it is a skill. Also `false` if nobody knows, such as for one that is a part of the harness."
           },
           "name": {
             "type": "string",
@@ -30518,6 +30570,7 @@
       "Settings": {
         "type": "object",
         "required": [
+          "harness",
           "chosen",
           "offered_to_another",
           "known"
@@ -30531,11 +30584,15 @@
               "type": "string"
             }
           },
+          "harness": {
+            "type": "string",
+            "description": "Which one all of this belongs to. After a change of the harness, ignore an answer that names the old one."
+          },
           "known": {
             "$ref": "#/components/schemas/KnownSettings"
           },
           "offered": {
-            "description": "What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.\n`currentValue` is what applies now. Missing if this isn't known yet."
+            "description": "What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.\n`currentValue` is what applies now, or from the next turn if the user has just changed it. After the user took a\nsetting back, it is missing until the next turn, when the harness says what it chose itself."
           },
           "offered_to_another": {
             "type": "boolean",
@@ -32569,6 +32626,7 @@
           "data": {
             "type": "object",
             "required": [
+              "harness",
               "chosen",
               "offered_to_another",
               "known"
@@ -32582,11 +32640,15 @@
                   "type": "string"
                 }
               },
+              "harness": {
+                "type": "string",
+                "description": "Which one all of this belongs to. After a change of the harness, ignore an answer that names the old one."
+              },
               "known": {
                 "$ref": "#/components/schemas/KnownSettings"
               },
               "offered": {
-                "description": "What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.\n`currentValue` is what applies now. Missing if this isn't known yet."
+                "description": "What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.\n`currentValue` is what applies now, or from the next turn if the user has just changed it. After the user took a\nsetting back, it is missing until the next turn, when the harness says what it chose itself."
               },
               "offered_to_another": {
                 "type": "boolean",
@@ -34112,6 +34174,7 @@
                 "folder",
                 "stay",
                 "state",
+                "can_try_again",
                 "asked_at_ms"
               ],
               "properties": {
@@ -34133,12 +34196,23 @@
                   "type": "integer",
                   "format": "int64"
                 },
+                "can_try_again": {
+                  "type": "boolean",
+                  "description": "Whether it failed in a way that another try can change."
+                },
                 "changed_at_ms": {
                   "type": [
                     "integer",
                     "null"
                   ],
                   "format": "int64"
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Which problem that is, such as `sign_in_required`."
                 },
                 "folder": {
                   "type": "string"

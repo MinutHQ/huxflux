@@ -27,6 +27,7 @@ use crate::{
     agents_limits_store,
     agents_model::{Question, Turn, agent_not_found},
     agents_naming_flow::{answered, titled},
+    agents_offered::choices,
     agents_sessions::HarnessSession,
     agents_store,
     agents_turn::{Change, TurnState},
@@ -223,10 +224,17 @@ fn ended(tx: &mut Tx<'_>, machine: MachineId, ended: TurnEnded) -> Result<()> {
 }
 
 fn offered(tx: &mut Tx<'_>, machine: MachineId, now: &AgentSettings) -> Result<()> {
-    if agents_harness_store::save_offered(tx.connection(), machine, now.agent, &now.harness, &now.settings)? {
-        settings_changed(tx, now.agent, None)?;
+    let before = choices(tx.connection(), machine, &now.harness)?;
+    if !agents_harness_store::save_offered(tx.connection(), machine, now.agent, &now.harness, &now.settings)?
+    {
+        return Ok(());
     }
-    Ok(())
+    settings_changed(tx, now.agent, None)?;
+    if choices(tx.connection(), machine, &now.harness)? == before {
+        return Ok(());
+    }
+    let changed = AgentEvent::HarnessSettingsChanged { machine, harness: now.harness.clone() };
+    tx.publish(NewEvent::new("harness_settings", None, &changed)?)
 }
 
 fn context(tx: &mut Tx<'_>, machine: MachineId, now: &TurnContext) -> Result<()> {

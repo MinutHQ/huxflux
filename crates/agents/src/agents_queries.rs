@@ -13,6 +13,7 @@ use crate::{
     agents_entry_store, agents_files_store,
     agents_handover::{self, MAX_HANDOVER},
     agents_harness_store,
+    agents_harness_store::unreported,
     agents_in_use::in_use,
     agents_list_store::{self, Listed},
     agents_model::{
@@ -22,7 +23,7 @@ use crate::{
     agents_names::line_name,
     agents_naming::Naming,
     agents_naming_store,
-    agents_offered::known,
+    agents_offered::{known, with_changes},
     agents_reading_flow::asked,
     agents_seat::Seat,
     agents_sessions::{Context, SwitchCost, TurnPlace},
@@ -145,12 +146,12 @@ pub fn settings(connection: &Connection, id: AgentId) -> Result<Settings> {
     let own = agents_harness_store::offered(connection, id, &agent.harness)?;
     let offered_to_another = own.is_none();
     let offered = match own {
-        Some(own) => Some(own),
+        Some(own) => with_changes(Some(own), &unreported(connection, id, &agent.harness)?),
         None => agents_harness_store::offered_to_others(connection, agent.machine, &agent.harness)?,
     };
     let offered_to_another = offered_to_another && offered.is_some();
     let known = known(offered.as_ref());
-    Ok(Settings { chosen: agent.settings, offered, offered_to_another, known })
+    Ok(Settings { harness: agent.harness, chosen: agent.settings, offered, offered_to_another, known })
 }
 
 /// What the next turn costs with this harness and account if nothing is in its cache. By default, with the current

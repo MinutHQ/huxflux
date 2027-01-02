@@ -1,6 +1,7 @@
 {
   "data": {
     "chosen": {},
+    "harness": "other",
     "known": {
       "fast": null,
       "plan": null
@@ -49,5 +50,5 @@
     ],
     "offered_to_another": false
   },
-  "seq": 1608
+  "seq": 1610
 }

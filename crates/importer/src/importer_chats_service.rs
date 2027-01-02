@@ -2,7 +2,9 @@ use std::{collections::BTreeSet, time::Duration};
 
 use huxflux_kernel::{Result, Service};
 use huxflux_machines::Live;
+use huxflux_policy::Caller;
 use huxflux_protocol::{ChatPart, READ_CHAT, ReadChat};
+use huxflux_sandboxes::wake_sandbox;
 use huxflux_store::{NewEvent, Store, Tx};
 use tokio::{sync::broadcast::error::RecvError, time::sleep};
 use tokio_util::sync::CancellationToken;
@@ -82,12 +84,13 @@ impl ChatsService {
             let Err(error) = self.import(next).await else { continue };
             if error.code() == "machine_not_connected" {
                 away.insert(machine);
+                // The user wants it, so a paused one starts.
+                self.store.write(move |tx| wake_sandbox(tx, Caller::User, machine)).await?;
                 continue;
             }
             tracing::warn!("a chat was not imported: {error}");
-            let problem = error.message().to_owned();
             let end = move |tx: &mut Tx<'_>| {
-                store::failed(tx.connection(), &harness, &session, &problem)?;
+                store::failed(tx.connection(), &harness, &session, &error)?;
                 tell(tx, None, &harness, &session)
             };
             self.store.write(end).await?;
@@ -104,6 +107,7 @@ impl ChatsService {
         };
         let mut whole = WholeChat { said: Vec::new(), repository: None };
         loop {
+            self.live.note_use(chat.machine, self.store.clock.now().as_millisecond());
             let part: ChatPart = self.live.ask(chat.machine, READ_CHAT, &wanted, PATIENCE).await?;
             let is_last = !part.more || part.said.is_empty();
             whole.said.extend(part.said);

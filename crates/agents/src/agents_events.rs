@@ -168,6 +168,9 @@ pub enum AgentEvent {
     /// What leaders can choose for their workers, in a project or everywhere.
     #[serde(rename = "choices.changed")]
     ChoicesChanged(Choices),
+    /// There is something else to choose for this harness, such as a new model.
+    #[serde(rename = "harness_settings.changed")]
+    HarnessSettingsChanged { machine: MachineId, harness: String },
     /// What the user's new chats start with.
     #[serde(rename = "new_chats.changed")]
     NewChatsChanged(NewChats),

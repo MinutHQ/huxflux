@@ -1,5 +1,6 @@
 import { ArtifactError, type Artifacts, type Caller, type Publication, type Saved } from "@common-artifacts/sdk/server"
 
+import { Journal, readKept, type DocumentStore, type Kept, type Who } from "./keeping.ts"
 import { MOST_OPEN, TIMING, type Timing } from "./limits.ts"
 import { loadMerging } from "./merging.ts"
 import { EditingError, notOpen, type News, type Opened, type Opening } from "./messages.ts"
@@ -9,6 +10,10 @@ import { Work } from "./work.ts"
 
 export interface EditingOptions<Context = unknown> {
   artifacts: Artifacts<Context>
+  /** Where live documents are kept. Without it, a crash loses what isn't in a version yet. */
+  documents?: DocumentStore
+  /** If your host needs a `context`: gives it back to somebody who wrote before a restart. */
+  callerOf?(who: Who): Caller<Context> | Promise<Caller<Context>>
   timing?: Partial<Timing>
   /** What went wrong while nobody waited for an answer, such as a version that couldn't be saved yet. */
   onError?(error: unknown): void
@@ -30,19 +35,23 @@ const TICK_MS = 1000
 const CHECK_MS = 30_000
 
 /**
- * Lets people and agents change the same artifact at the same time. Documents are in memory, so all editors of an
- * artifact have to reach the same process.
+ * Lets people and agents change the same artifact at the same time. Open documents are in memory, so all editors of an
+ * artifact have to reach the same process. With `documents`, the next process goes on where this one ended.
  */
 export class Editing<Context = unknown> {
   readonly #artifacts: Artifacts<Context>
+  readonly #documents: DocumentStore | null
+  readonly #callerOf: (who: Who) => Caller<Context> | Promise<Caller<Context>>
   readonly #timing: Timing
   readonly #onError: (error: unknown) => void
   readonly #places = new Map<string, Promise<Place<Context>>>()
   #timer: ReturnType<typeof setInterval> | undefined
   #checkedAt = Date.now()
 
-  constructor({ artifacts, timing, onError }: EditingOptions<Context>) {
+  constructor({ artifacts, documents, callerOf, timing, onError }: EditingOptions<Context>) {
     this.#artifacts = artifacts
+    this.#documents = documents ?? null
+    this.#callerOf = callerOf ?? ((who) => who as Caller<Context>)
     this.#timing = { ...TIMING, ...timing }
     this.#onError = onError ?? ((error) => console.error(error))
   }
@@ -55,7 +64,14 @@ export class Editing<Context = unknown> {
     await this.#within(caller, artifact, (room) => this.#pull(room, caller, artifact))
     const { room } = await this.#place(caller, artifact)
     const opened = room.enter(caller, opening, device, hear, Date.now())
-    return { opened, leave: () => room.end(opened.editor, null, Date.now(), hear) }
+    const leave = () => room.end(opened.editor, null, Date.now(), hear)
+    try {
+      await room.journal.flush()
+    } catch (error) {
+      leave()
+      throw error
+    }
+    return { opened, leave }
   }
 
   /** Takes what an editor did, as Loro's JSON updates. Sending the same again is safe. */
@@ -63,6 +79,8 @@ export class Editing<Context = unknown> {
     await checkWrite(this.#artifacts, caller, seat.artifact)
     const room = await this.#known(seat)
     room.receive(caller, seat.editor, changes, Date.now())
+    // Also if all of it was known, because the time before may have failed here.
+    await room.journal.flush()
   }
 
   /** Passes on where an editor is. Nobody looks at it here, and it is never saved. */
@@ -108,6 +126,7 @@ export class Editing<Context = unknown> {
     const work = new Work<Context>(caller, {
       room,
       editor: opened.editor,
+      written: () => room.journal.flush().catch(this.#onError),
       check: async () => void (await checkWrite(this.#artifacts, caller, artifact)),
       save: () => this.#within(caller, artifact, () => this.#save(room, artifact, caller)),
     })
@@ -124,6 +143,27 @@ export class Editing<Context = unknown> {
   async save(artifact: string): Promise<void> {
     const place = await this.#places.get(artifact)
     if (place) await this.#after(place, () => this.#save(place.room, artifact))
+  }
+
+  /**
+   * Goes on with what was open when the last process ended, and makes versions of what isn't in one. Call it once, when
+   * your server starts. Without it, this happens when somebody opens the artifact.
+   */
+  async resume(): Promise<void> {
+    for (const artifact of (await this.#documents?.list()) ?? []) await this.#resume(artifact).catch(this.#onError)
+  }
+
+  async #resume(artifact: string): Promise<void> {
+    if (!this.#documents || this.#places.has(artifact)) return
+    const kept = readKept(await this.#documents.load(artifact))
+    const who = kept?.writer ?? kept?.editors.values().next().value
+    const isOver = !kept?.changed && Date.now() - (kept?.at ?? 0) >= this.#timing.keptMs
+    try {
+      if (who && !isOver) return void (await this.#place(await this.#callerOf(who), artifact))
+    } catch (error) {
+      if (!(error instanceof ArtifactError) || (error.code !== "not_found" && error.code !== "gone")) throw error
+    }
+    if (!this.#places.has(artifact)) await this.#documents.remove(artifact)
   }
 
   /** Saves everything. Call it before your server stops. */
@@ -160,7 +200,24 @@ export class Editing<Context = unknown> {
     await loadMerging()
     const { current } = await this.#artifacts.get(caller, artifact)
     const base = await readText(this.#artifacts, caller, artifact, current)
-    return { room: new Room<Context>(base, Date.now()), last: Promise.resolve() }
+    const journal = new Journal(this.#documents, artifact)
+    const kept = await this.#kept(artifact)
+    if (kept?.kind !== base.kind) return { room: new Room<Context>(base, Date.now(), journal), last: Promise.resolve() }
+    // If there is a newer version by now, it is merged when somebody opens it, or before it is saved.
+    const room = new Room<Context>({ ...base, version: kept.version, source: kept.source }, Date.now(), journal, kept)
+    room.writer = kept.writer && (await this.#callerOf(kept.writer))
+    return { room, last: Promise.resolve() }
+  }
+
+  /** Nobody could open the artifact any more if something broken stood in the way. */
+  async #kept(artifact: string): Promise<Kept | null> {
+    const entries = (await this.#documents?.load(artifact)) ?? []
+    try {
+      return readKept(entries)
+    } catch (error) {
+      this.#onError(error)
+      return null
+    }
   }
 
   async #within<T>(caller: Caller<Context>, artifact: string, work: (room: Room<Context>) => Promise<T>): Promise<T> {
@@ -169,7 +226,7 @@ export class Editing<Context = unknown> {
   }
 
   #after<T>(place: Place<Context>, work: () => Promise<T>): Promise<T> {
-    const done = place.last.then(work)
+    const done = place.last.then(work).finally(() => place.room.journal.flush().catch(this.#onError))
     place.last = done.catch(() => undefined)
     return done
   }
@@ -185,6 +242,7 @@ export class Editing<Context = unknown> {
     room.writer ??= caller
     const now = Date.now()
     room.changed = room.written() === next.source ? null : (before ?? { since: now, last: now })
+    room.keep()
   }
 
   async #save(room: Room<Context>, artifact: string, writer = room.writer): Promise<Saved | null> {
@@ -193,6 +251,7 @@ export class Editing<Context = unknown> {
       const [seen, source] = [room.changed, room.written()]
       if (source === room.base.source) {
         room.changed = null
+        room.keep()
         return null
       }
       try {
@@ -215,13 +274,21 @@ export class Editing<Context = unknown> {
       if (!room) continue
       if (checks) await this.checkAccess(artifact)
       room.endIdle(this.#timing.idleMs, now)
+      if (room.journal.isBehind) await room.journal.flush().catch(this.#onError)
       if (room.isDue(this.#timing, now)) {
         await this.save(artifact).catch((error: unknown) => {
           room.notBefore = Date.now() + 30_000
           this.#onError(error)
         })
       }
-      if (room.people.length > 0 || room.changed || now - room.usedAt < this.#timing.keptMs) continue
+      const isUsed = () => room.people.length > 0 || room.changed !== null || now - room.usedAt < this.#timing.keptMs
+      if (isUsed()) continue
+      await room.journal.remove().catch(this.#onError)
+      // Somebody may have come back meanwhile.
+      if (isUsed()) {
+        room.keep()
+        continue
+      }
       this.#places.delete(artifact)
       room.free()
     }

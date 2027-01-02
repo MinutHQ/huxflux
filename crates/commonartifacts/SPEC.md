@@ -18,6 +18,7 @@ How a system lists, returns and accepts artifacts, so that another system can sh
 | **Push** | 4.6 to 4.8, 4.10 | Hosting artifacts that were made elsewhere |
 | **Comments** | 4.9 | Talking about an artifact where it lives |
 | **Data** | 5 | Pages that save something, such as polls, trackers and forms |
+| **Editing** | 10 | Several people and agents changing the same document at once |
 | **Later** | A stream of events for everything else | Not in version 1 |
 
 **For any system.** A server can be a folder on a laptop or a service with millions of people. A client can be an app, a hub or a command line. Nothing here depends on one product, and no server has to know its clients beforehand.
@@ -390,6 +391,50 @@ If the client can't make sure of this, it asks first, or shows the text and prev
 - **Systems talk to each other over this API,** with a library for Rust or TypeScript that does hashing, uploads, retries and checks. Files don't go through MCP, which isn't made for them.
 - **An agent uses tools of its own system,** such as `publish_artifact` and `read_artifact`. They can be MCP tools. They name files, and the system sends them, so that content costs no tokens.
 - What such tools look like isn't part of this document.
+
+## 10. Editing together
+
+Several people and agents change the main file of an artifact at the same time. So far this is for the app of the home itself, and what signs people in there. A client of another system pushes versions as in 4.8. It isn't in `features` yet.
+
+**Every version stays an ordinary one.** The document between two versions is only at the home. The home makes a version after a pause, in the name of whoever wrote last, and when everybody has left.
+
+| Request below the address of the artifact | |
+|---|---|
+| `GET …/editing?document=&editor=&has=` | The stream, as Server-Sent Events. The three are for an editor that was connected before, all or none |
+| `POST …/editing/changes` | `{ "document", "editor", "changes" }`. Answers 204 |
+| `POST …/editing/cursor` | `{ "document", "editor", "cursor" }`. Answers 204 |
+
+- **All of it needs `write`.** The home **must** ask for it with each change, and **must** end the stream soon after someone has lost it.
+- **Documents are [Loro](https://loro.dev) documents.** A Markdown file is one text with the name `text`. A page is a tree with the name `page`, whose parts are [described here](../documents/README.md#a-page). Binary parts are in base64 with the standard alphabet. `changes` in a request is the text of Loro's JSON updates, and only has changes of this editor. `has` and `known` are version vectors, and `changes` in the stream is Loro's binary format.
+- **Sending the same changes again is safe.** An editor keeps them until the answer, and the home answers only when they can't be lost any more, as far as it promises that.
+- **`cursor`** is at most 1,024 characters that the editors understand, or `null`. The home passes it on and never saves it. An editor **must** treat it like any text of a stranger.
+
+**The first event is `open`:**
+
+```json
+{ "document": "…", "editor": "8123", "kind": "markdown", "version": "…", "changes": "…", "known": "…", "people": [] }
+```
+
+`editor` is the Loro peer ID to use, and the home **must** never give it to two people. If `document` or `editor` is another one than before, the editor begins again with what it gets here. Otherwise it goes on, and sends everything of its own that isn't in `known`. `kind` is `markdown` or `html`.
+
+**All later events are `news`,** with a `type`. A client ignores one that it doesn't know.
+
+| `type` | Fields | |
+|---|---|---|
+| `changed` | `changes`, `agent`, `editor` | Somebody changed something. `agent` is the name of the agent, if one did |
+| `people` | `people` | Who else is there: `{ "editor", "by", "device", "cursor" }`. `by` is as in 4.11, with names only |
+| `cursor` | `editor`, `cursor` | Where somebody is |
+| `saved` | `version` | What was there until now is in this version |
+| `closed` | `code`, `message`, `again` | The end. With `again`, connect again at once |
+
+**Errors** are `{ "error": { "code", "message" } }`, with the codes of section 4 and these:
+
+| Status | `code` | What the editor does |
+|---|---|---|
+| 409 | `not_open` | Opens the stream again |
+| 409 | `not_editable`, `too_large_to_edit` | Shows the artifact without editing |
+| 429 | `too_fast` | Waits a moment, and sends the same again |
+| 429 | `too_many_editors`, `too_many_documents` | Tries later |
 
 ## Open
 

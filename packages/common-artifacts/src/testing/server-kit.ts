@@ -34,7 +34,7 @@ export interface Sending {
   /** `null` leaves the header out. */
   as?: "person" | "agent" | null
   headers?: Record<string, string>
-  body?: BodyInit
+  body?: NonNullable<RequestInit["body"]>
 }
 
 export interface TestFile {

@@ -1,6 +1,7 @@
 import type { Manifest } from "@common-artifacts/sdk/format"
 import type { Caller } from "@common-artifacts/sdk/server"
 
+import { Journal, whoIs, type Kept, type Who } from "./keeping.ts"
 import { Allowance, LONGEST_CURSOR, MOST_PEOPLE, type Timing } from "./limits.ts"
 import { newPeer, SharedDocument, toBase64 } from "./merging.ts"
 import { EditingError, notOpen, type Editor, type News, type Opened, type Opening } from "./messages.ts"
@@ -20,12 +21,13 @@ interface Present<Context> {
   hear(news: News): void
 }
 
-const isSamePerson = (one: Caller, other: Caller) =>
+const isSamePerson = (one: Who, other: Who) =>
   one.person.id === other.person.id && one.actingAs === other.actingAs
 
 /** One document that is open, and everybody in it. Nothing here waits. */
 export class Room<Context = unknown> {
-  readonly id = crypto.randomUUID()
+  readonly id: string
+  readonly journal: Journal
   /** The version that the document includes. */
   base: Text
   /** Who changed something last. The next version is by them. */
@@ -39,16 +41,36 @@ export class Room<Context = unknown> {
   #document: SharedDocument
   /** To begin again from, if a change leaves the document harmed. */
   #kept: { start: Uint8Array; changes: Uint8Array[] }
-  readonly #editors = new Map<string, Caller<Context>>()
+  readonly #editors: Map<string, Who> = new Map()
   readonly #people = new Map<string, Present<Context>>()
   /** Agents at work, and when they made their last step. */
   readonly #working = new Map<string, number>()
 
-  constructor(base: Text, now: number) {
+  constructor(base: Text, now: number, journal = new Journal(null, ""), kept: Kept | null = null) {
     this.base = base
     this.usedAt = now
-    this.#document = SharedDocument.begin(base.kind, base.source, newPeer())
-    this.#kept = { start: this.#document.everything(), changes: [] }
+    this.journal = journal
+    this.id = kept?.id ?? crypto.randomUUID()
+    if (kept) {
+      this.#document = SharedDocument.open(kept.kind, kept.start, kept.changes, newPeer())
+      this.#kept = { start: kept.start, changes: kept.changes }
+      this.#editors = new Map(kept.editors)
+      this.changed = kept.changed
+    } else {
+      this.#document = SharedDocument.begin(base.kind, base.source, newPeer())
+      this.#kept = { start: this.#document.everything(), changes: [] }
+      this.keep()
+    }
+  }
+
+  /** Writes the document anew, as it is now. */
+  keep(): void {
+    const { kind, version, source } = this.base
+    const basis = { version, source, changed: this.changed, writer: this.writer && whoIs(this.writer) }
+    const start = this.#document.toKeep()
+    // Otherwise it goes on from the older start, which can be opened.
+    if (!start) return this.journal.add({ type: "basis", ...basis })
+    this.journal.begin({ type: "document", format: 1, id: this.id, kind, at: this.usedAt, editors: [...this.#editors], ...basis }, start)
   }
 
   get people(): Present<Context>[] {
@@ -60,13 +82,18 @@ export class Room<Context = unknown> {
   }
 
   /** Runs `work`, and goes back to how it was before if that harmed the document. */
-  #change(now: number, work: (document: SharedDocument) => Uint8Array): Uint8Array {
+  #change(now: number, work: (document: SharedDocument) => Uint8Array, writer = this.writer): Uint8Array {
     try {
       const change = work(this.#document)
       if (change.length === 0) return change
       this.#kept.changes.push(change)
-      if (this.#kept.changes.length > 500) this.#kept = { start: this.#document.everything(), changes: [] }
       this.changed = { since: this.changed?.since ?? now, last: now }
+      this.writer = writer
+      this.journal.add({ type: "change", at: now, writer: writer && whoIs(writer) }, change)
+      if (this.#kept.changes.length > 500) {
+        this.#kept = { start: this.#document.everything(), changes: [] }
+        this.keep()
+      }
       return change
     } catch (error) {
       if (this.#document.isHarmed()) {
@@ -87,7 +114,10 @@ export class Room<Context = unknown> {
     if (this.#people.size >= MOST_PEOPLE) throw new EditingError("too_many_editors", "Too many have this document open.", 429)
     const people = this.people.map((one) => one.shown)
     const by = { person: { name: caller.person.name }, ...(caller.actingAs === "agent" && { agent: { name: caller.agent.name } }) }
-    this.#editors.set(editor, caller)
+    if (!goesOn) {
+      this.#editors.set(editor, whoIs(caller))
+      this.journal.add({ type: "editor", editor, who: whoIs(caller) })
+    }
     this.#people.set(editor, { caller, hear, shown: { editor, by, device, cursor: null }, allowance: new Allowance(now) })
     this.#leftAt = null
     this.usedAt = now
@@ -107,9 +137,8 @@ export class Room<Context = unknown> {
 
   receive(caller: Caller<Context>, editor: string, changes: string, now: number): void {
     this.#present(caller, editor, changes.length, now)
-    const passedOn = this.#change(now, (document) => document.receive(changes, editor))
+    const passedOn = this.#change(now, (document) => document.receive(changes, editor), caller)
     if (passedOn.length === 0) return
-    this.writer = caller
     this.#pass(passedOn, caller, editor)
   }
 
@@ -127,7 +156,8 @@ export class Room<Context = unknown> {
 
   #pass(changes: Uint8Array, by: Caller<Context>, editor?: string): void {
     const agent = by.actingAs === "agent" && { agent: by.agent.name }
-    this.tell({ type: "changed", changes: toBase64(changes), ...agent, ...(editor !== undefined && { editor }) }, editor)
+    const news: News = { type: "changed", changes: toBase64(changes), ...agent, ...(editor !== undefined && { editor }) }
+    this.journal.then(() => this.tell(news, editor))
   }
 
   /** One step of an agent that works in here without an editor. Everybody sees what it did, and where. */
@@ -136,19 +166,20 @@ export class Room<Context = unknown> {
     this.#working.set(editor, now)
     const before = this.#document.version()
     const { base, next } = change(this.written())
-    const changes = this.#change(now, (document) => document.merge(base, next))
+    const changes = this.#change(now, (document) => document.merge(base, next), caller)
     if (changes.length === 0) return
-    this.writer = caller
-    present.shown.cursor = this.#document.placeSince(before) ?? null
+    const cursor = this.#document.placeSince(before) ?? null
+    present.shown.cursor = cursor
     this.#pass(changes, caller, editor)
-    this.tell({ type: "cursor", editor, cursor: present.shown.cursor }, editor)
+    this.journal.then(() => this.tell({ type: "cursor", editor, cursor }, editor))
   }
 
   /** `seen` is `changed` from when the version was made. Whatever came later isn't in it. */
   saved(base: Text, seen: Room["changed"]): void {
     this.base = base
     this.changed = this.changed && seen && this.changed.last > seen.last ? { since: seen.last, last: this.changed.last } : null
-    this.tell({ type: "saved", version: base.version })
+    this.keep()
+    this.journal.then(() => this.tell({ type: "saved", version: base.version }))
   }
 
   /** Whether an agent is in the middle of something that becomes one version. */

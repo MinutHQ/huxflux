@@ -20,7 +20,7 @@ The second command needs [Rust](https://rustup.rs), and says which `wasm-bindgen
 |---|---|
 | [server/home.ts](./server/home.ts) | What a system does with the SDK: create, list, publish, go back to a version |
 | [server/api.ts](./server/api.ts) | Its API |
-| [web/useArtifactEditor.ts](./web/useArtifactEditor.ts) | The editor in React. The toolbar and panels around it are ordinary components |
+| [web/ArtifactScreen.tsx](./web/ArtifactScreen.tsx) | The editor in React, from the parts of [@common-artifacts/react](../common-artifacts-react/README.md) |
 | [web/embed.ts](./web/embed.ts) | Only the editor, for the web view of an app |
 | [mac](./mac) | A Mac app around it, with its own toolbar and inspector |
 

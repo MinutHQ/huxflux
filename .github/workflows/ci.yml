@@ -327,9 +327,12 @@ jobs:
 
       - name: Test a system without Huxflux
         run: |
-          pnpm --filter @common-artifacts/editing --filter @common-artifacts/example typecheck
+          pnpm --filter @common-artifacts/editing --filter @common-artifacts/react --filter @common-artifacts/example typecheck
           pnpm --filter @common-artifacts/editing test
           pnpm --filter @common-artifacts/example test:browser
+
+      - name: Test the packages in an app outside of this repository
+        run: node scripts/check-packed-artifacts.mjs
 
       - name: Test the hub as a home for artifacts
         run: node scripts/check-artifacts-home.mjs

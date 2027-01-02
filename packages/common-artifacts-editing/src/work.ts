@@ -7,6 +7,8 @@ import type { Room } from "./room.ts"
 export interface WorkDesk<Context> {
   room: Room<Context>
   editor: string
+  /** Waits until the last step is kept, and others have heard of it. */
+  written(): Promise<void>
   /** Asks whether the agent may still change the artifact. */
   check(): Promise<void>
   /** Makes one version of everything until now, by the agent. */
@@ -89,5 +91,6 @@ export class Work<Context = unknown> {
     await this.#desk.check()
     this.#check()
     this.#desk.room.step(this.#caller, this.#desk.editor, change, Date.now())
+    await this.#desk.written()
   }
 }

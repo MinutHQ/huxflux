@@ -42,6 +42,8 @@ pub(crate) struct HubParts {
     pub(crate) hosts: Hosts,
     pub(crate) sandboxes: Arc<ExampleSandboxes>,
     pub(crate) updating: Option<Arc<Updating>>,
+    /// Whether the machine can limit agents, as far as this computer can.
+    pub(crate) has_limits: bool,
 }
 
 impl HubParts {

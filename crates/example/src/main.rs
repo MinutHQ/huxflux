@@ -28,6 +28,7 @@ use std::{net::SocketAddr, path::PathBuf};
 
 use clap::Parser;
 use example_play::Play;
+use huxflux_hux::{INSIDE, run_inside};
 use huxflux_testkit::fake_agent::run_if_asked_with;
 
 /// A hub with made-up work and scripted agents, to build apps with.
@@ -63,7 +64,10 @@ impl From<Arguments> for Play {
 }
 
 fn main() -> anyhow::Result<()> {
-    // The hub starts this same program for each agent.
+    // The machine starts this same program for each agent, and around those that have limits.
+    if let Ok(plan) = std::env::var(INSIDE) {
+        std::process::exit(run_inside(&plan)?.into());
+    }
     run_if_asked_with(Some(example_words::steps));
     let arguments = Arguments::parse();
     let Some(folder) = example_clean::folder()? else { return example_clean::start_again() };

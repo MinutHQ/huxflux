@@ -16,6 +16,7 @@ A hub with made-up work and scripted agents, for people who build apps. It is th
 
 - **It uses a new folder below the computer's temporary folder** and deletes it at the end. It also gives its agents and Git a home folder there, and none of your environment variables but `PATH`. So it never sees your own Huxflux, keys or settings.
 - **Some things don't work on purpose.** "Old laptop" is never connected, "Meadow Code" wants a sign-in, and "Harbour Code" asks to wait. So an app can show `folder_unchecked` and `host_asked_to_wait`.
+- **One chat has limits,** "Weather for each hike". It asks for a key that it never sees. The limits are real, so they need what this computer has for them: on Linux, `bubblewrap`. The recorded data doesn't depend on it.
 - **It always starts with the same day.** What you do in it is gone when you stop it.
 
 ## Example data

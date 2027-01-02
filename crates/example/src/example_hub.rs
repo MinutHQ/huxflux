@@ -11,6 +11,7 @@ use huxflux_harness::Harnesses;
 use huxflux_hub::local_token_file;
 use huxflux_kernel::Token;
 use huxflux_runner::{FileServer, Setup};
+use huxflux_sandbox::Tool;
 use huxflux_store::Clock;
 use huxflux_testkit::{
     Client, Events,
@@ -49,11 +50,12 @@ impl Example {
         listen: SocketAddr,
         clock: Clock,
         updating: Option<Arc<Updating>>,
+        has_limits: bool,
     ) -> anyhow::Result<Self> {
         let folder = folder.path().to_owned();
         let (hosts, sandboxes) = (Hosts::new(&clock), Arc::new(ExampleSandboxes::new()));
         let home = folder.join("hub");
-        let parts = HubParts { clock, hosts, sandboxes, updating };
+        let parts = HubParts { clock, hosts, sandboxes, updating, has_limits };
         let (address, hub) = parts.start(&home, listen, FIRST).await?;
         let token = read_token(&home).await?;
         let client = Client::new(&format!("http://{address}"), Some(token.clone()));
@@ -63,7 +65,7 @@ impl Example {
         parts.sandboxes.open();
         needs_you(&mut events).await?;
         let (machine, runner_token) = client.pair_machine("Studio computer").await;
-        let setup = setup(&folder, address, &runner_token, parts.updating.as_deref(), FIRST)?;
+        let setup = setup(&folder, address, &runner_token, &parts, FIRST)?;
         let runner = start_runner(setup, address, runner_token.clone())?;
         // The scripted agents do nothing that could do harm.
         let access = json!({ "scope": "default", "access": { "runs_in": "machine", "level": "full" } });
@@ -99,8 +101,7 @@ impl Example {
     /// The machine starts again with another version.
     pub(crate) async fn change_machine(&mut self, version: &str) -> anyhow::Result<()> {
         self.runner.stop().await?;
-        let updating = self.parts.updating.as_deref();
-        let setup = setup(&self.folder, self.address, &self.runner_token, updating, version)?;
+        let setup = setup(&self.folder, self.address, &self.runner_token, &self.parts, version)?;
         self.runner = start_runner(setup, self.address, self.runner_token.clone())?;
         Ok(())
     }
@@ -135,14 +136,14 @@ fn setup(
     folder: &Path,
     hub: SocketAddr,
     token: &str,
-    updating: Option<&Updating>,
+    parts: &HubParts,
     version: &str,
 ) -> anyhow::Result<Setup> {
     let program = std::env::current_exe()?;
     // In the story, the second one has reached its usage limit, which counts for all its chats.
     let agents = [("scripted", "Scripted agent"), ("other", "Other scripted agent")].map(|(name, title)| {
         json!({
-            "name": name, "title": title, "program": program,
+            "name": name, "title": title, "program": program, "needs": {},
             "environment": { SWITCH: QUIRKS, PACE: pace(folder) },
         })
     });
@@ -154,10 +155,23 @@ fn setup(
     setup.tools_url = Some(format!("http://{hub}/v1/mcp"));
     let http = reqwest::Client::builder().no_proxy().build()?;
     let token = watch::channel(Token::from(token.to_owned())).1;
-    if let Some(updating) = updating {
+    if let Some(updating) = &parts.updating {
         version.clone_into(&mut setup.version);
         setup.updates = Some(Arc::new(updating.for_machine()));
     }
+    setup.restricted = if parts.has_limits { Some(restricted(&setup)?) } else { None };
     setup.files = Some(FileServer { http, hub: format!("http://{hub}"), token });
     Ok(setup)
+}
+
+/// Real limits, with this program as its own helper.
+fn restricted(setup: &Setup) -> anyhow::Result<Tool> {
+    let on_mac = cfg!(target_os = "macos").then(|| "/usr/bin/sandbox-exec".into());
+    let on_linux = || setup.path.iter().map(|folder| folder.join("bwrap")).find(|path| path.is_file());
+    Ok(Tool {
+        program: on_mac.or_else(on_linux).unwrap_or_else(|| "bwrap".into()),
+        helper: std::env::current_exe()?,
+        helper_arguments: Vec::new(),
+        certificates: None,
+    })
 }

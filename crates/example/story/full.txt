@@ -40,6 +40,9 @@ minutes 30
 
 # Agents that wait for the user.
 chat secret lantern-server Publish the server | Publish the server to our test machine.
+# The same with limits, so that the agent never sees the key.
+chat hidden lantern-app Weather for each hike | Show tomorrow's weather for each hike.
+post /v1/access {"scope": "{hidden}", "access": {"runs_in": "machine", "level": "limited"}}
 post limit=/v1/agents {"name": "Check all translations", "harness": "other", "machine": "{machine}",
   "repository": "{lantern-app}", "message": {"text": "Compare all translations with the English text."}}
 chat asks lantern-app Delete the demo data | Delete the demo data, we don't need it any more.

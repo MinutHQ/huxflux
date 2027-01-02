@@ -1,11 +1,11 @@
 {
   "data": [
     {
-      "agent": "agt_000000000000000000000000000001e3",
-      "answer_at": "/v1/approvals/req_000000000000000000000000000001e6/answer",
+      "agent": "agt_000000000000000000000000000001e6",
+      "answer_at": "/v1/approvals/req_000000000000000000000000000001e9/answer",
       "answers": [
         {
-          "address": "/v1/approvals/req_000000000000000000000000000001e6/answer",
+          "address": "/v1/approvals/req_000000000000000000000000000001e9/answer",
           "body": {
             "answer": "approve"
           },
@@ -16,7 +16,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/approvals/req_000000000000000000000000000001e6/answer",
+          "address": "/v1/approvals/req_000000000000000000000000000001e9/answer",
           "body": {
             "answer": "decline"
           },
@@ -29,9 +29,9 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "req_000000000000000000000000000001e6",
+      "key": "req_000000000000000000000000000001e9",
       "kind": "approval",
-      "project": "prj_000000000000000000000000000001e2",
+      "project": "prj_000000000000000000000000000001e5",
       "pull": null,
       "since_ms": 1772447104000,
       "task": null,
@@ -39,11 +39,11 @@
       "title": "Import photos from cameras"
     },
     {
-      "agent": "agt_000000000000000000000000000001d1",
-      "answer_at": "/v1/questions/req_000000000000000000000000000001d6/answer",
+      "agent": "agt_000000000000000000000000000001d4",
+      "answer_at": "/v1/questions/req_000000000000000000000000000001d9/answer",
       "answers": [
         {
-          "address": "/v1/questions/req_000000000000000000000000000001d6/answer",
+          "address": "/v1/questions/req_000000000000000000000000000001d9/answer",
           "body": {
             "answer": {
               "choice": "yes"
@@ -56,7 +56,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/questions/req_000000000000000000000000000001d6/answer",
+          "address": "/v1/questions/req_000000000000000000000000000001d9/answer",
           "body": {
             "answer": {
               "choice": "no"
@@ -71,7 +71,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "req_000000000000000000000000000001d6",
+      "key": "req_000000000000000000000000000001d9",
       "kind": "question",
       "project": null,
       "pull": null,
@@ -81,11 +81,11 @@
       "title": "Delete the demo data"
     },
     {
-      "agent": "agt_000000000000000000000000000001d7",
-      "answer_at": "/v1/questions/req_000000000000000000000000000001db/answer",
+      "agent": "agt_000000000000000000000000000001da",
+      "answer_at": "/v1/questions/req_000000000000000000000000000001de/answer",
       "answers": [
         {
-          "address": "/v1/questions/req_000000000000000000000000000001db/answer",
+          "address": "/v1/questions/req_000000000000000000000000000001de/answer",
           "body": {
             "answer": {
               "content": {}
@@ -124,7 +124,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/questions/req_000000000000000000000000000001db/answer",
+          "address": "/v1/questions/req_000000000000000000000000000001de/answer",
           "body": {
             "answer": {
               "content": null
@@ -139,7 +139,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "req_000000000000000000000000000001db",
+      "key": "req_000000000000000000000000000001de",
       "kind": "question",
       "project": null,
       "pull": null,
@@ -149,11 +149,11 @@
       "title": "Name for the new app"
     },
     {
-      "agent": "agt_00000000000000000000000000000200",
-      "answer_at": "/v1/agents/agt_00000000000000000000000000000200/messages",
+      "agent": "agt_00000000000000000000000000000203",
+      "answer_at": "/v1/agents/agt_00000000000000000000000000000203/messages",
       "answers": [
         {
-          "address": "/v1/agents/agt_00000000000000000000000000000200/messages",
+          "address": "/v1/agents/agt_00000000000000000000000000000203/messages",
           "body": {},
           "destroys": false,
           "inputs": [
@@ -171,7 +171,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/mentions/ent_00000000000000000000000000000202/dismiss",
+          "address": "/v1/mentions/ent_00000000000000000000000000000205/dismiss",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -181,8 +181,8 @@
         }
       ],
       "asked_by": "Helper",
-      "dismiss_at": "/v1/mentions/ent_00000000000000000000000000000202/dismiss",
-      "key": "mention:ent_00000000000000000000000000000202",
+      "dismiss_at": "/v1/mentions/ent_00000000000000000000000000000205/dismiss",
+      "key": "mention:ent_00000000000000000000000000000205",
       "kind": "mention",
       "project": null,
       "pull": null,
@@ -192,11 +192,11 @@
       "title": "Make a plan for the meals on the spring tour."
     },
     {
-      "agent": "agt_00000000000000000000000000000203",
-      "answer_at": "/v1/agents/agt_00000000000000000000000000000203/talk",
+      "agent": "agt_00000000000000000000000000000206",
+      "answer_at": "/v1/agents/agt_00000000000000000000000000000206/talk",
       "answers": [
         {
-          "address": "/v1/agents/agt_00000000000000000000000000000203/talk",
+          "address": "/v1/agents/agt_00000000000000000000000000000206/talk",
           "body": {
             "go_on": true
           },
@@ -207,7 +207,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/agents/agt_00000000000000000000000000000203/talk",
+          "address": "/v1/agents/agt_00000000000000000000000000000206/talk",
           "body": {
             "go_on": false
           },
@@ -220,7 +220,7 @@
       ],
       "asked_by": "Helper",
       "dismiss_at": null,
-      "key": "talk:ent_00000000000000000000000000000205",
+      "key": "talk:ent_00000000000000000000000000000208",
       "kind": "talk",
       "project": null,
       "pull": null,
@@ -231,10 +231,10 @@
     },
     {
       "agent": null,
-      "answer_at": "/v1/connect-requests/cnr_0000000000000000000000000000025c/allow",
+      "answer_at": "/v1/connect-requests/cnr_0000000000000000000000000000025f/allow",
       "answers": [
         {
-          "address": "/v1/connect-requests/cnr_0000000000000000000000000000025c/decline",
+          "address": "/v1/connect-requests/cnr_0000000000000000000000000000025f/decline",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -245,7 +245,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "cnr_0000000000000000000000000000025c",
+      "key": "cnr_0000000000000000000000000000025f",
       "kind": "connect",
       "project": null,
       "pull": null,
@@ -377,11 +377,135 @@
       "title": "Publish the server"
     },
     {
-      "agent": null,
-      "answer_at": "/v1/projects/prj_000000000000000000000000000001de/proposal",
+      "agent": "agt_000000000000000000000000000001cc",
+      "answer_at": "/v1/secret-requests/req_000000000000000000000000000001ce/answer",
       "answers": [
         {
-          "address": "/v1/projects/prj_000000000000000000000000000001de/proposal",
+          "address": "/v1/secret-requests/req_000000000000000000000000000001ce/answer",
+          "body": {
+            "answer": "give"
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/credential",
+              "is_needed": true,
+              "label": "The secret",
+              "takes": {
+                "kind": "new_credential",
+                "suggested": {
+                  "hosts": [
+                    "api.weather.example"
+                  ],
+                  "name": "Weather key",
+                  "sent_as": "bearer",
+                  "variables": [
+                    "WEATHER_KEY"
+                  ]
+                }
+              }
+            },
+            {
+              "at": "/to",
+              "is_needed": true,
+              "label": "Who can use it",
+              "takes": {
+                "kind": "choice",
+                "options": [
+                  {
+                    "label": "Only this agent",
+                    "value": "worker"
+                  },
+                  {
+                    "label": "All agents",
+                    "value": "everyone"
+                  }
+                ]
+              }
+            }
+          ],
+          "label": "Give it",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/secret-requests/req_000000000000000000000000000001ce/answer",
+          "body": {
+            "answer": "use"
+          },
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/credential",
+              "is_needed": true,
+              "label": "Saved secret",
+              "takes": {
+                "kind": "credential"
+              }
+            },
+            {
+              "at": "/to",
+              "is_needed": true,
+              "label": "Who can use it",
+              "takes": {
+                "kind": "choice",
+                "options": [
+                  {
+                    "label": "Only this agent",
+                    "value": "worker"
+                  },
+                  {
+                    "label": "All agents",
+                    "value": "everyone"
+                  }
+                ]
+              }
+            }
+          ],
+          "label": "Use a saved one",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/secret-requests/req_000000000000000000000000000001ce/answer",
+          "body": {
+            "answer": "later"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Later",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/secret-requests/req_000000000000000000000000000001ce/answer",
+          "body": {
+            "answer": "refuse"
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Refuse",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
+      "asked_by": null,
+      "dismiss_at": null,
+      "key": "req_000000000000000000000000000001ce",
+      "kind": "secret",
+      "project": null,
+      "pull": null,
+      "since_ms": 1772446864000,
+      "task": null,
+      "text": "It asks for a secret for api.weather.example: Weather key",
+      "title": "Weather for each hike"
+    },
+    {
+      "agent": null,
+      "answer_at": "/v1/projects/prj_000000000000000000000000000001e1/proposal",
+      "answers": [
+        {
+          "address": "/v1/projects/prj_000000000000000000000000000001e1/proposal",
           "body": {
             "answer": "approve"
           },
@@ -392,7 +516,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/projects/prj_000000000000000000000000000001de/proposal",
+          "address": "/v1/projects/prj_000000000000000000000000000001e1/proposal",
           "body": {
             "answer": "decline"
           },
@@ -414,9 +538,9 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "prj_000000000000000000000000000001de:proposal:1772446864000",
+      "key": "prj_000000000000000000000000000001e1:proposal:1772446864000",
       "kind": "proposal",
-      "project": "prj_000000000000000000000000000001de",
+      "project": "prj_000000000000000000000000000001e1",
       "pull": null,
       "since_ms": 1772446864000,
       "task": null,
@@ -439,11 +563,11 @@
       "title": "code.meadow.example"
     },
     {
-      "agent": "agt_000000000000000000000000000001cc",
-      "answer_at": "/v1/agents/agt_000000000000000000000000000001cc/usage-limit",
+      "agent": "agt_000000000000000000000000000001cf",
+      "answer_at": "/v1/agents/agt_000000000000000000000000000001cf/usage-limit",
       "answers": [
         {
-          "address": "/v1/agents/agt_000000000000000000000000000001cc/usage-limit",
+          "address": "/v1/agents/agt_000000000000000000000000000001cf/usage-limit",
           "body": {
             "choice": "wait"
           },
@@ -454,7 +578,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/agents/agt_000000000000000000000000000001cc/usage-limit",
+          "address": "/v1/agents/agt_000000000000000000000000000001cf/usage-limit",
           "body": {
             "choice": "try_now"
           },
@@ -467,7 +591,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "trn_000000000000000000000000000001cf",
+      "key": "trn_000000000000000000000000000001d2",
       "kind": "usage_limit",
       "project": null,
       "pull": null,
@@ -478,10 +602,10 @@
     },
     {
       "agent": null,
-      "answer_at": "/v1/projects/prj_000000000000000000000000000001e7",
+      "answer_at": "/v1/projects/prj_000000000000000000000000000001ea",
       "answers": [
         {
-          "address": "/v1/projects/prj_000000000000000000000000000001e7",
+          "address": "/v1/projects/prj_000000000000000000000000000001ea",
           "body": {
             "tokens": 20000
           },
@@ -504,9 +628,9 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "prj_000000000000000000000000000001e7:tokens_used_up:20000",
+      "key": "prj_000000000000000000000000000001ea:tokens_used_up:20000",
       "kind": "tokens_used_up",
-      "project": "prj_000000000000000000000000000001e7",
+      "project": "prj_000000000000000000000000000001ea",
       "pull": null,
       "since_ms": 1772447224000,
       "task": null,
@@ -515,10 +639,10 @@
     },
     {
       "agent": null,
-      "answer_at": "/v1/sandboxes/sbx_0000000000000000000000000000025a/start",
+      "answer_at": "/v1/sandboxes/sbx_0000000000000000000000000000025d/start",
       "answers": [
         {
-          "address": "/v1/sandboxes/sbx_0000000000000000000000000000025a/start",
+          "address": "/v1/sandboxes/sbx_0000000000000000000000000000025d/start",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -529,7 +653,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "sandbox-ends:sbx_0000000000000000000000000000025a:1772448304000",
+      "key": "sandbox-ends:sbx_0000000000000000000000000000025d:1772448304000",
       "kind": "sandbox_ends",
       "project": null,
       "pull": null,
@@ -573,11 +697,11 @@
       "title": "Unknown sandbox (example)"
     },
     {
-      "agent": "agt_000000000000000000000000000001df",
-      "answer_at": "/v1/agents/agt_000000000000000000000000000001df/messages",
+      "agent": "agt_000000000000000000000000000001e2",
+      "answer_at": "/v1/agents/agt_000000000000000000000000000001e2/messages",
       "answers": [
         {
-          "address": "/v1/agents/agt_000000000000000000000000000001df/messages",
+          "address": "/v1/agents/agt_000000000000000000000000000001e2/messages",
           "body": {
             "text": "Go on."
           },
@@ -588,7 +712,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/agents/agt_000000000000000000000000000001df/messages",
+          "address": "/v1/agents/agt_000000000000000000000000000001e2/messages",
           "body": {},
           "destroys": false,
           "inputs": [
@@ -606,7 +730,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/turns/trn_000000000000000000000000000001e1/dismiss",
+          "address": "/v1/turns/trn_000000000000000000000000000001e4/dismiss",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -616,8 +740,8 @@
         }
       ],
       "asked_by": null,
-      "dismiss_at": "/v1/turns/trn_000000000000000000000000000001e1/dismiss",
-      "key": "trn_000000000000000000000000000001e1",
+      "dismiss_at": "/v1/turns/trn_000000000000000000000000000001e4/dismiss",
+      "key": "trn_000000000000000000000000000001e4",
       "kind": "failed",
       "project": null,
       "pull": null,
@@ -627,11 +751,11 @@
       "title": "Update the database"
     },
     {
-      "agent": "agt_000000000000000000000000000001f1",
-      "answer_at": "/v1/tasks/tsk_000000000000000000000000000001f0/state",
+      "agent": "agt_000000000000000000000000000001f4",
+      "answer_at": "/v1/tasks/tsk_000000000000000000000000000001f3/state",
       "answers": [
         {
-          "address": "/v1/tasks/tsk_000000000000000000000000000001f0/state",
+          "address": "/v1/tasks/tsk_000000000000000000000000000001f3/state",
           "body": {
             "to": "working"
           },
@@ -653,21 +777,21 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "tsk_000000000000000000000000000001f0:blocked:0",
+      "key": "tsk_000000000000000000000000000001f3:blocked:0",
       "kind": "blocked",
       "project": null,
       "pull": null,
       "since_ms": 1772447524000,
-      "task": "tsk_000000000000000000000000000001f0",
+      "task": "tsk_000000000000000000000000000001f3",
       "text": "Two offers cost the same. Which one should we take?",
       "title": "#7 Choose a new map provider"
     },
     {
       "agent": null,
-      "answer_at": "/v1/tasks/tsk_000000000000000000000000000001f3",
+      "answer_at": "/v1/tasks/tsk_000000000000000000000000000001f6",
       "answers": [
         {
-          "address": "/v1/tasks/tsk_000000000000000000000000000001f3",
+          "address": "/v1/tasks/tsk_000000000000000000000000000001f6",
           "body": {},
           "destroys": false,
           "inputs": [
@@ -687,12 +811,12 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "tsk_000000000000000000000000000001f3:repository:0",
+      "key": "tsk_000000000000000000000000000001f6:repository:0",
       "kind": "repository",
       "project": null,
       "pull": null,
       "since_ms": 1772447524000,
-      "task": "tsk_000000000000000000000000000001f3",
+      "task": "tsk_000000000000000000000000000001f6",
       "text": "Choose the repository it belongs in.",
       "title": "#8 Something is slow"
     },
@@ -744,11 +868,11 @@
       "title": "#1 Save map tiles on the phone"
     },
     {
-      "agent": "agt_000000000000000000000000000001f5",
-      "answer_at": "/v1/agents/agt_000000000000000000000000000001f5/messages",
+      "agent": "agt_000000000000000000000000000001f8",
+      "answer_at": "/v1/agents/agt_000000000000000000000000000001f8/messages",
       "answers": [
         {
-          "address": "/v1/agents/agt_000000000000000000000000000001f5/messages",
+          "address": "/v1/agents/agt_000000000000000000000000000001f8/messages",
           "body": {
             "text": "Go on."
           },
@@ -759,7 +883,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/agents/agt_000000000000000000000000000001f5/messages",
+          "address": "/v1/agents/agt_000000000000000000000000000001f8/messages",
           "body": {},
           "destroys": false,
           "inputs": [
@@ -779,12 +903,12 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "tsk_000000000000000000000000000001f4:stuck:0",
+      "key": "tsk_000000000000000000000000000001f7:stuck:0",
       "kind": "stuck",
       "project": null,
       "pull": null,
       "since_ms": 1772447524000,
-      "task": "tsk_000000000000000000000000000001f4",
+      "task": "tsk_000000000000000000000000000001f7",
       "text": "Its worker stopped, but hasn't finished the task.",
       "title": "#9 Look at the crash reports of last week"
     },
@@ -805,10 +929,10 @@
     },
     {
       "agent": null,
-      "answer_at": "/v1/projects/prj_000000000000000000000000000001eb/state",
+      "answer_at": "/v1/projects/prj_000000000000000000000000000001ee/state",
       "answers": [
         {
-          "address": "/v1/projects/prj_000000000000000000000000000001eb/state",
+          "address": "/v1/projects/prj_000000000000000000000000000001ee/state",
           "body": {
             "to": "closed"
           },
@@ -819,7 +943,7 @@
           "opens_page": false
         },
         {
-          "address": "/v1/agents/agt_000000000000000000000000000001ec/messages",
+          "address": "/v1/agents/agt_000000000000000000000000000001ef/messages",
           "body": {},
           "destroys": false,
           "inputs": [
@@ -839,9 +963,9 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "prj_000000000000000000000000000001eb:goal_reached:1772447344000",
+      "key": "prj_000000000000000000000000000001ee:goal_reached:1772447344000",
       "kind": "goal_reached",
-      "project": "prj_000000000000000000000000000001eb",
+      "project": "prj_000000000000000000000000000001ee",
       "pull": null,
       "since_ms": 1772447344000,
       "task": null,
@@ -849,5 +973,5 @@
       "title": "Accessible buttons"
     }
   ],
-  "seq": 1500
+  "seq": 1521
 }

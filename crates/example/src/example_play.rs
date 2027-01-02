@@ -35,7 +35,8 @@ async fn record_once(
     steps: Vec<Settled>,
 ) -> anyhow::Result<Vec<Settled>> {
     let (begun, clock) = (Timestamp::now(), Clock::stopped_at(START.parse()?));
-    let example = Example::start(folder, ([127, 0, 0, 1], 0).into(), clock.clone(), None).await?;
+    // Without limits, because what a computer says about them isn't the same everywhere.
+    let example = Example::start(folder, ([127, 0, 0, 1], 0).into(), clock.clone(), None, false).await?;
     write_files(folder)?;
     let mut story = Story::new(&example, steps).await;
     tell(&mut story).await?;
@@ -72,7 +73,7 @@ pub(crate) async fn play(folder: &Folder, options: Play) -> anyhow::Result<()> {
     } else {
         (None, None)
     };
-    let mut example = Example::start(folder, listen, clock.clone(), updating.clone()).await?;
+    let mut example = Example::start(folder, listen, clock.clone(), updating.clone(), true).await?;
     write_files(folder)?;
     if !empty {
         tell(&mut Story::new(&example, serde_json::from_str(STEPS)?).await).await?;

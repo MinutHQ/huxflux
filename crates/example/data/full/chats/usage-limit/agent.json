@@ -7,7 +7,7 @@
     "chosen_because": null,
     "connection": null,
     "harness": "other",
-    "id": "agt_000000000000000000000000000001cc",
+    "id": "agt_000000000000000000000000000001cf",
     "is_deleting": false,
     "leads": false,
     "machine": "mch_00000000000000000000000000000002",
@@ -35,11 +35,11 @@
       "account": "first",
       "harness": "other",
       "resets_at_ms": 1772458684000,
-      "turn": "trn_000000000000000000000000000001cf",
+      "turn": "trn_000000000000000000000000000001d2",
       "waiting": false
     },
     "waiting_messages": 0,
-    "workspace": "wsp_000000000000000000000000000001cd"
+    "workspace": "wsp_000000000000000000000000000001d0"
   },
-  "seq": 1500
+  "seq": 1521
 }

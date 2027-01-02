@@ -44,10 +44,10 @@
           "machine": "mch_00000000000000000000000000000002"
         }
       ],
-      "id": "rep_00000000000000000000000000000256",
+      "id": "rep_00000000000000000000000000000259",
       "name": "sea-charts",
       "url": "https://code.harbour.example/harbour/sea-charts"
     }
   ],
-  "seq": 1500
+  "seq": 1521
 }

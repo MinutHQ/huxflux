@@ -109,10 +109,10 @@ async fn say(client: &Client, takes: &Value) -> Value {
             return fields.map(|(name, field)| (name.clone(), first_of(field))).collect();
         }
         "repository" => "/v1/repositories",
-        // This agent has no limits, so its programs have to read the key themselves.
+        // An agent without limits needs this, as its programs have to read the key themselves.
         "new_credential" => {
-            let sent_as = json!({ "variable": { "name": "DEPLOY_KEY" } });
-            return json!({ "name": "Deploy key", "hosts": [], "sent_as": sent_as, "secret": "made up" });
+            let sent_as = json!({ "variable": { "name": "MY_KEY" } });
+            return json!({ "name": takes["suggested"]["name"], "hosts": [], "sent_as": sent_as, "secret": "made up" });
         }
         other => panic!("nobody has said anything for {other}"),
     };

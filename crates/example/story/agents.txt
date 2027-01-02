@@ -123,6 +123,14 @@ tell All 70 files use the new sync now.
 tell I need a key for that.
 use ask_for_secret {"what": "Deploy key", "why": "To publish the server to the test machine.", "hosts": ["deploy.lantern.example"]}
 tell I go on as soon as I have the key.
+== Show tomorrow's weather for each hike.
+tell The weather service wants a key.
+use ask_for_secret {"what": "Weather key", "why": "To ask the weather service for each place.", "hosts": ["api.weather.example"], "variable": "WEATHER_KEY"}
+tell I go on as soon as I have the key.
+== The user gave you what you asked for (Weather key).
+tell Thank you. I can ask the weather service now, and never see the key itself.
+== The user gave you what you asked for (Deploy key).
+tell Thank you. The server can be published now.
 == Compare all translations with the English text.
 open src/main.rs
 quota 100 62 3h 100h

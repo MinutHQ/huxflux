@@ -120,6 +120,12 @@ impl Hub {
         self.0.show(workspaces);
     }
 
+    /// Agents whose chats the user has in front of them now. No device is notified about them, also not later. Call it
+    /// with nothing when the window is in the background, or when nobody has used the device for some minutes.
+    pub fn looking_at(&self, agents: Vec<String>) {
+        self.0.looking_at(agents);
+    }
+
     /// Changes something, once. Returns the key of the command as soon as it is saved on this device.
     pub async fn send(&self, method: String, path: String, body: Option<String>) -> Result<String> {
         Ok(self.0.send(method, path, body).await?)

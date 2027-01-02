@@ -10,6 +10,7 @@ What every app needs to talk to a hub: the Mac, iOS and Android apps [through Sw
 | `Hub::follow`, `follow_in_background` | The answer to a request, kept up to date. `load_older` gets more of a chat |
 | `Hub::get` | The answer to a request, once. Also the text of `/v1/diagnostics`, for a file that the user can save |
 | `Hub::send`, `outcome`, `commands`, `forget` | Changes something, once |
+| `Hub::send_unsaved` | The same for something secret, now or not at all. See [below](#secrets) |
 | `Hub::upload`, `download` | Files that go on after a lost connection |
 | `Hub::register_phone`, `open_notification` | Notifications on a phone |
 | `Hub::preview` | A server of an agent on this device, through the [viewer](../viewer/README.md) |
@@ -57,12 +58,19 @@ The app shows [artifact-editor](../../packages/artifact-editor/README.md) in a w
 
 **What the user writes isn't lost.** When something waits for longer than half a second, the SDK saves it encrypted on this device. It is sent as soon as the hub can be reached, without the editor too, and after a restart of the app. `unsent_edits` lists what still waits. An edit with a `problem` can't be sent any more, such as when the artifact was deleted. Show its `words` to the user, then call `forget_edit`. Without that, it is forgotten after 30 days.
 
+## Secrets
+
+`send` saves a command on the device, encrypted, until the hub has answered. That is wrong for a password or key that the user gives, so send those with `send_unsaved`:
+
+- **Nothing of it is saved,** and it isn't in `commands`. Without a connection it fails at once, such as with `hub_unavailable`, and isn't sent later. So after every problem but `outcome_unknown`, the hub doesn't have it, and the user can give it again.
+- **It returns the hub's answer.** If that is lost, the same is sent again with the same key, for a minute at most. After `outcome_unknown`, ask for `/v1/secret-requests` to see whether the agent still waits.
+
 ## What it promises
 
 - **Nothing is missing.** It goes on from the last event after a lost connection. When it can't know what it missed, it loads everything again: after a `reset`, after a minute away, when something can't be read, or when the hub was set back.
 - **A dead connection is noticed** after 30 seconds without a sign of life, or at once after `network_changed`. It tries again after half a second, then less often, up to 30 seconds.
 - **Home first, then the relay.** An app that was paired at home learns where the relay is, and works elsewhere from then on.
-- **A command is carried out once.** It is saved before it is sent, and sent with the same key until the hub answers, also after the app was killed. Commands with the same path stay in order. The hub remembers a key for a day, so after 22 hours without an answer the outcome is `outcome_unknown`, and it isn't sent again.
+- **A command is carried out once.** It is saved before it is sent, unless it is a [secret](#secrets), and sent with the same key until the hub answers, also after the app was killed. Commands with the same path stay in order. The hub remembers a key for a day, so after 22 hours without an answer the outcome is `outcome_unknown`, and it isn't sent again.
 - **A fast agent can't flood the app.** There are at most 30 updates a second for each `follow`, and they wait until the app asks. A chat keeps at most 1,000 entries more than the app has loaded.
 - **The local copy can be lost, never wrong.** Each file is encrypted with a key from the keychain, and checked when it is read. A damaged one is deleted and loaded again. It is kept when the app is updated, so it can lack a field that is new in the API. If your model can't read it, show nothing and wait for the fresh data. Copies older than 60 days, or beyond 200 MB, are deleted.
 - **Without room on the disk** there is no copy, and a command could be lost if the app ends before it is sent. Everything else works.

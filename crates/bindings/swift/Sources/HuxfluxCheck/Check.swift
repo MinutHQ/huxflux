@@ -166,6 +166,8 @@ func check(in folder: URL) async throws {
     try expect(gone != "nothing failed", "a chat that isn't there")
     let unknown = await code { _ = try await hub!.outcome(key: "unknown") }
     try expect(unknown == "command_not_found", unknown)
+    let secret = await code { _ = try await hub!.sendUnsaved(method: "POST", path: "/v1/secret-requests/req_nobody/answer", body: "{}") }
+    try expect(secret != "nothing failed" && hub!.commands().isEmpty, "a secret that was saved")
     let second = await code { _ = try await openSdk(folder: path, name: "Swift", keys: keys) }
     try expect(second == "already_open", second)
     let strange = await code { _ = try openNotification(keys: keys, message: "AAAA") }

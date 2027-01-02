@@ -125,6 +125,12 @@ impl Hub {
         Ok(self.0.send(method, path, body).await?)
     }
 
+    /// Sends something secret and returns the hub's answer. It is never saved on this device. Without a connection it
+    /// fails at once and isn't sent later.
+    pub async fn send_unsaved(&self, method: String, path: String, body: Option<String>) -> Result<String> {
+        Ok(self.0.send_unsaved(method, path, body).await?)
+    }
+
     /// Waits for the hub's answer to a command. An error is final.
     pub async fn outcome(&self, key: String) -> Result<String> {
         Ok(self.0.outcome(key).await?)

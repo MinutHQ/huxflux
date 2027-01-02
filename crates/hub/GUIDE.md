@@ -165,7 +165,7 @@ So you don't need to know the `kind`. Show `title`, `text` and a button for each
 | `form` | A form from a JSON Schema |
 | `agent`, `machine`, `repository`, `credential` | A choice from that list of the API. Send the ID |
 | `harness` | The installed harnesses of the chosen machine. Send the name |
-| `new_credential` | A form for a password or key. It starts with what is `suggested`, and the user adds the `secret`. `/v1/secret-requests` says what giving it means |
+| `new_credential` | A form for a password or key. It starts with what is `suggested`, and the user adds the `secret`. `/v1/secret-requests` says what giving it means. Never save it on the device: the [SDK](../sdk/README.md#secrets) has `send_unsaved` for it |
 
 If you don't know the `kind` of an input that is needed, leave out that answer.
 

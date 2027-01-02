@@ -88,6 +88,7 @@ suspend fun check(folder: Path) = coroutineScope {
 
     check(codeOf { hub.get("/v1/agents/agt_nobody") } != "nothing failed")
     check(codeOf { hub.outcome("unknown") } == "command_not_found")
+    check(codeOf { hub.sendUnsaved("POST", "/v1/secret-requests/req_nobody/answer", "{}") } != "nothing failed")
     check(codeOf { openSdk(folder.toString(), "Kotlin", keys) } == "already_open")
     check(codeOf { openNotification(keys, "AAAA") } == "unreadable")
     val broken = Memory().apply { isBroken = true }

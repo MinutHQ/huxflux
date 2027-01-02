@@ -29,7 +29,7 @@ const SET_BACK: Duration = Duration::from_hours(1);
 const MOST_ERRORS: u32 = 10;
 /// A failure that no app has asked about.
 const FORGOTTEN_AFTER: Duration = Duration::from_hours(7 * 24);
-const KEY: HeaderName = HeaderName::from_static("idempotency-key");
+pub(crate) const KEY: HeaderName = HeaderName::from_static("idempotency-key");
 
 /// A command that the hub hasn't carried out yet, or has refused.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,13 +79,18 @@ fn in_ms(time: Duration) -> i64 {
     i64::try_from(time.as_millis()).unwrap_or(i64::MAX)
 }
 
-fn unknown_outcome() -> Problem {
+pub(crate) fn unknown_outcome() -> Problem {
     let text = "Nobody knows whether the hub has done this. Look there before you do it again.";
     Problem::new("outcome_unknown", text)
 }
 
 fn unknown_command() -> Problem {
     Problem::new("command_not_found", "There is no such command any more.")
+}
+
+pub(crate) fn method_of(method: &str, path: &str) -> Result<Method> {
+    let method = Method::from_bytes(method.as_bytes()).ok().filter(|_| path.starts_with("/v1/"));
+    method.ok_or_else(|| Problem::new("invalid_request", "This isn't a command of the API."))
 }
 
 impl Outbox {
@@ -141,9 +146,7 @@ impl Outbox {
         path: String,
         body: Option<String>,
     ) -> Result<String> {
-        if Method::from_bytes(method.as_bytes()).is_err() || !path.starts_with("/v1/") {
-            return Err(Problem::new("invalid_request", "This isn't a command of the API."));
-        }
+        method_of(method, &path)?;
         if *self.has_ended.lock().await {
             return Err(Problem::new("closed", "This hub was removed."));
         }

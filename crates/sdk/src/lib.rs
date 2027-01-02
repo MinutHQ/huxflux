@@ -21,6 +21,7 @@ mod sdk_pairing;
 mod sdk_problem;
 mod sdk_push;
 mod sdk_request;
+mod sdk_send_now;
 mod sdk_sign_in;
 mod sdk_state;
 mod sdk_timing;

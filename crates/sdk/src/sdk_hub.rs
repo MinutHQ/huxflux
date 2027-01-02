@@ -27,6 +27,7 @@ use crate::{
     sdk_problem::{Problem, Result},
     sdk_push::Phone,
     sdk_request::Request,
+    sdk_send_now::send_now,
     sdk_state::HubState,
     sdk_ways::{Ask, Ways},
     sdk_work::{Threads, Work},
@@ -179,6 +180,13 @@ impl Hub {
     pub async fn send(&self, method: String, path: String, body: Option<String>) -> Result<String> {
         let outbox = Arc::clone(&self.core.outbox);
         self.work().finish(async move { outbox.send(&method, path, body).await }).await
+    }
+
+    /// Sends something secret, such as the answer to `/v1/secret-requests`, and returns the hub's answer. Nothing of it
+    /// is saved on this device. Without a connection it fails at once, and it isn't sent later.
+    pub async fn send_unsaved(&self, method: String, path: String, body: Option<String>) -> Result<String> {
+        let (ways, timing) = (Arc::clone(&self.core.ways), self.sdk.timing);
+        self.work().finish(async move { send_now(&ways, timing, &method, path, body).await }).await
     }
 
     /// Waits for the hub's answer to a command. An error is final: it wasn't carried out, or nobody knows

@@ -1,4 +1,9 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use huxflux_sdk::{Hub, Sdk, Timing};
 
@@ -94,11 +99,51 @@ async fn an_old_command_is_not_sent_again() {
 }
 
 #[tokio::test]
+async fn a_secret_is_sent_now_or_never_and_is_nowhere_on_the_device() {
+    let (hub, folder) = (ScriptedHub::start().await, tempfile::tempdir().unwrap());
+    let gate = Gate::to(hub.address).await;
+    let (_sdk, this) = app(folder.path(), &keys(), &gate.url()).await;
+    let give = async |what: &str| {
+        this.send_unsaved("POST".into(), format!("/v1/do/{what}"), Some("{}".into())).await
+    };
+    let before = files(folder.path());
+
+    hub.now().lost_answers = 2;
+    assert_eq!(give("first").await.unwrap(), r#"{"did":"first"}"#);
+    assert_eq!(hub.now().tried, 3);
+    assert_eq!(hub.now().done.len(), 1, "with the same key");
+    assert_eq!(give("refused").await.unwrap_err().code, "not_now");
+    hub.now().lost_answers = 100;
+    assert_eq!(give("second").await.unwrap_err().code, "outcome_unknown");
+    hub.now().lost_answers = 0;
+    assert_eq!((this.commands(), files(folder.path())), (vec![], before.clone()));
+
+    gate.becomes(Network::Silent);
+    until("it notices", || !matches!(this.state(), huxflux_sdk::HubState::Connected { .. })).await;
+    let tried = hub.now().tried;
+    let offline = give("third").await.unwrap_err().code;
+    assert!(["hub_unavailable", "hub_too_slow"].contains(&&*offline), "{offline}");
+    gate.becomes(Network::Fine);
+    until("it is back", || matches!(this.state(), huxflux_sdk::HubState::Connected { .. })).await;
+    send(&this, "other").await;
+    until("the other one arrives", || hub.now().tried > tried).await;
+    assert!(hub.now().done.iter().all(|(_, what)| what != "third"));
+    assert_ne!(files(folder.path()), before, "others are saved");
+}
+
+fn files(folder: &Path) -> BTreeSet<PathBuf> {
+    let all = std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path());
+    all.flat_map(|path| if path.is_dir() { files(&path) } else { BTreeSet::from([path]) }).collect()
+}
+
+#[tokio::test]
 async fn something_else_than_a_command_is_refused() {
     let (hub, folder) = (ScriptedHub::start().await, tempfile::tempdir().unwrap());
     let (_sdk, this) = app(folder.path(), &keys(), &hub.url()).await;
     for (method, path) in [("PO ST", "/v1/do/it"), ("POST", "http://elsewhere.example/v1/"), ("POST", "")] {
         let sent = this.send(method.into(), path.into(), None).await;
+        assert_eq!(sent.unwrap_err().code, "invalid_request");
+        let sent = this.send_unsaved(method.into(), path.into(), None).await;
         assert_eq!(sent.unwrap_err().code, "invalid_request");
     }
     let odd = this.send("POST".into(), "/v1/do/\n".into(), None).await.unwrap();

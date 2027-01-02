@@ -181,7 +181,9 @@ impl Processes {
                     left_running: idle_since.is_some_and(|(_, is_long)| is_long),
                 })
             });
-        Ok(shown.collect())
+        let shown: Vec<_> = shown.collect();
+        lock(&self.inner.seen).show(wanted.workspace, &shown);
+        Ok(shown)
     }
 
     /// Only a program of that workspace. It gets some time to end by itself.

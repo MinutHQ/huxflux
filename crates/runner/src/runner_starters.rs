@@ -9,7 +9,7 @@ use std::{
 
 use huxflux_kernel::{AgentId, TerminalId, WorkspaceId};
 use huxflux_processes::Identity;
-use huxflux_protocol::{OpenPort, WorkspaceProcesses};
+use huxflux_protocol::{OpenPort, RunningProcess, WorkspaceProcesses};
 
 /// Agents run many short commands, and nobody needs to hear of them.
 const SETTLED: Duration = Duration::from_secs(5);
@@ -90,11 +90,13 @@ pub(crate) struct News {
     patience: Duration,
     known: HashMap<Identity, Known>,
     told: HashMap<WorkspaceId, WorkspaceProcesses>,
+    /// Ports that somebody saw between two looks, and that differ from what was told.
+    shown: HashMap<WorkspaceId, Vec<OpenPort>>,
 }
 
 impl News {
     pub(crate) fn new(patience: Duration) -> Self {
-        Self { patience, known: HashMap::new(), told: HashMap::new() }
+        Self { patience, known: HashMap::new(), told: HashMap::new(), shown: HashMap::new() }
     }
 
     /// Whether it is more than one of many short commands.
@@ -108,6 +110,24 @@ impl News {
         Some((since_ms, now.duration_since(since) >= self.patience))
     }
 
+    /// Somebody looked by themselves. If that isn't what the next look finds, they hear of it, also if everybody else
+    /// knows it already. `workspace` is all that they looked at, or `None` for everything.
+    pub(crate) fn show(&mut self, workspace: Option<WorkspaceId>, found: &[RunningProcess]) {
+        let mut all: BTreeMap<_, Vec<_>> = match workspace {
+            Some(id) => BTreeMap::from([(id, Vec::new())]),
+            None => self.told.keys().map(|id| (*id, Vec::new())).collect(),
+        };
+        for one in found {
+            all.entry(one.workspace).or_default().extend(&one.ports);
+        }
+        for (workspace, ports) in all {
+            let ports = tidy(ports);
+            if self.told.get(&workspace).map_or(&[][..], |told| &told.ports) != ports {
+                self.shown.insert(workspace, ports);
+            }
+        }
+    }
+
     pub(crate) fn read(&mut self, seen: Vec<Seen>, now: Instant, now_ms: i64) -> Vec<WorkspaceProcesses> {
         let running: HashSet<_> = seen.iter().map(|one| one.process).collect();
         self.known.retain(|process, _| running.contains(process));
@@ -117,7 +137,8 @@ impl News {
             ports: Vec::new(),
             left_running: 0,
         };
-        let mut all: BTreeMap<_, _> = self.told.keys().map(|id| (*id, nothing(*id))).collect();
+        let known = self.told.keys().chain(self.shown.keys());
+        let mut all: BTreeMap<_, _> = known.map(|id| (*id, nothing(*id))).collect();
         for Seen { workspace, process, ports, is_agent_idle } in seen {
             let known =
                 self.known.entry(process).or_insert(Known { since: now, idle: None, is_settled: false });
@@ -135,14 +156,14 @@ impl News {
         }
         let mut news = Vec::new();
         for (workspace, mut now) in all {
-            now.ports.sort();
-            now.ports.dedup();
+            now.ports = tidy(now.ports);
             let before = if now.running == 0 {
                 self.told.remove(&workspace)
             } else {
                 self.told.insert(workspace, now.clone())
             };
-            if before.as_ref() != Some(&now) {
+            let was_shown = self.shown.remove(&workspace).is_some_and(|ports| ports != now.ports);
+            if was_shown || before.unwrap_or_else(|| nothing(workspace)) != now {
                 news.push(now);
             }
         }
@@ -150,9 +171,15 @@ impl News {
     }
 }
 
+fn tidy(mut ports: Vec<OpenPort>) -> Vec<OpenPort> {
+    ports.sort();
+    ports.dedup();
+    ports
+}
+
 #[cfg(test)]
 mod tests {
-    use huxflux_protocol::PortReach;
+    use huxflux_protocol::{PortReach, StartedBy};
 
     use super::*;
 
@@ -205,6 +232,50 @@ mod tests {
         assert_eq!(told(&[one(2, &[81, 80]), one(3, &[80])], 10), [(2, 2)]);
         assert_eq!(told(&[], 11), [(0, 0)]);
         assert_eq!(told(&[], 12), []);
+    }
+
+    #[test]
+    fn whoever_looked_between_two_looks_hears_what_changed_since() {
+        let (mut news, start) = (News::new(Duration::MAX), Instant::now());
+        let workspace = WorkspaceId::generate();
+        let port = OpenPort { port: 80, reach: PortReach::ThisComputer };
+        let server = |pid: u32| Seen {
+            workspace,
+            process: Identity { started: 1, pid },
+            ports: vec![port],
+            is_agent_idle: true,
+        };
+        let listed = RunningProcess {
+            id: "2".into(),
+            workspace,
+            started_by: StartedBy::Agent,
+            terminal: None,
+            name: "server".into(),
+            command: String::new(),
+            started_at_ms: 0,
+            memory: 0,
+            processes: 1,
+            ports: vec![port],
+            agent_idle_since_ms: None,
+            left_running: false,
+        };
+        let told = |news: &mut News, seen: &[Seen]| {
+            news.read(seen.to_vec(), start, 0).into_iter().map(|one| one.ports.len()).collect::<Vec<_>>()
+        };
+        assert_eq!(told(&mut news, &[server(1)]), [1]);
+        assert_eq!(told(&mut news, &[]), [0]);
+        for wanted in [Some(workspace), None] {
+            news.show(wanted, std::slice::from_ref(&listed));
+            assert_eq!(told(&mut news, &[]), [0], "the next server came and went in between");
+            assert_eq!(told(&mut news, &[]), [0_usize; 0], "once is enough");
+        }
+        assert_eq!(told(&mut news, &[server(3)]), [1]);
+        for wanted in [Some(workspace), None] {
+            news.show(wanted, &[]);
+            assert_eq!(told(&mut news, &[server(4)]), [1], "it was swapped when somebody looked");
+            news.show(wanted, std::slice::from_ref(&listed));
+            assert_eq!(told(&mut news, &[server(4)]), [0_usize; 0], "they saw the same");
+        }
     }
 
     #[test]

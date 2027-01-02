@@ -1,10 +1,10 @@
-import type { PageSelection, StyleName } from "../messages"
-import type { Selected } from "./leaf"
-import { MARKS, has, linkAt } from "./marks"
-import type { Parts } from "./parts"
-import type { Screen, Shown } from "./screen"
-import { attributes } from "./source"
-import { decode } from "./copy"
+import type { PageSelection, StyleName } from "../messages.ts"
+import type { Selected } from "./leaf.ts"
+import { MARKS, has, linkAt } from "./marks.ts"
+import type { Parts } from "./parts.ts"
+import type { Screen, Shown } from "./screen.ts"
+import { attributes } from "./source.ts"
+import { decode } from "./copy.ts"
 
 const STYLES: StyleName[] = [
   "color",

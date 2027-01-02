@@ -1,7 +1,7 @@
-import { EditingConnection, type Report } from "../src"
-import { Hub, publishing } from "./hub"
-import { Pane, make } from "./pane"
-import { THINGS, thingOf } from "./things"
+import { EditingConnection, type Report } from "../src/index.ts"
+import { Hub, publishing } from "./hub.ts"
+import { Pane, make } from "./pane.ts"
+import { THINGS, thingOf } from "./things.ts"
 
 const AGENT_MS = 4000
 

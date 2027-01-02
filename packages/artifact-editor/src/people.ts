@@ -1,4 +1,4 @@
-import type { Person } from "./messages"
+import type { Person } from "./messages.ts"
 
 /** Dark enough for white letters on them, and far enough apart for most people who see few colours. */
 const COLORS = ["#1565c0", "#b3261e", "#2e7d32", "#7b1fa2", "#a04500", "#00697a", "#ad1457", "#4a5568"] as const

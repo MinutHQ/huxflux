@@ -1,8 +1,8 @@
-import { Drafts, type DraftStorage } from "./drafts"
-import type { ArtifactEditor } from "./editor"
-import { eventsOf } from "./events"
-import { ArtifactFiles } from "./files"
-import type { News, Opened, Report, Unsent, Version } from "./messages"
+import { Drafts, type DraftStorage } from "./drafts.ts"
+import type { ArtifactEditor } from "./editor.ts"
+import { eventsOf } from "./events.ts"
+import { ArtifactFiles } from "./files.ts"
+import type { News, Opened, Report, Unsent, Version } from "./messages.ts"
 
 export interface EditingAddress {
   /** Such as `/v1/artifacts/art_…/editing`, with the address of the hub in front if the page is from elsewhere. */

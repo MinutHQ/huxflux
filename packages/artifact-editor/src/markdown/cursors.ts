@@ -1,12 +1,12 @@
 import { type Extension, type Range, StateEffect, StateField } from "@codemirror/state"
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view"
-import { Cursor } from "loro-crdt"
+import { Cursor } from "loro-crdt/base64"
 
-import { fromBase64, toBase64 } from "../base64"
-import type { Person } from "../messages"
-import { colorOf, labelOf } from "../people"
-import type { Session } from "../session"
-import type { Places } from "./places"
+import { fromBase64, toBase64 } from "../base64.ts"
+import type { Person } from "../messages.ts"
+import { colorOf, labelOf } from "../people.ts"
+import type { Session } from "../session.ts"
+import type { Places } from "./places.ts"
 
 const LONGEST = 1024
 

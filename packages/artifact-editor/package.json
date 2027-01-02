@@ -1,19 +1,40 @@
 {
   "name": "@common-artifacts/editor",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
+  "description": "Edits Markdown and HTML pages together with other people and agents, in a web page or a web view",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MinutHQ/huxflux.git",
+    "directory": "packages/artifact-editor"
+  },
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
     ".": "./src/index.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts",
     "test:browser": "vitest run --config e2e/vitest.config.ts",
     "try": "node pages/try.ts",
-    "build": "vite build --config pages/vite.config.ts"
+    "build:page": "vite build --config pages/vite.config.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.10.0",

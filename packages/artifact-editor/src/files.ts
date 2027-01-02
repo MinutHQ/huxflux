@@ -1,4 +1,4 @@
-import type { Version } from "./messages"
+import type { Version } from "./messages.ts"
 
 interface Manifest {
   entry: string

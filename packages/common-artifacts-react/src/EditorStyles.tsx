@@ -1,11 +1,8 @@
 import { IconAlignCenter, IconAlignLeft, IconAlignRight, IconChevronRight } from "@tabler/icons-react"
-import type { Action, PageSelection, StyleName } from "@common-artifacts/editor"
+import type { StyleName } from "@common-artifacts/editor"
 import { useEffect, useState } from "react"
 
-interface Props {
-  selection: PageSelection | null
-  act: (action: Action) => void
-}
+import type { EditorHandle } from "./useArtifactEditor.ts"
 
 const NAMES: Record<string, string> = {
   a: "Link", body: "Page", button: "Button", div: "Box", figure: "Figure", footer: "Footer", h1: "Heading 1", h2: "Heading 2",
@@ -26,9 +23,9 @@ function hex(color = ""): string | null {
 function Colour({ label, value, onChange }: { label: string; value: string | undefined; onChange: (value: string) => void }) {
   const shown = hex(value)
   return (
-    <label className="field">
+    <label className="ca-field">
       {label}
-      <span className="colour" data-empty={shown === null}>
+      <span className="ca-colour" data-empty={shown === null}>
         <input type="color" value={shown ?? "#ffffff"} onChange={(event) => onChange(event.target.value)} />
         {shown ?? "None"}
       </span>
@@ -46,9 +43,9 @@ function Pixels({ label, value, min = 0, max = 400, onChange }: { label: string;
     if (next !== "" && number >= min && number <= max) onChange(`${number}px`)
   }
   return (
-    <label className="field">
+    <label className="ca-field">
       {label}
-      <span className="pixels">
+      <span className="ca-pixels">
         <input type="number" inputMode="numeric" value={typed} min={min} max={max} onChange={(event) => change(event.target.value)} onBlur={() => setTyped(now)} />
         px
       </span>
@@ -56,24 +53,27 @@ function Pixels({ label, value, min = 0, max = 400, onChange }: { label: string;
   )
 }
 
-export function StylePanel({ selection, act }: Props) {
+/** How the selected block of a page looks. */
+export function EditorStyles({ editor }: { editor: EditorHandle }) {
+  const { act } = editor
+  const selection = editor.selection?.kind === "page" ? editor.selection : null
   const block = selection?.block
-  if (!selection || !block) return <aside className="panel"><p className="hint">Click something in the page to change how it looks.</p></aside>
+  if (!selection || !block) return <aside className="ca-panel"><p className="ca-hint">Click something in the page to change how it looks.</p></aside>
   const { styles, around, isFixed } = selection
   const set = (...names: StyleName[]) => (value: string) => names.forEach((property) => act({ name: "style", property, value }))
   return (
-    <aside className="panel" aria-label="Style">
-      <nav className="path" aria-label="Selected">
+    <aside className="ca-panel" aria-label="Style">
+      <nav className="ca-path" aria-label="Selected">
         {around.slice(-2).map(({ id, name }) => (
           <span key={id}>
-            <button onClick={() => act({ name: "select", block: id })}>{nameOf(name)}</button>
+            <button type="button" onClick={() => act({ name: "select", block: id })}>{nameOf(name)}</button>
             <IconChevronRight size={12} />
           </span>
         ))}
         <strong>{nameOf(block.name)}</strong>
       </nav>
       {isFixed || block.name === "" ? (
-        <p className="hint">{isFixed ? "This can only be moved or removed here. An agent can change what is in it." : "Choose the block around these words to change how it looks."}</p>
+        <p className="ca-hint">{isFixed ? "This can only be moved or removed here. An agent can change what is in it." : "Choose the block around these words to change how it looks."}</p>
       ) : (
         <div key={block.id}>
           <h3>Colour</h3>
@@ -81,11 +81,11 @@ export function StylePanel({ selection, act }: Props) {
           <Colour label="Background" value={styles["background-color"]} onChange={set("background-color")} />
           <h3>Text</h3>
           <Pixels label="Size" value={styles["font-size"]} min={8} max={200} onChange={set("font-size")} />
-          <div className="field">
+          <div className="ca-field">
             Align
-            <span className="segments" role="group" aria-label="Align">
+            <span className="ca-segments" role="group" aria-label="Align">
               {ALIGNED.map(([side, Shown]) => (
-                <button key={side} aria-label={side} aria-pressed={styles["text-align"] === side || (side === "left" && styles["text-align"] === "start")} onClick={() => set("text-align")(side)}>
+                <button type="button" key={side} aria-label={side} aria-pressed={styles["text-align"] === side || (side === "left" && styles["text-align"] === "start")} onClick={() => set("text-align")(side)}>
                   <Shown size={16} stroke={1.6} />
                 </button>
               ))}

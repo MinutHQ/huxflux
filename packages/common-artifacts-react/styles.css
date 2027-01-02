@@ -1,0 +1,99 @@
+/* Apps set these on `.ca-editor` to what they use themselves. Nothing here touches what is outside of it. */
+:where(.ca-editor) {
+  --ca-page: #f6f3ee;
+  --ca-paper: #ffffff;
+  --ca-side: #efebe4;
+  --ca-text: #1f1d1a;
+  --ca-quiet: #6b665e;
+  --ca-line: #e0dbd2;
+  --ca-hover: rgb(60 45 20 / 0.07);
+  --ca-on: rgb(60 45 20 / 0.12);
+  --ca-accent: #a2502b;
+  --ca-warn: #9a3412;
+  --ca-shadow: 0 8px 28px rgb(40 30 15 / 0.16), 0 0 0 1px rgb(40 30 15 / 0.08);
+  --ca-font: 13px/1.45 system-ui, sans-serif;
+  --ca-radius: 7px;
+  color-scheme: light;
+}
+:where(.ca-editor[data-dark="true"]) {
+  --ca-page: #171513;
+  --ca-paper: #1d1b18;
+  --ca-side: #141210;
+  --ca-text: #ece8e1;
+  --ca-quiet: #a39c91;
+  --ca-line: #34302b;
+  --ca-hover: rgb(255 240 215 / 0.07);
+  --ca-on: rgb(255 240 215 / 0.13);
+  --ca-accent: #e6a07c;
+  --ca-warn: #fdba74;
+  --ca-shadow: 0 8px 28px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 240 215 / 0.12);
+  color-scheme: dark;
+}
+.ca-editor { background: var(--ca-page); color: var(--ca-text); container: ca-editor / inline-size; display: flex; flex-direction: column; font: var(--ca-font); height: 100%; min-height: 0; min-width: 0; }
+
+:where(.ca-head, .ca-toolbar, .ca-notice, .ca-panel) :where(*) { box-sizing: border-box; }
+:where(.ca-head, .ca-toolbar, .ca-notice, .ca-panel) :where(h3, p, ul) { margin: 0; padding: 0; }
+:where(.ca-head, .ca-toolbar, .ca-notice, .ca-panel) :where(button, input) { color: inherit; font: inherit; }
+:where(.ca-toolbar, .ca-notice, .ca-panel) :where(button) { background: none; border: 0; border-radius: var(--ca-radius); cursor: pointer; padding: 0; }
+:where(.ca-toolbar, .ca-notice, .ca-panel) button:disabled { cursor: default; opacity: 0.38; }
+:where(.ca-toolbar, .ca-notice, .ca-panel) button:not(:disabled):hover { background: var(--ca-hover); }
+:where(.ca-toolbar, .ca-notice, .ca-panel) button[aria-pressed="true"] { background: var(--ca-on); }
+:where(.ca-toolbar, .ca-notice, .ca-panel) :focus-visible { outline: 2px solid var(--ca-accent); outline-offset: 1px; }
+.ca-icon { align-items: center; display: inline-flex; flex: none; height: 30px; justify-content: center; width: 30px; }
+.ca-hidden { clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; width: 1px; }
+
+.ca-head { align-items: center; display: flex; flex: none; gap: 6px; height: 52px; padding: 0 10px 0 18px; }
+.ca-status { color: var(--ca-quiet); flex: 1; font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-status[data-warn="true"] { color: var(--ca-warn); }
+.ca-people { display: flex; list-style: none; margin: 0; padding: 0 8px 0 0; }
+.ca-people li { align-items: center; border: 2px solid var(--ca-page); border-radius: 50%; color: #fff; display: flex; font-size: 11px; font-weight: 600; height: 26px; justify-content: center; margin-left: -6px; width: 26px; }
+
+.ca-toolbar { align-items: center; border-block: 1px solid var(--ca-line); display: flex; flex: none; gap: 7px; height: 42px; padding: 0 12px; }
+.ca-group { align-items: center; display: flex; gap: 2px; }
+.ca-group + .ca-group { border-left: 1px solid var(--ca-line); padding-left: 7px; }
+.ca-popover-place { position: relative; }
+.ca-popover { background: var(--ca-paper); border-radius: 11px; box-shadow: var(--ca-shadow); display: flex; gap: 6px; left: 0; padding: 7px; position: absolute; top: 36px; z-index: 5; }
+.ca-popover input { background: var(--ca-page); border: 1px solid var(--ca-line); border-radius: var(--ca-radius); height: 30px; padding: 0 9px; width: 230px; }
+.ca-toolbar .ca-primary { background: var(--ca-text); color: var(--ca-page); font-weight: 500; padding: 0 12px; }
+.ca-toolbar .ca-primary:not(:disabled):hover { background: var(--ca-text); opacity: 0.88; }
+
+.ca-notice { align-items: flex-start; background: var(--ca-side); border-bottom: 1px solid var(--ca-line); display: flex; flex: none; gap: 8px; max-height: 30%; overflow: auto; padding: 6px 8px 6px 18px; }
+.ca-notice p { flex: 1; padding: 5px 0; white-space: pre-wrap; }
+
+.ca-desk { background: var(--ca-paper); display: flex; flex: 1; min-height: 0; position: relative; }
+.ca-canvas { flex: 1; min-width: 0; }
+.ca-editor .artifact-editor { --editor-background: var(--ca-paper); --editor-text: var(--ca-text); --editor-quiet: var(--ca-quiet); --editor-line: var(--ca-line); --editor-accent: var(--ca-accent); }
+
+.ca-panel { background: var(--ca-page); border-left: 1px solid var(--ca-line); box-sizing: border-box; flex: none; overflow: auto; padding: 14px 16px; width: 248px; }
+.ca-panel .ca-hint { color: var(--ca-quiet); font-size: 12px; }
+.ca-panel h3 { color: var(--ca-quiet); font-size: 12px; font-weight: 500; margin: 18px 0 6px; }
+.ca-path { align-items: center; display: flex; flex-wrap: wrap; min-height: 24px; }
+.ca-path span { align-items: center; color: var(--ca-quiet); display: inline-flex; }
+.ca-path button { border-radius: 5px; margin-left: -4px; padding: 2px 4px; }
+.ca-path strong { font-weight: 600; padding-left: 2px; }
+.ca-field { align-items: center; display: flex; justify-content: space-between; min-height: 36px; }
+.ca-field input[type="number"] { appearance: textfield; background: none; border: 0; outline: 0; text-align: right; width: 44px; }
+.ca-field input::-webkit-inner-spin-button { display: none; }
+.ca-pixels, .ca-colour { align-items: center; background: var(--ca-paper); border: 1px solid var(--ca-line); border-radius: var(--ca-radius); display: flex; gap: 5px; height: 28px; padding: 0 8px; }
+.ca-pixels { color: var(--ca-quiet); }
+.ca-pixels input { color: var(--ca-text); }
+.ca-pixels:focus-within, .ca-colour:focus-within { outline: 2px solid var(--ca-accent); }
+.ca-colour { font-variant-numeric: tabular-nums; gap: 7px; padding-left: 5px; }
+.ca-colour input { background: none; border: 0; cursor: pointer; height: 18px; outline: 0; padding: 0; width: 18px; }
+.ca-colour input::-webkit-color-swatch-wrapper { padding: 0; }
+.ca-colour input::-webkit-color-swatch { border: 1px solid rgb(128 128 128 / 0.45); border-radius: 5px; }
+.ca-colour[data-empty="true"] { color: var(--ca-quiet); }
+.ca-segments { background: var(--ca-hover); border-radius: 8px; display: flex; padding: 2px; }
+.ca-segments button { align-items: center; border-radius: 6px; display: flex; height: 24px; justify-content: center; width: 32px; }
+.ca-panel .ca-segments button[aria-pressed="true"] { background: var(--ca-paper); box-shadow: 0 1px 2px rgb(0 0 0 / 0.14); }
+
+/* By the room that the editor has, because an app may show it beside something else. */
+@container ca-editor (max-width: 760px) {
+  .ca-head { padding: 0 6px 0 12px; }
+  .ca-toolbar { height: 48px; overflow-x: auto; padding: 0 6px; scrollbar-width: none; }
+  .ca-icon { height: 40px; width: 40px; }
+  .ca-popover { left: 8px; position: absolute; right: 8px; top: 104px; }
+  .ca-popover-place { position: static; }
+  .ca-popover input { flex: 1; font-size: 16px; height: 38px; }
+  .ca-panel { border-left: 0; border-top: 1px solid var(--ca-line); box-shadow: var(--ca-shadow); inset: auto 0 0; max-height: 55%; position: absolute; width: auto; z-index: 3; }
+}

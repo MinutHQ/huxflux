@@ -1,10 +1,10 @@
 import { Annotation, EditorState, type Extension, Text, type TransactionSpec } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
-import type { LoroEventBatch } from "loro-crdt"
+import type { LoroEventBatch } from "loro-crdt/base64"
 
-import type { Session } from "../session"
-import type { Places } from "./places"
-import { cleanText } from "./safe"
+import type { Session } from "../session.ts"
+import type { Places } from "./places.ts"
+import { cleanText } from "./safe.ts"
 
 /** What came from others, or from taking something back. It is in the document already. */
 const fromSession = Annotation.define<boolean>()

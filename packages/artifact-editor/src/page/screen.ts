@@ -1,9 +1,9 @@
-import type { TreeID } from "loro-crdt"
+import type { TreeID } from "loro-crdt/base64"
 
-import { copied, dress, made, setAttribute, type Load } from "./copy"
-import { Leaf } from "./leaf"
-import type { Part, Parts } from "./parts"
-import { nameOf } from "./source"
+import { copied, dress, made, setAttribute, type Load } from "./copy.ts"
+import { Leaf } from "./leaf.ts"
+import type { Part, Parts } from "./parts.ts"
+import { nameOf } from "./source.ts"
 
 /** What the screen has of a part. Something like a script has no element. */
 export interface Shown {

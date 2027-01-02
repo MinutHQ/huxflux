@@ -1,8 +1,8 @@
-import { LoroText, type LoroDoc, type LoroMap, type LoroTree, type TreeID } from "loro-crdt"
+import { LoroText, type LoroDoc, type LoroMap, type LoroTree, type TreeID } from "loro-crdt/base64"
 
-import { endsItself } from "./fits"
-import type { Edit } from "./plan"
-import { isVoid, nameOf, renamed, without } from "./source"
+import { endsItself } from "./fits.ts"
+import type { Edit } from "./plan.ts"
+import { isVoid, nameOf, renamed, without } from "./source.ts"
 
 /** What a part of the page consists of. The names are those of `crates/documents`. */
 export interface Part {

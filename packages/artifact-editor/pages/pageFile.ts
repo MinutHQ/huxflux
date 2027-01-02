@@ -1,8 +1,8 @@
 // What the hub does in Rust, in a few lines, for trying the editor without a hub. Strange pages need the real one.
-import type { LoroDoc, TreeID } from "loro-crdt"
+import type { LoroDoc, TreeID } from "loro-crdt/base64"
 
-import { Parts, type NewPart, type Part } from "../src/page/parts"
-import { attributes, isVoid, tokens, withAttribute, without, type Token } from "../src/page/source"
+import { Parts, type NewPart, type Part } from "../src/page/parts.ts"
+import { attributes, isVoid, tokens, withAttribute, without, type Token } from "../src/page/source.ts"
 
 const INLINE = /^(a|abbr|b|br|button|code|del|em|i|img|kbd|label|mark|q|s|small|span|strong|sub|sup|time|u)$/
 const TEXT = /^(p|h[1-6]|li|td|th|dt|dd|pre|figcaption|caption|summary|a|button)$/

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, test } from "vitest"
 /** On a Mac, the key End only scrolls. */
 const END = process.platform === "darwin" ? "Meta+ArrowRight" : "End"
 
-import { tryIt, type Trying } from "./trying"
+import { tryIt, type Trying } from "./trying.ts"
 
 let browser: Browser
 let trying: Trying

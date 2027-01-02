@@ -1,6 +1,6 @@
-import { copied, decode, made, type Load } from "./copy"
-import { difference, plan, type Edit, type Plan, type Run } from "./plan"
-import { escaped, nameOf } from "./source"
+import { copied, decode, made, type Load } from "./copy.ts"
+import { difference, plan, type Edit, type Plan, type Run } from "./plan.ts"
+import { escaped, nameOf } from "./source.ts"
 
 /** Places in the source of a text. Both are the same without selected words. */
 export interface Selected {

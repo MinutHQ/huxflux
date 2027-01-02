@@ -1,4 +1,4 @@
-import type { Unsent } from "./messages"
+import type { Unsent } from "./messages.ts"
 
 /** Where a web page keeps what couldn't be sent, such as `localStorage`. */
 export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">

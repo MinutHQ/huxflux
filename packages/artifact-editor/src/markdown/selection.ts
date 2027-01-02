@@ -2,8 +2,8 @@ import { syntaxTree } from "@codemirror/language"
 import type { EditorState } from "@codemirror/state"
 import type { SyntaxNode } from "@lezer/common"
 
-import type { TextSelection } from "../messages"
-import { safeUrl } from "./safe"
+import type { TextSelection } from "../messages.ts"
+import { safeUrl } from "./safe.ts"
 
 type Mark = TextSelection["marks"][number]
 

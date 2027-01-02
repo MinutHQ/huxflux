@@ -1,8 +1,8 @@
-import { LoroDoc, VersionVector, type JsonSchema, type PeerID } from "loro-crdt"
+import { LoroDoc, VersionVector, type JsonSchema, type PeerID } from "loro-crdt/base64"
 
-import { fromBase64, toBase64 } from "../src/base64"
-import type { Command, News, Person, Report, Unsent } from "../src"
-import { fill, written } from "./pageFile"
+import { fromBase64, toBase64 } from "../src/base64.ts"
+import type { Command, News, Person, Report, Unsent } from "../src/index.ts"
+import { fill, written } from "./pageFile.ts"
 
 interface Place {
   person: Person

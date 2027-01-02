@@ -82,7 +82,7 @@ For Markdown. It edits the source itself, so nothing is written again in another
 | Command | |
 |---|---|
 | `pnpm try`, `pnpm try --page` | Starts the [example hub](../../crates/example/README.md), and prints an address for two windows with a document or a page. Needs Rust |
-| `pnpm build` | Makes `dist/try-markdown.html`, one file without a hub. It opens from the disk, and has two editors side by side. With `PAGE=try-html.html`, the same for a page |
+| `pnpm build:page` | Makes `dist-pages/try-markdown.html`, one file without a hub. It opens from the disk, and has two editors side by side. With `PAGE=try-html.html`, the same for a page |
 | `pnpm test:browser` | Needs `cargo build -p huxflux-example` and Chromium from Playwright |
 
 `pages/` is only for trying and testing. Nothing of it belongs to the package.

@@ -14,6 +14,7 @@
   "dependencies": {
     "@common-artifacts/editing": "workspace:*",
     "@common-artifacts/editor": "workspace:*",
+    "@common-artifacts/react": "workspace:*",
     "@common-artifacts/sdk": "workspace:*",
     "@tabler/icons-react": "^3.40.0",
     "react": "^19.2.4",

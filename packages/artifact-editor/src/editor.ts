@@ -1,11 +1,11 @@
-import type { LoroEventBatch } from "loro-crdt"
+import type { LoroEventBatch } from "loro-crdt/base64"
 
-import { PageView } from "./page/pageView"
-import { MarkdownView } from "./markdown/markdownView"
-import { colors } from "./markdown/theme"
-import type { Action, Command, PageSelection, Person, Report, TextSelection } from "./messages"
-import { colorOf, nameOf } from "./people"
-import { Session } from "./session"
+import { PageView } from "./page/pageView.ts"
+import { MarkdownView } from "./markdown/markdownView.ts"
+import { colors } from "./markdown/theme.ts"
+import type { Action, Command, PageSelection, Person, Report, TextSelection } from "./messages.ts"
+import { colorOf, nameOf } from "./people.ts"
+import { Session } from "./session.ts"
 
 interface View {
   act(action: Action): void
@@ -22,6 +22,7 @@ export class ArtifactEditor {
   private session: Session
   private view: View | null = null
   private box: HTMLElement
+  private style = document.createElement("style")
   private isReadOnly = false
   private isClosed = false
   private lastState = ""
@@ -32,11 +33,10 @@ export class ArtifactEditor {
     parent: HTMLElement,
     private report: (report: Report) => void,
   ) {
-    const style = document.createElement("style")
-    style.textContent = colors
+    this.style.textContent = colors
     this.box = document.createElement("div")
     this.box.className = "artifact-editor"
-    parent.append(style, this.box)
+    parent.append(this.style, this.box)
     this.session = new Session({
       report: (one) => this.pass(one),
       begin: (session) => this.begin(session),
@@ -144,5 +144,6 @@ export class ArtifactEditor {
     this.session.end()
     this.view?.end()
     this.box.remove()
+    this.style.remove()
   }
 }

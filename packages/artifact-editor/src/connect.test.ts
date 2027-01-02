@@ -1,8 +1,8 @@
 import { expect, test, vi } from "vitest"
 
-import { EditingConnection } from "./connect"
-import type { ArtifactEditor } from "./editor"
-import type { Command } from "./messages"
+import { EditingConnection } from "./connect.ts"
+import type { ArtifactEditor } from "./editor.ts"
+import type { Command } from "./messages.ts"
 
 const refusal = (status: number, code: string) => new Response(JSON.stringify({ error: { code, message: "No." } }), { status })
 

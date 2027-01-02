@@ -1,8 +1,8 @@
-import { LoroDoc } from "loro-crdt"
+import { LoroDoc } from "loro-crdt/base64"
 import { expect, test } from "vitest"
 
-import { Places } from "./places"
-import { cleanText, linkTarget, safeUrl } from "./safe"
+import { Places } from "./places.ts"
+import { cleanText, linkTarget, safeUrl } from "./safe.ts"
 
 function places(text: string): Places {
   const doc = new LoroDoc()

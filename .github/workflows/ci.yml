@@ -322,7 +322,7 @@ jobs:
 
       - name: Test that two windows edit together
         run: |
-          pnpm --filter @common-artifacts/editor build
+          pnpm --filter @common-artifacts/editor build:page
           pnpm --filter @common-artifacts/editor test:browser
 
       - name: Test a system without Huxflux

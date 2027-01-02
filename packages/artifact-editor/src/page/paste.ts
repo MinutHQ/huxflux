@@ -1,5 +1,5 @@
-import { safeUrl, cleanText } from "../markdown/safe"
-import { escaped, withAttribute } from "./source"
+import { safeUrl, cleanText } from "../markdown/safe.ts"
+import { escaped, withAttribute } from "./source.ts"
 
 /** A paragraph, heading or item that was copied, with its words as source. */
 export interface Pasted {

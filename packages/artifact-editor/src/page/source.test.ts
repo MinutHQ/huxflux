@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
 
-import { add, has, link, MARKS, remove } from "./marks"
-import { applied, difference, plan, removal } from "./plan"
-import { attributes, elements, tokens, withAttribute, without } from "./source"
+import { add, has, link, MARKS, remove } from "./marks.ts"
+import { applied, difference, plan, removal } from "./plan.ts"
+import { attributes, elements, tokens, withAttribute, without } from "./source.ts"
 
 const NAMED: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&nbsp;": "\u00a0" }
 const decode = (entity: string) => NAMED[entity] ?? entity

@@ -1,4 +1,4 @@
-import { escaped, isVoid, tokens, type Token } from "./source"
+import { escaped, isVoid, tokens, type Token } from "./source.ts"
 
 /** A piece of text that is one text node on the screen. */
 export interface Run {

@@ -1,13 +1,13 @@
-import { Cursor, type TreeID } from "loro-crdt"
+import { Cursor, type TreeID } from "loro-crdt/base64"
 
-import { fromBase64, toBase64 } from "../base64"
-import type { Person } from "../messages"
-import { colorOf, labelOf } from "../people"
-import type { Session } from "../session"
-import type { Selected } from "./leaf"
-import type { Mark } from "./overlay"
-import type { Parts } from "./parts"
-import type { Screen } from "./screen"
+import { fromBase64, toBase64 } from "../base64.ts"
+import type { Person } from "../messages.ts"
+import { colorOf, labelOf } from "../people.ts"
+import type { Session } from "../session.ts"
+import type { Selected } from "./leaf.ts"
+import type { Mark } from "./overlay.ts"
+import type { Parts } from "./parts.ts"
+import type { Screen } from "./screen.ts"
 
 const LONGEST = 1024
 

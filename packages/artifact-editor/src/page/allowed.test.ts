@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 
-import { canStyle, fitsAttribute } from "./allowed"
+import { canStyle, fitsAttribute } from "./allowed.ts"
 
 test("a style is refused as the other side does it", () => {
   for (const value of ["#ff0000", "rgb(1, 2, 3)", "calc(50% + 1rem)", "-4px", "1 / 2", "a".repeat(100)]) expect(canStyle(value), value).toBe(true)

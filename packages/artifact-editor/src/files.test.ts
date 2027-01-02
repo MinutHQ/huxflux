@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 
-import { ArtifactFiles, resolved } from "./files"
+import { ArtifactFiles, resolved } from "./files.ts"
 
 test("a path is found as the page would find it, and never outside", () => {
   expect(resolved("index.html", "a b.png")).toBe("a b.png")

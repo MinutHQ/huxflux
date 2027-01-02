@@ -39,9 +39,9 @@ export const restoreVersion = (me: string, id: string, version: string) =>
   ask<void>(me, `artifacts/${id}/versions/${version}/restore`, {})
 
 /** `lost` gets words that were kept here and can't be sent any more. */
-export function connectionTo(id: string, me: string, device: string, lost: (words: string) => void): EditingAddress {
+export function connectionTo(id: string, me: string, device: string, lost?: (words: string) => void): EditingAddress {
   const url = `/api/artifacts/${encodeURIComponent(id)}/editing`
-  return { url, headers: { "x-person": me, "x-device": device }, storage: storageOf(me), lost }
+  return { url, headers: { "x-person": me, "x-device": device }, storage: storageOf(me), ...(lost && { lost }) }
 }
 
 /** Two people can use the same browser here, and nobody can send what somebody else wrote. */

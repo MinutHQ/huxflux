@@ -30,10 +30,8 @@ function oneFile(): Plugin {
 export default defineConfig({
   root,
   plugins: [oneFile()],
-  // Apps load the WebAssembly as a file of its own. Here it is part of the script.
-  resolve: { alias: { "loro-crdt": "loro-crdt/base64" } },
   build: {
-    outDir: join(root, "../dist"),
+    outDir: join(root, "../dist-pages"),
     emptyOutDir: true,
     target: "es2022",
     modulePreload: false,

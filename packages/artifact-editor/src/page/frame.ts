@@ -1,5 +1,5 @@
-import type { Around, Load } from "./copy"
-import { dress } from "./copy"
+import type { Around, Load } from "./copy.ts"
+import { dress } from "./copy.ts"
 
 /** Nothing in the page runs, and nothing can be loaded or sent: not by what is in the file, and not by what anybody puts
  * into it while it is open. */

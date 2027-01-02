@@ -1,7 +1,7 @@
 import type { Extension } from "@codemirror/state"
 import { EditorView } from "@codemirror/view"
 
-import { linkTarget, safeUrl } from "./safe"
+import { linkTarget, safeUrl } from "./safe.ts"
 
 const LARGEST = 2_000_000
 const DEEPEST = 100

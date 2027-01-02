@@ -644,11 +644,10 @@ importers:
         version: 3.2.4(@types/debug@4.1.13)(@types/node@24.12.0)(jiti@2.6.1)(lightningcss@1.32.0)(msw@2.12.14(@types/node@24.12.0)(typescript@5.9.3))(terser@5.48.0)(tsx@4.21.0)(yaml@2.9.0)
 
   packages/common-artifacts-editing:
-    dependencies:
+    devDependencies:
       '@common-artifacts/sdk':
         specifier: workspace:*
         version: link:../common-artifacts
-    devDependencies:
       '@types/node':
         specifier: ^24.12.0
         version: 24.12.0
@@ -670,6 +669,9 @@ importers:
       '@common-artifacts/editor':
         specifier: workspace:*
         version: link:../artifact-editor
+      '@common-artifacts/react':
+        specifier: workspace:*
+        version: link:../common-artifacts-react
       '@common-artifacts/sdk':
         specifier: workspace:*
         version: link:../common-artifacts
@@ -704,6 +706,25 @@ importers:
       vite:
         specifier: ^8.0.1
         version: 8.0.3(@emnapi/core@1.9.1)(@emnapi/runtime@1.9.1)(@types/node@24.12.0)(esbuild@0.27.4)(jiti@2.6.1)(terser@5.48.0)(tsx@4.21.0)(yaml@2.9.0)
+
+  packages/common-artifacts-react:
+    dependencies:
+      '@tabler/icons-react':
+        specifier: ^3.40.0
+        version: 3.41.1(react@19.2.4)
+    devDependencies:
+      '@common-artifacts/editor':
+        specifier: workspace:*
+        version: link:../artifact-editor
+      '@types/react':
+        specifier: ^19.2.14
+        version: 19.2.14
+      react:
+        specifier: ^19.2.4
+        version: 19.2.4
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
 
   packages/relay-client:
     devDependencies:

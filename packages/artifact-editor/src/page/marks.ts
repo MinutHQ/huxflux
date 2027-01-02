@@ -1,5 +1,5 @@
-import type { Edit } from "./plan"
-import { elements, escaped, tokens, withAttribute, type Span } from "./source"
+import type { Edit } from "./plan.ts"
+import { elements, escaped, tokens, withAttribute, type Span } from "./source.ts"
 
 export type Mark = "bold" | "italic" | "strike" | "code"
 

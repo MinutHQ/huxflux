@@ -1,9 +1,9 @@
-import type { LoroDoc } from "loro-crdt"
+import type { LoroDoc } from "loro-crdt/base64"
 
-import type { Report } from "../src"
-import { Pane, make } from "./pane"
-import { PretendHub } from "./pretendHub"
-import { TEXT, additions } from "./trip"
+import type { Report } from "../src/index.ts"
+import { Pane, make } from "./pane.ts"
+import { PretendHub } from "./pretendHub.ts"
+import { TEXT, additions } from "./trip.ts"
 
 const DELAY_MS = 40
 const AGENT_MS = 4000

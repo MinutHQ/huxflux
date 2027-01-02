@@ -1,0 +1,53 @@
+{
+  "name": "@common-artifacts/react",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The editor for Common Artifacts as React components, and as a hook for an app with its own design",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MinutHQ/huxflux.git",
+    "directory": "packages/common-artifacts-react"
+  },
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "dist",
+    "styles.css",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./styles.css"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./styles.css": "./styles.css"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tabler/icons-react": "^3.40.0"
+  },
+  "peerDependencies": {
+    "@common-artifacts/editor": "workspace:^",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@common-artifacts/editor": "workspace:*",
+    "@types/react": "^19.2.14",
+    "react": "^19.2.4",
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
-import { PretendHub } from "../pages/pretendHub"
-import { fromBase64, toBase64 } from "./base64"
-import type { Command, Report } from "./messages"
-import { Session } from "./session"
+import { PretendHub } from "../pages/pretendHub.ts"
+import { fromBase64, toBase64 } from "./base64.ts"
+import type { Command, Report } from "./messages.ts"
+import { Session } from "./session.ts"
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())

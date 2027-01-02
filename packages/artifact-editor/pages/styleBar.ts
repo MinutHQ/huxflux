@@ -1,5 +1,5 @@
-import type { Action, PageSelection, StyleName } from "../src"
-import { make } from "./pane"
+import type { Action, PageSelection, StyleName } from "../src/index.ts"
+import { make } from "./pane.ts"
 
 const ALIGNED = ["left", "center", "right"] as const
 const SPACES = ["padding-top", "padding-right", "padding-bottom", "padding-left"] as const

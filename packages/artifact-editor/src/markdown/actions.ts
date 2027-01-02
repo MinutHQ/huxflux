@@ -1,10 +1,10 @@
 import type { ChangeSpec, EditorState, Line, TransactionSpec } from "@codemirror/state"
 import type { EditorView } from "@codemirror/view"
 
-import type { Action, TextSelection } from "../messages"
-import type { Session } from "../session"
-import { linkTarget, safeUrl } from "./safe"
-import { MARKS, around, selectionOf } from "./selection"
+import type { Action, TextSelection } from "../messages.ts"
+import type { Session } from "../session.ts"
+import { linkTarget, safeUrl } from "./safe.ts"
+import { MARKS, around, selectionOf } from "./selection.ts"
 
 type Mark = TextSelection["marks"][number]
 type List = NonNullable<TextSelection["list"]>

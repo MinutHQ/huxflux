@@ -3,9 +3,9 @@ import { EditorSelection, EditorState } from "@codemirror/state"
 import { GFM } from "@lezer/markdown"
 import { expect, test } from "vitest"
 
-import type { Action } from "../messages"
-import { changeFor, firstPlace } from "./actions"
-import { selectionOf } from "./selection"
+import type { Action } from "../messages.ts"
+import { changeFor, firstPlace } from "./actions.ts"
+import { selectionOf } from "./selection.ts"
 
 /** `|` is where the cursor is. Two are the ends of a selection. */
 function state(marked: string): EditorState {

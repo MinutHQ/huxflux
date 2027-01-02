@@ -1,4 +1,4 @@
-import type { LoroText } from "loro-crdt"
+import type { LoroText } from "loro-crdt/base64"
 
 const MARK = "\ufeff"
 

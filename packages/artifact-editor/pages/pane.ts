@@ -1,7 +1,7 @@
 import { EditorView } from "@codemirror/view"
 
-import { ArtifactEditor, pictureAddress, type Action, type Command, type PageSelection, type Report } from "../src"
-import { StyleBar } from "./styleBar"
+import { ArtifactEditor, pictureAddress, type Action, type Command, type PageSelection, type Report } from "../src/index.ts"
+import { StyleBar } from "./styleBar.ts"
 
 declare global {
   interface Window {

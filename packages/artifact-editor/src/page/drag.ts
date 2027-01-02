@@ -1,9 +1,9 @@
-import type { TreeID } from "loro-crdt"
+import type { TreeID } from "loro-crdt/base64"
 
-import { fits } from "./fits"
-import type { Box, Overlay } from "./overlay"
-import type { Parts, Place } from "./parts"
-import type { Screen, Shown } from "./screen"
+import { fits } from "./fits.ts"
+import type { Box, Overlay } from "./overlay.ts"
+import type { Parts, Place } from "./parts.ts"
+import type { Screen, Shown } from "./screen.ts"
 
 /** So close to the edge of a block, it is about the block and not about what is in it. */
 const EDGE = 6

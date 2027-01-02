@@ -1,5 +1,5 @@
-import { Pane, make } from "./pane"
-import { PretendHub } from "./pretendHub"
+import { Pane, make } from "./pane.ts"
+import { PretendHub } from "./pretendHub.ts"
 
 declare global {
   interface Window {

@@ -1,6 +1,6 @@
 import { createArtifacts, type Caller } from "@common-artifacts/sdk/server"
 import { memoryHost } from "@common-artifacts/sdk/testing"
-import { LoroDoc, VersionVector, type JsonSchema, type PeerID } from "loro-crdt"
+import { LoroDoc, VersionVector, type JsonSchema, type PeerID } from "loro-crdt/base64"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { Editing } from "./editing.ts"

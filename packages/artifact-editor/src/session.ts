@@ -1,8 +1,8 @@
-import { LoroDoc, LoroText, UndoManager, VersionVector, type LoroEventBatch, type PeerID } from "loro-crdt"
+import { LoroDoc, LoroText, UndoManager, VersionVector, type LoroEventBatch, type PeerID } from "loro-crdt/base64"
 
-import { fromBase64, toBase64 } from "./base64"
-import { colorOf } from "./people"
-import type { News, Opened, Person, Report, Unsent, Version } from "./messages"
+import { fromBase64, toBase64 } from "./base64.ts"
+import { colorOf } from "./people.ts"
+import type { News, Opened, Person, Report, Unsent, Version } from "./messages.ts"
 
 /** So that fast typing is a few requests in a second, and nobody notices. */
 const COLLECT_MS = 40

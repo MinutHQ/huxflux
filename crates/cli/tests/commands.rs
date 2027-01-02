@@ -22,7 +22,7 @@ async fn every_app_sees_the_commands_and_runs_them_also_after_a_restart() {
     }
     let path = format!("/v1/agents/{agent}");
     let (_, known) = client.get(&format!("{path}/commands")).await;
-    let command = |name: &str| json!({ "name": name, "description": format!("Does {name}"), "hint": "[what]", "source": "repository" });
+    let command = |name: &str| json!({ "name": name, "description": format!("Does {name}"), "hint": "[what]", "source": "repository", "is_skill": false });
     assert_eq!(
         (&known["from"], &known["commands"]),
         (&json!("agent"), &json!([command("review"), command("compact")]))

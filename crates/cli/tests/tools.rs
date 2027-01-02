@@ -74,7 +74,7 @@ async fn an_agent_uses_a_tool_once_the_user_allows_it() {
     until_said(
         &client,
         &agent,
-        "knock,list_tasks,publish_artifact,read_artifact,save_task,start_projectNot done yet",
+        "knock,list_tasks,publish_artifact,react,read_artifact,save_task,start_projectNot done yet",
     )
     .await;
     let token = fs::read_to_string(kept.path()).unwrap();
@@ -139,7 +139,7 @@ async fn a_worker_gets_the_tools_for_tasks() {
     let _runner = computer.start(&["runner"]).await;
     let agent = agent(&client, &machine(&client).await).await;
     say(&client, &agent, "tools").await;
-    until_said(&client, &agent, "list_tasks,publish_artifact,read_artifact,save_task").await;
+    until_said(&client, &agent, "list_tasks,publish_artifact,react,read_artifact,save_task").await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

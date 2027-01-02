@@ -169,7 +169,7 @@ export class Pane {
     this.buttons.get("Undo")!.disabled = !canUndo
     this.buttons.get("Redo")!.disabled = !canRedo
     this.people.replaceChildren()
-    for (const person of people) make("span", this.people, "person", person.name).style.background = person.color
+    for (const person of people) make("span", this.people, "person", `${person.name}, ${person.device}`).style.background = person.color
   }
 
   private showBlock(selection: PageSelection): void {

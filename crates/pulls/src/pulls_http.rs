@@ -265,7 +265,8 @@ async fn hosts(
 }
 
 /// Ask a code host again now, such as after the user signed in there. `code_host.changed` comes at once with
-/// `is_checking`, and again with the result. Without a known repository, nothing is asked. Fails with `host_asked_to_wait` while the host refuses more requests.
+/// `is_checking`, and again with the result. Without a known repository, nothing is asked. Fails with
+/// `host_asked_to_wait` while the host allows nothing.
 #[utoipa::path(post, path = "/v1/code-hosts/{id}/check", tag = "pulls",
     params(("id" = String, Path, description = "Such as `code.example.com`")), responses((status = 204)))]
 async fn check_host(

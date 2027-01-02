@@ -29,7 +29,7 @@ All of them are JSON, and [messages.ts](./src/messages.ts) describes each field.
 |---|---|
 | `open`, `news`, `offline` | What came from the hub, and that the connection is gone |
 | `answer` | What became of a `send` |
-| `do` | An action: `bold`, `heading`, `list`, `link`, `insert`, `undo` and others. For pages also `style`, `picture`, `alt`, `move`, `duplicate`, `remove` and `select` |
+| `do` | An action: `bold`, `heading`, `list`, `link`, `insert`, `undo` and others. For pages also `style`, `picture`, `alt`, `move`, `duplicate`, `remove` and `select`. One that can't be saved does nothing, such as a style with `url()` |
 | `loaded` | The file that a page asked for |
 | `look` | Dark or light, size of the text, only reading |
 

@@ -37,7 +37,7 @@ $ open "mac/.build/Common Artifacts.app"
 
 File > New Window gives a second window, which can be somebody else. View > Appearance changes between light and dark. `COMMON_ARTIFACTS_SERVER` changes the address of the server, such as `http://127.0.0.1:4900`. `swift test --package-path mac` runs its tests.
 
-What you write without a connection waits only as long as the document is open. Choose another one or quit before the server is back, and it is lost.
+What you write without a connection is kept by the page, and sent when you open the document again. The server itself forgets everything when it stops.
 
 ## In an app
 

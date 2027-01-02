@@ -24,16 +24,17 @@ export function useArtifactEditor({ artifact, me, isDark }: Options) {
 
   useEffect(() => {
     if (!place.current) return
+    const lose = (words: string) => setNotice(`The document began again. These words of yours didn't fit in:\n${words}`)
     const hear = (report: Report) => {
       connection.hear(report)
       if (report.type === "state") setState(report)
       else if (report.type === "selection") setSelection(report.selection)
       else if (report.type === "follow") window.open(report.url, "_blank", "noopener,noreferrer")
       else if (report.type === "closed") setNotice(report.message)
-      else if (report.type === "kept") setNotice(`The document began again. These words of yours didn't fit in:\n${report.text}`)
+      else if (report.type === "kept") lose(report.text)
       else if (report.type === "page" && report.isEmpty) setNotice("Scripts make this page, so an agent has to change it.")
     }
-    const connection = new EditingConnection(connectionTo(artifact, me, "Web"), () => current)
+    const connection = new EditingConnection(connectionTo(artifact, me, "Web", lose), () => current)
     const current = new ArtifactEditor(place.current, hear)
     editor.current = current
     current.start()

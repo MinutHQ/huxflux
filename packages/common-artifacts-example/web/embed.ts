@@ -18,7 +18,8 @@ const OWN = new Set<Report["type"]>(["connect", "send", "keep", "load"])
 
 const given = new URLSearchParams(location.search)
 const say = (report: Report) => window.webkit?.messageHandlers.editor?.postMessage(report)
-const address = connectionTo(given.get("artifact") ?? "", given.get("as") ?? "", given.get("device") ?? "App")
+const lost = (text: string) => say({ type: "kept", text })
+const address = connectionTo(given.get("artifact") ?? "", given.get("as") ?? "", given.get("device") ?? "App", lost)
 const connection = new EditingConnection(address, () => editor)
 const editor = new ArtifactEditor(document.getElementById("editor")!, (report) => {
   connection.hear(report)

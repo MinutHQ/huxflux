@@ -1,4 +1,4 @@
-import type { EditingAddress } from "@common-artifacts/editor"
+import type { DraftStorage, EditingAddress } from "@common-artifacts/editor"
 
 export interface Artifact {
   id: string
@@ -38,6 +38,18 @@ export const askAgent = (me: string, id: string) => ask<void>(me, `artifacts/${i
 export const restoreVersion = (me: string, id: string, version: string) =>
   ask<void>(me, `artifacts/${id}/versions/${version}/restore`, {})
 
-export function connectionTo(id: string, me: string, device: string): EditingAddress {
-  return { url: `/api/artifacts/${encodeURIComponent(id)}/editing`, headers: { "x-person": me, "x-device": device } }
+/** `lost` gets words that were kept here and can't be sent any more. */
+export function connectionTo(id: string, me: string, device: string, lost: (words: string) => void): EditingAddress {
+  const url = `/api/artifacts/${encodeURIComponent(id)}/editing`
+  return { url, headers: { "x-person": me, "x-device": device }, storage: storageOf(me), lost }
+}
+
+/** Two people can use the same browser here, and nobody can send what somebody else wrote. */
+function storageOf(me: string): DraftStorage {
+  const nameOf = (name: string) => `${me} ${name}`
+  return {
+    getItem: (name) => localStorage.getItem(nameOf(name)),
+    setItem: (name, value) => localStorage.setItem(nameOf(name), value),
+    removeItem: (name) => localStorage.removeItem(nameOf(name)),
+  }
 }

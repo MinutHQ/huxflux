@@ -1,5 +1,6 @@
 import type { Action } from "../messages"
 import { cleanText, safeUrl } from "../markdown/safe"
+import { canStyle, fitsAttribute } from "./allowed"
 import { fits } from "./fits"
 import type { Selected } from "./leaf"
 import { add, has, link, linkAt, remove, type Mark } from "./marks"
@@ -33,7 +34,7 @@ function change(view: PageView, screen: Screen, shown: Shown, action: Action): v
   const { id } = shown
   const { parent, index } = parts.place(id)
   if (action.name === "style") {
-    if (shown.isFixed || shown.name === "") return
+    if (shown.isFixed || shown.name === "" || (action.value !== null && !canStyle(action.value))) return
     view.change(() => parts.setStyle(id, action.property, action.value), { changed: [id] })
     if (caret) view.pick(id, caret)
   } else if (action.name === "move") {
@@ -48,7 +49,8 @@ function change(view: PageView, screen: Screen, shown: Shown, action: Action): v
     view.change(() => (made = parts.duplicate(id)), { parents: [parent] })
     view.pick(made)
   } else if (action.name === "alt") {
-    if (shown.name === "img") view.change(() => parts.setAttribute(id, "alt", cleanText(action.text)), { changed: [id] })
+    const words = cleanText(action.text)
+    if (shown.name === "img" && fitsAttribute(words)) view.change(() => parts.setAttribute(id, "alt", words), { changed: [id] })
   } else if (action.name === "picture") picture(view, screen, shown, action)
 }
 
@@ -111,7 +113,7 @@ function mark(view: PageView, shown: Shown, name: Mark): void {
 
 function setLink(view: PageView, shown: Shown, address: string): void {
   const url = address.trim() === "" ? "" : safeUrl(cleanText(address))
-  if (url === null) return
+  if (url === null || !fitsAttribute(url)) return
   if (shown.name === "a") return view.change(() => view.parts.setAttribute(shown.id, "href", url || null), { changed: [shown.id] })
   const { leaf } = shown
   if (!leaf) return
@@ -144,7 +146,7 @@ function picture(view: PageView, screen: Screen, shown: Shown, { url, alt }: { u
   const { parts } = view
   const isData = /^data:image\//i.test(url)
   const address = isData ? url : safeUrl(url)
-  if (address === null) return
+  if (address === null || !fitsAttribute(address) || !fitsAttribute(cleanText(alt ?? ""))) return
   if (shown.name === "img") {
     const hasOthers = attributes(parts.now(shown.id).open)?.all.some(({ name }) => name === "srcset")
     return view.change(

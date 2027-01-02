@@ -24,11 +24,14 @@ impl Systems {
 
     /// With the first system that can. None of them can tell from the address alone.
     pub async fn download(&self, url: &str, folder: &Path) -> Result<()> {
-        let system =
-            self.0.iter().find(|system| system.can(Capability::Download)).ok_or_else(|| {
-                Error::conflict("not_supported", "This machine can't download repositories.")
-            })?;
-        system.download(url, folder).await
+        self.for_downloads()?.download(url, folder).await
+    }
+
+    pub fn for_downloads(&self) -> Result<&dyn VersionControl> {
+        let system = self.0.iter().find(|system| system.can(Capability::Download));
+        system
+            .map(AsRef::as_ref)
+            .ok_or_else(|| Error::conflict("not_supported", "This machine can't download repositories."))
     }
 
     pub fn named(&self, name: &str) -> Result<Arc<dyn VersionControl>> {

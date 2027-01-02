@@ -81,6 +81,21 @@ impl Agents {
         Ok(())
     }
 
+    pub(crate) fn turns_of(&self, agent: AgentId) -> Vec<TurnId> {
+        let known = lock(&self.known);
+        known.turns.iter().filter(|(_, turn)| turn.agent == agent).map(|(id, _)| *id).collect()
+    }
+
+    /// Ends the program of this agent. False if it has a turn.
+    pub(crate) fn end_idle(&self, agent: AgentId) -> bool {
+        let mut known = lock(&self.known);
+        if known.turns.values().any(|turn| turn.agent == agent) {
+            return false;
+        }
+        known.agents.remove(&agent);
+        true
+    }
+
     /// How many have a turn.
     pub(crate) fn working(&self) -> u32 {
         u32::try_from(lock(&self.known).turns.len()).unwrap_or(u32::MAX)

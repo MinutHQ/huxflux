@@ -6,6 +6,10 @@ mod agents_activity;
 mod agents_archive_flow;
 mod agents_archive_http;
 mod agents_archive_store;
+mod agents_archiving;
+mod agents_archiving_flow;
+mod agents_archiving_http;
+mod agents_archiving_store;
 mod agents_authors;
 mod agents_callers;
 mod agents_choices;
@@ -48,6 +52,7 @@ mod agents_reading;
 mod agents_reading_flow;
 mod agents_reading_http;
 mod agents_reading_store;
+mod agents_repositories_http;
 mod agents_rows;
 mod agents_seat;
 mod agents_secrets;
@@ -72,6 +77,7 @@ mod agents_versions_http;
 mod agents_versions_store;
 mod agents_work;
 mod commands {
+    pub(crate) mod add_repository;
     pub(crate) mod answer_approval;
     pub(crate) mod answer_limit;
     pub(crate) mod answer_question;
@@ -102,6 +108,7 @@ mod commands {
     pub(crate) mod rename_agent;
     pub(crate) mod restore_agent;
     pub(crate) mod send_message;
+    pub(crate) mod set_archiving;
     pub(crate) mod set_choices;
     pub(crate) mod set_limits;
     pub(crate) mod set_naming;
@@ -113,6 +120,8 @@ mod commands {
 
 pub use agents_access::{access, reach};
 pub use agents_activity::Activity;
+pub use agents_archiving::{Archiving, archiving};
+pub use agents_archiving_flow::{work_goes_on, work_merged};
 pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
 pub use agents_commands::{AsCommand, Commands, CommandsFrom, commands};
 pub use agents_connections::{agents_of, go_on_for, tokens_of_connection};
@@ -153,16 +162,17 @@ pub use agents_usage_service::UsageService;
 pub use agents_versions::{Point, Version};
 pub use agents_work::{Work, WorkState, work_for};
 pub use commands::{
-    answer_approval::answer_approval, answer_limit::answer_limit, answer_question::answer_question,
-    answer_secret::answer_secret, answer_talk::answer_talk, answer_words::answer_words,
-    archive_agent::archive_agent, cancel_message::cancel_message, change_harness::change_harness,
-    change_repository::change_repository, choose_for_worker::choose_for_worker,
-    continue_elsewhere::continue_elsewhere, copy_agent::copy_agent, create_agent::create_agent,
-    delete_agent::delete_agent, delete_credential::delete_credential, dismiss_failure::dismiss_failure,
-    dismiss_mention::dismiss_mention, fetch_file::fetch_file, go_back::go_back, import_agent::import_agent,
-    mark_read::mark_read, mark_unread::mark_unread, open_version::open_version, pin_agent::pin_agent,
-    remove_repository::remove_repository, rename_agent::rename_agent, restore_agent::restore_agent,
-    send_message::send_message, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
+    add_repository::add_repository, answer_approval::answer_approval, answer_limit::answer_limit,
+    answer_question::answer_question, answer_secret::answer_secret, answer_talk::answer_talk,
+    answer_words::answer_words, archive_agent::archive_agent, cancel_message::cancel_message,
+    change_harness::change_harness, change_repository::change_repository,
+    choose_for_worker::choose_for_worker, continue_elsewhere::continue_elsewhere, copy_agent::copy_agent,
+    create_agent::create_agent, delete_agent::delete_agent, delete_credential::delete_credential,
+    dismiss_failure::dismiss_failure, dismiss_mention::dismiss_mention, fetch_file::fetch_file,
+    go_back::go_back, import_agent::import_agent, mark_read::mark_read, mark_unread::mark_unread,
+    open_version::open_version, pin_agent::pin_agent, remove_repository::remove_repository,
+    rename_agent::rename_agent, restore_agent::restore_agent, send_message::send_message,
+    set_archiving::set_archiving, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
     set_new_chats::set_new_chats, set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
 };
 
@@ -296,5 +306,15 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 26,
         sql: include_str!("../migrations/0026_new_chats.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 27,
+        sql: include_str!("../migrations/0027_repositories.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 28,
+        sql: include_str!("../migrations/0028_archiving.sql"),
     },
 ];

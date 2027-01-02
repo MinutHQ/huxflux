@@ -6,7 +6,7 @@ mod vcs_systems;
 mod vcs_text;
 mod vcs_tree;
 
-pub use huxflux_protocol::{Change, ChangeKind, Lines, Moment, UpdateWith, UpdatedWork};
+pub use huxflux_protocol::{Change, ChangeKind, Lines, Moment, RepositoryLine, UpdateWith, UpdatedWork};
 pub use vcs_folder::PlainFolder;
 pub use vcs_standard::{
     AgentAccess, Beginning, Capability, CurrentLine, Description, Locked, Merge, Merged, NewWorkspace,

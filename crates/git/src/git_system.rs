@@ -7,12 +7,14 @@ use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{
     AgentAccess, Beginning, Capability, Change, CurrentLine, Description, Merge, Merged, Moment,
-    NewWorkspace, Published, Revision, State, Unsaved, UpdateWith, UpdatedWork, VersionControl, Workspace,
+    NewWorkspace, Published, RepositoryLine, Revision, State, Unsaved, UpdateWith, UpdatedWork,
+    VersionControl, Workspace,
 };
 use tokio::fs;
 
 use crate::{
     git_access::agent_access,
+    git_branches::{branches, branches_at},
     git_changes::changes,
     git_checks::checks,
     git_command::{LOCAL, NETWORK, ask, git},
@@ -260,6 +262,14 @@ impl VersionControl for Git {
         files_at_start(repository, base, most).await
     }
 
+    async fn lines(&self, repository: &Path) -> Result<Vec<RepositoryLine>> {
+        branches(repository).await
+    }
+
+    async fn lines_at(&self, url: &str, anywhere: &Path) -> Result<Vec<RepositoryLine>> {
+        branches_at(url, anywhere).await
+    }
+
     async fn change_files(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {
         self.check(workspace).await?;
         change_files(workspace).await
@@ -293,6 +303,6 @@ pub(crate) async fn delete(folder: &Path) -> Result<()> {
     }
 }
 
-fn unreachable(problem: &str) -> Error {
+pub(crate) fn unreachable(problem: &str) -> Error {
     Error::conflict("repository_unreachable", format!("The repository could not be downloaded. {problem}"))
 }

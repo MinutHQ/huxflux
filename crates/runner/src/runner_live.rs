@@ -2,13 +2,14 @@
 
 use huxflux_kernel::{Error, Result, WorkspaceId};
 use huxflux_protocol::{
-    CHROME_STATE, CLOSE_STREAM, CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CONNECT_CHROME, CONNECT_SERVER,
-    CollectFiles, FIND_FILES, FIND_IN_REPOSITORY, FIND_SERVER, FORGET_CHROME, FindFiles, LEAVE_SCREEN,
-    LIST_FOLDER, LIST_PROCESSES, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals, LiveAnswer, LiveQuestion,
-    OPEN_SIGN_IN, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_STREAM, READ_TERMINAL,
-    RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, SAVE_WORK, SHOW_PLACE, SIGN_OUT, STOP_CHECKS,
-    STOP_PROCESS, ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, UPDATE_MACHINE, UPDATE_WORK,
-    USE_SCREEN, WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath, WorkspacePlace, WriteTerminal,
+    CHECK_FOLDER, CHROME_STATE, CLOSE_STREAM, CLOSE_TERMINAL, COLLECT_FILES, COMMIT_WORK, CONNECT_CHROME,
+    CONNECT_SERVER, CollectFiles, FIND_FILES, FIND_IN_REPOSITORY, FIND_SERVER, FORGET_CHROME, FindFiles,
+    LEAVE_SCREEN, LIST_FOLDER, LIST_LINES, LIST_PROCESSES, LIST_TERMINALS, LOOK_FOR_PROCESSES, ListTerminals,
+    LiveAnswer, LiveQuestion, OPEN_SIGN_IN, OPEN_TERMINAL, PUSH_WORK, PushedWork, READ_FILE, READ_STREAM,
+    READ_TERMINAL, RESIZE_TERMINAL, ReadTerminal, ResizeTerminal, SAVE_WORK, SHOW_PLACE, SIGN_OUT,
+    STOP_CHECKS, STOP_PROCESS, ServerStream, StillRunning, TAKE_SCREEN, TerminalPlace, UPDATE_MACHINE,
+    UPDATE_WORK, USE_SCREEN, WATCH_SCREEN, WRITE_STREAM, WRITE_TERMINAL, WorkspacePath, WorkspacePlace,
+    WriteTerminal,
 };
 use huxflux_vcs::Published;
 use serde::{Serialize, de::DeserializeOwned};
@@ -18,6 +19,7 @@ use crate::{
     runner_browse::{find, list, read},
     runner_collect::collect,
     runner_commands::{Runner, failure},
+    runner_repositories::check_folder,
     runner_rescue::save_work,
     runner_servers::show_place,
     runner_shots::send,
@@ -54,6 +56,8 @@ impl Runner {
                 )
             }
             FIND_IN_REPOSITORY => answer(self.workspaces.find_before(content(kind, data)?).await?),
+            LIST_LINES => answer(self.workspaces.list_lines(content(kind, data)?).await?),
+            CHECK_FOLDER => answer(check_folder(content(kind, data)?).await?),
             COLLECT_FILES => {
                 let wanted: CollectFiles = content(kind, data)?;
                 if let Some(picture) = self.tools.shots.find(&wanted)? {
@@ -98,10 +102,6 @@ impl Runner {
                 terminals.close(place);
                 Ok(Value::Null)
             }
-            LOOK_FOR_PROCESSES => {
-                let any = self.tools.remains.still_run(&terminals.waiting_shells().await).await?;
-                answer(StillRunning { any })
-            }
             WATCH_SCREEN => answer(self.tools.screens.watch(content(kind, data)?).await?),
             TAKE_SCREEN => answer(self.tools.screens.take(content(kind, data)?)?),
             LEAVE_SCREEN => {
@@ -120,6 +120,10 @@ impl Runner {
         let (processes, streams) = (&self.tools.processes, &self.tools.streams);
         match kind {
             LIST_PROCESSES => answer(processes.list(content(kind, data)?).await?),
+            LOOK_FOR_PROCESSES => {
+                let any = self.tools.remains.still_run(&self.terminals.waiting_shells().await).await?;
+                answer(StillRunning { any })
+            }
             STOP_PROCESS => answer(processes.stop(content(kind, data)?).await?),
             FIND_SERVER => answer(processes.find_server(content(kind, data)?).await?),
             CONNECT_SERVER => {

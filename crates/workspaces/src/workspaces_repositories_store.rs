@@ -77,9 +77,9 @@ pub(crate) fn add_repository(connection: &Connection, repository: &Repository) -
 }
 
 pub(crate) fn save_repository(connection: &Connection, repository: &Repository) -> Result<()> {
-    let Repository { id, name, base, .. } = repository;
-    let sql = "UPDATE workspaces_repositories SET name = ?2, base = ?3 WHERE id = ?1";
-    connection.execute(sql, params![id.to_string(), name, base])?;
+    let Repository { id, name, url, base, .. } = repository;
+    let sql = "UPDATE workspaces_repositories SET name = ?2, base = ?3, url = ?4 WHERE id = ?1";
+    connection.execute(sql, params![id.to_string(), name, base, url])?;
     Ok(())
 }
 

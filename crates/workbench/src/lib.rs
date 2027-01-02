@@ -3,6 +3,7 @@
 mod workbench_browser;
 mod workbench_files;
 mod workbench_follow;
+mod workbench_lines;
 mod workbench_place;
 mod workbench_processes;
 mod workbench_send;
@@ -20,6 +21,7 @@ pub use workbench_place::Place;
 pub fn routes() -> OpenApiRouter<Web> {
     workbench_browser::routes()
         .merge(workbench_files::routes())
+        .merge(workbench_lines::routes())
         .merge(workbench_processes::routes())
         .merge(workbench_send::routes())
         .merge(workbench_setup::routes())

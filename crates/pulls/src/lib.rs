@@ -3,6 +3,7 @@
 mod pulls_events;
 mod commands {
     pub(crate) mod add_opened;
+    pub(crate) mod check_code_host;
     pub(crate) mod link_pull;
     pub(crate) mod pass_on_news;
     pub(crate) mod refresh_pull;
@@ -33,8 +34,8 @@ mod pulls_schedule;
 mod pulls_store;
 
 pub use commands::{
-    link_pull::link_pull, pass_on_news::pass_on_news, refresh_pull::refresh_pull,
-    set_pull_news::set_pull_news, unlink_pull::unlink_pull,
+    check_code_host::check_code_host, link_pull::link_pull, pass_on_news::pass_on_news,
+    refresh_pull::refresh_pull, set_pull_news::set_pull_news, unlink_pull::unlink_pull,
 };
 pub use pulls_blockers::{Blocker, MergeMethod, MergeOptions, MergeOrder, MergeState, Merging, Requirement};
 pub use pulls_checks::ChecksState;

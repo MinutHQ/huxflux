@@ -29,8 +29,19 @@ pub(crate) fn is_archived(connection: &Connection, agent: AgentId) -> Result<boo
 }
 
 pub(crate) fn save_archived(connection: &Connection, agent: AgentId, at_ms: Option<i64>) -> Result<()> {
-    let sql = "UPDATE agents SET archived_at_ms = ?2 WHERE id = ?1";
+    let sql = "UPDATE agents SET archived_at_ms = ?2, went_with_repository = 0, is_merged = 0 WHERE id = ?1";
     connection.execute(sql, params![agent.to_string(), at_ms])?;
+    Ok(())
+}
+
+pub(crate) fn went_with_repository(connection: &Connection, agent: AgentId) -> Result<bool> {
+    let sql = "SELECT went_with_repository AND deletion IS NULL AS it FROM agents WHERE id = ?1";
+    Ok(one(connection, sql, [agent.to_string()], |row| row.get("it"))?.unwrap_or_default())
+}
+
+pub(crate) fn save_went_with_repository(connection: &Connection, agent: AgentId) -> Result<()> {
+    let sql = "UPDATE agents SET went_with_repository = 1 WHERE id = ?1";
+    connection.execute(sql, [agent.to_string()])?;
     Ok(())
 }
 
@@ -104,7 +115,7 @@ pub(crate) fn wipe(connection: &Connection, agent: AgentId, now_ms: i64) -> Resu
     connection.execute(sql, [&id])?;
     let changed = connection.execute(
         "UPDATE agents SET name = ?2, name_source = 'user', chosen_because = NULL, pinned_at_ms = NULL,
-             deletion = NULL, deleted_at_ms = ?3, archived_at_ms = coalesce(archived_at_ms, ?3)
+             deletion = NULL, deleted_at_ms = ?3, went_with_repository = 0, archived_at_ms = coalesce(archived_at_ms, ?3)
          WHERE id = ?1",
         params![id, DELETED_NAME, now_ms],
     )?;

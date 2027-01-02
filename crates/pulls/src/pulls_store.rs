@@ -234,6 +234,13 @@ pub(crate) fn places_to_read(connection: &Connection, host: &str) -> Result<Vec<
     many(connection, sql, [host], place_row)
 }
 
+/// Those that are read come first.
+pub(crate) fn places(connection: &Connection, host: &str) -> Result<Vec<Place>> {
+    let sql =
+        "SELECT * FROM pulls_repositories WHERE host = ?1 ORDER BY next_at_ms IS NULL, next_at_ms, name";
+    many(connection, sql, [host], place_row)
+}
+
 pub(crate) fn places_in_trouble(connection: &Connection, host: &str) -> Result<BTreeMap<String, Trouble>> {
     let sql = "SELECT * FROM pulls_repositories WHERE host = ?1 AND problem IS NOT NULL";
     let places = many(connection, sql, [host], place_row)?;

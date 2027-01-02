@@ -21,6 +21,7 @@ Pull requests, reviews and checks, for any code host.
 | `pass_on_news` | Tells an agent what was held back |
 | `refresh_pull` | Reads one now, for when the user opens it |
 | `pull`, `pulls`, `pulls_of`, `pulls_in_project` | Reads, open ones first |
+| `check_code_host` | The user wants to know now whether a host works again, instead of after up to half an hour |
 | `signed_out` | Code hosts that the user must sign in to first |
 
 **Events:** `pull.changed`, `pull.read`, `pull.linked`, `pull.unlinked` and `pull.asked` about `pull:<id>`, `code_host.changed` about `code-host:<id>`, and `pull_news.changed` about `pull-news`.
@@ -42,6 +43,7 @@ Pull requests, reviews and checks, for any code host.
 - **After a merge everything changes at once.** Agents aren't told, because it was the user. Once an agent has no open pull request left, and exactly the merged work waits for the user's review, its task is done.
 - **Deleting the line is a choice** and comes after the merge. If it fails, the merge still counts. Workspaces are never touched.
 - **When to ask next is worked out from what is saved** (`next_read`), so a restart changes nothing.
+- **A merged chat can be archived by itself,** if the user wants that. Then [agents](../agents) hears that none of its pull requests is open. One that was merged before it was linked doesn't count.
 - **A host that asks to wait is not asked at all.** Other hosts go on.
 
 ## Not here yet

@@ -1,23 +1,27 @@
 use axum::{Extension, extract::State};
-use huxflux_kernel::{AgentId, RepositoryId};
+use huxflux_kernel::AgentId;
 use huxflux_policy::Caller;
 use huxflux_web::{Command, Failed, Id, Query, Reply, Web};
 use serde::Deserialize;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::commands::{
-    archive_agent::archive_agent, delete_agent::delete_agent, pin_agent::pin_agent,
-    remove_repository::remove_repository, restore_agent::restore_agent,
+use crate::{
+    agents_archiving_http, agents_repositories_http,
+    commands::{
+        archive_agent::archive_agent, delete_agent::delete_agent, pin_agent::pin_agent,
+        restore_agent::restore_agent,
+    },
 };
 
 pub(crate) fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new()
+        .merge(agents_archiving_http::routes())
+        .merge(agents_repositories_http::routes())
         .routes(routes!(archive))
         .routes(routes!(restore))
         .routes(routes!(pin))
         .routes(routes!(unpin))
         .routes(routes!(delete))
-        .routes(routes!(forget_repository))
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -91,18 +95,4 @@ async fn delete(
     command: Command,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| delete_agent(tx, caller, id, deleting.discard_changes)).await
-}
-
-/// Remove a repository from the list and archive its chats. Nothing on any machine is deleted.
-///
-/// Its chats can be restored. Adding the same address again brings the repository back.
-#[utoipa::path(delete, path = "/v1/repositories/{id}", tag = "workspaces",
-    params(("id" = RepositoryId, Path)), responses((status = 204)))]
-async fn forget_repository(
-    State(web): State<Web>,
-    Extension(caller): Extension<Caller>,
-    Id(id): Id<RepositoryId>,
-    command: Command,
-) -> Result<Reply, Failed> {
-    web.run(command, move |tx| remove_repository(tx, caller, id)).await
 }

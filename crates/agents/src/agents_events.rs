@@ -10,6 +10,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::{
+    agents_archiving::Archiving,
     agents_choices::Choices,
     agents_defaults::NewChats,
     agents_model::{AgentFile, Entry, Message, MessageState, Question},
@@ -153,6 +154,9 @@ pub enum AgentEvent {
     /// What the user's new chats start with.
     #[serde(rename = "new_chats.changed")]
     NewChatsChanged(NewChats),
+    /// What happens by itself when a chat is done.
+    #[serde(rename = "archiving.changed")]
+    ArchivingChanged(Archiving),
     /// How agents get their names.
     #[serde(rename = "naming.changed")]
     NamingChanged(Naming),

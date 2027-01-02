@@ -8,9 +8,10 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 
 | Item | What it does |
 |---|---|
-| `add_repository`, `set_repository_folder` | Add a repository by address, by a folder on a machine, or both |
+| `add_repository`, `set_repository_folder` | Add a repository by address, by a folder on a machine, or both. Use `add_repository` of [`agents`](../agents), which brings its chats back too. |
+| `check_folder_there` | Asks a machine whether a folder exists. If the machine can't say it, the answer is why. |
 | `change_repository` | Its name, and the base where new work starts |
-| `hide_repository` | Takes it from the list. Nothing new starts in it, and its workspaces stay. Adding its address again brings it back with its settings. Use `remove_repository` of [`agents`](../agents), which archives its chats too. |
+| `hide_repository` | Takes it from the list. Nothing new starts in it, and its workspaces stay. Adding its address or its folder again brings it back with its settings. Use `remove_repository` of [`agents`](../agents), which archives its chats too. |
 | `create_workspace` | Starts preparing one. Part of starting an agent, which is where permission is checked. |
 | `adopt_workspace` | Goes on in a folder that already has work, such as a worktree of an earlier version |
 | `plan_workspace`, `begin_workspace` | For earlier work that may never go on: nothing happens on the machine until an agent has something to do |

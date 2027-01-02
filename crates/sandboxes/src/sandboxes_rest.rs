@@ -5,7 +5,7 @@ use std::sync::Arc;
 use huxflux_kernel::Result;
 use huxflux_machines::{machines, put_to_sleep, waiting_work};
 use huxflux_protocol::{
-    ASK, Ability, FOLLOW_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, SET_HARNESSES, STOP_TURN,
+    ASK, Ability, FOLLOW_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, SET_HARNESSES, STOP_PROGRAMS, STOP_TURN,
 };
 use huxflux_store::{Store, Tx};
 use rusqlite::Connection;
@@ -19,7 +19,8 @@ use crate::{
 };
 
 /// What a paused one does when something else wakes it. Nobody waits for it.
-const CAN_WAIT: [&str; 6] = [ASK, FOLLOW_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, SET_HARNESSES, STOP_TURN];
+const CAN_WAIT: [&str; 7] =
+    [ASK, FOLLOW_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, SET_HARNESSES, STOP_PROGRAMS, STOP_TURN];
 
 pub(crate) struct Rest {
     pub(crate) store: Store,

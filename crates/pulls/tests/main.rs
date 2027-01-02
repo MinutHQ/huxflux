@@ -3,7 +3,9 @@
 #![expect(clippy::panic, clippy::unwrap_used, reason = "a failed test should stop here")]
 
 mod add_opened;
+mod archiving;
 mod asking;
+mod check_code_host;
 mod finding;
 mod link_pull;
 mod merge;

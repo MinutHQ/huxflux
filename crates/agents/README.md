@@ -15,7 +15,9 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `archive_agent`, `restore_agent` | Puts a chat away and brings it back |
 | `pin_agent` | Keeps a chat at the top of lists |
 | `delete_agent` | Deletes a chat with its workspace |
-| `remove_repository` | Takes a repository from the list and archives its chats |
+| `set_archiving`, `archiving` | What the hub does by itself when a chat is done: archive it once its pull request is merged, and stop what it left running. Both are off by default. |
+| `work_merged`, `work_goes_on` | [pulls](../pulls) says that an agent has no open pull request left, or has one again |
+| `add_repository`, `remove_repository` | Takes a repository from the list and archives its chats, or adds it and brings them back |
 | `answer_question` | The user's answer to a question from the agent |
 | `answer_secret`, `waiting_secrets`, `waits_for_secret` | The user's answer to an agent that asks for a password or key, and who waits for one |
 | `delete_credential` | Deletes a credential, and tells all machines, so that programs that are running can't use it anymore |
@@ -51,7 +53,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `reach`, `access` | What its programs can reach, for the machine and for people. The choice is in [`profiles`](../profiles). |
 | `agent`, `agents`, `agents_in_list`, `last_turns`, `waiting_messages`, `open_questions`, `transcript`, `points`, `versions`, `files`, `settings`, `naming`, `is_active`, `quiet_since` | Reads |
 
-**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `agent.archived`, `agent.restored`, `agent.pinned_changed`, `agent.deleting`, `agent.deleting_failed`, `agent.deleted`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`, `secret.asked`, `secret.answered`. `naming.changed` is about `naming`, `new_chats.changed` about `new_chats`, and `choices.changed` about `choices` or `project:<id>`.
+**Events**, all about `agent:<id>`: `agent.created`, `agent.renamed`, `agent.settings_changed`, `agent.commands_changed`, `agent.harness_changed`, `agent.limit_changed`, `agent.going_back`, `agent.going_back_failed`, `agent.version_changed`, `agent.file_changed`, `agent.tokens_used`, `agent.context_changed`, `agent.reading_changed`, `agent.failure_dismissed`, `agent.archived`, `agent.restored`, `agent.pinned_changed`, `agent.deleting`, `agent.deleting_failed`, `agent.deleted`, `message.sent`, `message.changed`, `turn.changed`, `entry.added`, `entry.changed`, `entry.text`, `question.asked`, `question.answered`, `question.withdrawn`, `secret.asked`, `secret.answered`. `naming.changed` is about `naming`, `archiving.changed` about `archiving`, `new_chats.changed` about `new_chats`, and `choices.changed` about `choices` or `project:<id>`.
 
 ## Rules
 
@@ -89,6 +91,9 @@ Agents, their turns, queued messages and questions. This is where "is it working
 - **Archiving stops what runs and keeps everything:** the conversation, the queue and the workspace. Nothing starts until the chat is restored. What a usage limit interrupted is given up.
 - To the rest of the hub, an archived agent is gone: `is_active` is false. So it isn't in "Needs you", hears no news, and a project misses it if it was the leader.
 - **A message from the user restores it.** Agents and outside agents are refused with `agent_archived`.
+- **A repository that is added again brings its chats back,** but only those that were archived because it was removed. It is known by its address, or by its folder on that machine.
+- **With `archive_merged`, a chat is archived when its pull request is merged,** whoever did that, as long as no other one is open. If it works at that moment, it ends its turn first. It stays if that turn fails or is stopped, if it has more messages in the queue, or if it is pinned. So do chats of a project, of a leader and of an outside agent, because only the user can write to an archived chat.
+- **With `stop_programs`, archiving also stops what the chat left running:** what its agent and its scripts started, and what is left of closed terminals. Open terminals stay. If the machine is off, it does that later, unless the chat works again by then.
 - Archived chats are a list of their own, `GET /v1/agents?archived=true`. A pin stays in the archive.
 - **Deleting goes step by step, and the conversation goes last.** The turn ends, then the machine removes the workspace, then the chat is deleted. Until then it is archived with `is_deleting`, also while the machine is off.
 - **The machine refuses if work would be lost,** unless the user gave that up with `discard_changes`. Then the chat stays in the archive, and `agent.deleting_failed` says why. `GET /v1/workspaces/{id}/unsaved` shows it before.

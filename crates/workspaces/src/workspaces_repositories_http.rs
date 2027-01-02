@@ -1,17 +1,18 @@
 use axum::{Extension, Json, extract::State};
 use huxflux_kernel::{MachineId, RepositoryId};
+use huxflux_machines::Live;
 use huxflux_policy::Caller;
-use huxflux_web::{Body, Created, Failed, Id, Reply, Snapshot, Web};
+use huxflux_web::{Body, Failed, Id, Reply, Snapshot, Web};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{
-        add_repository::add_repository, change_repository::change_repository,
-        set_repository_folder::set_repository_folder, set_run_script::set_run_script,
-        set_setup_script::set_setup_script,
+        change_repository::change_repository, set_repository_folder::set_repository_folder,
+        set_run_script::set_run_script, set_setup_script::set_setup_script,
     },
+    workspaces_folder_check::check_folder_there,
     workspaces_model::Repository,
     workspaces_queries,
     workspaces_setup::SetupScript,
@@ -19,18 +20,11 @@ use crate::{
 
 pub(crate) fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new()
-        .routes(routes!(list, add))
+        .routes(routes!(list))
         .routes(routes!(change))
         .routes(routes!(set_folder))
         .routes(routes!(get_script, set_script))
         .routes(routes!(get_run_script, change_run_script))
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-struct NewRepository {
-    name: String,
-    /// Without one, it can only be used on machines that have a folder for it.
-    url: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -60,18 +54,6 @@ async fn list(State(web): State<Web>) -> Result<Json<Snapshot<Vec<Repository>>>,
     web.read(workspaces_queries::repositories).await
 }
 
-/// Add a repository.
-#[utoipa::path(post, path = "/v1/repositories", tag = "workspaces", request_body = NewRepository,
-    responses((status = 200, body = Created<RepositoryId>)))]
-async fn add(
-    State(web): State<Web>,
-    Extension(caller): Extension<Caller>,
-    Body(new, command): Body<NewRepository>,
-) -> Result<Reply, Failed> {
-    web.run(command, move |tx| Ok(Created { id: add_repository(tx, caller, &new.name, new.url.as_deref())? }))
-        .await
-}
-
 /// Change the name of a repository, and where new work in it starts.
 ///
 /// The name is only shown, so nothing on a machine changes. Work that is going on keeps the base it has.
@@ -87,14 +69,19 @@ async fn change(
 }
 
 /// Say where a machine already has a copy of the repository.
+///
+/// A folder that doesn't exist is refused with `folder_missing`. If the machine isn't connected, it isn't checked.
 #[utoipa::path(post, path = "/v1/repositories/{id}/folder", tag = "workspaces",
     params(("id" = RepositoryId, Path)), request_body = NewFolder, responses((status = 204)))]
 async fn set_folder(
     State(web): State<Web>,
     Extension(caller): Extension<Caller>,
+    Extension(live): Extension<Live>,
     Id(id): Id<RepositoryId>,
     Body(new, command): Body<NewFolder>,
 ) -> Result<Reply, Failed> {
+    caller.require_user()?;
+    check_folder_there(&live, new.machine, &new.folder).await?;
     web.run(command, move |tx| set_repository_folder(tx, caller, id, new.machine, &new.folder)).await
 }
 

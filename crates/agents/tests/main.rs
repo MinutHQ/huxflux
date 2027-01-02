@@ -5,6 +5,7 @@
 mod access;
 mod access_of_workers;
 mod accounts;
+mod add_repository;
 mod answer_approval;
 mod answer_limit;
 mod answer_question;
@@ -44,6 +45,7 @@ mod remove_repository;
 mod rename_agent;
 mod restore_agent;
 mod send_message;
+mod set_archiving;
 mod set_choices;
 mod set_limits;
 mod set_naming;

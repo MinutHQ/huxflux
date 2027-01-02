@@ -5,7 +5,7 @@ use std::{
 
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
-use huxflux_protocol::{Change, Moment, UpdateWith, UpdatedWork};
+use huxflux_protocol::{Change, Moment, RepositoryLine, UpdateWith, UpdatedWork};
 use serde::{Deserialize, Serialize};
 
 /// A system for version control. Every system must pass the suite in `testkit::version_control`.
@@ -214,6 +214,16 @@ pub trait VersionControl: Send + Sync + 'static {
         base: Option<&str>,
         most: usize,
     ) -> Result<Vec<String>>;
+
+    /// Where work can start in this repository, in no order. Changes nothing and asks nobody else.
+    async fn lines(&self, _repository: &Path) -> Result<Vec<RepositoryLine>> {
+        Err(self.missing(Capability::Lines))
+    }
+
+    /// The same for a repository that isn't here. `anywhere` is a folder that exists.
+    async fn lines_at(&self, _url: &str, _anywhere: &Path) -> Result<Vec<RepositoryLine>> {
+        Err(self.missing(Capability::Download))
+    }
 
     fn can(&self, capability: Capability) -> bool {
         self.describe().capabilities.contains(&capability)

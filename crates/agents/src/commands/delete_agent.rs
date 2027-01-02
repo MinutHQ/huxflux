@@ -17,7 +17,7 @@ pub fn delete_agent(tx: &mut Tx<'_>, caller: Caller, id: AgentId, discard_change
     let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
     if agents_archive_store::deletion(tx.connection(), id)?.is_none() {
         let waits = Some((Deletion::Waits, discard_changes));
-        put_away(tx, caller, &agent)?;
+        put_away(tx, Some(caller), &agent)?;
         agents_archive_store::save_deletion(tx.connection(), id, waits)?;
         publish(tx, id, Some(caller), &AgentEvent::Deleting {})?;
     }

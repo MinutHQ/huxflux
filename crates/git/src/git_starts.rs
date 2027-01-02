@@ -68,7 +68,7 @@ pub(crate) async fn existing(repository: &Path, name: &str) -> Result<Option<Sta
     Ok(Some(Start { branch, commit }))
 }
 
-async fn main_branch(repository: &Path) -> Result<String> {
+pub(crate) async fn main_branch(repository: &Path) -> Result<String> {
     for (head, prefix) in [("refs/remotes/origin/HEAD", "refs/remotes/origin/"), ("HEAD", "refs/heads/")] {
         let answer = ask(repository, &["symbolic-ref", "--quiet", head], LOCAL).await?;
         if let Some(name) = answer.text().strip_prefix(prefix) {

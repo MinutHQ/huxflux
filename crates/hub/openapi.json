@@ -1708,6 +1708,66 @@
         }
       }
     },
+    "/v1/archiving": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get what the hub does by itself when a chat is done.",
+        "operationId": "get_archiving",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Archiving"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Choose what the hub does by itself when a chat is done. What you leave out is turned off.",
+        "operationId": "change_archiving",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Archiving"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/artifact-comments/{id}": {
       "delete": {
         "tags": [
@@ -3560,6 +3620,39 @@
               }
             }
           },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/code-hosts/{id}/check": {
+      "post": {
+        "tags": [
+          "pulls"
+        ],
+        "summary": "Ask a code host again now, such as after the user signed in there. `code_host.changed` comes at once, without\n`waits_until_ms`, and again with the result. Fails with `host_asked_to_wait` while the host refuses more requests.",
+        "operationId": "check_host",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Such as `code.example.com`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -8004,7 +8097,7 @@
         "tags": [
           "workspaces"
         ],
-        "summary": "Add a repository.",
+        "summary": "Add a repository. One that was removed comes back, known by its address or folder, with its settings and the chats\nthat were archived with it. Fails with `folder_missing` or `folder_closed` if the folder isn't there or can't be read.\nIf the machine can't say it now, the repository is added, and `folder_unchecked` says why.",
         "operationId": "add",
         "requestBody": {
           "content": {
@@ -8021,7 +8114,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Created_RepositoryId"
+                  "$ref": "#/components/schemas/AddedRepository"
                 }
               }
             }
@@ -8086,8 +8179,8 @@
           "workspaces"
         ],
         "summary": "Remove a repository from the list and archive its chats. Nothing on any machine is deleted.",
-        "description": "Its chats can be restored. Adding the same address again brings the repository back.",
-        "operationId": "forget_repository",
+        "description": "Its chats can be restored one by one. Adding the repository again brings all of them back.",
+        "operationId": "remove",
         "parameters": [
           {
             "name": "id",
@@ -8205,6 +8298,7 @@
           "workspaces"
         ],
         "summary": "Say where a machine already has a copy of the repository.",
+        "description": "A folder that doesn't exist is refused with `folder_missing`. If the machine isn't connected, it isn't checked.",
         "operationId": "set_folder",
         "parameters": [
           {
@@ -8228,6 +8322,83 @@
         },
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/repositories/{id}/lines": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "List the lines of a repository where work can start, such as its branches. They come from the machine's copy, which\ncan be older than the repository. Without a copy, the machine asks where the repository is, and it fails with\n`repository_unreachable` if that doesn't work.",
+        "operationId": "lines",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RepositoryId"
+            }
+          },
+          {
+            "name": "machine",
+            "in": "query",
+            "description": "Who to ask. Without one, a connected machine that has a folder for the repository, or else any other.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "description": "What the name has to contain.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 500, and 100 without it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "fetch",
+            "in": "query",
+            "description": "Get what is new first. That takes longer and needs a connection.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineList"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -11381,6 +11552,24 @@
           }
         }
       },
+      "AddedRepository": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "folder_unchecked": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why nobody knows whether the folder exists, for the user. Missing if it does, or if there is none."
+          },
+          "id": {
+            "$ref": "#/components/schemas/RepositoryId"
+          }
+        }
+      },
       "Address": {
         "type": "object",
         "required": [
@@ -12639,6 +12828,42 @@
             "type": "string",
             "enum": [
               "approval.requested"
+            ]
+          }
+        }
+      },
+      "Archiving": {
+        "type": "object",
+        "description": "What the hub does by itself when a chat is done. All of it is off until the user turns it on.",
+        "properties": {
+          "archive_merged": {
+            "type": "boolean",
+            "description": "Archive a chat when its pull request is merged, whoever did that, and no other one of it is open. It finishes\nits turn first. It stays if it is pinned, has more messages to answer, or belongs to a project or an outside\nagent.",
+            "default": false
+          },
+          "stop_programs": {
+            "type": "boolean",
+            "description": "When a chat is archived, stop what its agent, its scripts and its closed terminals left running. Open terminals\nstay.",
+            "default": false
+          }
+        }
+      },
+      "ArchivingChangedEvent": {
+        "type": "object",
+        "description": "What happens by itself when a chat is done.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Archiving",
+            "description": "What happens by itself when a chat is done."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "archiving.changed"
             ]
           }
         }
@@ -16186,19 +16411,6 @@
           }
         }
       },
-      "Created_RepositoryId": {
-        "type": "object",
-        "description": "The ID of what a command made.",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^rep_[0-9a-f]{32}$"
-          }
-        }
-      },
       "Created_SandboxId": {
         "type": "object",
         "description": "The ID of what a command made.",
@@ -17279,6 +17491,22 @@
           }
         }
       },
+      "FolderOnMachine": {
+        "type": "object",
+        "required": [
+          "machine",
+          "folder"
+        ],
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "The full path on that machine."
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          }
+        }
+      },
       "Form": {
         "type": "string",
         "description": "Whether it consists of files, or is something that runs. So far, all consist of files.",
@@ -18159,6 +18387,9 @@
             "$ref": "#/components/schemas/ApprovalRequestedEvent"
           },
           {
+            "$ref": "#/components/schemas/ArchivingChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/ArtifactAccessChangedEvent"
           },
           {
@@ -18638,6 +18869,7 @@
             "approval.answered": "#/components/schemas/ApprovalAnsweredEvent",
             "approval.closed": "#/components/schemas/ApprovalClosedEvent",
             "approval.requested": "#/components/schemas/ApprovalRequestedEvent",
+            "archiving.changed": "#/components/schemas/ArchivingChangedEvent",
             "artifact.access_changed": "#/components/schemas/ArtifactAccessChangedEvent",
             "artifact.comment_changed": "#/components/schemas/ArtifactCommentChangedEvent",
             "artifact.comment_removed": "#/components/schemas/ArtifactCommentRemovedEvent",
@@ -19029,6 +19261,28 @@
             "format": "int64",
             "default": 52428800,
             "minimum": 0
+          }
+        }
+      },
+      "LineList": {
+        "type": "object",
+        "description": "Where work can start in a repository.",
+        "required": [
+          "lines",
+          "left_out"
+        ],
+        "properties": {
+          "left_out": {
+            "type": "integer",
+            "description": "How many more there are than fit in the list.",
+            "minimum": 0
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryLine"
+            },
+            "description": "The main one first, and then those with the newest work."
           }
         }
       },
@@ -21685,6 +21939,17 @@
           "name"
         ],
         "properties": {
+          "folder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FolderOnMachine",
+                "description": "Where a machine already has a copy."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -26180,6 +26445,37 @@
         "type": "string",
         "pattern": "^rep_[0-9a-f]{32}$"
       },
+      "RepositoryLine": {
+        "type": "object",
+        "description": "Such as a branch.",
+        "required": [
+          "name",
+          "is_main",
+          "only_here"
+        ],
+        "properties": {
+          "changed_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When its last work was saved, as Unix time in milliseconds. Missing if the machine has no copy."
+          },
+          "is_main": {
+            "type": "boolean",
+            "description": "Work starts here if nothing else is asked for."
+          },
+          "name": {
+            "type": "string",
+            "description": "As the `base` of a repository or a new chat, such as `develop` or `upstream/main`."
+          },
+          "only_here": {
+            "type": "boolean",
+            "description": "Only this machine has it. Others can't start from there."
+          }
+        }
+      },
       "RepositoryOption": {
         "type": "object",
         "required": [
@@ -28551,6 +28847,38 @@
                 }
               }
             ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Archiving": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What the hub does by itself when a chat is done. All of it is off until the user turns it on.",
+            "properties": {
+              "archive_merged": {
+                "type": "boolean",
+                "description": "Archive a chat when its pull request is merged, whoever did that, and no other one of it is open. It finishes\nits turn first. It stays if it is pinned, has more messages to answer, or belongs to a project or an outside\nagent.",
+                "default": false
+              },
+              "stop_programs": {
+                "type": "boolean",
+                "description": "When a chat is archived, stop what its agent, its scripts and its closed terminals left running. Open terminals\nstay.",
+                "default": false
+              }
+            }
           },
           "seq": {
             "type": "integer",

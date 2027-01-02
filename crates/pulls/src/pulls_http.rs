@@ -1,15 +1,19 @@
-use axum::{Extension, Json, extract::State, http::StatusCode};
-use huxflux_kernel::{AgentId, ProjectId, PullId};
+use axum::{
+    Extension, Json,
+    extract::{Path, State},
+    http::StatusCode,
+};
+use huxflux_kernel::{AgentId, Error, ProjectId, PullId};
 use huxflux_policy::Caller;
-use huxflux_web::{Body, Created, Failed, Id, Query, Reply, Snapshot, Web};
+use huxflux_web::{Body, Command, Created, Failed, Id, Query, Reply, Snapshot, Web};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::{
-        link_pull::link_pull, pass_on_news::pass_on_news, refresh_pull::refresh_pull,
-        unlink_pull::unlink_pull,
+        check_code_host::check_code_host, link_pull::link_pull, pass_on_news::pass_on_news,
+        refresh_pull::refresh_pull, unlink_pull::unlink_pull,
     },
     pulls_blockers::MergeOptions,
     pulls_code_hosts::CodeHosts,
@@ -35,6 +39,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(reviewers))
         .routes(routes!(options, merge))
         .routes(routes!(hosts))
+        .routes(routes!(check_host))
         .merge(pulls_news_http::routes())
 }
 
@@ -246,7 +251,7 @@ async fn merge(
     let store = web.store.clone();
     // Of its own, so that it ends properly when the app goes away meanwhile.
     let merging = web.tasks.spawn(async move { merge_pull(&store, &hosts, caller, id, content).await }).await;
-    Ok(Json(merging.map_err(huxflux_kernel::Error::internal)??))
+    Ok(Json(merging.map_err(Error::internal)??))
 }
 
 /// List the code hosts, with their own words for things and whether they can be reached.
@@ -257,4 +262,21 @@ async fn hosts(
     Extension(hosts): Extension<CodeHosts>,
 ) -> Result<Json<Snapshot<Vec<HostState>>>, Failed> {
     web.read(move |connection| pulls_queries::host_states(connection, &hosts)).await
+}
+
+/// Ask a code host again now, such as after the user signed in there. `code_host.changed` comes at once, without
+/// `waits_until_ms`, and again with the result. Fails with `host_asked_to_wait` while the host refuses more requests.
+#[utoipa::path(post, path = "/v1/code-hosts/{id}/check", tag = "pulls",
+    params(("id" = String, Path, description = "Such as `code.example.com`")), responses((status = 204)))]
+async fn check_host(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Extension(hosts): Extension<CodeHosts>,
+    Path(id): Path<String>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    if !hosts.describe().iter().any(|host| host.id == id) {
+        return Err(Error::not_found("code_host_not_found", "There is no such code host.").into());
+    }
+    web.run(command, move |tx| check_code_host(tx, caller, &id)).await
 }

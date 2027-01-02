@@ -260,6 +260,24 @@ impl Terminals {
         }
     }
 
+    /// Ends what the user started with a click, and not where they type.
+    pub(crate) fn close_scripts(&self, workspace: WorkspaceId) {
+        lock(&self.all).retain(|_, open| {
+            let is_script = open.workspace == Some(workspace) && open.runs == TerminalRuns::RunScript;
+            if is_script {
+                open.session.end();
+            }
+            !is_script
+        });
+    }
+
+    /// Where something still runs.
+    pub(crate) fn in_use(&self, workspace: WorkspaceId) -> Vec<TerminalId> {
+        let all = lock(&self.all);
+        let is_used = |open: &Open| open.workspace == Some(workspace) && open.session.ended().is_none();
+        all.iter().filter(|(_, open)| is_used(open)).map(|(id, _)| *id).collect()
+    }
+
     /// Returns when everything there has ended, so that the folder can be removed.
     pub(crate) async fn close_all(&self, workspace: WorkspaceId) {
         let _turn = self.opening.lock().await;

@@ -88,6 +88,8 @@ ask -X PUT "$HUB/v1/new-chats" --json '{"harness": "scripted", "settings": {"mod
 
 `POST /v1/agents` without a `harness` uses them. Settings that it names win, and the others come from the defaults. Without a default, the answer is `no_harness`. Accounts have defaults of their own, per machine, repository and project, in `/v1/default-accounts`.
 
+To let the user choose where the work starts, list the branches with `GET /v1/repositories/{id}/lines`, and send the chosen one as `base`.
+
 ## Send a message, and not twice
 
 A lost connection doesn't tell whether the hub got the message. So give each command a key of its own, and send the same again with the same key:

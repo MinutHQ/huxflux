@@ -12,7 +12,7 @@ use huxflux_protocol::{
     ForgetCredential, GiveAnswer, HARNESSES, KnownAccess, KnownHarness, KnownHarnesses, MACHINE_ACCESS,
     MERGE, PREPARE_WORKSPACE, READ_CHANGES, REMOVE_WORKSPACE, RENAME_LINE, RESTORE_FILES, RUN_GATES,
     RUN_SETUP, RemoveWorkspace, RestoreFiles, RunnerCommand, SEND_INPUT, SET_HARNESSES, START_TURN,
-    STOP_TURN, SendInput, SetHarnesses, StopTurn,
+    STOP_PROGRAMS, STOP_TURN, SendInput, SetHarnesses, StopPrograms, StopTurn,
 };
 use huxflux_vcs::Systems;
 use serde::{Serialize, de::DeserializeOwned};
@@ -262,21 +262,34 @@ impl Runner {
                 let done = self.tools.forget_crash(content(&kind, data)?).await;
                 self.tools.reply(id, done).await?;
             }
-            START_TURN => self.agents.start(id, content(&kind, data)?)?,
+            _ => self.start_for_agent(id, &kind, data).await?,
+        }
+        Ok(())
+    }
+
+    async fn start_for_agent(&self, id: CommandId, kind: &str, data: Value) -> Result<()> {
+        match kind {
+            STOP_PROGRAMS => {
+                let stop: StopPrograms = content(kind, data)?;
+                // Now, so that a later turn isn't among them.
+                let (runner, before) = (self.clone(), self.agents.turns_of(stop.agent));
+                self.in_background(id, async move { runner.stop_programs(stop, before).await });
+            }
+            START_TURN => self.agents.start(id, content(kind, data)?)?,
             SEND_INPUT => {
-                let SendInput { turn, message } = content(&kind, data)?;
+                let SendInput { turn, message } = content(kind, data)?;
                 self.agents.pass(turn, Job::Input { command: id, turn, message })?;
             }
             ANSWER => {
-                let GiveAnswer { turn, question, answer } = content(&kind, data)?;
+                let GiveAnswer { turn, question, answer } = content(kind, data)?;
                 self.agents.pass(turn, Job::Answer { command: id, turn, question, answer })?;
             }
             STOP_TURN => {
-                let StopTurn { turn } = content(&kind, data)?;
+                let StopTurn { turn } = content(kind, data)?;
                 self.agents.stop(turn)?;
                 self.tools.reply(id, Ok(())).await?;
             }
-            _ => return Err(too_old(&kind)),
+            _ => return Err(too_old(kind)),
         }
         Ok(())
     }

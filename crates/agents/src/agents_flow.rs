@@ -15,6 +15,7 @@ use huxflux_workspaces::{
 use crate::{
     agents_access::reach,
     agents_archive_flow::go_on_deleting,
+    agents_archiving_flow::{rest_after, work_goes_on},
     agents_commands::too_early,
     agents_entry_store,
     agents_events::AgentEvent,
@@ -80,6 +81,7 @@ pub(crate) fn change_turn(
         turn_ended(tx, &turn)?;
         worker_spoke(tx, &turn)?;
         start_next(tx, turn.agent)?;
+        rest_after(tx, &turn)?;
     }
     Ok(())
 }
@@ -117,6 +119,7 @@ pub(crate) fn start_turn(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message
         failure: None,
         dismissed: false,
     };
+    work_goes_on(tx, agent.id)?;
     save_and_publish(tx, &turn)?;
     agents_store::send_into(tx.connection(), message.id, turn.id, None)?;
     send_when_ready(tx, agent, &turn)

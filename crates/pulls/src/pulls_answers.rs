@@ -1,6 +1,6 @@
 //! What an answer of a code host changes, and which agents are told.
 
-use huxflux_agents::{agent_in, is_active, tell_agent, work_finished};
+use huxflux_agents::{agent_in, is_active, tell_agent, work_finished, work_goes_on, work_merged};
 use huxflux_kernel::{AgentId, PullId, Result};
 use huxflux_store::{NewEvent, Tx};
 use huxflux_workspaces::work_in;
@@ -91,6 +91,7 @@ pub(crate) fn changed(
     let all: Vec<_> = pulls.iter().filter_map(|pull| pull.summary.clone()).collect();
     // A pull request that wasn't listed can have changed too, unless the host was only asked what is new.
     let is_complete = changes.is_complete && place.cursor.is_some();
+    let mut settled = Vec::new();
     for (index, (mut pull, is_changed)) in pulls.into_iter().zip(is_changed).enumerate() {
         let is_listed = changes.pulls.iter().any(|summary| summary.number == pull.number);
         let found = found_links(&pull, &all, &work);
@@ -112,13 +113,14 @@ pub(crate) fn changed(
             pulls_store::save_pull(tx.connection(), &pull)?;
         }
         if is_changed {
-            note_merged(tx, earlier.get(index).and_then(Option::as_ref), &pull)?;
+            settled.push((earlier.get(index).cloned().flatten(), pull.clone()));
         }
         if is_changed || is_linked || is_settled {
             publish(tx, pull)?;
         }
     }
-    Ok(())
+    // Once all of them are known, because another one of the same agent can be open.
+    settled.iter().try_for_each(|(before, pull)| note_merged(tx, before.as_ref(), pull))
 }
 
 fn found_links(
@@ -139,6 +141,9 @@ fn add_links(tx: &mut Tx<'_>, pull: &PullRecord, found: &[(AgentId, i64)]) -> Re
         if pulls_store::add_found_link(tx.connection(), pull.id, *agent, *since_ms)? {
             is_new = true;
             publish_link(tx, pull.id, &PullEvent::Linked { agent: *agent }, None)?;
+            if pull.is_open() {
+                work_goes_on(tx, *agent)?;
+            }
         }
     }
     Ok(is_new)
@@ -212,9 +217,16 @@ pub(crate) fn note_merged(tx: &mut Tx<'_>, before: Option<&Summary>, pull: &Pull
     if before.is_some_and(is_merged) || !pull.summary.as_ref().is_some_and(is_merged) {
         return Ok(());
     }
-    for (link, _) in pulls_store::links(tx.connection(), pull.id)? {
-        if is_active(tx.connection(), link.agent)? {
-            work_finished(tx, link.agent)?;
+    let merged_at_ms = pull.summary.as_ref().and_then(|summary| summary.closed_at_ms);
+    for (link, since_ms) in pulls_store::links(tx.connection(), pull.id)? {
+        if !is_active(tx.connection(), link.agent)? {
+            continue;
+        }
+        work_finished(tx, link.agent)?;
+        // An older one can be linked to a chat that goes on with it.
+        let is_new = merged_at_ms.is_none_or(|at_ms| at_ms >= since_ms);
+        if is_new && !pulls_store::pulls_of(tx.connection(), link.agent)?.iter().any(PullRecord::is_open) {
+            work_merged(tx, link.agent)?;
         }
     }
     Ok(())

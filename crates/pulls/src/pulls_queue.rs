@@ -29,7 +29,7 @@ use crate::{
 /// Hosts end their own requests earlier. This only keeps a faulty one from stopping its queue.
 const LONGEST_REQUEST: Duration = Duration::from_mins(2);
 /// These events can mean that something is to be asked earlier than planned.
-const NUDGES: [&str; 3] = ["workspace.published", "pull.linked", "pull.asked"];
+const NUDGES: [&str; 4] = ["workspace.published", "pull.linked", "pull.asked", "code_host.changed"];
 
 /// Asks one code host.
 pub struct Queue {

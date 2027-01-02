@@ -1,6 +1,6 @@
 //! What runs on a machine because an agent or the user started it, as its system says.
 
-use huxflux_kernel::{TerminalId, WorkspaceId};
+use huxflux_kernel::{AgentId, TerminalId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -9,6 +9,7 @@ pub const WORKSPACE_PROCESSES: &str = "workspace.processes";
 
 pub const LIST_PROCESSES: &str = "list_processes";
 pub const STOP_PROCESS: &str = "stop_process";
+pub const STOP_PROGRAMS: &str = "stop_programs";
 
 /// Kept by the hub as an event, so it has no command in it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +47,14 @@ pub enum PortReach {
 pub struct ListProcesses {
     /// Without one, those of all workspaces.
     pub workspace: Option<WorkspaceId>,
+}
+
+/// Once the turn of this agent has ended, stop everything in its workspace but what runs in an open terminal. Nothing
+/// happens if the agent works again by then.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StopPrograms {
+    pub workspace: WorkspaceId,
+    pub agent: AgentId,
 }
 
 /// A program that runs, with everything that it started.

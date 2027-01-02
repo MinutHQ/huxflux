@@ -25,6 +25,7 @@ mod commands {
 }
 mod workspaces_changes;
 mod workspaces_earlier_store;
+mod workspaces_folder_check;
 mod workspaces_http;
 mod workspaces_lines_store;
 mod workspaces_merges;
@@ -44,7 +45,7 @@ mod workspaces_store;
 mod workspaces_viewers;
 
 pub use commands::{
-    add_repository::add_repository,
+    add_repository::{add_repository, add_repository_in},
     adopt_workspace::adopt_workspace,
     begin_workspace::begin_workspace,
     change_repository::change_repository,
@@ -66,6 +67,7 @@ pub use commands::{
 };
 pub use workspaces_changes::{ChangedFiles, Reading};
 pub use workspaces_events::WorkspaceEvent;
+pub use workspaces_folder_check::check_folder_there;
 pub use workspaces_http::routes;
 pub use workspaces_merges::{Merge, MergeState, NewMerge};
 pub use workspaces_model::{

@@ -11,6 +11,7 @@ use huxflux_workspaces::{WorkspaceState, remove_workspace, workspace};
 
 use crate::{
     agents_archive_store::{self, Deletion},
+    agents_archiving_flow::stop_programs,
     agents_events::AgentEvent,
     agents_flow::change_turn,
     agents_model::{AgentRecord, agent_not_found},
@@ -32,7 +33,7 @@ pub(crate) fn publish(tx: &mut Tx<'_>, id: AgentId, by: Option<Caller>, event: &
 }
 
 /// Nothing starts from now on, and what runs is stopped.
-pub(crate) fn put_away(tx: &mut Tx<'_>, caller: Caller, agent: &AgentRecord) -> Result<()> {
+pub(crate) fn put_away(tx: &mut Tx<'_>, by: Option<Caller>, agent: &AgentRecord) -> Result<()> {
     if agents_archive_store::is_archived(tx.connection(), agent.id)? {
         return Ok(());
     }
@@ -40,7 +41,17 @@ pub(crate) fn put_away(tx: &mut Tx<'_>, caller: Caller, agent: &AgentRecord) -> 
     // First, so that the end of its turn starts nothing.
     agents_archive_store::save_archived(tx.connection(), agent.id, Some(at_ms))?;
     end_work(tx, agent)?;
-    publish(tx, agent.id, Some(caller), &AgentEvent::Archived { archived_at_ms: at_ms })
+    stop_programs(tx, agent)?;
+    publish(tx, agent.id, by, &AgentEvent::Archived { archived_at_ms: at_ms })
+}
+
+/// The same, until the repository is added again.
+pub(crate) fn put_away_with_repository(tx: &mut Tx<'_>, caller: Caller, agent: &AgentRecord) -> Result<()> {
+    if agents_archive_store::is_archived(tx.connection(), agent.id)? {
+        return Ok(());
+    }
+    put_away(tx, Some(caller), agent)?;
+    agents_archive_store::save_went_with_repository(tx.connection(), agent.id)
 }
 
 /// Only what runs, or what a usage limit interrupted. Messages in the queue are kept. False if there was nothing.

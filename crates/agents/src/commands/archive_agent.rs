@@ -8,5 +8,5 @@ use crate::{agents_archive_flow::put_away, agents_model::agent_not_found, agents
 pub fn archive_agent(tx: &mut Tx<'_>, caller: Caller, id: AgentId) -> Result<()> {
     caller.require_user()?;
     let agent = agents_store::agent(tx.connection(), id)?.ok_or_else(agent_not_found)?;
-    put_away(tx, caller, &agent)
+    put_away(tx, Some(caller), &agent)
 }

@@ -298,7 +298,7 @@ impl Workspaces {
     }
 
     /// Where it is, or will be once it is downloaded.
-    async fn place(&self, source: &RepositorySource) -> Result<PathBuf> {
+    pub(crate) async fn place(&self, source: &RepositorySource) -> Result<PathBuf> {
         if let Some(folder) = source.folder.as_ref().map(PathBuf::from)
             && (source.url.is_none() || fs::try_exists(&folder).await?)
         {
@@ -312,8 +312,7 @@ impl Workspaces {
         let FindInRepository { repository, base, search } = find;
         let folder = self.place(&repository).await?;
         if !fs::try_exists(&folder).await? {
-            let text = "This machine has no copy of the repository yet. It gets one with the first message.";
-            return Err(Error::not_found("no_copy_on_machine", text));
+            return Err(no_copy());
         }
         let system = self.tools.systems.detect(&folder).await?;
         find_before(&self.listings, system.as_ref(), &folder, base.as_deref(), search).await
@@ -330,7 +329,7 @@ impl Workspaces {
         Ok(folder.into())
     }
 
-    fn lock_for(&self, repository: &Path) -> Arc<tokio::sync::Mutex<()>> {
+    pub(crate) fn lock_for(&self, repository: &Path) -> Arc<tokio::sync::Mutex<()>> {
         Arc::clone(lock(&self.in_use).entry(repository.into()).or_default())
     }
 
@@ -341,4 +340,9 @@ impl Workspaces {
     fn notes(&self, id: WorkspaceId) -> PathBuf {
         self.tools.notes(id)
     }
+}
+
+pub(crate) fn no_copy() -> Error {
+    let text = "This machine has no copy of the repository yet. It gets one with the first message.";
+    Error::not_found("no_copy_on_machine", text)
 }

@@ -19,7 +19,7 @@ use huxflux_decisions::Deciders;
 use huxflux_editing::{Editing, EditingService};
 use huxflux_exchange::{Exchange, ExchangeService};
 use huxflux_files::{Files, Limits};
-use huxflux_importer::{Copies, ImporterService, Ports};
+use huxflux_importer::{ChatsService, Copies, ImporterService, Ports};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Live, Timing, disconnect_all};
 use huxflux_notifications::{Away, NotificationsService, Ways};
@@ -267,6 +267,7 @@ impl Hub {
             hosts: self.parts.hosts.clone(),
             copies: self.parts.copies,
         };
+        let chats = ChatsService { store: self.store.clone(), live: self.parts.live.clone() };
         let pulls = PullsService { store: self.store.clone(), hosts: self.parts.hosts };
         let notifications = NotificationsService { store: self.store.clone(), ways: self.parts.ways };
         let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
@@ -275,24 +276,22 @@ impl Hub {
         let exchange = ExchangeService(self.parts.exchange.clone());
         let editing = EditingService(self.parts.editing.clone());
         let callbacks = CallbacksService::new(self.store.clone(), self.files.clone(), self.parts.outbound);
-        let connect = ConnectService(self.store.clone());
         let updates = UpdatesService {
             store: self.store.clone(),
             live: self.parts.live.clone(),
             updates: self.parts.updates.clone(),
             not_before_ms: 0,
         };
-        let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
             .with(Upkeep { store: self.store.clone(), files: self.files })
             .with(pulls)
             .with(ProjectsService { store: self.store.clone() })
             .with(placement)
-            .with(attention)
+            .with(AttentionService { store: self.store.clone() })
             .with(ConnectionsService { store: self.store.clone() })
             .with(callbacks)
-            .with(connect)
+            .with(ConnectService(self.store.clone()))
             .with(exchange)
             .with(editing)
             .with(crashes)
@@ -302,6 +301,7 @@ impl Hub {
             .with(doing)
             .with(previews)
             .with(importer)
+            .with(chats)
             .with(sandboxes)
             .with(updates)
             .with(PluginsService(self.parts.plugins))

@@ -3,6 +3,7 @@
 
 mod conversations;
 mod earlier_data;
+mod import_chats;
 mod large;
 mod preview;
 mod start_import;

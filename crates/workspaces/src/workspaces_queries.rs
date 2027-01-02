@@ -4,10 +4,13 @@ use huxflux_kernel::{MachineId, ProjectId, RepositoryId, Result, WorkspaceId};
 use rusqlite::Connection;
 
 use crate::{
+    workspaces_addresses::same_address,
     workspaces_changes::ChangedFiles,
     workspaces_earlier_store, workspaces_lines_store,
     workspaces_merges::Merge,
-    workspaces_model::{Place, ProjectLine, Repository, Work, Workspace, check_folder, repository_not_found},
+    workspaces_model::{
+        Place, ProjectLine, Repository, Work, Workspace, check_folder, check_url, repository_not_found,
+    },
     workspaces_repositories_store, workspaces_saved_store,
     workspaces_setup::{Setup, SetupScript, SetupState},
     workspaces_setup_store,
@@ -43,6 +46,26 @@ pub fn repository_in(
     folder: &str,
 ) -> Result<Option<RepositoryId>> {
     workspaces_earlier_store::repository_in(connection, machine, check_folder(folder)?)
+}
+
+/// The one that a clone on a machine belongs to. Its address can be written in another way here.
+pub fn repository_like(
+    connection: &Connection,
+    url: Option<&str>,
+    (machine, folder): (MachineId, &str),
+) -> Result<Option<RepositoryId>> {
+    if let Some(known) = repository_in(connection, machine, folder)? {
+        return Ok(Some(known));
+    }
+    let Some(url) = url.filter(|url| is_address(url)) else { return Ok(None) };
+    let all = repositories(connection)?;
+    let is_same = |one: &&Repository| one.url.as_deref().is_some_and(|known| same_address(known, url));
+    Ok(all.iter().find(is_same).map(|one| one.id))
+}
+
+/// Whether a repository can be added with it, from any machine.
+pub fn is_address(url: &str) -> bool {
+    check_url(url).is_ok()
 }
 
 /// Without those that were removed.

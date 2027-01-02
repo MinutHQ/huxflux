@@ -148,6 +148,12 @@ impl Transcript {
         self.text = None;
     }
 
+    /// What comes next belongs to another message.
+    pub(crate) fn user_spoke(&mut self) {
+        self.text = None;
+        self.plan = None;
+    }
+
     /// Returns the name of this moment in the conversation, if the agent can go on from it later.
     pub(crate) fn turn_ended(&mut self) -> Option<String> {
         std::mem::take(self).cursor

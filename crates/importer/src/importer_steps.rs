@@ -7,7 +7,7 @@ use huxflux_agents::{
     Choice, Choices, EarlierAgent, EarlierSession, Naming, choices, import_agent, naming, set_choices,
     set_naming,
 };
-use huxflux_kernel::{MachineId, Result};
+use huxflux_kernel::{Account, MachineId, Result};
 use huxflux_policy::Caller;
 use huxflux_pulls::{CodeHosts, link_pull};
 use huxflux_store::Tx;
@@ -17,6 +17,8 @@ use huxflux_workspaces::{
 };
 
 use crate::{
+    importer_chats_model::{ChatState, ImportedChat, WaitingChat},
+    importer_chats_store,
     importer_model::Kind,
     importer_plan::{EarlierRepository, PlannedAgent, PlannedRepository, line_prefix},
     importer_store,
@@ -78,6 +80,7 @@ pub(crate) fn conversation(
     let earlier = EarlierAgent {
         name: agent.name,
         harness: agent.harness,
+        account: Account::First,
         machine,
         repository: ours(tx, Kind::Repository, agent.repository.as_ref())?,
         folder: agent.folder,
@@ -88,7 +91,25 @@ pub(crate) fn conversation(
         session: agent.session.map(session),
         turns: turns(messages, agent.began_ms),
     };
+    let (harness, session) = (earlier.harness.clone(), earlier.session.clone());
+    let (folder, title) = (earlier.folder.clone().unwrap_or_default(), earlier.name.clone());
     let id = import_agent(tx, BY, earlier)?;
+    if let Some(EarlierSession { session, .. }) = session {
+        // The harness has this chat too, and lists it with its others.
+        let chat = ImportedChat {
+            machine,
+            harness,
+            account: Account::First,
+            session,
+            title: Some(title),
+            folder,
+            state: ChatState::Done,
+            problem: None,
+            agent: Some(id),
+            asked_at_ms: tx.now().as_millisecond(),
+        };
+        importer_chats_store::save(tx.connection(), &WaitingChat { chat, stay: false, changed_at_ms: None })?;
+    }
     if let Some(address) = agent.pull.and_then(|pull| hosts.find(&pull).ok()) {
         link_pull(tx, BY, id, address)?;
     }

@@ -16,6 +16,7 @@ mod browse;
 mod browser;
 mod browsers_mac;
 mod changes;
+mod chats;
 mod chrome;
 mod collect;
 mod commands;

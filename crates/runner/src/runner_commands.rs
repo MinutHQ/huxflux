@@ -22,6 +22,7 @@ use crate::{
     runner_agents::{Agents, Job},
     runner_ask::Asking,
     runner_buffer::{Buffer, BufferService, Write},
+    runner_chats::Chats,
     runner_files::share,
     runner_harnesses::AddedHarnesses,
     runner_hux::prepare,
@@ -45,6 +46,7 @@ pub struct Runner {
     pub(crate) agents: Arc<Agents>,
     pub(crate) workspaces: Arc<Workspaces>,
     asking: Arc<Asking>,
+    pub(crate) chats: Arc<Chats>,
     pub(crate) terminals: Arc<Terminals>,
     pub(crate) update: Arc<Update>,
 }
@@ -148,6 +150,7 @@ impl Runner {
             agents: Arc::new(Agents::new(Arc::clone(&tools))),
             workspaces: Arc::new(Workspaces::new(Arc::clone(&tools))),
             asking: Arc::new(Asking::new(Arc::clone(&tools))),
+            chats: Arc::new(Chats::new(Arc::clone(&tools))),
             terminals: Arc::new(Terminals::new(Arc::clone(&tools))),
             update: Arc::default(),
             tools,

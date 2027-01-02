@@ -28,6 +28,11 @@ pub(crate) fn is_archived(connection: &Connection, agent: AgentId) -> Result<boo
     Ok(one(connection, sql, [agent.to_string()], |row| row.get("it"))?.unwrap_or_default())
 }
 
+pub(crate) fn is_kept(connection: &Connection, agent: AgentId) -> Result<bool> {
+    let sql = "SELECT 1 FROM agents WHERE id = ?1 AND deleted_at_ms IS NULL";
+    Ok(one(connection, sql, [agent.to_string()], |_| Ok(()))?.is_some())
+}
+
 pub(crate) fn save_archived(connection: &Connection, agent: AgentId, at_ms: Option<i64>) -> Result<()> {
     let sql = "UPDATE agents SET archived_at_ms = ?2, went_with_repository = 0, is_merged = 0 WHERE id = ?1";
     connection.execute(sql, params![agent.to_string(), at_ms])?;

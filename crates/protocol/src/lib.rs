@@ -10,6 +10,7 @@ mod limits;
 mod runner;
 mod runner_accounts;
 mod runner_changes;
+mod runner_chats;
 mod runner_chrome;
 mod runner_crashes;
 mod runner_gates;
@@ -48,6 +49,9 @@ pub use runner_accounts::{NO_SIGN_OUT, OPEN_SIGN_IN, OpenSignIn, SIGN_OUT, SignO
 pub use runner_changes::{
     Change, ChangeKind, FOLLOW_CHANGES, FollowChanges, Lines, READ_CHANGES, ReadChanges, WORKSPACE_CHANGES,
     WorkspaceChanges,
+};
+pub use runner_chats::{
+    ChatEntry, ChatList, ChatOnMachine, ChatPart, ChatRepository, LIST_CHATS, ListChats, READ_CHAT, ReadChat,
 };
 pub use runner_chrome::{
     CHROME_CHANGED, CHROME_STATE, CONNECT_CHROME, ChromeCode, ChromeState, FORGET_CHROME, USE_SITE,

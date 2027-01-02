@@ -20,6 +20,7 @@ mod example_play;
 mod example_pulls;
 mod example_recording;
 mod example_repositories;
+mod example_saved;
 mod example_story;
 mod example_updates;
 mod example_words;

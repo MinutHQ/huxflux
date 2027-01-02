@@ -225,6 +225,11 @@ pub trait VersionControl: Send + Sync + 'static {
         Err(self.missing(Capability::Download))
     }
 
+    /// The repository that has this folder somewhere inside. None if there is none, or if the folder is gone.
+    async fn home(&self, _folder: &Path) -> Result<Option<Home>> {
+        Ok(None)
+    }
+
     fn can(&self, capability: Capability) -> bool {
         self.describe().capabilities.contains(&capability)
     }
@@ -304,6 +309,20 @@ pub struct NewWorkspace {
     pub base: Option<String>,
     /// Begin with the work on this line instead, if it is still there. `base` is what the work is compared with.
     pub from: Option<String>,
+}
+
+/// The repository of a folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Home {
+    /// Of the files that the folder belongs to. That can be a worktree.
+    pub top: PathBuf,
+    /// Where the repository itself is.
+    pub repository: PathBuf,
+    /// Where it came from, without a password.
+    pub address: Option<String>,
+    /// Missing if the work is on no line.
+    pub line: Option<String>,
+    pub is_main_line: bool,
 }
 
 /// Has a meaning only to the system it came from.

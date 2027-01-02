@@ -2,7 +2,7 @@
 
 Runs coding agents. Every harness is a program that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) version 1 over its input and output. Nothing else in Huxflux knows which one is in use.
 
-**Public surface:** `Harness`, `Uses`, `SharedLogin`, `LoginAt`, `Needs`, `OwnFolder`, `Apart`, `Keychain`, `Accounts`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`, `ask`, `Answer`, `Questions`.
+**Public surface:** `Harness`, `Uses`, `SharedLogin`, `LoginAt`, `Needs`, `OwnFolder`, `Apart`, `Keychain`, `Accounts`, `ToolsAs`, `Harnesses`, `Session`, `Message`, `AttachedFile`, `Start`, `ToolServer`, `Added`, `Output`, `Ended`, `ask`, `Answer`, `Questions`, `Archive`, `SavedConversation`, `SavedConversations`, `Said`.
 
 ## Add a harness
 
@@ -109,6 +109,21 @@ Agents list their commands and skills just after a conversation is open, and aga
 | OpenCode, not included yet | Its commands and skills, without hints | all text |
 
 Claude was started once without a login or a prompt to see its list. The others were read in their source.
+
+## Conversations from before
+
+`Archive` lists what a harness has saved, also from a terminal, and reads one of them. It asks the harness's own ACP program, so nothing here knows how any of them keeps its files. It has no conversation of its own and sends nothing to a model.
+
+| Agent | Lists | Reads | Needs a login |
+|---|---|---|---|
+| Claude | Yes | `_session/read`, which doesn't open the conversation | No |
+| Codex | Yes, without those of `codex exec` | `_session/read` | Yes, or it says `sign_in_required` |
+| Others | If they have `session/list` | `_session/read`, or `session/load` in a program that ends afterwards | |
+
+- Claude's and Codex's programs were run with made-up conversations (January 2027). `_session/read` isn't in ACP yet.
+- No harness says when something was said, only when the conversation last changed.
+- Codex leaves out commands of conversations in its older format, because it doesn't keep them in its own history either.
+- Steps of helpers are left out, as their result is in the conversation. Pictures of the user are only named.
 
 ## How it works
 

@@ -25,6 +25,7 @@ If a system can't follow the standard, change the standard and check that the ot
 - Work that would be lost is `unsaved_changes`, unless the user chose to discard it.
 - The user's own folder is used as it is and never deleted. A folder may be deleted only if the notes say that we made it.
 - A `Revision` means something only to the system it came from.
+- `home` finds the repository of any folder, with its address and line. It changes nothing, and a folder without one isn't an error.
 - The current line is known only from `current_line`. `line_files` says when to read it again.
 - `published` holds only what was sent from this workspace, also when others send work from the same repository. An address never holds a password.
 - Which files count as changed is known only from `changes`. `change_files`, `sets_rules` and `ignored` say what to watch.

@@ -10,6 +10,7 @@ mod runner_browse;
 mod runner_buffer;
 mod runner_change_list;
 mod runner_changes;
+mod runner_chats;
 mod runner_collect;
 mod runner_commands;
 mod runner_commits;

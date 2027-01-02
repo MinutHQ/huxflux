@@ -18,6 +18,7 @@ A hub with made-up work and scripted agents, for people who build apps. It is th
 - **Some things don't work on purpose.** "Old laptop" is never connected, "Meadow Code" wants a sign-in, and "Harbour Code" asks to wait. So an app can show `folder_unchecked` and `host_asked_to_wait`.
 - **One chat has limits,** "Weather for each hike". It asks for a key that it never sees. The limits are real, so they need what this computer has for them: on Linux, `bubblewrap`. The recorded data doesn't depend on it.
 - **Two chats go on working** for a while, "Test the offline maps" and "A guide for the server". So a list has something to show as `doing`, which changes every few seconds.
+- **The scripted agent has four chats from a terminal** that can be imported. One is in a repository that the hub doesn't know yet, and the folder of another is gone.
 - **It always starts with the same day.** What you do in it is gone when you stop it.
 
 ## Example data

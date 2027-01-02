@@ -16,6 +16,7 @@ use huxflux_store::Clock;
 use huxflux_testkit::{
     Client, Events,
     fake_agent::{PACE, SWITCH},
+    fake_saved::SAVED,
 };
 use serde_json::json;
 use tokio::{sync::watch, time::sleep};
@@ -24,6 +25,7 @@ use crate::{
     example_clean::{Folder, HOME},
     example_hosts::{ExampleSandboxes, Hosts},
     example_parts::{HubParts, Part, start_runner},
+    example_saved,
     example_updates::{FIRST, Updating},
 };
 
@@ -154,14 +156,18 @@ fn setup(
     parts: &HubParts,
     version: &str,
 ) -> anyhow::Result<Setup> {
-    let program = std::env::current_exe()?;
+    let (program, saved) = (std::env::current_exe()?, example_saved::write(folder)?);
     // In the story, the second one has reached its usage limit, which counts for all its chats.
-    let agents = [("scripted", "Scripted agent"), ("other", "Other scripted agent")].map(|(name, title)| {
-        json!({
-            "name": name, "title": title, "program": program, "needs": {},
-            "environment": { SWITCH: QUIRKS, PACE: pace(folder) },
-        })
-    });
+    let mut agents =
+        [("scripted", "Scripted agent"), ("other", "Other scripted agent")].map(|(name, title)| {
+            json!({
+                "name": name, "title": title, "program": program, "needs": {},
+                "environment": { SWITCH: QUIRKS, PACE: pace(folder) },
+            })
+        });
+    if let Some(environment) = agents[0].get_mut("environment") {
+        environment[SAVED] = json!(saved);
+    }
     let mut harnesses = Harnesses::default();
     harnesses.add(&json!(agents).to_string()).map_err(|error| anyhow::anyhow!("{error}"))?;
     let path = std::env::var_os("PATH").map(|path| std::env::split_paths(&path).collect());

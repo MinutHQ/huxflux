@@ -1,6 +1,6 @@
 //! A conversation that did not happen in this hub, such as one from an earlier version of this program.
 
-use huxflux_kernel::{AgentId, EntryId, MachineId, RepositoryId, Result, TurnId};
+use huxflux_kernel::{Account, AgentId, EntryId, MachineId, RepositoryId, Result, TurnId};
 use huxflux_protocol::ItemKind;
 use huxflux_store::Tx;
 use serde_json::{Value, json};
@@ -11,6 +11,7 @@ use crate::{agents_copies::COPIED, agents_earlier_store, agents_entry_store, age
 pub struct EarlierAgent {
     pub name: String,
     pub harness: String,
+    pub account: Account,
     pub machine: MachineId,
     pub repository: Option<RepositoryId>,
     /// Where it worked, and whether it can go on there. That needs a repository.
@@ -59,6 +60,11 @@ pub enum Happened {
         output: Option<String>,
         failed: bool,
     },
+    /// As the harness itself reported it, in the form of an entry of a turn.
+    Entry {
+        kind: String,
+        content: Value,
+    },
     /// Sent while the turn was running.
     Message(EarlierMessage),
 }
@@ -77,6 +83,7 @@ pub(crate) fn save_turns(tx: &Tx<'_>, agent: &AgentRecord, turns: &[EarlierTurn]
                     save_message(tx, agent.id, turn, id, message)?;
                     continue;
                 }
+                Happened::Entry { kind, content } => (kind.as_str(), content.clone()),
                 Happened::Thinking(text) => ("thinking", json!({ "text": text })),
                 Happened::Text(text) => ("text", json!({ "text": text })),
                 Happened::ToolCall { title, input, output, failed } => {

@@ -5,6 +5,7 @@ mod git_branches;
 mod git_changes;
 mod git_checks;
 mod git_command;
+mod git_home;
 mod git_ignored;
 mod git_line;
 mod git_merge;

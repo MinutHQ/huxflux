@@ -4,6 +4,8 @@ use huxflux_agents::{EarlierMessage, EarlierTurn, Happened};
 use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 use serde_json::Value;
 
+/// In place of a message of the user.
+pub(crate) const BEGINS: &str = "The conversation begins here.";
 /// In bytes. An output that is longer is cut.
 const LONGEST_OUTPUT: usize = 200_000;
 const LONGEST_HINT: usize = 100;
@@ -74,7 +76,7 @@ pub(crate) fn turns(messages: Vec<Message>, began_ms: i64) -> Vec<EarlierTurn> {
             continue;
         }
         if turns.is_empty() {
-            let text = "The conversation begins here.".into();
+            let text = BEGINS.into();
             let message = EarlierMessage { text, sender: Some("system".into()), sent_at_ms: at };
             turns.push(EarlierTurn { message, happened: Vec::new() });
         }
@@ -159,6 +161,7 @@ mod tests {
             Happened::Text(text) => text.clone(),
             Happened::ToolCall { title, .. } => format!("[{title}]"),
             Happened::Message(message) => format!("> {}", message.text),
+            Happened::Entry { kind, .. } => kind.clone(),
         };
         let turn = |turn: &EarlierTurn| {
             let first = format!("> {}", turn.message.text);

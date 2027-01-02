@@ -26,6 +26,7 @@ mod commands;
 mod crashes;
 mod files;
 mod import;
+mod import_chats;
 mod install;
 mod isolation;
 mod limits;

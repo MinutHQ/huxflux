@@ -2,7 +2,7 @@ use std::{path::Path, sync::Arc};
 
 use huxflux_kernel::{Error, Result};
 
-use crate::{Capability, VersionControl};
+use crate::{Capability, Home, VersionControl};
 
 /// The systems on this machine. The first that recognises a folder wins.
 #[derive(Clone)]
@@ -20,6 +20,16 @@ impl Systems {
             }
         }
         Err(Error::not_found("repository_missing", format!("There is no folder at {}.", folder.display())))
+    }
+
+    /// Of the first system that knows it.
+    pub async fn home(&self, folder: &Path) -> Result<Option<Home>> {
+        for system in &self.0 {
+            if let Some(home) = system.home(folder).await? {
+                return Ok(Some(home));
+            }
+        }
+        Ok(None)
     }
 
     /// With the first system that can. None of them can tell from the address alone.

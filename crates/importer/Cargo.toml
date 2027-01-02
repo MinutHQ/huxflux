@@ -1,6 +1,6 @@
 [package]
 name = "huxflux-importer"
-description = "Moves what matters from the earlier version of Huxflux to this one, once"
+description = "Moves what matters from the earlier version of Huxflux to this one, and chats from coding agents"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

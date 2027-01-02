@@ -1,9 +1,9 @@
 use crate::support::{as_agent, hub, load, next_start, said, say, talk};
 use huxflux_agents::{
-    Activity, EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened, NameSource, import_agent,
-    last_turns, transcript, turn_result, user_message,
+    Activity, EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened, NameSource, agent,
+    agent_with_session, import_agent, is_kept, last_turns, transcript, turn_result, user_message,
 };
-use huxflux_kernel::{AgentId, MachineId, RepositoryId, Result};
+use huxflux_kernel::{Account, AgentId, MachineId, RepositoryId, Result};
 use huxflux_policy::Caller;
 use huxflux_protocol::{PREPARE_WORKSPACE, PrepareWorkspace, SESSION_LOST, WorkspacePrepared};
 use huxflux_testkit::Hub;
@@ -23,6 +23,7 @@ fn earlier(machine: MachineId, repository: RepositoryId) -> EarlierAgent {
     };
     EarlierAgent {
         name: "Fix login".into(),
+        account: Account::First,
         harness: "claude".into(),
         machine,
         repository: Some(repository),
@@ -149,4 +150,29 @@ async fn only_the_user_can_import() {
     assert_eq!(import(&hub, as_agent(agent), earlier.clone()).await, Err("user_only"));
     let nameless = EarlierAgent { name: " ".into(), can_use_folder: false, ..earlier };
     assert_eq!(import(&hub, Caller::User, nameless).await, Err("invalid_name"));
+}
+
+#[tokio::test]
+async fn it_is_known_by_its_session_until_it_is_deleted() {
+    let (hub, earlier) = world().await;
+    let id = import(&hub, Caller::User, earlier).await.unwrap();
+    let found = async |harness: &'static str, session: &'static str| {
+        hub.read(move |connection| agent_with_session(connection, harness, session)).await
+    };
+    assert_eq!(found("claude", "s-1").await, Some(id));
+    assert_eq!((found("codex", "s-1").await, found("claude", "s-2").await), (None, None));
+    assert!(hub.read(move |connection| is_kept(connection, id)).await);
+}
+
+#[tokio::test]
+async fn what_a_harness_reported_is_kept_as_it_is() {
+    let (hub, earlier) = world().await;
+    let content = json!({ "toolCallId": "1", "title": "Read", "locations": [{ "path": "/a" }] });
+    let happened = vec![Happened::Entry { kind: "tool_call".into(), content: content.clone() }];
+    let turns = vec![EarlierTurn { message: message("Look", None), happened }];
+    let account = Account::Added(huxflux_kernel::AccountId::generate());
+    let id = import(&hub, Caller::User, EarlierAgent { turns, account, ..earlier }).await.unwrap();
+    let entries = hub.read(move |connection| transcript(connection, id, None, 9)).await;
+    assert_eq!((entries[0].kind.as_str(), &entries[0].content), ("tool_call", &content));
+    assert_eq!(hub.read(move |connection| agent(connection, id)).await.account, account);
 }

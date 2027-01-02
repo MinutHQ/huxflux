@@ -29,6 +29,7 @@ const MAY_NAME_PRODUCTS: &[&str] = &[
     // Addresses of repositories can end in the name of a system.
     "crates/placement/src/placement_facts.rs",
     "crates/runner/src/runner_systems.rs",
+    "crates/workspaces/src/workspaces_addresses.rs",
 ];
 const SQL_CALLS: &[&str] = &[".execute(", ".prepare(", ".prepare_cached(", ".query_row(", ".execute_batch("];
 const GLOBAL_STATE: &[&str] = &["static mut ", "LazyLock<", "OnceLock<", "OnceCell<", "thread_local!"];

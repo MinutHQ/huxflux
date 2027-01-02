@@ -93,6 +93,8 @@ pub struct Project {
     pub lines: Vec<ProjectLine>,
     /// Those that aren't finished, and those that failed.
     pub merges: Vec<ProjectMerge>,
+    /// Missing unless it is pinned. Sort pinned ones by this, together with pinned agents.
+    pub pinned_at_ms: Option<i64>,
     /// `user` or an agent.
     pub created_by: String,
     pub created_at_ms: i64,
@@ -220,6 +222,7 @@ pub(crate) struct ProjectRecord {
     pub(crate) proposed_at_ms: Option<i64>,
     pub(crate) warned: Option<u64>,
     pub(crate) reached: Option<Reached>,
+    pub(crate) pinned_at_ms: Option<i64>,
     pub(crate) created_by: String,
     pub(crate) created_at_ms: i64,
 }
@@ -308,6 +311,7 @@ pub(crate) mod tests {
             proposed_at_ms: None,
             warned: None,
             reached: None,
+            pinned_at_ms: None,
             created_by: "user".into(),
             created_at_ms: 0,
         }

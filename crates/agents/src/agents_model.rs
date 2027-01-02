@@ -6,6 +6,7 @@ use huxflux_kernel::{
 };
 use huxflux_profiles::Access;
 use huxflux_protocol::{Attachment, Author, Failure, Tag};
+use huxflux_workspaces::RepositoryName;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -47,6 +48,11 @@ pub struct Agent {
     pub account: Account,
     pub machine: MachineId,
     pub workspace: WorkspaceId,
+    /// Missing for a worker in an empty folder.
+    pub repository: Option<RepositoryName>,
+    /// Where its work is now, such as a branch. Missing while it is on none, or has no files yet. Follow
+    /// `workspace.line_changed` to keep it up to date.
+    pub line: Option<String>,
     /// Missing when the user or an outside agent started it.
     pub started_by: Option<AgentId>,
     /// The outside agent whose work this is, also if one of its agents started this one.

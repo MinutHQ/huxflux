@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use huxflux_kernel::{MachineId, ProjectId, RepositoryId, Result, WorkspaceId};
 use rusqlite::Connection;
 
@@ -5,7 +7,7 @@ use crate::{
     workspaces_changes::ChangedFiles,
     workspaces_earlier_store, workspaces_lines_store,
     workspaces_merges::Merge,
-    workspaces_model::{ProjectLine, Repository, Work, Workspace, check_folder, repository_not_found},
+    workspaces_model::{Place, ProjectLine, Repository, Work, Workspace, check_folder, repository_not_found},
     workspaces_repositories_store, workspaces_saved_store,
     workspaces_setup::{Setup, SetupScript, SetupState},
     workspaces_setup_store,
@@ -23,6 +25,11 @@ pub fn repositories(connection: &Connection) -> Result<Vec<Repository>> {
 
 pub fn repository(connection: &Connection, id: RepositoryId) -> Result<Repository> {
     workspaces_repositories_store::repository_by_id(connection, id)?.ok_or_else(repository_not_found)
+}
+
+/// What every workspace is for, or this one. Also those that were removed.
+pub fn places(connection: &Connection, of: Option<WorkspaceId>) -> Result<BTreeMap<WorkspaceId, Place>> {
+    workspaces_store::places(connection, of)
 }
 
 /// Whether a worker is in this folder of the user.

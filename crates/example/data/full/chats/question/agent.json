@@ -11,6 +11,7 @@
     "id": "agt_000000000000000000000000000001de",
     "is_deleting": false,
     "leads": false,
+    "line": null,
     "machine": "mch_00000000000000000000000000000002",
     "name": "Name for the new app",
     "name_source": "user",
@@ -27,6 +28,7 @@
       "read_to": 0,
       "unread": true
     },
+    "repository": null,
     "started_by": null,
     "tokens": {
       "cached": 0,
@@ -36,5 +38,5 @@
     "waiting_messages": 0,
     "workspace": "wsp_000000000000000000000000000001df"
   },
-  "seq": 1556
+  "seq": 1557
 }

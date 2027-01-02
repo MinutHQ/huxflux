@@ -2,6 +2,7 @@
 minutes 20
 machine Old laptop
 repository legacy-tools https://code.meadow.example/tools/legacy-tools
+post /v1/projects/{maps}/pin {}
 chat legacy legacy-tools Old tools for the office
 post /v1/pulls/link {"agent": "{legacy}", "url": "https://code.meadow.example/tools/legacy-tools/pull/7"}
 

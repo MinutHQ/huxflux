@@ -11,6 +11,7 @@
     "id": "agt_00000000000000000000000000000085",
     "is_deleting": false,
     "leads": false,
+    "line": "huxflux/release-notes",
     "machine": "mch_00000000000000000000000000000002",
     "name": "Release notes",
     "name_source": "user",
@@ -26,6 +27,10 @@
       "marked_unread": false,
       "read_to": 0,
       "unread": false
+    },
+    "repository": {
+      "id": "rep_00000000000000000000000000000003",
+      "name": "lantern-app"
     },
     "started_by": null,
     "tokens": {

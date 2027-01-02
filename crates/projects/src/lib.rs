@@ -7,6 +7,7 @@ mod commands {
     pub(crate) mod create_project;
     pub(crate) mod merge_into;
     pub(crate) mod move_project;
+    pub(crate) mod pin_project;
     pub(crate) mod set_leader;
     pub(crate) mod start_project;
 }
@@ -31,6 +32,7 @@ pub use commands::{
     create_project::create_project,
     merge_into::{Work, merge_into},
     move_project::move_project,
+    pin_project::pin_project,
     set_leader::set_leader,
     start_project::start_project,
 };
@@ -67,5 +69,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "projects",
         version: 4,
         sql: include_str!("../migrations/0004_link.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "projects",
+        version: 5,
+        sql: include_str!("../migrations/0005_pinned.sql"),
     },
 ];

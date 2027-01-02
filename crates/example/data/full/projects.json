@@ -28,6 +28,7 @@
       "merges": [],
       "name": "Accessible buttons",
       "needs_attention": "goal_reached",
+      "pinned_at_ms": null,
       "preset": null,
       "proposal": null,
       "proposed_at_ms": null,
@@ -62,6 +63,7 @@
       "merges": [],
       "name": "Faster search",
       "needs_attention": "tokens_used_up",
+      "pinned_at_ms": null,
       "preset": null,
       "proposal": null,
       "proposed_at_ms": null,
@@ -96,6 +98,7 @@
       "merges": [],
       "name": "Import photos from cameras",
       "needs_attention": null,
+      "pinned_at_ms": null,
       "preset": "supervised",
       "proposal": null,
       "proposed_at_ms": null,
@@ -130,6 +133,7 @@
       "merges": [],
       "name": "Spring version",
       "needs_attention": "proposal",
+      "pinned_at_ms": null,
       "preset": null,
       "proposal": {
         "goal": "Hikes that show where flowers bloom.",
@@ -175,6 +179,7 @@
       "merges": [],
       "name": "Offline maps",
       "needs_attention": null,
+      "pinned_at_ms": 1772445064000,
       "preset": null,
       "proposal": null,
       "proposed_at_ms": null,
@@ -189,5 +194,5 @@
       "workers": 3
     }
   ],
-  "seq": 1556
+  "seq": 1557
 }

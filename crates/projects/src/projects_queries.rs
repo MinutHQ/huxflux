@@ -72,6 +72,7 @@ fn describe(connection: &Connection, record: ProjectRecord, unread: bool) -> Res
         preset: record.preset,
         proposed_at_ms: record.proposed_at_ms.filter(|_| record.proposal.is_some()),
         proposal: record.proposal,
+        pinned_at_ms: record.pinned_at_ms,
         created_by: record.created_by,
         created_at_ms: record.created_at_ms,
     })

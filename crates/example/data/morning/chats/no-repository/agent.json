@@ -11,6 +11,7 @@
     "id": "agt_0000000000000000000000000000002e",
     "is_deleting": false,
     "leads": false,
+    "line": null,
     "machine": "mch_00000000000000000000000000000002",
     "name": "Weekly numbers",
     "name_source": "user",
@@ -27,6 +28,7 @@
       "read_to": 149,
       "unread": false
     },
+    "repository": null,
     "started_by": null,
     "tokens": {
       "cached": 0,

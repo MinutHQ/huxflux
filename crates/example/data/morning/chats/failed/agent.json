@@ -11,6 +11,7 @@
     "id": "agt_00000000000000000000000000000027",
     "is_deleting": false,
     "leads": false,
+    "line": "huxflux/crash-when-the-battery-is-low",
     "machine": "mch_00000000000000000000000000000002",
     "name": "Crash when the battery is low",
     "name_source": "user",
@@ -26,6 +27,10 @@
       "marked_unread": false,
       "read_to": 0,
       "unread": true
+    },
+    "repository": {
+      "id": "rep_00000000000000000000000000000003",
+      "name": "lantern-app"
     },
     "started_by": null,
     "tokens": {

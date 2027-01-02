@@ -17,6 +17,9 @@ pub enum ProjectEvent {
     /// A project has changed.
     #[serde(rename = "project.changed")]
     Changed(ProjectNews),
+    /// The user pinned it, or no longer.
+    #[serde(rename = "project.pinned_changed")]
+    PinnedChanged { pinned_at_ms: Option<i64> },
 }
 
 impl Happened for ProjectEvent {}

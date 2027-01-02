@@ -14,6 +14,7 @@
     "id": "agt_000000000000000000000000000001d8",
     "is_deleting": false,
     "leads": false,
+    "line": "huxflux/delete-the-demo-data",
     "machine": "mch_00000000000000000000000000000002",
     "name": "Delete the demo data",
     "name_source": "user",
@@ -30,6 +31,10 @@
       "read_to": 0,
       "unread": true
     },
+    "repository": {
+      "id": "rep_00000000000000000000000000000003",
+      "name": "lantern-app"
+    },
     "started_by": null,
     "tokens": {
       "cached": 0,
@@ -39,5 +44,5 @@
     "waiting_messages": 0,
     "workspace": "wsp_000000000000000000000000000001d9"
   },
-  "seq": 1556
+  "seq": 1557
 }

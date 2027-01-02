@@ -1,7 +1,7 @@
 use axum::{Extension, Json, extract::State};
 use huxflux_kernel::{AgentId, ProjectId, Result};
 use huxflux_policy::Caller;
-use huxflux_web::{Body, Created, Failed, Id, Reply, Snapshot, Web};
+use huxflux_web::{Body, Command, Created, Failed, Id, Reply, Snapshot, Web};
 use serde::Deserialize;
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -9,7 +9,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     commands::{
         answer_proposal::answer_proposal, change_project::change_project, create_project::create_project,
-        move_project::move_project, set_leader::set_leader,
+        move_project::move_project, pin_project::pin_project, set_leader::set_leader,
     },
     projects_model::{NewProject, Project, ProjectChange, ProjectState},
     projects_proposal::ProposalAnswer,
@@ -23,6 +23,8 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(answer))
         .routes(routes!(lead))
         .routes(routes!(move_to))
+        .routes(routes!(pin))
+        .routes(routes!(unpin))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -108,4 +110,28 @@ async fn move_to(
     Body(new, command): Body<Move>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| move_project(tx, caller, id, new.to)).await
+}
+
+/// Pin a project, on all devices.
+#[utoipa::path(post, path = "/v1/projects/{id}/pin", tag = "projects", params(("id" = ProjectId, Path)),
+    responses((status = 204)))]
+async fn pin(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<ProjectId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| pin_project(tx, caller, id, true)).await
+}
+
+/// Unpin a project.
+#[utoipa::path(post, path = "/v1/projects/{id}/unpin", tag = "projects", params(("id" = ProjectId, Path)),
+    responses((status = 204)))]
+async fn unpin(
+    State(web): State<Web>,
+    Extension(caller): Extension<Caller>,
+    Id(id): Id<ProjectId>,
+    command: Command,
+) -> Result<Reply, Failed> {
+    web.run(command, move |tx| pin_project(tx, caller, id, false)).await
 }

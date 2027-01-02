@@ -56,6 +56,7 @@ pub fn start_project(
         proposed_at_ms: Some(now),
         warned: None,
         reached: None,
+        pinned_at_ms: None,
         created_by: caller.name(),
         created_at_ms: now,
     };

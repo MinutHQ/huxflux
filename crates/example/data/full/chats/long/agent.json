@@ -11,6 +11,7 @@
     "id": "agt_000000000000000000000000000000a7",
     "is_deleting": false,
     "leads": false,
+    "line": "huxflux/clean-up-the-old-sync-code",
     "machine": "mch_00000000000000000000000000000002",
     "name": "Clean up the old sync code",
     "name_source": "user",
@@ -27,6 +28,10 @@
       "read_to": 0,
       "unread": true
     },
+    "repository": {
+      "id": "rep_00000000000000000000000000000004",
+      "name": "lantern-server"
+    },
     "started_by": null,
     "tokens": {
       "cached": 0,
@@ -36,5 +41,5 @@
     "waiting_messages": 0,
     "workspace": "wsp_000000000000000000000000000000a8"
   },
-  "seq": 1556
+  "seq": 1557
 }

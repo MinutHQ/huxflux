@@ -40,6 +40,7 @@ mod mark_unread;
 mod open_version;
 mod outside_agents;
 mod pin_agent;
+mod place;
 mod quiet;
 mod reactions;
 mod remove_repository;

@@ -39,7 +39,7 @@ Most answers are `{"seq": …, "data": …}`. `seq` says up to which event the d
 
 | Screen | Requests |
 |---|---|
-| List of chats | `/v1/agents`. Sort by `active_at_ms`, and show `activity` and `reading.unread` as they are. While `activity` is `working`, `doing.text` says what it does, such as "Editing tour.ts". Those with `pinned_at_ms` come first |
+| List of chats | `/v1/agents`. Sort by `active_at_ms`, and show `activity` and `reading.unread` as they are. While `activity` is `working`, `doing.text` says what it does, such as "Editing tour.ts". `repository` and `line` say where it works. They change with `repository.changed` and `workspace.line_changed`, so follow these too. Those with `pinned_at_ms` come first. Projects can have it too |
 | The archive | `/v1/agents?archived=true`. Restore with `…/restore`. A message of the user restores a chat too |
 | A chat | `/v1/agents/{id}`, `…/transcript`, `…/questions`, `…/queue`, and `/v1/workspaces/{id}/changes` for the changed files |
 | Needs you | `/v1/needs-you` |

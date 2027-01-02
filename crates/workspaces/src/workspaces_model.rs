@@ -230,6 +230,20 @@ pub(crate) fn check_url(url: &str) -> Result<&str> {
     Ok(url)
 }
 
+/// Of a repository, as a list shows it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct RepositoryName {
+    pub id: RepositoryId,
+    pub name: String,
+}
+
+/// What a list shows of a workspace.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Place {
+    pub repository: Option<RepositoryName>,
+    pub line: Option<String>,
+}
+
 /// To look at a repository before it is added.
 pub fn unknown_source(url: Option<&str>, folder: Option<&str>) -> Result<RepositorySource> {
     let url = url.map(check_url).transpose()?.map(ToOwned::to_owned);

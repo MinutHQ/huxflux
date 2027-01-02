@@ -1,14 +1,14 @@
-use std::str::FromStr;
+use std::{collections::BTreeMap, str::FromStr};
 
 use huxflux_kernel::{CommandId, MachineId, RepositoryId, Result, WorkspaceId};
 use huxflux_protocol::{Change, Failure};
-use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
+use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter, types::Type};
 use serde::de::DeserializeOwned;
 
 use crate::{
     workspaces_changes::Reading,
     workspaces_merges::{Merge, MergeState},
-    workspaces_model::{Publication, Workspace, WorkspaceState},
+    workspaces_model::{Place, Publication, RepositoryName, Workspace, WorkspaceState},
 };
 
 pub(crate) fn parsed<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
@@ -49,6 +49,25 @@ pub(crate) fn workspaces(connection: &Connection) -> Result<Vec<Workspace>> {
         connection.prepare_cached("SELECT * FROM workspaces WHERE state <> 'removed' ORDER BY id")?;
     let workspaces = statement.query_map([], workspace_row)?.collect::<rusqlite::Result<_>>()?;
     Ok(workspaces)
+}
+
+/// Of every workspace, or of this one.
+pub(crate) fn places(
+    connection: &Connection,
+    of: Option<WorkspaceId>,
+) -> Result<BTreeMap<WorkspaceId, Place>> {
+    let sql = "SELECT w.id AS workspace, w.line, r.id, r.name FROM workspaces w
+               LEFT JOIN workspaces_repositories r ON r.id = w.repository";
+    let only = if of.is_some() { "WHERE w.id = ?1" } else { "" };
+    let mut statement = connection.prepare_cached(&format!("{sql} {only}"))?;
+    let found = statement.query_map(params_from_iter(of.map(|id| id.to_string())), |row| {
+        let repository = match parsed(row, "id")? {
+            Some(id) => Some(RepositoryName { id, name: row.get("name")? }),
+            None => None,
+        };
+        Ok((required(parsed(row, "workspace")?, "workspace")?, Place { repository, line: row.get("line")? }))
+    })?;
+    Ok(found.collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn workspace(connection: &Connection, id: WorkspaceId) -> Result<Option<Workspace>> {

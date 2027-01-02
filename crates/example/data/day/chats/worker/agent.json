@@ -11,6 +11,7 @@
     "id": "agt_00000000000000000000000000000067",
     "is_deleting": false,
     "leads": false,
+    "line": "huxflux/save-map-tiles-on-the-phone",
     "machine": "mch_00000000000000000000000000000002",
     "name": "Save map tiles on the phone",
     "name_source": "task",
@@ -26,6 +27,10 @@
       "marked_unread": false,
       "read_to": 0,
       "unread": false
+    },
+    "repository": {
+      "id": "rep_00000000000000000000000000000003",
+      "name": "lantern-app"
     },
     "started_by": "agt_00000000000000000000000000000059",
     "tokens": {

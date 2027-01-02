@@ -507,28 +507,28 @@ event: turn.changed
 data: {"at_ms":1772442780000,"data":{"failure":null,"id":"trn_0000000000000000000000000000006b","state":"starting"},"seq":279,"topic":"agent:agt_00000000000000000000000000000067","type":"turn.changed"}
 
 id: 280
-event: agent.settings_changed
-data: {"at_ms":1772442780000,"data":{},"seq":280,"topic":"agent:agt_00000000000000000000000000000067","type":"agent.settings_changed"}
+event: entry.changed
+data: {"at_ms":1772442780000,"data":{"content":{"content":[{"content":{"text":"Started agt_00000000000000000000000000000067.","type":"text"},"type":"content"}],"kind":"other","rawInput":{"task":1},"status":"completed","title":"start_worker","toolCallId":"call-5"},"id":"ent_00000000000000000000000000000066","kind":"tool_call","turn":"trn_0000000000000000000000000000005d"},"seq":280,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.changed"}
 
 id: 281
 event: entry.added
-data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"task:tsk_00000000000000000000000000000061","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"tags":[],"text":"Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_0000000000000000000000000000006a","kind":"message","position":82,"seq":281,"turn":"trn_0000000000000000000000000000006b"},"seq":281,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"kind":"other","rawInput":{"task":2},"status":"in_progress","title":"start_worker","toolCallId":"call-6"},"id":"ent_0000000000000000000000000000006d","kind":"tool_call","position":83,"seq":281,"turn":"trn_0000000000000000000000000000005d"},"seq":281,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
 
 id: 282
-event: message.changed
-data: {"at_ms":1772442780000,"data":{"id":"ent_0000000000000000000000000000006a","state":"delivered"},"seq":282,"topic":"agent:agt_00000000000000000000000000000067","type":"message.changed"}
+event: agent.settings_changed
+data: {"at_ms":1772442780000,"data":{},"seq":282,"topic":"agent:agt_00000000000000000000000000000067","type":"agent.settings_changed"}
 
 id: 283
-event: turn.changed
-data: {"at_ms":1772442780000,"data":{"failure":null,"id":"trn_0000000000000000000000000000006b","state":"working"},"seq":283,"topic":"agent:agt_00000000000000000000000000000067","type":"turn.changed"}
+event: entry.added
+data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"about":"task:tsk_00000000000000000000000000000061","approval":null,"author":{"kind":"huxflux"},"command":false,"files":[],"tags":[],"text":"Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."},"id":"ent_0000000000000000000000000000006a","kind":"message","position":84,"seq":283,"turn":"trn_0000000000000000000000000000006b"},"seq":283,"topic":"agent:agt_00000000000000000000000000000067","type":"entry.added"}
 
 id: 284
-event: entry.changed
-data: {"at_ms":1772442780000,"data":{"content":{"content":[{"content":{"text":"Started agt_00000000000000000000000000000067.","type":"text"},"type":"content"}],"kind":"other","rawInput":{"task":1},"status":"completed","title":"start_worker","toolCallId":"call-5"},"id":"ent_00000000000000000000000000000066","kind":"tool_call","turn":"trn_0000000000000000000000000000005d"},"seq":284,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.changed"}
+event: message.changed
+data: {"at_ms":1772442780000,"data":{"id":"ent_0000000000000000000000000000006a","state":"delivered"},"seq":284,"topic":"agent:agt_00000000000000000000000000000067","type":"message.changed"}
 
 id: 285
-event: entry.added
-data: {"at_ms":1772442780000,"data":{"at_ms":1772442780000,"content":{"kind":"other","rawInput":{"task":2},"status":"in_progress","title":"start_worker","toolCallId":"call-6"},"id":"ent_0000000000000000000000000000006d","kind":"tool_call","position":84,"seq":285,"turn":"trn_0000000000000000000000000000005d"},"seq":285,"topic":"agent:agt_00000000000000000000000000000059","type":"entry.added"}
+event: turn.changed
+data: {"at_ms":1772442780000,"data":{"failure":null,"id":"trn_0000000000000000000000000000006b","state":"working"},"seq":285,"topic":"agent:agt_00000000000000000000000000000067","type":"turn.changed"}
 
 id: 286
 event: machine.command_queued

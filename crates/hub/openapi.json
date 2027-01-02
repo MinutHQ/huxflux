@@ -7259,6 +7259,38 @@
         }
       }
     },
+    "/v1/projects/{id}/pin": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Pin a project, on all devices.",
+        "operationId": "pin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/projects/{id}/proposal": {
       "post": {
         "tags": [
@@ -7328,6 +7360,38 @@
           },
           "required": true
         },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{id}/unpin": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Unpin a project.",
+        "operationId": "unpin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
         "responses": {
           "204": {},
           "default": {
@@ -11790,6 +11854,13 @@
             "type": "boolean",
             "description": "Whether it leads that project."
           },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where its work is now, such as a branch. Missing while it is on none, or has no files yet. Follow\n`workspace.line_changed` to keep it up to date."
+          },
           "machine": {
             "$ref": "#/components/schemas/MachineId"
           },
@@ -11822,6 +11893,17 @@
           },
           "reading": {
             "$ref": "#/components/schemas/ChatReading"
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryName",
+                "description": "Missing for a worker in an empty folder."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "started_by": {
             "oneOf": [
@@ -18833,6 +18915,9 @@
             "$ref": "#/components/schemas/ProjectCreatedEvent"
           },
           {
+            "$ref": "#/components/schemas/ProjectPinnedChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/PullAskedEvent"
           },
           {
@@ -19152,6 +19237,7 @@
             "profile.removed": "#/components/schemas/ProfileRemovedEvent",
             "project.changed": "#/components/schemas/ProjectChangedEvent",
             "project.created": "#/components/schemas/ProjectCreatedEvent",
+            "project.pinned_changed": "#/components/schemas/ProjectPinnedChangedEvent",
             "pull.asked": "#/components/schemas/PullAskedEvent",
             "pull.changed": "#/components/schemas/PullChangedEvent",
             "pull.linked": "#/components/schemas/PullLinkedEvent",
@@ -24657,6 +24743,14 @@
               }
             ]
           },
+          "pinned_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing unless it is pinned. Sort pinned ones by this, together with pinned agents."
+          },
           "preset": {
             "oneOf": [
               {
@@ -25013,6 +25107,35 @@
           },
           "state": {
             "$ref": "#/components/schemas/ProjectState"
+          }
+        }
+      },
+      "ProjectPinnedChangedEvent": {
+        "type": "object",
+        "description": "The user pinned it, or no longer.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The user pinned it, or no longer.",
+            "properties": {
+              "pinned_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "project.pinned_changed"
+            ]
           }
         }
       },
@@ -26713,6 +26836,22 @@
           "only_here": {
             "type": "boolean",
             "description": "Only this machine has it. Others can't start from there."
+          }
+        }
+      },
+      "RepositoryName": {
+        "type": "object",
+        "description": "Of a repository, as a list shows it.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/RepositoryId"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -28990,6 +29129,13 @@
                 "type": "boolean",
                 "description": "Whether it leads that project."
               },
+              "line": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Where its work is now, such as a branch. Missing while it is on none, or has no files yet. Follow\n`workspace.line_changed` to keep it up to date."
+              },
               "machine": {
                 "$ref": "#/components/schemas/MachineId"
               },
@@ -29022,6 +29168,17 @@
               },
               "reading": {
                 "$ref": "#/components/schemas/ChatReading"
+              },
+              "repository": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RepositoryName",
+                    "description": "Missing for a worker in an empty folder."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "started_by": {
                 "oneOf": [
@@ -30060,6 +30217,14 @@
                   }
                 ]
               },
+              "pinned_at_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Missing unless it is pinned. Sort pinned ones by this, together with pinned agents."
+              },
               "preset": {
                 "oneOf": [
                   {
@@ -30816,6 +30981,13 @@
                   "type": "boolean",
                   "description": "Whether it leads that project."
                 },
+                "line": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Where its work is now, such as a branch. Missing while it is on none, or has no files yet. Follow\n`workspace.line_changed` to keep it up to date."
+                },
                 "machine": {
                   "$ref": "#/components/schemas/MachineId"
                 },
@@ -30848,6 +31020,17 @@
                 },
                 "reading": {
                   "$ref": "#/components/schemas/ChatReading"
+                },
+                "repository": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RepositoryName",
+                      "description": "Missing for a worker in an empty folder."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "started_by": {
                   "oneOf": [
@@ -32706,6 +32889,14 @@
                       "type": "null"
                     }
                   ]
+                },
+                "pinned_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Missing unless it is pinned. Sort pinned ones by this, together with pinned agents."
                 },
                 "preset": {
                   "oneOf": [

@@ -12,6 +12,7 @@
       "id": "agt_00000000000000000000000000000005",
       "is_deleting": false,
       "leads": false,
+      "line": "huxflux/dark-mode",
       "machine": "mch_00000000000000000000000000000002",
       "name": "Dark mode",
       "name_source": "user",
@@ -27,6 +28,10 @@
         "marked_unread": false,
         "read_to": 0,
         "unread": true
+      },
+      "repository": {
+        "id": "rep_00000000000000000000000000000003",
+        "name": "lantern-app"
       },
       "started_by": null,
       "tokens": {
@@ -49,6 +54,7 @@
       "id": "agt_00000000000000000000000000000027",
       "is_deleting": false,
       "leads": false,
+      "line": "huxflux/crash-when-the-battery-is-low",
       "machine": "mch_00000000000000000000000000000002",
       "name": "Crash when the battery is low",
       "name_source": "user",
@@ -64,6 +70,10 @@
         "marked_unread": false,
         "read_to": 0,
         "unread": true
+      },
+      "repository": {
+        "id": "rep_00000000000000000000000000000003",
+        "name": "lantern-app"
       },
       "started_by": null,
       "tokens": {
@@ -86,6 +96,7 @@
       "id": "agt_0000000000000000000000000000002e",
       "is_deleting": false,
       "leads": false,
+      "line": null,
       "machine": "mch_00000000000000000000000000000002",
       "name": "Weekly numbers",
       "name_source": "user",
@@ -102,6 +113,7 @@
         "read_to": 149,
         "unread": false
       },
+      "repository": null,
       "started_by": null,
       "tokens": {
         "cached": 0,
@@ -123,6 +135,7 @@
       "id": "agt_00000000000000000000000000000042",
       "is_deleting": false,
       "leads": false,
+      "line": "huxflux/translate-the-app",
       "machine": "mch_00000000000000000000000000000002",
       "name": "Translate the app",
       "name_source": "user",
@@ -138,6 +151,10 @@
         "marked_unread": false,
         "read_to": 0,
         "unread": true
+      },
+      "repository": {
+        "id": "rep_00000000000000000000000000000003",
+        "name": "lantern-app"
       },
       "started_by": null,
       "tokens": {
@@ -160,6 +177,7 @@
       "id": "agt_0000000000000000000000000000004e",
       "is_deleting": false,
       "leads": false,
+      "line": "huxflux/delete-old-accounts",
       "machine": "mch_00000000000000000000000000000002",
       "name": "Delete old accounts",
       "name_source": "user",
@@ -175,6 +193,10 @@
         "marked_unread": false,
         "read_to": 0,
         "unread": true
+      },
+      "repository": {
+        "id": "rep_00000000000000000000000000000004",
+        "name": "lantern-server"
       },
       "started_by": null,
       "tokens": {
@@ -197,6 +219,7 @@
       "id": "agt_00000000000000000000000000000059",
       "is_deleting": false,
       "leads": true,
+      "line": "huxflux/offline-maps",
       "machine": "mch_00000000000000000000000000000002",
       "name": "Offline maps",
       "name_source": "user",
@@ -212,6 +235,10 @@
         "marked_unread": false,
         "read_to": 0,
         "unread": true
+      },
+      "repository": {
+        "id": "rep_00000000000000000000000000000003",
+        "name": "lantern-app"
       },
       "started_by": null,
       "tokens": {
@@ -234,6 +261,7 @@
       "id": "agt_00000000000000000000000000000067",
       "is_deleting": false,
       "leads": false,
+      "line": "huxflux/save-map-tiles-on-the-phone",
       "machine": "mch_00000000000000000000000000000002",
       "name": "Save map tiles on the phone",
       "name_source": "task",
@@ -249,6 +277,10 @@
         "marked_unread": false,
         "read_to": 0,
         "unread": false
+      },
+      "repository": {
+        "id": "rep_00000000000000000000000000000003",
+        "name": "lantern-app"
       },
       "started_by": "agt_00000000000000000000000000000059",
       "tokens": {
@@ -271,6 +303,7 @@
       "id": "agt_0000000000000000000000000000006e",
       "is_deleting": false,
       "leads": false,
+      "line": "huxflux/update-saved-maps-at-night",
       "machine": "mch_00000000000000000000000000000002",
       "name": "Update saved maps at night",
       "name_source": "task",
@@ -286,6 +319,10 @@
         "marked_unread": false,
         "read_to": 0,
         "unread": false
+      },
+      "repository": {
+        "id": "rep_00000000000000000000000000000003",
+        "name": "lantern-app"
       },
       "started_by": "agt_00000000000000000000000000000059",
       "tokens": {
@@ -308,6 +345,7 @@
       "id": "agt_00000000000000000000000000000085",
       "is_deleting": false,
       "leads": false,
+      "line": "huxflux/release-notes",
       "machine": "mch_00000000000000000000000000000002",
       "name": "Release notes",
       "name_source": "user",
@@ -323,6 +361,10 @@
         "marked_unread": false,
         "read_to": 0,
         "unread": false
+      },
+      "repository": {
+        "id": "rep_00000000000000000000000000000003",
+        "name": "lantern-app"
       },
       "started_by": null,
       "tokens": {

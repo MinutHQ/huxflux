@@ -27,6 +27,7 @@
     "merges": [],
     "name": "Accessible buttons",
     "needs_attention": "goal_reached",
+    "pinned_at_ms": null,
     "preset": null,
     "proposal": null,
     "proposed_at_ms": null,
@@ -40,5 +41,5 @@
     },
     "workers": 1
   },
-  "seq": 1556
+  "seq": 1557
 }

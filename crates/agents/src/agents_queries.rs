@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use huxflux_kernel::{Account, AgentId, CommandId, Error, MachineId, ProjectId, Result, TurnId, WorkspaceId};
 use huxflux_protocol::Handover;
 use huxflux_tools::{Role, role, roles};
-use huxflux_workspaces::{WorkspaceState, workspace};
+use huxflux_workspaces::{Place, WorkspaceState, places, workspace};
 use rusqlite::Connection;
 
 use crate::{
@@ -35,7 +35,8 @@ use crate::{
 pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
     let listed = agents_list_store::listed_one(connection, id)?.ok_or_else(agent_not_found)?;
     let asked = asked(connection)?.get(&id).copied();
-    Ok(describe(listed, &connected_machines(connection)?, role(connection, id)?, asked))
+    let place = places(connection, Some(listed.record.workspace))?.remove(&listed.record.workspace);
+    Ok(describe(listed, &connected_machines(connection)?, role(connection, id)?, asked, place))
 }
 
 pub fn agent_in(connection: &Connection, workspace: WorkspaceId) -> Result<Option<AgentId>> {
@@ -75,11 +76,12 @@ pub fn agents_in_list(connection: &Connection, archived: bool) -> Result<Vec<Age
 /// There can be thousands, so nothing here may take a query for each.
 fn described(connection: &Connection, listed: Vec<Listed>) -> Result<Vec<Agent>> {
     let (connected, roles) = (connected_machines(connection)?, roles(connection)?);
-    let asked = asked(connection)?;
+    let (asked, placed) = (asked(connection)?, places(connection, None)?);
     let agent = |listed: Listed| {
         let id = listed.record.id;
         let role = roles.get(&id).copied().unwrap_or((Role::Worker, None));
-        describe(listed, &connected, role, asked.get(&id).copied())
+        let place = placed.get(&listed.record.workspace).cloned();
+        describe(listed, &connected, role, asked.get(&id).copied(), place)
     };
     Ok(listed.into_iter().map(agent).collect())
 }
@@ -301,6 +303,7 @@ fn describe(
     connected: &[MachineId],
     (role, project): (Role, Option<ProjectId>),
     asked: Option<u64>,
+    place: Option<Place>,
 ) -> Agent {
     let Listed {
         record,
@@ -318,9 +321,12 @@ fn describe(
         is_deleting,
     } = listed;
     let connected = connected.contains(&record.machine);
+    let Place { repository, line } = place.unwrap_or_default();
     Agent {
         activity: activity(turn, usage_limit.as_ref(), is_moving, connected),
         doing,
+        repository,
+        line,
         usage_limit,
         waiting_messages,
         project,

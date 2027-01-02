@@ -56,9 +56,6 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, mut new: NewProject) -> R
         ProjectLeader::Agent { agent } => agent,
         ProjectLeader::New(NewLeader { harness, account, machine, repository, base, settings }) => {
             let name = Some(new.name.clone());
-            let project = None;
-            let direct = false;
-            let access = own_access;
             let agent = NewAgent {
                 name,
                 message: None,
@@ -67,10 +64,10 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, mut new: NewProject) -> R
                 machine,
                 repository,
                 base,
-                project,
-                direct,
+                project: None,
+                direct: false,
                 settings,
-                access,
+                access: own_access,
             };
             match create_agent(tx, caller, agent)? {
                 // It was needed to check the machine. From here on, it follows its project.
@@ -99,6 +96,7 @@ pub fn create_project(tx: &mut Tx<'_>, caller: Caller, mut new: NewProject) -> R
         proposed_at_ms: None,
         warned: None,
         reached: None,
+        pinned_at_ms: None,
         created_by: caller.name(),
         created_at_ms: tx.now().as_millisecond(),
     })?;

@@ -71,11 +71,11 @@ pub use workspaces_folder_check::check_folder_there;
 pub use workspaces_http::routes;
 pub use workspaces_merges::{Merge, MergeState, NewMerge};
 pub use workspaces_model::{
-    EarlierWork, NewWorkspace, ProjectLine, Publication, Repository, RepositoryFolder, SavedCopy, Work,
-    Workspace, WorkspaceState, unknown_source,
+    EarlierWork, NewWorkspace, Place, ProjectLine, Publication, Repository, RepositoryFolder, RepositoryName,
+    SavedCopy, Work, Workspace, WorkspaceState, unknown_source,
 };
 pub use workspaces_queries::{
-    changed_files, folder_is_used, merges, project_line, project_lines, repositories, repository,
+    changed_files, folder_is_used, merges, places, project_line, project_lines, repositories, repository,
     repository_in, run_script, run_script_in, setup, setup_script, shown_workspaces, source_control,
     waits_for_setup, work_in, workspace, workspaces, workspaces_on,
 };
